@@ -79,3 +79,7 @@ Limitaciones de BodyParts3D: no trae pulmones (sí tráquea y bronquios) y casi 
 30 modelos industriales y de laboratorio (`assets/props/props.json`): cajas, barriles, palets, contenedor, montacargas,
 estanterías, bancos de trabajo, armarios, consolas y equipos de laboratorio, luces, rejas. Licencias en
 `assets/props/CREDITOS_SH3D.txt`.
+
+## Anatomía liviana (v2) — `assets/anatomy_v2/`
+
+Esqueleto y músculo: Tripo3D, generados por el dueño (propio). Corazón, cerebro, ojos, pulmones, hígado/estómago, intestinos y riñones: Tripo3D (imagen → 3D, `flux.1_kontext_pro` para la imagen), gasto en `docs/tripo/ledger.jsonl`. Arterias y aparato reproductor: modelados en Blender con los scripts de `tools/anatomy_v2/` (propio). Detalle en `docs/ANATOMIA_V2.md`.

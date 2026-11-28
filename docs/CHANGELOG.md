@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin versión — anatomía liviana (v2), sólo recursos
+
+* Nuevos modelos separados en `assets/anatomy_v2/` (≈158 000 triángulos, 14,3 MB, contra 1,81 M y 216 MB de la anatomía actual): esqueleto de 98 piezas, músculo sin ojos, corazón, cerebro, ojos, pulmones, hígado/estómago, intestinos, riñones, arterias principales y aparato reproductor. Todavía no están conectados al juego; ver `docs/ANATOMIA_V2.md`.
+
 ## 0.4.0 — escenario liviano (según el informe del Mali-G57)
 
 * Pisos y paredes con shader sin luces reales y luz pintada; tuberías y cables pintados; pool de 0 / 2 / 4 luces reales;
