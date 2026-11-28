@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin versión — fracturas, boca, órganos y cráneo en las tres anatomías
+
+* Cráneo sin abollar y órganos dentro de las costillas (piezas rígidas), fracturas con fragmentos para v2 y v3 (dientes que saltan), esquirlas según munición, tiros a la boca, profundidad de tiro al torso, trazado de bala exacto con triángulos chicos, sangre pulsátil en más arterias. `tests/anatomia_disparos.tscn`. `ANATOMY=1|2|3 tools/run_tests.sh`: 20 pruebas, 0 fallas en las tres. Detalle en `docs/ANATOMIA_V2.md`.
+
 ## Sin versión — colores lisos por órgano en la anatomía v3
 
 * La v3 (hombre africano + mejoras) se pinta con un color propio y tranquilo por órgano (corazón, cerebro, intestinos, pulmones, hígado, etc.), sin texturas (livianas para el teléfono) y casi opacos. `calm` en el shader de `AnatomyBody`, `ORGAN_COLOR` completo. 20 pruebas, 0 fallas.

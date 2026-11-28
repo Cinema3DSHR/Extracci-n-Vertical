@@ -198,6 +198,22 @@ func find_group(label_prefix: String, near_world := Vector3.INF) -> String:
 
 # ---------------------------------------------------------------- trayectorias
 
+## La intersección de Godot descarta triángulos chicos con un margen fijo (segmento × aristas² < 1e-5): con triángulos de
+## 1-2 mm (dientes, corazón de la anatomía v3) la bala los cruzaba sin tocarlos. Se traza en una copia agrandada ×100.
+const TM_SCALE := 100.0
+static func _scaled_tm(m: Mesh) -> TriangleMesh:
+	if m == null:
+		return null
+	var f := m.get_faces()
+	if f.is_empty():
+		return null
+	for i in f.size():
+		f[i] *= TM_SCALE
+	var tm := TriangleMesh.new()
+	if not tm.create_from_faces(f):
+		return null
+	return tm
+
 ## Estructuras que atraviesa un segmento (mundo): [{node, label, system, t_in, t_out, p_in, p_out (enlace), dir (enlace)}]
 ## ordenadas por distancia de entrada. max_depth: cuánto entra (esquirla / cuchillo); INF = lo atraviesa.
 func trace(origin: Vector3, dir: Vector3, length: float, max_depth := INF) -> Array:
@@ -219,15 +235,15 @@ func trace(origin: Vector3, dir: Vector3, length: float, max_depth := INF) -> Ar
 		var sl := seg.length()
 		# búsqueda nativa (BVH): primera superficie desde la entrada y desde la salida = dónde entra y dónde sale
 		if g.tm == null:
-			g.tm = (g.mesh as Mesh).generate_triangle_mesh()
+			g.tm = _scaled_tm(g.mesh as Mesh)
 		var tm: TriangleMesh = g.tm
 		if tm == null:
 			continue                  # sin datos de malla (renderizador sin pantalla): este grupo no se puede trazar
-		var hin: Dictionary = tm.intersect_segment(a, b)
+		var hin: Dictionary = tm.intersect_segment(a * TM_SCALE, b * TM_SCALE)
 		if not hin.is_empty():
-			var hout: Dictionary = tm.intersect_segment(b, a)
-			tmin = a.distance_to(hin.position) / maxf(sl, 1e-6) * length
-			tmax = a.distance_to(hout.position) / maxf(sl, 1e-6) * length if not hout.is_empty() else tmin
+			var hout: Dictionary = tm.intersect_segment(b * TM_SCALE, a * TM_SCALE)
+			tmin = a.distance_to(hin.position / TM_SCALE) / maxf(sl, 1e-6) * length
+			tmax = a.distance_to(hout.position / TM_SCALE) / maxf(sl, 1e-6) * length if not hout.is_empty() else tmin
 		if tmin == INF:
 			continue
 		if tmax - tmin < 0.004:
@@ -308,11 +324,14 @@ func break_bone(node: String, pos_bind: Vector3, dir_world: Vector3, strength: f
 		if not det.has(f.node):
 			order.append([(f.center as Vector3).distance_to(pos_bind), f])
 	order.sort_custom(func(x, y): return x[0] < y[0])
-	var n := 1 if strength < 1.5 and hits.size() < 3 else 2
+	# cuántas esquirlas según la munición: pistola 1-2, fusil 2-3, calibre grueso / escopeta de cerca 4-5. Los dientes saltan más.
+	var teeth := str(groups[node].label).begins_with("dientes") if groups.has(node) else false
+	var n := clampi(int(round(1.0 + strength * 1.2)), 1, 5) + (1 if hits.size() >= 3 else 0) + (2 if teeth else 0)
+	var reach := 0.03 + 0.015 * strength + (0.02 if teeth else 0.0)
 	var wound_w := bind_to_world(node, pos_bind)
 	var done := 0
 	for o in order:
-		if done >= n or o[0] > 0.035:
+		if done >= n or o[0] > reach:
 			break
 		var f: Dictionary = o[1]
 		if float(f.get("r", 1.0)) > 0.022 + 0.008 * strength:

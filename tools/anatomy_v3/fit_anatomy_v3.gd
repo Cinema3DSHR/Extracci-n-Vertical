@@ -55,7 +55,7 @@ func _run() -> void:
 				continue
 			par["has_frags"] = true
 			src[str(f.node)] = fsrc[str(f.node)]
-			meta.groups.append({"node": f.node, "label": par.label, "system": "hueso", "bone": par.bone, "parent": f.parent})
+			meta.groups.append({"node": f.node, "label": par.label, "system": "hueso", "bone": par.bone, "parent": f.parent, "rigid": par.get("rigid", false)})
 	# cuerpo estático para los rayos contra la piel del personaje
 	space = PhysicsServer3D.space_get_direct_state(root.get_world_3d().space)
 	body_rid = PhysicsServer3D.body_create()
@@ -384,8 +384,11 @@ func _fit(id: String, src: Dictionary, meta: Dictionary) -> void:
 			cen /= maxf(pv.size(), 1.0)
 			for i in pv.size():
 				pv[i] = cen + (pv[i] - cen) * 0.86
-		# --- 3. adentro de la piel (pose anatómica)
-		for i in pv.size():
+		# --- 3. adentro de la piel (pose anatómica). Lo RÍGIDO (huesos, órganos atados a un hueso) no se aprieta vértice a
+		# vértice: eso deforma la pieza (el cráneo quedaba abollado contra el casco). Queda con su forma; la cabeza entera ya
+		# se achicó pareja arriba.
+		var rigid_g: bool = g.get("rigid", false)
+		for i in (0 if rigid_g else pv.size()):
 			var c := _closest_on_axis(segs_a[region], pv[i])
 			var dv := pv[i] - c
 			var dl := dv.length()
@@ -433,12 +436,13 @@ func _fit(id: String, src: Dictionary, meta: Dictionary) -> void:
 				if weights[i * 4 + k] > weights[i * 4 + bk]:
 					bk = k
 			dom[i] = sd.bind_bone[bones[i * 4 + bk]]
-		group_data.append({"g": g, "region": region, "bind": bindv, "bones": bones, "weights": weights, "idx": src[node].i, "dom": dom})
+		group_data.append({"g": g, "region": region, "bind": bindv, "bones": bones, "weights": weights, "idx": src[node].i, "dom": dom, "rigid": rigid_g})
 		stats.verts += pv.size()
 	# --- 6. verificación: pose de enlace (reposo) y poses de animación; lo que asome se mete hacia el eje en enlace
 	var lib := CharacterModel.anim_library(id)
 	var check_poses := [["reposo", -1.0]] + CHECK_ANIMS
 	var per_pose := {}
+	var out_by_label := {}
 	# Cada pasada: se mide en TODAS las poses cuánto tiene que acercarse cada vértice a su eje (factor ≤ 1) y se aplica
 	# el menor de todos de una vez en la pose de reposo; la última pasada sólo verifica.
 	const PASSES := 6
@@ -466,6 +470,8 @@ func _fit(id: String, src: Dictionary, meta: Dictionary) -> void:
 			await _set_collision(pc.skin, sd.idx)
 			for gi in group_data.size():
 				var gd: Dictionary = group_data[gi]
+				if gd.rigid and not verify:
+					continue                 # lo rígido no se deforma para meterlo: sólo se informa
 				var bindv: PackedVector3Array = gd.bind
 				var f: PackedFloat32Array = factors[gi]
 				for i in bindv.size():
@@ -479,6 +485,10 @@ func _fit(id: String, src: Dictionary, meta: Dictionary) -> void:
 						continue
 					if verify:
 						if dl > dist:
+							if pc.name == "reposo":
+								var lb := str(gd.g.label).split(" ")[0]
+								var cur: Array = out_by_label.get(lb, [0, 0.0])
+								out_by_label[lb] = [int(cur[0]) + 1, maxf(float(cur[1]), dl - dist)]
 							stats.post_out += 1
 							stats.max_out = maxf(stats.max_out, dl - dist)
 							per_pose[pc.name] = int(per_pose.get(pc.name, 0)) + 1
@@ -505,6 +515,10 @@ func _fit(id: String, src: Dictionary, meta: Dictionary) -> void:
 			gd.bind = bindv
 	print("%s: %d vértices · metidos en la pose anatómica %d · fuera de la piel (verificación en %d poses): %d (máx %.1f mm)" % [id, stats.verts,
 		stats.pulled, check_poses.size(), stats.post_out, stats.max_out * 1000.0], " por pose: ", per_pose)
+	var keys := out_by_label.keys()
+	keys.sort_custom(func(a, b): return out_by_label[a][0] > out_by_label[b][0])
+	for k in keys.slice(0, 14):
+		print("   fuera en reposo: %-22s %6d vértices · máx %.0f mm" % [k, out_by_label[k][0], float(out_by_label[k][1]) * 1000.0])
 	# --- 7. mallas con piel
 	for gd in group_data:
 		var g: Dictionary = gd.g
@@ -593,6 +607,10 @@ func _map_point(p: Vector3, bone: String, region: String, body: Transform3D, mk:
 		a0 = vm.call(mk.hip); a1 = vm.call(mk.knee); k0 = kj.call(side + "UpLeg"); k1 = kj.call(side + "Leg")
 	elif b.ends_with("Leg"):
 		a0 = vm.call(mk.knee); a1 = vm.call(mk.ankle); k0 = kj.call(side + "Leg"); k1 = kj.call(side + "Foot")
+	elif mk.has("toe"):
+		# pie (v3): segmento tobillo → punta del pie del paquete sobre tobillo → punta del pie del personaje (largo y
+		# dirección del pie / la bota)
+		a0 = vm.call(mk.ankle); a1 = vm.call(mk.toe); k0 = kj.call(side + "Foot"); k1 = kj.call(side + "Toe_End")
 	else:
 		# pie: traslación por el tobillo con la escala del cuerpo
 		return body.basis * (p - vm.call(mk.ankle)) + kj.call(side + "Foot")

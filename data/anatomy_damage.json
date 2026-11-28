@@ -322,6 +322,14 @@
    [
     "hígado",
     0.1
+   ],
+   [
+    "bazo",
+    0.06
+   ],
+   [
+    "riñón",
+    0.04
    ]
   ]
  },
@@ -482,5 +490,82 @@
   "stun": 3.0,
   "treat": "bandage",
   "text": "Testículo destrozado: dolor extremo que deja al herido doblado, hemorragia del cordón espermático"
+ },
+ "bazo": {
+  "hp": 12,
+  "bleed": 2.2,
+  "effect": "",
+  "treat": "medkit"
+ },
+ "miembro": {
+  "hp": 15,
+  "bleed": 1.6,
+  "effect": "",
+  "stun": 2.5,
+  "treat": "bandage"
+ },
+ "arterias y venas de pierna": {
+  "hp": 6,
+  "bleed": 3.0,
+  "effect": "",
+  "treat": "medkit"
+ },
+ "arterias y venas de rodilla": {
+  "hp": 6,
+  "bleed": 3.0,
+  "effect": "",
+  "treat": "medkit"
+ },
+ "dedos de la mano": {
+  "hp": 2,
+  "bleed": 0.2,
+  "effect": "hand",
+  "treat": "bandage"
+ },
+ "huesos de la muñeca": {
+  "hp": 4,
+  "bleed": 0.3,
+  "effect": "hand",
+  "treat": "bandage"
+ },
+ "dedos del pie": {
+  "hp": 2,
+  "bleed": 0.1,
+  "effect": "",
+  "treat": "bandage"
+ },
+ "cartílago costal": {
+  "hp": 4,
+  "bleed": 0.2,
+  "effect": "",
+  "treat": "bandage",
+  "shard": [
+   [
+    "pulmón",
+    0.12
+   ],
+   [
+    "corazón",
+    0.05
+   ]
+  ]
+ },
+ "discos intervertebrales": {
+  "hp": 10,
+  "bleed": 0.2,
+  "effect": "",
+  "treat": "medkit",
+  "shard": [
+   [
+    "médula espinal",
+    0.25
+   ]
+  ]
+ },
+ "hioides": {
+  "hp": 6,
+  "bleed": 0.4,
+  "effect": "breath",
+  "treat": "medkit"
  }
 }

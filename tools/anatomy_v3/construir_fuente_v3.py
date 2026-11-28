@@ -156,9 +156,9 @@ for p, sd in (("L", "izq"), ("R", "der")):
     ext(f"húmero {sd}", "hueso", f"{B}Arm", f"{p}_humerus", sk)
     ext(f"radio {sd}", "hueso", f"{B}ForeArm", f"{p}_radius", sk)
     ext(f"cúbito {sd}", "hueso", f"{B}ForeArm", f"{p}_ulna", sk)
-    ext(f"huesos de la muñeca {sd}", "hueso", f"{B}Hand", f"{p}_wrist", sk, "Hand")
-    ext(f"huesos de la mano {sd} metacarpo", "hueso", f"{B}Hand", f"{p}_metacarpal_bones", sk, "Hand")
-    ext_components(lambda i, c, sd=sd: f"dedos de la mano {sd} {i+1:02d}", "hueso", lambda i, c, B=B: f"{B}Hand", f"{p}_finger_bones", sk, "Fingers")
+    ext(f"huesos de la muñeca {sd}", "hueso", f"{B}Hand", f"{p}_wrist", sk, "Hand", rigid=False)
+    ext(f"huesos de la mano {sd} metacarpo", "hueso", f"{B}Hand", f"{p}_metacarpal_bones", sk, "Hand", rigid=False)
+    ext_components(lambda i, c, sd=sd: f"dedos de la mano {sd} {i+1:02d}", "hueso", lambda i, c, B=B: f"{B}Hand", f"{p}_finger_bones", sk, "Fingers", rigid=False)
     ext(f"fémur {sd}", "hueso", f"{B}UpLeg", f"{p}_femur", sk, "Femur")
     ext(f"rótula {sd}", "hueso", f"{B}Leg", f"{p}_patella", sk)
     ext(f"tibia {sd}", "hueso", f"{B}Leg", f"{p}_tibia", sk)
@@ -167,7 +167,7 @@ for p, sd in (("L", "izq"), ("R", "der")):
     ext(f"huesos del pie {sd} calcáneo", "hueso", f"{B}Foot", f"{p}_calcaneum" + ("_" if p == "R" else ""), sk, "Foot")
     ext(f"huesos del pie {sd} tarso", "hueso", f"{B}Foot", f"{p}_tarsal_bones", sk, "Foot")
     ext(f"huesos del pie {sd} metatarso", "hueso", f"{B}Foot", f"{p}_metatarsal_bones", sk, "Foot")
-    ext_components(lambda i, c, sd=sd: f"dedos del pie {sd} {i+1:02d}", "hueso", lambda i, c, B=B: f"{B}Foot", f"{p}_phalanges", sk, "Foot")
+    ext_components(lambda i, c, sd=sd: f"dedos del pie {sd} {i+1:02d}", "hueso", lambda i, c, B=B: f"{B}ToeBase", f"{p}_phalanges", sk, "Foot")
 # cabeza y columna
 ext("cráneo", "hueso", "Head", "Skull", sk, "Skull")
 ext("mandíbula", "hueso", "Head", "Jaw_bone", sk, "Skull")
@@ -203,9 +203,35 @@ for c, ctr in sorted(cinfo, key=lambda t: (-t[1][0] > 0, -t[1][1])):
     Vs, Ts, uvs = subset(Vt, Tt[keep], uvt)
     outs.append(Out(f"costillas {sd} {cnt[sd]:02d}", "hueso", "Spine2" if ctr[1] > 1.12 else "Spine1", Vs, Ts, uvs, "Thorax", True))
 
+# ---------------------------------------------------------------- palmas hacia el cuerpo
+# El paquete trae la mano en supinación (palma hacia adelante). Los personajes, con los brazos abajo, tienen la palma
+# hacia el muslo: se giran radio, cúbito, muñeca, metacarpo y dedos 90° sobre el eje codo → muñeca.
+def rodrigues(P, a0, k, ang):
+    k = k / np.linalg.norm(k)
+    v = P - a0
+    c, s_ = math.cos(ang), math.sin(ang)
+    return a0 + v * c + np.cross(k, v) * s_ + np.outer(v @ k, k) * (1 - c)
+
+
+for sd, sg in (("izq", 1.0), ("der", -1.0)):
+    hum = np.concatenate([o.V for o in outs if o.label == f"húmero {sd}"])
+    fore = [o for o in outs if o.label.startswith((f"radio {sd}", f"cúbito {sd}", f"huesos de la muñeca {sd}", f"huesos de la mano {sd}", f"dedos de la mano {sd}"))]
+    rad = np.concatenate([o.V for o in outs if o.label.startswith((f"radio {sd}", f"cúbito {sd}"))])
+    elbow = hum[hum[:, 1].argmin()]
+    wrist = rad[rad[:, 1].argmin()]
+    for o in fore:
+        o.V = rodrigues(o.V, elbow, wrist - elbow, math.radians(90.0 * sg))
+
 # ---------------------------------------------------------------- órganos del paquete
+# Órganos que se atan RÍGIDOS a un solo hueso del personaje (el mismo que las costillas / el cráneo / la pelvis): así no
+# se salen de la caja torácica cuando el personaje apunta o se agacha (si tomaran los pesos de piel del hombro, sí).
+# Los intestinos y los vasos quedan con pesos suaves (cruzan articulaciones).
+RIGIDOS = ("pulmón", "corazón", "hígado", "estómago", "bazo", "páncreas", "vesícula", "esófago", "órganos de tórax", "riñón",
+           "tiroides", "tráquea", "cerebro", "cerebelo", "ojo", "vejiga", "testículos", "miembro", "órganos de pelvis")
+
+
 def org(label, bone, name, tex="", split=None, system="organo"):
-    ext(label, system, bone, name, og, tex, rigid=False, split=split)
+    ext(label, system, bone, name, og, tex, rigid=label.startswith(RIGIDOS), split=split)
 
 org("tráquea y laringe cricoides", "Neck", "Cricoid_cartilage"); org("tráquea y laringe tiroides cartílago", "Neck", "Thyroid_cartilage")
 org("tráquea y laringe epiglotis", "Neck", "Epiglottis"); org("tráquea y laringe aritenoides", "Neck", "Arytenoid_cartilage")
@@ -230,8 +256,11 @@ org("miembro cuerpo cavernoso", "Hips", "Corpus_cavernosum"); org("miembro cuerp
 
 # ---------------------------------------------------------------- lo que falta: corazón, cerebro, ojos (Tripo3D)
 def tripo(name, yaw):
+    antes = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=f"{TRIPO}/{name}.glb")
-    o = [o for o in bpy.data.objects if o.type == "MESH"][-1]
+    nuevos = [o for o in bpy.data.objects if o not in antes and o.type == "MESH"]   # ¡la recién importada, no la última de la escena!
+    assert len(nuevos) == 1, name
+    o = nuevos[0]
     V = np.array([(o.matrix_world @ v.co)[:] for v in o.data.vertices])
     Vg = np.stack([V[:, 0], V[:, 2], -V[:, 1]], 1)
     T, uv = tri_of(o)
@@ -258,7 +287,7 @@ lall = np.concatenate([lungs, lungs_r])
 lc = (lall.min(0) + lall.max(0)) / 2
 ls = lall.max(0) - lall.min(0)
 V, T, uv = tripo("corazon", 180)
-outs.append(Out("corazón", "organo", "Spine2", fit_box(V, (0.10, 0.14, 0.075), (lc[0] + 0.03, lc[1] - 0.05, lc[2] + 0.03), -35), T, uv, "corazon", False))
+outs.append(Out("corazón", "organo", "Spine2", fit_box(V, (0.10, 0.14, 0.075), (lc[0] + 0.03, lc[1] - 0.05, lc[2] + 0.03), -35), T, uv, "corazon", True))
 sku = part("cráneo")
 sc_ = (sku.min(0) + sku.max(0)) / 2
 V, T, uv = tripo("cerebro", 270)
@@ -269,7 +298,7 @@ for nm, m in (("cerebelo y tronco cerebral", low), ("cerebro", ~low)):
     keep = (m[T].all(1)) if nm == "cerebro" else (m[T].all(1))
     if keep.any():
         Vs, Ts, uvs = subset(Vb, T[keep], uv)
-        outs.append(Out(nm, "organo", "Head", Vs, Ts, uvs, "cerebro", False))
+        outs.append(Out(nm, "organo", "Head", Vs, Ts, uvs, "cerebro", True))
 # ojos: en el lugar exacto de los globos del paquete (cada uno 26 mm)
 # (la piel del paquete viene en otra unidad: sólo se usa la separación de los ojos, ±3,3 cm)
 sk_front = sku[:, 2].max()
@@ -285,8 +314,41 @@ for sgn, nm in ((1, "ojo izq"), (-1, "ojo der")):
     mn, mx = Vs.min(0), Vs.max(0)
     body = Vs
     f = 0.026 / min((mx - mn)[1], (mx - mn)[2])
-    outs.append(Out(nm, "organo", "Head", (Vs - (mn + mx) / 2) * f + ctr, Ts, uvs, "ojos", False))
+    outs.append(Out(nm, "organo", "Head", (Vs - (mn + mx) / 2) * f + ctr, Ts, uvs, "ojos", True))
     print("OJO", nm, ctr.round(3))
+
+# ---------------------------------------------------------------- médula espinal (no es «sistema nervioso» visible: sólo se
+# dibuja si la hiere un disparo; hace falta para la parálisis). Tubo de 6 mm por el canal vertebral del paquete, de C1 a L2.
+def tubo(pts, r, seg=10):
+    pts = np.array(pts)
+    V, T = [], []
+    for i, p in enumerate(pts):
+        t = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]
+        t /= np.linalg.norm(t)
+        a = np.cross(t, [1.0, 0, 0]); a /= np.linalg.norm(a)
+        b = np.cross(t, a)
+        for k in range(seg):
+            ang = 2 * math.pi * k / seg
+            V.append(p + (a * math.cos(ang) + b * math.sin(ang)) * r)
+    for i in range(len(pts) - 1):
+        for k in range(seg):
+            a0, a1 = i * seg + k, i * seg + (k + 1) % seg
+            b0, b1 = a0 + seg, a1 + seg
+            T += [[a0, b0, a1], [a1, b0, b1]]
+    return np.array(V), np.array(T)
+
+
+canal = []
+for prefijo in ("vértebras cervicales", "vértebras torácicas", "vértebras lumbares"):
+    for o in sorted([o for o in outs if o.label.startswith(prefijo)], key=lambda o: -o.V[:, 1].mean()):
+        v = o.V
+        # el canal está detrás del cuerpo vertebral: el centro de la vértebra corrido hacia atrás un 15 % de su fondo
+        c = (v.min(0) + v.max(0)) / 2
+        c[2] -= 0.15 * (v[:, 2].max() - v[:, 2].min())
+        canal.append(c)
+canal = canal[:7 + 12 + 2]
+Vm, Tm = tubo(canal, 0.006)
+outs.append(Out("médula espinal", "nervio", "Spine1", Vm, Tm, np.zeros((len(Vm), 2)), "", False))
 
 # ---------------------------------------------------------------- vasos de Z-Anatomy llevados al cuerpo nuevo
 zm = ZG["marks"]
@@ -298,8 +360,12 @@ for sd, key in (("izq", "Left"), ("der", "Right")):
     hum = jt(f"húmero {sd}", 0); rad = np.concatenate([jt(f"radio {sd}", 0), jt(f"cúbito {sd}", 0)])
     hand = np.concatenate([jt(f"dedos de la mano {sd}", 0), jt(f"huesos de la mano {sd}", 0)])
     fem = jt(f"fémur {sd}", 0); tib = jt(f"tibia {sd}", 0)
-    ank = tib[tib[:, 1] < tib[:, 1].min() + 0.006].mean(0)
-    am[key] = {"shoulder": hum[hum[:, 1].argmax()], "elbow": hum[hum[:, 1].argmin()], "wrist": rad[rad[:, 1].argmin()],
+    tal = jt(f"huesos del pie {sd} astrágalo", 0)
+    ank = (tal.min(0) + tal.max(0)) / 2                 # tobillo: centro del astrágalo (la tibia sólo daba el maléolo)
+    ank[1] = tal[:, 1].max()
+    toes = jt(f"dedos del pie {sd}", 0)
+    toe = toes[toes[:, 2].argmax()]                      # punta del pie (dedo más adelantado)
+    am[key] = {"toe": toe, "shoulder": hum[hum[:, 1].argmax()], "elbow": hum[hum[:, 1].argmin()], "wrist": rad[rad[:, 1].argmin()],
                "tip": hand[hand[:, 1].argmin()], "hip": fem[fem[:, 1].argmax()], "knee": fem[fem[:, 1].argmin()], "ankle": ank}
 vm = lambda a: np.array(a)
 zhip = (vm(zm["Left"]["hip"]) + vm(zm["Right"]["hip"])) / 2; zsh = (vm(zm["Left"]["shoulder"]) + vm(zm["Right"]["shoulder"])) / 2

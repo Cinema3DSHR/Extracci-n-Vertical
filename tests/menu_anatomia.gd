@@ -28,4 +28,5 @@ func _ready() -> void:
 		await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out.path_join("menu_anatomia.png"))
 	print("anatomy=", Settings.anatomy, " fit_dir=", AnatomyBody.fit_dir)
+	Settings.set_value("anatomy", 1)        # no dejar la configuración del usuario cambiada
 	get_tree().quit()

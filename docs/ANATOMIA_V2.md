@@ -137,3 +137,31 @@ nada; se revirtió.) La fluidez sólo se puede medir en un teléfono real: el re
   deforman con la animación. Los órganos y vasos sí acompañan al cuerpo.
 * Construcción: `construir_fuente_v3.py` (Blender) → `fit_anatomy_v3.gd` (Godot, ~75 s por personaje). Peso: 51 MB los 6.
 * Pendiente: texturas del paquete en los huesos (hoy marfil liso), fragmentos de rotura de huesos, músculo.
+
+## Daño, fracturas y desmembramiento en las tres anatomías (28/11/2026)
+
+Probado con `tests/anatomia_disparos.tscn` (sin cámara lenta; dos tandas: `-- <carpeta> <1|2|3> 0` y `... 5`) y con la suite
+completa en cada versión: `ANATOMY=1|2|3 tools/run_tests.sh` → **20 pruebas, 0 fallas en las tres**.
+
+* **Cráneo sin abollar:** en el ajuste a los personajes lo RÍGIDO (huesos y órganos atados a un solo hueso) ya no se aprieta
+  vértice por vértice contra la piel / el casco (eso deformaba el cráneo y arrugaba costillas y columna en la v2). Queda con su forma.
+* **Órganos dentro de la caja torácica:** pulmones, corazón, hígado, estómago, bazo, páncreas, riñones, cerebro y ojos van atados
+  rígidos al mismo hueso que las costillas / el cráneo: al apuntar o agacharse ya no se salen (antes tomaban pesos del hombro).
+  Medido en la fuente: pulmones y corazón 100 % dentro del casco de las costillas; lo que asoma (estómago, vesícula, tiroides)
+  está debajo del borde costal o en el cuello, como en la realidad.
+* **v3, manos y pies:** la mano del paquete venía con la palma hacia adelante (se gira 90°); los dedos de la mano acompañan con
+  los pesos de los dedos del personaje; el pie se ajusta tobillo → punta del pie (antes asomaban hasta 6 cm; ahora ≤ 1,6 cm en reposo).
+* **v3, corazón, cerebro y ojos:** había un error que tomaba otra malla del paquete en lugar de la de Tripo3D; corregido.
+* **Fracturas:** fragmentos de Voronoi de Blender para v2 (659) y v3 (639) (`tools/anatomy_v3/fracture_bones_v3.py`); cada
+  DIENTE es una pieza que puede saltar. Esquirlas que salen volando según la munición: pistola 1-2, fusil 2-3, francotirador /
+  escopeta de cerca 4-5 (los dientes, más).
+* **Trazado de la bala:** la intersección de Godot ignoraba triángulos chicos (1-2 mm: dientes, corazón): ahora se traza en una
+  copia ×100 (`AnatomyBody.TM_SCALE`). Mejora también la anatomía de siempre.
+* **Boca:** un tiro a la altura de la boca rompe las arcadas dentarias que cruza y sigue (maxilar / mandíbula, cráneo, columna).
+* **Torso:** el tiro entra a una profundidad al azar dentro del ancho del pecho (±8 cm), no siempre por la línea media: así
+  pega en costillas, pulmones y corazón. El desvío en hueso es de 10-30° y sigue 30 cm; lo pegado al punto de desvío (≤ 1,2 cm)
+  también se rompe.
+* **Sangre pulsátil:** también en arterias de antebrazo, rodilla y pierna (y cuando la arteria la perfora una astilla de hueso).
+* `data/anatomy_damage.json`: bazo, miembro, dedos, muñeca, cartílago costal, discos, hioides, arterias de pierna y rodilla.
+* **Pendiente / límites:** la v2 (prueba) todavía tiene manos y pies que asoman (no se le aplicaron los arreglos de la v3);
+  los dientes de la anatomía de siempre (v1) no tienen fragmentos; el cráneo de la v3 asoma ≤ 16 mm en algunos puntos de la cara.

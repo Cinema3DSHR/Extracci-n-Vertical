@@ -81,12 +81,21 @@ func process(actor: Actor, info: Dictionary) -> Dictionary:
 		if not kids.is_empty():
 			mid = (bw.origin + (actor.skel.global_transform * actor.skel.get_bone_global_pose(kids[0])).origin) * 0.5
 		point.z = mid.z
+		if zone == "torso" and t in ["bullet", "fragment"]:
+			# el tiro no siempre pasa por la línea media (esternón y columna): entra a una profundidad al azar dentro del
+			# ancho del pecho, así pega en costillas, pulmones y corazón como en la realidad
+			point.z += randf_range(-0.08, 0.08)
 		if zone == "head":
 			var eye_z := point.z
 			if t == "bullet" and absf(dir.x) > 0.6:
 				eye_z = _snap_to_eye(anat, point, dir, point.z)       # antes de acotar la altura: el ojo está bajo el centro de la cabeza
 			if eye_z == point.z:
-				point.y = clampf(point.y, mid.y - 0.06, mid.y + 0.08)
+				point.y = clampf(point.y, mid.y - 0.17, mid.y + 0.08)    # (hasta la mandíbula: tiros a la boca)
+				# boca: si el tiro viene de frente a la altura de los dientes, pasa por la arcada (adelante del plano del cráneo)
+				if t == "bullet" and absf(dir.x) > 0.6:
+					var tz := _snap_to_group(anat, ["dientes superiores", "dientes inferiores", "dientes"], point, 0.022)
+					if not is_nan(tz):
+						point.z = tz
 			else:
 				point.z = eye_z
 		elif zone == "pelvis" and t == "bullet" and absf(dir.x) > 0.6:
@@ -133,6 +142,8 @@ func process(actor: Actor, info: Dictionary) -> Dictionary:
 			for leg in 3:
 				var path := anat.trace(o, d, length, left_depth)
 				path = path.filter(func(x): return not seen.has(x.node))
+				if leg == 0 and zone == "head" and t == "bullet":
+					path = _mouth_hits(anat, point, dir) + path.filter(func(x): return not str(x.label).begins_with("dientes"))
 				if leg == 0 and path.is_empty():
 					for n in anat.near(point, 0.07):
 						path.append({"node": n, "label": anat.groups[n].label, "system": anat.groups[n].system,
@@ -141,6 +152,10 @@ func process(actor: Actor, info: Dictionary) -> Dictionary:
 				var deflect := {}
 				var events := []
 				for h in path:
+					# después de desviarse, sólo se rompe lo que estaba pegado al punto de desvío (≤ 1,2 cm: la bala lo atraviesa a
+					# la vez, como los dientes metidos en el maxilar)
+					if not deflect.is_empty() and float(h.t_in) > float(deflect.t_in) + 0.012:
+						break
 					seen[h.node] = true
 					var sq := anat.next_seq()
 					_hit_structure(anat, actor, h, t, r, res, o, d)
@@ -149,9 +164,8 @@ func process(actor: Actor, info: Dictionary) -> Dictionary:
 					events.append({"t": float(h.t_in), "node": h.node, "p": h.p_in, "seq": sq, "sys": h.system})
 					events.append({"t": float(h.t_out), "node": h.node, "p": h.p_out, "seq": sq, "sys": h.system})
 					last_hit = h
-					if t == "bullet" and h.system == "hueso" and leg < 2 and randf() < DEFLECT.get(_bone_key(str(h.label)), 0.0):
+					if deflect.is_empty() and t == "bullet" and h.system == "hueso" and leg < 2 and randf() < DEFLECT.get(_bone_key(str(h.label)), 0.0):
 						deflect = h
-						break
 				events.sort_custom(func(x, y): return x.t < y.t)
 				if not deflect.is_empty():
 					events = events.filter(func(e): return e.t <= float(deflect.t_out) + 0.0001)
@@ -162,10 +176,10 @@ func process(actor: Actor, info: Dictionary) -> Dictionary:
 					break
 				# la bala se desvía en el hueso: nueva dirección y sigue desde la salida
 				var exit_w := anat.bind_to_world(str(deflect.node), deflect.p_out)
-				var ang := deg_to_rad(randf_range(15.0, 45.0)) * (1.0 if randf() < 0.5 else -1.0)
+				var ang := deg_to_rad(randf_range(10.0, 30.0)) * (1.0 if randf() < 0.5 else -1.0)
 				d = d.rotated(Vector3.BACK, ang).normalized()
 				o = exit_w
-				length = 0.45
+				length = 0.3
 				if left_depth < INF:
 					left_depth = maxf(left_depth - float(deflect.t_out), 0.04)
 				res.texts.append("La bala se desvió en %s" % deflect.label)
@@ -351,6 +365,38 @@ func _snap_to_eye(anat: AnatomyBody, point: Vector3, dir: Vector3, z: float) -> 
 			best = c.z
 	return best
 
+## Disparo a la altura de la boca: los dientes de la arcada que cruza el tiro se rompen primero (están adelante del
+## maxilar y la mandíbula; con la bala en el plano z = 0 el trazado a veces los rozaba sin tocarlos).
+func _mouth_hits(anat: AnatomyBody, point: Vector3, dir: Vector3) -> Array:
+	var out := []
+	for n in anat.groups:
+		var g: Dictionary = anat.groups[n]
+		if not str(g.label).begins_with("dientes"):
+			continue
+		var c := anat.bind_to_world(n, g.center)
+		var half: float = (g.aabb as AABB).size.y * 0.5 + 0.004
+		if absf(point.y - c.y) > half:
+			continue
+		var front := Vector3(c.x - dir.x * (g.aabb as AABB).size.x * 0.45, point.y, c.z)
+		out.append({"node": n, "label": g.label, "system": g.system, "p_in": anat.world_to_bind(n, front),
+			"p_out": anat.world_to_bind(n, front + dir * 0.012), "dir": anat.dir_to_bind(n, dir), "t_in": 0.0, "t_out": 0.012})
+	return out
+
+## Profundidad (z) del grupo más cercano en altura a `point` (si está a menos de `tol`), o NAN.
+func _snap_to_group(anat: AnatomyBody, labels: Array, point: Vector3, tol: float) -> float:
+	var best := NAN
+	var bd := tol
+	for lab in labels:
+		var n := anat.find_group(str(lab))
+		if n == "":
+			continue
+		var c := anat.bind_to_world(n, anat.groups[n].center)
+		var d := absf(c.y - point.y)
+		if d < bd:
+			bd = d
+			best = c.z
+	return best
+
 ## Ubicación (mundo) de una herida para la hemorragia: hueso que la mueve, punto y dirección de salida.
 func _loc(node: String, p_bind: Vector3, dir: Vector3) -> Dictionary:
 	if _anat == null or not _anat.groups.has(node):
@@ -358,7 +404,8 @@ func _loc(node: String, p_bind: Vector3, dir: Vector3) -> Dictionary:
 	return {"bone": str(_anat.groups[node].bone), "point": _anat.bind_to_world(node, p_bind), "dir": dir}
 
 const ARTERIAL := ["corazón", "aorta", "arterias y venas de cuello", "arterias y venas de muslo", "arterias y venas de brazo",
-	"arterias y venas de tórax", "arterias y venas de abdomen", "arterias y venas de pelvis"]
+	"arterias y venas de tórax", "arterias y venas de abdomen", "arterias y venas de pelvis", "arterias y venas de antebrazo",
+	"arterias y venas de rodilla", "arterias y venas de pierna"]
 
 func _apply_effect(label: String, text: String, res: Dictionary, k: float, loc := {}) -> void:
 	res.texts.append(text)

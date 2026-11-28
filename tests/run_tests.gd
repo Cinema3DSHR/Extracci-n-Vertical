@@ -6,6 +6,12 @@ var results := []
 var g: Game
 
 func _ready() -> void:
+	# anatomía con la que se prueba: variable de entorno ANATOMY (1 Z-Anatomy, 2 Tripo3D, 3 paquete). Por defecto 1, sin
+	# importar lo que haya guardado en la configuración del usuario.
+	var av := OS.get_environment("ANATOMY")
+	Settings.anatomy = int(av) if av != "" else 1
+	AnatomyBody.use_version(Settings.anatomy)
+	print("anatomía de la prueba: v", Settings.anatomy)
 	var filt := ""
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
@@ -565,7 +571,7 @@ func g_lesiones(p: Actor) -> String:
 ## perfora órganos y deja hemorragia; un puñetazo sólo quita vida.
 func g_anatomia(p: Actor) -> String:
 	for c in CharacterModel.all():
-		if not ResourceLoader.exists("res://assets/anatomy/fit/%s.scn" % c.id):
+		if not ResourceLoader.exists(AnatomyBody.fit_dir + "%s.scn" % c.id):
 			return "falta la anatomía ajustada de %s" % c.id
 	var e: Actor = g.tower.enemies[2]
 	await _place(p, Vector3(50, 0.05, 0))

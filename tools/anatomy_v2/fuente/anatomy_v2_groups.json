@@ -91,7 +91,8 @@
    "parts": [
     "clavícula der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v001",
@@ -107,7 +108,8 @@
    "parts": [
     "clavícula izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v002",
@@ -123,7 +125,8 @@
    "parts": [
     "costillas der 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v003",
@@ -139,7 +142,8 @@
    "parts": [
     "costillas der 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v004",
@@ -155,7 +159,8 @@
    "parts": [
     "costillas der 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v005",
@@ -171,7 +176,8 @@
    "parts": [
     "costillas der 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v006",
@@ -187,7 +193,8 @@
    "parts": [
     "costillas der 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v007",
@@ -203,7 +210,8 @@
    "parts": [
     "costillas der 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v008",
@@ -219,7 +227,8 @@
    "parts": [
     "costillas der 07"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v009",
@@ -235,7 +244,8 @@
    "parts": [
     "costillas der 08"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v010",
@@ -251,7 +261,8 @@
    "parts": [
     "costillas der 09"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v011",
@@ -267,7 +278,8 @@
    "parts": [
     "costillas der 10"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v012",
@@ -283,7 +295,8 @@
    "parts": [
     "costillas der 11"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v013",
@@ -299,7 +312,8 @@
    "parts": [
     "costillas der 12"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v014",
@@ -315,7 +329,8 @@
    "parts": [
     "costillas izq 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v015",
@@ -331,7 +346,8 @@
    "parts": [
     "costillas izq 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v016",
@@ -347,7 +363,8 @@
    "parts": [
     "costillas izq 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v017",
@@ -363,7 +380,8 @@
    "parts": [
     "costillas izq 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v018",
@@ -379,7 +397,8 @@
    "parts": [
     "costillas izq 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v019",
@@ -395,7 +414,8 @@
    "parts": [
     "costillas izq 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v020",
@@ -411,7 +431,8 @@
    "parts": [
     "costillas izq 07"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v021",
@@ -427,7 +448,8 @@
    "parts": [
     "costillas izq 08"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v022",
@@ -443,7 +465,8 @@
    "parts": [
     "costillas izq 09"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v023",
@@ -459,7 +482,8 @@
    "parts": [
     "costillas izq 10"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v024",
@@ -475,7 +499,8 @@
    "parts": [
     "costillas izq 11"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v025",
@@ -491,7 +516,8 @@
    "parts": [
     "costillas izq 12"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v026",
@@ -507,7 +533,8 @@
    "parts": [
     "costillas izq 13"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v027",
@@ -523,7 +550,8 @@
    "parts": [
     "costillas izq 14"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v028",
@@ -539,7 +567,8 @@
    "parts": [
     "cráneo"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v029",
@@ -555,7 +584,8 @@
    "parts": [
     "cúbito der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v030",
@@ -571,7 +601,8 @@
    "parts": [
     "cúbito izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v031",
@@ -587,7 +618,8 @@
    "parts": [
     "escápula der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v032",
@@ -603,7 +635,8 @@
    "parts": [
     "escápula izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v033",
@@ -619,7 +652,8 @@
    "parts": [
     "esternón"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v034",
@@ -635,7 +669,8 @@
    "parts": [
     "fémur der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v035",
@@ -651,7 +686,8 @@
    "parts": [
     "fémur izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v036",
@@ -667,7 +703,8 @@
    "parts": [
     "huesos de la mano der 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v037",
@@ -683,7 +720,8 @@
    "parts": [
     "huesos de la mano der 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v038",
@@ -699,7 +737,8 @@
    "parts": [
     "huesos de la mano der 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v039",
@@ -715,7 +754,8 @@
    "parts": [
     "huesos de la mano der 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v040",
@@ -731,7 +771,8 @@
    "parts": [
     "huesos de la mano der 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v041",
@@ -747,7 +788,8 @@
    "parts": [
     "huesos de la mano der 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v042",
@@ -763,7 +805,8 @@
    "parts": [
     "huesos de la mano izq 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v043",
@@ -779,7 +822,8 @@
    "parts": [
     "huesos de la mano izq 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v044",
@@ -795,7 +839,8 @@
    "parts": [
     "huesos de la mano izq 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v045",
@@ -811,7 +856,8 @@
    "parts": [
     "huesos de la mano izq 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v046",
@@ -827,7 +873,8 @@
    "parts": [
     "huesos de la mano izq 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v047",
@@ -843,7 +890,8 @@
    "parts": [
     "huesos de la mano izq 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v048",
@@ -859,7 +907,8 @@
    "parts": [
     "huesos del pie der 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v049",
@@ -875,7 +924,8 @@
    "parts": [
     "huesos del pie der 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v050",
@@ -891,7 +941,8 @@
    "parts": [
     "huesos del pie der 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v051",
@@ -907,7 +958,8 @@
    "parts": [
     "huesos del pie der 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v052",
@@ -923,7 +975,8 @@
    "parts": [
     "huesos del pie der 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v053",
@@ -939,7 +992,8 @@
    "parts": [
     "huesos del pie der 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v054",
@@ -955,7 +1009,8 @@
    "parts": [
     "huesos del pie der 07"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v055",
@@ -971,7 +1026,8 @@
    "parts": [
     "huesos del pie der 08"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v056",
@@ -987,7 +1043,8 @@
    "parts": [
     "huesos del pie der 09"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v057",
@@ -1003,7 +1060,8 @@
    "parts": [
     "huesos del pie der 10"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v058",
@@ -1019,7 +1077,8 @@
    "parts": [
     "huesos del pie der 11"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v059",
@@ -1035,7 +1094,8 @@
    "parts": [
     "huesos del pie izq 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v060",
@@ -1051,7 +1111,8 @@
    "parts": [
     "huesos del pie izq 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v061",
@@ -1067,7 +1128,8 @@
    "parts": [
     "huesos del pie izq 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v062",
@@ -1083,7 +1145,8 @@
    "parts": [
     "huesos del pie izq 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v063",
@@ -1099,7 +1162,8 @@
    "parts": [
     "huesos del pie izq 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v064",
@@ -1115,7 +1179,8 @@
    "parts": [
     "huesos del pie izq 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v065",
@@ -1131,7 +1196,8 @@
    "parts": [
     "huesos del pie izq 07"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v066",
@@ -1147,7 +1213,8 @@
    "parts": [
     "huesos del pie izq 08"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v067",
@@ -1163,7 +1230,8 @@
    "parts": [
     "huesos del pie izq 09"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v068",
@@ -1179,7 +1247,8 @@
    "parts": [
     "huesos del pie izq 10"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v069",
@@ -1195,7 +1264,8 @@
    "parts": [
     "huesos del pie izq 11"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v070",
@@ -1211,7 +1281,8 @@
    "parts": [
     "húmero der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v071",
@@ -1227,7 +1298,8 @@
    "parts": [
     "húmero izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v072",
@@ -1243,7 +1315,8 @@
    "parts": [
     "pelvis der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v073",
@@ -1259,7 +1332,8 @@
    "parts": [
     "pelvis izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v074",
@@ -1275,7 +1349,8 @@
    "parts": [
     "pelvis sacro"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v075",
@@ -1291,7 +1366,8 @@
    "parts": [
     "peroné der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v076",
@@ -1307,7 +1383,8 @@
    "parts": [
     "peroné izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v077",
@@ -1323,7 +1400,8 @@
    "parts": [
     "radio der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v078",
@@ -1339,7 +1417,8 @@
    "parts": [
     "radio izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v079",
@@ -1355,7 +1434,8 @@
    "parts": [
     "rótula der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v080",
@@ -1371,7 +1451,8 @@
    "parts": [
     "rótula izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v081",
@@ -1387,7 +1468,8 @@
    "parts": [
     "tibia der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v082",
@@ -1403,7 +1485,8 @@
    "parts": [
     "tibia izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v083",
@@ -1419,7 +1502,8 @@
    "parts": [
     "vértebras cervicales 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v084",
@@ -1435,7 +1519,8 @@
    "parts": [
     "vértebras cervicales 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v085",
@@ -1451,7 +1536,8 @@
    "parts": [
     "vértebras cervicales 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v086",
@@ -1467,7 +1553,8 @@
    "parts": [
     "vértebras cervicales 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v087",
@@ -1483,7 +1570,8 @@
    "parts": [
     "vértebras cervicales 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v088",
@@ -1499,7 +1587,8 @@
    "parts": [
     "vértebras cervicales 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v089",
@@ -1515,7 +1604,8 @@
    "parts": [
     "vértebras lumbares 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v090",
@@ -1531,7 +1621,8 @@
    "parts": [
     "vértebras lumbares 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v091",
@@ -1547,7 +1638,8 @@
    "parts": [
     "vértebras lumbares 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v092",
@@ -1563,7 +1655,8 @@
    "parts": [
     "vértebras lumbares 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v093",
@@ -1579,7 +1672,8 @@
    "parts": [
     "vértebras lumbares 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v094",
@@ -1595,7 +1689,8 @@
    "parts": [
     "vértebras lumbares 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v095",
@@ -1611,7 +1706,8 @@
    "parts": [
     "vértebras lumbares 07"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v096",
@@ -1627,7 +1723,8 @@
    "parts": [
     "vértebras lumbares 08"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v097",
@@ -1643,7 +1740,8 @@
    "parts": [
     "vértebras lumbares 09"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v098",
@@ -1659,7 +1757,8 @@
    "parts": [
     "vértebras lumbares 10"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v099",
@@ -1675,7 +1774,8 @@
    "parts": [
     "vértebras lumbares 11"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v100",
@@ -1691,7 +1791,8 @@
    "parts": [
     "vértebras torácicas 01"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v101",
@@ -1707,7 +1808,8 @@
    "parts": [
     "vértebras torácicas 02"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v102",
@@ -1723,7 +1825,8 @@
    "parts": [
     "vértebras torácicas 03"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v103",
@@ -1739,7 +1842,8 @@
    "parts": [
     "vértebras torácicas 04"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v104",
@@ -1755,7 +1859,8 @@
    "parts": [
     "vértebras torácicas 05"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v105",
@@ -1771,7 +1876,8 @@
    "parts": [
     "vértebras torácicas 06"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v106",
@@ -1787,7 +1893,8 @@
    "parts": [
     "vértebras torácicas 07"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v107",
@@ -1803,7 +1910,8 @@
    "parts": [
     "vértebras torácicas 08"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v108",
@@ -1819,7 +1927,8 @@
    "parts": [
     "vértebras torácicas 09"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v109",
@@ -1835,7 +1944,8 @@
    "parts": [
     "vértebras torácicas 10"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v110",
@@ -1851,7 +1961,8 @@
    "parts": [
     "vértebras torácicas 11"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v111",
@@ -1867,7 +1978,8 @@
    "parts": [
     "vértebras torácicas 12"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v112",
@@ -1883,7 +1995,8 @@
    "parts": [
     "tráquea y laringe"
    ],
-   "tex": "res://assets/anatomy_v2/tex/pulmones.jpg"
+   "tex": "res://assets/anatomy_v2/tex/pulmones.jpg",
+   "rigid": true
   },
   {
    "node": "v113",
@@ -1899,7 +2012,8 @@
    "parts": [
     "pulmón izq"
    ],
-   "tex": "res://assets/anatomy_v2/tex/pulmones.jpg"
+   "tex": "res://assets/anatomy_v2/tex/pulmones.jpg",
+   "rigid": true
   },
   {
    "node": "v114",
@@ -1915,7 +2029,8 @@
    "parts": [
     "pulmón der"
    ],
-   "tex": "res://assets/anatomy_v2/tex/pulmones.jpg"
+   "tex": "res://assets/anatomy_v2/tex/pulmones.jpg",
+   "rigid": true
   },
   {
    "node": "v115",
@@ -1931,7 +2046,8 @@
    "parts": [
     "intestinos"
    ],
-   "tex": "res://assets/anatomy_v2/tex/intestinos.jpg"
+   "tex": "res://assets/anatomy_v2/tex/intestinos.jpg",
+   "rigid": false
   },
   {
    "node": "v116",
@@ -1947,7 +2063,8 @@
    "parts": [
     "riñón izq"
    ],
-   "tex": "res://assets/anatomy_v2/tex/rinones.jpg"
+   "tex": "res://assets/anatomy_v2/tex/rinones.jpg",
+   "rigid": true
   },
   {
    "node": "v117",
@@ -1963,7 +2080,8 @@
    "parts": [
     "riñón der"
    ],
-   "tex": "res://assets/anatomy_v2/tex/rinones.jpg"
+   "tex": "res://assets/anatomy_v2/tex/rinones.jpg",
+   "rigid": true
   },
   {
    "node": "v118",
@@ -1979,7 +2097,8 @@
    "parts": [
     "corazón"
    ],
-   "tex": "res://assets/anatomy_v2/tex/corazon.jpg"
+   "tex": "res://assets/anatomy_v2/tex/corazon.jpg",
+   "rigid": true
   },
   {
    "node": "v119",
@@ -1995,7 +2114,8 @@
    "parts": [
     "cerebelo y tronco cerebral"
    ],
-   "tex": "res://assets/anatomy_v2/tex/cerebro.jpg"
+   "tex": "res://assets/anatomy_v2/tex/cerebro.jpg",
+   "rigid": true
   },
   {
    "node": "v120",
@@ -2011,7 +2131,8 @@
    "parts": [
     "cerebro"
    ],
-   "tex": "res://assets/anatomy_v2/tex/cerebro.jpg"
+   "tex": "res://assets/anatomy_v2/tex/cerebro.jpg",
+   "rigid": true
   },
   {
    "node": "v121",
@@ -2027,7 +2148,8 @@
    "parts": [
     "ojo izq"
    ],
-   "tex": "res://assets/anatomy_v2/tex/ojos.jpg"
+   "tex": "res://assets/anatomy_v2/tex/ojos.jpg",
+   "rigid": true
   },
   {
    "node": "v122",
@@ -2043,7 +2165,8 @@
    "parts": [
     "ojo der"
    ],
-   "tex": "res://assets/anatomy_v2/tex/ojos.jpg"
+   "tex": "res://assets/anatomy_v2/tex/ojos.jpg",
+   "rigid": true
   },
   {
    "node": "v123",
@@ -2059,7 +2182,8 @@
    "parts": [
     "estómago"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v124",
@@ -2075,7 +2199,8 @@
    "parts": [
     "hígado"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v125",
@@ -2091,7 +2216,8 @@
    "parts": [
     "páncreas"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v126",
@@ -2107,7 +2233,8 @@
    "parts": [
     "vesícula"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v127",
@@ -2123,7 +2250,8 @@
    "parts": [
     "testículos"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v128",
@@ -2139,7 +2267,8 @@
    "parts": [
     "vejiga"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v129",
@@ -2155,7 +2284,8 @@
    "parts": [
     "órganos de pelvis"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v130",
@@ -2171,7 +2301,8 @@
    "parts": [
     "esófago"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v131",
@@ -2187,7 +2318,8 @@
    "parts": [
     "tiroides"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": true
   },
   {
    "node": "v132",
@@ -2203,7 +2335,8 @@
    "parts": [
     "aorta y grandes vasos"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v133",
@@ -2219,7 +2352,8 @@
    "parts": [
     "arterias y venas de antebrazo der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v134",
@@ -2235,7 +2369,8 @@
    "parts": [
     "arterias y venas de antebrazo izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v135",
@@ -2251,7 +2386,8 @@
    "parts": [
     "arterias y venas de brazo der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v136",
@@ -2267,7 +2403,8 @@
    "parts": [
     "arterias y venas de brazo izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v137",
@@ -2283,7 +2420,8 @@
    "parts": [
     "arterias y venas de cuello"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v138",
@@ -2299,7 +2437,8 @@
    "parts": [
     "arterias y venas de muslo der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v139",
@@ -2315,7 +2454,8 @@
    "parts": [
     "arterias y venas de muslo izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v140",
@@ -2331,7 +2471,8 @@
    "parts": [
     "arterias y venas de pelvis"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v141",
@@ -2347,7 +2488,8 @@
    "parts": [
     "arterias y venas de pierna der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v142",
@@ -2363,7 +2505,8 @@
    "parts": [
     "arterias y venas de pierna izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v143",
@@ -2379,7 +2522,8 @@
    "parts": [
     "arterias y venas de rodilla der"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   },
   {
    "node": "v144",
@@ -2395,7 +2539,8 @@
    "parts": [
     "arterias y venas de rodilla izq"
    ],
-   "tex": ""
+   "tex": "",
+   "rigid": false
   }
  ]
 }
