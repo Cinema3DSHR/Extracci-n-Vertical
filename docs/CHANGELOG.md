@@ -2,7 +2,8 @@
 
 ## Sin versión — anatomía liviana (v2), sólo recursos
 
-* Nuevos modelos separados en `assets/anatomy_v2/` (≈249 000 triángulos, 6,5 MB de archivos, texturas a 1024 px, contra 1,81 M y 216 MB de la anatomía actual): esqueleto de 98 piezas, músculo sin ojos, corazón, cerebro, ojos, pulmones, intestinos y riñones (Tripo3D); hígado, estómago, páncreas, vesícula, arterias y venas, aparato reproductor, tiroides y esófago (de la anatomía actual, acomodados al esqueleto nuevo). Todavía no están conectados al juego; ver `docs/ANATOMIA_V2.md`.
+* Piezas ensambladas y corregidas contra el músculo (`tools/anatomy_v2/ensamblar_v2.py`): cráneo, ojos, cadera, clavículas, vasos y genitales ajustados.
+* Nuevos modelos separados en `assets/anatomy_v2/` (≈249 000 triángulos, 6,5 MB de archivos, texturas a 2048 px (sin bajar), contra 1,81 M y 216 MB de la anatomía actual): esqueleto de 98 piezas, músculo sin ojos, corazón, cerebro, ojos, pulmones, intestinos y riñones (Tripo3D); hígado, estómago, páncreas, vesícula, arterias y venas, aparato reproductor, tiroides y esófago (de la anatomía actual, acomodados al esqueleto nuevo). Todavía no están conectados al juego; ver `docs/ANATOMIA_V2.md`.
 
 ## 0.4.0 — escenario liviano (según el informe del Mali-G57)
 

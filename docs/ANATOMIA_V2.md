@@ -1,5 +1,9 @@
 # Anatomía liviana (v2) — en construcción
 
+**Dónde está cada cosa.** `assets/anatomy_v2/fuentes/` guarda las piezas tal como salieron de Tripo y de Z-Anatomy.
+`assets/anatomy_v2/*.glb` son las piezas **ensambladas**: todas en metros, ya ubicadas y corregidas contra el músculo
+(`tools/anatomy_v2/ensamblar_v2.py`, 12 s con Blender). Esas son las que se pegan a los personajes.
+
 Reemplazo de la anatomía de Z-Anatomy (1,81 M de triángulos por personaje, 216 MB en los 6 `.scn`) por piezas separadas
 y livianas. **Todavía no está conectada al juego**: los modelos están en `assets/anatomy_v2/` y se probaron sólo en
 capturas (ver `docs/CHANGELOG.md`). Mismo plano de juego, mismo esqueleto de personaje: la idea es pegarlas con
@@ -44,6 +48,26 @@ capturas (`ancho × alto × fondo`, centro):
 Las piezas de Z-Anatomy ya vienen en su sitio (`importar_anatomia_juego.py`). Medido contra la caja torácica del esqueleto (y 1,116–1,473 m, z hasta +0,048): los pulmones llegan a y 1,48 (la tráquea sube por el cuello a propósito) y z +0,035; el corazón a z +0,042; ninguna otra pieza del tórax sobrepasa las costillas. El modelo de órganos «completo»
 que el dueño pasó primero se descartó: era más grande que el esqueleto y no entraba en la caja torácica.
 
+## Ajuste contra el músculo (qué se corrigió y cómo se midió)
+
+El músculo (`musculo.glb`) es la referencia del volumen del cuerpo. Se midió, altura por altura (cada 10 cm), cuánto
+sobresalía el esqueleto por atrás y por los costados, y se corrigió con `deform()` en `ensamblar_v2.py`:
+
+* **Tronco y columna:** el esqueleto estaba 1–5 cm más atrás que el músculo (columna y sacro asomaban por la espalda).
+  Se adelantó y se comprimió en profundidad por tramos (y 0,85–1,5 m). Ahora el borde de atrás queda dentro del músculo a todas
+  las alturas (tope: y 1,1 m, a ras).
+* **Cráneo:** era 5 cm más profundo que la cabeza del músculo y sus órbitas quedaban a ±4,6 cm y 1,6 cm más arriba que los ojos
+  del músculo. Se lo achicó (x −14 %, z −25 %) y se lo bajó 1,7 cm.
+* **Ojos:** cada globo (de Tripo) se separa del par por componentes conectados, se escala a 26 mm y se centra en su órbita
+  (±3,6 cm, y 1,617, z 0,064), que coincide con las aberturas de los ojos del músculo. Los ojos de Z-Anatomy no se usan.
+* **Cadera:** el esqueleto era más ancho que el músculo; la pelvis se angostó un 12 %.
+* **Clavículas:** sobresalían 4–6 mm por arriba del músculo; se bajó el hombro 12 mm.
+* **Antebrazo y mano:** el esqueleto asomaba por delante del músculo; se llevó 2 cm hacia atrás.
+* **Vasos:** los de brazos y piernas se meten dentro del volumen del músculo (se limitan a su rango x,z por altura, con 7 mm de
+  margen); antes las arterias del antebrazo quedaban por fuera.
+* **Aparato reproductor:** los genitales externos (testículos, glande, cuerpos cavernosos) se adelantaron 2,5 cm para que salgan
+  por delante de la pelvis y no queden junto al colon; vejiga y próstata quedan dentro de la pelvis.
+
 ## Pendiente
 
 * Ponerle nombre a cada hueso (costillas, vértebras, falanges…) y fracturarlos con la misma regla (`fracture_bones.py`).
@@ -64,13 +88,12 @@ más pesado después del esqueleto y el músculo: se pueden simplificar más si 
 |---|---|---|
 | Triángulos por personaje | 1 810 468 (1 023 293 sin los fragmentos de huesos) | 248 931 |
 | Mallas en memoria (posición, normal, UV, índices) | — | 7,6 MB (una vez) |
-| Texturas en el teléfono (comprimidas, con mipmaps) | casi ninguna (colores por material) | 12,6 MB a 1024 px (eran 50 MB a 2048 px) |
-| Disco | 216 MB | 6,5 MB las piezas + ≈ 30 MB al pegarlas a los 6 personajes |
+| Texturas en el teléfono (comprimidas, con mipmaps) | casi ninguna (colores por material) | ≈ 50 MB: 9 texturas de 2048 px (6 órganos + 3 del músculo) |
+| Disco | 216 MB | ≈ 15 MB las piezas ensambladas (más 15 MB de fuentes) |
 
-La cifra de «≈ 30 MB» sale de la proporción medida en los `.scn` actuales (216 MB / (6 × 1,81 M triángulos) ≈ 20 bytes por
-triángulo, con pesos de piel) aplicada a 249 000 triángulos × 6 personajes. Es una estimación: se mide de verdad cuando
-se ajusten con `fit_anatomy.gd`. Las texturas de los órganos y del músculo se bajaron de 2048 a 1024 píxeles con
-`tools/anatomy_v2/bajar_texturas.py`.
+**Las texturas NO se bajan por peso.** El dueño pidió explícitamente calidad máxima: sólo se reducirán si una medición real
+de fluidez en el teléfono muestra que las texturas la afectan. (Una vez se bajaron a 1024 px por iniciativa propia, sin medir
+nada; se revirtió.) La fluidez sólo se puede medir en un teléfono real: el render por software de este entorno no sirve.
 
 ## Notas para pegarla a los personajes
 
