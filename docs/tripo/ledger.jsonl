@@ -1,2 +1,10 @@
 {"ts":"2026-11-28T14:55:00Z","task":"generate_image esqueleto A-pose frontal (flux.1_kontext_pro, prueba)","task_id":"d9087793-541e-4a7f-aa7e-18b5c9d29045","balance_before":500,"balance_after":495,"spent":5,"notes":"1024x1024, trae marca de agua en la esquina inferior derecha"}
 {"ts":"2026-11-28T15:10:00Z","task":"image_to_model esqueleto (generate_parts=true, texture=false, face_limit=40000)","task_id":"27db9466-bc7e-4e10-91cc-b3720be9c42f","balance_before":495,"balance_after":455,"spent":40,"notes":"imagen recortada sin marca de agua; modelo por defecto"}
+{"ts":"2026-11-28T16:20:00Z","task":"generate_image corazon (flux.1_kontext_pro)","task_id":"fdd69d82-395a-42db-8f1a-397a34e4ef2e","spent":5}
+{"ts":"2026-11-28T16:20:00Z","task":"generate_image cerebro (flux.1_kontext_pro)","task_id":"0a13d110-6a9c-4707-af04-38897d01aa8b","spent":5}
+{"ts":"2026-11-28T16:20:00Z","task":"generate_image ojos (flux.1_kontext_pro)","task_id":"3874557a-7c62-426e-9377-d9fe5f5ad582","spent":5}
+{"ts":"2026-11-28T16:20:00Z","task":"generate_image urogenital (flux.1_kontext_pro)","task_id":"d8b33819-566e-48f6-85bf-81b49157d4c1","spent":5}
+{"ts":"2026-11-28T16:20:00Z","task":"saldo tras 4 imágenes de órganos","balance_after":435}
+{"ts": "2026-11-28T15:37:03Z", "task": "image_to_model corazon {} face_limit=10000 texture", "task_id": "a96970ea-017f-45a9-a60a-c47a6f932a4d", "balance_before": 435, "balance_after": 405, "spent": 30}
+{"ts": "2026-11-28T15:38:48Z", "task": "image_to_model ojos {} face_limit=8000 texture", "task_id": "6397555e-9b63-4ca2-99a6-7995810c66a8", "balance_before": 405, "balance_after": 345, "spent": 60}
+{"ts": "2026-11-28T15:38:55Z", "task": "image_to_model cerebro {} face_limit=12000 texture", "task_id": "57b7fa86-0ff4-4e7e-929d-dfe7d4353c79", "balance_before": 405, "balance_after": 345, "spent": 60}
