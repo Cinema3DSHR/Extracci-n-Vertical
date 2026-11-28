@@ -104,6 +104,7 @@ func _ready() -> void:
 	_head(e, "Partículas")
 	_option(e, "particles", "Chispas, polvo y sangre", Settings.LEVELS)
 	_head(e, "Daño y cámara lenta")
+	_option(e, "anatomy", "Anatomía de los rayos X (próxima partida)", ["Z-Anatomy (la de siempre)", "Liviana de Tripo3D", "Paquete comprado"], [1, 2, 3])
 	_option(e, "xray", "Rayos X en cámara lenta", ["Apagado", "Sólo huesos", "Huesos, órganos y vasos"])
 	_option(e, "xray_hits", "Cuándo se ven los rayos X", ["Sólo al morir", "En cada impacto grave y al morir"])
 	_option(e, "bullet_time", "Cámara lenta (bullet time)", ["Nunca", "Tiros decisivos", "Siempre que hiere"])

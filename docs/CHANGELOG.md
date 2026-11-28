@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin versión — selector de anatomía en Configuración
+
+* Configuración → Efectos → «Anatomía de los rayos X»: Z-Anatomy (la de siempre, por defecto) · liviana de Tripo3D · paquete comprado. Se guarda en `Settings.anatomy` y se aplica en la próxima partida. 20 pruebas, 0 fallas.
+
 ## Sin versión — anatomía v3 (opcional, apagada por defecto)
 
 * `AnatomyBody.use_version(3)`: esqueleto y órganos separados de un paquete comprado (costillas una por una, dedos, bazo, vejiga…), huesos rígidos, corazón/cerebro/ojos de Tripo3D y vasos principales. `assets/anatomy/fit_v3/` (51 MB). Sin archivos sueltos del paquete en el repo (licencia). 20 pruebas, 0 fallas.
