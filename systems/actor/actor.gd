@@ -1135,7 +1135,8 @@ func take_damage(info: Dictionary) -> void:
 			var dd: Vector3 = info.get("dir", Vector3(-facing, 0, 0))
 			if Blood.instance:
 				Blood.instance.spray(bpd, dd, true, pw > 1.2, pw)
-				Blood.instance.wound(self, str(info.get("bone", "")), bpd, dd, pw, false, float(afx_d.get("wound", 1.0)))
+				var we := wound_points(rd.get("path", []))
+				Blood.instance.wound(self, str(info.get("bone", "")), bpd, dd, pw, false, float(afx_d.get("wound", 1.0)), we.entry, we.exit, we.bone)
 			Dismember.apply_hit(self, info, false)
 			velocity.x += signf(dd.x) * minf(pw * 0.9, 2.2)        # el impacto sacude el cuerpo (se desliza un poco)
 			if state == State.DEAD and is_on_floor():
@@ -1188,7 +1189,8 @@ func take_damage(info: Dictionary) -> void:
 			var power := clampf(float(info.get("damage", amount)) / 30.0, 0.5, 3.0) * float(afx.get("blood", 1.0))
 			Blood.instance.spray(bp, dir, through or float(afx.get("wound", 1.0)) > 1.6, amount > 30.0, power)      # entrada y, si atravesó, salida
 			if t in ["bullet", "fragment"]:
-				Blood.instance.wound(self, str(info.get("bone", "")), bp, dir, power, through, float(afx.get("wound", 1.0)))
+				var we := wound_points(info.get("bullet_path", []))
+				Blood.instance.wound(self, str(info.get("bone", "")), bp, dir, power, through, float(afx.get("wound", 1.0)), we.entry, we.exit if through else Vector3.INF, we.bone)
 		else:
 			Fx.blood(bp, dir, 1.0)
 	if health <= 0.0:
@@ -1196,6 +1198,28 @@ func take_damage(info: Dictionary) -> void:
 		Dismember.apply_hit(self, info, true)         # el tiro que mata también puede arrancar el miembro
 		return
 	_react(info, amount)
+
+## Dónde entró y salió la bala del cuerpo (mundo), según el recorrido por la anatomía que devuelve Injuries: el primer y el
+## último tramo real (seq ≥ 0). Para pegar el orificio rojo exactamente ahí.
+func wound_points(path: Array) -> Dictionary:
+	var out := {"entry": Vector3.INF, "exit": Vector3.INF, "bone": ""}
+	var anat := AnatomyBody.for_actor(self) if skel else null
+	if anat == null or not anat.available:
+		return out
+	var first := {}
+	var last := {}
+	for e in path:
+		if int(e.get("seq", -1)) < 0 or not anat.groups.has(str(e.get("node", ""))):
+			continue
+		if first.is_empty():
+			first = e
+		last = e
+	if first.is_empty():
+		return out
+	out.entry = anat.bind_to_world(str(first.node), first.p)
+	out.bone = str(anat.groups[str(first.node)].bone)
+	out.exit = anat.bind_to_world(str(last.node), last.p)
+	return out
 
 ## Sacudida breve del cuerpo muerto al recibir un impacto (se aplica sobre el modelo, sin tocar la animación de muerte).
 func _play_hit_jolt() -> void:

@@ -171,9 +171,28 @@ func clear() -> void:
 var _wound_stain_mat: StandardMaterial3D
 var _holes_all: Array = []
 var _wound_mat: StandardMaterial3D
-func wound(a: Actor, bone: String, point: Vector3, dir: Vector3, power: float, through := false, wound_k := 1.0) -> void:
-	if a == null or a.skel == null or bone == "" or a.skel.find_bone(bone) < 0:
+## entry / exit (mundo) y entry_bone: dónde entró y salió la bala del cuerpo según la anatomía (AnatomyBody). Si se dan, el
+## orificio queda EXACTAMENTE ahí, a la altura del músculo (apenas por fuera de huesos y órganos, no sobre la ropa ni el
+## casco) y pegado al hueso que la bala tocó: sigue al cuerpo cuando se mueve. Si no, se estima con el punto de la zona de impacto.
+func wound(a: Actor, bone: String, point: Vector3, dir: Vector3, power: float, through := false, wound_k := 1.0,
+		entry := Vector3.INF, exit := Vector3.INF, entry_bone := "") -> void:
+	if a == null or a.skel == null:
 		return
+	if entry != Vector3.INF and entry_bone != "" and a.skel.find_bone(entry_bone) >= 0:
+		bone = entry_bone
+	if bone == "" or a.skel.find_bone(bone) < 0:
+		return
+	if entry == Vector3.INF:
+		# sin recorrido anatómico (la bala rozó la zona de impacto sin cruzar huesos ni órganos): el orificio va en el punto
+		# del hueso más cercano a la trayectoria, y no se inventa una salida (antes quedaba flotando lejos del cuerpo)
+		var bi := a.skel.find_bone(bone)
+		var b0 := a.skel.global_transform * a.skel.get_bone_global_pose(bi).origin
+		var b1 := b0
+		var kids := a.skel.get_bone_children(bi)
+		if not kids.is_empty():
+			b1 = a.skel.global_transform * a.skel.get_bone_global_pose(kids[0]).origin
+		entry = _closest_to_line(b0, b1, point, dir.normalized())
+		through = false
 	if _wound_mat == null:
 		_wound_mat = StandardMaterial3D.new()
 		_wound_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -182,10 +201,15 @@ func wound(a: Actor, bone: String, point: Vector3, dir: Vector3, power: float, t
 		_wound_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_wound_mat.no_depth_test = true            # siempre visible sobre la ropa (se oculta durante los rayos X)
 		_wound_mat.render_priority = 4
+		_wound_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		_wound_mat.billboard_keep_scale = true
 	var att := BoneAttachment3D.new()
 	att.bone_name = bone
 	att.set_meta("no_tech", true)
 	a.skel.add_child(att)
+	# el anclaje recién creado todavía está en el origen hasta el próximo cuadro: se lo pone YA sobre el hueso, si no el
+	# orificio se ubica respecto del origen y después aparece corrido (flotando lejos del cuerpo)
+	att.global_transform = a.skel.global_transform * a.skel.get_bone_global_pose(a.skel.find_bone(bone))
 	_holes_all.append(att)
 	_holes_all = _holes_all.filter(func(x): return is_instance_valid(x))
 	var holes := a.get_meta("wound_holes", []) as Array
@@ -218,6 +242,12 @@ func wound(a: Actor, bone: String, point: Vector3, dir: Vector3, power: float, t
 		var p := point + dir.normalized() * inset + Vector3(0, 0, zd)
 		if side[0] > 0.0:
 			p = point + dir.normalized() * (inset * 1.9 + 0.03) + Vector3(0, 0, zd)
+		# con la anatomía: en el punto real de entrada / salida, sobre el músculo (un poco por fuera de lo que tocó la bala)
+		var soft := 0.008 if bone.trim_prefix("mixamorig_").begins_with("Head") else 0.02
+		if side[0] < 0.0 and entry != Vector3.INF:
+			p = entry - dir.normalized() * soft
+		elif side[0] > 0.0 and exit != Vector3.INF:
+			p = exit + dir.normalized() * soft
 		mi.global_transform = Transform3D(Basis.looking_at(Vector3(0, 0, -1), Vector3.UP).rotated(Vector3.BACK, randf() * TAU), p)
 		if side[0] < 0.0:
 			# mancha de sangre que se va extendiendo sobre la ropa alrededor del orificio (se ve la herida aunque no mate)
@@ -230,6 +260,8 @@ func wound(a: Actor, bone: String, point: Vector3, dir: Vector3, power: float, t
 				_wound_stain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 				_wound_stain_mat.no_depth_test = true
 				_wound_stain_mat.render_priority = 3
+				_wound_stain_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+				_wound_stain_mat.billboard_keep_scale = true
 			var st := MeshInstance3D.new()
 			var sq := QuadMesh.new()
 			sq.size = Vector2(sz, sz) * 1.9
@@ -241,6 +273,19 @@ func wound(a: Actor, bone: String, point: Vector3, dir: Vector3, power: float, t
 			st.global_transform = Transform3D(Basis.looking_at(Vector3(0, 0, -1), Vector3.UP).rotated(Vector3.BACK, randf() * TAU), p + Vector3(0, 0, -0.004))
 			st.scale = Vector3(0.5, 0.5, 1.0)
 			st.create_tween().tween_property(st, "scale", Vector3(1.0 + 0.25 * minf(wound_k, 2.0), 1.0 + 0.25 * minf(wound_k, 2.0), 1.0), 9.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+## Punto del segmento a-b más cercano a la recta (p, d).
+static func _closest_to_line(a: Vector3, b: Vector3, p: Vector3, d: Vector3) -> Vector3:
+	var best := a
+	var bd := INF
+	for i in 21:
+		var q := a.lerp(b, i / 20.0)
+		var v := q - p
+		var dist := (v - d * v.dot(d)).length()
+		if dist < bd:
+			bd = dist
+			best = q
+	return best
 
 ## Distancia de la piel al plano del juego (z = 0) según el hueso: el orificio se pega a la superficie del cuerpo y no flota.
 static func _inset(bone: String) -> float:

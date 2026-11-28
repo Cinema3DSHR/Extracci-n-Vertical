@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin versión — orificios rojos pegados al cuerpo
+
+* El orificio de bala (y su mancha) va en el punto REAL donde la bala entra / sale del cuerpo según la anatomía (centro del tórax = centro del tórax), a la altura del músculo, pegado al hueso que tocó; siempre de cara a la cámara. Se corrigió un error de fondo: el anclaje recién creado estaba en el origen y el orificio aparecía corrido, flotando. Sin recorrido anatómico, va al hueso más cercano a la trayectoria y no se inventa salida. `tests/heridas_shots.tscn`. 20 pruebas, 0 fallas (v1 y v3).
+
 ## Sin versión — fracturas, boca, órganos y cráneo en las tres anatomías
 
 * Cráneo sin abollar y órganos dentro de las costillas (piezas rígidas), fracturas con fragmentos para v2 y v3 (dientes que saltan), esquirlas según munición, tiros a la boca, profundidad de tiro al torso, trazado de bala exacto con triángulos chicos, sangre pulsátil en más arterias. `tests/anatomia_disparos.tscn`. `ANATOMY=1|2|3 tools/run_tests.sh`: 20 pruebas, 0 fallas en las tres. Detalle en `docs/ANATOMIA_V2.md`.
