@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin versión — anatomía v2 dentro del juego (opcional, apagada por defecto)
+
+* `AnatomyBody.use_v2()` elige `assets/anatomy/fit_v2/` (28 MB para los 6 personajes) en vez de `assets/anatomy/fit/` (216 MB). Texturas de los órganos de Tripo en los rayos X. Herramientas en `tools/anatomy_v2/`. `tests/anatomia_shots.tscn` compara v1 y v2. 20 pruebas, 0 fallas.
+
 ## Sin versión — anatomía liviana (v2), sólo recursos
 
 * Piezas ensambladas y corregidas contra el músculo (`tools/anatomy_v2/ensamblar_v2.py`): cráneo, ojos, cadera, clavículas, vasos y genitales ajustados.

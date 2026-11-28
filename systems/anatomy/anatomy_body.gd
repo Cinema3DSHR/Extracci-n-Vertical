@@ -15,7 +15,17 @@ extends Node
 ##    las grietas entre fragmentos y los más cercanos al impacto se desprenden y salen volando (Gibs).
 ##  * Shader de heridas sobre la anatomía: túnel de bala, esquirla alojada, estallido. Usa la posición de enlace (CUSTOM0).
 
-const FIT_DIR := "res://assets/anatomy/fit/"
+const FIT_DIR_V1 := "res://assets/anatomy/fit/"          ## anatomía de Z-Anatomy (1,8 M de triángulos por personaje)
+const FIT_DIR_V2 := "res://assets/anatomy/fit_v2/"        ## anatomía liviana v2 (docs/ANATOMIA_V2.md)
+static var fit_dir := FIT_DIR_V1
+
+## Elige qué anatomía usa el juego. Hay que llamarla antes de empezar la partida (vacía las cachés).
+static func use_v2(on: bool) -> void:
+	fit_dir = FIT_DIR_V2 if on else FIT_DIR_V1
+	_cpu.clear()
+	_cpu_frags.clear()
+	_scenes.clear()
+	_warming.clear()
 const MAX_WOUNDS := 6
 static var only_system := ""          ## (prueba) dibuja sólo ese sistema
 static var hide_muscles := true       ## los rayos X no dibujan músculos: huesos, órganos, vasos y ojos (como Sniper Elite)
@@ -67,7 +77,7 @@ static func for_actor(a: Actor) -> AnatomyBody:
 ## Arma los datos de CPU (triángulos para el trazado de balas, fragmentos) de un personaje. Es pesado con la anatomía
 ## de calidad máxima: Game lo adelanta en un hilo al empezar la partida (warm), así el primer disparo no congela el juego.
 static func _build_cpu(id: String) -> void:
-	var path := FIT_DIR + id + ".scn"
+	var path := fit_dir + id + ".scn"
 	if not ResourceLoader.exists(path):
 		return
 	var ps: PackedScene = null
@@ -91,7 +101,7 @@ static func _build_cpu(id: String) -> void:
 			fr[str(m.get_meta("parent"))] = list
 			continue
 		# el trazado de la bala usa un TriangleMesh nativo (con BVH) que se arma recién la primera vez que hace falta
-		data[str(m.name)] = {"aabb": m.mesh.get_aabb(), "label": str(m.get_meta("label")), "system": str(m.get_meta("system")),
+		data[str(m.name)] = {"aabb": m.mesh.get_aabb(), "label": str(m.get_meta("label")), "system": str(m.get_meta("system")), "tex": str(m.get_meta("tex", "")),
 			"bone": str(m.get_meta("bone")), "center": m.get_meta("center_bind"), "radius": float(m.get_meta("radius", 0.1)),
 			"mesh": m.mesh, "tm": null}
 	inst.free()
@@ -103,7 +113,7 @@ static var _warming := {}
 static func warm(id: String) -> void:
 	if _cpu.has(id) or _warming.has(id):
 		return
-	var path := FIT_DIR + id + ".scn"
+	var path := fit_dir + id + ".scn"
 	if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
 		_warming[id] = true
 
@@ -122,7 +132,7 @@ func _setup() -> void:
 		_bind_of[b] = i
 		_bone_of_bind[i] = b
 	var id := actor.character_id
-	var path := FIT_DIR + id + ".scn"
+	var path := fit_dir + id + ".scn"
 	if not ResourceLoader.exists(path):
 		push_warning("Sin anatomía ajustada para " + id + " (correr tools/anatomy/fit_anatomy.gd)")
 		return
@@ -455,6 +465,9 @@ func _update_material(node: String) -> void:
 			if str(g.label).begins_with(k):
 				bc = ORGAN_COLOR[k]
 	m.set_shader_parameter("base_color", bc)
+	if str(g.get("tex", "")) != "" and ResourceLoader.exists(str(g.tex)):
+		m.set_shader_parameter("albedo_tex", load(str(g.tex)))
+		m.set_shader_parameter("use_tex", 1.0)
 	m.set_shader_parameter("is_muscle", 1.0 if g.system == "musculo" else 0.0)
 	m.set_shader_parameter("kind", {"organo": 1.0, "vaso": 2.0, "nervio": 3.0}.get(g.system, 0.0))
 	if str(g.label).begins_with("ojo"):
@@ -726,6 +739,8 @@ uniform vec3 axis = vec3(0.0, 1.0, 0.0);
 uniform vec4 base_color : source_color = vec4(0.9, 0.9, 0.8, 1.0);
 uniform float is_muscle = 0.0;
 uniform float kind = 0.0;      // 0 hueso · 1 órgano · 2 vaso · 3 nervio / ojo
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform float use_tex = 0.0;   // 1 = el grupo trae su textura (anatomía v2): se usa en vez de las manchas procedurales
 global uniform float tech_xray;
 uniform vec3 eye_c = vec3(0.0);
 uniform float eye_r = 0.012;
@@ -737,6 +752,7 @@ uniform int w_count = 0;
 """ + _ZONE_FUNC + """
 varying vec3 lp;
 varying vec3 wp;
+varying vec2 uvv;
 float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vnoise(vec3 p) {
 	vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -745,6 +761,7 @@ float vnoise(vec3 p) {
 }
 void vertex() {
 	lp = CUSTOM0.xyz;
+	uvv = UV;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
@@ -789,6 +806,11 @@ void fragment() {
 		col = mix(col, vec3(0.90, 0.84, 0.72) * (0.85 + 0.15 * fib), tend);
 		relief = (fib - 0.5) * 0.9 + (bun - 0.5) * 0.5;
 		shine = 0.55 + fat * 0.3;
+	} else if (use_tex > 0.5) {
+		// anatomía v2: la textura del órgano (de Tripo3D); sólo se aviva un poco para la luz propia de la toma
+		col = texture(albedo_tex, uvv).rgb * 1.08;
+		relief = 0.0;
+		shine = 0.7;
 	} else if (kind > 0.5 && kind < 1.5) {
 		// vísceras: manchas húmedas y vetas finas de capilares
 		float m1 = vnoise(lp * 38.0);
@@ -828,7 +850,7 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float spec = pow(clamp(dot(NORMAL, normalize(L + VIEW)), 0.0, 1.0), 48.0) * shine;
 	// órganos como cristal rojizo: se ven los huesos que están detrás
-	ALPHA = (kind > 0.5 && kind < 1.5) ? 0.38 : 1.0;
+	ALPHA = (kind > 0.5 && kind < 1.5) ? (use_tex > 0.5 ? 0.88 : 0.38) : 1.0;
 	ALPHA = mix(ALPHA, min(ALPHA, 0.18), occluder(wp));
 	ALBEDO = col * 0.12;
 	ROUGHNESS = 0.3;

@@ -1,0 +1,898 @@
+[
+ {
+  "node": "cráneo",
+  "label": "cráneo",
+  "system": "hueso",
+  "bone": "mixamorig_Head",
+  "origen": "tripo_part_0",
+  "tris": 5666
+ },
+ {
+  "node": "escápula izq",
+  "label": "escápula izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftShoulder",
+  "origen": "tripo_part_1",
+  "tris": 1079
+ },
+ {
+  "node": "húmero izq",
+  "label": "húmero izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftArm",
+  "origen": "tripo_part_1",
+  "tris": 687
+ },
+ {
+  "node": "pelvis sacro",
+  "label": "pelvis sacro",
+  "system": "hueso",
+  "bone": "mixamorig_Hips",
+  "origen": "tripo_part_10",
+  "tris": 1586
+ },
+ {
+  "node": "cúbito izq",
+  "label": "cúbito izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftForeArm",
+  "origen": "tripo_part_11",
+  "tris": 522
+ },
+ {
+  "node": "huesos del pie der 01",
+  "label": "huesos del pie der 01",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_78",
+  "tris": 82
+ },
+ {
+  "node": "huesos del pie der 02",
+  "label": "huesos del pie der 02",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_50",
+  "tris": 151
+ },
+ {
+  "node": "huesos del pie der 03",
+  "label": "huesos del pie der 03",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_40",
+  "tris": 186
+ },
+ {
+  "node": "huesos del pie der 04",
+  "label": "huesos del pie der 04",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_88",
+  "tris": 57
+ },
+ {
+  "node": "huesos del pie der 05",
+  "label": "huesos del pie der 05",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_60",
+  "tris": 119
+ },
+ {
+  "node": "huesos del pie der 06",
+  "label": "huesos del pie der 06",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_12",
+  "tris": 349
+ },
+ {
+  "node": "huesos del pie der 07",
+  "label": "huesos del pie der 07",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_32",
+  "tris": 296
+ },
+ {
+  "node": "huesos del pie der 08",
+  "label": "huesos del pie der 08",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_51",
+  "tris": 147
+ },
+ {
+  "node": "huesos del pie der 09",
+  "label": "huesos del pie der 09",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_34",
+  "tris": 236
+ },
+ {
+  "node": "huesos del pie der 10",
+  "label": "huesos del pie der 10",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_74",
+  "tris": 80
+ },
+ {
+  "node": "huesos del pie der 11",
+  "label": "huesos del pie der 11",
+  "system": "hueso",
+  "bone": "mixamorig_RightFoot",
+  "origen": "tripo_part_90",
+  "tris": 55
+ },
+ {
+  "node": "cúbito der",
+  "label": "cúbito der",
+  "system": "hueso",
+  "bone": "mixamorig_RightForeArm",
+  "origen": "tripo_part_13",
+  "tris": 425
+ },
+ {
+  "node": "huesos del pie izq 01",
+  "label": "huesos del pie izq 01",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_14",
+  "tris": 347
+ },
+ {
+  "node": "huesos del pie izq 02",
+  "label": "huesos del pie izq 02",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_16",
+  "tris": 155
+ },
+ {
+  "node": "huesos del pie izq 03",
+  "label": "huesos del pie izq 03",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_38",
+  "tris": 206
+ },
+ {
+  "node": "huesos del pie izq 04",
+  "label": "huesos del pie izq 04",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_77",
+  "tris": 76
+ },
+ {
+  "node": "huesos del pie izq 05",
+  "label": "huesos del pie izq 05",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_21",
+  "tris": 589
+ },
+ {
+  "node": "huesos del pie izq 06",
+  "label": "huesos del pie izq 06",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_44",
+  "tris": 162
+ },
+ {
+  "node": "huesos del pie izq 07",
+  "label": "huesos del pie izq 07",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_55",
+  "tris": 116
+ },
+ {
+  "node": "huesos del pie izq 08",
+  "label": "huesos del pie izq 08",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_87",
+  "tris": 61
+ },
+ {
+  "node": "huesos del pie izq 09",
+  "label": "huesos del pie izq 09",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_91",
+  "tris": 51
+ },
+ {
+  "node": "huesos del pie izq 10",
+  "label": "huesos del pie izq 10",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_94",
+  "tris": 52
+ },
+ {
+  "node": "huesos del pie izq 11",
+  "label": "huesos del pie izq 11",
+  "system": "hueso",
+  "bone": "mixamorig_LeftFoot",
+  "origen": "tripo_part_96",
+  "tris": 44
+ },
+ {
+  "node": "costillas izq 01",
+  "label": "costillas izq 01",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_56",
+  "tris": 120
+ },
+ {
+  "node": "costillas izq 02",
+  "label": "costillas izq 02",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_85",
+  "tris": 133
+ },
+ {
+  "node": "costillas izq 03",
+  "label": "costillas izq 03",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_6",
+  "tris": 438
+ },
+ {
+  "node": "costillas izq 04",
+  "label": "costillas izq 04",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_47",
+  "tris": 156
+ },
+ {
+  "node": "costillas izq 05",
+  "label": "costillas izq 05",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_15",
+  "tris": 605
+ },
+ {
+  "node": "costillas izq 06",
+  "label": "costillas izq 06",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_58",
+  "tris": 129
+ },
+ {
+  "node": "costillas izq 07",
+  "label": "costillas izq 07",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_37",
+  "tris": 267
+ },
+ {
+  "node": "costillas izq 08",
+  "label": "costillas izq 08",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_49",
+  "tris": 152
+ },
+ {
+  "node": "costillas izq 09",
+  "label": "costillas izq 09",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_8",
+  "tris": 330
+ },
+ {
+  "node": "costillas izq 10",
+  "label": "costillas izq 10",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_8",
+  "tris": 270
+ },
+ {
+  "node": "costillas izq 11",
+  "label": "costillas izq 11",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_71",
+  "tris": 181
+ },
+ {
+  "node": "costillas izq 12",
+  "label": "costillas izq 12",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_8",
+  "tris": 171
+ },
+ {
+  "node": "costillas izq 13",
+  "label": "costillas izq 13",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_8",
+  "tris": 317
+ },
+ {
+  "node": "costillas izq 14",
+  "label": "costillas izq 14",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_41",
+  "tris": 183
+ },
+ {
+  "node": "vértebras torácicas 01",
+  "label": "vértebras torácicas 01",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_17",
+  "tris": 141
+ },
+ {
+  "node": "vértebras torácicas 02",
+  "label": "vértebras torácicas 02",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_17",
+  "tris": 167
+ },
+ {
+  "node": "vértebras torácicas 03",
+  "label": "vértebras torácicas 03",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_17",
+  "tris": 49
+ },
+ {
+  "node": "vértebras torácicas 04",
+  "label": "vértebras torácicas 04",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_92",
+  "tris": 48
+ },
+ {
+  "node": "vértebras torácicas 05",
+  "label": "vértebras torácicas 05",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_86",
+  "tris": 57
+ },
+ {
+  "node": "vértebras torácicas 06",
+  "label": "vértebras torácicas 06",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_17",
+  "tris": 404
+ },
+ {
+  "node": "vértebras torácicas 07",
+  "label": "vértebras torácicas 07",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_48",
+  "tris": 151
+ },
+ {
+  "node": "vértebras torácicas 08",
+  "label": "vértebras torácicas 08",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_17",
+  "tris": 70
+ },
+ {
+  "node": "vértebras torácicas 09",
+  "label": "vértebras torácicas 09",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_61",
+  "tris": 115
+ },
+ {
+  "node": "vértebras torácicas 10",
+  "label": "vértebras torácicas 10",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_23",
+  "tris": 451
+ },
+ {
+  "node": "vértebras torácicas 11",
+  "label": "vértebras torácicas 11",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_68",
+  "tris": 96
+ },
+ {
+  "node": "vértebras torácicas 12",
+  "label": "vértebras torácicas 12",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_33",
+  "tris": 277
+ },
+ {
+  "node": "vértebras lumbares 01",
+  "label": "vértebras lumbares 01",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_18",
+  "tris": 24
+ },
+ {
+  "node": "vértebras lumbares 02",
+  "label": "vértebras lumbares 02",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_18",
+  "tris": 46
+ },
+ {
+  "node": "vértebras lumbares 03",
+  "label": "vértebras lumbares 03",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_18",
+  "tris": 153
+ },
+ {
+  "node": "vértebras lumbares 04",
+  "label": "vértebras lumbares 04",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_52",
+  "tris": 140
+ },
+ {
+  "node": "vértebras lumbares 05",
+  "label": "vértebras lumbares 05",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_18",
+  "tris": 246
+ },
+ {
+  "node": "vértebras lumbares 06",
+  "label": "vértebras lumbares 06",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_67",
+  "tris": 106
+ },
+ {
+  "node": "vértebras lumbares 07",
+  "label": "vértebras lumbares 07",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_18",
+  "tris": 234
+ },
+ {
+  "node": "vértebras lumbares 08",
+  "label": "vértebras lumbares 08",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_45",
+  "tris": 160
+ },
+ {
+  "node": "vértebras lumbares 09",
+  "label": "vértebras lumbares 09",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_29",
+  "tris": 372
+ },
+ {
+  "node": "vértebras lumbares 10",
+  "label": "vértebras lumbares 10",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_18",
+  "tris": 191
+ },
+ {
+  "node": "vértebras lumbares 11",
+  "label": "vértebras lumbares 11",
+  "system": "hueso",
+  "bone": "mixamorig_Spine",
+  "origen": "tripo_part_84",
+  "tris": 64
+ },
+ {
+  "node": "radio der",
+  "label": "radio der",
+  "system": "hueso",
+  "bone": "mixamorig_RightForeArm",
+  "origen": "tripo_part_19",
+  "tris": 402
+ },
+ {
+  "node": "fémur der",
+  "label": "fémur der",
+  "system": "hueso",
+  "bone": "mixamorig_RightUpLeg",
+  "origen": "tripo_part_2",
+  "tris": 1602
+ },
+ {
+  "node": "pelvis izq",
+  "label": "pelvis izq",
+  "system": "hueso",
+  "bone": "mixamorig_Hips",
+  "origen": "tripo_part_20",
+  "tris": 1642
+ },
+ {
+  "node": "clavícula der",
+  "label": "clavícula der",
+  "system": "hueso",
+  "bone": "mixamorig_RightShoulder",
+  "origen": "tripo_part_22",
+  "tris": 492
+ },
+ {
+  "node": "peroné izq",
+  "label": "peroné izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftLeg",
+  "origen": "tripo_part_24",
+  "tris": 428
+ },
+ {
+  "node": "peroné der",
+  "label": "peroné der",
+  "system": "hueso",
+  "bone": "mixamorig_RightLeg",
+  "origen": "tripo_part_25",
+  "tris": 424
+ },
+ {
+  "node": "huesos de la mano der 01",
+  "label": "huesos de la mano der 01",
+  "system": "hueso",
+  "bone": "mixamorig_RightHand",
+  "origen": "tripo_part_35",
+  "tris": 243
+ },
+ {
+  "node": "huesos de la mano der 02",
+  "label": "huesos de la mano der 02",
+  "system": "hueso",
+  "bone": "mixamorig_RightHand",
+  "origen": "tripo_part_76",
+  "tris": 79
+ },
+ {
+  "node": "huesos de la mano der 03",
+  "label": "huesos de la mano der 03",
+  "system": "hueso",
+  "bone": "mixamorig_RightHand",
+  "origen": "tripo_part_26",
+  "tris": 390
+ },
+ {
+  "node": "huesos de la mano der 04",
+  "label": "huesos de la mano der 04",
+  "system": "hueso",
+  "bone": "mixamorig_RightHand",
+  "origen": "tripo_part_66",
+  "tris": 99
+ },
+ {
+  "node": "huesos de la mano der 05",
+  "label": "huesos de la mano der 05",
+  "system": "hueso",
+  "bone": "mixamorig_RightHand",
+  "origen": "tripo_part_59",
+  "tris": 110
+ },
+ {
+  "node": "huesos de la mano der 06",
+  "label": "huesos de la mano der 06",
+  "system": "hueso",
+  "bone": "mixamorig_RightHand",
+  "origen": "tripo_part_89",
+  "tris": 55
+ },
+ {
+  "node": "radio izq",
+  "label": "radio izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftForeArm",
+  "origen": "tripo_part_27",
+  "tris": 348
+ },
+ {
+  "node": "vértebras cervicales 01",
+  "label": "vértebras cervicales 01",
+  "system": "hueso",
+  "bone": "mixamorig_Neck",
+  "origen": "tripo_part_93",
+  "tris": 48
+ },
+ {
+  "node": "vértebras cervicales 02",
+  "label": "vértebras cervicales 02",
+  "system": "hueso",
+  "bone": "mixamorig_Neck",
+  "origen": "tripo_part_39",
+  "tris": 205
+ },
+ {
+  "node": "vértebras cervicales 03",
+  "label": "vértebras cervicales 03",
+  "system": "hueso",
+  "bone": "mixamorig_Neck",
+  "origen": "tripo_part_95",
+  "tris": 42
+ },
+ {
+  "node": "vértebras cervicales 04",
+  "label": "vértebras cervicales 04",
+  "system": "hueso",
+  "bone": "mixamorig_Neck",
+  "origen": "tripo_part_46",
+  "tris": 158
+ },
+ {
+  "node": "vértebras cervicales 05",
+  "label": "vértebras cervicales 05",
+  "system": "hueso",
+  "bone": "mixamorig_Neck",
+  "origen": "tripo_part_28",
+  "tris": 353
+ },
+ {
+  "node": "vértebras cervicales 06",
+  "label": "vértebras cervicales 06",
+  "system": "hueso",
+  "bone": "mixamorig_Neck",
+  "origen": "tripo_part_82",
+  "tris": 63
+ },
+ {
+  "node": "escápula der",
+  "label": "escápula der",
+  "system": "hueso",
+  "bone": "mixamorig_RightShoulder",
+  "origen": "tripo_part_3",
+  "tris": 1031
+ },
+ {
+  "node": "húmero der",
+  "label": "húmero der",
+  "system": "hueso",
+  "bone": "mixamorig_RightArm",
+  "origen": "tripo_part_3",
+  "tris": 379
+ },
+ {
+  "node": "huesos de la mano izq 01",
+  "label": "huesos de la mano izq 01",
+  "system": "hueso",
+  "bone": "mixamorig_LeftHand",
+  "origen": "tripo_part_79",
+  "tris": 72
+ },
+ {
+  "node": "huesos de la mano izq 02",
+  "label": "huesos de la mano izq 02",
+  "system": "hueso",
+  "bone": "mixamorig_LeftHand",
+  "origen": "tripo_part_70",
+  "tris": 99
+ },
+ {
+  "node": "huesos de la mano izq 03",
+  "label": "huesos de la mano izq 03",
+  "system": "hueso",
+  "bone": "mixamorig_LeftHand",
+  "origen": "tripo_part_42",
+  "tris": 186
+ },
+ {
+  "node": "huesos de la mano izq 04",
+  "label": "huesos de la mano izq 04",
+  "system": "hueso",
+  "bone": "mixamorig_LeftHand",
+  "origen": "tripo_part_57",
+  "tris": 121
+ },
+ {
+  "node": "huesos de la mano izq 05",
+  "label": "huesos de la mano izq 05",
+  "system": "hueso",
+  "bone": "mixamorig_LeftHand",
+  "origen": "tripo_part_30",
+  "tris": 336
+ },
+ {
+  "node": "huesos de la mano izq 06",
+  "label": "huesos de la mano izq 06",
+  "system": "hueso",
+  "bone": "mixamorig_LeftHand",
+  "origen": "tripo_part_53",
+  "tris": 141
+ },
+ {
+  "node": "esternón",
+  "label": "esternón",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_31",
+  "tris": 339
+ },
+ {
+  "node": "clavícula izq",
+  "label": "clavícula izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftShoulder",
+  "origen": "tripo_part_36",
+  "tris": 221
+ },
+ {
+  "node": "pelvis der",
+  "label": "pelvis der",
+  "system": "hueso",
+  "bone": "mixamorig_Hips",
+  "origen": "tripo_part_4",
+  "tris": 2015
+ },
+ {
+  "node": "costillas der 01",
+  "label": "costillas der 01",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_43",
+  "tris": 178
+ },
+ {
+  "node": "costillas der 02",
+  "label": "costillas der 02",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_72",
+  "tris": 87
+ },
+ {
+  "node": "costillas der 03",
+  "label": "costillas der 03",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_62",
+  "tris": 107
+ },
+ {
+  "node": "costillas der 04",
+  "label": "costillas der 04",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_6",
+  "tris": 273
+ },
+ {
+  "node": "costillas der 05",
+  "label": "costillas der 05",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_6",
+  "tris": 208
+ },
+ {
+  "node": "costillas der 06",
+  "label": "costillas der 06",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_6",
+  "tris": 200
+ },
+ {
+  "node": "costillas der 07",
+  "label": "costillas der 07",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_6",
+  "tris": 244
+ },
+ {
+  "node": "costillas der 08",
+  "label": "costillas der 08",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_6",
+  "tris": 285
+ },
+ {
+  "node": "costillas der 09",
+  "label": "costillas der 09",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_6",
+  "tris": 290
+ },
+ {
+  "node": "costillas der 10",
+  "label": "costillas der 10",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_6",
+  "tris": 676
+ },
+ {
+  "node": "costillas der 11",
+  "label": "costillas der 11",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_54",
+  "tris": 134
+ },
+ {
+  "node": "costillas der 12",
+  "label": "costillas der 12",
+  "system": "hueso",
+  "bone": "mixamorig_Spine2",
+  "origen": "tripo_part_64",
+  "tris": 99
+ },
+ {
+  "node": "fémur izq",
+  "label": "fémur izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftUpLeg",
+  "origen": "tripo_part_5",
+  "tris": 1335
+ },
+ {
+  "node": "rótula der",
+  "label": "rótula der",
+  "system": "hueso",
+  "bone": "mixamorig_RightLeg",
+  "origen": "tripo_part_65",
+  "tris": 102
+ },
+ {
+  "node": "rótula izq",
+  "label": "rótula izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftLeg",
+  "origen": "tripo_part_69",
+  "tris": 94
+ },
+ {
+  "node": "tibia izq",
+  "label": "tibia izq",
+  "system": "hueso",
+  "bone": "mixamorig_LeftLeg",
+  "origen": "tripo_part_7",
+  "tris": 1102
+ },
+ {
+  "node": "tibia der",
+  "label": "tibia der",
+  "system": "hueso",
+  "bone": "mixamorig_RightLeg",
+  "origen": "tripo_part_9",
+  "tris": 1087
+ }
+]

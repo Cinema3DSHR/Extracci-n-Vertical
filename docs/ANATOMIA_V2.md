@@ -1,4 +1,4 @@
-# Anatomía liviana (v2) — en construcción
+# Anatomía liviana (v2) — primera versión dentro del juego (opcional)
 
 **Dónde está cada cosa.** `assets/anatomy_v2/fuentes/` guarda las piezas tal como salieron de Tripo y de Z-Anatomy.
 `assets/anatomy_v2/*.glb` son las piezas **ensambladas**: todas en metros, ya ubicadas y corregidas contra el músculo
@@ -102,3 +102,23 @@ nada; se revirtió.) La fluidez sólo se puede medir en un teléfono real: el re
 * Los personajes llevan casco y chaleco: la ventana de rayos X tiene que abrirse también sobre esa ropa.
 * Referencias de ubicación de órganos y vasos: tres láminas de anatomía que pasó el dueño (corazón entre los pulmones,
   hígado a la derecha bajo el diafragma, estómago a la izquierda, intestinos en el abdomen, riñones atrás y arriba).
+
+## Dentro del juego (primera pasada)
+
+* `AnatomyBody.use_v2(true)` (llamarlo antes de `Game.new()`) hace que el juego use `assets/anatomy/fit_v2/<id>.scn` en vez de
+  `assets/anatomy/fit/<id>.scn`. Por defecto sigue la anatomía actual: **nada cambia hasta que se active**. Las dos conviven.
+* Cadena de construcción (todo en Blender / Godot sin interfaz): `nombrar_huesos.py` (nombres y costillas separadas) →
+  `construir_fuente_v2.py` (fuente con 145 grupos, UV y texturas, palmas giradas hacia el cuerpo) →
+  `fit_anatomy_v2.gd` (mismo ajuste con pesos de piel que `fit_anatomy.gd`; ~37 s por personaje) → `assets/anatomy/fit_v2/`.
+* Peso medido: **28 MB** los 6 personajes (v1: 216 MB). Texturas de los órganos: `assets/anatomy_v2/tex/*.jpg`, a 2048 px.
+* Comparación en el juego: `xvfb-run -a godot --path . --rendering-driver opengl3 tests/anatomia_shots.tscn -- <carpeta> v1|v2`.
+* Los órganos con textura (pulmones, intestinos, riñones, corazón, cerebro, ojos) usan su textura de Tripo en la ventana de
+  rayos X (`albedo_tex` + `use_tex` en el shader de `AnatomyBody`); el resto, los colores por sistema de siempre.
+
+### Estado y problemas conocidos de esta pasada
+
+* Tórax, pelvis y cuello: se ven bien dentro del personaje (costillas separadas con nombre, órganos en su lugar).
+* **Manos y antebrazos: mal.** El giro de 90° de las palmas y el «meter dentro de la piel» las deforman (se ven aplastadas).
+* Los vasos de Z-Anatomy se ven como cintas planas en la pelvis y las piernas (se les perdió volumen al ajustarlos).
+* No hay fragmentos de huesos (rotura realista) en v2 todavía: los huesos se rompen sólo como marca de herida.
+* Las clavículas y el hombro necesitan otro ajuste dentro de la ropa del personaje (casco, chaleco).
