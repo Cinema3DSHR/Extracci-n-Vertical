@@ -5,7 +5,7 @@ y livianas. **Todavía no está conectada al juego**: los modelos están en `ass
 capturas (ver `docs/CHANGELOG.md`). Mismo plano de juego, mismo esqueleto de personaje: la idea es pegarlas con
 `tools/anatomy/fit_anatomy.gd` igual que la anatomía actual.
 
-## Piezas (cada una es un GLB aparte; unos 249 000 triángulos en total, 14,8 MB)
+## Piezas (cada una es un GLB aparte; unos 249 000 triángulos en total, 6,5 MB en archivos)
 
 | Pieza | Archivo | Triángulos | Origen |
 |---|---|---|---|
@@ -57,3 +57,25 @@ que el dueño pasó primero se descartó: era más grande que el esqueleto y no 
 Imagen 5 créditos · imagen → 3D con textura 30 · imagen → 3D con piezas separadas 40. Una imagen del aparato reproductor
 fue rechazada por la política de contenido de Tripo (no cobró): se usa el de Z-Anatomy. Los vasos (80 000 triángulos) son lo
 más pesado después del esqueleto y el músculo: se pueden simplificar más si hace falta.
+
+## Peso (medido sobre los archivos de `assets/anatomy_v2/`)
+
+| | Actual (Z-Anatomy, 6 personajes) | Nueva |
+|---|---|---|
+| Triángulos por personaje | 1 810 468 (1 023 293 sin los fragmentos de huesos) | 248 931 |
+| Mallas en memoria (posición, normal, UV, índices) | — | 7,6 MB (una vez) |
+| Texturas en el teléfono (comprimidas, con mipmaps) | casi ninguna (colores por material) | 12,6 MB a 1024 px (eran 50 MB a 2048 px) |
+| Disco | 216 MB | 6,5 MB las piezas + ≈ 30 MB al pegarlas a los 6 personajes |
+
+La cifra de «≈ 30 MB» sale de la proporción medida en los `.scn` actuales (216 MB / (6 × 1,81 M triángulos) ≈ 20 bytes por
+triángulo, con pesos de piel) aplicada a 249 000 triángulos × 6 personajes. Es una estimación: se mide de verdad cuando
+se ajusten con `fit_anatomy.gd`. Las texturas de los órganos y del músculo se bajaron de 2048 a 1024 píxeles con
+`tools/anatomy_v2/bajar_texturas.py`.
+
+## Notas para pegarla a los personajes
+
+* El esqueleto nuevo tiene las **palmas hacia adelante** (supinadas): al ajustarlo al personaje (palmas hacia el cuerpo)
+  hay que girar antebrazo y mano 90° sobre su eje.
+* Los personajes llevan casco y chaleco: la ventana de rayos X tiene que abrirse también sobre esa ropa.
+* Referencias de ubicación de órganos y vasos: tres láminas de anatomía que pasó el dueño (corazón entre los pulmones,
+  hígado a la derecha bajo el diafragma, estómago a la izquierda, intestinos en el abdomen, riñones atrás y arriba).
