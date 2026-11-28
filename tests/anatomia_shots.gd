@@ -17,7 +17,7 @@ func _ready() -> void:
 		out = a[0]
 	var ver := a[1] if a.size() > 1 else "v1"
 	DirAccess.make_dir_recursive_absolute(out)
-	AnatomyBody.use_v2(ver == "v2")
+	AnatomyBody.use_version(int(ver.substr(1)) if ver.begins_with("v") else 1)
 	Settings.bullet_time = 0
 	Settings.xray = 2
 	g = Game.new()
@@ -33,6 +33,10 @@ func _ready() -> void:
 					c.set_physics_process(false)
 			en.inp = ActorInput.new()
 	e = g.tower.enemies[0]
+	if a.size() > 2:
+		for en in g.tower.enemies:
+			if is_instance_valid(en) and str(en.character_id) == a[2]:
+				e = en
 	g.player.global_position = Vector3(40.0, 0.05, 0)
 	e.global_position = Vector3(50.0, 0.05, 0)
 	e.velocity = Vector3.ZERO

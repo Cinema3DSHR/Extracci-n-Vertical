@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin versión — anatomía v3 (opcional, apagada por defecto)
+
+* `AnatomyBody.use_version(3)`: esqueleto y órganos separados de un paquete comprado (costillas una por una, dedos, bazo, vejiga…), huesos rígidos, corazón/cerebro/ojos de Tripo3D y vasos principales. `assets/anatomy/fit_v3/` (51 MB). Sin archivos sueltos del paquete en el repo (licencia). 20 pruebas, 0 fallas.
+
 ## Sin versión — anatomía v2 dentro del juego (opcional, apagada por defecto)
 
 * `AnatomyBody.use_v2()` elige `assets/anatomy/fit_v2/` (28 MB para los 6 personajes) en vez de `assets/anatomy/fit/` (216 MB). Texturas de los órganos de Tripo en los rayos X. Herramientas en `tools/anatomy_v2/`. `tests/anatomia_shots.tscn` compara v1 y v2. 20 pruebas, 0 fallas.

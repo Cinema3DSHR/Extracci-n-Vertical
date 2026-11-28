@@ -8,3 +8,6 @@ export_credentials.cfg
 !build/dev.keystore
 build/*.pck
 override.cfg
+
+# Anatomía v3: fuentes con licencia propia, NUNCA al repo (el repo es público)
+/fuentes_privadas/

@@ -122,3 +122,18 @@ nada; se revirtió.) La fluidez sólo se puede medir en un teléfono real: el re
 * Los vasos de Z-Anatomy se ven como cintas planas en la pelvis y las piernas (se les perdió volumen al ajustarlos).
 * No hay fragmentos de huesos (rotura realista) en v2 todavía: los huesos se rompen sólo como marca de herida.
 * Las clavículas y el hombro necesitan otro ajuste dentro de la ropa del personaje (casco, chaleco).
+
+## v3: esqueleto y órganos de un paquete comprado + lo que faltaba (`AnatomyBody.use_version(3)`)
+
+* **Licencia del paquete (comprado por el dueño):** se puede usar, **no se puede vender ni distribuir suelto**. Por eso el
+  repositorio (que es **público**) NO contiene los archivos del paquete ni mallas intermedias: `fuentes_privadas/` está en
+  `.gitignore`. Sólo van las mallas ya ajustadas dentro de cada personaje (`assets/anatomy/fit_v3/<id>.scn`, el producto final
+  del juego) y los scripts de `tools/anatomy_v3/`, que no incluyen el modelo.
+* Contenido: 147 huesos separados (las 24 costillas una por una, 12 vértebras torácicas, 7 cervicales, 5 lumbares, dedos de
+  manos y pies, etc.), 47 órganos separados (pulmones con bronquios, hígado, vesícula, estómago, páncreas, bazo, intestinos,
+  riñones, vejiga, próstata, testículos, miembro, tiroides, esófago, laringe) + corazón, cerebro y ojos de Tripo3D + arterias y
+  venas principales de Z-Anatomy (aorta, cuello, brazos, muslos, piernas, pelvis). Sin sistema nervioso ni músculos.
+* **Huesos rígidos:** cada hueso va atado 100 % a un solo hueso del personaje (`rigid` en `fit_anatomy_v3.gd`): no se
+  deforman con la animación. Los órganos y vasos sí acompañan al cuerpo.
+* Construcción: `construir_fuente_v3.py` (Blender) → `fit_anatomy_v3.gd` (Godot, ~75 s por personaje). Peso: 51 MB los 6.
+* Pendiente: texturas del paquete en los huesos (hoy marfil liso), fragmentos de rotura de huesos, músculo.

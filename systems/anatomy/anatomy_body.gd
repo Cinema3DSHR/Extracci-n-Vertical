@@ -17,11 +17,16 @@ extends Node
 
 const FIT_DIR_V1 := "res://assets/anatomy/fit/"          ## anatomía de Z-Anatomy (1,8 M de triángulos por personaje)
 const FIT_DIR_V2 := "res://assets/anatomy/fit_v2/"        ## anatomía liviana v2 (docs/ANATOMIA_V2.md)
+const FIT_DIR_V3 := "res://assets/anatomy/fit_v3/"        ## anatomía v3: huesos rígidos, órganos separados, vasos (docs/ANATOMIA_V2.md)
 static var fit_dir := FIT_DIR_V1
 
 ## Elige qué anatomía usa el juego. Hay que llamarla antes de empezar la partida (vacía las cachés).
 static func use_v2(on: bool) -> void:
-	fit_dir = FIT_DIR_V2 if on else FIT_DIR_V1
+	use_version(2 if on else 1)
+
+## 1 = Z-Anatomy (la de siempre) · 2 = liviana · 3 = huesos rígidos y órganos separados.
+static func use_version(v: int) -> void:
+	fit_dir = {1: FIT_DIR_V1, 2: FIT_DIR_V2, 3: FIT_DIR_V3}.get(v, FIT_DIR_V1)
 	_cpu.clear()
 	_cpu_frags.clear()
 	_scenes.clear()
@@ -465,8 +470,11 @@ func _update_material(node: String) -> void:
 			if str(g.label).begins_with(k):
 				bc = ORGAN_COLOR[k]
 	m.set_shader_parameter("base_color", bc)
-	if str(g.get("tex", "")) != "" and ResourceLoader.exists(str(g.tex)):
-		m.set_shader_parameter("albedo_tex", load(str(g.tex)))
+	var tex_path := str(g.get("tex", ""))
+	if tex_path != "" and not tex_path.begins_with("res://"):
+		tex_path = "res://assets/anatomy_v2/tex/" + tex_path + ".jpg"      # nombre corto (órganos de Tripo3D)
+	if tex_path != "" and ResourceLoader.exists(tex_path):
+		m.set_shader_parameter("albedo_tex", load(tex_path))
 		m.set_shader_parameter("use_tex", 1.0)
 	m.set_shader_parameter("is_muscle", 1.0 if g.system == "musculo" else 0.0)
 	m.set_shader_parameter("kind", {"organo": 1.0, "vaso": 2.0, "nervio": 3.0}.get(g.system, 0.0))
