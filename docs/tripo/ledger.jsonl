@@ -8,3 +8,15 @@
 {"ts": "2026-11-28T15:37:03Z", "task": "image_to_model corazon {} face_limit=10000 texture", "task_id": "a96970ea-017f-45a9-a60a-c47a6f932a4d", "balance_before": 435, "balance_after": 405, "spent": 30}
 {"ts": "2026-11-28T15:38:48Z", "task": "image_to_model ojos {} face_limit=8000 texture", "task_id": "6397555e-9b63-4ca2-99a6-7995810c66a8", "balance_before": 405, "balance_after": 345, "spent": 60}
 {"ts": "2026-11-28T15:38:55Z", "task": "image_to_model cerebro {} face_limit=12000 texture", "task_id": "57b7fa86-0ff4-4e7e-929d-dfe7d4353c79", "balance_before": 405, "balance_after": 345, "spent": 60}
+{"ts": "2026-11-28T15:44:27Z", "task": "generate_image pulmones (flux.1_kontext_pro)", "task_id": "ec56fef4-ae03-4b23-baaf-3ba34e0bc935", "spent": 5}
+{"ts": "2026-11-28T15:44:31Z", "task": "generate_image higado_estomago (flux.1_kontext_pro)", "task_id": "9993255c-cdd7-4fbf-a658-b94c8b94fdf8", "spent": 5}
+{"ts": "2026-11-28T15:44:32Z", "task": "generate_image intestinos (flux.1_kontext_pro)", "task_id": "86523119-56cb-4de1-ac57-5885c5045f4f", "spent": 5}
+{"ts": "2026-11-28T15:44:33Z", "task": "generate_image rinones_vejiga (flux.1_kontext_pro)", "task_id": "d6b27c99-769b-488c-85ae-8f44119e4c08", "spent": 5}
+{"ts": "2026-11-28T15:45:49Z", "task": "image_to_model pulmones {} face_limit=12000 texture", "task_id": "aa8e0ad4-a9ee-47e8-ad02-554b8c631cf6", "balance_before": 325, "balance_after": 205, "spent": 120}
+{"ts": "2026-11-28T15:46:16Z", "task": "image_to_model intestinos {} face_limit=12000 texture", "task_id": "b6be35f6-8079-47be-a33f-6a9d27204135", "balance_before": 295, "balance_after": 205, "spent": 90}
+{"ts": "2026-11-28T15:46:41Z", "task": "image_to_model rinones_vejiga {} face_limit=8000 texture", "task_id": "bf998d40-9d1b-47c9-a293-b29db39f7751", "balance_before": 265, "balance_after": 205, "spent": 60}
+{"ts": "2026-11-28T15:47:00Z", "task": "image_to_model higado_estomago {} face_limit=12000 texture", "task_id": "150777dd-f11e-46d4-b7a5-f6a039e856a2", "balance_before": 265, "balance_after": 205, "spent": 60}
+{"task":"image_to_model pulmones (face_limit 8-12k, texture)","task_id":"aa8e0ad4-a9ee-47e8-ad02-554b8c631cf6","spent":30,"notes":"corridas en paralelo: saldo 325 -> 205 en total"}
+{"task":"image_to_model intestinos (face_limit 8-12k, texture)","task_id":"b6be35f6-8079-47be-a33f-6a9d27204135","spent":30,"notes":"corridas en paralelo: saldo 325 -> 205 en total"}
+{"task":"image_to_model rinones_vejiga (face_limit 8-12k, texture)","task_id":"bf998d40-9d1b-47c9-a293-b29db39f7751","spent":30,"notes":"corridas en paralelo: saldo 325 -> 205 en total"}
+{"task":"image_to_model higado_estomago (face_limit 8-12k, texture)","task_id":"150777dd-f11e-46d4-b7a5-f6a039e856a2","spent":30,"notes":"corridas en paralelo: saldo 325 -> 205 en total"}
