@@ -85,7 +85,7 @@ estanterías, bancos de trabajo, armarios, consolas y equipos de laboratorio, lu
 Esqueleto y músculo: Tripo3D, generados por el dueño (propio). Corazón, cerebro, ojos, pulmones, hígado/estómago, intestinos y riñones: Tripo3D (imagen → 3D, `flux.1_kontext_pro` para la imagen), gasto en `docs/tripo/ledger.jsonl`. Hígado, estómago, páncreas, vesícula, vasos, aparato reproductor, tiroides y esófago: de Z-Anatomy (CC BY-SA 4.0, ver `assets/anatomy/CREDITOS.md`), pasados por `tools/anatomy_v2/importar_anatomia_juego.py`. Detalle en `docs/ANATOMIA_V2.md`.
 
 ## Anatomía v3 (esqueleto y órganos de un paquete comprado)
-Paquete 3D de anatomía comprado por el dueño (€1): **uso permitido, prohibido vender o distribuir el modelo suelto.** El repo es
-público, así que sólo se sube el resultado final ajustado a los personajes (`assets/anatomy/fit_v3/*.scn`); nunca los OBJ/GLB
+Paquete 3D de anatomía comprado por el dueño (€1). Licencia, según el dueño (releída el 28/11/2026): **se puede usar en un juego, en una página, en un visor, en videos y como material educativo; NO se pueden vender ni facturar los archivos ni hacerlos pasar por propios.** El repo es
+público y los archivos sueltos quedarían descargables por cualquiera, así que (criterio prudente, no una obligación confirmada) sólo se sube el resultado final ajustado a los personajes (`assets/anatomy/fit_v3/*.scn`); nunca los OBJ/GLB
 originales ni intermedios (`fuentes_privadas/` ignorada). Completado con corazón, cerebro y ojos de Tripo3D y vasos de Z-Anatomy.
 
