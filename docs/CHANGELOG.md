@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin versión — colores lisos por órgano en la anatomía v3
+
+* La v3 (hombre africano + mejoras) se pinta con un color propio y tranquilo por órgano (corazón, cerebro, intestinos, pulmones, hígado, etc.), sin texturas (livianas para el teléfono) y casi opacos. `calm` en el shader de `AnatomyBody`, `ORGAN_COLOR` completo. 20 pruebas, 0 fallas.
+
 ## Sin versión — selector de anatomía en Configuración
 
 * Configuración → Efectos → «Anatomía de los rayos X»: Z-Anatomy (la de siempre, por defecto) · liviana de Tripo3D · paquete comprado. Se guarda en `Settings.anatomy` y se aplica en la próxima partida. 20 pruebas, 0 fallas.

@@ -450,7 +450,10 @@ const SYS_COLOR := {"hueso": Color(0.86, 0.8, 0.66), "musculo": Color(0.55, 0.09
 ## Colores por órgano (un atlas): así se distinguen unos de otros y de los huesos.
 const ORGAN_COLOR := {"pulmón": Color(0.85, 0.5, 0.52), "corazón": Color(0.75, 0.1, 0.12), "hígado": Color(0.5, 0.2, 0.12),
 	"estómago": Color(0.85, 0.55, 0.45), "intestinos": Color(0.9, 0.6, 0.5), "riñón": Color(0.45, 0.15, 0.2), "bazo": Color(0.4, 0.12, 0.25),
-	"páncreas": Color(0.9, 0.7, 0.5), "vejiga": Color(0.9, 0.8, 0.5), "testículos": Color(0.8, 0.6, 0.55), "vesícula": Color(0.3, 0.5, 0.2)}
+	"páncreas": Color(0.9, 0.7, 0.5), "vejiga": Color(0.9, 0.8, 0.5), "testículos": Color(0.8, 0.6, 0.55), "vesícula": Color(0.3, 0.5, 0.2),
+	"cerebro": Color(0.86, 0.66, 0.64), "cerebelo": Color(0.8, 0.58, 0.56), "tiroides": Color(0.75, 0.4, 0.36), "esófago": Color(0.82, 0.48, 0.44),
+	"tráquea": Color(0.9, 0.76, 0.7), "miembro": Color(0.8, 0.52, 0.46), "órganos de pelvis": Color(0.82, 0.58, 0.52),
+	"órganos de tórax": Color(0.9, 0.78, 0.55), "órganos de abdomen": Color(0.78, 0.5, 0.4)}
 
 func _update_material(node: String) -> void:
 	var mi: MeshInstance3D = meshes[node]
@@ -473,7 +476,9 @@ func _update_material(node: String) -> void:
 	var tex_path := str(g.get("tex", ""))
 	if tex_path != "" and not tex_path.begins_with("res://"):
 		tex_path = "res://assets/anatomy_v2/tex/" + tex_path + ".jpg"      # nombre corto (órganos de Tripo3D)
-	if tex_path != "" and ResourceLoader.exists(tex_path):
+	var calm := fit_dir == FIT_DIR_V3                       # v3: colores lisos por órgano, sin texturas (livianos para el teléfono)
+	m.set_shader_parameter("calm", 1.0 if calm else 0.0)
+	if tex_path != "" and not calm and ResourceLoader.exists(tex_path):
 		m.set_shader_parameter("albedo_tex", load(tex_path))
 		m.set_shader_parameter("use_tex", 1.0)
 	m.set_shader_parameter("is_muscle", 1.0 if g.system == "musculo" else 0.0)
@@ -748,6 +753,7 @@ uniform vec4 base_color : source_color = vec4(0.9, 0.9, 0.8, 1.0);
 uniform float is_muscle = 0.0;
 uniform float kind = 0.0;      // 0 hueso · 1 órgano · 2 vaso · 3 nervio / ojo
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap;
+uniform float calm = 0.0;      // 1 = color liso del órgano, casi opaco (anatomía v3)
 uniform float use_tex = 0.0;   // 1 = el grupo trae su textura (anatomía v2): se usa en vez de las manchas procedurales
 global uniform float tech_xray;
 uniform vec3 eye_c = vec3(0.0);
@@ -819,6 +825,10 @@ void fragment() {
 		col = texture(albedo_tex, uvv).rgb * 1.08;
 		relief = 0.0;
 		shine = 0.7;
+	} else if (calm > 0.5 && kind > 0.5 && kind < 1.5) {
+		col = base_color.rgb;          // el color propio de cada órgano, sin manchas
+		relief = 0.0;
+		shine = 0.45;
 	} else if (kind > 0.5 && kind < 1.5) {
 		// vísceras: manchas húmedas y vetas finas de capilares
 		float m1 = vnoise(lp * 38.0);
@@ -858,7 +868,7 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	float spec = pow(clamp(dot(NORMAL, normalize(L + VIEW)), 0.0, 1.0), 48.0) * shine;
 	// órganos como cristal rojizo: se ven los huesos que están detrás
-	ALPHA = (kind > 0.5 && kind < 1.5) ? (use_tex > 0.5 ? 0.88 : 0.38) : 1.0;
+	ALPHA = (kind > 0.5 && kind < 1.5) ? ((use_tex > 0.5 || calm > 0.5) ? 0.9 : 0.38) : 1.0;
 	ALPHA = mix(ALPHA, min(ALPHA, 0.18), occluder(wp));
 	ALBEDO = col * 0.12;
 	ROUGHNESS = 0.3;
