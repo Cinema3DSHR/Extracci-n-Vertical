@@ -92,6 +92,9 @@ func _ready() -> void:
 	_lock()
 	apply()
 
+func _exit_tree() -> void:
+	AnatomyBody.finish_threads()          # al cerrar: esperar los hilos de la anatomía (si no, el motor aborta al salir)
+
 func preset(level: int) -> void:
 	level = clampi(level, 0, 2)
 	for k in PRESET_VALUES:

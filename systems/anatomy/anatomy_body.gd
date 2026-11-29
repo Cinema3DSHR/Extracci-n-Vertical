@@ -231,6 +231,14 @@ static func _start_tm_build(id: String) -> void:
 	_tm_state[id] = {"mutex": Mutex.new(), "done": [], "queue": order, "total": order.size()}
 
 static var _tm_pump_frame := -1
+static var _tm_pending := {}       ## ids de tareas de fondo que todavía hay que esperar
+
+## Termina los hilos de fondo antes de cerrar el juego (si no, el motor aborta al salir con tareas sin esperar).
+static func finish_threads() -> void:
+	_tm_state.clear()                  # no se mandan más tareas
+	for tid in _tm_pending.keys():
+		WorkerThreadPool.wait_for_task_completion(tid)
+	_tm_pending.clear()
 
 ## Lee de a poco las mallas (≤ 2,5 ms por cuadro) y manda cada una a un hilo que escala y arma su árbol de triángulos.
 static func _pump_tm(id: String) -> void:
@@ -255,15 +263,16 @@ static func _pump_tm(id: String) -> void:
 			continue
 		var faces := mesh.get_faces()
 		# los hilos sólo tocan sus variables locales y el arreglo `done_arr` (protegido con el mutex): nunca el diccionario
-		WorkerThreadPool.add_task(func():
+		var tid := WorkerThreadPool.add_task(func():
 			var f := faces
 			for i in f.size():
 				f[i] *= TM_SCALE
 			var tm := TriangleMesh.new()
-			if tm.create_from_faces(f):
-				mx.lock()
-				done_arr.append([n, tm])
-				mx.unlock())
+			var ok := tm.create_from_faces(f)
+			mx.lock()
+			done_arr.append([n, tm if ok else null, WorkerThreadPool.get_caller_task_id()])
+			mx.unlock())
+		_tm_pending[tid] = true
 
 ## Pasa a los grupos los árboles que los hilos ya terminaron (hilo principal).
 static func _drain_tm(id: String) -> void:
@@ -278,7 +287,9 @@ static func _drain_tm(id: String) -> void:
 	mx.unlock()
 	var data: Dictionary = _cpu[id]
 	for e in done:
-		if data.has(e[0]) and data[e[0]].tm == null:
+		if _tm_pending.erase(e[2]):
+			WorkerThreadPool.wait_for_task_completion(e[2])      # toda tarea se espera una vez: así se libera
+		if e[1] != null and data.has(e[0]) and data[e[0]].tm == null:
 			data[e[0]].tm = e[1]
 
 static func _scaled_tm(m: Mesh) -> TriangleMesh:

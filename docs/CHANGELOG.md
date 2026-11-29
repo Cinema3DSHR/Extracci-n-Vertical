@@ -1,5 +1,8 @@
 # Registro de cambios
 
+## Corrección: el juego abortaba al cerrar (código 134)
+- Las tareas de fondo que arman los árboles de colisión de la anatomía no se esperaban al salir y Godot abortaba (rompía el CI de la rama). Ahora cada tarea se espera al terminar y `Settings._exit_tree` llama a `AnatomyBody.finish_threads()`. Reproducido en local (134) y corregido (0) con anatomías 1 y 3.
+
 ## Sin versión — analizador de rendimiento de la anatomía y fin de la traba del primer disparo
 
 * Modo práctica → ANALIZAR RENDIMIENTO (anatomía) (`AnatomyPerf`, `Prof`). Los árboles de triángulos de la bala se arman en hilos de fondo al aparecer el personaje (el daño del primer disparo baja de 303 a ≈ 5 ms). Recorte ajustado de lo que se dibuja en los rayos X (`AnatomyBody.tight_cull`, verificado igual a la vista). Prueba `anatomia`: elige un enemigo vivo (dependía del orden). `ANATOMY=1|2|3`: 20 pruebas, 0 fallas. Detalle en `docs/RENDIMIENTO.md`.
