@@ -1,5 +1,8 @@
 # Registro de cambios
 
+## Pendientes anotados (sólo documentación)
+- Esquemas de control a probar («Clásico», «Apuntado rápido» y «Versión 3» con franja de apuntado) en `docs/PENDIENTES.md`; cámara de muerte online sin cámara lenta pero con rayos X en cada impacto (`docs/ANALISIS_VISION_BALAS_ONLINE.md` §5).
+
 ## Análisis de cajas/visión/balas y diseño de modos (sólo documentación)
 - `docs/ANALISIS_VISION_BALAS_ONLINE.md`: capas de colisión, vista de los bots (un rayo al pecho), láser, alcance real de la bala (cruza todo el mapa en z = 0), visibilidad servidor-autoritativa y cámara de muerte online sin cámara lenta.
 - `docs/MODOS_DE_JUEGO.md`: campaña cooperativa «Guía de escuadra», modos online y orden de construcción. Torre Alfa y Abismo Vertical anotados como mapas del online (`docs/ATLAS_MAPAS.md`, `docs/PENDIENTES.md`).

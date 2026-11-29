@@ -46,12 +46,11 @@ Hoy no hay red (`docs/MULTIJUGADOR.md`). Reglas propuestas:
 
 ## 5. Cámara de muerte online (sin cámara lenta)
 
-Hoy `BulletTime` frena el tiempo del juego: en red no se puede. Propuesta:
-* **Nunca se toca `Engine.time_scale`.** Tampoco se congela al resto.
-* Al morir alguien, el servidor manda un evento compacto (hueso de entrada, tramo de la trayectoria, tipo de munición, semilla). Cada cliente que **ve el cuerpo** reconstruye el daño interno en su propia `AnatomyBody` y muestra el **corte de rayos X** (el estilo Sniper Elite o el círculo, ya elegibles) durante ~0,7 s sobre el cuerpo que cae, **mientras el juego sigue**.
-* **Zoom corto** (FOV −8 % en ~0,25 s y vuelve) sólo para el que mató, sin mover la cámara de los demás.
-* **Límite:** si hay varias muertes seguidas, sólo las **2–3 últimas** de la ventana de 2 s muestran rayos X; el resto, sangre y listo. Presupuesto de rendimiento medido con el analizador (1 ventana a la vez en gama baja).
-* El replay completo con bala en vuelo y cámara lenta queda **sólo para el modo campaña/offline**.
+Decisión del dueño: en red **no hay cámara lenta** (arruinaría la conexión), pero **sí se ven los daños**:
+* **Cada impacto** muestra su rayos X (el corte elegido en Ajustes) sobre el cuerpo, igual que hoy (toc, toc), mostrando cómo la munición lo perfora, **sin frenar el tiempo**.
+* **Si el impacto mata:** cámara de muerte **rápida**, con el acercamiento al rayos X como la actual, a velocidad normal y sin congelar a nadie más.
+* El servidor manda un evento compacto por impacto (hueso de entrada, tramo de la trayectoria, munición, semilla); cada cliente que ve el cuerpo reconstruye el daño en su `AnatomyBody`. No se toca `Engine.time_scale`.
+* Presupuesto: una ventana de rayos X a la vez en gama baja, medida con el analizador. El replay con bala en vuelo y cámara lenta queda sólo para campaña/offline.
 
 ## 6. Mapas
 
