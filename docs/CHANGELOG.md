@@ -1,9 +1,10 @@
 # Registro de cambios
 
 ## Forma de la ventana de rayos X (ajuste para probar)
-- Ajustes → «Forma de los rayos X»: **Círculo actual** (como antes) · **Círculo chico** (radio 8 cm en destello / 10 cm en muerte, sólo donde la munición hizo daño) · **Banda de 4 cm**: un tubo de 4 cm de grosor por TODA la trayectoria del disparo (empieza 12 cm antes de la entrada y sigue 55 cm después del último tramo, así cruza el cuerpo entero aunque la bala se haya frenado). Muestra la anatomía real, sin color ni brillo de efecto.
-- `AnatomyBody.note_path()` guarda la recta de cada disparo (últimos 8, rígida al hueso de entrada); el shader (`zone_d`, `zone_tunnel`) calcula la distancia a un segmento y la ropa desaparece a lo largo de toda la banda; el recorte sólo dibuja los grupos que toca la banda.
-- Prueba de imagen: `tests/forma_rayos_shots.tscn` (mismo disparo al ojo y al pecho con las 3 formas). Grupos dibujados: ojo 47 / 29 / 19; pecho 66 / 27 / 24 (círculo actual / chico / banda).
+- Ajustes → «Forma de los rayos X»: **Corte estilo Sniper Elite** (por defecto) · **Círculo**. La banda de 4 cm se probó y se descartó (no gustó).
+- Corte estilo Sniper Elite: es la ventana de siempre pero 25 % más chica (`SNIPER_SCALE`), con borde irregular como ropa desgarrada (ruido en `zone_d`, uniform `zone_rag`) y un borde quemado/ensangrentado más ancho. Muestra las piezas enteras de la anatomía dentro del corte.
+- Círculo: circular perfecto, radio 11 cm en destello y 14 cm al morir (`CIRCLE_FLASH_R`, `CIRCLE_KILL_R`).
+- El recorte de grupos (`tight_cull`) se agranda con la irregularidad del borde. `tests/anatomia_shots` acepta la variable `XSHAPE` (0/1) para sacar las capturas.
 
 ## Corrección: el juego abortaba al cerrar (código 134)
 - Las tareas de fondo que arman los árboles de colisión de la anatomía no se esperaban al salir y Godot abortaba (rompía el CI de la rama). Ahora cada tarea se espera al terminar y `Settings._exit_tree` llama a `AnatomyBody.finish_threads()`. Reproducido en local (134) y corregido (0) con anatomías 1 y 3.

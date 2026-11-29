@@ -20,6 +20,7 @@ func _ready() -> void:
 	AnatomyBody.use_version(int(ver.substr(1)) if ver.begins_with("v") else 1)
 	Settings.bullet_time = 0
 	Settings.xray = 2
+	Settings.xray_shape = int(OS.get_environment("XSHAPE")) if OS.get_environment("XSHAPE") != "" else 0
 	g = Game.new()
 	add_child(g)
 	await _wait(30)

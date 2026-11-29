@@ -106,7 +106,7 @@ func _ready() -> void:
 	_head(e, "Daño y cámara lenta")
 	_option(e, "anatomy", "Anatomía de los rayos X (próxima partida)", ["Z-Anatomy (la nuestra de siempre)", "Liviana de Tripo3D (prueba)", "Hombre africano (el que compraste) + mejoras"], [1, 2, 3])
 	_option(e, "xray", "Rayos X en cámara lenta", ["Apagado", "Sólo huesos", "Huesos, órganos y vasos"])
-	_option(e, "xray_shape", "Forma de los rayos X", ["Círculo actual", "Círculo chico (sólo donde pega)", "Banda de 4 cm por la trayectoria"])
+	_option(e, "xray_shape", "Forma de los rayos X", ["Corte estilo Sniper Elite", "Círculo"])
 	_option(e, "xray_hits", "Cuándo se ven los rayos X", ["Sólo al morir", "En cada impacto grave y al morir"])
 	_option(e, "bullet_time", "Cámara lenta (bullet time)", ["Nunca", "Tiros decisivos", "Siempre que hiere"])
 	_slider(e, "camera_shake", "Vibración de cámara", 0.0, 1.0, 0.1, true)

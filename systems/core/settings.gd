@@ -59,7 +59,7 @@ var cam_offset_y := 0.0             ## desplazamiento vertical extra (m)
 var cam_follow := 5.0               ## velocidad de seguimiento (más = sigue más pegada)
 var cam_fov := 40.0                 ## campo visual (grados): menos = más zoom
 var cam_aim_lead := 1.6             ## cuánto se adelanta hacia donde apunta (m)
-var xray_shape := 0                 ## forma de la ventana de rayos X: 0 círculo actual · 1 círculo chico (donde la munición hace daño) · 2 banda de 4 cm por la trayectoria
+var xray_shape := 0                 ## forma de la ventana de rayos X: 0 corte irregular estilo Sniper Elite (más chico que antes) · 1 círculo
 var xray_hits := 0                  ## rayos X: 0 sólo en la muerte · 1 también un destello en cada impacto grave
 var kill_cam := 0                   ## cámara de muerte: 0 normal · 1 cinematográfica (bala en vuelo, bala por dentro, cámara lenta)                 ## vibración al recibir daño (teléfonos)
 var auto_fire_stick := false        ## dispara al llevar el joystick derecho al borde (además del botón)

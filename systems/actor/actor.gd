@@ -1167,8 +1167,6 @@ func take_damage(info: Dictionary) -> void:
 	info["anatomy_nodes"] = res.get("nodes", [])
 	info["anatomy_main"] = res.get("main", "")
 	info["bullet_path"] = res.get("path", [])
-	if skel and not (res.get("path", []) as Array).is_empty():
-		AnatomyBody.for_actor(self).note_path(res.get("path", []), info.get("dir", Vector3(-facing, 0, 0)))
 	info["seq0"] = res.get("seq0", 0)
 	info["seq1"] = res.get("seq1", 0)
 	if t in ["bullet", "fragment", "knife"]:
