@@ -157,6 +157,11 @@ func drops(point: Vector3, dir: Vector3, amount: float, speed: float, spread := 
 
 ## Impacto: chorro de entrada (corto, hacia atrás) y de salida (más fuerte, hacia adelante si la bala atravesó).
 func spray(point: Vector3, dir: Vector3, through: bool, heavy := false, power := 1.0) -> void:
+	var _t0 := Prof.t()
+	_spray_impl(point, dir, through, heavy, power)
+	Prof.add("Blood.spray (salpicadura)", _t0)
+
+func _spray_impl(point: Vector3, dir: Vector3, through: bool, heavy := false, power := 1.0) -> void:
 	drops(point, -dir, (0.35 if not heavy else 0.6) * power, 2.5 + power * 0.6, 40.0)
 	if through:
 		drops(point + dir * 0.15, dir, (0.8 if not heavy else 1.0) * power, 6.0 + power * 1.5, 26.0 + power * 6.0)
@@ -175,6 +180,12 @@ var _wound_mat: StandardMaterial3D
 ## orificio queda EXACTAMENTE ahí, a la altura del músculo (apenas por fuera de huesos y órganos, no sobre la ropa ni el
 ## casco) y pegado al hueso que la bala tocó: sigue al cuerpo cuando se mueve. Si no, se estima con el punto de la zona de impacto.
 func wound(a: Actor, bone: String, point: Vector3, dir: Vector3, power: float, through := false, wound_k := 1.0,
+		entry := Vector3.INF, exit := Vector3.INF, entry_bone := "") -> void:
+	var _t0 := Prof.t()
+	_wound_impl(a, bone, point, dir, power, through, wound_k, entry, exit, entry_bone)
+	Prof.add("Blood.wound (orificio rojo)", _t0)
+
+func _wound_impl(a: Actor, bone: String, point: Vector3, dir: Vector3, power: float, through := false, wound_k := 1.0,
 		entry := Vector3.INF, exit := Vector3.INF, entry_bone := "") -> void:
 	if a == null or a.skel == null:
 		return

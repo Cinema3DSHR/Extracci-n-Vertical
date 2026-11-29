@@ -60,6 +60,12 @@ static func effect_of(label: String) -> Dictionary:
 
 ## Procesa un golpe. Devuelve {hp: vida extra perdida, texts: [..], nodes: [grupos dañados], death: bool, main: grupo principal}
 func process(actor: Actor, info: Dictionary) -> Dictionary:
+	var _t0 := Prof.t()
+	var _r = _process_impl(actor, info)
+	Prof.add("Injuries.process (qué se rompe)", _t0)
+	return _r
+
+func _process_impl(actor: Actor, info: Dictionary) -> Dictionary:
 	var res := {"hp": 0.0, "texts": [], "nodes": [], "death": false, "main": "", "main_w": -1.0, "applied": {}}
 	var anat := AnatomyBody.for_actor(actor)
 	_actor = actor

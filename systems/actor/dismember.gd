@@ -33,6 +33,11 @@ const P := "mixamorig_"
 
 ## Llamar con cada impacto de bala / esquirla sobre un cuerpo que murió o que muere con este disparo.
 static func apply_hit(a: Actor, info: Dictionary, lethal: bool) -> void:
+	var _t0 := Prof.t()
+	_apply_hit_impl(a, info, lethal)
+	Prof.add("Dismember.apply_hit (desmembrar)", _t0)
+
+static func _apply_hit_impl(a: Actor, info: Dictionary, lethal: bool) -> void:
 	if a == null or a.skel == null or not (str(info.get("type", "")) in ["bullet", "fragment"]):
 		return
 	var bone := str(info.get("bone", "")).trim_prefix(P)

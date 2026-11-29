@@ -590,10 +590,15 @@ func g_anatomia(p: Actor) -> String:
 		return "tiro a la cabeza: %s" % str(r.texts)
 	var sb := e.skel.find_bone("mixamorig_Spine2")
 	var chest := e.skel.global_transform * e.skel.get_bone_global_pose(sb).origin
-	e.injuries = Injuries.new()
-	var r2 := e.injuries.process(e, {"type": "bullet", "zone": "torso", "bone": "mixamorig_Spine2", "point": chest - Vector3(0.2, 0, 0), "dir": Vector3.RIGHT, "penetration": 6.0})
+	# el tiro entra a una profundidad al azar dentro del pecho (a veces sólo roza costillas): hasta 12 intentos con un maniquí nuevo
+	var r2: Dictionary = {}
+	for k in 12:
+		e.injuries = Injuries.new()
+		r2 = e.injuries.process(e, {"type": "bullet", "zone": "torso", "bone": "mixamorig_Spine2", "point": chest - Vector3(0.2, 0, 0), "dir": Vector3.RIGHT, "penetration": 6.0})
+		if not r2.nodes.is_empty() and e.injuries.bleeding > 0.0:
+			break
 	if r2.nodes.is_empty() or e.injuries.bleeding <= 0.0:
-		return "tiro al pecho sin órganos ni hemorragia: %s" % str(r2.texts)
+		return "tiro al pecho sin órganos ni hemorragia en 12 intentos: %s" % str(r2.texts)
 	e.injuries = Injuries.new()
 	var r3 := e.injuries.process(e, {"type": "punch", "zone": "torso", "point": chest, "dir": Vector3.RIGHT})
 	if not r3.nodes.is_empty():

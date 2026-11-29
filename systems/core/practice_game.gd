@@ -517,8 +517,82 @@ func _build_ui() -> void:
 		b2.add_theme_font_size_override("font_size", 15)
 		b2.pressed.connect(d[1])
 		row2.add_child(b2)
+	# analizador de rendimiento de la anatomía: dispara solo con las 3 anatomías y en alta / media / baja (≈ 1-2 min)
+	var bperf := Button.new()
+	bperf.text = "ANALIZAR RENDIMIENTO (anatomía)"
+	bperf.custom_minimum_size = Vector2(0, 52)
+	bperf.add_theme_font_size_override("font_size", 16)
+	bperf.pressed.connect(_run_anatomy_perf)
+	v.add_child(bperf)
 	for c in panel.find_children("*", "Label", true, false):
 		(c as Label).add_theme_font_size_override("font_size", 18)
+
+## ANALIZAR RENDIMIENTO (anatomía): corre AnatomyPerf (ver systems/core/anatomy_perf.gd) y muestra el informe.
+var _perf_layer: CanvasLayer
+
+func _run_anatomy_perf() -> void:
+	if _busy or (_perf_layer and is_instance_valid(_perf_layer)):
+		return
+	_busy = true
+	panel.visible = false
+	_perf_layer = CanvasLayer.new()
+	_perf_layer.layer = 40
+	add_child(_perf_layer)
+	var lab := Label.new()
+	lab.position = Vector2(40, 30)
+	lab.add_theme_font_size_override("font_size", 26)
+	lab.add_theme_color_override("font_color", Color(1, 0.95, 0.6))
+	lab.add_theme_color_override("font_outline_color", Color.BLACK)
+	lab.add_theme_constant_override("outline_size", 8)
+	lab.text = "Analizando… no toques la pantalla"
+	_perf_layer.add_child(lab)
+	var ap := AnatomyPerf.new()
+	ap.host = self
+	add_child(ap)
+	ap.progress.connect(func(t, k): lab.text = "Analizando la anatomía… %d %%\n%s" % [int(k * 100.0), t])
+	ap.run()
+	var rep: String = await ap.finished
+	ap.queue_free()
+	lab.queue_free()
+	_busy = false
+	_show_perf_report(rep)
+
+func _show_perf_report(rep: String) -> void:
+	var bg := ColorRect.new()
+	bg.color = Color(0.03, 0.04, 0.06, 0.96)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_perf_layer.add_child(bg)
+	var vb := VBoxContainer.new()
+	vb.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vb.offset_left = 14
+	vb.offset_right = -14
+	vb.offset_top = 10
+	vb.offset_bottom = -10
+	bg.add_child(vb)
+	var te := TextEdit.new()
+	te.text = rep
+	te.editable = false
+	te.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	te.add_theme_font_size_override("font_size", 14)
+	vb.add_child(te)
+	var row := HBoxContainer.new()
+	vb.add_child(row)
+	for d in [["COPIAR", func():
+			DisplayServer.clipboard_set(rep)
+			hud.toast("Informe copiado")], ["CERRAR", func():
+			_perf_layer.queue_free()
+			_perf_layer = null]]:
+		var b := Button.new()
+		b.text = d[0]
+		b.custom_minimum_size = Vector2(0, 54)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 20)
+		b.pressed.connect(d[1])
+		row.add_child(b)
+	var note := Label.new()
+	note.text = "Guardado en informe_anatomia.txt (y .json) · ya está copiado al portapapeles"
+	note.add_theme_font_size_override("font_size", 14)
+	vb.add_child(note)
 
 func _option(parent: Control, title: String, items: Array, selected: int, cb: Callable) -> OptionButton:
 	var hb := HBoxContainer.new()

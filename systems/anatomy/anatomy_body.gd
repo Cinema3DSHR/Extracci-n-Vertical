@@ -82,6 +82,11 @@ static func for_actor(a: Actor) -> AnatomyBody:
 ## Arma los datos de CPU (triángulos para el trazado de balas, fragmentos) de un personaje. Es pesado con la anatomía
 ## de calidad máxima: Game lo adelanta en un hilo al empezar la partida (warm), así el primer disparo no congela el juego.
 static func _build_cpu(id: String) -> void:
+	var _t0 := Prof.t()
+	__build_cpu_impl(id)
+	Prof.add("_build_cpu (armar datos de la anatomía)", _t0)
+
+static func __build_cpu_impl(id: String) -> void:
 	var path := fit_dir + id + ".scn"
 	if not ResourceLoader.exists(path):
 		return
@@ -123,6 +128,11 @@ static func warm(id: String) -> void:
 		_warming[id] = true
 
 func _setup() -> void:
+	var _t0 := Prof.t()
+	__setup_impl()
+	Prof.add("setup (cargar anatomía del personaje)", _t0)
+
+func __setup_impl() -> void:
 	skel = actor.skel
 	for c in skel.get_children():
 		if c is MeshInstance3D and (c as MeshInstance3D).skin:
@@ -217,6 +227,12 @@ static func _scaled_tm(m: Mesh) -> TriangleMesh:
 ## Estructuras que atraviesa un segmento (mundo): [{node, label, system, t_in, t_out, p_in, p_out (enlace), dir (enlace)}]
 ## ordenadas por distancia de entrada. max_depth: cuánto entra (esquirla / cuchillo); INF = lo atraviesa.
 func trace(origin: Vector3, dir: Vector3, length: float, max_depth := INF) -> Array:
+	var _t0 := Prof.t()
+	var _r = _trace_impl(origin, dir, length, max_depth)
+	Prof.add("trace", _t0)
+	return _r
+
+func _trace_impl(origin: Vector3, dir: Vector3, length: float, max_depth := INF) -> Array:
 	var out := []
 	if not available:
 		return out
@@ -235,7 +251,9 @@ func trace(origin: Vector3, dir: Vector3, length: float, max_depth := INF) -> Ar
 		var sl := seg.length()
 		# búsqueda nativa (BVH): primera superficie desde la entrada y desde la salida = dónde entra y dónde sale
 		if g.tm == null:
+			var _tt := Prof.t()
 			g.tm = _scaled_tm(g.mesh as Mesh)
+			Prof.add("armar árbol de triángulos de un grupo (1ª vez)", _tt)
 		var tm: TriangleMesh = g.tm
 		if tm == null:
 			continue                  # sin datos de malla (renderizador sin pantalla): este grupo no se puede trazar
@@ -294,6 +312,11 @@ func next_seq() -> int:
 	return _seq
 
 func add_wound(node: String, pos_bind: Vector3, dir_bind: Vector3, r: float, type: int, depth := 1.0) -> void:
+	var _t0 := Prof.t()
+	_add_wound_impl(node, pos_bind, dir_bind, r, type, depth)
+	Prof.add("add_wound", _t0)
+
+func _add_wound_impl(node: String, pos_bind: Vector3, dir_bind: Vector3, r: float, type: int, depth := 1.0) -> void:
 	var arr: Array = wounds.get(node, [])
 	if arr.size() >= MAX_WOUNDS:
 		arr.pop_front()
@@ -308,6 +331,11 @@ func add_wound(node: String, pos_bind: Vector3, dir_bind: Vector3, r: float, typ
 ## strength: 0 = sólo fisura (caída), 1 = bala, 2 = bala potente / explosión.
 var break_hits := {}             ## hueso → [{pos (enlace), dir (mundo), s, seq}]
 func break_bone(node: String, pos_bind: Vector3, dir_world: Vector3, strength: float) -> void:
+	var _t0 := Prof.t()
+	_break_bone_impl(node, pos_bind, dir_world, strength)
+	Prof.add("break_bone", _t0)
+
+func _break_bone_impl(node: String, pos_bind: Vector3, dir_world: Vector3, strength: float) -> void:
 	if not frags.has(node):
 		return
 	var det: Dictionary = broken.get(node, {})
@@ -371,6 +399,11 @@ func _frag_state(node: String, f: Dictionary) -> Array:
 
 ## El fragmento se vuelve un trozo suelto: se calcula su forma ACTUAL (piel por CPU con la pose del momento).
 func _spawn_gib(f: Dictionary, wound_w: Vector3, dir_world: Vector3, strength: float) -> void:
+	var _t0 := Prof.t()
+	__spawn_gib_impl(f, wound_w, dir_world, strength)
+	Prof.add("spawn_gib", _t0)
+
+func __spawn_gib_impl(f: Dictionary, wound_w: Vector3, dir_world: Vector3, strength: float) -> void:
 	if Gibs.instance == null:
 		return
 	var farr := (f.mesh as Mesh).surface_get_arrays(0)
@@ -434,20 +467,24 @@ func add_lodged(node: String, pos_bind: Vector3, dir_bind: Vector3) -> void:
 func _mesh(node: String) -> MeshInstance3D:
 	if meshes.has(node):
 		return meshes[node]
+	var _t0 := Prof.t()
 	var mi := _skinned(groups[node].mesh)
 	meshes[node] = mi
 	_update_material(node)
+	Prof.add("crear malla + material de un grupo", _t0)
 	return mi
 
 func _frag_mesh(f: Dictionary) -> MeshInstance3D:
 	if frag_meshes.has(f.node):
 		return frag_meshes[f.node]
+	var _tf := Prof.t()
 	var mi := _skinned(f.mesh)
 	var m := ShaderMaterial.new()
 	m.shader = _fshader()
 	m.set_shader_parameter("center", f.center)
 	mi.material_override = m
 	frag_meshes[f.node] = mi
+	Prof.add("crear malla de un fragmento de hueso", _tf)
 	return mi
 
 func _skinned(mesh: Mesh) -> MeshInstance3D:
@@ -528,6 +565,11 @@ func _update_material(node: String) -> void:
 
 ## Abre las ventanas de rayos X en las heridas. kill = toma de muerte (más grande y más tiempo).
 func show_xray(zone_list: Array, seconds: float, kill: bool, radius := 0.0) -> void:
+	var _t0 := Prof.t()
+	_show_xray_impl(zone_list, seconds, kill, radius)
+	Prof.add("show_xray", _t0)
+
+func _show_xray_impl(zone_list: Array, seconds: float, kill: bool, radius := 0.0) -> void:
 	if not available or Settings.xray == 0 or zone_list.is_empty():
 		return
 	zones = zone_list.slice(0, 4)
@@ -597,6 +639,11 @@ func _zone_world() -> PackedVector4Array:
 ## ojos, órganos principales. El cerebro sólo si el cráneo o el cerebro están heridos; las partes blandas sueltas de la
 ## cabeza / nervios sólo si fueron dañadas. Un hueso roto se dibuja con sus fragmentos.
 func _refresh_visible() -> void:
+	var _t0 := Prof.t()
+	__refresh_visible_impl()
+	Prof.add("_refresh_visible", _t0)
+
+func __refresh_visible_impl() -> void:
 	for n in meshes:
 		(meshes[n] as MeshInstance3D).visible = false
 	for n in frag_meshes:
@@ -654,6 +701,11 @@ func _gib_done(frag_node: String) -> bool:
 	return true
 
 func _apply_skin() -> void:
+	var _t0 := Prof.t()
+	__apply_skin_impl()
+	Prof.add("_apply_skin", _t0)
+
+func __apply_skin_impl() -> void:
 	if not _skin_saved.is_empty():
 		return
 	_skin_mats.clear()
