@@ -1,6 +1,7 @@
 # Pendientes (se hacen cuando se pidan)
 
 * Progresión: experiencia, resistencia/velocidad del operador, chaleco, cargadores con más capacidad, economía (armas y munición cara).
+* Mapas online: Torre Alfa y Abismo Vertical. Diseño de modos (campaña «Guía de escuadra», Extracción, Deathmatch, La Presa, Conquista Vertical, ideas nuevas): `docs/MODOS_DE_JUEGO.md`. Análisis de visión/balas/cámara de muerte en red: `docs/ANALISIS_VISION_BALAS_ONLINE.md`.
 * Modos: extracción (listo en Abismo), conquista de pisos, plantar bomba, deathmatch por zona/piso.
 * Online (hasta 20 jugadores, todos arrancan abajo sin armas), capa Supabase sin credenciales inventadas, IA por perfiles.
 * Abismo Vertical: ajuste fino tras la prueba en el teléfono, animación de caída de puertas, armas ocultas, lore, más mecanismos.

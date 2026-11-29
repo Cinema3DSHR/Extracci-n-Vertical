@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Análisis de cajas/visión/balas y diseño de modos (sólo documentación)
+- `docs/ANALISIS_VISION_BALAS_ONLINE.md`: capas de colisión, vista de los bots (un rayo al pecho), láser, alcance real de la bala (cruza todo el mapa en z = 0), visibilidad servidor-autoritativa y cámara de muerte online sin cámara lenta.
+- `docs/MODOS_DE_JUEGO.md`: campaña cooperativa «Guía de escuadra», modos online y orden de construcción. Torre Alfa y Abismo Vertical anotados como mapas del online (`docs/ATLAS_MAPAS.md`, `docs/PENDIENTES.md`).
+
 ## Puntería: el disparo va adonde apunta el cañón
 - **Causa del «todo al pecho»:** `Actor._center_assist` corregía cada disparo hacia el centro del torso (y = 1,15 m) de cualquier enemigo a menos de 0,7 m de la línea, hasta un 85 %. Apuntando al ojo, la cabeza o las piernas el tiro igual terminaba en el pecho. Se eliminó: el tiro sale por la línea del cañón, con el error propio del arma (`spread`) que ya se abre corriendo o con la mira sin asentar (`chaos`).
 - La esfera de la cabeza pasó de 13 a 17 cm de radio (igual que el modo práctica): la cabeza del modelo queda ~10 cm fuera del plano z = 0 y con 13 cm el blanco en el plano era de sólo ~8 cm.

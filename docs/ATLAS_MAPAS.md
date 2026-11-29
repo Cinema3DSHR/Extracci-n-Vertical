@@ -101,3 +101,6 @@ Texto extraído de Extraccion_Vertical_Atlas_Mapas_v2.docx. Mapa activo: **Abism
 - Perfil de rendimiento y pruebas en calidad baja, media y alta.
 - 9. Alcance
 - Desarrollar únicamente ABISMO VERTICAL ahora. POZO NEGRO, DISTRITO CERO, MAR DE HIERRO, SECTOR OMEGA y MUELLE 09 quedan registrados como mapas futuros y no deben entrar en el prototipo actual.
+## Mapas del modo online (decisión del dueño)
+
+Los dos mapas hechos hoy van al **online**: **Torre Alfa** (5 pisos + azotea, 26 sectores) y **Abismo Vertical** (subterráneo, 8 pisos). Sus datos no cambian. Modos previstos: `docs/MODOS_DE_JUEGO.md`; reglas de visión, balas y cámara de muerte en red: `docs/ANALISIS_VISION_BALAS_ONLINE.md`. La campaña cooperativa usará mapas aparte.
