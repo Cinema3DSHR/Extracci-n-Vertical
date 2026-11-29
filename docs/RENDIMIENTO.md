@@ -106,3 +106,16 @@ sólo sirven para comparar entre sí; los FPS reales hay que medirlos en el tel�
 5. **Memoria:** hoy se cargan las anatomías de todos los personajes de la partida (1,8 M triángulos cada una la de siempre, 0,85 M la
    africana); cargar sólo la del jugador y la de los enemigos cercanos.
 
+### Experimento: achicar la ventana de rayos X / mostrar sólo lo que atravesó la bala (`tests/exp_ventanas.tscn`)
+
+Mismo disparo al cráneo, render por software (triángulos dibujados / cuadro sobre el cuadro sin rayos X):
+
+| Anatomía | Ventana de muerte 24 cm | Herida 15 cm | Chica 9 cm | Sólo lo atravesado por la bala |
+|---|---|---|---|---|
+| Z-Anatomy | 618 k / +88 ms | 579 k / +63 ms | 369 k / +29 ms | **125 k / ≈ 0 ms** |
+| Tripo3D | 102 k / +29 ms | 95 k / +26 ms | 70 k / +16 ms | 37 k / +29 ms |
+| Africano | 237 k / +54 ms | 218 k / +44 ms | 164 k / +46 ms | **52 k / +31 ms** |
+
+El disparo al pecho sale parecido pero con más ruido (la profundidad del tiro es al azar y a veces no toca ningún órgano).
+Conclusión: mostrar sólo el recorrido (y la anatomía completa únicamente cuando el tiro mata) saca 75-80 % de los triángulos.
+
