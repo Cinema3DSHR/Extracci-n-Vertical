@@ -119,3 +119,23 @@ Mismo disparo al cráneo, render por software (triángulos dibujados / cuadro so
 El disparo al pecho sale parecido pero con más ruido (la profundidad del tiro es al azar y a veces no toca ningún órgano).
 Conclusión: mostrar sólo el recorrido (y la anatomía completa únicamente cuando el tiro mata) saca 75-80 % de los triángulos.
 
+
+## Informe del analizador en el teléfono (Z2356 · Mali-G57 · 2400×1080, APK v177) — 3 corridas
+
+Valores por anatomía en calidad ALTA (rango de las 3 corridas). «Primer tiro» = disparo apenas aparece el maniquí.
+
+| | Z-Anatomy | Tripo3D liviana | Africano (v3) |
+|---|---|---|---|
+| Primer tiro (traba) | 687–774 ms | 660–738 ms | 0–19 ms |
+| Qué lo traba | armar árboles de triángulos (1.ª vez) | crear 61 mallas + material (≈620 ms) | nada notable |
+| Cargar la anatomía del personaje | 425–582 ms | 230–280 ms | 71–74 ms |
+| FPS sin rayos X | 19–23 | 42–48 | 55–61 |
+| FPS con rayos X (todos los disparos) | 10–22 | 20–36 | 13–23 |
+| Triángulos dibujados (cráneo / pecho) | 535–633k / 524–583k | 92–105k / 81–128k | 225–253k / 207–262k |
+| Triángulos cargados | 1,02 M | 0,21 M | 0,41 M |
+
+Observaciones:
+* Con los rayos X abiertos **las tres** rondan 15–35 FPS: el cuadro cuesta 33–50 ms contra 16 ms sin rayos X. Aun con pocos triángulos (Tripo, sólo vasos ≈ 20k) hay un costo fijo de ~15 ms: apunta al shader que reemplaza la ropa (descarta fragmentos + pasada de contorno) más que a los triángulos. Falta aislarlo (medir sin `_apply_skin`).
+* El «recorte ajustado» no mejora el cuadro (dentro del ruido): los grupos son grandes (cráneo, caja torácica).
+* Z-Anatomy rinde 19–23 FPS aun **sin** rayos X: hay un costo de tenerla cargada que no se explica por lo dibujado (a investigar si se conserva).
+* El «mejor rendimiento medido» cambió entre corridas (Africano, Tripo, Africano): diferencias chicas y orden de las pruebas (calentamiento del teléfono) pueden influir.
