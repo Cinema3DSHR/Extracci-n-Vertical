@@ -60,6 +60,11 @@ var frag_meshes := {}            ## fragmento → MeshInstance3D
 var lodged: Array = []           ## balas alojadas [{node, pos, dir, mi}]
 var zones: Array = []            ## ventanas de rayos X [{node, pos}] (espacio de enlace)
 var zone_r := 0.17
+var zone_band := false           ## la ventana es una banda (tubo de pos a pos2) en vez de un círculo
+const BAND_WIDTH := 0.04         ## grosor de la banda de rayos X (4 cm)
+const SMALL_FLASH_R := 0.08      ## «círculo chico»: radio donde pega la munición (destello)
+const SMALL_KILL_R := 0.10       ## «círculo chico» en la toma de muerte
+var path_segs: Array = []        ## recorrido de los últimos disparos [{na, a, nb, b}] (espacio de enlace de cada grupo)
 var _bone_of_bind := {}
 var _show_t := 0.0
 var _killcam := false
@@ -654,8 +659,18 @@ func show_xray(zone_list: Array, seconds: float, kill: bool, radius := 0.0) -> v
 func _show_xray_impl(zone_list: Array, seconds: float, kill: bool, radius := 0.0) -> void:
 	if not available or Settings.xray == 0 or zone_list.is_empty():
 		return
+	zone_band = false
 	zones = zone_list.slice(0, 4)
 	zone_r = radius if radius > 0.0 else (0.24 if kill else 0.15)
+	if Settings.xray_shape == 1:
+		zone_r = SMALL_KILL_R if kill else SMALL_FLASH_R         # círculo chico: sólo donde la munición hizo daño
+	elif Settings.xray_shape == 2 and not path_segs.is_empty():
+		# banda: del punto de entrada al de salida (o donde frenó la bala), de grosor fijo y con la anatomía real
+		zone_band = true
+		zone_r = BAND_WIDTH * 0.5
+		zones = []
+		for sg in (path_segs.slice(-4) if kill else path_segs.slice(-1)):
+			zones.append({"node": sg.na, "pos": sg.a, "node2": sg.nb, "pos2": sg.b})
 	_killcam = kill
 	_show_t = seconds
 	_showing = true
@@ -681,6 +696,33 @@ func show_killcam(main := "", radius := 0.0) -> void:
 		if not dup:
 			zl.append({"node": n, "pos": w.pos})
 	show_xray(zl, 99.0, true, radius)
+
+## Guarda por dónde pasó el último disparo para la banda de rayos X. La banda es la LÍNEA ENTERA de la trayectoria: arranca
+## un poco antes de la entrada y sigue en la misma dirección hasta salir del cuerpo (aunque la bala se haya frenado antes),
+## así se ve toda la anatomía que cruza esa recta, no sólo un pedazo alrededor del orificio. Fuera del cuerpo no hay nada
+## que dibujar, por eso pasarse de largo no cuesta nada.
+const BAND_BEFORE := 0.12
+const BAND_AFTER := 0.55
+func note_path(path: Array, dir_world: Vector3 = Vector3.RIGHT) -> void:
+	if not available:
+		return
+	var first := {}
+	var last := {}
+	for e in path:
+		if int(e.get("seq", -1)) < 0 or not groups.has(str(e.get("node", ""))):
+			continue
+		if first.is_empty():
+			first = e
+		last = e
+	if first.is_empty():
+		return
+	var d := dir_world.normalized()
+	var wa := bind_to_world(str(first.node), first.p) - d * BAND_BEFORE
+	var wb := bind_to_world(str(last.node), last.p) + d * BAND_AFTER
+	var nd := str(first.node)
+	path_segs.append({"na": nd, "a": world_to_bind(nd, wa), "nb": nd, "b": world_to_bind(nd, wb)})
+	if path_segs.size() > 8:
+		path_segs.pop_front()
 
 ## Destello en el juego (heridas graves que no matan).
 func show_flash(nodes: Array, seconds := 0.9) -> void:
@@ -715,6 +757,16 @@ func _zone_world() -> PackedVector4Array:
 		out.append(Vector4(0, -1000, 0, 0))
 	return out
 
+## Fin de cada banda (igual que el principio si la ventana es un círculo).
+func _zone_world_end() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	for z in zones:
+		var p := bind_to_world(z.get("node2", z.node), z.get("pos2", z.pos))
+		out.append(Vector4(p.x, p.y, p.z, 0))
+	while out.size() < 4:
+		out.append(Vector4(0, -1000, 0, 0))
+	return out
+
 ## Qué se dibuja: todo lo que cae en las ventanas (huesos, órganos, vasos, nervios, ojos, orejas) y los músculos (en
 ## anillo alrededor del centro, como en Sniper Elite). Los huesos rotos, como sus fragmentos.
 ## Qué se dibuja (sin músculos): huesos ENTEROS cerca de las ventanas (el esqueleto sigue continuo bajo la ropa), vasos,
@@ -731,6 +783,7 @@ func __refresh_visible_impl() -> void:
 	for n in frag_meshes:
 		(frag_meshes[n] as MeshInstance3D).visible = false
 	var zw := _zone_world()
+	var ze := _zone_world_end()
 	var skull_hit := false
 	for n in groups:
 		if str(groups[n].label).begins_with("cráneo") and (broken.has(n) or wounds.has(n)):
@@ -755,10 +808,15 @@ func __refresh_visible_impl() -> void:
 		if tight_cull:
 			# sólo lo que toca la ventana de rayos X: la caja del grupo (en su espacio) agrandada con el radio de la ventana.
 			# Fuera de la ventana la ropa lo tapa, así que no cambia nada de lo que se ve (comprobado con capturas).
+			var steps := 6 if zone_band else 1
 			for i in zones.size():
-				var zb := world_to_bind(n, Vector3(zw[i].x, zw[i].y, zw[i].z))
-				if (g.aabb as AABB).grow(zone_r * 1.05 + 0.03).has_point(zb):
-					near = true
+				for k in steps:
+					var wpt := Vector3(zw[i].x, zw[i].y, zw[i].z)
+					if zone_band:
+						wpt = wpt.lerp(Vector3(ze[i].x, ze[i].y, ze[i].z), float(k) / float(steps - 1))
+					if (g.aabb as AABB).grow(zone_r * 1.05 + 0.03).has_point(world_to_bind(n, wpt)):
+						near = true
+						break
 		else:
 			var reach := zone_r * (1.9 if g.system == "hueso" else 1.25)
 			var c := bind_to_world(n, g.center)
@@ -828,10 +886,13 @@ func _process(delta: float) -> void:
 		hide_all()
 		return
 	var zw := _zone_world()
+	var ze := _zone_world_end()
 	var k := 1.0 if _killcam else clampf(_show_t / 0.3, 0.0, 1.0)
 	var r := zone_r * k
 	for zm in _skin_mats:
 		zm.set_shader_parameter("zone_c", zw)
+		zm.set_shader_parameter("zone_e", ze)
+		zm.set_shader_parameter("zone_band", 1 if zone_band else 0)
 		zm.set_shader_parameter("zone_n", zones.size())
 		zm.set_shader_parameter("zone_r", r)
 		var cam := get_viewport().get_camera_3d()
@@ -848,6 +909,8 @@ func _process(delta: float) -> void:
 			if mi.visible:
 				var sm := mi.material_override as ShaderMaterial
 				sm.set_shader_parameter("zone_c", zw)
+				sm.set_shader_parameter("zone_e", ze)
+				sm.set_shader_parameter("zone_band", 1 if zone_band else 0)
 				sm.set_shader_parameter("zone_n", zones.size())
 				sm.set_shader_parameter("zone_r", r)
 				sm.set_shader_parameter("cam_pos", cp)
@@ -895,12 +958,41 @@ float occluder(vec3 p) {
 	return 1.0 - smoothstep(0.035, 0.07, r);
 }
 uniform vec4 zone_c[4];
+uniform vec4 zone_e[4];          // fin de la banda (si zone_band = 1: la ventana es un tubo de zone_c a zone_e)
+uniform int zone_band = 0;
 uniform int zone_n = 0;
 uniform float zone_r = 0.2;
+float seg_d(vec3 p, vec3 a, vec3 b) {
+	vec3 u = b - a;
+	float k = clamp(dot(p - a, u) / max(dot(u, u), 1e-8), 0.0, 1.0);
+	return distance(p, a + u * k);
+}
 float zone_d(vec3 wp) {
 	float d = 1e6;
-	for (int i = 0; i < 4; i++) { if (i >= zone_n) break; d = min(d, distance(wp, zone_c[i].xyz)); }
+	for (int i = 0; i < 4; i++) {
+		if (i >= zone_n) break;
+		d = min(d, zone_band > 0 ? seg_d(wp, zone_c[i].xyz, zone_e[i].xyz) : distance(wp, zone_c[i].xyz));
+	}
 	return d;
+}
+// la ropa desaparece en el «túnel» entre la cámara y la herida (o a lo largo de toda la banda): nada tapa la vista
+bool zone_tunnel(vec3 p) {
+	for (int i = 0; i < 4; i++) {
+		if (i >= zone_n) break;
+		vec3 a = zone_c[i].xyz;
+		vec3 b = zone_band > 0 ? zone_e[i].xyz : a;
+		vec3 d = normalize(p - cam_pos);
+		vec3 u = b - a;
+		vec3 r = a - cam_pos;
+		float uu = dot(u, u);
+		float ud = dot(u, d);
+		float den = uu - ud * ud;
+		float k = den > 1e-7 ? clamp((ud * dot(r, d) - dot(r, u)) / den, 0.0, 1.0) : 0.5;
+		vec3 q = a + u * k;
+		float t = dot(q - cam_pos, d);
+		if (t > 0.0 && length(q - (cam_pos + d * t)) < zone_r * 1.25 && length(p - cam_pos) < t + zone_r * 0.5) { return true; }
+	}
+	return false;
 }
 """
 
@@ -1141,21 +1233,9 @@ void vertex() {
 	float dist = max(-vp.z, 0.5);
 	VERTEX += normalize(NORMAL) * tech_line_w * 0.0011 * dist;
 }
-bool tunnel(vec3 p) {
-	for (int i = 0; i < 4; i++) {
-		if (i >= zone_n) break;
-		vec3 c = zone_c[i].xyz;
-		vec3 v = c - cam_pos;
-		float len = length(v);
-		vec3 d = v / max(len, 0.0001);
-		float t = dot(p - cam_pos, d);
-		if (t < len + zone_r * 0.5 && t > 0.0 && length(cross(p - cam_pos, d)) < zone_r * 1.25) { return true; }
-	}
-	return false;
-}
 void fragment() {
 	if (tech_line_k < 0.02) { discard; }
-	if (zone_d(wp) < zone_r * 1.15 || tunnel(wp)) { discard; }
+	if (zone_d(wp) < zone_r * 1.15 || zone_tunnel(wp)) { discard; }
 	ALBEDO = mix(vec3(0.94), vec3(0.13, 0.13, 0.14), tech_line_k);
 }
 """
@@ -1174,21 +1254,9 @@ global uniform float tech_on;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 // la ropa también desaparece en el «túnel» entre la cámara y la herida: nada tapa la vista
-bool tunnel(vec3 p) {
-	for (int i = 0; i < 4; i++) {
-		if (i >= zone_n) break;
-		vec3 c = zone_c[i].xyz;
-		vec3 v = c - cam_pos;
-		float len = length(v);
-		vec3 d = v / max(len, 0.0001);
-		float t = dot(p - cam_pos, d);
-		if (t < len + zone_r * 0.5 && t > 0.0 && length(cross(p - cam_pos, d)) < zone_r * 1.25) { return true; }
-	}
-	return false;
-}
 void fragment() {
 	float zd = zone_d(wp);
-	if (zd < zone_r || tunnel(wp)) {
+	if (zd < zone_r || zone_tunnel(wp)) {
 		discard;                                 // la ropa desaparece por completo en la zona: queda sólo la anatomía
 	} else {
 		if (!FRONT_FACING) { discard; }

@@ -59,6 +59,7 @@ var cam_offset_y := 0.0             ## desplazamiento vertical extra (m)
 var cam_follow := 5.0               ## velocidad de seguimiento (más = sigue más pegada)
 var cam_fov := 40.0                 ## campo visual (grados): menos = más zoom
 var cam_aim_lead := 1.6             ## cuánto se adelanta hacia donde apunta (m)
+var xray_shape := 0                 ## forma de la ventana de rayos X: 0 círculo actual · 1 círculo chico (donde la munición hace daño) · 2 banda de 4 cm por la trayectoria
 var xray_hits := 0                  ## rayos X: 0 sólo en la muerte · 1 también un destello en cada impacto grave
 var kill_cam := 0                   ## cámara de muerte: 0 normal · 1 cinematográfica (bala en vuelo, bala por dentro, cámara lenta)                 ## vibración al recibir daño (teléfonos)
 var auto_fire_stick := false        ## dispara al llevar el joystick derecho al borde (además del botón)
@@ -164,7 +165,7 @@ func _apply_audio() -> void:
 
 const KEYS := ["quality_preset", "render_scale", "shadows", "lights", "msaa", "fxaa", "particles", "smoke", "explosions",
 	"decor", "background", "fog_war", "view_floors", "fps_target", "xray", "anatomy", "bullet_time", "camera_shake", "blood", "laser", "laser_enemies", "vol_master",
-	"vol_sfx", "vol_ambient", "joystick_size", "ctl_pos", "ctl_scale", "ctl_opacity", "ctl_mirror", "camera_distance", "haptics", "xray_hits", "kill_cam", "aim_sens_h", "aim_sens_v", "aim_deadzone", "aim_curve", "aim_max_speed", "aim_smooth", "cam_height", "cam_offset_x", "cam_offset_y", "cam_follow", "cam_fov", "cam_aim_lead", "aim_sensitivity", "auto_fire_stick", "show_fps", "character_id"]
+	"vol_sfx", "vol_ambient", "joystick_size", "ctl_pos", "ctl_scale", "ctl_opacity", "ctl_mirror", "camera_distance", "haptics", "xray_hits", "xray_shape", "kill_cam", "aim_sens_h", "aim_sens_v", "aim_deadzone", "aim_curve", "aim_max_speed", "aim_smooth", "cam_height", "cam_offset_x", "cam_offset_y", "cam_follow", "cam_fov", "cam_aim_lead", "aim_sensitivity", "auto_fire_stick", "show_fps", "character_id"]
 
 ## Valores de fábrica de cámara y apuntado (botón RESTABLECER).
 const CAM_AIM_DEFAULTS := {"camera_distance": 9.0, "cam_height": 2.0, "cam_offset_x": 0.0, "cam_offset_y": 0.0, "cam_follow": 5.0,
