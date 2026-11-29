@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Puntería: el disparo va adonde apunta el cañón
+- **Causa del «todo al pecho»:** `Actor._center_assist` corregía cada disparo hacia el centro del torso (y = 1,15 m) de cualquier enemigo a menos de 0,7 m de la línea, hasta un 85 %. Apuntando al ojo, la cabeza o las piernas el tiro igual terminaba en el pecho. Se eliminó: el tiro sale por la línea del cañón, con el error propio del arma (`spread`) que ya se abre corriendo o con la mira sin asentar (`chaos`).
+- La esfera de la cabeza pasó de 13 a 17 cm de radio (igual que el modo práctica): la cabeza del modelo queda ~10 cm fuera del plano z = 0 y con 13 cm el blanco en el plano era de sólo ~8 cm.
+- Prueba: `tests/punteria_quieto.tscn` (tirador quieto con los dos fusiles de precisión, 6 tiros a la cabeza y 6 a la pierna sobre blancos vivos). Antes del cambio: 0 de 30 a la cabeza (todo al torso); ahora 6/6 y 6/6.
+
 ## Forma de la ventana de rayos X (ajuste para probar)
 - Ajustes → «Forma de los rayos X»: **Corte estilo Sniper Elite** (por defecto) · **Círculo**. La banda de 4 cm se probó y se descartó (no gustó).
 - Corte estilo Sniper Elite: es la ventana de siempre pero 25 % más chica (`SNIPER_SCALE`), con borde irregular como ropa desgarrada (ruido en `zone_d`, uniform `zone_rag`) y un borde quemado/ensangrentado más ancho. Muestra las piezas enteras de la anatomía dentro del corte.

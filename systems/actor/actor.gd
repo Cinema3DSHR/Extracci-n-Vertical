@@ -237,7 +237,7 @@ func _make_knife() -> Node3D:
 
 ## Zonas de impacto: cápsulas en los huesos (capa 3). Los proyectiles y los golpes leen "zone" y "bone".
 func _build_hitboxes() -> void:
-	var defs := [["Head", "head", 0.13, 0.0], ["Neck", "neck", 0.07, 0.0], ["Spine2", "torso", 0.17, 0.0],
+	var defs := [["Head", "head", 0.17, 0.0], ["Neck", "neck", 0.07, 0.0], ["Spine2", "torso", 0.17, 0.0],
 		["Spine", "torso", 0.16, 0.0], ["Hips", "pelvis", 0.16, 0.0],
 		["LeftArm", "arm", 0.06, 1.0], ["LeftForeArm", "arm", 0.05, 1.0], ["RightArm", "arm", 0.06, 1.0],
 		["RightForeArm", "arm", 0.05, 1.0], ["LeftUpLeg", "leg", 0.085, 1.0], ["LeftLeg", "leg", 0.065, 1.0],
@@ -517,30 +517,6 @@ func _update_aim(delta := 1.0 / 60.0) -> void:
 ## Dirección de disparo (apuntado + retroceso), 3D en el plano del juego.
 var _aim_still := 0.0                 ## segundos con la mira quieta (se asienta la puntería)
 var _aim_prev := Vector2.ZERO
-
-## Ayuda de puntería: si la mira pasa cerca de un enemigo, el disparo se corrige hacia el CENTRO de su torso
-## (tanto más cuanto mejor asentada y quieta esté la mira). Con la mira inestable no corrige nada.
-func _center_assist(from: Vector3, dir: Vector3, rng: float, k: float) -> Vector3:
-	if k <= 0.05:
-		return dir
-	var best: Vector3 = Vector3.ZERO
-	var best_d := 0.7
-	for n in get_tree().get_nodes_in_group("actors"):
-		var o := n as Actor
-		if o == null or o == self or o.is_dead() or o.team == team:
-			continue
-		var c := o.global_position + Vector3(0, 1.15, 0)
-		var to := c - from
-		var along := to.dot(dir)
-		if along < 0.5 or along > maxf(rng, 20.0):
-			continue
-		var miss := (to - dir * along).length()
-		if miss < best_d:
-			best_d = miss
-			best = to.normalized()
-	if best == Vector3.ZERO:
-		return dir
-	return dir.slerp(best, clampf(k, 0.0, 1.0) * 0.85).normalized()
 
 func fire_dir() -> Vector3:
 	var sway := 0.0
@@ -936,11 +912,12 @@ func _shoot(w: Firearm) -> void:
 		from = (wall.position as Vector3) - fire_dir() * 0.05
 	var exclude := hitbox_rids()
 	var first := -1
-	# puntería: quieto y con la mira asentada va al centro del cuerpo; corriendo o disparando apenas se apunta, se abre
+	# puntería: quieto y con la mira asentada va exactamente adonde apunta el cañón (con el error propio del arma); corriendo o
+	# disparando apenas se apunta, el error se abre (chaos)
 	var move_k := clampf(absf(velocity.x) / 4.0, 0.0, 1.0)
 	var settle := clampf(_aim_still / 0.35, 0.0, 1.0)
 	var chaos := clampf(move_k * 1.2 + (1.0 - settle) * 0.9, 0.0, 1.5)
-	var base_dir := _center_assist(from, fire_dir(), float(st.get("range", 60.0)), 1.0 - chaos)
+	var base_dir := fire_dir()                   # el disparo sale por donde apunta el cañón: sin imán al centro del cuerpo
 	for n in int(st.pellets):
 		var spread := deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * (1.0 + chaos * 2.2) * injuries.aim_penalty()
 		var d := base_dir.rotated(Vector3.BACK, randf_range(-spread, spread) * 0.5)
