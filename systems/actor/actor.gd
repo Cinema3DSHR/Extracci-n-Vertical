@@ -131,6 +131,7 @@ var action_progress := -1.0         ## 0..1 mientras se fuerza una caja, etc. (b
 
 func _ready() -> void:
 	health = max_health
+	call_deferred("_prepare_anatomy")           # la anatomía se arma al aparecer el personaje, no en el primer disparo
 	collision_layer = 2
 	collision_mask = 1 | 8
 	floor_max_angle = deg_to_rad(50)
@@ -154,6 +155,12 @@ func _ready() -> void:
 	_yaw = facing * deg_to_rad(90.0)
 
 # ---------------------------------------------------------------- construcción
+
+## Prepara la anatomía del personaje apenas aparece (carga, datos de los grupos y árboles de triángulos de la bala en segundo
+## plano). Así el primer disparo no tiene que armarlos: antes se trababa 300 ms con la anatomía de siempre.
+func _prepare_anatomy() -> void:
+	if skel != null and Settings.xray > 0:
+		AnatomyBody.for_actor(self)
 
 func _build_body() -> void:
 	model = CharacterModel.instantiate(character_id)

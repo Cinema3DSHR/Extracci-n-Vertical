@@ -108,9 +108,12 @@ static func _region_of(bone: String) -> int:
 static func _tris(m: Mesh) -> int:
 	if m == null or m.get_surface_count() == 0:
 		return 0
-	var n := m.surface_get_array_index_len(0)
+	var am := m as ArrayMesh
+	if am == null:
+		return 0
+	var n: int = am.surface_get_array_index_len(0)
 	if n <= 0:
-		n = m.surface_get_array_len(0)
+		n = am.surface_get_array_len(0)
 	return n / 3
 
 ## Qué se dibuja ahora: grupos y triángulos por región y por sistema.
@@ -158,6 +161,13 @@ func _loaded(anat: AnatomyBody) -> Dictionary:
 			fn += 1
 			ft += _tris(f.mesh as Mesh)
 	return {"groups": anat.groups.size(), "tris": t, "frags": fn, "frag_tris": ft, "meshes": anat.meshes.size() + anat.frag_meshes.size()}
+
+## ¿Ya están armados todos los árboles de triángulos de este personaje?
+func _tm_ready(anat: AnatomyBody) -> bool:
+	for n in anat.groups:
+		if anat.groups[n].tm == null:
+			return false
+	return true
 
 func _clean(anat: AnatomyBody) -> void:
 	anat.hide_all()
@@ -264,6 +274,15 @@ func _combo(ver: int, level: int, with_ablation: bool) -> Dictionary:
 	var shots: Dictionary = out.shots
 	# disparo FRÍO (el primero a ese personaje con esa anatomía) y después los CALIENTES
 	shots["craneo_frio"] = await _shot(anat, SHOTS[0], base_ms)
+	# precalentamiento en segundo plano (árboles de triángulos de la bala): cuántos cuadros y cuánto tarda en terminar
+	var tw := Time.get_ticks_usec()
+	var fr0 := Engine.get_process_frames()
+	var guard := 0
+	while not _tm_ready(anat) and guard < 3000:
+		await get_tree().process_frame
+		guard += 1
+	out["prewarm_ms"] = (Time.get_ticks_usec() - tw) / 1000.0
+	out["prewarm_frames"] = Engine.get_process_frames() - fr0
 	shots["craneo"] = await _shot(anat, SHOTS[0], base_ms)
 	shots["pecho"] = await _shot(anat, SHOTS[1], base_ms)
 	if not quick:
@@ -273,14 +292,17 @@ func _combo(ver: int, level: int, with_ablation: bool) -> Dictionary:
 		await _shot(anat, SHOTS[1], base_ms)         # deja el pecho herido y a la vista
 		var ab := {}
 		var n_frames := 8 if quick else 10
-		for f in [["todo", ""], ["sólo huesos", "hueso"], ["sólo órganos", "organo"], ["sólo vasos", "vaso"]]:
+		for f in [["recorte amplio (antes)", "", false], ["recorte ajustado (ahora)", "", true], ["sólo huesos", "hueso", true],
+				["sólo órganos", "organo", true], ["sólo vasos", "vaso", true]]:
 			AnatomyBody.only_system = str(f[1])
+			AnatomyBody.tight_cull = bool(f[2])
 			anat._refresh_visible()
 			await _frames(2)
 			var ms := await _measure(n_frames)
 			var vis := _visible(anat)
 			ab[f[0]] = {"ms": _median(ms), "tris": vis.total, "groups": int(vis.reg_g[0]) + int(vis.reg_g[1]) + int(vis.reg_g[2]) + int(vis.reg_g[3])}
 		AnatomyBody.only_system = ""
+		AnatomyBody.tight_cull = true
 		anat.hide_all()
 		await _frames(2)
 		var off := await _measure(n_frames)
@@ -317,6 +339,7 @@ func run() -> void:
 	Settings.bullet_time = 0
 	Settings.xray_hits = 0
 	Settings.kill_cam = 0
+	Engine.max_fps = 0
 	var versions := [1, 3] if quick else [1, 2, 3]
 	var levels := [2] if quick else [2, 1, 0]
 	var total := versions.size() * levels.size() + 1
@@ -332,6 +355,7 @@ func run() -> void:
 			Settings.set(k, Settings.PRESET_VALUES[k][lv])
 		Settings.set("quality_preset", lv)
 		Settings.apply()
+		Engine.max_fps = 0                  # (Settings.apply() lo vuelve a topear a 30)
 		for v in versions:
 			progress.emit("%s · %s" % [NAMES[v], LEVEL_NAMES[lv]], float(step) / total)
 			var c: Dictionary = await _combo(v, lv, lv == 2)
@@ -395,6 +419,7 @@ func _report() -> String:
 	# --- 1. resumen
 	t += "\n1) RESUMEN POR ANATOMÍA Y CALIDAD\n"
 	t += "   traba = lo que se pasa de lo normal en el cuadro del disparo y los 3 siguientes. FPS = con los rayos X abiertos.\n"
+	t += "   «1er tiro» = disparo inmediato (el maniquí acaba de aparecer, precalentamiento sin terminar). «tiro 2» = ya precalentado.\n"
 	t += "   %-30s %-6s %10s %14s %14s %9s %9s\n" % ["anatomía", "calidad", "carga", "traba 1er tiro", "traba tiro 2", "FPS rx", "FPS sin"]
 	var levels := [2] if quick else [2, 1, 0]
 	for lv in levels:
@@ -420,7 +445,11 @@ func _report() -> String:
 		t += "      cargar la anatomía del personaje: %s (en 2º plano %s)  ·  daño: %s  ·  mostrar rayos X: %s  ·  cuadro del disparo: %s\n" % [
 			_ms(float(r.load.setup_ms)), _ms(float(r.load.warm_ms)), _ms(float(s.damage_ms)), _ms(float(s.show_ms)), _ms(float(s.frame0_ms))]
 		t += _top_prof(s.prof, 6)
+		var s2p: Dictionary = r.shots.craneo
+		t += "      disparo repetido al cráneo (ya precalentado): daño %s · mostrar %s · cuadro del disparo %s\n" % [_ms(float(s2p.damage_ms)), _ms(float(s2p.show_ms)), _ms(float(s2p.frame0_ms))]
+		t += _top_prof(s2p.prof, 4)
 		t += "      al cargar (solo): \n" + _top_prof(r.load.setup_prof, 3)
+		t += "      el precalentamiento en segundo plano (árboles de triángulos) tardó %.1f s = %d cuadros después de aparecer el maniquí; un disparo antes de eso arma los árboles que faltan en el momento.\n" % [float(r.get("prewarm_ms", 0.0)) / 1000.0, int(r.get("prewarm_frames", 0))]
 	# --- 3. qué se dibuja
 	t += "\n3) QUÉ SE DIBUJA EN CADA DISPARO (calidad ALTA, disparo repetido): grupos / triángulos por región\n"
 	for v in shown_vers:
@@ -439,14 +468,15 @@ func _report() -> String:
 			t += "      disparo al %-7s:%s total %s tri · %.0f FPS · %s\n" % [sh, line, _k(int(vis.total)), float(r.shots[sh].steady_fps), "; ".join(r.shots[sh].texts)]
 	# --- 4. ablación
 	t += "\n4) QUÉ SISTEMA PESA (calidad ALTA, disparo al pecho, cuadro medio con cada sistema a la vista)\n"
-	t += "   %-30s %12s %12s %12s %12s %12s\n" % ["anatomía", "todo", "sólo huesos", "sólo órganos", "sólo vasos", "sin rayos X"]
+	t += "   (cuadro medio / triángulos dibujados; «recorte ajustado» = sólo los grupos que tocan la ventana de rayos X)\n"
+	t += "   %-26s %17s %17s %15s %15s %15s %13s\n" % ["anatomía", "recorte amplio", "recorte ajustado", "sólo huesos", "sólo órganos", "sólo vasos", "sin rayos X"]
 	for v in shown_vers:
 		if not ablation.has(v):
 			continue
 		var ab: Dictionary = ablation[v]
-		var line := "   %-30s" % NAMES[v]
-		for k in ["todo", "sólo huesos", "sólo órganos", "sólo vasos", "sin rayos X"]:
-			line += " %12s" % ("%.1f ms/%s" % [float(ab[k].ms), _k(int(ab[k].tris))])
+		var line := "   %-26s" % NAMES[v].split(" (")[0]
+		for k in ["recorte amplio (antes)", "recorte ajustado (ahora)", "sólo huesos", "sólo órganos", "sólo vasos", "sin rayos X"]:
+			line += " %15s" % ("%.0f ms/%s" % [float(ab[k].ms), _k(int(ab[k].tris))])
 		t += line + "\n"
 	# --- 5. conclusiones
 	t += "\n5) CONCLUSIONES\n"
@@ -483,13 +513,13 @@ func _conclusions(vers: Array) -> Array:
 		if float(s1.hitch_ms) > float(s2.hitch_ms) * 2.0 + 8.0:
 			out.append("%s: el PRIMER disparo se traba %s contra %s en el segundo; son costos de «primera vez» (daño %s + mostrar %s). Lo que más pesa: %s (%.0f ms)." % [
 				NAMES[v], _ms(float(s1.hitch_ms)), _ms(float(s2.hitch_ms)), _ms(float(s1.damage_ms)), _ms(float(s1.show_ms)), top, topv])
-		# regiones lejanas
+		# qué se dibuja al disparar al cráneo, por región
 		var vis: Dictionary = r.shots.craneo.visible
+		var tot := maxi(int(vis.total), 1)
 		var far_g := int(vis.reg_g[2]) + int(vis.reg_g[3])
-		if far_g > 0:
-			out.append("%s: al disparar al cráneo también se dibujan %d grupos de brazos/piernas (%s tri): se puede evitar." % [NAMES[v], far_g, _k(int(vis.reg_t[2]) + int(vis.reg_t[3]))])
-		else:
-			out.append("%s: al disparar al cráneo NO se dibujan brazos ni piernas (sólo %s triángulos en total)." % [NAMES[v], _k(int(vis.total))])
+		out.append("%s: al disparar al CRÁNEO se dibujan %s triángulos: cabeza y cuello %s (%.0f %%), torso y pelvis %s (%.0f %%), brazos y piernas %s (%.0f %%, %d grupos)." % [
+			NAMES[v], _k(int(vis.total)), _k(int(vis.reg_t[0])), 100.0 * int(vis.reg_t[0]) / tot, _k(int(vis.reg_t[1])), 100.0 * int(vis.reg_t[1]) / tot,
+			_k(int(vis.reg_t[2]) + int(vis.reg_t[3])), 100.0 * (int(vis.reg_t[2]) + int(vis.reg_t[3])) / tot, far_g])
 		# mallas cargadas vs dibujadas
 		out.append("%s: hay %.2f M triángulos cargados en memoria por personaje y se dibujan %s: la diferencia pesa en memoria y en la carga, no en cada cuadro." % [
 			NAMES[v], float(r.loaded.tris + r.loaded.frag_tris) / 1.0e6, _k(int(vis.total))])
@@ -497,6 +527,15 @@ func _conclusions(vers: Array) -> Array:
 		if ablation.has(v):
 			var ab: Dictionary = ablation[v]
 			var base: float = float(ab["sin rayos X"].ms)
+			var ant: float = float(ab["recorte amplio (antes)"].ms)
+			var aho: float = float(ab["recorte ajustado (ahora)"].ms)
+			var gain := ant - aho
+			if gain > maxf(3.0, ant * 0.04):
+				out.append("%s: el recorte ajustado dibuja %s triángulos en vez de %s y baja el cuadro de %.0f a %.0f ms (%.0f %% de lo que cuestan los rayos X) sin cambiar lo que se ve." % [
+					NAMES[v], _k(int(ab["recorte ajustado (ahora)"].tris)), _k(int(ab["recorte amplio (antes)"].tris)), ant, aho, 100.0 * gain / maxf(ant - base, 0.001)])
+			else:
+				out.append("%s: el recorte ajustado dibuja %s triángulos en vez de %s; la mejora de cuadro (%.0f → %.0f ms) está dentro del ruido de la medición." % [
+					NAMES[v], _k(int(ab["recorte ajustado (ahora)"].tris)), _k(int(ab["recorte amplio (antes)"].tris)), ant, aho])
 			var worst_k := ""
 			var worst_d := 0.0
 			for k in ["sólo huesos", "sólo órganos", "sólo vasos"]:

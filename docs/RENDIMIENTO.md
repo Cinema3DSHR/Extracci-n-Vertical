@@ -59,3 +59,50 @@ estructura 48 %, sombras 27 %, niebla y brillo 17 %. Causas y arreglos:
 
 Resultado medido con el mismo captador en ALTA (renderizado por software, sólo valen las cuentas, no los ms):
 **507 → 196 llamadas de dibujo y 281 000 → 136 000 primitivas.**
+
+## Analizador de rendimiento de la anatomía (modo práctica)
+
+Modo práctica → panel «PRÁCTICA» → **ANALIZAR RENDIMIENTO (anatomía)**. Automático, ≈ 1,5 minutos (en este entorno, con render por
+software, 90-100 s), sin tocar luces, sombras ni decorado: sólo juega con maniquíes y anatomías. Código: `systems/core/anatomy_perf.gd`
+(AnatomyPerf) y `systems/core/prof.gd` (tiempos por llamado: AnatomyBody, Injuries, Blood, Dismember).
+
+Para cada anatomía (Z-Anatomy · Tripo3D · africano) y cada calidad (ALTA · MEDIA · BAJA) crea un maniquí nuevo y mide:
+carga de la anatomía; el **primer disparo** al cráneo («frío») y uno repetido («caliente») con el tiempo del daño, de mostrar los
+rayos X, el cuadro del disparo y los 3 siguientes; los FPS con los rayos X abiertos; **qué grupos se dibujan por región** (cabeza,
+torso, brazos, piernas); cuántas mallas hay cargadas y cuántas creadas; y, en ALTA, el cuadro con **sólo huesos / sólo órganos /
+sólo vasos / sin rayos X** y con el recorte amplio vs el ajustado. Informe en `user://informe_anatomia.txt` (+ `.json`), copiado al
+portapapeles. `tests/anatomia_rendimiento.tscn -- <carpeta> [rapido]` lo corre sin interfaz. **Los milisegundos de un equipo sin GPU
+sólo sirven para comparar entre sí; los FPS reales hay que medirlos en el teléfono con el botón.**
+
+### Qué se encontró (28-29/11/2026, render por software)
+
+* **La traba del primer disparo** era construir el árbol de triángulos de la bala (el 85 % del costo; leer la malla es el 15 %):
+  300 ms con la anatomía de siempre (14-16 grupos), 25 ms con el africano. Ahora los árboles se arman **en hilos de fondo** apenas
+  aparece el personaje (`Actor._prepare_anatomy`, `AnatomyBody._pump_tm`: 2,5 ms por cuadro) y el disparo ya no los construye:
+  el daño del primer disparo bajó de 303 ms a ≈ 5 ms. Si se dispara antes de que termine el precalentamiento (1,4 s en la anatomía
+  de siempre) los grupos que faltan se arman en el momento, como antes.
+* **Tripo3D:** la primera vez que se muestran los rayos X tarda 0,4-1 s: cargar y subir las texturas de 2048 px de los órganos
+  (un solo grupo, 443 ms). Habría que precargarlas al aparecer el personaje.
+* **Qué se dibuja en un disparo al pecho (triángulos / cuadro):** Z-Anatomy 540-680 k / +87-103 ms · africano 208-226 k / +52-55 ms ·
+  Tripo3D 85-94 k / +34-38 ms (sobre el cuadro sin rayos X). Ordenado por peso: huesos, órganos, vasos; los vasos cuestan más por
+  triángulo (geometría fina).
+* **Recorte ajustado a la ventana** (`AnatomyBody.tight_cull`): dibuja sólo los grupos cuya caja toca la ventana de rayos X en vez de
+  todo lo «cercano». Verificado con capturas del mismo cuerpo en el mismo instante (`tests/recorte_igual.tscn`): diferencia de
+  imagen 0,09-0,18 %, dentro del ruido entre dos capturas idénticas (0,10-0,22 %). Gana poco (6-16 % de triángulos): los grupos
+  grandes (costillas, columna, pulmones) igual tocan la ventana.
+* Al disparar al cráneo con la anatomía de siempre se dibujan 20 grupos del torso (360 k triángulos, 59 %) y 4 de brazos (15 k, 2,5 %).
+  Brazos y piernas son poco; el desperdicio grande es el torso y los grupos enteros de los que sólo se ve una ventana de 24 cm.
+
+### Propuestas sin perder calidad (a medir en el teléfono con el botón)
+
+1. **Trocear los grupos grandes** (costillas, columna, pulmones, cráneo…) en celdas de unos 10 cm en la herramienta de ajuste y dibujar
+   sólo las celdas que tocan la ventana: la ventana es de 24 cm y hoy se dibuja el hueso entero.
+2. **Huesos rígidos sin esqueleto** (v3: 189 de 208 grupos están atados a un solo hueso): dibujarlos como mallas comunes con la
+   transformación del hueso, sin el cálculo de piel de 4 huesos por vértice.
+3. **Órganos realmente opacos** (shader sin `ALPHA`): hoy se mezclan con alfa 0,9 y eso fuerza orden y mezcla por píxel; con 1,0 es
+   igual de bonito y cuesta menos en teléfonos (tile-based).
+4. **Precargar** las texturas de Tripo3D y los shaders al aparecer el personaje (y compilar los shaders en la pantalla de carga: el
+   primer disparo de la sesión tarda 250-400 ms en compilarlos).
+5. **Memoria:** hoy se cargan las anatomías de todos los personajes de la partida (1,8 M triángulos cada una la de siempre, 0,85 M la
+   africana); cargar sólo la del jugador y la de los enemigos cercanos.
+

@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## Sin versión — analizador de rendimiento de la anatomía y fin de la traba del primer disparo
+
+* Modo práctica → ANALIZAR RENDIMIENTO (anatomía) (`AnatomyPerf`, `Prof`). Los árboles de triángulos de la bala se arman en hilos de fondo al aparecer el personaje (el daño del primer disparo baja de 303 a ≈ 5 ms). Recorte ajustado de lo que se dibuja en los rayos X (`AnatomyBody.tight_cull`, verificado igual a la vista). Prueba `anatomia`: elige un enemigo vivo (dependía del orden). `ANATOMY=1|2|3`: 20 pruebas, 0 fallas. Detalle en `docs/RENDIMIENTO.md`.
+
 ## Sin versión — orificios rojos pegados al cuerpo
 
 * El orificio de bala (y su mancha) va en el punto REAL donde la bala entra / sale del cuerpo según la anatomía (centro del tórax = centro del tórax), a la altura del músculo, pegado al hueso que tocó; siempre de cara a la cámara. Se corrigió un error de fondo: el anclaje recién creado estaba en el origen y el orificio aparecía corrido, flotando. Sin recorrido anatómico, va al hueso más cercano a la trayectoria y no se inventa salida. `tests/heridas_shots.tscn`. 20 pruebas, 0 fallas (v1 y v3).

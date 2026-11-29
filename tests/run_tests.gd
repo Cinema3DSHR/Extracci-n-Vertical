@@ -573,7 +573,13 @@ func g_anatomia(p: Actor) -> String:
 	for c in CharacterModel.all():
 		if not ResourceLoader.exists(AnatomyBody.fit_dir + "%s.scn" % c.id):
 			return "falta la anatomía ajustada de %s" % c.id
-	var e: Actor = g.tower.enemies[2]
+	# un enemigo VIVO y de pie (otras pruebas matan a los primeros: depender de un índice fijo hacía fallar esta según el orden)
+	var e: Actor = null
+	for c in g.tower.enemies:
+		if is_instance_valid(c) and not (c as Actor).is_dead():
+			e = c
+	if e == null:
+		return "no quedan enemigos vivos para la prueba"
 	await _place(p, Vector3(50, 0.05, 0))
 	e.global_position = Vector3(52, 0.05, 0)
 	await _wait_phys(6)
@@ -587,7 +593,12 @@ func g_anatomia(p: Actor) -> String:
 		if r.death and str(r.texts).contains("cráneo"):
 			break
 	if not r.death or not str(r.texts).contains("cráneo"):
-		return "tiro a la cabeza: %s" % str(r.texts)
+		var an := AnatomyBody.for_actor(e)
+		var sk_n := an.find_group("cráneo")
+		var sk_c := an.bind_to_world(sk_n, an.groups[sk_n].center) if sk_n != "" else Vector3.ZERO
+		return "tiro a la cabeza: %s (anatomía %s con %d grupos; cráneo en %s, cabeza del tiro %s, maniquí en %s, personaje %s, trazo por el centro del cráneo: %s; estado %s, muerto %s, vida %.0f, animación «%s», agachado %s)" % [str(r.texts), an.available, an.groups.size(), sk_c, head, e.global_position,
+			e.character_id, str(an.trace(sk_c - Vector3(0.3, 0, 0), Vector3.RIGHT, 0.7).map(func(h): return str(h.label))), Actor.State.keys()[e.state], e.is_dead(), e.health,
+			(e.get_node_or_null("Body/AnimationPlayer") as AnimationPlayer).current_animation if e.get_node_or_null("Body/AnimationPlayer") else "?", e.inp.crouch]
 	var sb := e.skel.find_bone("mixamorig_Spine2")
 	var chest := e.skel.global_transform * e.skel.get_bone_global_pose(sb).origin
 	# el tiro entra a una profundidad al azar dentro del pecho (a veces sólo roza costillas): hasta 12 intentos con un maniquí nuevo

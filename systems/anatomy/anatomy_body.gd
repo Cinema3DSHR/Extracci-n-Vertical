@@ -31,7 +31,9 @@ static func use_version(v: int) -> void:
 	_cpu_frags.clear()
 	_scenes.clear()
 	_warming.clear()
+	_tm_state.clear()
 const MAX_WOUNDS := 6
+static var tight_cull := true         ## dibujar sólo los grupos que tocan la ventana de rayos X (false = el recorte amplio de antes)
 static var only_system := ""          ## (prueba) dibuja sólo ese sistema
 static var hide_muscles := true       ## los rayos X no dibujan músculos: huesos, órganos, vasos y ojos (como Sniper Elite)
 
@@ -117,6 +119,7 @@ static func __build_cpu_impl(id: String) -> void:
 	inst.free()
 	_cpu[id] = data
 	_cpu_frags[id] = fr
+	_start_tm_build(id)
 
 static var _warming := {}
 ## Empieza a cargar en segundo plano la anatomía de un personaje (se llama al cargar la partida).
@@ -211,6 +214,73 @@ func find_group(label_prefix: String, near_world := Vector3.INF) -> String:
 ## La intersección de Godot descarta triángulos chicos con un margen fijo (segmento × aristas² < 1e-5): con triángulos de
 ## 1-2 mm (dientes, corazón de la anatomía v3) la bala los cruzaba sin tocarlos. Se traza en una copia agrandada ×100.
 const TM_SCALE := 100.0
+## Estado del armado en segundo plano por personaje: id → {mutex, done: [[nodo, TriangleMesh]], total}.
+static var _tm_state := {}
+
+## Arma los árboles de triángulos de TODOS los grupos de un personaje en hilos de fondo (el 85 % del costo es construir el árbol,
+## que es cálculo puro). Sin esto, el primer disparo los armaba en el momento (300 ms con la anatomía de siempre) y el juego se
+## trababa. Se lee la malla en el hilo principal (barato) y el escalado + el árbol, en los hilos.
+static func _start_tm_build(id: String) -> void:
+	if _tm_state.has(id) or not _cpu.has(id):
+		return
+	var data: Dictionary = _cpu[id]
+	var order := data.keys()
+	order.sort_custom(func(a, b): return (data[a].aabb as AABB).get_volume() > (data[b].aabb as AABB).get_volume())
+	# se crea el estado y NO se lee ninguna malla acá: leer una malla de la placa de video es lento (con la anatomía de siempre
+	# eran 670 ms de golpe); _pump_tm lo hace de a un grupo por cuadro con un presupuesto de milisegundos
+	_tm_state[id] = {"mutex": Mutex.new(), "done": [], "queue": order, "total": order.size()}
+
+static var _tm_pump_frame := -1
+
+## Lee de a poco las mallas (≤ 2,5 ms por cuadro) y manda cada una a un hilo que escala y arma su árbol de triángulos.
+static func _pump_tm(id: String) -> void:
+	var st: Dictionary = _tm_state.get(id, {})
+	if st.is_empty() or not _cpu.has(id):
+		return
+	var queue: Array = st.queue
+	if queue.is_empty():
+		return
+	var fr := Engine.get_process_frames()
+	if fr == _tm_pump_frame:
+		return                      # una sola vez por cuadro aunque haya varios personajes
+	_tm_pump_frame = fr
+	var mx: Mutex = st.mutex
+	var done_arr: Array = st.done
+	var data: Dictionary = _cpu[id]
+	var t0 := Time.get_ticks_usec()
+	while not queue.is_empty() and Time.get_ticks_usec() - t0 < 2500:
+		var n: String = str(queue.pop_front())
+		var mesh := data[n].mesh as Mesh
+		if mesh == null or mesh.get_surface_count() == 0:
+			continue
+		var faces := mesh.get_faces()
+		# los hilos sólo tocan sus variables locales y el arreglo `done_arr` (protegido con el mutex): nunca el diccionario
+		WorkerThreadPool.add_task(func():
+			var f := faces
+			for i in f.size():
+				f[i] *= TM_SCALE
+			var tm := TriangleMesh.new()
+			if tm.create_from_faces(f):
+				mx.lock()
+				done_arr.append([n, tm])
+				mx.unlock())
+
+## Pasa a los grupos los árboles que los hilos ya terminaron (hilo principal).
+static func _drain_tm(id: String) -> void:
+	var st: Dictionary = _tm_state.get(id, {})
+	if st.is_empty() or not _cpu.has(id):
+		return
+	var mx: Mutex = st.mutex
+	var arr: Array = st.done
+	mx.lock()
+	var done := arr.duplicate()
+	arr.clear()
+	mx.unlock()
+	var data: Dictionary = _cpu[id]
+	for e in done:
+		if data.has(e[0]) and data[e[0]].tm == null:
+			data[e[0]].tm = e[1]
+
 static func _scaled_tm(m: Mesh) -> TriangleMesh:
 	if m == null:
 		return null
@@ -237,6 +307,7 @@ func _trace_impl(origin: Vector3, dir: Vector3, length: float, max_depth := INF)
 	if not available:
 		return out
 	dir = dir.normalized()
+	_drain_tm(actor.character_id)
 	var first_t := INF
 	for n in groups:
 		var g: Dictionary = groups[n]
@@ -669,13 +740,21 @@ func __refresh_visible_impl() -> void:
 			continue
 		if lab.begins_with("órganos de") and not hurt:
 			continue
-		var reach := zone_r * (1.9 if g.system == "hueso" else 1.25)
-		var c := bind_to_world(n, g.center)
 		var near := false
-		for i in zones.size():
-			var z := Vector3(zw[i].x, zw[i].y, zw[i].z)
-			if c.distance_to(z) < reach + float(g.radius) * 0.7:
-				near = true
+		if tight_cull:
+			# sólo lo que toca la ventana de rayos X: la caja del grupo (en su espacio) agrandada con el radio de la ventana.
+			# Fuera de la ventana la ropa lo tapa, así que no cambia nada de lo que se ve (comprobado con capturas).
+			for i in zones.size():
+				var zb := world_to_bind(n, Vector3(zw[i].x, zw[i].y, zw[i].z))
+				if (g.aabb as AABB).grow(zone_r * 1.05 + 0.03).has_point(zb):
+					near = true
+		else:
+			var reach := zone_r * (1.9 if g.system == "hueso" else 1.25)
+			var c := bind_to_world(n, g.center)
+			for i in zones.size():
+				var z := Vector3(zw[i].x, zw[i].y, zw[i].z)
+				if c.distance_to(z) < reach + float(g.radius) * 0.7:
+					near = true
 		if not near:
 			continue
 		var bh: Array = (break_hits.get(n, []) as Array).filter(func(h): return int(h.seq) <= reveal_seq)
@@ -729,6 +808,8 @@ func __apply_skin_impl() -> void:
 		_skin_mats.append(om)
 
 func _process(delta: float) -> void:
+	_pump_tm(actor.character_id)
+	_drain_tm(actor.character_id)
 	if not _showing:
 		return
 	_show_t -= delta / maxf(Engine.time_scale, 0.05)
