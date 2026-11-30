@@ -828,7 +828,36 @@ func __apply_skin_impl() -> void:
 		if skin_mode != 2:
 			_skin_mats.append(om)
 
+## Precalienta los shaders de los rayos X: con GL Compatibility se compilan la PRIMERA vez que se dibujan (≈ 190 ms de tirón en el
+## primer disparo de la sesión, medido en el teléfono). Se dibujan una vez, diminutos y delante de la cámara, apenas aparece
+## el primer personaje. No se ven (0,5 mm) y se borran enseguida.
+static var _shaders_warmed := false
+func _warm_shaders() -> void:
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		return
+	_shaders_warmed = true
+	var holder := Node3D.new()
+	holder.top_level = true
+	add_child(holder)
+	holder.global_position = cam.global_position - cam.global_transform.basis.z * 1.0
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.0005, 0.0005)
+	for sh in [_wshader(), _zshader(), _ozshader()]:
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		var mat := ShaderMaterial.new()
+		mat.shader = sh
+		mat.set_shader_parameter("calm", 1.0)
+		mi.material_override = mat
+		mi.set_meta("no_tech", true)
+		holder.add_child(mi)
+		mi.global_transform = Transform3D(cam.global_transform.basis, holder.global_position)
+	get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(holder): holder.queue_free())
+
 func _process(delta: float) -> void:
+	if not _shaders_warmed:
+		_warm_shaders()
 	_pump_tm(actor.character_id)
 	_drain_tm(actor.character_id)
 	if not _showing:

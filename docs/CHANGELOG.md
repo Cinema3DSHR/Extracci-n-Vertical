@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Alcance máximo de la bala y precalentado de shaders
+- **Alcance máximo:** cada bala desaparece al recorrer 2× el alcance de su arma (`Ballistics.MAX_RANGE_MULT`, ya con el daño al mínimo). Escopeta 16–50 m, pistola 36–110 m, subfusil 48–100 m, fusil 100–240 m, DMR 300–440 m, francotirador 460–800 m. Antes volaba hasta 2,5 s (500–1.400 m). Fragmentos y balas sin alcance declarado no cambian. Prueba en `g_balistica` (verificada: falla si el tope se quita).
+- **Precalentado:** al aparecer el primer personaje se dibujan una vez, diminutos y delante de la cámara, los shaders de los rayos X (`AnatomyBody._warm_shaders`) para que el primer disparo no pague la compilación (≈ 190 ms medidos en el teléfono). No se mide en el equipo de escritorio: falta confirmarlo en el próximo informe.
+- Sin cambios de altura de cajas ni de la vista de los bots: queda pendiente (el salto/trepado de cajas usa 0,35–1,3 m y habría que probarlo antes).
+
 ## Una sola anatomía (v3) y ajustes de rendimiento
 - Se conserva únicamente la v3 (hombre africano + mejoras). Se sacó el selector «Anatomía de los rayos X», `Settings.anatomy`, `FIT_DIR_V1/V2`, el código de texturas de la v2 y la prueba `menu_anatomia`; se borraron `assets/anatomy/fit`, `fit_v2`, `assets/anatomy_v2` y los GLB grandes de Z-Anatomy / v2 (recuperables del historial; ver `docs/ANATOMIA_V2.md`). El paquete de personajes ya no incluye `assets/anatomy_v2`.
 - Rendimiento (sin bajar calidad): el borde irregular del corte (`zone_rag`) sólo se calcula en la ropa y sólo cerca del borde (antes se calculaba en cada fragmento de la anatomía de adentro); los parámetros del shader de decenas de materiales ya no se reescriben cada cuadro si nada cambió (`_params_dirty`); el analizador mide cuánto cuesta abrir la ropa (`skin_mode`: «sin abrir la ropa» y «ropa sin contorno»).

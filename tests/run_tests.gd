@@ -317,6 +317,27 @@ func g_balistica(p: Actor) -> String:
 		return "el disparo no hizo daño (4 intentos)"
 	if not e.last_hit_info.has("injuries"):
 		return "sin lesiones calculadas"
+	# alcance máximo: la bala desaparece a 2× el alcance del arma (sin chocar con nada)
+	var hits0 := int(b.stats.hits)
+	var org := Vector3.INF
+	var dir := Vector3.RIGHT
+	for cx in [10.0, 30.0, 50.0, 70.0, 90.0]:
+		for cy in [1.6, 6.5, 11.5]:
+			for dd in [Vector3.RIGHT, Vector3.LEFT]:
+				if org == Vector3.INF and b.predict(Vector3(cx, cy, 0), dd * 120.0, 0.0, [], 0.5).is_empty():
+					org = Vector3(cx, cy, 0)
+					dir = dd
+	if org == Vector3.INF:
+		return "no hay un tramo libre de 60 m para probar el alcance"
+	var idx := b.fire(org, dir, 120.0, 10.0, p, [], {"range": 5.0})
+	var idx2 := b.fire(org, dir, 120.0, 10.0, p, [], {})          # sin alcance: sólo la vida máxima
+	await _wait_phys(30)                                                                    # 0,5 s = 60 m a 120 m/s
+	if int(b.stats.hits) != hits0:
+		return "prueba de alcance mal planteada: la bala chocó con algo"
+	if b.is_alive(idx):
+		return "la bala con alcance 5 m siguió viva pasados 10 m"
+	if not b.is_alive(idx2):
+		return "la bala sin alcance declarado murió antes de tiempo"
 	return ""
 
 ## El cuerpo muerto sigue recibiendo disparos (heridas y huesos rotos) mientras se muestra el rayos X.

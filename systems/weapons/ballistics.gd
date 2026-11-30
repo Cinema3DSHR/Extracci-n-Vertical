@@ -21,6 +21,8 @@ var _vel := PackedVector3Array()
 var _dmg := PackedFloat32Array()
 var _from := PackedVector3Array()      ## de dónde salió (alcance efectivo)
 var _range := PackedFloat32Array()     ## alcance efectivo del arma (m)
+var _maxd := PackedFloat32Array()      ## distancia máxima que recorre (m): MAX_RANGE_MULT × el alcance del arma; 0 = sin tope
+const MAX_RANGE_MULT := 2.0            ## pasado 2× el alcance el daño ya está al mínimo: la bala desaparece (no se sigue calculando)
 var _ammo: Array = []                  ## tipo de munición de cada proyectil
 var _afx: Array = []                   ## efectos de la munición sobre el cuerpo
 var _pellets := PackedInt32Array()     ## perdigones del disparo (escopeta: daño de cerca)
@@ -41,7 +43,7 @@ var stats := {"fired": 0, "hits": 0}
 
 func _ready() -> void:
 	instance = self
-	_pos.resize(MAX); _vel.resize(MAX); _dmg.resize(MAX); _from.resize(MAX); _range.resize(MAX); _pellets.resize(MAX); _ammo.resize(MAX); _afx.resize(MAX); _pen.resize(MAX); _drag.resize(MAX); _life.resize(MAX); _ric.resize(MAX)
+	_pos.resize(MAX); _vel.resize(MAX); _dmg.resize(MAX); _from.resize(MAX); _range.resize(MAX); _maxd.resize(MAX); _pellets.resize(MAX); _ammo.resize(MAX); _afx.resize(MAX); _pen.resize(MAX); _drag.resize(MAX); _life.resize(MAX); _ric.resize(MAX)
 	var tracer_mat := StandardMaterial3D.new()
 	tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	tracer_mat.albedo_color = Color(1.0, 0.82, 0.45, 0.85)
@@ -84,6 +86,7 @@ func fire(from: Vector3, dir: Vector3, speed: float, damage: float, shooter: Nod
 	_dmg[i] = damage
 	_from[i] = from
 	_range[i] = float(opts.get("range", 0.0))
+	_maxd[i] = _range[i] * MAX_RANGE_MULT
 	_pellets[i] = int(opts.get("pellets", 1))
 	_ammo[i] = str(opts.get("ammo", "std"))
 	_afx[i] = opts.get("ammo_fx", {})
@@ -122,6 +125,9 @@ func _physics_process(delta: float) -> void:
 		v.y -= GRAVITY * delta
 		v *= maxf(1.0 - _drag[i] * delta, 0.0)
 		var p1 := p0 + v * delta
+		if _maxd[i] > 0.0 and p1.distance_to(_from[i]) > _maxd[i]:
+			_kill(i)
+			continue
 		_vel[i] = v
 		_step(i, space, p0, p1)
 		if _alive[i]:
