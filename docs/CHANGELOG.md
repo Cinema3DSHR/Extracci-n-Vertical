@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## Una sola anatomía (v3) y ajustes de rendimiento
+- Se conserva únicamente la v3 (hombre africano + mejoras). Se sacó el selector «Anatomía de los rayos X», `Settings.anatomy`, `FIT_DIR_V1/V2`, el código de texturas de la v2 y la prueba `menu_anatomia`; se borraron `assets/anatomy/fit`, `fit_v2`, `assets/anatomy_v2` y los GLB grandes de Z-Anatomy / v2 (recuperables del historial; ver `docs/ANATOMIA_V2.md`). El paquete de personajes ya no incluye `assets/anatomy_v2`.
+- Rendimiento (sin bajar calidad): el borde irregular del corte (`zone_rag`) sólo se calcula en la ropa y sólo cerca del borde (antes se calculaba en cada fragmento de la anatomía de adentro); los parámetros del shader de decenas de materiales ya no se reescriben cada cuadro si nada cambió (`_params_dirty`); el analizador mide cuánto cuesta abrir la ropa (`skin_mode`: «sin abrir la ropa» y «ropa sin contorno»).
+- Pruebas: 20 de 20 sin fallas; capturas del tórax iguales a las de antes.
+
 ## Pendientes anotados (sólo documentación)
 - Esquemas de control a probar («Clásico», «Apuntado rápido» y «Versión 3» con franja de apuntado) en `docs/PENDIENTES.md`; cámara de muerte online sin cámara lenta pero con rayos X en cada impacto (`docs/ANALISIS_VISION_BALAS_ONLINE.md` §5).
 

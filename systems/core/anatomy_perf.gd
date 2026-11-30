@@ -17,7 +17,7 @@ extends Node
 signal progress(text: String, k: float)
 signal finished(report: String)
 
-const NAMES := {1: "Z-Anatomy (la de siempre)", 2: "Tripo3D (liviana)", 3: "Africano (paquete comprado)"}
+const NAMES := {3: "Anatomía v3 (africano + mejoras)"}
 const LEVEL_NAMES := ["BAJA", "MEDIA", "ALTA"]
 const REGIONS := ["cabeza y cuello", "torso y pelvis", "brazos y manos", "piernas y pies"]
 const SHOTS := [
@@ -303,6 +303,18 @@ func _combo(ver: int, level: int, with_ablation: bool) -> Dictionary:
 			ab[f[0]] = {"ms": _median(ms), "tris": vis.total, "groups": int(vis.reg_g[0]) + int(vis.reg_g[1]) + int(vis.reg_g[2]) + int(vis.reg_g[3])}
 		AnatomyBody.only_system = ""
 		AnatomyBody.tight_cull = true
+		# cuánto cuesta abrir la ropa: ventana completa con la ropa intacta / sin la pasada de contorno
+		var zl: Array = anat.zones.duplicate()
+		var zr := anat.zone_r
+		for f in [["sin abrir la ropa", 1], ["ropa sin contorno", 2]]:
+			AnatomyBody.skin_mode = int(f[1])
+			anat.hide_all()
+			anat.show_xray(zl, 99.0, true, zr)
+			await _frames(2)
+			var ms2 := await _measure(n_frames)
+			var vis2 := _visible(anat)
+			ab[f[0]] = {"ms": _median(ms2), "tris": vis2.total, "groups": 0}
+		AnatomyBody.skin_mode = 0
 		anat.hide_all()
 		await _frames(2)
 		var off := await _measure(n_frames)
@@ -340,7 +352,7 @@ func run() -> void:
 	Settings.xray_hits = 0
 	Settings.kill_cam = 0
 	Engine.max_fps = 0
-	var versions := [1, 3] if quick else [1, 2, 3]
+	var versions := [3]
 	var levels := [2] if quick else [2, 1, 0]
 	var total := versions.size() * levels.size() + 1
 	var step := 0
@@ -415,7 +427,7 @@ func _report() -> String:
 	t += "Maniquí: %s. Cada disparo es real (daño, huesos, sangre, rayos X) pero sin cámara lenta. «Frío» = primer disparo a ese personaje con esa anatomía.\n" % CHAR
 	if OS.get_name() != "Android":
 		t += "AVISO: no se midió en un teléfono: sirve para comparar las anatomías entre sí, no para saber los FPS reales del teléfono.\n"
-	var shown_vers := [1, 2, 3] if not quick else [1, 3]
+	var shown_vers := [3]
 	# --- 1. resumen
 	t += "\n1) RESUMEN POR ANATOMÍA Y CALIDAD\n"
 	t += "   traba = lo que se pasa de lo normal en el cuadro del disparo y los 3 siguientes. FPS = con los rayos X abiertos.\n"
@@ -469,13 +481,13 @@ func _report() -> String:
 	# --- 4. ablación
 	t += "\n4) QUÉ SISTEMA PESA (calidad ALTA, disparo al pecho, cuadro medio con cada sistema a la vista)\n"
 	t += "   (cuadro medio / triángulos dibujados; «recorte ajustado» = sólo los grupos que tocan la ventana de rayos X)\n"
-	t += "   %-26s %17s %17s %15s %15s %15s %13s\n" % ["anatomía", "recorte amplio", "recorte ajustado", "sólo huesos", "sólo órganos", "sólo vasos", "sin rayos X"]
+	t += "   %-26s %17s %17s %15s %15s %15s %17s %17s %13s\n" % ["anatomía", "recorte amplio", "recorte ajustado", "sólo huesos", "sólo órganos", "sólo vasos", "sin abrir ropa", "ropa sin contorno", "sin rayos X"]
 	for v in shown_vers:
 		if not ablation.has(v):
 			continue
 		var ab: Dictionary = ablation[v]
 		var line := "   %-26s" % NAMES[v].split(" (")[0]
-		for k in ["recorte amplio (antes)", "recorte ajustado (ahora)", "sólo huesos", "sólo órganos", "sólo vasos", "sin rayos X"]:
+		for k in ["recorte amplio (antes)", "recorte ajustado (ahora)", "sólo huesos", "sólo órganos", "sólo vasos", "sin abrir la ropa", "ropa sin contorno", "sin rayos X"]:
 			line += " %15s" % ("%.0f ms/%s" % [float(ab[k].ms), _k(int(ab[k].tris))])
 		t += line + "\n"
 	# --- 5. conclusiones
@@ -530,6 +542,10 @@ func _conclusions(vers: Array) -> Array:
 			var ant: float = float(ab["recorte amplio (antes)"].ms)
 			var aho: float = float(ab["recorte ajustado (ahora)"].ms)
 			var gain := ant - aho
+			if ab.has("sin abrir la ropa"):
+				var sr: float = float(ab["sin abrir la ropa"].ms)
+				var sc: float = float(ab["ropa sin contorno"].ms)
+				out.append("%s: abrir la ropa cuesta %.0f ms de los %.0f del cuadro con rayos X (sin abrirla %.0f ms; sin la pasada de contorno %.0f ms)." % [NAMES[v], aho - sr, aho, sr, sc])
 			if gain > maxf(3.0, ant * 0.04):
 				out.append("%s: el recorte ajustado dibuja %s triángulos en vez de %s y baja el cuadro de %.0f a %.0f ms (%.0f %% de lo que cuestan los rayos X) sin cambiar lo que se ve." % [
 					NAMES[v], _k(int(ab["recorte ajustado (ahora)"].tris)), _k(int(ab["recorte amplio (antes)"].tris)), ant, aho, 100.0 * gain / maxf(ant - base, 0.001)])

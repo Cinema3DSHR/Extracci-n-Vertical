@@ -1,7 +1,7 @@
 class_name AnatomyBody
 extends Node
 ## Anatomía interna de UN personaje: la de Z-Anatomy ajustada a su cuerpo por tools/anatomy/fit_anatomy.gd
-## (assets/anatomy/fit/<id>.scn). Son mallas con piel que usan el MISMO esqueleto y los MISMOS pesos que el personaje,
+## (assets/anatomy/fit_v3/<id>.scn). Son mallas con piel que usan el MISMO esqueleto y los MISMOS pesos que el personaje,
 ## así que van siempre dentro del cuerpo y se mueven con cualquier animación.
 ##
 ##  * trace(): recorre la trayectoria de un proyectil o de una esquirla por adentro del cuerpo y devuelve, en orden, cada
@@ -15,18 +15,15 @@ extends Node
 ##    las grietas entre fragmentos y los más cercanos al impacto se desprenden y salen volando (Gibs).
 ##  * Shader de heridas sobre la anatomía: túnel de bala, esquirla alojada, estallido. Usa la posición de enlace (CUSTOM0).
 
-const FIT_DIR_V1 := "res://assets/anatomy/fit/"          ## anatomía de Z-Anatomy (1,8 M de triángulos por personaje)
-const FIT_DIR_V2 := "res://assets/anatomy/fit_v2/"        ## anatomía liviana v2 (docs/ANATOMIA_V2.md)
-const FIT_DIR_V3 := "res://assets/anatomy/fit_v3/"        ## anatomía v3: huesos rígidos, órganos separados, vasos (docs/ANATOMIA_V2.md)
-static var fit_dir := FIT_DIR_V1
+## La ÚNICA anatomía del juego (decisión del dueño, tras el analizador en el teléfono): v3 = paquete del hombre africano +
+## corazón, cerebro y ojos de Tripo3D + vasos de Z-Anatomy; huesos rígidos, órganos separados, colores lisos por órgano.
+## Z-Anatomy completa y la versión liviana de Tripo3D se sacaron del juego (siguen en el historial de git; ver docs/ANATOMIA_V2.md).
+const FIT_DIR := "res://assets/anatomy/fit_v3/"
+static var fit_dir := FIT_DIR
 
-## Elige qué anatomía usa el juego. Hay que llamarla antes de empezar la partida (vacía las cachés).
-static func use_v2(on: bool) -> void:
-	use_version(2 if on else 1)
-
-## 1 = Z-Anatomy (la de siempre) · 2 = liviana · 3 = huesos rígidos y órganos separados.
-static func use_version(v: int) -> void:
-	fit_dir = {1: FIT_DIR_V1, 2: FIT_DIR_V2, 3: FIT_DIR_V3}.get(v, FIT_DIR_V1)
+## Vacía las cachés (las pruebas la llaman al empezar). El parámetro se ignora: sólo existe la v3.
+static func use_version(_v := 3) -> void:
+	fit_dir = FIT_DIR
 	_cpu.clear()
 	_cpu_frags.clear()
 	_scenes.clear()
@@ -34,6 +31,7 @@ static func use_version(v: int) -> void:
 	_tm_state.clear()
 const MAX_WOUNDS := 6
 static var tight_cull := true         ## dibujar sólo los grupos que tocan la ventana de rayos X (false = el recorte amplio de antes)
+static var skin_mode := 0             ## (prueba) 0 ropa que se abre con contorno · 1 la ropa no se abre · 2 se abre sin la pasada de contorno
 static var only_system := ""          ## (prueba) dibuja sólo ese sistema
 static var hide_muscles := true       ## los rayos X no dibujan músculos: huesos, órganos, vasos y ojos (como Sniper Elite)
 
@@ -60,6 +58,8 @@ var frag_meshes := {}            ## fragmento → MeshInstance3D
 var lodged: Array = []           ## balas alojadas [{node, pos, dir, mi}]
 var zones: Array = []            ## ventanas de rayos X [{node, pos}] (espacio de enlace)
 var zone_r := 0.17
+var _last_sig: Array = []          ## firma de los parámetros del shader del cuadro anterior: si no cambió, no se reescriben
+var _params_dirty := true
 var zone_rag := 0.0              ## irregularidad del borde del corte (0 = círculo perfecto)
 ## Forma de la ventana (Settings.xray_shape): 0 = corte irregular estilo Sniper Elite (el de siempre, más chico) · 1 = círculo.
 const SNIPER_SCALE := 0.75       ## el corte estilo Sniper Elite es un poco más chico que el de antes
@@ -600,6 +600,7 @@ const ORGAN_COLOR := {"pulmón": Color(0.85, 0.5, 0.52), "corazón": Color(0.75,
 	"órganos de tórax": Color(0.9, 0.78, 0.55), "órganos de abdomen": Color(0.78, 0.5, 0.4)}
 
 func _update_material(node: String) -> void:
+	_params_dirty = true
 	var mi: MeshInstance3D = meshes[node]
 	var m := ShaderMaterial.new()
 	m.shader = _wshader()
@@ -617,14 +618,7 @@ func _update_material(node: String) -> void:
 			if str(g.label).begins_with(k):
 				bc = ORGAN_COLOR[k]
 	m.set_shader_parameter("base_color", bc)
-	var tex_path := str(g.get("tex", ""))
-	if tex_path != "" and not tex_path.begins_with("res://"):
-		tex_path = "res://assets/anatomy_v2/tex/" + tex_path + ".jpg"      # nombre corto (órganos de Tripo3D)
-	var calm := fit_dir == FIT_DIR_V3                       # v3: colores lisos por órgano, sin texturas (livianos para el teléfono)
-	m.set_shader_parameter("calm", 1.0 if calm else 0.0)
-	if tex_path != "" and not calm and ResourceLoader.exists(tex_path):
-		m.set_shader_parameter("albedo_tex", load(tex_path))
-		m.set_shader_parameter("use_tex", 1.0)
+	m.set_shader_parameter("calm", 1.0)                     # colores lisos por órgano, sin texturas (livianos para el teléfono)
 	m.set_shader_parameter("is_muscle", 1.0 if g.system == "musculo" else 0.0)
 	m.set_shader_parameter("kind", {"organo": 1.0, "vaso": 2.0, "nervio": 3.0}.get(g.system, 0.0))
 	if str(g.label).begins_with("ojo"):
@@ -738,6 +732,7 @@ func _refresh_visible() -> void:
 	Prof.add("_refresh_visible", _t0)
 
 func __refresh_visible_impl() -> void:
+	_params_dirty = true
 	for n in meshes:
 		(meshes[n] as MeshInstance3D).visible = false
 	for n in frag_meshes:
@@ -808,7 +803,8 @@ func _apply_skin() -> void:
 	Prof.add("_apply_skin", _t0)
 
 func __apply_skin_impl() -> void:
-	if not _skin_saved.is_empty():
+	_params_dirty = true
+	if not _skin_saved.is_empty() or skin_mode == 1:
 		return
 	_skin_mats.clear()
 	for mi in actor.model.find_children("*", "MeshInstance3D", true, false):
@@ -825,10 +821,12 @@ func __apply_skin_impl() -> void:
 		# contorno de silueta también mientras la ropa se abre (el casco invertido respeta la misma ventana de rayos X)
 		var om := ShaderMaterial.new()
 		om.shader = _ozshader()
-		zm.next_pass = om
+		if skin_mode != 2:
+			zm.next_pass = om
 		m.material_override = zm
 		_skin_mats.append(zm)
-		_skin_mats.append(om)
+		if skin_mode != 2:
+			_skin_mats.append(om)
 
 func _process(delta: float) -> void:
 	_pump_tm(actor.character_id)
@@ -842,31 +840,36 @@ func _process(delta: float) -> void:
 	var zw := _zone_world()
 	var k := 1.0 if _killcam else clampf(_show_t / 0.3, 0.0, 1.0)
 	var r := zone_r * k
-	for zm in _skin_mats:
-		zm.set_shader_parameter("zone_c", zw)
-		zm.set_shader_parameter("zone_n", zones.size())
-		zm.set_shader_parameter("zone_rag", zone_rag)
-		zm.set_shader_parameter("zone_r", r)
-		var cam := get_viewport().get_camera_3d()
-		if cam:
-			zm.set_shader_parameter("cam_pos", cam.global_position)
-	# lo que queda ENTRE la cámara y la herida principal se vuelve transparente (no tapa el daño)
 	var cam3 := get_viewport().get_camera_3d()
 	var cp := cam3.global_position if cam3 else Vector3(0, 0, 100)
-	var main_node := str(zones[0].node) if not zones.is_empty() else ""
-	var fp := Vector3(zw[0].x, zw[0].y, zw[0].z) if not zones.is_empty() else Vector3.ZERO
-	for coll in [meshes, frag_meshes]:
-		for n in coll:
-			var mi: MeshInstance3D = coll[n]
-			if mi.visible:
-				var sm := mi.material_override as ShaderMaterial
-				sm.set_shader_parameter("zone_c", zw)
-				sm.set_shader_parameter("zone_n", zones.size())
-				sm.set_shader_parameter("zone_rag", zone_rag)
-				sm.set_shader_parameter("zone_r", r)
-				sm.set_shader_parameter("cam_pos", cp)
-				sm.set_shader_parameter("focus_p", fp)
-				sm.set_shader_parameter("is_focus", 1.0 if (str(n) == main_node or str(n).begins_with(main_node + "_f")) else 0.0)
+	var sig := [zw, zones.size(), zone_rag, r, cp]
+	# Reescribir los parámetros de decenas de materiales cada cuadro cuesta CPU: sólo si algo cambió (cuerpo, cámara, radio)
+	# o si se crearon / mostraron mallas nuevas.
+	if _params_dirty or sig != _last_sig:
+		_last_sig = sig
+		_params_dirty = false
+		for zm in _skin_mats:
+			zm.set_shader_parameter("zone_c", zw)
+			zm.set_shader_parameter("zone_n", zones.size())
+			zm.set_shader_parameter("zone_rag", zone_rag)
+			zm.set_shader_parameter("zone_r", r)
+			if cam3:
+				zm.set_shader_parameter("cam_pos", cp)
+		# lo que queda ENTRE la cámara y la herida principal se vuelve transparente (no tapa el daño)
+		var main_node := str(zones[0].node) if not zones.is_empty() else ""
+		var fp := Vector3(zw[0].x, zw[0].y, zw[0].z) if not zones.is_empty() else Vector3.ZERO
+		for coll in [meshes, frag_meshes]:
+			for n in coll:
+				var mi: MeshInstance3D = coll[n]
+				if mi.visible:
+					var sm := mi.material_override as ShaderMaterial
+					sm.set_shader_parameter("zone_c", zw)
+					sm.set_shader_parameter("zone_n", zones.size())
+					sm.set_shader_parameter("zone_rag", zone_rag)
+					sm.set_shader_parameter("zone_r", r)
+					sm.set_shader_parameter("cam_pos", cp)
+					sm.set_shader_parameter("focus_p", fp)
+					sm.set_shader_parameter("is_focus", 1.0 if (str(n) == main_node or str(n).begins_with(main_node + "_f")) else 0.0)
 	# balas alojadas
 	for l in lodged:
 		if l.mi == null and Gibs.instance:
@@ -924,7 +927,13 @@ float znoise(vec3 p) {
 float zone_d(vec3 wp) {
 	float d = 1e6;
 	for (int i = 0; i < 4; i++) { if (i >= zone_n) break; d = min(d, distance(wp, zone_c[i].xyz)); }
-	if (zone_rag > 0.0) {
+	return d;
+}
+// Distancia con borde irregular: SÓLO la ropa la usa y el ruido se calcula únicamente cerca del borde del corte
+// (lejos de él no puede cambiar si el fragmento se descarta). La anatomía de adentro usa zone_d, sin ruido.
+float zone_d_rag(vec3 wp) {
+	float d = zone_d(wp);
+	if (zone_rag > 0.0 && abs(d - zone_r) < zone_r * (zone_rag * 1.05 + 0.15)) {
 		d += ((znoise(wp * 22.0) - 0.5) * 1.3 + (znoise(wp * 61.0) - 0.5) * 0.7) * zone_r * zone_rag;
 	}
 	return d;
@@ -1182,7 +1191,7 @@ bool tunnel(vec3 p) {
 }
 void fragment() {
 	if (tech_line_k < 0.02) { discard; }
-	if (zone_d(wp) < zone_r * 1.15 || tunnel(wp)) { discard; }
+	if (zone_d_rag(wp) < zone_r * 1.15 || tunnel(wp)) { discard; }
 	ALBEDO = mix(vec3(0.94), vec3(0.13, 0.13, 0.14), tech_line_k);
 }
 """
@@ -1214,7 +1223,7 @@ bool tunnel(vec3 p) {
 	return false;
 }
 void fragment() {
-	float zd = zone_d(wp);
+	float zd = zone_d_rag(wp);
 	if (zd < zone_r || tunnel(wp)) {
 		discard;                                 // la ropa desaparece por completo en la zona: queda sólo la anatomía
 	} else {

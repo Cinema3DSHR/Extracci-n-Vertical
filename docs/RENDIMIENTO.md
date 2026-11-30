@@ -139,3 +139,9 @@ Observaciones:
 * El «recorte ajustado» no mejora el cuadro (dentro del ruido): los grupos son grandes (cráneo, caja torácica).
 * Z-Anatomy rinde 19–23 FPS aun **sin** rayos X: hay un costo de tenerla cargada que no se explica por lo dibujado (a investigar si se conserva).
 * El «mejor rendimiento medido» cambió entre corridas (Africano, Tripo, Africano): diferencias chicas y orden de las pruebas (calentamiento del teléfono) pueden influir.
+
+### Ajustes hechos tras el informe (30/11/2026)
+1. El ruido del borde irregular se calculaba en **todos** los fragmentos de huesos y órganos (el shader de heridas usa `zone_d`); ahora sólo la ropa lo usa y sólo en la franja del borde. No cambia lo que se ve.
+2. Los parámetros de zona de cada material se reescribían **cada cuadro** (decenas de materiales); ahora se reescriben sólo si cambia el cuerpo, la cámara o el radio.
+3. El analizador agrega «sin abrir la ropa» y «ropa sin contorno» para aislar el costo fijo (en el equipo de escritorio, por CPU: abrir la ropa ≈ 12 ms de 71; el valor del teléfono falta medirlo).
+Pendiente: partir en pedazos los grupos grandes (cráneo, caja torácica) para que el recorte por zona tenga efecto; precalentar shaders.

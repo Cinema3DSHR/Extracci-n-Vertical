@@ -1,3 +1,16 @@
+# Estado actual: UNA sola anatomía (v3)
+
+**Decisión del dueño (30/11/2026):** el juego conserva únicamente la **v3** (hombre africano comprado + corazón, cerebro y ojos de Tripo3D + vasos de Z-Anatomy). Se sacó el selector de anatomías y se borraron del árbol de trabajo:
+`assets/anatomy/fit` (Z-Anatomy completa, 216 MB), `assets/anatomy/fit_v2` (liviana de Tripo3D), `assets/anatomy_v2` (GLB y texturas de Tripo3D), los GLB grandes de `tools/anatomy` y `tools/anatomy_v2/fuente`. **Todo sigue en el historial de git**: `git checkout 68d9786 -- <ruta>` lo recupera.
+Se conservaron: los scripts de construcción, los JSON chicos y las fuentes de Tripo3D usadas por la v3 (`tools/anatomy_v3/fuentes_tripo/`: corazón, cerebro y ojos).
+
+**Por si sirve más adelante (anotado, no usado hoy):**
+* De Z-Anatomy: músculos de **todo el cuerpo** (20 grupos), **nervios** (23 grupos), orejas, y la malla completa de vasos y órganos. Si hace falta, el dueño vuelve a subir Z-Anatomy y se toma sólo eso.
+* De Tripo3D (v2): órganos con **texturas realistas** (pulmones, riñones, intestinos, digestivo) y un músculo con mapas PBR (color, normal, rugosidad). Sirven si algún día se quiere mostrar color más real sin costo de geometría.
+* Fracturas de hueso en Blender (`fracture_bones*.py`), trazado por triángulos finos y el recorte por zona ya están en el motor y no dependen de las otras anatomías.
+
+---
+
 # Anatomía liviana (v2) — primera versión dentro del juego (opcional)
 
 **Dónde está cada cosa.** `assets/anatomy_v2/fuentes/` guarda las piezas tal como salieron de Tripo y de Z-Anatomy.

@@ -25,7 +25,6 @@ var fog_war := true                 ## velos suaves sobre sectores sin explorar 
 var background := 1                 ## 0 fondo plano · 1 fachadas lejanas · 2 fachadas + niebla con profundidad
 var view_floors := 1                ## pisos vecinos visibles además del actual (0..2): oclusión por sector
 var fps_target := 30                ## 30 o 60
-var anatomy := 1                    ## anatomía de los rayos X: 1 Z-Anatomy (la de siempre) · 2 liviana de Tripo3D · 3 paquete comprado (se aplica en la próxima partida)
 var xray := 2                       ## rayos X en la cámara lenta: 0 apagado · 1 sólo huesos · 2 huesos, órganos y vasos
 var bullet_time := 1                ## 0 nunca · 1 tiros decisivos · 2 siempre que el disparo hiere
 var camera_shake := 1.0             ## 0..1
@@ -107,8 +106,6 @@ func preset(level: int) -> void:
 ## Cambia un valor suelto (desde el menú). Los valores de calidad marcan el preset como personalizado.
 func set_value(key: String, value) -> void:
 	set(key, value)
-	if key == "anatomy":
-		AnatomyBody.use_version(int(value))
 	if PRESET_VALUES.has(key):
 		quality_preset = _detect_preset()
 	apply()
@@ -164,7 +161,7 @@ func _apply_audio() -> void:
 	set_db.call("Ambiente", vol_ambient)
 
 const KEYS := ["quality_preset", "render_scale", "shadows", "lights", "msaa", "fxaa", "particles", "smoke", "explosions",
-	"decor", "background", "fog_war", "view_floors", "fps_target", "xray", "anatomy", "bullet_time", "camera_shake", "blood", "laser", "laser_enemies", "vol_master",
+	"decor", "background", "fog_war", "view_floors", "fps_target", "xray", "bullet_time", "camera_shake", "blood", "laser", "laser_enemies", "vol_master",
 	"vol_sfx", "vol_ambient", "joystick_size", "ctl_pos", "ctl_scale", "ctl_opacity", "ctl_mirror", "camera_distance", "haptics", "xray_hits", "xray_shape", "kill_cam", "aim_sens_h", "aim_sens_v", "aim_deadzone", "aim_curve", "aim_max_speed", "aim_smooth", "cam_height", "cam_offset_x", "cam_offset_y", "cam_follow", "cam_fov", "cam_aim_lead", "aim_sensitivity", "auto_fire_stick", "show_fps", "character_id"]
 
 ## Valores de fábrica de cámara y apuntado (botón RESTABLECER).
@@ -195,7 +192,6 @@ func load_settings() -> void:
 	for k in KEYS:
 		if cf.has_section_key("ajustes", k):
 			set(k, cf.get_value("ajustes", k))
-	AnatomyBody.use_version(anatomy)
 	kill_cam = 0                     # la cámara cinematográfica larga se eliminó (plan maestro §18)
 	# (v42 la había pasado a 10,5 m por error: vuelve a 9 m)
 	if is_equal_approx(camera_distance, 10.5):

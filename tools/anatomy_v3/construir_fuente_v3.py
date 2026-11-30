@@ -12,8 +12,8 @@ import numpy as np
 PKG, OUT = sys.argv[-2], sys.argv[-1]
 ROOT = "."
 ZG = json.load(open(f"{ROOT}/tools/anatomy/anatomy_groups.json"))
-V2 = f"{ROOT}/assets/anatomy_v2"
-TRIPO = f"{ROOT}/assets/anatomy_v2/fuentes"
+V2 = f"{ROOT}/tools/anatomy_v3/fuentes_tripo"
+TRIPO = f"{ROOT}/tools/anatomy_v3/fuentes_tripo"   # corazón, cerebro y ojos de Tripo3D (los de assets/anatomy_v2 se sacaron del juego)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 

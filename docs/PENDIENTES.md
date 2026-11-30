@@ -1,5 +1,14 @@
 # Pendientes (se hacen cuando se pidan)
 
+## Decisiones a medias (anotadas el 30/11/2026)
+* **Cajas que ocultan:** hoy una caja (0,62–0,90 m) no tapa a un jugador de pie ni agachado a un bot (la vista es un solo rayo al pecho: 1,30 m de pie / 0,90 m agachado). Propuesta: subir la altura de colisión de las cajas "de cobertura" ~0,95–1,0 m y pasar la vista a 3 rayos (cabeza, pecho, pelvis). **Alcance: el mismo mapa y la misma colisión para todos los modos**; en online la visibilidad la calcula el servidor. Falta que el dueño confirme alturas y si se aplica en el modo práctica.
+* **Distancia del proyectil:** hoy la bala vive 2,5 s (500–1.400 m) y cruza todo el mapa en z = 0. Propuesta: limitar la vida a ~2× el alcance del arma (el daño ya baja a la mitad a 2× alcance), así no se simulan balas inútiles y en online no pegan a lo que nadie ve. Falta decidir el factor.
+* **Controles táctiles:** tres esquemas a probar (Clásico, Apuntado rápido, Versión 3 con franja) — detalle más abajo.
+* **Modos de juego:** `docs/MODOS_DE_JUEGO.md` (campaña «Guía de escuadra», Extracción, Deathmatch, Muerte por equipos, La Presa, Conquista Vertical, ideas «Marea», «Caja negra», «Bomba de piso», «El ascensor», «Apagón», «Infiltración asimétrica»).
+* **Online:** servidor autoritativo, visibilidad por rayos y cámara de muerte sin cámara lenta pero con rayos X en cada impacto (`docs/ANALISIS_VISION_BALAS_ONLINE.md`).
+* **Rendimiento del rayos X:** ver `docs/RENDIMIENTO.md` (costo fijo de abrir la ropa, partir grupos grandes, precalentar shaders).
+
+
 * Progresión: experiencia, resistencia/velocidad del operador, chaleco, cargadores con más capacidad, economía (armas y munición cara).
 * Mapas online: Torre Alfa y Abismo Vertical. Diseño de modos (campaña «Guía de escuadra», Extracción, Deathmatch, La Presa, Conquista Vertical, ideas nuevas): `docs/MODOS_DE_JUEGO.md`. Análisis de visión/balas/cámara de muerte en red: `docs/ANALISIS_VISION_BALAS_ONLINE.md`.
 * **Esquemas de control (pendiente, nada implementado; se probarán como opciones aparte en Ajustes):**

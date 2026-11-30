@@ -34,7 +34,6 @@ func _ready() -> void:
 	out = a[0]
 	var ver := int(a[1]) if a.size() > 1 else 1
 	DirAccess.make_dir_recursive_absolute(out)
-	Settings.anatomy = ver
 	AnatomyBody.use_version(ver)
 	Settings.bullet_time = 0
 	Settings.xray = 2
