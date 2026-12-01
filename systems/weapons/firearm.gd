@@ -75,7 +75,10 @@ static func create(weapon_id: String) -> Firearm:
 	if not ResourceLoader.exists(mpath):
 		mpath = "res://assets/weapons/%s.glb" % f.stats.model        # armas nuevas (tools/weapons/convert_fbx.py)
 	var lp := LinedBake.lined_path("weapons", str(f.stats.model))
-	if lp != "":
+	var skin := "res://assets/lined/weapons_skin/%s.scn" % str(f.stats.model)
+	if ResourceLoader.exists(skin):
+		f.model = (load(skin) as PackedScene).instantiate()        # «piel»: cáscara simple 35 % + contorno + color por pieza (tools/weapon_skin)
+	elif lp != "":
 		f.model = (load(lp) as PackedScene).instantiate()          # ya en línea (sin texturas ni colores): no se convierte al vuelo
 	else:
 		f.model = (load(mpath) as PackedScene).instantiate()

@@ -122,6 +122,7 @@ var _grenade_hold := false
 var _yaw := 0.0
 var _ik_w := 0.0
 var _model_offset := Vector3.ZERO
+var free_world := false             ## modo «Torre explorable»: sin el plano z = 0 (el personaje se mueve en las tres direcciones)
 var plane_shift := Vector3.ZERO     ## desplaza el modelo (no la física): el modo práctica pone la zona elegida en el plano de tiro z = 0
 var _cap: CollisionShape3D
 var _time := 0.0
@@ -456,8 +457,9 @@ func _physics_process(delta: float) -> void:
 			_move_climb(delta)
 		State.ACTION, State.DOWN, State.DEAD:
 			_move_locked(delta)
-	position.z = 0.0
-	velocity.z = 0.0
+	if not free_world:
+		position.z = 0.0
+		velocity.z = 0.0
 	_update_blob()
 	_update_action(delta)
 	_find_interactable()

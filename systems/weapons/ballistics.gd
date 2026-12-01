@@ -74,12 +74,15 @@ func _exit_tree() -> void:
 	if instance == self:
 		instance = null
 
-## Dispara un proyectil. dir en el mundo (se fuerza al plano de juego z = 0). Devuelve el índice.
+var free_world := false                 ## modo «Torre explorable»: las balas vuelan en 3D (sin forzar el plano z = 0)
+
+## Dispara un proyectil. dir en el mundo (se fuerza al plano de juego z = 0 salvo en `free_world`). Devuelve el índice.
 func fire(from: Vector3, dir: Vector3, speed: float, damage: float, shooter: Node, exclude: Array, opts := {}) -> int:
 	var i := _next
 	_next = (_next + 1) % MAX
-	from.z = 0.0
-	dir.z = 0.0
+	if not free_world:
+		from.z = 0.0
+		dir.z = 0.0
 	dir = dir.normalized()
 	_pos[i] = from
 	_vel[i] = dir * speed
@@ -223,7 +226,8 @@ func _step(i: int, space: PhysicsDirectSpaceState3D, p0: Vector3, p1: Vector3) -
 			chance = _ric[i] * (1.4 if normal.y > 0.7 else 0.8) * (1.2 - graze / 0.3)
 		if _kind[i] != "fragment" and randf() < chance:
 			var r := dir.bounce(normal).rotated(Vector3.BACK, randf_range(-0.15, 0.15))
-			r.z = 0.0
+			if not free_world:
+				r.z = 0.0
 			_vel[i] = r.normalized() * _vel[i].length() * randf_range(0.45, 0.7)
 			_dmg[i] *= 0.6
 			_pos[i] = point + normal * 0.02

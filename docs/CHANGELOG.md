@@ -324,3 +324,11 @@
 
 * `boot/carga.png` rehecha con la escena de la portada (`MenuScene`): letrero «EXTRACCIÓN EXTREME VERTICAL», un tirador disparando y el otro recibiendo con toda la anatomía a la vista (rayos X en cráneo, costillas, órganos y pelvis). Reemplaza la captura de práctica de 0.19.1.
 * `MenuScene`: las balas ahora van en el plano del cuerpo (antes pasaban por delante del pecho): una entera saliendo del arma, la perforante frente al blanco y la deformada en «hongo» con esquirlas ya del otro lado.
+
+## 0.20.0 — Torre explorable (prueba): primera y tercera persona
+
+* **Modo nuevo «TORRE EXPLORABLE (PRUEBA)»** en el menú (`--explorar` por línea de comandos): piso S2 «Conexión / Mina» de Torre Alfa según el plano, 15 habitaciones con sentido (taller, bombas, eléctrico, almacén, túnel, núcleo, depósito, mantenimiento, vestuarios, control, seguridad, escaleras, ascensor), puertas corredizas con luz de estado (las bloqueadas, en amarillo/rojo: salidas a S3 y S1, escaleras a P1 y ascensor), mobiliario simple y luminarias sin luz real. Todo en superficie lisa de color sólido tenue con aristas dibujadas. Código en `systems/explore/`.
+* **Controles:** joystick izquierdo (más estirado = más rápido), mira libre arrastrando a la derecha, botones de fuego, saltar, agacharse, mirar por la mira, recargar y cambio 1.ª/3.ª persona; teclado/mouse en PC. Mira de punto, sin láser. Los disparos salen de la boca del arma hacia el punto que marca la mira (converge en ambas cámaras).
+* `ExplorePlayer` (hereda de `Actor`, sin el plano z = 0): reutiliza modelo, animaciones, brazos con IK, arma, heridas y anatomía. `ExploreCamera` (hereda de `SideCamera`) presta la cámara a `BulletTime`. `Actor.free_world` y `Ballistics.free_world` desactivan el plano z = 0 sólo en este modo; Torre Alfa y Abismo siguen igual.
+* **Piel del M4A1** (`assets/lined/weapons_skin/m4a1.scn`, `tools/weapon_skin/`): cáscara simplificada al 35 % (3.290 triángulos contra 9.348), contorno y aristas, un color por pieza. `Firearm.create` la usa si existe.
+* Prueba nueva `explorable` (21 pruebas, 0 fallas). Documentos: `docs/DIRECCION_LINEAS_Y_EDIFICIOS.md`, `docs/PLAN_EDIFICIO_EXPLORABLE.md`; `docs/PENDIENTES.md` depurado (se quitaron los pendientes del juego lateral).

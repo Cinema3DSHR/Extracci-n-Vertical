@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "explorable"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -531,6 +531,38 @@ func g_practica_armas(_p: Actor) -> String:
 	pg.queue_free()
 	await _wait_phys(2)
 	return ""
+
+## Torre explorable: el jugador 3D camina por el piso S2, no atraviesa paredes, dispara adonde mira y mata al enemigo.
+func g_explorable(_p: Actor) -> String:
+	var eg := ExploreGame.new()
+	add_child(eg)
+	await _wait_phys(30)
+	var pl := eg.player
+	var start := pl.global_position
+	pl.look_yaw = PI * 0.5                        # al oeste: túnel hasta la salida bloqueada (x = 0)
+	pl.move_in = Vector2(0, 1)
+	eg.hud.set_process(false)
+	await _wait_phys(240)
+	pl.move_in = Vector2.ZERO
+	if pl.global_position.x > start.x - 5.0:
+		eg.queue_free()
+		return "el jugador no caminó (x=%.2f)" % pl.global_position.x
+	if pl.global_position.x < 0.2 or absf(pl.global_position.z - 8.0) > 3.0:
+		eg.queue_free()
+		return "atravesó la salida bloqueada o una pared (%s)" % str(pl.global_position)
+	# disparar al enemigo: la bala vuela en 3D (z != 0) y lo daña
+	var d := (eg.enemy.global_position + Vector3(0, 1.4, 0) - (pl.global_position + Vector3(0, 1.62, 0))).normalized()
+	pl.look_yaw = atan2(-d.x, -d.z)
+	pl.look_pitch = asin(d.y)
+	await _wait_phys(20)
+	for i in 30:
+		pl.inp.fire = true
+		await _wait_phys(4)
+	pl.inp.fire = false
+	var ok := eg.enemy.health < 100.0 or eg.enemy.is_dead()
+	eg.queue_free()
+	await _wait_phys(2)
+	return "" if ok else "el enemigo no recibió daño"
 
 func g_granada(p: Actor) -> String:
 	var e: Actor = g.tower.enemies[1]
