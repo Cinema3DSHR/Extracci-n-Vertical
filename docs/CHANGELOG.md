@@ -338,3 +338,9 @@
 * **Piel de personajes** (`assets/lined/characters_skin/`, `tools/character_skin/build_skin.gd`, shaders `tech_color_vc` y `tech_outline_char`): los 6 personajes bajan de ~19.500 a ~4.900 triángulos (LOD de Godot, conserva esqueleto y pesos), se pintan con color sólido tenue (colores de los vértices aplanados en 5 niveles, aclarados 30 % hacia el papel) y llevan contorno. `CharacterModel.instantiate` la usa si existe. El material va como `material_override` de la instancia (como material de la superficie con esqueleto salía blanco). Los vértices no se redujeron (sólo los triángulos).
 * **Rayos X:** la ropa que queda alrededor de la ventana ya no es blanca sino del mismo color tenue (`AnatomyBody._zshader`), y los miembros cortados conservan el color de los vértices (`Dismember`).
 * **Cámara de muerte del modo explorable:** rápida, sin cámara lenta. Al morir un enemigo la cámara pasa 1,5 s a verlo de frente (3 m) con los rayos X abiertos (impactos, huesos, sangre), vuelve al jugador y reaparece otro enemigo a los 5 s. Se quitó `BulletTime` del modo explorable.
+
+## 0.20.2 — mirar por la mira (ADS), pieles del AK-47 y la M1911
+
+* **ADS en primera persona** (`ExploreCamera.ads_off`): al apuntar, la cámara sube a la línea de puntería del arma (sobre el riel, detrás de la culata) y el campo de visión se cierra; se ve el riel y el alza alineados con la mira de punto. Pistolas: la cámara se coloca sobre la corredera. Se afinó probando seis posiciones.
+* **Pieles** (35 % + contorno + color por pieza) del **AK-47** (acero oscuro y madera) y de la **M1911** (acero, negro y empuñadura marrón): el enemigo ya lleva su arma en el mismo estilo. `tools/weapon_skin/` (paletas en `build_skin.gd`).
+* Comparativa de peso en `docs/RENDIMIENTO.md` (sección «Piel contra original»).

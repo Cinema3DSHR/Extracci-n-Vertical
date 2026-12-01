@@ -4,6 +4,8 @@ extends SceneTree
 ## Requiere /tmp/sw/<arma>_full.obj (lo escribe la función export_full) y /tmp/sw/<arma>_skin.obj (decimar.py).
 const PAL := {
 	"m4a1": [Color(0.40, 0.42, 0.47), Color(0.66, 0.67, 0.70), Color(0.22, 0.22, 0.25), Color(0.55, 0.50, 0.42)],
+	"ak47": [Color(0.34, 0.35, 0.39), Color(0.72, 0.48, 0.28), Color(0.56, 0.38, 0.23)],
+	"m1911": [Color(0.56, 0.58, 0.63), Color(0.27, 0.28, 0.31), Color(0.50, 0.34, 0.22)],
 }
 
 func _init() -> void:

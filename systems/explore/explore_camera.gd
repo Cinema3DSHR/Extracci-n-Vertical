@@ -4,6 +4,8 @@ extends SideCamera
 ## Respeta paredes (la tercera persona se acerca si hay algo detrás) y presta la cámara a BulletTime (override_target).
 
 var third := false
+var _ads_k := 0.0
+var ads_off := Vector2(0.145, -0.32)       ## altura sobre el ánima y distancia desde la culata de la línea de puntería (ADS)
 var player: ExplorePlayer
 
 func _ready() -> void:
@@ -31,6 +33,19 @@ func _process(delta: float) -> void:
 	var pos: Vector3
 	if not third:
 		pos = eye + vd * 0.16
+		# mirando por la mira: la cámara se sube a la línea de puntería del arma (por encima del riel, detrás de la mira trasera)
+		var w := player.weapon()
+		if player.ads and w != null and not w.is_pistol:
+			var local := Vector3(0.0, w.muzzle.y + ads_off.x, w.butt.z + ads_off.y)
+			var sight := w.to_global(local)
+			_ads_k = move_toward(_ads_k, 1.0, rd * 6.0)
+			pos = pos.lerp(sight, _ads_k)
+		elif player.ads and w != null:
+			var local2 := Vector3(0.0, w.muzzle.y + 0.07, w.butt.z + 0.02)
+			_ads_k = move_toward(_ads_k, 1.0, rd * 6.0)
+			pos = pos.lerp(w.to_global(local2), _ads_k)
+		else:
+			_ads_k = move_toward(_ads_k, 0.0, rd * 8.0)
 	else:
 		var side := 0.45 if player.ads else 0.7
 		var back := 1.25 if player.ads else 2.0

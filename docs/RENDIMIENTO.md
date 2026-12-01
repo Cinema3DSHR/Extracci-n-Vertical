@@ -145,3 +145,21 @@ Observaciones:
 2. Los parámetros de zona de cada material se reescribían **cada cuadro** (decenas de materiales); ahora se reescriben sólo si cambia el cuerpo, la cámara o el radio.
 3. El analizador agrega «sin abrir la ropa» y «ropa sin contorno» para aislar el costo fijo (en el equipo de escritorio, por CPU: abrir la ropa ≈ 12 ms de 71; el valor del teléfono falta medirlo).
 Pendiente: partir en pedazos los grupos grandes (cráneo, caja torácica) para que el recorte por zona tenga efecto; precalentar shaders.
+
+## Piel (línea + color sólido) contra el original — 01/12/2026
+Medido con 30 copias (60 paredes) en pantalla, render por software (llvmpipe) a 1600×720: sirve para **comparar** entre sí, no para conocer los FPS del Mali-G57. Los originales se dibujan como venían (material PBR con luz del sol y sombras, 2 luces puntuales); las pieles no usan luces ni sombras (así es el modo explorable).
+
+| | Original | Piel | Diferencia |
+|---|---|---|---|
+| Personaje: triángulos | 19.946 | 4.986 (×2 con el contorno) | −75 % |
+| Personaje: textura | 1 de 2048² (16 MB sin comprimir, 21 con mipmaps) + archivo 2,3 MB | ninguna · archivo 0,65 MB | −100 % de textura |
+| Personaje: triángulos dibujados por cuadro (30) | 1.994.600 (con sombras) | 299.160 | −85 % |
+| Personaje: tiempo por cuadro (30, software) | 319 ms | 75 ms | 4,2× más rápido |
+| M4A1: triángulos | 9.348 | 3.290 + líneas (≈ 10.500 por cuadro con contorno) | −66 % |
+| M4A1: tiempo por cuadro (30) | 190 ms | 80 ms | 2,4× |
+| Pared (60): textura | 3 mapas de 2048² (≈ 64 MB sin comprimir) | 0 | −64 MB |
+| Pared (60): tiempo por cuadro | 13,2 ms | 10,6 ms | 1,25× |
+| Pared: llamadas de dibujo (60) | 210 | 120 | −43 % |
+
+* Una pared es una caja de 12 triángulos en los dos casos: la diferencia está en la **textura y el shader con luces**, no en los polígonos.
+* En el teléfono la textura se comprime (≈ 4–6× menos) y el costo real depende del ancho de banda; las proporciones deberían mantenerse. Falta medir en el Mali-G57.
