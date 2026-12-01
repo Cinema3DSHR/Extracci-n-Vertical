@@ -52,6 +52,8 @@ var weapon_target := Transform3D()     ## 3ª persona: dónde debe quedar el arm
 var weapon_aim_dir := Vector3.ZERO     ## si no es cero: el arma se coloca AQUÍ dentro de la IK con el hombro ya inclinado (no el del cuadro anterior)
 var weapon_butt := Vector3.ZERO        ## culata del arma (espacio del arma)
 var weapon_aim_facing := 1.0
+var ads_override := Transform3D()      ## apuntando por la mira (primera persona): el arma va a esta pose (mundo), con la mira frente al ojo
+var ads_override_w := 0.0
 var weapon_target_w := 0.0             ## 0 = el arma sale de las manos de la animación, 1 = va exactamente a weapon_target
 var reach_l := 0.6                     ## largo de cada brazo (hombro -> mano), de la pose de reposo
 var reach_r := 0.6
@@ -280,6 +282,8 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 		else:
 			var pocket := sr + d * (0.17 if weapon_length < 0.72 else 0.13) + Vector3(0, -0.02, 0)           # la culata apoya en el FRENTE del hombro, no dentro del torso
 			weapon_target = Transform3D(bb, pocket - bb * weapon_butt)
+	if ads_override_w > 0.001:
+		weapon_target = weapon_target.interpolate_with(ads_override, ads_override_w)
 	if weapon_target_w > 0.001 and not right_override_active:
 		# apuntando: el arma va exactamente donde pide el jugador y las dos manos la siguen
 		last_weapon_skel = last_weapon_skel.interpolate_with(inv * weapon_target, weapon_target_w)

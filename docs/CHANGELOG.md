@@ -344,3 +344,12 @@
 * **ADS en primera persona** (`ExploreCamera.ads_off`): al apuntar, la cámara sube a la línea de puntería del arma (sobre el riel, detrás de la culata) y el campo de visión se cierra; se ve el riel y el alza alineados con la mira de punto. Pistolas: la cámara se coloca sobre la corredera. Se afinó probando seis posiciones.
 * **Pieles** (35 % + contorno + color por pieza) del **AK-47** (acero oscuro y madera) y de la **M1911** (acero, negro y empuñadura marrón): el enemigo ya lleva su arma en el mismo estilo. `tools/weapon_skin/` (paletas en `build_skin.gd`).
 * Comparativa de peso en `docs/RENDIMIENTO.md` (sección «Piel contra original»).
+
+## 0.20.3 — apuntar de verdad por la mira (ADS) en primera persona
+
+* Al apuntar, **el arma se lleva al ojo** (`ExplorePlayer._update_ads_pose` + `ArmIK.ads_override`): la mira real del arma queda sobre la línea de la vista y la culata hacia el hombro. Antes sólo se acercaba la cámara y se veía el cañón.
+* Tres tipos de mira (`data/sights.json`, `systems/weapons/sights.gd`, marcador `Sight` de `models.json`):
+  * **holo** (M4A1): se ve el marco de la mira holográfica a distancia y el punto rojo con su aro en el centro.
+  * **iron** (AK-47 y el resto de fusiles): alza y guión alineados; no se superpone nada.
+  * **scope** (francotiradores): el arma desaparece y se ve un visor circular con retícula, marcas de distancia y punto rojo, con zoom (FOV 14°).
+* Al apuntar en primera persona se recorta la cabeza del propio jugador (`head_cut` en `tech_color_vc` / `tech_outline_char`). Pistolas: por ahora sólo mira de punto y zoom (sin llevar el arma al ojo).

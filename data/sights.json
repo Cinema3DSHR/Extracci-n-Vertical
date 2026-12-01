@@ -1,0 +1,10 @@
+{
+	"_nota": "Miras para apuntar (ADS). type: holo | iron | scope. relief = distancia del ojo detrás de la mira (m), up = ajuste de altura (m), fov = campo de visión al apuntar. Lo que no figura se deduce (francotiradores = scope, el resto = iron).",
+	"default_rifle": "iron",
+	"weapons": {
+		"m4a1": {"type": "holo", "relief": 0.24, "up": 0.02},
+		"m4a1_1": {"type": "holo", "relief": 0.24, "up": 0.02},
+		"ak47": {"type": "iron", "relief": 0.15, "up": 0.03},
+		"sniper_1": {"type": "scope", "relief": 0.07, "fov": 14.0}
+	}
+}

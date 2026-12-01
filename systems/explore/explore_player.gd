@@ -11,12 +11,24 @@ var want_jump := false
 var ads := false
 var aim_point := Vector3.ZERO        ## adónde apunta la mira del centro de la pantalla (lo calcula la cámara)
 var has_aim_point := false
+var first_person := true
+var ads_blend := 0.0                 ## 0 = arma en la cadera/hombro · 1 = la mira del arma frente al ojo
+var _cut_mats: Array = []
 
 func _ready() -> void:
 	free_world = true
 	facing = 1.0
 	super._ready()
 	laser_enabled = false
+	# materiales propios de la piel (para recortar sólo MI cabeza al apuntar en primera persona)
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var m := (mi as MeshInstance3D).material_override as ShaderMaterial
+		if m != null and m.shader != null and m.shader.resource_path.ends_with("tech_color_vc.gdshader"):
+			var m2 := m.duplicate() as ShaderMaterial
+			if m.next_pass is ShaderMaterial:
+				m2.next_pass = (m.next_pass as ShaderMaterial).duplicate()
+			(mi as MeshInstance3D).material_override = m2
+			_cut_mats.append(m2)
 
 func forward() -> Vector3:
 	return Vector3(-sin(look_yaw), 0.0, -cos(look_yaw))
@@ -66,8 +78,31 @@ func _physics_process(delta: float) -> void:
 	_update_action(delta)
 	inp.clear_edges()
 
+## Al apuntar en primera persona el arma se lleva al ojo: el punto de mira (holográfica, alza o visor) queda sobre la línea de la
+## vista, con la culata hacia el hombro. ArmIK interpola hacia esta pose (ads_override_w).
+func _update_ads_pose() -> void:
+	var w := weapon()
+	if w == null or ik == null:
+		return
+	if ads_blend > 0.001:
+		var d := fire_dir()
+		var b := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.97 else right())
+		var eye := global_position + Vector3(0, eye_height(), 0) + d * 0.02
+		var eye_local: Vector3 = Sights.info(w).eye
+		ik.ads_override = Transform3D(b, eye - b * eye_local)
+	ik.ads_override_w = ads_blend
+
 func _process(delta: float) -> void:
+	var w0 := weapon()
+	var to_eye: bool = ads and first_person and state != State.DEAD and w0 != null and str(Sights.info(w0).type) != "dot"
+	ads_blend = move_toward(ads_blend, 1.0 if to_eye else 0.0, delta * 7.0)
+	_update_ads_pose()
 	_update_visual(delta)
+	var cut := global_position.y + eye_height() - 0.1 if (ads and first_person) else 1000.0
+	for m in _cut_mats:
+		(m as ShaderMaterial).set_shader_parameter("head_cut", cut)
+		if (m as ShaderMaterial).next_pass:
+			((m as ShaderMaterial).next_pass as ShaderMaterial).set_shader_parameter("head_cut", cut)
 
 ## Dirección de disparo: de la boca del arma hacia el punto que marca la mira del centro de la pantalla (converge en 1.ª y en 3.ª).
 func fire_dir() -> Vector3:

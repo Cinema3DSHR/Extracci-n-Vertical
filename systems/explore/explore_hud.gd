@@ -157,11 +157,59 @@ func _process(_d: float) -> void:
 	_info.text = ("%s   %d / %d" % [w.display_name(), w.mag, w.reserve]) if w else ""
 	queue_redraw()
 
+## Visor de francotirador: todo negro menos un círculo con la retícula (cruz fina, marcas de distancia y punto rojo).
+func _draw_scope(s: Vector2) -> void:
+	var c := s * 0.5
+	var r := s.y * 0.47
+	var black := Color(0.02, 0.02, 0.03, 1.0)
+	# máscara: cuatro rectángulos alrededor del círculo + anillo
+	draw_rect(Rect2(0, 0, c.x - r, s.y), black)
+	draw_rect(Rect2(c.x + r, 0, s.x - c.x - r, s.y), black)
+	var pts := PackedVector2Array()
+	for i in 97:
+		var a := TAU * i / 96.0
+		pts.append(c + Vector2(cos(a), sin(a)) * r)
+	var top := PackedVector2Array()
+	var bottom := PackedVector2Array()
+	for i in 49:
+		var at: float = lerpf(PI, TAU, i / 48.0)
+		top.append(c + Vector2(cos(at), sin(at)) * r)
+		var ab: float = lerpf(0.0, PI, i / 48.0)
+		bottom.append(c + Vector2(cos(ab), sin(ab)) * r)
+	top.append(Vector2(c.x + r, 0.0))
+	top.append(Vector2(c.x - r, 0.0))
+	bottom.append(Vector2(c.x - r, s.y))
+	bottom.append(Vector2(c.x + r, s.y))
+	draw_colored_polygon(top, black)
+	draw_colored_polygon(bottom, black)
+	draw_polyline(pts, Color(0.0, 0.0, 0.0, 1.0), 6.0)
+	var ink := Color(0.03, 0.03, 0.04, 0.95)
+	draw_line(c + Vector2(-r, 0), c + Vector2(r, 0), ink, 1.5)
+	draw_line(c + Vector2(0, -r), c + Vector2(0, r), ink, 1.5)
+	for i in range(1, 6):
+		var d := float(i) * r / 6.0
+		draw_line(c + Vector2(-5, d), c + Vector2(5, d), ink, 1.5)
+		draw_line(c + Vector2(-5, -d), c + Vector2(5, -d), ink, 1.5)
+		draw_line(c + Vector2(d, -5), c + Vector2(d, 5), ink, 1.5)
+		draw_line(c + Vector2(-d, -5), c + Vector2(-d, 5), ink, 1.5)
+	draw_circle(c, 2.5, Color(0.95, 0.12, 0.1, 1.0))
+
 func _draw() -> void:
 	var s := get_viewport_rect().size
-	# mira de punto
-	draw_circle(s * 0.5, 5.0, Color(1, 1, 1, 0.95))
-	draw_circle(s * 0.5, 3.0, Color(0.1, 0.1, 0.12))
+	var ak := camera._ads_k if (camera != null and not camera.third) else 0.0
+	var typ: String = str(camera.sight_info.get("type", "")) if (camera != null and ak > 0.0 and not camera.sight_info.is_empty()) else ""
+	if typ == "scope" and ak > 0.5:
+		_draw_scope(s)
+	elif typ == "holo" and ak > 0.5:
+		# punto holográfico con su aro, rojo, en el centro de la mira
+		draw_arc(s * 0.5, 26.0, 0, TAU, 40, Color(0.95, 0.12, 0.1, 0.9), 2.0)
+		draw_circle(s * 0.5, 3.5, Color(0.95, 0.12, 0.1, 1.0))
+	elif typ == "iron" and ak > 0.5:
+		pass                                     # alza y guión: nada superpuesto, se apunta con el arma
+	else:
+		# mira de punto
+		draw_circle(s * 0.5, 5.0, Color(1, 1, 1, 0.95))
+		draw_circle(s * 0.5, 3.0, Color(0.1, 0.1, 0.12))
 	if _stick_id >= 0:
 		draw_arc(_stick_o, 70.0, 0, TAU, 40, Color(0.15, 0.15, 0.2, 0.5), 3.0)
 		draw_circle(_stick_o + _stick_v * 70.0, 30.0, Color(0.15, 0.15, 0.2, 0.45))

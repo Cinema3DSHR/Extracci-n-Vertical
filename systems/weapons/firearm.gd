@@ -15,6 +15,7 @@ var support := Vector3.ZERO
 var extended := false                ## subfusil sin culata: brazos estirados (como pistola) con las dos manos
 var support_kind := "rail"            ## "rail" guardamanos (palma arriba) · "vgrip" empuñadura vertical · "pistol"
 var muzzle := Vector3.ZERO
+var sight := Vector3.ZERO              ## marcador «Sight»: la mira (holográfica, alza o visor) para apuntar en primera persona
 var butt := Vector3.ZERO
 var length := 0.7
 var mag := 0
@@ -89,6 +90,7 @@ static func create(weapon_id: String) -> Firearm:
 	f.grip = _marker(f.model, "Grip", mk)
 	f.support = _marker(f.model, "Support", mk)
 	f.muzzle = _marker(f.model, "Muzzle", mk)
+	f.sight = _marker(f.model, "Sight", mk)
 	f.support_kind = str(models().get(str(f.stats.model), {}).get("support_kind", "rail"))
 	f.length = float(models().get(str(f.stats.model), {}).get("length", 0.8))
 	f.butt = Vector3(0.0, f.muzzle.y - 0.045, f.muzzle.z + f.length - 0.015)

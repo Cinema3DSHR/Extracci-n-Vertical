@@ -4,13 +4,17 @@ shader_type spatial;
 render_mode unshaded, cull_back;
 uniform float tenue = 0.30;        // cuánto se aclara hacia el papel (0 = color original · 1 = blanco)
 uniform float levels = 5.0;        // niveles por canal: aplana el camuflaje y las manchas
+uniform float head_cut = 1000.0;   // en primera persona al apuntar: se recorta la cabeza del propio jugador (la cámara está dentro)
 varying vec3 wn;
 varying vec3 vc;
+varying vec3 wp;
 void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vc = COLOR.rgb;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
+	if (wp.y > head_cut) { discard; }
 	float d = dot(normalize(wn), normalize(vec3(-0.45, 0.75, 0.6)));
 	float tone = d > 0.55 ? 1.0 : (d > 0.15 ? 0.93 : (d > -0.25 ? 0.86 : 0.78));
 	vec3 c = floor(vc * levels + 0.5) / levels;

@@ -5,7 +5,8 @@ extends SideCamera
 
 var third := false
 var _ads_k := 0.0
-var ads_off := Vector2(0.145, -0.32)       ## altura sobre el ánima y distancia desde la culata de la línea de puntería (ADS)
+var _hid_weapon: Firearm
+var sight_info := {}                     ## mira del arma en mano al apuntar (Sights.info)
 var player: ExplorePlayer
 
 func _ready() -> void:
@@ -26,26 +27,32 @@ func _process(delta: float) -> void:
 		return
 	if player == null or not is_instance_valid(player):
 		return
+	player.first_person = not third
 	var vd := player.view_dir()
 	var eye := player.global_position + Vector3(0, player.eye_height(), 0)
-	var want_fov := (55.0 if player.ads else 75.0) if not third else (50.0 if player.ads else 62.0)
+	var want_fov := 75.0 if not third else (50.0 if player.ads else 62.0)
+	if not third and player.ads and not sight_info.is_empty():
+		want_fov = float(sight_info.fov)
+	elif third and not player.ads:
+		want_fov = 62.0
 	fov = lerpf(fov, want_fov, clampf(rd * 10.0, 0.0, 1.0))
 	var pos: Vector3
 	if not third:
 		pos = eye + vd * 0.16
 		# mirando por la mira: la cámara se sube a la línea de puntería del arma (por encima del riel, detrás de la mira trasera)
 		var w := player.weapon()
-		if player.ads and w != null and not w.is_pistol:
-			var local := Vector3(0.0, w.muzzle.y + ads_off.x, w.butt.z + ads_off.y)
-			var sight := w.to_global(local)
+		if player.ads and w != null:
+			sight_info = Sights.info(w)                 # la mira del arma se lleva al ojo (ExplorePlayer._weapon_target)
 			_ads_k = move_toward(_ads_k, 1.0, rd * 6.0)
-			pos = pos.lerp(sight, _ads_k)
-		elif player.ads and w != null:
-			var local2 := Vector3(0.0, w.muzzle.y + 0.07, w.butt.z + 0.02)
-			_ads_k = move_toward(_ads_k, 1.0, rd * 6.0)
-			pos = pos.lerp(w.to_global(local2), _ads_k)
+			if str(sight_info.type) == "scope" and _ads_k > 0.85:
+				w.visible = false                    # por el visor no se ve el arma
+				_hid_weapon = w
 		else:
 			_ads_k = move_toward(_ads_k, 0.0, rd * 8.0)
+		if _hid_weapon != null and (not player.ads or w != _hid_weapon):
+			if is_instance_valid(_hid_weapon):
+				_hid_weapon.visible = true
+			_hid_weapon = null
 	else:
 		var side := 0.45 if player.ads else 0.7
 		var back := 1.25 if player.ads else 2.0
