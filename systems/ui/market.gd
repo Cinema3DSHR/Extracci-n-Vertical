@@ -56,8 +56,15 @@ func _ready() -> void:
 			h.add_theme_color_override("font_color", UiTheme.MUTED)
 			cols.add_child(h)
 		cols.add_child(_row(str(e[0])))
+	var gh := Label.new()
+	gh.text = "EQUIPO DE CARGA (más espacios)"
+	gh.add_theme_font_size_override("font_size", 22)
+	gh.add_theme_color_override("font_color", UiTheme.MUTED)
+	cols.add_child(gh)
+	for id in Profile.GEAR:
+		cols.add_child(_gear_row(str(id)))
 	var note := Label.new()
-	note.text = "Mejoras de armas, casco y chaleco: próximamente."
+	note.text = "Mejoras de armas (cargador) en EQUIPO. Casco y blindaje: próximamente."
 	note.add_theme_color_override("font_color", UiTheme.MUTED)
 	cols.add_child(note)
 	var back := Button.new()
@@ -75,6 +82,12 @@ func _row(id: String) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	pnl.add_child(h)
+	var tr := TextureRect.new()
+	tr.texture = Loadout.icon(id)
+	tr.custom_minimum_size = Vector2(64, 64)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	h.add_child(tr)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
@@ -98,7 +111,55 @@ func _row(id: String) -> Control:
 	h.add_child(b)
 	return pnl
 
+const GEAR_NAMES := {"pack": "Mochila", "vest": "Chaleco", "belt": "Cinturón"}
+
+func _gear_row(id: String) -> Control:
+	var kind := id.get_slice("_", 0)
+	var lvl := int(id.get_slice("_", 1))
+	var pnl := PanelContainer.new()
+	pnl.add_theme_stylebox_override("panel", UiTheme.box(Color.WHITE, 8, UiTheme.TEXT, 1))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	pnl.add_child(h)
+	var tr := TextureRect.new()
+	tr.texture = Loadout.icon(id)
+	tr.custom_minimum_size = Vector2(72, 72)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	h.add_child(tr)
+	var slots: Array = {"pack": Profile.PACK_SLOTS, "vest": Profile.VEST_SLOTS, "belt": Profile.BELT_SLOTS}[kind]
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var n := Label.new()
+	n.text = "%s nivel %d" % [GEAR_NAMES[kind], lvl]
+	n.add_theme_font_size_override("font_size", 22)
+	v.add_child(n)
+	var ds := Label.new()
+	ds.text = "%d espacios (antes %d)" % [int(slots[lvl]), int(slots[lvl - 1])]
+	ds.add_theme_font_size_override("font_size", 14)
+	ds.add_theme_color_override("font_color", UiTheme.MUTED)
+	v.add_child(ds)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(150, 44)
+	b.pressed.connect(func(): Profile.buy_gear(id))
+	h.add_child(b)
+	_gear_buttons[id] = b
+	return pnl
+
+var _gear_buttons := {}
+
 func _refresh() -> void:
+	for id in _gear_buttons:
+		var b: Button = _gear_buttons[id]
+		var kind := str(id).get_slice("_", 0)
+		var lvl := int(str(id).get_slice("_", 1))
+		if Profile.gear_level(kind) >= lvl:
+			b.text = "COMPRADO"
+			b.disabled = true
+		else:
+			b.text = "COMPRAR · %d CR" % int(Profile.GEAR[id])
+			b.disabled = not Profile.can_buy_gear(id)
 	_credits.text = "%d CR" % Profile.credits
 	for id in _counts:
 		(_counts[id] as Label).text = "tenés %d" % int(Profile.supplies.get(id, 0))

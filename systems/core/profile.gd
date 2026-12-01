@@ -13,6 +13,59 @@ var owned: Array = ["m1911", "m4a1"]
 var equipped := {"primary": "m4a1", "secondary": "m1911"}
 var ammo := {}                    ## "<calibre>_<tipo>" → cartuchos en el depósito
 var selected := {}                ## arma → tipo de munición elegido
+## Equipo de carga: niveles de mochila (1–4), chaleco (1–3) y cinturón (1–3). Cada uno suma espacios (ver Carry).
+var pack_lvl := 1
+var vest_lvl := 1
+var belt_lvl := 1
+var mag_lvl := {}                 ## arma → nivel de cargador (0–3): +20 % de capacidad por nivel
+var plan := {}                    ## id → cantidad que se lleva a la partida (si falta, se lleva todo lo que entre)
+const PACK_SLOTS := [0, 6, 9, 12, 16]
+const VEST_SLOTS := [0, 3, 5, 7]
+const BELT_SLOTS := [0, 2, 3, 4]
+## Mejoras de equipo en el Mercado: id → [precio]. Se compran en orden (nivel anterior primero).
+const GEAR := {"pack_2": 600, "pack_3": 1500, "pack_4": 3500, "vest_2": 500, "vest_3": 1400, "belt_2": 400, "belt_3": 1100}
+const MAG_PRICE := [0, 300, 700, 1400]
+
+func slots_total() -> int:
+	return int(PACK_SLOTS[pack_lvl]) + int(VEST_SLOTS[vest_lvl]) + int(BELT_SLOTS[belt_lvl])
+
+func gear_level(kind: String) -> int:
+	return {"pack": pack_lvl, "vest": vest_lvl, "belt": belt_lvl}[kind]
+
+func can_buy_gear(id: String) -> bool:
+	var kind := id.get_slice("_", 0)
+	return GEAR.has(id) and gear_level(kind) == int(id.get_slice("_", 1)) - 1 and credits >= int(GEAR[id])
+
+func buy_gear(id: String) -> bool:
+	if not can_buy_gear(id):
+		return false
+	credits -= int(GEAR[id])
+	match id.get_slice("_", 0):
+		"pack": pack_lvl += 1
+		"vest": vest_lvl += 1
+		"belt": belt_lvl += 1
+	save()
+	changed.emit()
+	return true
+
+func mag_level(weapon_id: String) -> int:
+	return int(mag_lvl.get(weapon_id, 0))
+
+func buy_mag(weapon_id: String) -> bool:
+	var lv := mag_level(weapon_id)
+	if not has_weapon(weapon_id) or lv >= 3 or credits < int(MAG_PRICE[lv + 1]):
+		return false
+	credits -= int(MAG_PRICE[lv + 1])
+	mag_lvl[weapon_id] = lv + 1
+	save()
+	changed.emit()
+	return true
+
+## ¿Cuántas unidades de `id` hay para llevar? (el plan elegido en EQUIPO o, sin plan, todo)
+func planned(id: String) -> int:
+	var have := int(supplies.get(id, 0))
+	return mini(int(plan.get(id, have)), have)
+
 var supplies := {}                ## id de consumible/granada comprado en el Mercado → cantidad en el depósito
 
 ## Mercado: lo que se compra con los créditos que se sacan en las extracciones. [id, categoría, precio]
@@ -38,13 +91,19 @@ func buy_supply(id: String) -> bool:
 	changed.emit()
 	return true
 
-## Al empezar la partida: lo comprado pasa a la mochila (consumibles) y a la riñonera (granadas).
+## Al empezar la partida: lo elegido en EQUIPO pasa al operador (consumibles, granadas) mientras haya espacios;
+## lo que no entra o no se elige queda en el depósito.
 func take_supplies(actor: Actor) -> void:
-	for id in supplies:
-		var n := int(supplies[id])
-		if n > 0:
-			Inventory.apply_pickup(actor, str(id), n)
-	supplies.clear()
+	for e in SHOP:
+		var id := str(e[0])
+		var n := planned(id)
+		if n <= 0:
+			continue
+		Inventory.apply_pickup(actor, id, n)
+		supplies[id] = int(supplies.get(id, 0)) - (n - Inventory.last_left)
+		if int(supplies[id]) <= 0:
+			supplies.erase(id)
+	plan.clear()
 	save()
 
 ## Al extraer: lo que no se usó vuelve al depósito (si se muere, se pierde).
@@ -76,6 +135,11 @@ func reset() -> void:
 	ammo = {"45acp_std": 96, "556_std": 180}
 	selected = {}
 	supplies = {}
+	pack_lvl = 1
+	vest_lvl = 1
+	belt_lvl = 1
+	mag_lvl = {}
+	plan = {}
 	save()
 	changed.emit()
 
@@ -147,7 +211,7 @@ var specialty := "radar"            ## especialidad elegida (ver Specialty)
 func save() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty, "supplies": supplies}, "\t"))
+		f.store_string(JSON.stringify({"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty, "supplies": supplies, "pack": pack_lvl, "vest": vest_lvl, "belt": belt_lvl, "mag": mag_lvl, "plan": plan}, "\t"))
 
 func load_profile() -> void:
 	if not FileAccess.file_exists(PATH):
@@ -161,6 +225,11 @@ func load_profile() -> void:
 		ammo = d.get("ammo", {})
 		selected = d.get("selected", {})
 		supplies = d.get("supplies", {})
+		pack_lvl = clampi(int(d.get("pack", 1)), 1, 4)
+		vest_lvl = clampi(int(d.get("vest", 1)), 1, 3)
+		belt_lvl = clampi(int(d.get("belt", 1)), 1, 3)
+		mag_lvl = d.get("mag", {})
+		plan = d.get("plan", {})
 		specialty = str(d.get("specialty", "radar"))
 		if not Specialty.DEFS.has(specialty):
 			specialty = "radar"
@@ -173,17 +242,22 @@ func load_profile() -> void:
 			owned.append("m4a1")
 
 ## Carga un arma de la partida con lo que hay en el depósito: hasta 5 cargadores por tipo salen con el jugador.
-func load_weapon(w: Firearm) -> void:
+func load_weapon(w: Firearm, actor: Actor = null) -> void:
 	if w == null:
 		return
+	w.mag_mult = 1.0 + 0.2 * mag_level(w.id)
+	w.mag = w.mag_cap()
 	var id := w.id
-	var per_mag := int(Firearm.all_stats()[id].mag)
+	var per_mag := w.mag_cap()
 	w.reserves.clear()
 	w.reserve = 0
 	w.ammo_type = "std"
 	var first := ""
+	var slots_left := Carry.free_slots(actor) if actor != null else 99
 	for t in Ammo.TYPE_ORDER:
 		var carry := mini(rounds(id, t), per_mag * (8 if Ammo.is_shotgun(id) else 5))
+		carry = mini(carry, slots_left * Carry.AMMO_STACK)      # la munición ocupa espacios (100 por apilado)
+		slots_left -= ceili(float(carry) / Carry.AMMO_STACK)
 		if carry > 0:
 			w.reserves[t] = carry
 			add_rounds(id, t, -carry)

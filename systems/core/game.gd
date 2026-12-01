@@ -99,7 +99,7 @@ func _spawn_player() -> void:
 	player.global_position = tower.data.start
 	for slot in ["primary", "secondary"]:
 		var wid := str(Profile.equipped.get(slot, "m4a1" if slot == "primary" else "m1911"))
-		Profile.load_weapon(player.give_weapon(slot, wid))        # arma y munición del perfil (Armería)
+		Profile.load_weapon(player.give_weapon(slot, wid), player)        # arma y munición del perfil (Armería)
 	player.equip("primary")
 	player.specialty = Profile.specialty
 	Profile.take_supplies(player)             # consumables y granadas comprados en el Mercado

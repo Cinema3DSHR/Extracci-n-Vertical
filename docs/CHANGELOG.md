@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.27 Espacios de carga (mochila, chaleco, cinturón), barra de uso rápido, equipo y objetos en 3D
+- **Espacios** (`Carry`, `Profile`): el operador lleva chaleco (3/5/7 espacios), cinturón (2/3/4) y mochila (6/9/12/16) según su nivel. Cada espacio guarda un apilado de un solo tipo: munición 100 cartuchos por tipo (cada 100 ocupan otro espacio), inyecciones 2, vendas 3, botiquín y kit quirúrgico 1, granadas y minas 2, componentes 5, billetes 500. Las armas equipadas no ocupan. Lo que no entra queda en el piso (cajas) o en el depósito (partida nueva). Prueba `carga`.
+- **Barra de uso rápido** (`Hud._qb_*`, abajo al centro): muestra los espacios del chaleco y el cinturón con íconos 3D de los consumibles y granadas; tocar uno lo usa (granadas: lo deja elegido).
+- **EQUIPO** (`Loadout`, menú principal): principal y secundaria (◀ ▶), mejora de cargador (+20 % por nivel, hasta nivel 3: `Profile.mag_lvl`, `Firearm.mag_mult`), los tres contenedores con sus espacios y lo que va en cada uno, y el depósito con − / + para elegir cuánto llevar (`Profile.plan`).
+- **Mercado:** íconos 3D y mejoras de mochila (nivel 2–4), chaleco (2–3) y cinturón (2–3).
+- **Objetos en Blender** (`tools/items/build_items.py`, bpy): inyección de vida y de adrenalina, venda, botiquín, kit quirúrgico, 4 mochilas (de chica a grande), 3 chalecos y 3 cinturones; GLB en `assets/props/items/` e íconos con contorno en `assets/icons/`.
+- Pruebas: 23 de 23 sin fallas.
+
 ## 0.26 Mercado, consumibles, panel del operador, cajas de cobertura
 - **Cobro de extracción:** el botín extraído ahora se suma a los créditos (antes sólo se mostraba). Si se muere se pierde.
 - **Mercado** (`Market`, menú principal): inyección de vida (120 CR), adrenalina (90), venda (30), botiquín (120), kit quirúrgico (280) y granadas. Lo comprado queda en `Profile.supplies`, sale con el operador (`take_supplies`) y lo no usado vuelve al extraer (`return_supplies`).

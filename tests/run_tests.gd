@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -704,4 +704,27 @@ func g_consumibles(p: Actor) -> String:
 	await _wait_phys(90)
 	if p.boost_t < 5.0:
 		return "la adrenalina no dio velocidad (%.1f)" % p.boost_t
+	return ""
+
+func g_carga(p: Actor) -> String:
+	# Espacios: mochila 6 + chaleco 3 + cinturón 2 = 11 al empezar; munición 100 por espacio; vendas 3 por espacio
+	var cap := Profile.slots_total()
+	if cap != int(Profile.PACK_SLOTS[Profile.pack_lvl]) + int(Profile.VEST_SLOTS[Profile.vest_lvl]) + int(Profile.BELT_SLOTS[Profile.belt_lvl]):
+		return "capacidad mal sumada"
+	p.inventory.items.clear()
+	var base := Carry.used(p)
+	if Carry.stack_of("bandage") != 3 or Carry.stack_of("inj_life") != 2 or Carry.stack_of("medkit") != 1:
+		return "tamaño de apilado incorrecto"
+	p.inventory.add("bandage", 4)                 # 2 espacios (3 + 1)
+	if Carry.used(p) != base + 2:
+		return "4 vendas debían ocupar 2 espacios (%d)" % (Carry.used(p) - base)
+	# llenar todo con botiquines (1 por espacio): no puede pasar de la capacidad
+	var left := Carry.free_slots(p)
+	var fit := Carry.room_for(p, "medkit", 99)
+	if fit != left:
+		return "cupo de botiquines %d, esperaba %d" % [fit, left]
+	var msg := Inventory.apply_pickup(p, "medkit", left + 3)
+	if Inventory.last_left != 3 or Carry.free_slots(p) != 0:
+		return "sobrante %d (esperaba 3) libres %d: %s" % [Inventory.last_left, Carry.free_slots(p), msg]
+	p.inventory.items.clear()
 	return ""

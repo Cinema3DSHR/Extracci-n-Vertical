@@ -38,3 +38,4 @@
 * Panel del operador: ilustración PNG en pose A, rayos X al abrirlo y uso del consumible tocando la zona.
 * Mejoras de armas, casco, chaleco y mochila con ranuras (propuesta en `docs/DISENO_PROGRESION.md`).
 * Cajas de suministros: ya existen (`data/loot_tables.json`: monedas, armas, munición, vendas); falta marcarlas más visibles y sumar botiquines/inyecciones a las tablas.
+* Equipo (pedido 02/12): mejoras de puntería, estabilidad y alcance por arma; blindaje del chaleco y casco; mostrar mochila/chaleco puestos en el operador; modelos 3D (GLB) de los objetos dentro del mundo (hoy sólo íconos); organizar el botín dentro del juego (mover apilados entre contenedores a mano).

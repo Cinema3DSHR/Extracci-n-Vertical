@@ -39,10 +39,14 @@ class Pickup extends Interactable:
 		return "Recoger %s" % Inventory.def(item_id).get("name", item_id)
 	func use(actor: Actor) -> void:
 		var msg := Inventory.apply_pickup(actor, item_id, amount)
-		Sfx.play("pickup_item", global_position, -3.0)
+		if Inventory.last_left < amount:
+			Sfx.play("pickup_item", global_position, -3.0)
 		if actor.is_player:
 			actor.get_tree().call_group("hud", "toast", msg)
-		queue_free()
+		if Inventory.last_left > 0:
+			amount = Inventory.last_left          # lo que no entró sigue en el piso
+		else:
+			queue_free()
 
 
 ## Puerta bloqueada: se abre con una llave del inventario (p. ej. la tarjeta del laboratorio del P4).

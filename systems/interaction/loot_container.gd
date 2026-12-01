@@ -67,6 +67,12 @@ func give_loot(actor: Actor) -> Array:
 	if actor and is_instance_valid(actor):
 		for it in items:
 			msgs.append(Inventory.apply_pickup(actor, it[0], it[1]))
+			if Inventory.last_left > 0:        # no entró: queda en el piso, a los pies de la caja
+				var pk := WorldInteractables.Pickup.new()
+				pk.item_id = str(it[0])
+				pk.amount = Inventory.last_left
+				get_parent().add_child(pk)
+				pk.global_position = global_position + Vector3(randf_range(-0.5, 0.5), 0.05, 0.1)
 		if actor.is_player and actor.has_signal("damaged"):
 			for m in msgs:
 				actor.get_tree().call_group("hud", "toast", m)

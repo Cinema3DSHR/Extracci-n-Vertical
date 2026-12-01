@@ -18,6 +18,7 @@ var muzzle := Vector3.ZERO
 var butt := Vector3.ZERO
 var length := 0.7
 var mag := 0
+var mag_mult := 1.0               ## mejora de cargador (Profile.mag_level)
 var reserve := 0
 var is_pistol := false
 var reloading := false
@@ -44,6 +45,9 @@ static func all_stats() -> Dictionary:
 
 ## Resumen de capacidades de un arma (para el modo práctica y la tienda): calibre, daño, cadencia, DPS, alcance, cargador, recarga.
 ## Cambia el tipo de munición cargada (recalcula daño, penetración, rebote, velocidad y dispersión).
+func mag_cap() -> int:
+	return int(round(float(stats.mag) * mag_mult))
+
 func set_ammo(type: String) -> void:
 	reserves[ammo_type] = reserve                  # lo que quedaba del tipo anterior
 	ammo_type = type
@@ -97,7 +101,7 @@ static func create(weapon_id: String) -> Firearm:
 	f.is_pistol = str(f.stats.hold) == "pistol"
 	# sin culata (la empuñadura está en el último cuarto del arma): se sostiene con los brazos estirados, no al hombro
 	f.extended = not f.is_pistol and bool(models().get(str(f.stats.model), {}).get("stockless", false))
-	f.mag = int(f.stats.mag)
+	f.mag = int(f.stats.mag)           # (la mejora de cargador se aplica con mag_mult después de crear el arma)
 	f.reserve = int(f.stats.reserve)
 	return f
 
@@ -145,7 +149,7 @@ func trigger(down: bool, now: float) -> bool:
 	return true
 
 func can_reload() -> bool:
-	return not reloading and mag < int(stats.mag) and reserve > 0
+	return not reloading and mag < mag_cap() and reserve > 0
 
 func start_reload() -> bool:
 	if not can_reload():
@@ -173,7 +177,7 @@ func tick(delta: float) -> void:
 		reload_t -= delta
 		if reload_t <= 0.0:
 			reloading = false
-			var need := int(stats.mag) - mag
+			var need := mag_cap() - mag
 			var take := mini(need, reserve)
 			mag += take
 			reserve -= take

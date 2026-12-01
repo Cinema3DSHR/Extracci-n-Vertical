@@ -22,6 +22,12 @@ func _ready() -> void:
 	await _snap(out, "mercado")
 	m.ui.get_child(m.ui.get_child_count() - 1).closed.emit()
 	await _w(5)
+	Profile.supplies = {"inj_life": 3, "inj_adrenaline": 2, "bandage": 5, "medkit": 1, "surgical_kit": 1, "g_frag": 3}
+	m._loadout()
+	await _w(30)
+	await _snap(out, "equipo")
+	m.ui.get_child(m.ui.get_child_count() - 1).closed.emit()
+	await _w(5)
 	m._settings()
 	await _w(20)
 	await _snap(out, "config")

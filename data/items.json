@@ -45,14 +45,14 @@
   "type": "medico",
   "value": 15,
   "heal": 20,
-  "icon": "bandage_roll"
+  "icon": "bandage"
  },
  "medkit": {
   "name": "Botiquín",
   "type": "medico",
   "value": 70,
   "heal": 60,
-  "icon": "medkit_basic_bag"
+  "icon": "medkit"
  },
  "electronics": {
   "name": "Componentes electrónicos",
@@ -112,7 +112,7 @@
   "name": "Mina de proximidad",
   "type": "mina",
   "value": 180,
-  "icon": "grenade"
+  "icon": "grenade_frag"
  },
  "w_m1911": {
   "name": "Pistola M1911",
@@ -2296,19 +2296,19 @@
   "type": "medico",
   "value": 60,
   "heal": 50,
-  "icon": "medkit_basic_bag"
+  "icon": "inj_life"
  },
  "inj_adrenaline": {
   "name": "Inyección de adrenalina",
   "type": "medico",
   "value": 45,
-  "icon": "medkit_basic_bag"
+  "icon": "inj_adrenaline"
  },
  "surgical_kit": {
   "name": "Kit quirúrgico",
   "type": "medico",
   "value": 140,
   "heal": 30,
-  "icon": "medkit_basic_bag"
+  "icon": "surgical_kit"
  }
 }

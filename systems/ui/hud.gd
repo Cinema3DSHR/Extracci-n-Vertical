@@ -87,7 +87,7 @@ const DEFAULT_POS := {
 	"stick_l": Vector2(0.15, 0.76), "stick_r": Vector2(0.87, 0.74),
 	"fire": Vector2(0.73, 0.86), "jump": Vector2(0.65, 0.90), "melee": Vector2(0.65, 0.73), "grenade": Vector2(0.73, 0.62),
 	"crouch": Vector2(0.57, 0.84), "use": Vector2(0.62, 0.47), "reload": Vector2(0.73, 0.11), "swap": Vector2(0.79, 0.11), "ammo": Vector2(0.85, 0.11),
-	"spec": Vector2(0.36, 0.76), "mine": Vector2(0.44, 0.92), "pause": Vector2(0.03, 0.07), "inventory": Vector2(0.09, 0.07), "heal": Vector2(0.27, 0.92)}
+	"spec": Vector2(0.36, 0.76), "mine": Vector2(0.50, 0.77), "pause": Vector2(0.03, 0.07), "inventory": Vector2(0.09, 0.07), "heal": Vector2(0.27, 0.92)}
 
 func ctl_pos(n: String) -> Vector2:
 	var p: Vector2 = Settings.ctl_pos.get(n, DEFAULT_POS[n])
@@ -162,7 +162,7 @@ func _input(event: InputEvent) -> void:
 			get_tree().call_group("bullet_time", "skip")
 		if _elev_panel and _elev_panel.visible:
 			return
-		if e.pressed and _mm_touch(e.position):
+		if e.pressed and (_qb_touch(e.position) or _mm_touch(e.position)):
 			get_viewport().set_input_as_handled()
 			return
 		if e.pressed:
@@ -360,6 +360,65 @@ func _draw() -> void:
 	if _flash > 0.01:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, _flash))
 
+## Barra de uso rápido (abajo, al centro): los espacios del chaleco y del cinturón con sus consumibles y granadas.
+## Tocar un objeto lo usa (inyecciones, vendas, botiquines) o lo deja elegido (granadas).
+var _qb: Control
+const QB_SLOT := 54.0
+
+func _qb_slots() -> int:
+	return int(Profile.VEST_SLOTS[Profile.vest_lvl]) + int(Profile.BELT_SLOTS[Profile.belt_lvl])
+
+func _qb_rect(s: Vector2) -> Rect2:
+	var n := _qb_slots()
+	var w := n * (QB_SLOT + 4.0) + 4.0
+	return Rect2(Vector2(s.x * 0.5 - w * 0.5 - s.x * 0.04, s.y - QB_SLOT - 14.0), Vector2(w, QB_SLOT + 8.0))
+
+func _qb_touch(pos: Vector2) -> bool:
+	if _cinematic_on or player == null or not _qb_rect(get_viewport_rect().size).has_point(pos):
+		return false
+	var r := _qb_rect(get_viewport_rect().size)
+	var i := int((pos.x - r.position.x - 4.0) / (QB_SLOT + 4.0))
+	var items := Carry.quick_items(player)
+	if i >= 0 and i < items.size():
+		var id := str(items[i].id)
+		if id.begins_with("g_"):
+			player.grenade_kind = id.substr(2)
+			toast("Granada: %s" % str(Inventory.def(id).name).replace("Granada de ", "").replace("Granada ", ""))
+		elif not player.use_medical(id):
+			toast("No hace falta ahora" if id == "inj_life" else "Ahora no se puede usar")
+	return true
+
+class QuickBar extends Control:
+	var hud: Control
+	func _draw() -> void:
+		hud._qb_paint(self)
+
+func _qb_paint(c: Control) -> void:
+	var n := _qb_slots()
+	var items := Carry.quick_items(player)
+	var font := c.get_theme_default_font()
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.04, 0.06, 0.09, 0.55))
+	for i in n:
+		var r := Rect2(Vector2(4.0 + i * (QB_SLOT + 4.0), 4.0), Vector2(QB_SLOT, QB_SLOT))
+		c.draw_rect(r, Color(0.0, 0.0, 0.0, 0.35))
+		c.draw_rect(r, Color(0.45, 0.72, 1.0, 0.55), false, 1.0)
+		if i < items.size():
+			var id := str(items[i].id)
+			var tex := _icon(id)
+			if tex:
+				c.draw_texture_rect(tex, r.grow(-3.0), false)
+			c.draw_string(font, r.position + Vector2(QB_SLOT - 16.0, QB_SLOT - 5.0), "×%d" % int(items[i].n), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+			if id.begins_with("g_") and id.substr(2) == player.grenade_kind:
+				c.draw_rect(r, Color(1.0, 0.85, 0.3, 0.95), false, 2.0)
+
+var _icons := {}
+func _icon(id: String) -> Texture2D:
+	if not _icons.has(id):
+		var ic := str(Inventory.def(id).get("icon", id))
+		var path := "res://assets/icons/%s.png" % ic
+		_icons[id] = load(path) if ResourceLoader.exists(path) else null
+	return _icons[id]
+
 ## Minimapa de corte del edificio: sigue al jugador, marca su piso, los sectores descubiertos, escaleras, escalas, ascensor y
 ## salidas. Tres niveles de zoom (botones + y −, o tocar el mapa para ver el edificio entero).
 var _mm: Control
@@ -399,6 +458,16 @@ func _draw_minimap(s: Vector2) -> void:
 	_mm.size = r.size
 	_mm.visible = not _cinematic_on
 	_mm.queue_redraw()
+	if _qb == null:
+		_qb = QuickBar.new()
+		_qb.hud = self
+		_qb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_qb)
+	var qr := _qb_rect(s)
+	_qb.position = qr.position
+	_qb.size = qr.size
+	_qb.visible = not _cinematic_on
+	_qb.queue_redraw()
 
 class MiniMap extends Control:
 	var hud: Control

@@ -7,6 +7,9 @@ Hecho: **Mercado** (inyecciones, consumibles, granadas), **cobro de extracciones
 * Visual sólo con piezas que ya se dibujan en la mira/cañón: silenciador, láser, mira (`data/sights.json`). Una mejora visible por arma, el resto números.
 * El precio sube por nivel y por clase de arma.
 
+## Estado (02/12/2026)
+Hecho: espacios de carga, equipo (mochila/chaleco/cinturón), cargador mejorable, barra de uso rápido, mercado y objetos 3D. Siguen siendo propuesta: mejoras de puntería/estabilidad/alcance, blindaje del chaleco y casco, ranuras rápidas con teclas.
+
 ## Casco y chaleco
 * 4 niveles. **Chaleco**: absorbe un % del daño al torso y baja la probabilidad de órganos dañados (menos kits quirúrgicos); tiene durabilidad que se gasta con cada impacto. **Casco**: baja el multiplicador de cabeza (`ZONE_MULT.head` 3,5 → hasta 2,0) y la conmoción; también se gasta.
 * Los niveles altos aguantan fusil pero no francotirador/perforante (la munición perforante ignora parte de la armadura).

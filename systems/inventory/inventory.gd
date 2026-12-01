@@ -41,25 +41,50 @@ func total_value() -> int:
 		v += int(def(id).get("value", 0)) * int(items[id])
 	return v
 
+static var last_left := 0          ## unidades de la última recogida que NO entraron (no hay espacios)
+
 ## Aplica un objeto recogido al personaje (munición al arma que corresponde, armas al slot, granadas a la riñonera).
-## Devuelve el texto para el aviso del HUD.
+## Respeta los espacios de carga (Carry): lo que no entra queda en `last_left`. Devuelve el texto para el aviso del HUD.
 static func apply_pickup(actor: Actor, id: String, n: int) -> String:
 	var d := def(id)
-	match str(d.get("type", "")):
-		"municion":
+	last_left = 0
+	var t := str(d.get("type", ""))
+	if t == "municion":
+		var target: Firearm = null
+		for slot_name in actor.weapons:
+			var w0: Firearm = actor.weapons[slot_name]
+			if w0.id in d.get("ammo_for", []):
+				target = w0
+				break
+		if target != null:
 			var amount := int(d.get("amount", 10)) * n
-			for slot_name in actor.weapons:
-				var w: Firearm = actor.weapons[slot_name]
-				if w.id in d.get("ammo_for", []):
-					w.reserve += amount
-					return "+%d %s" % [amount, d.name]
+			var fit := Carry.room_for(actor, id, amount, target)
+			last_left = int(ceil(float(amount - fit) / maxf(float(d.get("amount", 10)), 1.0)))
+			if fit <= 0:
+				return "Sin espacio: %s" % d.name
+			target.reserve += fit
+			return "+%d %s" % [fit, d.name]
+	elif t not in ["arma"]:
+		var fit2 := Carry.room_for(actor, id, n)
+		if fit2 < n:
+			last_left = n - fit2
+			if fit2 <= 0:
+				return "Sin espacio: %s" % d.name
+			n = fit2
+	match t:
+		"municion":
 			actor.inventory.add(id, n)
 			return "%s (guardada)" % d.name
 		"arma":
 			var wid := str(d.weapon)
 			var slot_name := "secondary" if Firearm.all_stats()[wid].hold == "pistol" else "primary"
 			if actor.weapons.has(slot_name) and (actor.weapons[slot_name] as Firearm).id == wid:
-				(actor.weapons[slot_name] as Firearm).reserve += int(Firearm.all_stats()[wid].mag)
+				var w1 := actor.weapons[slot_name] as Firearm
+				var fitm := Carry.room_for(actor, id, int(Firearm.all_stats()[wid].mag), w1)
+				if fitm <= 0:
+					last_left = n
+					return "Sin espacio para munición de %s" % d.name
+				w1.reserve += fitm
 				return "+munición %s" % d.name
 			if actor.weapons.has(slot_name):
 				actor.inventory.add("w_" + (actor.weapons[slot_name] as Firearm).id, 1)
