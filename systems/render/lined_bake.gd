@@ -48,12 +48,17 @@ const STYLES := {
 		"props": {"sf_": Color(0.56, 0.62, 0.54), "crate_": Color(0.66, 0.52, 0.36), "shelf_": Color(0.50, 0.55, 0.47), "table_": Color(0.68, 0.54, 0.38), "cabinet": Color(0.56, 0.62, 0.50),
 			"prop_": Color(0.56, 0.62, 0.50), "truck": Color(0.88, 0.72, 0.26), "sc_": Color(0.72, 0.64, 0.46), "fence": Color(0.50, 0.54, 0.48), "trash": Color(0.46, 0.52, 0.42)}},
 }
-static var style := "A"
+static var style := "E"
 static var floor_h := 4.5                ## alto de piso del mapa actual (lo fija TowerBuilder): las bandas del pintado se repiten por piso
-static var painted := false             ## true: material con luz y sombra dibujadas (tech_paint); false: liso (tech_flat)
+static var painted := true              ## true: material con luz y sombra dibujadas (tech_paint); false: liso (tech_flat)
 const PAINT_KIND := {"wall_concrete": 1, "wall_metal_panel": 1, "floor": 2}
 const PAINT := {
 	"wain": Color(0.27, 0.31, 0.40), "stripe": Color(0.96, 0.70, 0.10), "lamp": Color(1.0, 0.80, 0.52)}
+## Objetos con varias partes de color (por nombre de superficie del modelo): carrocería, mástil metálico, ruedas…
+const PROP_PARTS := {"truck_fork_lift": {
+	"yellow": Color(0.98, 0.76, 0.10), "body": Color(0.52, 0.56, 0.60), "frame": Color(0.46, 0.50, 0.55),
+	"frame2": Color(0.60, 0.63, 0.67), "tire": Color(0.13, 0.13, 0.15), "seat": Color(0.20, 0.20, 0.23)}}
+static var lamp_floors: Array = []      ## x de las lámparas reales por piso (de los datos del mapa)
 static var _mats := {}               ## clave → ShaderMaterial (una por tipo de pieza y estilo)
 
 static func set_style(s: String) -> void:
@@ -61,10 +66,33 @@ static func set_style(s: String) -> void:
 	for k in _mats:
 		(_mats[k] as ShaderMaterial).set_shader_parameter("base_color", _color_for(str(k)))
 
+## Fija los focos reales (una lista de x por piso): la luz pintada sale sólo de ahí.
+static func set_lamps(per_floor: Array) -> void:
+	lamp_floors = per_floor
+	for k in _mats:
+		_apply_lamps(_mats[k])
+
+static func _apply_lamps(m: ShaderMaterial) -> void:
+	if not painted:
+		return
+	var a: Array = []
+	var b: Array = []
+	for i in 8:
+		var xs: Array = lamp_floors[i] if i < lamp_floors.size() else []
+		var v: Array = []
+		for j in 6:
+			v.append(float(xs[j]) if j < xs.size() else -999.0)
+		a.append(Color(v[0], v[1], v[2], v[3]))
+		b.append(Color(v[4], v[5], 0.0, 0.0))
+	m.set_shader_parameter("lamp_a", PackedColorArray(a))
+	m.set_shader_parameter("lamp_b", PackedColorArray(b))
+
 static func _color_for(key: String) -> Color:
 	var st: Dictionary = STYLES[style]
 	if key.begins_with("p:"):
 		var id := key.substr(2)
+		if id.contains("#"):
+			return PROP_PARTS[id.split("#")[0]].get(id.split("#")[1], st.default)
 		for pre in (st.props as Dictionary):
 			if id.begins_with(pre) or id.contains(pre):
 				return st.props[pre]
@@ -86,6 +114,7 @@ static func flat_material(kind := "") -> ShaderMaterial:
 			m.set_shader_parameter("stripe_color", PAINT.stripe)
 			m.set_shader_parameter("lamp_color", PAINT.lamp)
 			m.set_shader_parameter("floor_h", floor_h)
+			_apply_lamps(m)
 		else:
 			m.shader = load("res://systems/render/tech_flat.gdshader")
 		m.set_shader_parameter("base_color", _color_for(kind))
@@ -97,6 +126,12 @@ static func paint_prop(root: Node, id: String) -> void:
 	var m := flat_material("p:" + id)
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.name == "Lineas" or (mi as MeshInstance3D).material_override == null:
+			continue
+		if PROP_PARTS.has(id) and (mi as MeshInstance3D).mesh != null:
+			var me: Mesh = (mi as MeshInstance3D).mesh
+			(mi as MeshInstance3D).material_override = null
+			for sf in me.get_surface_count():
+				(mi as MeshInstance3D).set_surface_override_material(sf, flat_material("p:%s#%s" % [id, me.surface_get_name(sf)]))
 			continue
 		if (mi as MeshInstance3D).material_override is ShaderMaterial:
 			(mi as MeshInstance3D).material_override = m

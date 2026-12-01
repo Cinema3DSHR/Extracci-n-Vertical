@@ -9,7 +9,7 @@
 * Al apuntar no debe verse **ninguna parte del casco ni del cuerpo** tapando la vista (se recorta la cabeza del propio jugador) y **se quita el punto de mira** (la holográfica y el visor traen su propia retícula).
 
 ## Siguiente (modo lateral vertical)
-* **Elegir el estilo de color del mapa** (A industrial sobrio · B cálido arena · C laboratorio menta · D militar oliva; `LinedBake.STYLES`, `LinedBake.style`) y dejarlo fijo.
+* **Estilo de color del mapa:** hoy queda «E» (colores fuertes pintados, luz sólo en focos reales). Si se quiere otro, elegir entre (A industrial sobrio · B cálido arena · C laboratorio menta · D militar oliva; `LinedBake.STYLES`, `LinedBake.style`) y dejarlo fijo.
 * Más contenido en los mapas verticales (pedido del dueño 02/12/2026).
 * Armas: repartir mejor los colores arma por arma (todas ya tienen la piel al 35 %: `tools/weapon_skin`).
 * Personajes: más variedad de colores por equipo/clase y mejorar el contraste entre amigos y enemigos.
@@ -19,3 +19,17 @@
 * Modos de juego (`docs/MODOS_DE_JUEGO.md`) y online hasta 20 jugadores (`docs/ANALISIS_VISION_BALAS_ONLINE.md`, `docs/MULTIJUGADOR.md`): servidor autoritativo, visibilidad por rayos, cámara de muerte sin cámara lenta pero con rayos X en cada impacto. IA por perfiles.
 * Rendimiento del rayos X: `docs/RENDIMIENTO.md`.
 * Colores sólidos pálidos: elegir entre pocos / medios / full.
+
+## Pendientes que se habían perdido (restaurados 02/12/2026)
+* **Cajas que ocultan:** una caja (0,62–0,90 m) no tapa a un jugador de pie ni agachado a un bot (la vista es un solo rayo al pecho: 1,30 m de pie / 0,90 m agachado). Propuesta: subir la colisión de las cajas "de cobertura" a ~0,95–1,0 m y pasar la vista a 3 rayos (cabeza, pecho, pelvis); mismo mapa y colisión para todos los modos; en online lo calcula el servidor. Falta que el dueño confirme alturas y si aplica al modo práctica.
+* **Esquemas de control (nada implementado; opciones aparte en Ajustes):** 1) Clásico (el actual). 2) Apuntado rápido: joystick izquierdo = avanzar/retroceder y subir/bajar la mira; botones a la derecha disparar, saltar, agacharse, interactuar (definir si la mira vuelve a horizontal al soltar y cómo se da vuelta). 3) Versión 3 «apuntado con franja»: izquierdo = adelante/atrás, arriba salta, abajo agacha; botón rojo dispara; franja transparente arriba para apuntar a izquierda/derecha y regular el ángulo (dudas: marcas graduadas o suave; un pulgar no puede disparar y regular la franja a la vez). Se analiza y propone antes de implementar.
+* Modos: extracción (listo en Abismo), conquista de pisos, plantar bomba, deathmatch por zona/piso. Online hasta 20 jugadores (todos arrancan abajo sin armas), capa Supabase sin credenciales inventadas.
+* Mapas online: Torre Alfa y Abismo Vertical.
+* Abismo Vertical: ajuste fino tras la prueba en el teléfono, animación de caída de puertas, armas ocultas, lore, más mecanismos.
+* Armería: revisar a 1600×720, cartuchos con línea más fina, más animaciones del operador.
+* Rehacer las escenas/duelos exportados con las armas y municiones nuevas.
+* Pack «Flat Guns East»: no trae MAC-10 real; el «SMG Compact» (31 cm) hace de subfusil compacto. Si se quiere un MAC-10, falta ese modelo.
+
+## Nuevo (02/12/2026): escalera diagonal de Torre Alfa (SIN HACER, a pedido del dueño)
+* La escalera diagonal del P0 (x 12–18,6) es **sólo para subir** y su base (junto al montacargas, a propósito como cobertura en x = 13) **corta la ruta del piso de abajo**: caminando a la derecha por P0 el jugador se frena en x ≈ 12,05. Decidir cómo seguir por el piso bajo sin subir: pasaje/hueco bajo la escalera, mover el montacargas, escalera opcional, o ambas rutas.
+* Pintado de luz y sombra: medir el costo en el teléfono (informe de rendimiento) y, si hace falta, agregar un interruptor en Configuración.

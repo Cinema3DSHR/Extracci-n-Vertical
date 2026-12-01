@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.24 Mapa pintado: colores vivos, luz sólo en focos reales, líneas en franjas
+- Estilo «E» y material pintado (`tech_paint`) por defecto: paredes con zócalo y franja amarilla **con línea dibujada en sus bordes**; el brillo de luz y el reflejo en el piso salen **sólo de los focos reales** (`LinedBake.set_lamps` con las posiciones por piso de los datos del mapa, antes eran periódicas).
+- Se quitó el velo gris traslúcido de los sectores no visitados: ahora es un panel liso opaco, y al visitar un sector queda a la vista sin velo.
+- Montacargas pintado por partes (`LinedBake.PROP_PARTS`): carrocería amarilla, mástil/horquilla gris metal, ruedas y asiento oscuros. El montacargas de x = 13 es cobertura a propósito.
+- Pruebas: 20 de 20 sin fallas. Costo en el teléfono sin medir (estimado 3–8 % peor caso).
+- Pendientes restaurados y anotado el de la escalera diagonal (`docs/PENDIENTES.md`).
+
 ## Guía para otro chat
 - `docs/GUIA_PARA_OTRO_CHAT.md`: estado actual, método de trabajo, reglas de licencias y publicación, decisiones del dueño, pendientes y mecánicas nuevas. `README.md` y `CLAUDE.md` apuntan a ella.
 

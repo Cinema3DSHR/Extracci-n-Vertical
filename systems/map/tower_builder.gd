@@ -39,6 +39,10 @@ func build(d: Dictionary) -> void:
 	var nf: int = d.floors.size()
 	LinedBake.floor_h = float(d.get("floor_h", 4.5))
 	_collect_lamps(d)
+	var lf: Array = []
+	for f in d.floors:
+		lf.append(f.lamps)
+	LinedBake.set_lamps(lf)
 	for f in d.floors:
 		var node := Node3D.new()
 		node.name = "Piso%d" % f.id
@@ -818,7 +822,7 @@ func _build_background(d: Dictionary) -> void:
 func _build_covers() -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(0.78, 0.78, 0.77, 1.0)           # velo gris claro (papel)
+	m.albedo_color = Color(0.66, 0.67, 0.69, 1.0)           # panel liso opaco (sin transparencias: sólo se desvanece al entrar)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for r in graph.rooms:
 		var mi := MeshInstance3D.new()
@@ -837,14 +841,14 @@ func _build_covers() -> void:
 		if int(r.floor) >= data.floors.size():
 			mi.visible = false     # la azotea es exterior
 
-## Revela el sector `id` (y deja a los ya vistos semi-oscuros: el jugador sólo ve bien donde está).
+## Revela el sector `id`: lo no visitado se tapa con un panel liso opaco; lo ya visto queda a la vista (sin velos translúcidos).
 var _cur_floor := 0
 func update_covers(current_id: String, delta: float) -> void:
 	revealed[current_id] = true
 	_cur_floor = int(graph.room(current_id).get("floor", 0))
 	for id in covers:
 		var mi: MeshInstance3D = covers[id]
-		var target := 0.0 if (id == current_id or not Settings.fog_war) else (0.18 if revealed.has(id) else 0.6)
+		var target := 0.0 if (id == current_id or not Settings.fog_war) else (0.0 if revealed.has(id) else 1.0)
 		var mm := mi.material_override as StandardMaterial3D
 		mm.albedo_color.a = move_toward(mm.albedo_color.a, target, delta * 2.5)
 		var rf := int(graph.room(id).get("floor", 0))

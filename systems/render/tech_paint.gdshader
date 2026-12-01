@@ -11,8 +11,9 @@ uniform vec3 wain_color : source_color = vec3(0.30, 0.33, 0.40);       // zócal
 uniform vec3 stripe_color : source_color = vec3(0.96, 0.72, 0.12);     // franja de seguridad
 uniform vec3 lamp_color : source_color = vec3(1.00, 0.82, 0.55);       // luz cálida de las lámparas
 uniform float floor_h = 4.5;
-uniform float lamp_spacing = 9.0;
-uniform float lamp_x0 = 4.5;
+uniform vec4 lamp_a[8];                   // focos reales por piso: x de hasta 4 lámparas (-999 = sin lámpara)
+uniform vec4 lamp_b[8];                   // x de las lámparas 5 y 6 del piso (zw sin uso)
+uniform vec3 line_color : source_color = vec3(0.10, 0.12, 0.17);       // línea de las franjas pintadas
 uniform float lamp_y = 3.7;               // altura de las lámparas dentro del piso
 uniform float strength = 1.0;             // 0 = sin luz pintada · 1 = completa
 varying vec3 wp;
@@ -37,14 +38,20 @@ void fragment() {
 		float stripe = smoothstep(1.06, 1.1, fy) * (1.0 - smoothstep(1.38, 1.42, fy));
 		col = mix(col, wain_color, wain);
 		col = mix(col, stripe_color, stripe);
+		// línea dibujada en los bordes de cada franja (como el resto de la geometría)
+		float ln = max(1.0 - smoothstep(0.012, 0.03, abs(fy - 1.08)), 1.0 - smoothstep(0.012, 0.03, abs(fy - 1.4)));
+		col = mix(col, line_color, ln * 0.85);
 	}
 	// charco de luz de la lámpara más cercana (pared y piso): gaussiana horizontal por la altura de la lámpara
-	float dx = abs(mod(wp.x - lamp_x0 + lamp_spacing * 0.5, lamp_spacing) - lamp_spacing * 0.5);
+	int fi = clamp(int(floor(wp.y / floor_h)), 0, 7);
+	vec4 la = lamp_a[fi];
+	vec4 lb = lamp_b[fi];
+	float dx = min(min(abs(wp.x - la.x), abs(wp.x - la.y)), min(min(abs(wp.x - la.z), abs(wp.x - la.w)), min(abs(wp.x - lb.x), abs(wp.x - lb.y))));
 	float dy = fy - lamp_y;
 	float pool = exp(-(dx * dx) * 0.085 - dy * dy * 0.38);
 	float lit = 0.0;
 	if (paint == 1) lit = pool * 0.62;
-	else if (paint == 2) lit = exp(-(dx * dx) * 0.030) * 0.20;      // reflejo suave de la lámpara en el piso pulido
+	else if (paint == 2) lit = exp(-(dx * dx) * 0.060) * 0.20;      // reflejo suave de la lámpara en el piso pulido
 	else lit = pool * 0.30;
 	// sombra de contacto: abajo (contra el piso) y arriba (contra el techo)
 	float ao = mix(0.74, 1.0, smoothstep(0.0, 0.7, fy)) * mix(0.80, 1.0, 1.0 - smoothstep(floor_h - 0.8, floor_h - 0.05, fy));
