@@ -9,6 +9,8 @@ Motor **Godot 4.7.2** · renderer **GL Compatibility** (teléfonos de gama baja)
 
 ## Estado: primer entregable (vertical slice) jugable
 
+> **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`** (estado actual, método de trabajo, reglas, pendientes y mecánicas nuevas).
+
 | Pedido | Estado | Dónde |
 |---|---|---|
 | Personaje 3D con animaciones de Mixamo | ✅ 65 clips (locomoción con arma, pistola, escalera, borde, trepar, golpes, patadas, cuchillo, 9 reacciones, 6 muertes, caídas, herido, interacción) | `tools/anim_builder/anims.json` |
@@ -26,7 +28,7 @@ Motor **Godot 4.7.2** · renderer **GL Compatibility** (teléfonos de gama baja)
 | Cajas rompibles, barriles, vidrio, chapas | ✅ intacto → dañado → roto, fragmentos, botín | `Destructible` |
 | Contenedor que se abre con cuchillo | ✅ arrodillado, barra de progreso, sonidos de metal/madera/cerradura; forzar sin cuchillo hace ruido | `LootContainer` |
 | Explosión con daño y fragmentos | ✅ destello, bola de fuego, onda, humo, escombros, daño radial con oclusión, vibración | `Explosion` |
-| Anatomía completa y daño interno | ✅ Z-Anatomy dentro de cada personaje (mismos pesos de piel); balas que recorren el cuerpo, fracturas, perforaciones, astillas de hueso, esquirlas, onda expansiva, caídas; hemorragia por órgano | `AnatomyBody`, `Injuries`, `docs/ANATOMIA.md` |
+| Anatomía completa y daño interno | ✅ anatomía v3 (única) dentro de cada personaje (mismos pesos de piel); balas que recorren el cuerpo, fracturas, perforaciones, astillas de hueso, esquirlas, onda expansiva, caídas; hemorragia por órgano | `AnatomyBody`, `Injuries`, `docs/ANATOMIA.md` |
 | Cámara de muerte | ✅ sólo en muertes: cámara lenta y acercamiento a la herida, sólo las partes dañadas; heridas graves: destello rápido | `BulletTime` |
 | Lesiones con efecto | ✅ pierna rota, parálisis, brazo, mano, conmoción, pulmón, sordera, hemorragia por órgano; venda/botiquín | `Injuries` |
 | Sonidos | ✅ disparos y recargas de Nexus (Black Veil) + 29 efectos nuevos de ElevenLabs | `docs/audio/` |
@@ -37,7 +39,7 @@ Motor **Godot 4.7.2** · renderer **GL Compatibility** (teléfonos de gama baja)
 
 ## Jugar / probar
 
-* **Pruebas:** `tools/run_tests.sh` (13 pruebas: mapa, velocidad, ajustes, inventario, apuntado, escalera, ascensor,
+* **Pruebas:** `tools/run_tests.sh` (20 pruebas: mapa, velocidad, ajustes, inventario, apuntado, escalera, ascensor,
   balística, destrucción, granada, lesiones, anatomía, captador).
 * **APK:** GitHub → Actions → **Pruebas y APK** → Run workflow → el APK queda en *Artifacts* (firma de prueba descartable).
 * **Capturas de revisión:** `xvfb-run -a godot --path . --rendering-driver opengl3 tests/shots.tscn -- <carpeta> [escenario]`.
@@ -88,6 +90,6 @@ docs/                  ARQUITECTURA, RECURSOS, MAPA_TORRE_ALFA, ANATOMIA, RENDIM
 
 * Animaciones: **Mixamo** (Adobe), del respaldo `mixamo-respaldo`.
 * Personajes, armas, munición, íconos y parte de los sonidos: **Operación Nexus / BLACK VEIL** (mismo autor).
-* Anatomía: **Z-Anatomy**, licencia **CC BY-SA 4.0** (las mallas derivadas en `assets/anatomy/fit` también son CC BY-SA 4.0).
+* Anatomía v3: paquete comprado con licencia de uso en el juego (no se redistribuye suelto ni se presenta como propio), corazón, cerebro y ojos de Tripo3D, y vasos de **Z-Anatomy** (CC BY-SA 4.0). Las mallas ajustadas están en `assets/anatomy/fit_v3`. Detalle en `docs/ANATOMIA_V2.md` y `docs/RECURSOS.md`.
 * Modelos de decorado: bibliotecas libres de **Sweet Home 3D** (Free Art License / CC0 / CC BY, `assets/props/CREDITOS_SH3D.txt`).
 * Efectos de sonido nuevos: generados con **ElevenLabs** (`docs/audio/elevenlabs_ledger.jsonl`).

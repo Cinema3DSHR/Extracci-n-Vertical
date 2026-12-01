@@ -2,6 +2,7 @@
 
 Shooter táctico de extracción 2.5D para Android: Godot 4.7.2, GDScript, GL Compatibility, Jolt a 60 Hz.
 
+0. **Chat nuevo: empezar por `docs/GUIA_PARA_OTRO_CHAT.md`** (estado, método, reglas, pendientes). Hablar con el dueño en español rioplatense.
 1. Leer `README.md` (estado) y `docs/ARQUITECTURA.md` (sistemas, dependencias, números fijos) antes de tocar código.
 2. Cambio mínimo en el sistema que corresponde; datos de balance en `data/*.json` o en las constantes de cada clase.
 3. Correr `tools/run_tests.sh` (debe terminar con 0 fallas y sin `SCRIPT ERROR`). Para revisar la imagen:

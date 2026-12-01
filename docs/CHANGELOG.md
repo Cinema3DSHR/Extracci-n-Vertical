@@ -1,5 +1,8 @@
 # Registro de cambios
 
+## Guía para otro chat
+- `docs/GUIA_PARA_OTRO_CHAT.md`: estado actual, método de trabajo, reglas de licencias y publicación, decisiones del dueño, pendientes y mecánicas nuevas. `README.md` y `CLAUDE.md` apuntan a ella.
+
 ## Alcance máximo de la bala y precalentado de shaders
 - **Alcance máximo:** cada bala desaparece al recorrer 2× el alcance de su arma (`Ballistics.MAX_RANGE_MULT`, ya con el daño al mínimo). Escopeta 16–50 m, pistola 36–110 m, subfusil 48–100 m, fusil 100–240 m, DMR 300–440 m, francotirador 460–800 m. Antes volaba hasta 2,5 s (500–1.400 m). Fragmentos y balas sin alcance declarado no cambian. Prueba en `g_balistica` (verificada: falla si el tope se quita).
 - **Precalentado:** al aparecer el primer personaje se dibujan una vez, diminutos y delante de la cámara, los shaders de los rayos X (`AnatomyBody._warm_shaders`) para que el primer disparo no pague la compilación (≈ 190 ms medidos en el teléfono). No se mide en el equipo de escritorio: falta confirmarlo en el próximo informe.
