@@ -74,15 +74,12 @@ func _exit_tree() -> void:
 	if instance == self:
 		instance = null
 
-var free_world := false                 ## modo «Torre explorable»: las balas vuelan en 3D (sin forzar el plano z = 0)
-
-## Dispara un proyectil. dir en el mundo (se fuerza al plano de juego z = 0 salvo en `free_world`). Devuelve el índice.
+## Dispara un proyectil. dir en el mundo (se fuerza al plano de juego z = 0). Devuelve el índice.
 func fire(from: Vector3, dir: Vector3, speed: float, damage: float, shooter: Node, exclude: Array, opts := {}) -> int:
 	var i := _next
 	_next = (_next + 1) % MAX
-	if not free_world:
-		from.z = 0.0
-		dir.z = 0.0
+	from.z = 0.0
+	dir.z = 0.0
 	dir = dir.normalized()
 	_pos[i] = from
 	_vel[i] = dir * speed
@@ -161,7 +158,7 @@ func _step(i: int, space: PhysicsDirectSpaceState3D, p0: Vector3, p1: Vector3) -
 		stats.hits += 1
 		if col is Area3D and (col as Area3D).has_meta("actor"):
 			var actor: Node = (col as Area3D).get_meta("actor")
-			if actor == _owner[i] or (_owner[i] is Actor and is_instance_valid(_owner[i]) and actor is Actor and (_owner[i] as Actor).team == (actor as Actor).team and ((_owner[i] as Actor).team != 0 or free_world)):
+			if actor == _owner[i] or (_owner[i] is Actor and is_instance_valid(_owner[i]) and actor is Actor and (_owner[i] as Actor).team == (actor as Actor).team and (_owner[i] as Actor).team != 0):
 				_exclude[i] = _exclude[i] + [hit.rid]
 				from = point + dir * 0.01
 				continue
@@ -226,8 +223,7 @@ func _step(i: int, space: PhysicsDirectSpaceState3D, p0: Vector3, p1: Vector3) -
 			chance = _ric[i] * (1.4 if normal.y > 0.7 else 0.8) * (1.2 - graze / 0.3)
 		if _kind[i] != "fragment" and randf() < chance:
 			var r := dir.bounce(normal).rotated(Vector3.BACK, randf_range(-0.15, 0.15))
-			if not free_world:
-				r.z = 0.0
+			r.z = 0.0
 			_vel[i] = r.normalized() * _vel[i].length() * randf_range(0.45, 0.7)
 			_dmg[i] *= 0.6
 			_pos[i] = point + normal * 0.02

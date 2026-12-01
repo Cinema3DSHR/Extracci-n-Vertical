@@ -82,7 +82,7 @@ func commit(parent: Node3D, cast_shadow := true) -> Array[MeshInstance3D]:
 		mi.material_override = _mats[k]
 		if LinedBake.native_lines():
 			# arquitectura «en línea» de fábrica: relleno plano + aristas dibujadas, sin pasar por el filtro (ni texturas)
-			mi.material_override = LinedBake.flat_material()
+			mi.material_override = LinedBake.flat_material(str(k).split("#")[0])      # color sólido tenue según el tipo de pieza (piso, acero, concreto…)
 			mi.set_meta("no_tech", true)
 			var ln := LinedBake.lines_for(mesh)
 			if ln:

@@ -1,4 +1,6 @@
-# Dirección: todo en línea + superficies lisas con color, y edificios explorables
+# Dirección: todo en línea + superficies lisas con color
+
+> 02/12/2026: se descartó el modo de 1.ª / 3.ª persona y los edificios explorables; el juego sigue siendo el lateral vertical. Quedan vigentes las secciones 1 (estilo «piel») y lo de colores.
 
 Decisiones del dueño (01/12/2026). **Nada de esto está implementado todavía**; son el plan y lo medido en las pruebas.
 

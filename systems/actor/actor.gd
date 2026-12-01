@@ -122,7 +122,6 @@ var _grenade_hold := false
 var _yaw := 0.0
 var _ik_w := 0.0
 var _model_offset := Vector3.ZERO
-var free_world := false             ## modo «Torre explorable»: sin el plano z = 0 (el personaje se mueve en las tres direcciones)
 var plane_shift := Vector3.ZERO     ## desplaza el modelo (no la física): el modo práctica pone la zona elegida en el plano de tiro z = 0
 var _cap: CollisionShape3D
 var _time := 0.0
@@ -457,9 +456,8 @@ func _physics_process(delta: float) -> void:
 			_move_climb(delta)
 		State.ACTION, State.DOWN, State.DEAD:
 			_move_locked(delta)
-	if not free_world:
-		position.z = 0.0
-		velocity.z = 0.0
+	position.z = 0.0
+	velocity.z = 0.0
 	_update_blob()
 	_update_action(delta)
 	_find_interactable()
@@ -591,7 +589,7 @@ func _move_free(delta: float) -> void:
 			state = State.AIR
 			_air_top = global_position.y
 			_play("jump_up", 0.08)
-			Sfx.play("jump", global_position, -6.0, 1.0, 4.0, self)
+			Sfx.play("jump_up", global_position, -4.0, 1.0, 4.0, self)
 	# agarrarse de un borde en el aire
 	if state == State.AIR and _grab_cool <= 0.0 and stunned <= 0.0:
 		if _try_grab():
@@ -629,7 +627,7 @@ func _on_land() -> void:
 	if h > SAFE_FALL:
 		var k := clampf((h - SAFE_FALL) / (DEADLY_FALL - SAFE_FALL), 0.0, 1.0)
 		var dmg := lerpf(8.0, 110.0, k * k)
-		Sfx.play("land", global_position, 2.0, 0.8, 18.0, self)
+		Sfx.play("land_hard", global_position, 0.0, 1.0, 18.0, self)
 		Sfx.play("body_fall", global_position, 0.0, 1.0)
 		TimeFx.shake(0.4 + k)
 		var info := {"damage": dmg, "type": "fall", "zone": "leg", "bone": P + ("LeftLeg" if randf() < 0.5 else "RightLeg"),
@@ -639,10 +637,10 @@ func _on_land() -> void:
 			_action("hard_landing", 1.4)
 	elif h > 2.2 and absf(velocity.x) > 2.5:
 		_action("land_roll", 1.3)
-		Sfx.play("land", global_position, -4.0, 1.0, 8.0, self)
+		Sfx.play("land_soft", global_position, -4.0, 1.0, 8.0, self)
 	elif h > 0.6:
 		_play("jump_down", 0.05)
-		Sfx.play("land", global_position, -8.0, 1.0, 6.0, self)
+		Sfx.play("land_soft", global_position, -9.0, 1.0, 6.0, self)
 
 func _footsteps(delta: float) -> void:
 	var sp := absf(velocity.x)
@@ -655,7 +653,7 @@ func _footsteps(delta: float) -> void:
 	if _step_t <= 0.0:
 		_step_t = 0.75
 		var vol := lerpf(-22.0, -4.0, clampf(sp / 5.0, 0.0, 1.0))
-		Sfx.play("step_concrete", global_position, vol, 1.0, noise_level, self)
+		Sfx.play("fs_sneak" if crouching else ("fs_tile" if int(global_position.x / 6.0) % 3 == 0 else "fs_concrete"), global_position, vol, 1.0, noise_level, self)
 		noise_made.emit(noise_level)
 
 # ---------------------------------------------------------------- parkour
@@ -1101,6 +1099,7 @@ func grenade_origin() -> Vector3:
 	return global_position + Vector3(facing * 0.3, 1.6, 0)
 
 func _release_grenade(kind: String) -> void:
+	Sfx.play("grenade_throw", global_position + Vector3.UP * 1.5, -4.0, 1.0, 6.0, self)
 	var g := Grenade.spawn(get_parent(), kind, grenade_origin(), grenade_velocity(), self)
 	if g == null:
 		return
@@ -1560,11 +1559,10 @@ func _update_laser(w: Firearm, on: bool) -> void:
 	if not show:
 		return
 	var from := w.muzzle_world()
-	if not free_world:
-		from.z = 0.0                           # los disparos vuelan en el plano z = 0: la línea de mira también (si no, pasaba de largo por la cabeza)
+	from.z = 0.0                               # los disparos vuelan en el plano z = 0: la línea de mira también (si no, pasaba de largo por la cabeza)
 	var d := fire_dir()
 	var to := from + d * 40.0
-	var q := PhysicsRayQueryParameters3D.create(from, Vector3(to.x, to.y, 0.0) if not free_world else to, 1 | 4 | 8)
+	var q := PhysicsRayQueryParameters3D.create(from, Vector3(to.x, to.y, 0.0), 1 | 4 | 8)
 	q.collide_with_areas = true
 	q.exclude = hitbox_rids()
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)

@@ -30,7 +30,9 @@ func _load(id: String) -> Node3D:
 	var p := LinedBake.lined_path("props", id)
 	if p == "":
 		return null
-	return (load(p) as PackedScene).instantiate() as Node3D
+	var n := (load(p) as PackedScene).instantiate() as Node3D
+	LinedBake.paint_prop(n, id)
+	return n
 
 func _actors() -> void:
 	var sh := _actor("alfa", Vector3(SHOOTER_X, 0.0, 0.0), 1.0, true)

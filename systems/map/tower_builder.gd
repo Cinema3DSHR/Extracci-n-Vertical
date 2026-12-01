@@ -416,6 +416,8 @@ func _prop(parent: Node3D, id: String, pos: Vector3, scale: float, role: String)
 	if not ResourceLoader.exists(path):
 		return
 	var n := (load(path) as PackedScene).instantiate() as Node3D
+	if lp != "":
+		LinedBake.paint_prop(n, id)
 	if scale > 0.0:
 		n.scale = Vector3.ONE * scale
 	# los modelos de la galería tienen el origen en la base; se giran de costado para verse bien de perfil

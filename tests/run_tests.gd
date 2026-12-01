@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "explorable"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -529,111 +529,6 @@ func g_practica_armas(_p: Actor) -> String:
 			pg.queue_free()
 			return "arma %s sin munición o sin arma en mano" % pg.weapon_id
 	pg.queue_free()
-	await _wait_phys(2)
-	return ""
-
-## Torre explorable: el piso S2 se arma, el jugador 3D camina sin atravesar paredes, sube la escalera a P1, dispara adonde mira y mata
-## a un enemigo, tira una granada, la pausa y el registro de rendimiento funcionan, y los bots se mueven y ven.
-func g_explorable(_p: Actor) -> String:
-	var eg := ExploreGame.new()
-	add_child(eg)
-	var n := 0
-	while not eg.ready_done and n < 900:
-		await _wait_phys(1)
-		n += 1
-	if not eg.ready_done:
-		eg.queue_free()
-		return "el piso no terminó de armarse"
-	if eg.enemies.size() < 10 or eg.friends.size() < 2:
-		eg.queue_free()
-		return "faltan enemigos o amigos (%d / %d)" % [eg.enemies.size(), eg.friends.size()]
-	eg.set_ai(false)
-	for b in eg.enemies + eg.friends:
-		(b as Actor).global_position += Vector3(0, -60, 0)
-	var pl := eg.player
-	pl.max_health = 100000.0                      # la prueba teletransporta al jugador (caídas): que no muera
-	pl.health = 100000.0
-	# caminar hacia el oeste: se mueve y no sale del edificio
-	var start := pl.global_position
-	pl.look_yaw = PI * 0.5
-	eg.hud.set_process(false)
-	pl.move_in = Vector2(0, 1)
-	await _wait_phys(240)
-	pl.move_in = Vector2.ZERO
-	if pl.global_position.distance_to(start) < 3.0:
-		eg.queue_free()
-		return "el jugador no caminó"
-	if pl.global_position.x < 0.2 or pl.global_position.x > ExploreMap.W or pl.global_position.z < 0.2 or pl.global_position.z > ExploreMap.D:
-		eg.queue_free()
-		return "atravesó una pared (%s)" % str(pl.global_position)
-	# escalera: sube hasta P1
-	pl.global_position = Vector3(20.4, 0.05, 23.3)
-	pl.look_yaw = PI
-	pl.move_in = Vector2(0, 1)
-	await _wait_phys(420)
-	pl.move_in = Vector2.ZERO
-	if pl.global_position.y < ExploreMap.FH - 0.4:
-		eg.queue_free()
-		return "no subió la escalera (y=%.2f)" % pl.global_position.y
-	# disparar al enemigo en 3D (tiros con z != 0)
-	pl.global_position = Vector3(28.9, 0.05, 17.0)
-	pl.look_yaw = 0.0
-	var e: Actor = eg.enemies[0]
-	e.global_position = Vector3(28.9, 0.05, 11.0)
-	await _wait_phys(30)
-	var d := (e.global_position + Vector3(0, 1.3, 0) - pl.eye_pos()).normalized()
-	pl.look_yaw = atan2(-d.x, -d.z)
-	pl.look_pitch = asin(d.y)
-	await _wait_phys(20)
-	for i in 30:
-		pl.inp.fire = true
-		await _wait_phys(4)
-	pl.inp.fire = false
-	if not (e.health < e.max_health or e.is_dead()):
-		eg.queue_free()
-		return "el enemigo no recibió daño (jugador %s, vida %.0f, cargador %d, enemigo %.0f)" % [str(pl.state), pl.health, pl.weapon().mag if pl.weapon() else -1, e.health]
-	# granada
-	var g0 := int(pl.grenades.frag)
-	pl.throw_grenade_3d()
-	await _wait_phys(120)
-	if int(pl.grenades.frag) != g0 - 1:
-		eg.queue_free()
-		return "la granada no salió"
-	# pausa y rendimiento
-	eg._toggle_pause()
-	var paused := eg.get_tree().paused
-	eg._toggle_pause()
-	if not paused or eg.get_tree().paused:
-		eg.queue_free()
-		return "la pausa no funciona"
-	eg.perf.start(0.5)
-	await _wait_phys(90)
-	if eg.perf.report == "":
-		eg.queue_free()
-		return "el registro de rendimiento no terminó"
-	if eg.get_tree().paused:
-		eg._toggle_pause()                        # el registro de rendimiento abre la pausa al terminar
-	pl.stunned = 0.0
-	# IA: un bot ve y dispara; uno persigue por la grilla
-	pl.max_health = 100000.0
-	pl.health = 100000.0
-	eg.set_ai(true)
-	var bot: ExploreBot = eg.enemies[1]
-	bot.global_position = Vector3(31.5, 0.05, 11.0)
-	bot.look_yaw = PI
-	bot._target = null
-	bot._path = PackedVector3Array()
-	bot._wait = 30.0                              # quieto, mirando al jugador
-	bot._sense_t = 0.0
-	pl.global_position = Vector3(31.5, 0.05, 17.0)
-	var hp0 := pl.health
-	await _wait_phys(60)
-	var bot_ok := pl.is_dead() or bot._target != null or pl.health < hp0 or bot.bstate != ExploreBot.B.PATROL
-	eg.set_ai(false)
-	if not bot_ok:
-		eg.queue_free()
-		return "la IA no reaccionó (ve=%s, ia=%s, estado bot=%s, bot=%s, jugador=%s %s, pausa=%s)" % [str(bot._can_see(pl)), str(bot.ai_on), str(bot.state), str(bot.global_position), str(pl.global_position), str(pl.state), str(eg.get_tree().paused)]
-	eg.queue_free()
 	await _wait_phys(2)
 	return ""
 

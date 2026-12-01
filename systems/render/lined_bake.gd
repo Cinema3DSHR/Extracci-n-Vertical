@@ -7,18 +7,79 @@ extends RefCounted
 
 const OUT := "res://assets/lined/"
 
-static var _flat: ShaderMaterial
 static var _lines: ShaderMaterial
+
+## Estilos de color del mapa (sólidos y tenues, sin luces: no cambian el costo de dibujo). «kinds»: tipo de pieza de la arquitectura;
+## «props»: color de los objetos por familia (prefijo del nombre).
+const STYLES := {
+	"A": {"name": "Industrial sobrio",
+		"default": Color(0.80, 0.81, 0.83),
+		"kinds": {"floor": Color(0.62, 0.66, 0.72), "concrete_dark": Color(0.50, 0.53, 0.58), "concrete": Color(0.82, 0.82, 0.80), "wall_concrete": Color(0.85, 0.85, 0.83),
+			"wall_metal_panel": Color(0.70, 0.74, 0.80), "steel": Color(0.58, 0.63, 0.72), "hazard": Color(0.95, 0.80, 0.30), "yellow": Color(0.93, 0.76, 0.25),
+			"rubble": Color(0.72, 0.70, 0.66), "metal_panel": Color(0.68, 0.72, 0.78)},
+		"props": {"sf_": Color(0.66, 0.72, 0.80), "crate_": Color(0.72, 0.58, 0.40), "shelf_": Color(0.58, 0.63, 0.72), "table_": Color(0.76, 0.62, 0.45), "cabinet": Color(0.62, 0.68, 0.64),
+			"prop_": Color(0.62, 0.68, 0.64), "truck": Color(0.93, 0.76, 0.25), "sc_": Color(0.78, 0.68, 0.52), "fence": Color(0.55, 0.58, 0.62), "trash": Color(0.50, 0.58, 0.52)}},
+	"B": {"name": "Cálido arena y terracota",
+		"default": Color(0.86, 0.82, 0.74),
+		"kinds": {"floor": Color(0.74, 0.65, 0.56), "concrete_dark": Color(0.58, 0.50, 0.44), "concrete": Color(0.90, 0.85, 0.74), "wall_concrete": Color(0.92, 0.86, 0.74),
+			"wall_metal_panel": Color(0.80, 0.72, 0.62), "steel": Color(0.62, 0.60, 0.58), "hazard": Color(0.92, 0.70, 0.22), "yellow": Color(0.90, 0.68, 0.20),
+			"rubble": Color(0.78, 0.70, 0.60), "metal_panel": Color(0.76, 0.68, 0.58)},
+		"props": {"sf_": Color(0.70, 0.66, 0.60), "crate_": Color(0.70, 0.50, 0.34), "shelf_": Color(0.60, 0.58, 0.56), "table_": Color(0.72, 0.54, 0.38), "cabinet": Color(0.66, 0.62, 0.52),
+			"prop_": Color(0.66, 0.62, 0.52), "truck": Color(0.88, 0.60, 0.22), "sc_": Color(0.80, 0.68, 0.50), "fence": Color(0.58, 0.56, 0.54), "trash": Color(0.55, 0.52, 0.44)}},
+	"C": {"name": "Laboratorio claro menta",
+		"default": Color(0.86, 0.91, 0.89),
+		"kinds": {"floor": Color(0.66, 0.76, 0.72), "concrete_dark": Color(0.52, 0.62, 0.60), "concrete": Color(0.88, 0.92, 0.90), "wall_concrete": Color(0.89, 0.94, 0.91),
+			"wall_metal_panel": Color(0.74, 0.84, 0.82), "steel": Color(0.52, 0.66, 0.68), "hazard": Color(0.94, 0.78, 0.34), "yellow": Color(0.92, 0.76, 0.30),
+			"rubble": Color(0.74, 0.78, 0.76), "metal_panel": Color(0.70, 0.80, 0.80)},
+		"props": {"sf_": Color(0.58, 0.74, 0.76), "crate_": Color(0.78, 0.70, 0.54), "shelf_": Color(0.52, 0.66, 0.68), "table_": Color(0.82, 0.76, 0.62), "cabinet": Color(0.72, 0.84, 0.80),
+			"prop_": Color(0.72, 0.84, 0.80), "truck": Color(0.92, 0.72, 0.30), "sc_": Color(0.80, 0.74, 0.60), "fence": Color(0.60, 0.70, 0.70), "trash": Color(0.56, 0.68, 0.64)}},
+	"D": {"name": "Militar oliva",
+		"default": Color(0.76, 0.78, 0.68),
+		"kinds": {"floor": Color(0.54, 0.58, 0.49), "concrete_dark": Color(0.42, 0.46, 0.38), "concrete": Color(0.76, 0.78, 0.68), "wall_concrete": Color(0.77, 0.79, 0.69),
+			"wall_metal_panel": Color(0.62, 0.66, 0.56), "steel": Color(0.48, 0.53, 0.45), "hazard": Color(0.92, 0.76, 0.28), "yellow": Color(0.90, 0.74, 0.26),
+			"rubble": Color(0.66, 0.66, 0.58), "metal_panel": Color(0.58, 0.63, 0.53)},
+		"props": {"sf_": Color(0.56, 0.62, 0.54), "crate_": Color(0.66, 0.52, 0.36), "shelf_": Color(0.50, 0.55, 0.47), "table_": Color(0.68, 0.54, 0.38), "cabinet": Color(0.56, 0.62, 0.50),
+			"prop_": Color(0.56, 0.62, 0.50), "truck": Color(0.88, 0.72, 0.26), "sc_": Color(0.72, 0.64, 0.46), "fence": Color(0.50, 0.54, 0.48), "trash": Color(0.46, 0.52, 0.42)}},
+}
+static var style := "A"
+static var _mats := {}               ## clave → ShaderMaterial (una por tipo de pieza y estilo)
+
+static func set_style(s: String) -> void:
+	style = s
+	for k in _mats:
+		(_mats[k] as ShaderMaterial).set_shader_parameter("base_color", _color_for(str(k)))
+
+static func _color_for(key: String) -> Color:
+	var st: Dictionary = STYLES[style]
+	if key.begins_with("p:"):
+		var id := key.substr(2)
+		for pre in (st.props as Dictionary):
+			if id.begins_with(pre) or id.contains(pre):
+				return st.props[pre]
+		return st.default
+	return (st.kinds as Dictionary).get(key, st.default)
 
 ## ¿La arquitectura se arma ya «en línea»? (no en pruebas sin pantalla: ahí no hay datos de malla para las aristas)
 static func native_lines() -> bool:
 	return DisplayServer.get_name() != "headless"
 
-static func flat_material() -> ShaderMaterial:
-	if _flat == null:
-		_flat = ShaderMaterial.new()
-		_flat.shader = load("res://systems/render/tech_flat.gdshader")
-	return _flat
+## Material liso de un tipo de pieza (floor, steel, concrete…) o de un objeto («p:<id>»). Vacío = genérico.
+static func flat_material(kind := "") -> ShaderMaterial:
+	if not _mats.has(kind):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://systems/render/tech_flat.gdshader")
+		m.set_shader_parameter("base_color", _color_for(kind))
+		_mats[kind] = m
+	return _mats[kind]
+
+## Pinta un objeto horneado (assets/lined/props) con el color de su familia.
+static func paint_prop(root: Node, id: String) -> void:
+	var m := flat_material("p:" + id)
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		if mi.name == "Lineas" or (mi as MeshInstance3D).material_override == null:
+			continue
+		if (mi as MeshInstance3D).material_override is ShaderMaterial:
+			(mi as MeshInstance3D).material_override = m
 
 static func lines_material() -> ShaderMaterial:
 	if _lines == null:

@@ -71,5 +71,5 @@ func give_loot(actor: Actor) -> Array:
 			for m in msgs:
 				actor.get_tree().call_group("hud", "toast", m)
 	Fx.emit("spark", global_position + Vector3.UP * 0.3, Vector3.UP, 0.3)
-	Sfx.play("pickup", global_position, -4.0)
+	Sfx.play("pickup_item", global_position, -3.0)
 	return items

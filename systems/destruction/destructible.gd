@@ -62,6 +62,8 @@ func setup(kind_: String, size_: Vector3, model_path := "") -> void:
 			model_path = lp
 	if model_path != "" and ResourceLoader.exists(model_path):
 		visual = (load(model_path) as PackedScene).instantiate()
+		if model_path.begins_with(LinedBake.OUT):
+			LinedBake.paint_prop(visual, model_path.get_file().get_basename())
 		_fit(visual, size)
 	else:
 		var mi := MeshInstance3D.new()

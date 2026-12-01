@@ -5,7 +5,6 @@ extends Node
 
 var game: Game
 var practice: PracticeGame
-var explore: ExploreGame
 var menu: Control
 var stage: Node3D                 ## fondo 3D del menú (la Torre dibujada en línea y el operador)
 var ui: CanvasLayer
@@ -21,9 +20,6 @@ func _ready() -> void:
 			Settings.preset(["baja", "media", "alta"].find(lv))
 	if "--practica" in args:
 		start_practice()
-		return
-	if "--explorar" in args:
-		start_explore()
 		return
 	if "--play" in args or "--probe" in args:
 		start_game()
@@ -93,7 +89,7 @@ func show_menu(result := {}) -> void:
 	v.add_child(gap)
 	var items := [["JUGAR · Torre Alfa", func(): start_game("torre"), true], ["JUGAR · Abismo Vertical", func(): start_game("abismo"), true],
 		["ARMERÍA", _armory, false], ["ESPECIALIDAD · " + Specialty.name_of(Profile.specialty), _cycle_spec, false], ["MODO PRÁCTICA", start_practice, false], ["CONFIGURACIÓN", _settings, false],
-		["ANALIZAR RENDIMIENTO", _probe, false], ["PRUEBA · TORRE EXPLORABLE (1ª / 3ª persona)", start_explore, false], ["SALIR", func(): get_tree().quit(), false]]
+		["ANALIZAR RENDIMIENTO", _probe, false], ["SALIR", func(): get_tree().quit(), false]]
 	for d in items:
 		var b := Button.new()
 		b.text = d[0]
@@ -166,26 +162,6 @@ func _smooth_motion() -> void:
 	Engine.physics_ticks_per_second = ticks
 	Engine.max_physics_steps_per_frame = 8
 	get_tree().root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-
-func start_explore() -> void:
-	_free_stage()
-	if menu:
-		menu.queue_free()
-		menu = null
-	if explore:
-		explore.queue_free()
-	explore = ExploreGame.new()
-	add_child(explore)
-	explore.match_over.connect(func(r: Dictionary):
-		get_tree().paused = false
-		Engine.time_scale = 1.0
-		Sfx.stop_ambient()
-		explore.queue_free()
-		explore = null
-		if str(r.get("result", "")) == "reiniciar":
-			start_explore()
-		else:
-			show_menu())
 
 func _cycle_spec() -> void:
 	var i := Specialty.ORDER.find(Profile.specialty)

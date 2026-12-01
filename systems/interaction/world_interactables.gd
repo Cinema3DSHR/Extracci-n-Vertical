@@ -39,7 +39,7 @@ class Pickup extends Interactable:
 		return "Recoger %s" % Inventory.def(item_id).get("name", item_id)
 	func use(actor: Actor) -> void:
 		var msg := Inventory.apply_pickup(actor, item_id, amount)
-		Sfx.play("pickup", global_position, -4.0)
+		Sfx.play("pickup_item", global_position, -3.0)
 		if actor.is_player:
 			actor.get_tree().call_group("hud", "toast", msg)
 		queue_free()
@@ -99,7 +99,7 @@ class LockedDoor extends Interactable:
 			Sfx.play("denied", global_position, -4.0)
 			return
 		opened = true
-		Sfx.play("door_open", global_position, 0.0, 0.8, 12.0, actor)
+		Sfx.play("door_slide_open", global_position, 0.0, 1.0, 12.0, actor)
 		var tw := create_tween()
 		tw.tween_property(body, "position:y", height - 0.15, 1.2).set_trans(Tween.TRANS_SINE)
 		var lamp := get_node_or_null("Lamp") as MeshInstance3D
