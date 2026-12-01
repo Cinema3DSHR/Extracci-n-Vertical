@@ -319,3 +319,8 @@
 ## 0.19.1 — imagen de la pantalla de carga: impacto con rayos X
 
 * `boot/carga.png` (1920×1080) ahora es una captura real del juego (práctica, fusil con munición perforante, rayos X y toma de muerte) justo cuando el impacto atraviesa el cuerpo: cráneo, costillas y pelvis visibles, sangre saliendo por delante y por detrás. Sólo cambia la pantalla de carga; la portada y el letrero no se tocaron.
+
+## 0.19.2 — pantalla de carga: letrero y dos tiradores enfrentados
+
+* `boot/carga.png` rehecha con la escena de la portada (`MenuScene`): letrero «EXTRACCIÓN EXTREME VERTICAL», un tirador disparando y el otro recibiendo con toda la anatomía a la vista (rayos X en cráneo, costillas, órganos y pelvis). Reemplaza la captura de práctica de 0.19.1.
+* `MenuScene`: las balas ahora van en el plano del cuerpo (antes pasaban por delante del pecho): una entera saliendo del arma, la perforante frente al blanco y la deformada en «hongo» con esquirlas ya del otro lado.

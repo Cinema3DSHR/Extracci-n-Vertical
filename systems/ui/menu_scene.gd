@@ -83,12 +83,12 @@ func _bullets() -> void:
 	var fwd := Vector3(0, 0, -90)             # las piezas se modelan con la punta hacia arriba: se giran para apuntar a +X
 	var k := 1.5                              # municiones sobredimensionadas para que se lean (como en un afiche)
 	# 1) bala entera que se acerca al pecho (con estela y anillos de velocidad)
-	var a := _piece("Bala", Vector3(-0.9, AIM_Y + 0.1, 0.9), true, k, fwd)
+	var a := _piece("Bala", Vector3(-0.9, AIM_Y + 0.05, 0.12), true, k, fwd)
 	# 2) perforante, más atrás y más alta
-	var b := _piece("BalaPerforante", Vector3(-2.3, AIM_Y + 0.7, 0.2), true, k, fwd)
+	var b := _piece("BalaPerforante", Vector3(TARGET_X - 1.35, AIM_Y + 0.02, 0.0), false, 1.2, fwd)
 	# 3) bala deformada en «hongo» que ya salió por la espalda, con esquirlas y el anillo de la salida
-	var c := _piece("BalaHongo", Vector3(TARGET_X + 1.5, AIM_Y - 0.05, 0.7), false, k, fwd)
-	var fr := _piece("Fragmentos", Vector3(TARGET_X + 0.8, AIM_Y + 0.25, 0.5), false, 2.2)
+	var c := _piece("BalaHongo", Vector3(TARGET_X + 1.7, AIM_Y - 0.2, 0.15), false, k, fwd)
+	var fr := _piece("Fragmentos", Vector3(TARGET_X + 0.9, AIM_Y + 0.45, 0.2), false, 1.8)
 	var rin := _piece("AnilloImpacto", Vector3(TARGET_X + 0.5, AIM_Y, 0.0), false, 1.5, Vector3(0, 90, 0))
 	var rin2 := _piece("AnilloImpacto", Vector3(TARGET_X - 0.45, AIM_Y, 0.0), false, 1.1, Vector3(0, 90, 0))
 	# 4) fogonazo en la boca del arma y casquillo que sale girando
