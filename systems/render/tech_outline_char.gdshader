@@ -4,7 +4,8 @@ shader_type spatial;
 render_mode unshaded, cull_front, depth_draw_opaque;
 global uniform float tech_line_w;
 global uniform float tech_line_k;
-uniform float head_cut = 1000.0;
+uniform float fp_on = 0.0;
+uniform vec4 fp_cut = vec4(0.0, 0.0, 0.3, 0.3);
 varying vec3 wp;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -13,7 +14,7 @@ void vertex() {
 	VERTEX += normalize(NORMAL) * tech_line_w * 0.0021 * dist;
 }
 void fragment() {
-	if (wp.y > head_cut) { discard; }
+	if (fp_on > 0.5 && wp.y > fp_cut.w && length(wp.xz - fp_cut.xy) < fp_cut.z) { discard; }
 	if (tech_line_k < 0.02) { discard; }
 	ALBEDO = mix(vec3(0.94), vec3(0.13, 0.13, 0.14), tech_line_k);
 }

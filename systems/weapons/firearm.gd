@@ -39,6 +39,8 @@ static func all_stats() -> Dictionary:
 		for k in d:
 			if not str(k).begins_with("_"):
 				_all[k] = d[k]
+				if not (d[k] as Dictionary).has("reload_sound"):
+					(d[k] as Dictionary)["reload_sound"] = "reload_pistol" if str((d[k] as Dictionary).get("hold", "rifle")) == "pistol" else "reload_rifle"
 	return _all
 
 ## Resumen de capacidades de un arma (para el modo práctica y la tienda): calibre, daño, cadencia, DPS, alcance, cargador, recarga.

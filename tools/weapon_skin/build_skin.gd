@@ -2,6 +2,12 @@ extends SceneTree
 ## Construye la «piel» de un arma: cáscara simplificada (35 % de los polígonos) con un color tenue por pieza + contorno + aristas.
 ## Uso: godot --headless --path . --script tools/weapon_skin/build_skin.gd -- m4a1
 ## Requiere /tmp/sw/<arma>_full.obj (lo escribe la función export_full) y /tmp/sw/<arma>_skin.obj (decimar.py).
+const DEFAULT_PALS := [
+	[Color(0.40, 0.42, 0.47), Color(0.66, 0.67, 0.70), Color(0.22, 0.22, 0.25), Color(0.55, 0.50, 0.42)],      # gris acero
+	[Color(0.38, 0.43, 0.33), Color(0.60, 0.62, 0.52), Color(0.25, 0.27, 0.22), Color(0.62, 0.56, 0.40)],      # verde oliva
+	[Color(0.64, 0.57, 0.43), Color(0.42, 0.40, 0.36), Color(0.28, 0.27, 0.26), Color(0.74, 0.68, 0.52)],      # arena
+	[Color(0.33, 0.34, 0.38), Color(0.70, 0.47, 0.28), Color(0.55, 0.37, 0.23), Color(0.22, 0.22, 0.24)],      # acero y madera
+]
 const PAL := {
 	"m4a1": [Color(0.40, 0.42, 0.47), Color(0.66, 0.67, 0.70), Color(0.22, 0.22, 0.25), Color(0.55, 0.50, 0.42)],
 	"ak47": [Color(0.34, 0.35, 0.39), Color(0.72, 0.48, 0.28), Color(0.56, 0.38, 0.23)],
@@ -9,13 +15,19 @@ const PAL := {
 }
 
 func _init() -> void:
-	var id: String = OS.get_cmdline_user_args()[0]
-	var mode: String = OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else "build"
-	var src := (load("res://assets/lined/weapons/%s.scn" % id) as PackedScene).instantiate()
-	if mode == "export":
-		_export_full(id, src)
-	else:
-		_build(id, src)
+	## Uso: ... -- export|build id [id ...]   (los ids con piel propia en PAL usan su paleta; el resto, una por defecto según el nombre)
+	var args := OS.get_cmdline_user_args()
+	var mode: String = args[0]
+	for k in range(1, args.size()):
+		var id: String = args[k]
+		if not ResourceLoader.exists("res://assets/lined/weapons/%s.scn" % id):
+			continue
+		var src := (load("res://assets/lined/weapons/%s.scn" % id) as PackedScene).instantiate()
+		if mode == "export":
+			_export_full(id, src)
+		else:
+			_build(id, src)
+		src.free()
 	quit()
 
 func _export_full(id: String, src: Node) -> void:
@@ -124,7 +136,7 @@ func _build(id: String, src: Node) -> void:
 	mi.name = "Barrel"
 	var mesh := ArrayMesh.new()
 	var alltr := []
-	var pal: Array = PAL.get(id, PAL["m4a1"])
+	var pal: Array = PAL.get(id, DEFAULT_PALS[absi(hash(id)) % DEFAULT_PALS.size()])
 	var keys := groups.keys()
 	keys.sort()
 	for g in keys:

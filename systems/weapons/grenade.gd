@@ -6,24 +6,31 @@ extends RigidBody3D
 var kind := "frag"
 var fuse := 2.5
 var thrower: Node
+var free_world := false              ## modo «Torre explorable»: vuela en 3D (sin bloquear z)
 var _t := 0.0
 var _last_bounce := 0.0
 
 const COLORS := {"frag": Color(0.25, 0.3, 0.18), "stun": Color(0.35, 0.35, 0.38), "smoke": Color(0.4, 0.45, 0.5),
 	"incendiary": Color(0.55, 0.2, 0.1), "c4": Color(0.75, 0.72, 0.55)}
 
-static func spawn(parent: Node, kind_: String, pos: Vector3, vel: Vector3, by: Node) -> Grenade:
+static func spawn(parent: Node, kind_: String, pos: Vector3, vel: Vector3, by: Node, free := false) -> Grenade:
 	if parent == null:
 		return null
 	var g := Grenade.new()
 	g.kind = kind_
+	g.free_world = free
 	g.thrower = by
 	var d: Dictionary = Explosion.defs().get(kind_, {})
 	g.fuse = float(d.get("fuse", 2.5))
 	parent.add_child(g)
-	g.global_position = Vector3(pos.x, pos.y, 0.0)
-	g.linear_velocity = Vector3(vel.x, vel.y, 0.0)
-	g.angular_velocity = Vector3(0, 0, -signf(vel.x) * 12.0)
+	if free:
+		g.global_position = pos
+		g.linear_velocity = vel
+		g.angular_velocity = Vector3(randf_range(-8, 8), randf_range(-8, 8), 12.0)
+	else:
+		g.global_position = Vector3(pos.x, pos.y, 0.0)
+		g.linear_velocity = Vector3(vel.x, vel.y, 0.0)
+		g.angular_velocity = Vector3(0, 0, -signf(vel.x) * 12.0)
 	return g
 
 func _ready() -> void:
@@ -31,7 +38,7 @@ func _ready() -> void:
 	collision_layer = 64
 	collision_mask = 1 | 8
 	continuous_cd = true
-	axis_lock_linear_z = true
+	axis_lock_linear_z = not free_world
 	contact_monitor = true
 	max_contacts_reported = 2
 	var pm := PhysicsMaterial.new()

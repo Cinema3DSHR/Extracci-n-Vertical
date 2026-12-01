@@ -90,9 +90,10 @@ func show_menu(result := {}) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
 	v.add_child(gap)
-	var items := [["JUGAR · Torre Alfa", func(): start_game("torre"), true], ["JUGAR · Abismo Vertical", func(): start_game("abismo"), true],
-		["ARMERÍA", _armory, false], ["ESPECIALIDAD · " + Specialty.name_of(Profile.specialty), _cycle_spec, false], ["TORRE EXPLORABLE (PRUEBA)", start_explore, true], ["MODO PRÁCTICA", start_practice, false], ["CONFIGURACIÓN", _settings, false],
-		["ANALIZAR RENDIMIENTO", _probe, false], ["SALIR", func(): get_tree().quit(), false]]
+	# los dos mapas verticales (Torre Alfa lateral y Abismo Vertical) quedan ocultos: el juego es en 1.ª y 3.ª persona
+	var items := [["JUGAR · TORRE ALFA", start_explore, true],
+		["ARMERÍA", _armory, false], ["MODO PRÁCTICA", start_practice, false], ["CONFIGURACIÓN", _settings, false],
+		["SALIR", func(): get_tree().quit(), false]]
 	for d in items:
 		var b := Button.new()
 		b.text = d[0]
@@ -163,13 +164,16 @@ func start_explore() -> void:
 		explore.queue_free()
 	explore = ExploreGame.new()
 	add_child(explore)
-	explore.match_over.connect(func(_r: Dictionary):
+	explore.match_over.connect(func(r: Dictionary):
 		get_tree().paused = false
 		Engine.time_scale = 1.0
 		Sfx.stop_ambient()
 		explore.queue_free()
 		explore = null
-		show_menu())
+		if str(r.get("result", "")) == "reiniciar":
+			start_explore()
+		else:
+			show_menu())
 
 func _cycle_spec() -> void:
 	var i := Specialty.ORDER.find(Profile.specialty)
@@ -186,12 +190,11 @@ func _armory() -> void:
 		show_menu())
 
 func _settings() -> void:
-	var sm := SettingsMenu.new()
+	# configuración del juego en 1.ª y 3.ª persona (la misma de la pausa)
+	var sm := ExplorePause.new()
+	sm.menu_mode = true
 	ui.add_child(sm)
-	sm.closed.connect(sm.queue_free)
-	sm.probe_requested.connect(func():
-		sm.queue_free()
-		_probe())
+	sm.resume.connect(sm.queue_free)
 
 func _probe() -> void:
 	start_game()

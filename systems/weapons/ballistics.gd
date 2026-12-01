@@ -161,7 +161,7 @@ func _step(i: int, space: PhysicsDirectSpaceState3D, p0: Vector3, p1: Vector3) -
 		stats.hits += 1
 		if col is Area3D and (col as Area3D).has_meta("actor"):
 			var actor: Node = (col as Area3D).get_meta("actor")
-			if actor == _owner[i] or (_owner[i] is Actor and is_instance_valid(_owner[i]) and actor is Actor and (_owner[i] as Actor).team == (actor as Actor).team and (_owner[i] as Actor).team != 0):
+			if actor == _owner[i] or (_owner[i] is Actor and is_instance_valid(_owner[i]) and actor is Actor and (_owner[i] as Actor).team == (actor as Actor).team and ((_owner[i] as Actor).team != 0 or free_world)):
 				_exclude[i] = _exclude[i] + [hit.rid]
 				from = point + dir * 0.01
 				continue

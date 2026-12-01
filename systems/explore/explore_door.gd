@@ -13,6 +13,7 @@ var _leaf: Node3D
 var _body: StaticBody3D
 var _light: MeshInstance3D
 var _open := 0.0
+var _was_open := 0.0
 var _mats: Dictionary
 
 func setup(mats: Dictionary) -> void:
@@ -56,6 +57,9 @@ func _ready() -> void:
 		add_child(ExploreMap.box_mesh(Vector3(0.22, t, width + t * 2), f, Vector3(0, height + t * 0.5, 0)))
 	add_to_group("explore_doors")
 
+func body_rid() -> RID:
+	return _body.get_rid()
+
 func _physics_process(delta: float) -> void:
 	var near := false
 	if not locked:
@@ -63,7 +67,17 @@ func _physics_process(delta: float) -> void:
 			if is_instance_valid(a) and (a as Node3D).global_position.distance_to(global_position) < 2.4:
 				near = true
 				break
-	_open = move_toward(_open, 1.0 if near else 0.0, delta * 1.6)
-	var shift := (width - 0.12) * _open
+	if locked:
+		return
+	_open = move_toward(_open, 1.0 if near else 0.0, delta * 1.8)
+	# la hoja se recoge dentro del marco (se achica hacia un lado) y no queda a la vista
+	var k := 1.0 - 0.94 * _open
+	var shift := width * 0.5 * (1.0 - k)
+	_leaf.scale = Vector3(k, 1.0, 1.0) if axis_x else Vector3(1.0, 1.0, k)
 	_leaf.position = Vector3(shift if axis_x else 0.0, height * 0.5, 0.0 if axis_x else shift)
-	_body.collision_layer = 1 if _open < 0.85 else 0
+	_body.collision_layer = 1 if _open < 0.8 else 0
+	if _open > 0.05 and _was_open <= 0.05:
+		Sfx.play("door_open", global_position + Vector3(0, 1.2, 0), -6.0, 1.0, 4.0)
+	elif _open <= 0.05 and _was_open > 0.05:
+		Sfx.play("door_close", global_position + Vector3(0, 1.2, 0), -9.0, 1.0, 3.0)
+	_was_open = _open
