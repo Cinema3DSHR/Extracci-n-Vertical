@@ -10,7 +10,8 @@ var camera: ExploreCamera
 var map: ExploreMap
 var hud: ExploreHud
 var ballistics: Ballistics
-var bullet_time: BulletTime
+var _death_t := 0.0
+var _death_victim: Actor
 var enemy: Actor
 var _hud_layer: CanvasLayer
 
@@ -51,10 +52,6 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_spawn_enemy()
-	bullet_time = BulletTime.new()
-	bullet_time.add_to_group("bullet_time")
-	add_child(bullet_time)
-	bullet_time.setup(camera, player)
 	_hud_layer = CanvasLayer.new()
 	add_child(_hud_layer)
 	hud = ExploreHud.new()
@@ -79,6 +76,46 @@ func _spawn_enemy() -> void:
 	enemy.give_weapon("primary", "ak47")
 	enemy.equip("primary")
 	enemy.facing = 1.0
+	enemy.died.connect(_on_enemy_died.bind(enemy))
+
+## Cámara de muerte: rápida (sin cámara lenta). Pasa a la vista de FRENTE de la víctima, muestra los rayos X (impactos, hueso
+## roto, sangre) un instante y vuelve al jugador. Sólo en la muerte.
+const DEATH_SECONDS := 1.5
+func _on_enemy_died(info: Dictionary, victim: Actor) -> void:
+	if not is_instance_valid(victim):
+		return
+	_death_victim = victim
+	_death_t = DEATH_SECONDS
+	var anat := AnatomyBody.for_actor(victim)
+	if anat != null and anat.available and Settings.xray > 0:
+		anat.show_killcam(str(info.get("anatomy_main", "")), 0.36)
+	get_tree().call_group("hud", "set_cinematic", true)
+	hud.visible = false
+	# reaparece otro enemigo en el mismo lugar poco después
+	get_tree().create_timer(5.0).timeout.connect(func():
+		if is_instance_valid(victim):
+			victim.queue_free()
+		_spawn_enemy())
+
+func _process(delta: float) -> void:
+	if _death_t <= 0.0:
+		return
+	_death_t -= delta
+	if is_instance_valid(_death_victim):
+		var focus := _death_victim.global_position + Vector3(0, 1.15, 0)
+		var to_player := player.global_position - _death_victim.global_position
+		to_player.y = 0.0
+		to_player = to_player.normalized() if to_player.length() > 0.1 else Vector3.RIGHT
+		var side := to_player.cross(Vector3.UP) * 0.5
+		camera.override_target(focus + to_player * 3.0 + side + Vector3(0, 0.25, 0), focus, 42.0)
+	if _death_t <= 0.0:
+		camera.release_override()
+		if is_instance_valid(_death_victim):
+			var anat := AnatomyBody.for_actor(_death_victim)
+			if anat != null:
+				anat.hide_all()
+		hud.visible = true
+		get_tree().call_group("hud", "set_cinematic", false)
 
 func _exit() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

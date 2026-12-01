@@ -57,6 +57,9 @@ static func find_skeleton(root: Node) -> Skeleton3D:
 static func instantiate(id: String) -> Node3D:
 	var def := find(id)
 	var lp := LinedBake.lined_path("characters", str(def.id))
+	var skin := "res://assets/lined/characters_skin/%s.scn" % str(def.id)
+	if ResourceLoader.exists(skin):
+		lp = skin                       # «piel»: ~25 % de los triángulos, color sólido tenue y contorno (tools/character_skin)
 	var src: Node = (load(lp if lp != "" else str(def.path)) as PackedScene).instantiate()
 	var sk := find_skeleton(src)
 	if sk == null:

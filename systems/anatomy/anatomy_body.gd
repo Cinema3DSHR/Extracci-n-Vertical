@@ -1237,7 +1237,8 @@ uniform vec4 albedo_color : source_color = vec4(1.0);
 global uniform float tech_on;
 """ + _ZONE_FUNC + """
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying vec3 vcol;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; vcol = COLOR.rgb; }
 // la ropa también desaparece en el «túnel» entre la cámara y la herida: nada tapa la vista
 bool tunnel(vec3 p) {
 	for (int i = 0; i < 4; i++) {
@@ -1266,7 +1267,7 @@ void fragment() {
 			// visualización técnica: la ropa también en papel y grises, con el borde del corte en tinta
 			float d = dot(NORMAL, normalize(VIEW + vec3(-0.3, 0.5, 0.0)));
 			float lv = d > 0.7 ? 1.0 : (d > 0.35 ? 0.86 : (d > 0.0 ? 0.75 : 0.65));
-			vec3 paper = vec3(0.965, 0.958, 0.94) * lv;
+			vec3 paper = mix(floor(vcol * 5.0 + 0.5) / 5.0, vec3(0.96, 0.955, 0.94), 0.30) * lv;     // color sólido tenue de la ropa (colores de los vértices)
 			ALBEDO = vec3(0.0);
 			EMISSION = mix(paper, vec3(0.12), edge * 0.9);
 		}

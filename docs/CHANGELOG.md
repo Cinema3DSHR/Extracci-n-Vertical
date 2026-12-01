@@ -332,3 +332,9 @@
 * `ExplorePlayer` (hereda de `Actor`, sin el plano z = 0): reutiliza modelo, animaciones, brazos con IK, arma, heridas y anatomía. `ExploreCamera` (hereda de `SideCamera`) presta la cámara a `BulletTime`. `Actor.free_world` y `Ballistics.free_world` desactivan el plano z = 0 sólo en este modo; Torre Alfa y Abismo siguen igual.
 * **Piel del M4A1** (`assets/lined/weapons_skin/m4a1.scn`, `tools/weapon_skin/`): cáscara simplificada al 35 % (3.290 triángulos contra 9.348), contorno y aristas, un color por pieza. `Firearm.create` la usa si existe.
 * Prueba nueva `explorable` (21 pruebas, 0 fallas). Documentos: `docs/DIRECCION_LINEAS_Y_EDIFICIOS.md`, `docs/PLAN_EDIFICIO_EXPLORABLE.md`; `docs/PENDIENTES.md` depurado (se quitaron los pendientes del juego lateral).
+
+## 0.20.1 — personajes de colores sólidos tenues, cámara de muerte rápida
+
+* **Piel de personajes** (`assets/lined/characters_skin/`, `tools/character_skin/build_skin.gd`, shaders `tech_color_vc` y `tech_outline_char`): los 6 personajes bajan de ~19.500 a ~4.900 triángulos (LOD de Godot, conserva esqueleto y pesos), se pintan con color sólido tenue (colores de los vértices aplanados en 5 niveles, aclarados 30 % hacia el papel) y llevan contorno. `CharacterModel.instantiate` la usa si existe. El material va como `material_override` de la instancia (como material de la superficie con esqueleto salía blanco). Los vértices no se redujeron (sólo los triángulos).
+* **Rayos X:** la ropa que queda alrededor de la ventana ya no es blanca sino del mismo color tenue (`AnatomyBody._zshader`), y los miembros cortados conservan el color de los vértices (`Dismember`).
+* **Cámara de muerte del modo explorable:** rápida, sin cámara lenta. Al morir un enemigo la cámara pasa 1,5 s a verlo de frente (3 m) con los rayos X abiertos (impactos, huesos, sangre), vuelve al jugador y reaparece otro enemigo a los 5 s. Se quitó `BulletTime` del modo explorable.
