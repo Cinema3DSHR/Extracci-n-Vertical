@@ -11,6 +11,7 @@ var stage: Node3D                 ## fondo 3D del menú (la Torre dibujada en l�
 var ui: CanvasLayer
 
 func _ready() -> void:
+	_smooth_motion()
 	ui = CanvasLayer.new()
 	ui.layer = 10
 	add_child(ui)
@@ -90,10 +91,9 @@ func show_menu(result := {}) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
 	v.add_child(gap)
-	# los dos mapas verticales (Torre Alfa lateral y Abismo Vertical) quedan ocultos: el juego es en 1.ª y 3.ª persona
-	var items := [["JUGAR · TORRE ALFA", start_explore, true],
-		["ARMERÍA", _armory, false], ["MODO PRÁCTICA", start_practice, false], ["CONFIGURACIÓN", _settings, false],
-		["SALIR", func(): get_tree().quit(), false]]
+	var items := [["JUGAR · Torre Alfa", func(): start_game("torre"), true], ["JUGAR · Abismo Vertical", func(): start_game("abismo"), true],
+		["ARMERÍA", _armory, false], ["ESPECIALIDAD · " + Specialty.name_of(Profile.specialty), _cycle_spec, false], ["MODO PRÁCTICA", start_practice, false], ["CONFIGURACIÓN", _settings, false],
+		["ANALIZAR RENDIMIENTO", _probe, false], ["PRUEBA · TORRE EXPLORABLE (1ª / 3ª persona)", start_explore, false], ["SALIR", func(): get_tree().quit(), false]]
 	for d in items:
 		var b := Button.new()
 		b.text = d[0]
@@ -155,6 +155,18 @@ func start_practice() -> void:
 		practice = null
 		show_menu())
 
+## Movimiento parejo: la física corre a 120 Hz (90 si la pantalla es de 90 Hz) y se apaga la interpolación de la física. La interpolación
+## se confundía con todo lo que se mueve cuadro a cuadro (esqueleto, brazos con IK, arma, mira): el arma y las animaciones «vibraban».
+## Con más pasos de física por cuadro no hace falta interpolar.
+func _smooth_motion() -> void:
+	var hz := DisplayServer.screen_get_refresh_rate()
+	var ticks := 120
+	if hz > 70.0 and hz < 100.0:
+		ticks = 90
+	Engine.physics_ticks_per_second = ticks
+	Engine.max_physics_steps_per_frame = 8
+	get_tree().root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
 func start_explore() -> void:
 	_free_stage()
 	if menu:
@@ -190,11 +202,12 @@ func _armory() -> void:
 		show_menu())
 
 func _settings() -> void:
-	# configuración del juego en 1.ª y 3.ª persona (la misma de la pausa)
-	var sm := ExplorePause.new()
-	sm.menu_mode = true
+	var sm := SettingsMenu.new()
 	ui.add_child(sm)
-	sm.resume.connect(sm.queue_free)
+	sm.closed.connect(sm.queue_free)
+	sm.probe_requested.connect(func():
+		sm.queue_free()
+		_probe())
 
 func _probe() -> void:
 	start_game()

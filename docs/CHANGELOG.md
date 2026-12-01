@@ -366,3 +366,10 @@
 * **Armas:** las 71 armas ahora tienen piel al 35 % con contorno y colores tenues (`tools/weapon_skin`, paleta por arma o por familia).
 * **Menú y Armería** con colores tenues (pisos gris azulado, paredes crema, acento azul). Los dos mapas laterales (Torre Alfa y Abismo Vertical) quedan ocultos del menú (el código sigue).
 * Prueba `explorable` ampliada (armado, caminar sin atravesar paredes, escalera, IA, disparo en 3D, granada, pausa, rendimiento).
+
+## 0.22.0 — vuelta a los mapas laterales (con las mejoras gráficas) y movimiento sin vibraciones
+
+* **Menú:** vuelven JUGAR · Torre Alfa, JUGAR · Abismo Vertical, Armería, Especialidad, Modo práctica, Configuración y Analizar rendimiento. La Torre explorable en 1.ª / 3.ª persona queda como «PRUEBA» al final del menú (el código sigue).
+* **Se mantienen las mejoras gráficas:** armas al 35 % con colores tenues, personajes con color sólido tenue y contorno (malla al 50 %, antes 25 %: se conserva mejor la forma al animar; contorno más fino), menú y Armería con colores, sonidos nuevos de ElevenLabs.
+* **Movimiento parejo:** la física corre a 120 Hz (90 si la pantalla es de 90 Hz) y se apaga la interpolación de la física (`Main._smooth_motion`). La interpolación se confundía con lo que se mueve cuadro a cuadro (esqueleto, brazos con IK, arma, mira), que «vibraba» y se veía por debajo de los FPS.
+* **Línea de mira:** salía del cañón en z ≈ 0,09 y pasaba de largo por la cabeza del blanco (el hitbox de la cabeza está en z ≈ −0,11, y las balas vuelan en z = 0). Ahora la línea también va en el plano z = 0 y se detiene en el blanco como las balas.

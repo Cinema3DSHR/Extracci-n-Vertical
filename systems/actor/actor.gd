@@ -1560,9 +1560,11 @@ func _update_laser(w: Firearm, on: bool) -> void:
 	if not show:
 		return
 	var from := w.muzzle_world()
+	if not free_world:
+		from.z = 0.0                           # los disparos vuelan en el plano z = 0: la línea de mira también (si no, pasaba de largo por la cabeza)
 	var d := fire_dir()
 	var to := from + d * 40.0
-	var q := PhysicsRayQueryParameters3D.create(from, Vector3(to.x, to.y, 0.0), 1 | 4 | 8)
+	var q := PhysicsRayQueryParameters3D.create(from, Vector3(to.x, to.y, 0.0) if not free_world else to, 1 | 4 | 8)
 	q.collide_with_areas = true
 	q.exclude = hitbox_rids()
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)

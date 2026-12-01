@@ -3,7 +3,7 @@ extends SceneTree
 ## color sólido tenue desde los colores de los vértices y agrega el contorno. Escribe assets/lined/characters_skin/<id>.scn.
 ## Uso: godot --headless --path . --script tools/character_skin/build_skin.gd -- [id ...]   (sin ids: todos)
 
-const LOD := 1                      # 0 = 50 % · 1 = 25 % · 2 = 12 %
+const LOD := 0                      # 0 = 50 % (se conserva mejor la forma al animar) · 1 = 25 % · 2 = 12 %
 
 func _init() -> void:
 	var ids := OS.get_cmdline_user_args()

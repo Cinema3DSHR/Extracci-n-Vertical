@@ -11,7 +11,7 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	float dist = max(-vp.z, 0.5);
-	VERTEX += normalize(NORMAL) * tech_line_w * 0.0021 * dist;
+	VERTEX += normalize(NORMAL) * tech_line_w * 0.0012 * dist;
 }
 void fragment() {
 	if (fp_on > 0.5 && wp.y > fp_cut.w && length(wp.xz - fp_cut.xy) < fp_cut.z) { discard; }

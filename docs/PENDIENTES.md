@@ -1,6 +1,6 @@
 # Pendientes (se hacen cuando se pidan)
 
-El juego pasa a **primera y tercera persona** (01/12/2026). Los pendientes del juego lateral 2.5D (esquemas de control, cajas que ocultan a los bots, ajustes de Abismo, escenas/duelos exportados, armería a 1600×720) se **eliminaron** porque ya no aplican.
+**02/12/2026: se vuelve a los mapas laterales verticales (Torre Alfa y Abismo Vertical) con las mejoras gráficas (armas al 35 %, personajes de color).** La Torre explorable en 1.ª / 3.ª persona queda como prueba en el menú. Los pendientes viejos del juego lateral (esquemas de control, cajas que ocultan a los bots, ajustes de Abismo, armería a 1600×720) vuelven a valer; ver `docs/PLAN_EDIFICIO_EXPLORABLE.md` para el modo en 3D.
 
 * Dirección vigente: `docs/DIRECCION_LINEAS_Y_EDIFICIOS.md` (piel en línea con color, armas simples, láser accesorio, mira de punto).
 * Plan del edificio explorable y etapas: `docs/PLAN_EDIFICIO_EXPLORABLE.md`.
