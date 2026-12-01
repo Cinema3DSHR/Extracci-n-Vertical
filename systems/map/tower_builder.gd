@@ -37,6 +37,7 @@ func build(d: Dictionary) -> void:
 	_make_materials()
 	var fh := float(d.floor_h)
 	var nf: int = d.floors.size()
+	LinedBake.floor_h = float(d.get("floor_h", 4.5))
 	_collect_lamps(d)
 	for f in d.floors:
 		var node := Node3D.new()

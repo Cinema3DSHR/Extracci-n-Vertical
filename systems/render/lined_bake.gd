@@ -19,6 +19,13 @@ const STYLES := {
 			"rubble": Color(0.72, 0.70, 0.66), "metal_panel": Color(0.68, 0.72, 0.78)},
 		"props": {"sf_": Color(0.66, 0.72, 0.80), "crate_": Color(0.72, 0.58, 0.40), "shelf_": Color(0.58, 0.63, 0.72), "table_": Color(0.76, 0.62, 0.45), "cabinet": Color(0.62, 0.68, 0.64),
 			"prop_": Color(0.62, 0.68, 0.64), "truck": Color(0.93, 0.76, 0.25), "sc_": Color(0.78, 0.68, 0.52), "fence": Color(0.55, 0.58, 0.62), "trash": Color(0.50, 0.58, 0.52)}},
+	"E": {"name": "Industrial pintado (colores más fuertes)",
+		"default": Color(0.62, 0.64, 0.68),
+		"kinds": {"floor": Color(0.40, 0.42, 0.47), "concrete_dark": Color(0.30, 0.32, 0.37), "concrete": Color(0.70, 0.66, 0.60), "wall_concrete": Color(0.74, 0.70, 0.64),
+			"wall_metal_panel": Color(0.62, 0.66, 0.74), "steel": Color(0.36, 0.42, 0.55), "hazard": Color(0.97, 0.72, 0.10), "yellow": Color(0.96, 0.70, 0.10),
+			"rubble": Color(0.58, 0.55, 0.50), "metal_panel": Color(0.55, 0.60, 0.70)},
+		"props": {"sf_": Color(0.52, 0.62, 0.78), "crate_": Color(0.78, 0.52, 0.28), "shelf_": Color(0.36, 0.42, 0.55), "table_": Color(0.80, 0.56, 0.32), "cabinet": Color(0.50, 0.60, 0.56),
+			"prop_": Color(0.50, 0.60, 0.56), "truck": Color(0.97, 0.72, 0.10), "sc_": Color(0.82, 0.62, 0.36), "fence": Color(0.42, 0.46, 0.52), "trash": Color(0.36, 0.52, 0.44)}},
 	"B": {"name": "Cálido arena y terracota",
 		"default": Color(0.86, 0.82, 0.74),
 		"kinds": {"floor": Color(0.74, 0.65, 0.56), "concrete_dark": Color(0.58, 0.50, 0.44), "concrete": Color(0.90, 0.85, 0.74), "wall_concrete": Color(0.92, 0.86, 0.74),
@@ -42,6 +49,11 @@ const STYLES := {
 			"prop_": Color(0.56, 0.62, 0.50), "truck": Color(0.88, 0.72, 0.26), "sc_": Color(0.72, 0.64, 0.46), "fence": Color(0.50, 0.54, 0.48), "trash": Color(0.46, 0.52, 0.42)}},
 }
 static var style := "A"
+static var floor_h := 4.5                ## alto de piso del mapa actual (lo fija TowerBuilder): las bandas del pintado se repiten por piso
+static var painted := false             ## true: material con luz y sombra dibujadas (tech_paint); false: liso (tech_flat)
+const PAINT_KIND := {"wall_concrete": 1, "wall_metal_panel": 1, "floor": 2}
+const PAINT := {
+	"wain": Color(0.27, 0.31, 0.40), "stripe": Color(0.96, 0.70, 0.10), "lamp": Color(1.0, 0.80, 0.52)}
 static var _mats := {}               ## clave → ShaderMaterial (una por tipo de pieza y estilo)
 
 static func set_style(s: String) -> void:
@@ -67,7 +79,15 @@ static func native_lines() -> bool:
 static func flat_material(kind := "") -> ShaderMaterial:
 	if not _mats.has(kind):
 		var m := ShaderMaterial.new()
-		m.shader = load("res://systems/render/tech_flat.gdshader")
+		if painted:
+			m.shader = load("res://systems/render/tech_paint.gdshader")
+			m.set_shader_parameter("paint", int(PAINT_KIND.get(kind, 0)))
+			m.set_shader_parameter("wain_color", PAINT.wain)
+			m.set_shader_parameter("stripe_color", PAINT.stripe)
+			m.set_shader_parameter("lamp_color", PAINT.lamp)
+			m.set_shader_parameter("floor_h", floor_h)
+		else:
+			m.shader = load("res://systems/render/tech_flat.gdshader")
 		m.set_shader_parameter("base_color", _color_for(kind))
 		_mats[kind] = m
 	return _mats[kind]
