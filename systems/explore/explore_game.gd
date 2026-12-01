@@ -30,6 +30,7 @@ var _cell_t := 0.0
 var _kills := 0
 var _rng := RandomNumberGenerator.new()
 var _player_dead := false
+var _anat_t := 0.0
 
 func _ready() -> void:
 	_rng.randomize()
@@ -250,6 +251,20 @@ func _process(delta: float) -> void:
 			_cell_t = 0.25
 			map.update_cells(player.global_position)
 			_set_ambience(1 if player.global_position.y > ExploreMap.FH * 0.6 else 0)
+	_anat_t -= delta
+	if _anat_t <= 0.0 and ready_done and Settings.xray > 0:
+		_anat_t = 0.8
+		var best: ExploreBot = null
+		var bd := 32.0
+		for b in enemies + friends:
+			if is_instance_valid(b) and not (b as Actor).is_dead() and not (b as Actor).has_meta("anat_ok"):
+				var d := (b as Node3D).global_position.distance_to(player.global_position)
+				if d < bd:
+					bd = d
+					best = b
+		if best != null:
+			best.set_meta("anat_ok", true)
+			AnatomyBody.for_actor(best)
 	if _death_t > 0.0:
 		_death_t -= delta
 		if is_instance_valid(_death_victim):

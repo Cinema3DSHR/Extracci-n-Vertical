@@ -551,6 +551,8 @@ func g_explorable(_p: Actor) -> String:
 	for b in eg.enemies + eg.friends:
 		(b as Actor).global_position += Vector3(0, -60, 0)
 	var pl := eg.player
+	pl.max_health = 100000.0                      # la prueba teletransporta al jugador (caídas): que no muera
+	pl.health = 100000.0
 	# caminar hacia el oeste: se mueve y no sale del edificio
 	var start := pl.global_position
 	pl.look_yaw = PI * 0.5

@@ -20,13 +20,8 @@ func _ready() -> void:
 	m._settings()
 	await _w(20)
 	await _snap(out, "config")
-	var sm: SettingsMenu = m.ui.get_child(m.ui.get_child_count() - 1)
-	sm._open_editor()
-	await _w(20)
-	await _snap(out, "editor")
-	m.ui.get_child(m.ui.get_child_count() - 1).closed.emit()
-	await _w(5)
-	sm.closed.emit()
+	var sm = m.ui.get_child(m.ui.get_child_count() - 1)
+	sm.resume.emit()
 	if out.ends_with("nohud"):
 		get_tree().quit()
 		return

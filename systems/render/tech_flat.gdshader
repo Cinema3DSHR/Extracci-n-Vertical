@@ -16,6 +16,10 @@ void fragment() {
 	else if (abs(n.z) > abs(n.x)) t = 0.93; // paredes de frente / fondo
 	else t = 0.86;                          // costados
 	t = mix(0.92, t, tech_shade) + bias;
-	vec3 paper = vec3(0.97, 0.965, 0.95);
+	// colores sólidos tenues según hacia dónde mira la cara: pisos gris azulado, paredes crema, costados y techos grises
+	vec3 paper = vec3(0.95, 0.94, 0.90);
+	if (n.y > 0.6) paper = vec3(0.74, 0.78, 0.85);
+	else if (n.y < -0.6) paper = vec3(0.86, 0.87, 0.90);
+	else if (abs(n.z) <= abs(n.x)) paper = vec3(0.84, 0.86, 0.90);
 	ALBEDO = mix(vec3(0.85), paper * clamp(t, 0.0, 1.05), tech_contrast);
 }

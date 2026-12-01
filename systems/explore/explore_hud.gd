@@ -32,6 +32,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	size = get_viewport_rect().size
 	_touch_mode = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	_info = _label(Vector2(14, 8), 20)
 	_fps = _label(Vector2(14, 70), 16)
@@ -61,6 +62,7 @@ func hit_flash() -> void:
 
 func _layout() -> void:
 	var s := get_viewport_rect().size
+	size = s
 	var k := minf(s.x / 1600.0, s.y / 720.0) * float(ExploreConfig.get_v("ui_scale"))
 	_btn = {
 		"fire": {"pos": Vector2(s.x - 170 * k, s.y - 170 * k), "r": 95.0 * k, "id": -1, "txt": "FUEGO"},

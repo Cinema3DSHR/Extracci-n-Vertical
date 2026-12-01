@@ -39,6 +39,10 @@ func _ready() -> void:
 	health = max_health
 	_last_pos = global_position
 
+## La anatomía de cada bot se prepara de a uno cuando el jugador se acerca (ExploreGame): armar 20 anatomías juntas pesa demasiado en el teléfono.
+func _prepare_anatomy() -> void:
+	pass
+
 func _exit_tree() -> void:
 	NoiseBus.unregister(self)
 

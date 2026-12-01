@@ -15,9 +15,11 @@ var _panel: PanelContainer
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	size = get_viewport_rect().size
+	get_viewport().size_changed.connect(func(): size = get_viewport_rect().size)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(0.92, 0.92, 0.9, 0.93)
+	bg.color = Color(0.93, 0.94, 0.96, 1.0)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var root := HBoxContainer.new()
@@ -35,6 +37,7 @@ func _ready() -> void:
 	var title := Label.new()
 	title.text = "PAUSA"
 	title.add_theme_font_size_override("font_size", 40)
+	title.add_theme_color_override("font_color", Color(0.08, 0.08, 0.1))
 	left.add_child(title)
 	var items := [["CONTINUAR", func(): resume.emit()], ["REINICIAR", func(): restart.emit()], ["REGISTRAR RENDIMIENTO (20 s)", func(): record_perf.emit()],
 		["GRÁFICOS: BAJA", func(): _preset(0)], ["GRÁFICOS: MEDIA", func(): _preset(1)], ["GRÁFICOS: ALTA", func(): _preset(2)], ["SALIR AL MENÚ", func(): exit_game.emit()]]
@@ -50,6 +53,7 @@ func _ready() -> void:
 		left.add_child(b)
 	report_label = Label.new()
 	report_label.add_theme_font_size_override("font_size", 14)
+	report_label.add_theme_color_override("font_color", Color(0.08, 0.08, 0.1))
 	report_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	report_label.custom_minimum_size = Vector2(330, 0)
 	left.add_child(report_label)
@@ -90,6 +94,7 @@ func _slider(box: Node, txt: String, key: String, lo: float, hi: float, step: fl
 	l.text = txt
 	l.custom_minimum_size = Vector2(340, 0)
 	l.add_theme_font_size_override("font_size", 17)
+	l.add_theme_color_override("font_color", Color(0.08, 0.08, 0.1))
 	h.add_child(l)
 	var s := HSlider.new()
 	s.min_value = lo
@@ -101,6 +106,7 @@ func _slider(box: Node, txt: String, key: String, lo: float, hi: float, step: fl
 	var v := Label.new()
 	v.custom_minimum_size = Vector2(70, 0)
 	v.text = "%.2f" % s.value
+	v.add_theme_color_override("font_color", Color(0.08, 0.08, 0.1))
 	s.value_changed.connect(func(x: float):
 		ExploreConfig.d[key] = x
 		v.text = "%.2f" % x
@@ -115,6 +121,8 @@ func _check(box: Node, txt: String, key: String) -> void:
 	c.text = txt
 	c.button_pressed = bool(ExploreConfig.get_v(key))
 	c.add_theme_font_size_override("font_size", 17)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		c.add_theme_color_override(k, Color(0.08, 0.08, 0.1))
 	c.toggled.connect(func(on: bool):
 		ExploreConfig.d[key] = on
 		_apply())

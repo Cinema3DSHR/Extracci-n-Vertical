@@ -2,11 +2,11 @@ class_name UiTheme
 extends RefCounted
 ## Estilo común de los menús: blanco con líneas de tinta (como el juego).
 
-const BG := Color(0.97, 0.97, 0.96)
-const PANEL := Color(1, 1, 1, 0.97)
+const BG := Color(0.93, 0.94, 0.96)
+const PANEL := Color(0.97, 0.975, 0.985, 0.97)
 const PANEL_HI := Color(1, 1, 1, 1.0)
-const ACCENT := Color(0.07, 0.07, 0.09)
-const ACCENT_DIM := Color(0.86, 0.86, 0.85)
+const ACCENT := Color(0.27, 0.40, 0.62)
+const ACCENT_DIM := Color(0.82, 0.86, 0.92)
 const TEXT := Color(0.07, 0.07, 0.09)
 const MUTED := Color(0.42, 0.42, 0.45)
 

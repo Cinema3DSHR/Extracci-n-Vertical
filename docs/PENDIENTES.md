@@ -10,7 +10,8 @@ El juego pasa a **primera y tercera persona** (01/12/2026). Los pendientes del j
 * Al apuntar no debe verse **ninguna parte del casco ni del cuerpo** tapando la vista (se recorta la cabeza del propio jugador) y **se quita el punto de mira** (la holográfica y el visor traen su propia retícula).
 
 ## Siguiente (modo «Torre explorable», prueba del piso S2)
-* **Probar en el teléfono** el piso S2 (fluidez, controles, puertas) y ajustar.
+* **Probar en el teléfono** los dos pisos (fluidez, IA, controles, sonido, puertas) y ajustar con el registro de rendimiento de la pausa.
+* Más pisos arriba (P2 Talleres, P3 Procesamiento…) y subsuelos S1/S3 con la mina; los bots que bajan/suben por su cuenta.
 * Carga por celdas con precarga detrás de las puertas (`ExploreMap.rooms` ya tiene las celdas) y medición de FPS.
 * Enemigos que navegan por habitaciones/puertas (grafo de celdas), con vista y ruido en 3D.
 * Cámara de muerte más lejana y de frente (rayos X al impacto, sin acercarse tanto) para el modo explorable.
