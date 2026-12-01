@@ -206,6 +206,8 @@ func _draw() -> void:
 		draw_circle(s * 0.5, 3.5, Color(0.95, 0.12, 0.1, 1.0))
 	elif typ == "iron" and ak > 0.5:
 		pass                                     # alza y guión: nada superpuesto, se apunta con el arma
+	elif ak > 0.3 and camera != null and not camera.third:
+		pass                                     # apuntando (pistolas incluidas): se quita el punto de mira
 	else:
 		# mira de punto
 		draw_circle(s * 0.5, 5.0, Color(1, 1, 1, 0.95))

@@ -5,6 +5,10 @@ El juego pasa a **primera y tercera persona** (01/12/2026). Los pendientes del j
 * Dirección vigente: `docs/DIRECCION_LINEAS_Y_EDIFICIOS.md` (piel en línea con color, armas simples, láser accesorio, mira de punto).
 * Plan del edificio explorable y etapas: `docs/PLAN_EDIFICIO_EXPLORABLE.md`.
 
+## Pedido del dueño (01/12/2026): armas
+* **Todas las armas con piel al 35 %**, una por una (`tools/weapon_skin`): paleta de varios colores por arma y **ajustar la mira de cada una** (`data/sights.json`: tipo holo/iron/scope, distancia del ojo, altura, zoom) hasta que se vea bien al apuntar. Hoy tienen piel: M4A1, AK-47, M1911.
+* Al apuntar no debe verse **ninguna parte del casco ni del cuerpo** tapando la vista (se recorta la cabeza del propio jugador) y **se quita el punto de mira** (la holográfica y el visor traen su propia retícula).
+
 ## Siguiente (modo «Torre explorable», prueba del piso S2)
 * **Probar en el teléfono** el piso S2 (fluidez, controles, puertas) y ajustar.
 * Carga por celdas con precarga detrás de las puertas (`ExploreMap.rooms` ya tiene las celdas) y medición de FPS.
