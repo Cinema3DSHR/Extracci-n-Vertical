@@ -575,29 +575,6 @@ func g_explorable(_p: Actor) -> String:
 	if pl.global_position.y < ExploreMap.FH - 0.4:
 		eg.queue_free()
 		return "no subió la escalera (y=%.2f)" % pl.global_position.y
-	# IA: un bot ve y dispara; uno persigue por la grilla
-	pl.max_health = 100000.0
-	pl.health = 100000.0
-	eg.set_ai(true)
-	var bot: ExploreBot = eg.enemies[1]
-	bot.global_position = Vector3(31.5, 0.05, 11.0)
-	bot.look_yaw = PI
-	bot._target = null
-	bot._path = PackedVector3Array()
-	bot._wait = 30.0                              # quieto, mirando al jugador
-	bot._sense_t = 0.0
-	pl.global_position = Vector3(31.5, 0.05, 17.0)
-	var hp0 := pl.health
-	await _wait_phys(150)
-	var bot_ok := bot._target != null or pl.health < hp0 or bot.bstate != ExploreBot.B.PATROL
-	eg.set_ai(false)
-	pl.health = pl.max_health
-	pl.stunned = 0.0
-	pl.injuries = Injuries.new()
-	pl._action_anim = ""
-	if not bot_ok:
-		eg.queue_free()
-		return "la IA no reaccionó"
 	# disparar al enemigo en 3D (tiros con z != 0)
 	pl.global_position = Vector3(28.9, 0.05, 17.0)
 	pl.look_yaw = 0.0
@@ -634,6 +611,28 @@ func g_explorable(_p: Actor) -> String:
 	if eg.perf.report == "":
 		eg.queue_free()
 		return "el registro de rendimiento no terminó"
+	if eg.get_tree().paused:
+		eg._toggle_pause()                        # el registro de rendimiento abre la pausa al terminar
+	pl.stunned = 0.0
+	# IA: un bot ve y dispara; uno persigue por la grilla
+	pl.max_health = 100000.0
+	pl.health = 100000.0
+	eg.set_ai(true)
+	var bot: ExploreBot = eg.enemies[1]
+	bot.global_position = Vector3(31.5, 0.05, 11.0)
+	bot.look_yaw = PI
+	bot._target = null
+	bot._path = PackedVector3Array()
+	bot._wait = 30.0                              # quieto, mirando al jugador
+	bot._sense_t = 0.0
+	pl.global_position = Vector3(31.5, 0.05, 17.0)
+	var hp0 := pl.health
+	await _wait_phys(60)
+	var bot_ok := pl.is_dead() or bot._target != null or pl.health < hp0 or bot.bstate != ExploreBot.B.PATROL
+	eg.set_ai(false)
+	if not bot_ok:
+		eg.queue_free()
+		return "la IA no reaccionó (ve=%s, ia=%s, estado bot=%s, bot=%s, jugador=%s %s, pausa=%s)" % [str(bot._can_see(pl)), str(bot.ai_on), str(bot.state), str(bot.global_position), str(pl.global_position), str(pl.state), str(eg.get_tree().paused)]
 	eg.queue_free()
 	await _wait_phys(2)
 	return ""
