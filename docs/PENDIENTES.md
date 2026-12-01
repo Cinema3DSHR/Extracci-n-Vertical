@@ -1,5 +1,7 @@
 # Pendientes (se hacen cuando se pidan)
 
+## Dirección vigente (01/12/2026): ver `docs/DIRECCION_LINEAS_Y_EDIFICIOS.md` (piel en línea con color, armas simples, edificios explorables, láser como accesorio, mira de punto)
+
 ## Decisiones a medias (anotadas el 30/11/2026)
 * **Cajas que ocultan:** hoy una caja (0,62–0,90 m) no tapa a un jugador de pie ni agachado a un bot (la vista es un solo rayo al pecho: 1,30 m de pie / 0,90 m agachado). Propuesta: subir la altura de colisión de las cajas "de cobertura" ~0,95–1,0 m y pasar la vista a 3 rayos (cabeza, pecho, pelvis). **Alcance: el mismo mapa y la misma colisión para todos los modos**; en online la visibilidad la calcula el servidor. Falta que el dueño confirme alturas y si se aplica en el modo práctica.
 * **Distancia del proyectil:** HECHO (30/11/2026): la bala desaparece a 2× el alcance del arma (`Ballistics.MAX_RANGE_MULT`).
