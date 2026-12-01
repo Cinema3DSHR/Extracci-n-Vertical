@@ -1,5 +1,5 @@
 {
- "_doc": "Efecto de cada estructura anatómica dañada (se busca por el comienzo del nombre del grupo, de lo más específico a lo general). hp = vida que se pierde al instante; bleed = vida por segundo mientras no se trate; effect: death (muerte), leg (pierna inútil: renguea, no corre, trepa lento), arm (brazo: el arma tiembla, recarga lenta), hand (mano: temblor fuerte), aim (cabeza/ojos: puntería oscila), breath (pulmón/tráquea: no corre, respira mal), paralysis (médula: no camina). shard = huesos que al quebrarse pueden clavar una astilla en otra estructura [grupo, probabilidad]. treat: qué la detiene: bandage (venda) o medkit (botiquín). Valores de juego calibrados con referencias reales (ver docs/ANATOMIA.md): hemorragias de corazón y aorta matan en segundos si no hay botiquín; pulmón, hígado y vasos de muslo/cuello son graves; músculos e intestinos, lentos.",
+ "_doc": "Efecto de cada estructura anatómica dañada (se busca por el comienzo del nombre del grupo, de lo más específico a lo general). hp = vida que se pierde al instante; bleed = vida por segundo mientras no se trate; effect: death (muerte), leg (pierna inútil: renguea, no corre, trepa lento), arm (brazo: el arma tiembla, recarga lenta), hand (mano: temblor fuerte), aim (cabeza/ojos: puntería oscila), breath (pulmón/tráquea: no corre, respira mal), paralysis (médula: no camina). shard = huesos que al quebrarse pueden clavar una astilla en otra estructura [grupo, probabilidad]. treat: qué la detiene: bandage (venda) o medkit (botiquín). Valores de juego calibrados con referencias reales (ver docs/ANATOMIA.md): hemorragias de corazón y aorta matan en segundos si no hay botiquín; pulmón, hígado y vasos de muslo/cuello son graves; músculos e intestinos, lentos. surgical: órgano dañado; sólo lo detiene el kit quirúrgico (la venda y el botiquín no alcanzan).",
  "cerebro": {
   "hp": 999,
   "bleed": 0,
@@ -34,7 +34,7 @@
   "hp": 10,
   "bleed": 1.2,
   "effect": "breath",
-  "treat": "medkit"
+  "treat": "surgical"
  },
  "tráquea y laringe": {
   "hp": 12,
@@ -46,52 +46,52 @@
   "hp": 12,
   "bleed": 2.5,
   "effect": "",
-  "treat": "medkit"
+  "treat": "surgical"
  },
  "riñón": {
   "hp": 8,
   "bleed": 1.5,
   "effect": "",
-  "treat": "medkit"
+  "treat": "surgical"
  },
  "páncreas": {
   "hp": 8,
   "bleed": 1.2,
   "effect": "",
-  "treat": "medkit"
+  "treat": "surgical"
  },
  "estómago": {
   "hp": 10,
   "bleed": 1.1,
   "effect": "",
-  "treat": "bandage",
+  "treat": "surgical",
   "text": "Estómago perforado: el contenido ácido se derrama en el abdomen (peritonitis), hemorragia y dolor intenso"
  },
  "intestinos": {
   "hp": 6,
   "bleed": 0.8,
   "effect": "",
-  "treat": "bandage",
+  "treat": "surgical",
   "text": "Intestinos perforados: hemorragia y contaminación del abdomen"
  },
  "esófago": {
   "hp": 6,
   "bleed": 0.6,
   "effect": "",
-  "treat": "bandage"
+  "treat": "surgical"
  },
  "vejiga": {
   "hp": 5,
   "bleed": 0.5,
   "effect": "",
-  "treat": "bandage",
+  "treat": "surgical",
   "text": "Vejiga perforada: la orina se derrama en la pelvis"
  },
  "vesícula": {
   "hp": 4,
   "bleed": 0.5,
   "effect": "",
-  "treat": "bandage"
+  "treat": "surgical"
  },
  "tiroides": {
   "hp": 4,
@@ -495,7 +495,7 @@
   "hp": 12,
   "bleed": 2.2,
   "effect": "",
-  "treat": "medkit"
+  "treat": "surgical"
  },
  "miembro": {
   "hp": 15,

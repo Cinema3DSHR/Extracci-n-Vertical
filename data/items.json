@@ -2290,5 +2290,25 @@
   "caliber": "12ga",
   "ammo_type": "fl",
   "icon": "ammo_9mm_common"
+ },
+ "inj_life": {
+  "name": "Inyección de vida",
+  "type": "medico",
+  "value": 60,
+  "heal": 50,
+  "icon": "medkit_basic_bag"
+ },
+ "inj_adrenaline": {
+  "name": "Inyección de adrenalina",
+  "type": "medico",
+  "value": 45,
+  "icon": "medkit_basic_bag"
+ },
+ "surgical_kit": {
+  "name": "Kit quirúrgico",
+  "type": "medico",
+  "value": 140,
+  "heal": 30,
+  "icon": "medkit_basic_bag"
  }
 }

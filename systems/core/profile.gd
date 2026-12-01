@@ -13,6 +13,57 @@ var owned: Array = ["m1911", "m4a1"]
 var equipped := {"primary": "m4a1", "secondary": "m1911"}
 var ammo := {}                    ## "<calibre>_<tipo>" → cartuchos en el depósito
 var selected := {}                ## arma → tipo de munición elegido
+var supplies := {}                ## id de consumible/granada comprado en el Mercado → cantidad en el depósito
+
+## Mercado: lo que se compra con los créditos que se sacan en las extracciones. [id, categoría, precio]
+const SHOP := [
+	["inj_life", "Inyecciones", 120], ["inj_adrenaline", "Inyecciones", 90],
+	["bandage", "Consumibles", 30], ["medkit", "Consumibles", 120], ["surgical_kit", "Consumibles", 280],
+	["g_frag", "Granadas", 80], ["g_smoke", "Granadas", 50], ["g_stun", "Granadas", 60], ["g_incendiary", "Granadas", 90]]
+const START_GRENADES := {"frag": 2, "smoke": 1}
+
+func supply_price(id: String) -> int:
+	for e in SHOP:
+		if e[0] == id:
+			return int(e[2])
+	return 1 << 30
+
+func buy_supply(id: String) -> bool:
+	var pr := supply_price(id)
+	if credits < pr:
+		return false
+	credits -= pr
+	supplies[id] = int(supplies.get(id, 0)) + 1
+	save()
+	changed.emit()
+	return true
+
+## Al empezar la partida: lo comprado pasa a la mochila (consumibles) y a la riñonera (granadas).
+func take_supplies(actor: Actor) -> void:
+	for id in supplies:
+		var n := int(supplies[id])
+		if n > 0:
+			Inventory.apply_pickup(actor, str(id), n)
+	supplies.clear()
+	save()
+
+## Al extraer: lo que no se usó vuelve al depósito (si se muere, se pierde).
+func return_supplies(actor: Actor) -> void:
+	for e in SHOP:
+		var id := str(e[0])
+		var d := Inventory.def(id)
+		if str(d.get("type", "")) == "explosivo":
+			var g := str(d.grenade)
+			var extra := int(actor.grenades.get(g, 0)) - int(START_GRENADES.get(g, 0))
+			if extra > 0:
+				supplies[id] = int(supplies.get(id, 0)) + extra
+				actor.grenades[g] = int(START_GRENADES.get(g, 0))
+		else:
+			var n := actor.inventory.count(id)
+			if n > 0:
+				supplies[id] = int(supplies.get(id, 0)) + n
+				actor.inventory.remove(id, n)
+	save()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -24,6 +75,7 @@ func reset() -> void:
 	equipped = {"primary": "m4a1", "secondary": "m1911"}
 	ammo = {"45acp_std": 96, "556_std": 180}
 	selected = {}
+	supplies = {}
 	save()
 	changed.emit()
 
@@ -95,7 +147,7 @@ var specialty := "radar"            ## especialidad elegida (ver Specialty)
 func save() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty}, "\t"))
+		f.store_string(JSON.stringify({"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty, "supplies": supplies}, "\t"))
 
 func load_profile() -> void:
 	if not FileAccess.file_exists(PATH):
@@ -108,6 +160,7 @@ func load_profile() -> void:
 		equipped = d.get("equipped", equipped)
 		ammo = d.get("ammo", {})
 		selected = d.get("selected", {})
+		supplies = d.get("supplies", {})
 		specialty = str(d.get("specialty", "radar"))
 		if not Specialty.DEFS.has(specialty):
 			specialty = "radar"

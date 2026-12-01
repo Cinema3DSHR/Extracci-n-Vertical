@@ -1,0 +1,105 @@
+class_name Market
+extends Control
+## MERCADO: se compran, con los créditos que se sacan en las extracciones, inyecciones, consumibles y granadas.
+## Lo comprado queda en el depósito (Profile.supplies) y sale con el operador en la próxima partida; lo que no se use vuelve al extraer.
+
+signal closed
+
+const DESC := {
+	"inj_life": "Cura 50 de vida en 1 s. No trata heridas.",
+	"inj_adrenaline": "Correr más rápido durante 15 s.",
+	"bandage": "Corta hemorragias chicas y entablilla la pierna.",
+	"medkit": "Corta hemorragias, brazo, mano y conmoción. No sirve para órganos.",
+	"surgical_kit": "Repara órganos dañados (pulmón, hígado, riñón, estómago…).",
+	"g_frag": "Explota con esquirlas.", "g_smoke": "Nube de humo para cubrirse.",
+	"g_stun": "Aturde a los que estén cerca.", "g_incendiary": "Fuego en el piso."}
+
+var _credits: Label
+var _counts := {}
+var _buttons := {}
+
+func _ready() -> void:
+	theme = UiTheme.make()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = UiTheme.BG
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var root := VBoxContainer.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
+	root.add_theme_constant_override("separation", 10)
+	add_child(root)
+	var head := HBoxContainer.new()
+	root.add_child(head)
+	var t := Label.new()
+	t.text = "MERCADO"
+	t.add_theme_font_size_override("font_size", 40)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	_credits = Label.new()
+	_credits.add_theme_font_size_override("font_size", 28)
+	head.add_child(_credits)
+	var sc := ScrollContainer.new()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(sc)
+	var cols := VBoxContainer.new()
+	cols.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_theme_constant_override("separation", 6)
+	sc.add_child(cols)
+	var cat := ""
+	for e in Profile.SHOP:
+		if e[1] != cat:
+			cat = e[1]
+			var h := Label.new()
+			h.text = cat.to_upper()
+			h.add_theme_font_size_override("font_size", 22)
+			h.add_theme_color_override("font_color", UiTheme.MUTED)
+			cols.add_child(h)
+		cols.add_child(_row(str(e[0])))
+	var note := Label.new()
+	note.text = "Mejoras de armas, casco y chaleco: próximamente."
+	note.add_theme_color_override("font_color", UiTheme.MUTED)
+	cols.add_child(note)
+	var back := Button.new()
+	back.text = "VOLVER"
+	back.custom_minimum_size = Vector2(0, 46)
+	back.pressed.connect(func(): closed.emit())
+	root.add_child(back)
+	Profile.changed.connect(_refresh)
+	_refresh()
+
+func _row(id: String) -> Control:
+	var d := Inventory.def(id)
+	var pnl := PanelContainer.new()
+	pnl.add_theme_stylebox_override("panel", UiTheme.box(Color.WHITE, 8, UiTheme.TEXT, 1))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	pnl.add_child(h)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var n := Label.new()
+	n.text = str(d.get("name", id))
+	n.add_theme_font_size_override("font_size", 22)
+	v.add_child(n)
+	var ds := Label.new()
+	ds.text = str(DESC.get(id, ""))
+	ds.add_theme_font_size_override("font_size", 14)
+	ds.add_theme_color_override("font_color", UiTheme.MUTED)
+	v.add_child(ds)
+	var c := Label.new()
+	_counts[id] = c
+	h.add_child(c)
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(150, 44)
+	b.text = "COMPRAR · %d CR" % Profile.supply_price(id)
+	b.pressed.connect(func(): Profile.buy_supply(id))
+	_buttons[id] = b
+	h.add_child(b)
+	return pnl
+
+func _refresh() -> void:
+	_credits.text = "%d CR" % Profile.credits
+	for id in _counts:
+		(_counts[id] as Label).text = "tenés %d" % int(Profile.supplies.get(id, 0))
+		(_buttons[id] as Button).disabled = Profile.credits < Profile.supply_price(id)

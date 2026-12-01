@@ -102,6 +102,7 @@ func _spawn_player() -> void:
 		Profile.load_weapon(player.give_weapon(slot, wid))        # arma y munición del perfil (Armería)
 	player.equip("primary")
 	player.specialty = Profile.specialty
+	Profile.take_supplies(player)             # consumables y granadas comprados en el Mercado
 	player.mines = 2
 	player.add_to_group("perf_personajes_jugador")
 	player.died.connect(_on_player_died)
@@ -218,6 +219,13 @@ func _make_pause() -> Control:
 		b.add_theme_font_size_override("font_size", 24)
 		b.pressed.connect(d[1])
 		v.add_child(b)
+	# operador: zonas dañadas y qué consumible las trata
+	var op := OperatorPanel.new()
+	op.setup(player)
+	op.use_item.connect(func(id: String):
+		toggle_pause()
+		player.use_medical(id))
+	h.add_child(op)
 	# inventario
 	var inv := VBoxContainer.new()
 	h.add_child(inv)
@@ -300,8 +308,11 @@ func _on_extracted(a: Actor, label: String) -> void:
 	over = true
 	for slot in player.weapons:
 		Profile.store_weapon(player.weapons[slot] as Firearm)        # lo que sobró de munición vuelve al depósito
+	Profile.return_supplies(a)                   # lo que no se usó del Mercado vuelve al depósito
+	var earned := a.inventory.total_value()
+	Profile.add_credits(earned)                  # el botín extraído se cobra en créditos
 	Sfx.play_ui("ui_confirm", 0.0)
-	match_over.emit({"result": "extraido", "where": label, "value": a.inventory.total_value(), "kills": _kills, "time": _t,
+	match_over.emit({"result": "extraido", "where": label, "value": earned, "kills": _kills, "time": _t,
 		"items": a.inventory.items.duplicate()})
 
 func _on_player_died(info: Dictionary) -> void:

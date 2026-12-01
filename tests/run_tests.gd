@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -418,11 +418,12 @@ func g_destruccion(_p: Actor) -> String:
 			break
 	if d == null:
 		return "no hay caja de madera con botín"
-	d.apply_damage(40.0, d.global_position, Vector3.RIGHT, "bullet")
+	var part: float = float(Destructible.DEFS.crate_wood.hp) * 0.67
+	d.apply_damage(part, d.global_position, Vector3.RIGHT, "bullet")
 	if d.phase != Destructible.Phase.DAMAGED:
 		return "no pasó a DAÑADO"
 	var before := get_tree().get_nodes_in_group("interactables").size()
-	d.apply_damage(40.0, d.global_position, Vector3.RIGHT, "bullet")
+	d.apply_damage(part, d.global_position, Vector3.RIGHT, "bullet")
 	await _wait_phys(2)
 	if d.phase != Destructible.Phase.BROKEN:
 		return "no se rompió"
@@ -673,4 +674,34 @@ func g_escalera_elevada(p: Actor) -> String:
 	print("   escalera_elevada: maxy=%.2f maxx=%.2f" % [maxy, maxx])
 	if maxy < 1.0:
 		return "no subió saltando (maxy %.2f)" % maxy
+	return ""
+
+func g_consumibles(p: Actor) -> String:
+	await _place(p, Vector3(4.0, 0.05, 0))
+	p.inventory.items.clear()
+	p.injuries.bleeds = [{"rate": 1.0, "treat": "surgical", "text": "hígado", "src": null}, {"rate": 0.5, "treat": "bandage", "text": "músculos", "src": null}]
+	p.inventory.add("medkit")
+	p.inventory.add("surgical_kit")
+	p.inventory.add("inj_life")
+	p.inventory.add("inj_adrenaline")
+	p.health = 40.0
+	# botiquín: corta lo común, no el órgano
+	p.injuries.treat("medkit")
+	if p.injuries.bleeds.size() != 1 or str(p.injuries.bleeds[0].treat) != "surgical":
+		return "el botiquín debía dejar sólo la hemorragia del órgano"
+	if p.injuries.zones().is_empty() or p.injuries.zones()[0].item != "surgical_kit":
+		return "la zona del órgano debía pedir kit quirúrgico"
+	p.injuries.treat("surgical")
+	if not p.injuries.bleeds.is_empty():
+		return "el kit quirúrgico no detuvo el órgano"
+	if not p.use_medical("inj_life"):
+		return "no se pudo usar la inyección de vida"
+	await _wait_phys(120)
+	if p.health < 85.0:
+		return "la inyección de vida no curó (%.0f)" % p.health
+	if not p.use_medical("inj_adrenaline"):
+		return "no se pudo usar la adrenalina"
+	await _wait_phys(90)
+	if p.boost_t < 5.0:
+		return "la adrenalina no dio velocidad (%.1f)" % p.boost_t
 	return ""

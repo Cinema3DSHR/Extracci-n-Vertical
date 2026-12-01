@@ -25,7 +25,7 @@ var _base_color := Color(0.5, 0.36, 0.2)
 var _tint_mats: Array[StandardMaterial3D] = []
 
 const DEFS := {
-	"crate_wood": {"hp": 60.0, "surface": "wood", "thickness": 2.0, "bullet": 1.0, "melee": 1.0, "blast": 2.0, "color": Color(0.55, 0.38, 0.2)},
+	"crate_wood": {"hp": 140.0, "surface": "wood", "thickness": 2.0, "bullet": 1.0, "melee": 1.0, "blast": 2.0, "color": Color(0.55, 0.38, 0.2)},
 	"crate_metal": {"hp": 220.0, "surface": "metal", "thickness": 999.0, "bullet": 0.3, "melee": 0.4, "blast": 1.6, "color": Color(0.32, 0.36, 0.3)},
 	"barrel": {"hp": 45.0, "surface": "metal", "thickness": 999.0, "bullet": 1.0, "melee": 0.3, "blast": 3.0, "color": Color(0.6, 0.12, 0.08)},
 	"glass": {"hp": 8.0, "surface": "glass", "thickness": 1.0, "bullet": 1.0, "melee": 1.0, "blast": 5.0, "color": Color(0.7, 0.85, 0.95)},

@@ -484,19 +484,60 @@ func treat(item: String) -> float:
 			arm = maxf(arm - 0.3, 0.0)
 			changed.emit()
 			return 15.0
-		"medkit":
+		"surgical":
+			# kit quirúrgico: sólo órganos dañados (hemorragias internas y pulmón)
+			var rest := []
 			for b in bleeds:
-				_stop(b)
-			bleeds.clear()
+				if str(b.treat) == "surgical":
+					_stop(b)
+				else:
+					rest.append(b)
+			bleeds = rest
+			breath = false
+			changed.emit()
+			return 30.0
+		"medkit":
+			var internal := []
+			for b in bleeds:
+				if str(b.treat) == "surgical":
+					internal.append(b)             # un órgano dañado necesita el kit quirúrgico
+				else:
+					_stop(b)
+			bleeds = internal
 			if not paralysis:
 				leg_broken = false
 			arm = 0.0
 			hand = 0.0
 			head = 0.0
-			breath = false
 			changed.emit()
 			return 60.0
 	return 0.0
+
+## Zonas del cuerpo con daño y qué consumible las trata (para el panel del operador): [{zone, text, item}]
+func zones() -> Array:
+	var out: Array = []
+	var seen := {}
+	for b in bleeds:
+		var item := str(b.treat)
+		if item == "none":
+			continue
+		var z := "órganos" if item == "surgical" else "herida"
+		var key := "%s%s" % [item, str(b.text)]
+		if seen.has(key):
+			continue
+		seen[key] = true
+		out.append({"zone": z, "text": str(b.text), "item": {"surgical": "surgical_kit", "medkit": "medkit"}.get(item, "bandage")})
+	if breath and not seen.has("surgical"):
+		out.append({"zone": "órganos", "text": "pulmón / tráquea", "item": "surgical_kit"})
+	if leg_broken:
+		out.append({"zone": "pierna", "text": "pierna rota", "item": "bandage"})
+	if arm > 0.0:
+		out.append({"zone": "brazo", "text": "brazo", "item": "bandage"})
+	if hand > 0.0:
+		out.append({"zone": "mano", "text": "mano", "item": "medkit"})
+	if head > 0.0:
+		out.append({"zone": "cabeza", "text": "conmoción", "item": "medkit"})
+	return out
 
 func _stop(b: Dictionary) -> void:
 	if b.src and is_instance_valid(b.src):

@@ -276,7 +276,7 @@ func _process(delta: float) -> void:
 		return
 	_lbl.health.text = "♥ %d" % int(maxf(player.health, 0.0))
 	_lbl.status.text = ""               # sin textos de lesiones en pantalla
-	var can_heal := player.injuries.any() and (player.inventory.count("bandage") + player.inventory.count("medkit")) > 0
+	var can_heal := (player.injuries.any() or player.health < player.max_health * 0.5) and player._pick_medical() != ""
 	(buttons.heal as Control).visible = touch_mode and can_heal
 	var w := player.weapon()
 	if w:

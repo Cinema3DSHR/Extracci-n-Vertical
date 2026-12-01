@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.26 Mercado, consumibles, panel del operador, cajas de cobertura
+- **Cobro de extracción:** el botín extraído ahora se suma a los créditos (antes sólo se mostraba). Si se muere se pierde.
+- **Mercado** (`Market`, menú principal): inyección de vida (120 CR), adrenalina (90), venda (30), botiquín (120), kit quirúrgico (280) y granadas. Lo comprado queda en `Profile.supplies`, sale con el operador (`take_supplies`) y lo no usado vuelve al extraer (`return_supplies`).
+- **Consumibles:** inyección de vida (+50), adrenalina (+velocidad 15 s), kit quirúrgico (órganos: pulmón, hígado, riñón, páncreas, bazo, estómago, intestinos, vejiga, vesícula, esófago; `treat: "surgical"` en `anatomy_damage.json`). El botiquín ya no cura órganos. `Actor.use_medical(id)`, `Injuries.zones()`. Prueba `consumibles`.
+- **Panel del operador** (`OperatorPanel`, en la pausa): silueta en pose A con zonas dañadas y botón de consumible por lesión.
+- **Cajas de cobertura** a 1,0 m de alto (tapan a quien se agacha); la de madera aguanta 140 de daño (antes 60). Montacargas de Torre Alfa movido a x = 28,5 (ya no estorba la escalera).
+- Diseño de mejoras de armas, casco, chaleco y mochila en `docs/DISENO_PROGRESION.md`.
+
 ## 0.25 Escalera elevada, velo sólo arriba, minimapa de corte, luces apagables, cartuchos de color
 - **Escaleras diagonales** (`TowerBuilder._build_stairs`, `STAIR_LIFT` = 0,9 m): el arranque queda elevado y la superficie es de una sola cara; caminando se pasa por debajo (no se sube sola), saltando se sube. Prueba nueva `escalera_elevada`.
 - **Velo:** sólo se tapa (panel opaco) el piso de arriba del jugador; su piso y los de abajo quedan sin nada (`update_covers`). Opción «Tapar el piso de arriba».

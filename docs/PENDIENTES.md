@@ -21,7 +21,7 @@
 * Colores sólidos pálidos: elegir entre pocos / medios / full.
 
 ## Pendientes que se habían perdido (restaurados 02/12/2026)
-* **Cajas que ocultan:** una caja (0,62–0,90 m) no tapa a un jugador de pie ni agachado a un bot (la vista es un solo rayo al pecho: 1,30 m de pie / 0,90 m agachado). Propuesta: subir la colisión de las cajas "de cobertura" a ~0,95–1,0 m y pasar la vista a 3 rayos (cabeza, pecho, pelvis); mismo mapa y colisión para todos los modos; en online lo calcula el servidor. Falta que el dueño confirme alturas y si aplica al modo práctica.
+* **Cajas que ocultan:** HECHO 02/12 (cajas de 1,0 m; la vista de los bots sigue con un solo rayo al pecho). Original: una caja (0,62–0,90 m) no tapa a un jugador de pie ni agachado a un bot (la vista es un solo rayo al pecho: 1,30 m de pie / 0,90 m agachado). Propuesta: subir la colisión de las cajas "de cobertura" a ~0,95–1,0 m y pasar la vista a 3 rayos (cabeza, pecho, pelvis); mismo mapa y colisión para todos los modos; en online lo calcula el servidor. Falta que el dueño confirme alturas y si aplica al modo práctica.
 * **Esquemas de control (nada implementado; opciones aparte en Ajustes):** 1) Clásico (el actual). 2) Apuntado rápido: joystick izquierdo = avanzar/retroceder y subir/bajar la mira; botones a la derecha disparar, saltar, agacharse, interactuar (definir si la mira vuelve a horizontal al soltar y cómo se da vuelta). 3) Versión 3 «apuntado con franja»: izquierdo = adelante/atrás, arriba salta, abajo agacha; botón rojo dispara; franja transparente arriba para apuntar a izquierda/derecha y regular el ángulo (dudas: marcas graduadas o suave; un pulgar no puede disparar y regular la franja a la vez). Se analiza y propone antes de implementar.
 * Modos: extracción (listo en Abismo), conquista de pisos, plantar bomba, deathmatch por zona/piso. Online hasta 20 jugadores (todos arrancan abajo sin armas), capa Supabase sin credenciales inventadas.
 * Mapas online: Torre Alfa y Abismo Vertical.
@@ -33,3 +33,8 @@
 ## Nuevo (02/12/2026): escalera diagonal de Torre Alfa (SIN HACER, a pedido del dueño)
 * RESUELTO 02/12/2026 (escalera elevada: se pasa por debajo caminando y se sube saltando). Antes: la escalera diagonal del P0 (x 12–18,6) era **sólo para subir** y su base (junto al montacargas, a propósito como cobertura en x = 13) **corta la ruta del piso de abajo**: caminando a la derecha por P0 el jugador se frena en x ≈ 12,05. Decidir cómo seguir por el piso bajo sin subir: pasaje/hueco bajo la escalera, mover el montacargas, escalera opcional, o ambas rutas.
 * Pintado de luz y sombra: medir el costo en el teléfono (informe de rendimiento) y, si hace falta, agregar un interruptor en Configuración.
+
+## Siguiente (pedido del dueño 02/12/2026)
+* Panel del operador: ilustración PNG en pose A, rayos X al abrirlo y uso del consumible tocando la zona.
+* Mejoras de armas, casco, chaleco y mochila con ranuras (propuesta en `docs/DISENO_PROGRESION.md`).
+* Cajas de suministros: ya existen (`data/loot_tables.json`: monedas, armas, munición, vendas); falta marcarlas más visibles y sumar botiquines/inyecciones a las tablas.

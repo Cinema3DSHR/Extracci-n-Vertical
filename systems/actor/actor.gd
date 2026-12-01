@@ -1577,19 +1577,47 @@ func _update_laser(w: Firearm, on: bool) -> void:
 
 # ---------------------------------------------------------------- curación
 
-## Usa una venda o un botiquín del inventario (tarda unos segundos arrodillado). Devuelve false si no hay.
+## Usa un consumable del inventario (venda, botiquín, kit quirúrgico, inyecciones). Sin argumento elige el que corresponde a la lesión.
+## Devuelve false si no hay o si está ocupado.
 func use_medical(item := "") -> bool:
 	if item == "":
-		item = "medkit" if inventory.count("medkit") > 0 and (injuries.head > 0.0 or health < max_health * 0.5) else "bandage"
-		if inventory.count(item) <= 0:
-			item = "medkit" if inventory.count("medkit") > 0 else "bandage"
-	if inventory.count(item) <= 0 or busy() or state != State.GROUND:
+		item = _pick_medical()
+	if item == "" or inventory.count(item) <= 0 or busy() or state != State.GROUND:
 		return false
-	var secs := 2.2 if item == "bandage" else 3.5
+	if item == "inj_life" and health >= max_health - 0.5:
+		return false
+	var secs: float = {"bandage": 2.2, "medkit": 3.5, "surgical_kit": 5.0, "inj_life": 1.2, "inj_adrenaline": 1.0}.get(item, 2.5)
 	Sfx.play("bandage", global_position + Vector3.UP, -6.0)
 	begin_task("kneel_work", secs, func():
-		if inventory.remove(item):
-			heal(injuries.treat(item))
-			if is_player:
-				get_tree().call_group("hud", "toast", "Venda aplicada: hemorragia cortada, pierna entablillada" if item == "bandage" else "Botiquín: lesiones curadas"))
+		if not inventory.remove(item):
+			return
+		var msg := ""
+		match item:
+			"bandage":
+				heal(injuries.treat("bandage"))
+				msg = "Venda aplicada: hemorragia cortada, pierna entablillada"
+			"medkit":
+				heal(injuries.treat("medkit"))
+				msg = "Botiquín: lesiones curadas (los órganos necesitan kit quirúrgico)"
+			"surgical_kit":
+				heal(injuries.treat("surgical"))
+				msg = "Kit quirúrgico: órganos reparados"
+			"inj_life":
+				heal(float(Inventory.def("inj_life").get("heal", 50)))
+				msg = "Inyección de vida: +%d" % int(Inventory.def("inj_life").get("heal", 50))
+			"inj_adrenaline":
+				boost_t = maxf(boost_t, 15.0)
+				msg = "Adrenalina: corrés más rápido 15 s"
+		if is_player:
+			get_tree().call_group("hud", "toast", msg))
 	return true
+
+func _pick_medical() -> String:
+	var zs := injuries.zones()
+	for want in ["surgical_kit", "medkit", "bandage"]:
+		for z in zs:
+			if z.item == want and inventory.count(want) > 0:
+				return want
+	if health < max_health * 0.5 and inventory.count("inj_life") > 0:
+		return "inj_life"
+	return ""

@@ -442,7 +442,7 @@ func _prop(parent: Node3D, id: String, pos: Vector3, scale: float, role: String)
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-const CRATE_SIZE := {"crate_wood": Vector3(0.75, 0.62, 0.75), "crate_metal": Vector3(0.95, 0.7, 0.7), "barrel": Vector3(0.6, 0.9, 0.6),
+const CRATE_SIZE := {"crate_wood": Vector3(0.8, 1.0, 0.8), "crate_metal": Vector3(1.0, 1.0, 0.75), "barrel": Vector3(0.6, 0.9, 0.6),
 	"suitcase": Vector3(0.6, 0.22, 0.42), "lab_case": Vector3(0.7, 0.32, 0.5), "glass": Vector3(0.08, 2.0, 1.6), "cardboard": Vector3(0.55, 0.45, 0.5)}
 const CRATE_MODEL := {"crate_wood": "res://assets/props/crate_crate_2.glb", "barrel": "res://assets/props/crate_barrel.glb",
 	"cardboard": "res://assets/props/sc_cardboard_box.glb", "crate_metal": "res://assets/props/crate_plastic_storage_box.glb"}
