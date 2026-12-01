@@ -31,5 +31,5 @@
 * Pack «Flat Guns East»: no trae MAC-10 real; el «SMG Compact» (31 cm) hace de subfusil compacto. Si se quiere un MAC-10, falta ese modelo.
 
 ## Nuevo (02/12/2026): escalera diagonal de Torre Alfa (SIN HACER, a pedido del dueño)
-* La escalera diagonal del P0 (x 12–18,6) es **sólo para subir** y su base (junto al montacargas, a propósito como cobertura en x = 13) **corta la ruta del piso de abajo**: caminando a la derecha por P0 el jugador se frena en x ≈ 12,05. Decidir cómo seguir por el piso bajo sin subir: pasaje/hueco bajo la escalera, mover el montacargas, escalera opcional, o ambas rutas.
+* RESUELTO 02/12/2026 (escalera elevada: se pasa por debajo caminando y se sube saltando). Antes: la escalera diagonal del P0 (x 12–18,6) era **sólo para subir** y su base (junto al montacargas, a propósito como cobertura en x = 13) **corta la ruta del piso de abajo**: caminando a la derecha por P0 el jugador se frena en x ≈ 12,05. Decidir cómo seguir por el piso bajo sin subir: pasaje/hueco bajo la escalera, mover el montacargas, escalera opcional, o ambas rutas.
 * Pintado de luz y sombra: medir el costo en el teléfono (informe de rendimiento) y, si hace falta, agregar un interruptor en Configuración.

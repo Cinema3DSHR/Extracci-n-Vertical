@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.25 Escalera elevada, velo sólo arriba, minimapa de corte, luces apagables, cartuchos de color
+- **Escaleras diagonales** (`TowerBuilder._build_stairs`, `STAIR_LIFT` = 0,9 m): el arranque queda elevado y la superficie es de una sola cara; caminando se pasa por debajo (no se sube sola), saltando se sube. Prueba nueva `escalera_elevada`.
+- **Velo:** sólo se tapa (panel opaco) el piso de arriba del jugador; su piso y los de abajo quedan sin nada (`update_covers`). Opción «Tapar el piso de arriba».
+- **Minimapa** (`Hud._mm_paint`): corte del edificio que sigue al jugador, con piso actual resaltado, sectores descubiertos, losas, escaleras, escalas, ascensor, salidas, etiquetas de piso y flecha de dirección. Zoom cerca/medio/edificio con botones + y − (o tocando el mapa).
+- **Configuración:** «Luces pintadas en los focos» (`Settings.paint_lights`, `LinedBake.set_lights`) apaga el brillo y deja las bandas de color. `Settings.apply` ya no vuelve la física a 60 Hz (pisaba `_smooth_motion`).
+- **Cartuchos de la Armería** con color sólido (latón, cobre, punta) manteniendo el contorno (`ink_line.gdshader` + `tint`).
+- Pruebas: 21 de 21 sin fallas.
+
 ## 0.24 Mapa pintado: colores vivos, luz sólo en focos reales, líneas en franjas
 - Estilo «E» y material pintado (`tech_paint`) por defecto: paredes con zócalo y franja amarilla **con línea dibujada en sus bordes**; el brillo de luz y el reflejo en el piso salen **sólo de los focos reales** (`LinedBake.set_lamps` con las posiciones por piso de los datos del mapa, antes eran periódicas).
 - Se quitó el velo gris traslúcido de los sectores no visitados: ahora es un panel liso opaco, y al visitar un sector queda a la vista sin velo.

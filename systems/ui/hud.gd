@@ -162,6 +162,9 @@ func _input(event: InputEvent) -> void:
 			get_tree().call_group("bullet_time", "skip")
 		if _elev_panel and _elev_panel.visible:
 			return
+		if e.pressed and _mm_touch(e.position):
+			get_viewport().set_input_as_handled()
+			return
 		if e.pressed:
 			touch_mode = true
 			if not left_stick.visible:
@@ -357,37 +360,121 @@ func _draw() -> void:
 	if _flash > 0.01:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, _flash))
 
-## Minimapa esquemático de la torre: sectores descubiertos, ascensor, escaleras y el jugador.
+## Minimapa de corte del edificio: sigue al jugador, marca su piso, los sectores descubiertos, escaleras, escalas, ascensor y
+## salidas. Tres niveles de zoom (botones + y −, o tocar el mapa para ver el edificio entero).
+var _mm: Control
+var _mm_zoom := 0                      ## 0 cerca · 1 medio · 2 edificio completo
+const MM_SPAN := [26.0, 46.0]          ## metros visibles de ancho en el zoom 0 y 1
+const MM_SIZE := Vector2(210.0, 150.0)
+
+func _mm_rect(s: Vector2) -> Rect2:
+	return Rect2(Vector2(s.x - MM_SIZE.x - 16.0, 104.0), MM_SIZE)
+
+func _mm_button(i: int) -> Rect2:                     # 0 = «+», 1 = «−» (esquina inferior derecha del mapa)
+	var r := _mm_rect(get_viewport_rect().size)
+	return Rect2(r.end - Vector2(28.0 * (2 - i) + 2.0, 28.0), Vector2(26.0, 26.0))
+
+func _mm_touch(pos: Vector2) -> bool:
+	if _cinematic_on or tower == null or not _mm_rect(get_viewport_rect().size).has_point(pos):
+		return false
+	if _mm_button(0).has_point(pos):
+		_mm_zoom = maxi(_mm_zoom - 1, 0)
+	elif _mm_button(1).has_point(pos):
+		_mm_zoom = mini(_mm_zoom + 1, 2)
+	else:
+		_mm_zoom = 2 if _mm_zoom < 2 else 0
+	return true
+
 func _draw_minimap(s: Vector2) -> void:
 	if tower == null:
 		return
-	var w := 200.0
-	var h := 150.0
-	var o := Vector2(s.x - w - 16, 104)
-	if _cinematic_on:
-		return
-	draw_rect(Rect2(o, Vector2(w, h)), Color(0.02, 0.04, 0.06, 0.75))
-	draw_rect(Rect2(o, Vector2(w, h)), Color(0.4, 0.7, 1.0, 0.5), false, 1.0)
-	var W := float(tower.data.width)
-	var H: float = float(tower.data.floor_h) * (tower.data.floors.size() + 1)
-	var to_map := func(x: float, y: float) -> Vector2:
-		return o + Vector2(x / W * w, h - y / H * h)
-	for r in tower.graph.rooms:
-		if not tower.revealed.has(r.id):
-			continue
-		var p0: Vector2 = to_map.call(float(r.x0), float(r.y))
-		var p1: Vector2 = to_map.call(float(r.x1), float(r.y) + float(tower.data.floor_h) * 0.9)
-		draw_rect(Rect2(Vector2(p0.x, p1.y), Vector2(p1.x - p0.x, p0.y - p1.y)), Color(0.3, 0.5, 0.7, 0.35))
-	for l in tower.data.ladders:
-		var a: Vector2 = to_map.call(float(l[0]), float(l[1]))
-		var b: Vector2 = to_map.call(float(l[0]), float(l[2]))
-		draw_line(a, b, Color(0.3, 0.85, 1.0, 0.8), 2.0)
-	var e0: Vector2 = to_map.call(float(tower.data.elevator.x), 0.0)
-	var e1: Vector2 = to_map.call(float(tower.data.elevator.x), float(tower.data.floor_h) * float((tower.data.elevator.stops as Array).size() - 1))
-	draw_line(e0, e1, Color(1.0, 0.8, 0.2, 0.9), 3.0)
+	if _mm == null:
+		_mm = MiniMap.new()
+		_mm.hud = self
+		_mm.clip_contents = true
+		_mm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_mm)
+	var r := _mm_rect(s)
+	_mm.position = r.position
+	_mm.size = r.size
+	_mm.visible = not _cinematic_on
+	_mm.queue_redraw()
+
+class MiniMap extends Control:
+	var hud: Control
+	func _draw() -> void:
+		hud._mm_paint(self)
+
+func _mm_paint(c: Control) -> void:
+	var w := c.size.x
+	var h := c.size.y
+	var d: Dictionary = tower.data
+	var fh := float(d.floor_h)
+	var W := float(d.width)
+	var nf: int = d.floors.size()
+	var H := fh * (nf + 1)
+	var ppm: float
+	var cx := player.global_position.x
+	var cy := player.global_position.y + 1.0
+	if _mm_zoom >= 2:
+		ppm = minf(w / W, h / H)
+		cx = W * 0.5
+		cy = H * 0.5
+	else:
+		ppm = w / float(MM_SPAN[_mm_zoom])
+	var tm := func(x: float, y: float) -> Vector2:
+		return Vector2(w * 0.5 + (x - cx) * ppm, h * 0.5 - (y - cy) * ppm)
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.04, 0.06, 0.09, 0.82))
+	var cur := clampi(int(floor((player.global_position.y + 0.5) / fh)), 0, nf)
+	var font := c.get_theme_default_font()
+	# franja del piso actual
+	var b0: Vector2 = tm.call(0.0, float(cur) * fh)
+	var b1: Vector2 = tm.call(W, float(cur + 1) * fh)
+	c.draw_rect(Rect2(Vector2(b0.x, b1.y), Vector2(b1.x - b0.x, b0.y - b1.y)), Color(0.35, 0.55, 0.85, 0.20))
+	# sectores: descubiertos rellenos, el resto sólo contorno tenue (así se ve la forma del edificio)
+	for rm in tower.graph.rooms:
+		var p0: Vector2 = tm.call(float(rm.x0), float(rm.y))
+		var p1: Vector2 = tm.call(float(rm.x1), float(rm.y) + fh * 0.92)
+		var rect := Rect2(Vector2(p0.x, p1.y), Vector2(p1.x - p0.x, p0.y - p1.y))
+		var seen: bool = tower.revealed.has(rm.id)
+		var here: bool = int(rm.get("floor", 0)) == cur
+		if seen:
+			c.draw_rect(rect, Color(0.36, 0.58, 0.82, 0.55 if here else 0.30))
+		c.draw_rect(rect, Color(0.55, 0.72, 0.95, 0.85 if here else 0.30), false, 1.0)
+	# losas
+	for i in nf + 2:
+		var l0: Vector2 = tm.call(0.0, float(i) * fh)
+		var l1: Vector2 = tm.call(W, float(i) * fh)
+		c.draw_line(l0, l1, Color(0.8, 0.88, 1.0, 0.55), 1.5)
+	# escaleras en diagonal, escalas y ascensor
+	for st in d.stairs:
+		var y0 := float(st[2]) * fh
+		c.draw_line(tm.call(float(st[0]), y0 + 0.9), tm.call(float(st[1]), y0 + fh), Color(1.0, 0.75, 0.2, 0.95), 2.0)
+	for l in d.ladders:
+		c.draw_line(tm.call(float(l[0]), float(l[1])), tm.call(float(l[0]), float(l[2])), Color(0.3, 0.85, 1.0, 0.9), 2.0)
+	var ex := float(d.elevator.x)
+	c.draw_line(tm.call(ex, 0.0), tm.call(ex, fh * float((d.elevator.stops as Array).size() - 1)), Color(1.0, 0.8, 0.2, 0.9), 4.0)
 	for z in get_tree().get_nodes_in_group("extraction"):
-		draw_circle(to_map.call(z.global_position.x, z.global_position.y), 4.0, Color(0.3, 1.0, 0.4))
-	draw_circle(to_map.call(player.global_position.x, player.global_position.y), 4.0, Color(1, 1, 1))
+		c.draw_circle(tm.call(z.global_position.x, z.global_position.y + 0.5), 4.5, Color(0.3, 1.0, 0.4))
+	# etiquetas de piso al borde izquierdo
+	for fi in nf:
+		var lp: Vector2 = tm.call(0.0, float(fi) * fh + fh * 0.5)
+		var tg := str((d.floors[fi] as Dictionary).get("tag", fi))
+		c.draw_string(font, Vector2(3.0, clampf(lp.y + 4.0, 12.0, h - 4.0)), tg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
+			Color(1, 1, 1, 0.95 if fi == cur else 0.5))
+	# jugador con su dirección
+	var pp: Vector2 = tm.call(player.global_position.x, player.global_position.y + 0.9)
+	var dir := 1.0 if player.aim_dir.x >= 0.0 else -1.0
+	c.draw_colored_polygon(PackedVector2Array([pp + Vector2(dir * 8.0, 0), pp + Vector2(-dir * 4.0, -5.0), pp + Vector2(-dir * 4.0, 5.0)]), Color(1, 1, 1))
+	c.draw_circle(pp, 2.5, Color(0.2, 0.8, 1.0))
+	# marco y botones de zoom
+	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.45, 0.72, 1.0, 0.7), false, 2.0)
+	for i in 2:
+		var br := _mm_button(i)
+		br.position -= _mm_rect(get_viewport_rect().size).position
+		c.draw_rect(br, Color(0.0, 0.0, 0.0, 0.55))
+		c.draw_rect(br, Color(0.45, 0.72, 1.0, 0.9), false, 1.0)
+		c.draw_string(font, br.position + Vector2(8.0, 18.0), "+" if i == 0 else "−", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 
 
 ## Botón redondo táctil (lo maneja el HUD para que funcione el multitáctil junto con los joysticks).

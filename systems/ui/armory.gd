@@ -707,4 +707,16 @@ func _ink(n: Node3D) -> void:
 			var sm := ShaderMaterial.new()
 			sm.shader = sh
 			sm.set_shader_parameter("tone", lum)
+			# color sólido de la pieza: latón dorado, cobre rojizo o punta gris azulada, según su color original
+			var tint := Color(0.86, 0.72, 0.38)
+			if src:
+				var oc := src.albedo_color
+				var mx := maxf(oc.r, maxf(oc.g, oc.b))
+				var mn := minf(oc.r, minf(oc.g, oc.b))
+				if mx - mn < 0.12:
+					tint = Color(0.62, 0.66, 0.74) if mx > 0.35 else Color(0.40, 0.42, 0.50)       # punta de plomo / acero
+				elif oc.r > oc.g * 1.5:
+					tint = Color(0.88, 0.45, 0.26)                                                      # cobre
+			sm.set_shader_parameter("tint", tint)
+			sm.set_shader_parameter("tone", clampf(lum * 1.15, 0.0, 1.0))
 			mi.set_surface_override_material(i, sm)

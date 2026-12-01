@@ -72,9 +72,15 @@ static func set_lamps(per_floor: Array) -> void:
 	for k in _mats:
 		_apply_lamps(_mats[k])
 
+## Enciende/apaga la luz pintada de los focos (las bandas de color quedan; sólo se quita el brillo).
+static func set_lights(on: bool) -> void:
+	for k in _mats:
+		(_mats[k] as ShaderMaterial).set_shader_parameter("strength", 1.0 if on else 0.0)
+
 static func _apply_lamps(m: ShaderMaterial) -> void:
 	if not painted:
 		return
+	m.set_shader_parameter("strength", 1.0 if bool(Settings.paint_lights) else 0.0)
 	var a: Array = []
 	var b: Array = []
 	for i in 8:

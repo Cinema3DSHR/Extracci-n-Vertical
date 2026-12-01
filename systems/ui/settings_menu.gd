@@ -98,7 +98,8 @@ func _ready() -> void:
 	g.add_child(note)
 	_head(g, "Imagen")
 	_option(g, "fps_target", "FPS objetivo", ["30", "60"], [30, 60])
-	_check(g, "fog_war", "Velos de sectores (niebla de exploración)")
+	_check(g, "fog_war", "Tapar el piso de arriba")
+	_check(g, "paint_lights", "Luces pintadas en los focos")
 	# ---- Efectos
 	var e: VBoxContainer = add_page.call("💥  Efectos")
 	_head(e, "Partículas")

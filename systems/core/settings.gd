@@ -21,6 +21,7 @@ var particles := 1                  ## chispas, polvo, sangre, fragmentos
 var smoke := 1                      ## humo de granadas, explosiones y ambiente
 var explosions := 1                 ## destello, bola de fuego, onda, escombros
 var decor := 1                      ## densidad de decoración (props que no se usan para jugar)
+var paint_lights := true            ## luz pintada de los focos en paredes y pisos (apagarla deja colores lisos)
 var fog_war := true                 ## velos suaves sobre sectores sin explorar / ya vistos
 var background := 1                 ## 0 fondo plano · 1 fachadas lejanas · 2 fachadas + niebla con profundidad
 var view_floors := 1                ## pisos vecinos visibles además del actual (0..2): oclusión por sector
@@ -147,8 +148,8 @@ func apply() -> void:
 		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][clampi(msaa, 0, 2)]
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
 	Engine.max_fps = fps_target
-	Engine.physics_ticks_per_second = 60
 	_apply_audio()
+	LinedBake.set_lights(paint_lights)
 	changed.emit()
 
 func _apply_audio() -> void:
@@ -161,7 +162,7 @@ func _apply_audio() -> void:
 	set_db.call("Ambiente", vol_ambient)
 
 const KEYS := ["quality_preset", "render_scale", "shadows", "lights", "msaa", "fxaa", "particles", "smoke", "explosions",
-	"decor", "background", "fog_war", "view_floors", "fps_target", "xray", "bullet_time", "camera_shake", "blood", "laser", "laser_enemies", "vol_master",
+	"decor", "background", "fog_war", "paint_lights", "view_floors", "fps_target", "xray", "bullet_time", "camera_shake", "blood", "laser", "laser_enemies", "vol_master",
 	"vol_sfx", "vol_ambient", "joystick_size", "ctl_pos", "ctl_scale", "ctl_opacity", "ctl_mirror", "camera_distance", "haptics", "xray_hits", "xray_shape", "kill_cam", "aim_sens_h", "aim_sens_v", "aim_deadzone", "aim_curve", "aim_max_speed", "aim_smooth", "cam_height", "cam_offset_x", "cam_offset_y", "cam_follow", "cam_fov", "cam_aim_lead", "aim_sensitivity", "auto_fire_stick", "show_fps", "character_id"]
 
 ## Valores de fábrica de cámara y apuntado (botón RESTABLECER).

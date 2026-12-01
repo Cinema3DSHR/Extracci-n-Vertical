@@ -724,13 +724,14 @@ func _build_ladders(d: Dictionary) -> void:
 		parent.add_child(lad)
 		lad.setup(float(l[0]), Z_BACK + 0.12, float(l[1]), float(l[2]), float(l[3]))
 
+const STAIR_LIFT := 0.9               ## altura del arranque de las escaleras sobre el piso (alcanzable con un salto)
 func _build_stairs(d: Dictionary) -> void:
 	for s in d.stairs:
 		_use_floor(int(s[2]))
 		var x0 := float(s[0])
 		var x1 := float(s[1])
-		var y0 := float(s[2]) * float(d.floor_h)
-		var y1 := y0 + float(d.floor_h)
+		var y0 := float(s[2]) * float(d.floor_h) + STAIR_LIFT      # el arranque está elevado: caminando se pasa por debajo, saltando se sube
+		var y1 := float(s[2]) * float(d.floor_h) + float(d.floor_h)
 		var parent: Node3D = floors_nodes[int(s[2])]
 		var body := _static_body(parent, "metal")
 		var dx := x1 - x0
@@ -739,7 +740,18 @@ func _build_stairs(d: Dictionary) -> void:
 		var length := sqrt(dx * dx + dy * dy)
 		var c := Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5 - 0.1, -0.45)
 		var basis := Basis(Vector3.BACK, ang)
-		_shape(body, c, Vector3(length, 0.2, 1.3), basis)
+		# Superficie de UNA sola cara (sin colisión por debajo): se pasa caminando por debajo y se sube desde arriba o saltando
+		var zf := -0.45 + 0.65
+		var zb := -0.45 - 0.65
+		var A := Vector3(x0, y0, zf)
+		var B := Vector3(x1, y1, zf)
+		var C := Vector3(x1, y1, zb)
+		var D := Vector3(x0, y0, zb)
+		var cp := ConcavePolygonShape3D.new()
+		cp.set_faces(PackedVector3Array([A, B, C, A, C, D]))
+		var cs := CollisionShape3D.new()
+		cs.shape = cp
+		body.add_child(cs)
 		var bb := BoxBatcher.new()
 		var steps := int(dy / 0.22)
 		for i in steps:
@@ -841,18 +853,19 @@ func _build_covers() -> void:
 		if int(r.floor) >= data.floors.size():
 			mi.visible = false     # la azotea es exterior
 
-## Revela el sector `id`: lo no visitado se tapa con un panel liso opaco; lo ya visto queda a la vista (sin velos translúcidos).
+## Sólo tapa (con un panel liso opaco) el piso de arriba del jugador; su piso y los de abajo quedan a la vista.
 var _cur_floor := 0
 func update_covers(current_id: String, delta: float) -> void:
 	revealed[current_id] = true
 	_cur_floor = int(graph.room(current_id).get("floor", 0))
 	for id in covers:
 		var mi: MeshInstance3D = covers[id]
-		var target := 0.0 if (id == current_id or not Settings.fog_war) else (0.0 if revealed.has(id) else 1.0)
-		var mm := mi.material_override as StandardMaterial3D
-		mm.albedo_color.a = move_toward(mm.albedo_color.a, target, delta * 2.5)
 		var rf := int(graph.room(id).get("floor", 0))
-		mi.visible = mm.albedo_color.a > 0.01 and rf < data.floors.size() and absi(rf - _cur_floor) <= 1
+		# sólo se tapa el piso de arriba (panel liso opaco); el piso propio y los de abajo quedan sin nada
+		var target := 1.0 if (Settings.fog_war and rf == _cur_floor + 1 and rf < data.floors.size()) else 0.0
+		var mm := mi.material_override as StandardMaterial3D
+		mm.albedo_color.a = move_toward(mm.albedo_color.a, target, delta * 4.0)
+		mi.visible = mm.albedo_color.a > 0.01
 
 func room_id_at(pos: Vector3) -> String:
 	var fi := clampi(int(floor((pos.y + 0.5) / float(data.floor_h))), 0, data.floors.size())

@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -648,4 +648,29 @@ func g_captador(_p: Actor) -> String:
 			for n in get_tree().get_nodes_in_group(c[1]):
 				if n.has_meta("probe_vis") and bool(n.get_meta("probe_vis")) and not (n as Node3D).visible:
 					return "quedó oculto: %s" % n.name
+	return ""
+
+func g_escalera_elevada(p: Actor) -> String:
+	# Caminando por el piso se pasa por debajo de la escalera diagonal (x 12–18,6); saltando desde el arranque se sube a ella
+	await _place(p, Vector3(14.4, 0.05, 0))
+	p.inp.move = Vector2(1, 0)
+	await _wait_phys(90)
+	p.inp.move = Vector2.ZERO
+	if p.global_position.x < 17.0 or p.global_position.y > 0.3:
+		return "caminando no pasó por debajo (x=%.2f y=%.2f)" % [p.global_position.x, p.global_position.y]
+	# …y saltando desde el pie se sube a la escalera (arranque a 0,9 m)
+	await _place(p, Vector3(11.0, 0.05, 0))
+	p.inp.move = Vector2(1, 0)
+	var maxy := 0.0
+	var maxx := 0.0
+	for i in 150:
+		p.inp.jump = i % 20 == 3
+		await _wait_phys(1)
+		maxy = maxf(maxy, p.global_position.y)
+		maxx = maxf(maxx, p.global_position.x)
+	p.inp.jump = false
+	p.inp.move = Vector2.ZERO
+	print("   escalera_elevada: maxy=%.2f maxx=%.2f" % [maxy, maxx])
+	if maxy < 1.0:
+		return "no subió saltando (maxy %.2f)" % maxy
 	return ""
