@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.30.1 Rayos X con el daño real en el inventario
+- Tocar una lesión acerca la cámara a esa zona y abre los rayos X sólo ahí (`RaidInventory._focus_zone`), con el daño real de la anatomía del juego: costillas partidas, astillas que perforan órganos, pulmón e hígado heridos, vasos y hemorragias. Arriba, el texto de lo que pasó (el registro de `Injuries`, p. ej. «Astilla de costillas izq 07 perforó hígado izquierdo»). «Ver todo el cuerpo» vuelve a la vista general.
+- La lista de lesiones pasó al panel derecho (con desplazamiento) para que el operador se vea grande; de cerca sólo se marca la zona elegida.
+
 ## 0.30 Inventario de la partida con operador y rayos X, acomodo en contenedores, sólo armas largas en la mochila
 - **Inventario** (`RaidInventory`, botón ▤ / tecla I; la pausa quedó con sus botones): el operador real con su salud y el sangrado, **rayos X en las zonas dañadas** (se copian las heridas y huesos rotos de su anatomía a la vista: `AnatomyBody.show_xray`), un punto rojo en cada zona y una lista de lesiones. Tocar una zona (o arrastrarle un consumible) la cura con el consumible que corresponde. Debajo/derecha, los espacios de cinturón, chaleco y mochila: se arrastra para reacomodar o juntar apilados, y a «TIRAR» para descartar (los objetos quedan en el piso); doble toque usa un consumible o elige la granada.
 - **Acomodo** (`Carry.sync_layout`, `Actor.layout`): lo que lleva el operador (inventario, granadas, minas y munición de sus armas) se reparte en los espacios; el contenido real manda y el acomodo elegido se conserva. La barra de uso rápido ahora muestra los espacios de cinturón y chaleco tal como están. Prueba `acomodo`.

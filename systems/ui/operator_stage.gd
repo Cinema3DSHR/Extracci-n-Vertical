@@ -121,3 +121,9 @@ func focus(target_y: float, dist: float) -> void:
 	_target = Vector3(0, target_y, 0)
 	_dist = dist
 	_update_cam()
+
+## Mira a un punto del mundo del visor desde cerca (para ver el daño de una zona).
+func focus_world(p: Vector3, dist: float) -> void:
+	_target = p
+	_dist = dist
+	_update_cam()

@@ -19,6 +19,7 @@ var _grid_box: VBoxContainer
 var _info: Label
 var _health: Control
 var _inj_box: VBoxContainer
+var _zone_box: VBoxContainer
 var _status := ""
 var _dirty := false
 var _zone_sel := -1
@@ -214,15 +215,47 @@ func _place_hotspots() -> void:
 			tries += 1
 		placed.append(pt)
 		h.position = pt - h.size * 0.5
-		h.selected = _zones.find(e) == _zone_sel
+		var zi := _zones.find(e)
+		h.selected = zi == _zone_sel
+		h.visible = (zi == _zone_sel) if _zone_sel >= 0 else zi < 8        # de cerca sólo la zona elegida; de lejos las primeras 8
 
 func _select_zone(i: int) -> void:
 	_zone_sel = i
 	var e: Dictionary = _zones[i]
 	var it := str(e.item)
 	var have := player.inventory.count(it)
-	_status = "%s — se trata con %s (%d)" % [str(e.label).capitalize(), str(Inventory.def(it).get("name", it)), have]
+	var detail := ""
+	for t in player.injuries.log:                          # lo que realmente pasó (de la anatomía del juego)
+		if str(e.label).split(" ")[0] in str(t).to_lower():
+			detail = str(t)
+	_status = "%s%s\nSe trata con %s (%d)" % [str(e.label).capitalize(), (": " + detail) if detail != "" else "", str(Inventory.def(it).get("name", it)), have]
+	_focus_zone(i)
 	_rebuild_injuries()
+
+## Acerca la cámara a la zona y abre los rayos X sólo ahí (con todo el daño real: heridas, huesos partidos, órganos).
+func _focus_zone(i: int) -> void:
+	var sa := AnatomyBody.for_actor(_stage.op)
+	var e: Dictionary = _zones[i]
+	var wp := sa.bind_to_world(str(e.node), e.pos)
+	_stage.focus_world(wp, 1.5)
+	var zl: Array = [{"node": str(e.node), "pos": e.pos}]
+	for k in _zones.size():                                # otras heridas pegadas a esa zona entran en la misma ventana
+		if k != i and zl.size() < 4:
+			var o: Dictionary = _zones[k]
+			if sa.bind_to_world(str(o.node), o.pos).distance_to(wp) < 0.22 and str(o.node) != str(e.node):
+				zl.append({"node": str(o.node), "pos": o.pos})
+	sa.show_xray(zl, 9999.0, false, 0.17)
+	_place_hotspots_later()
+
+func _focus_all() -> void:
+	_zone_sel = -1
+	_status = ""
+	_stage.focus(1.02, 3.3)
+	_open_xray()
+
+func _place_hotspots_later() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_place_hotspots()
 
 func _apply(id: String) -> void:
@@ -231,24 +264,36 @@ func _apply(id: String) -> void:
 func _rebuild_injuries() -> void:
 	for c in _inj_box.get_children():
 		c.queue_free()
+	if _zone_box:
+		for c in _zone_box.get_children():
+			c.queue_free()
+		var lt := Label.new()
+		lt.text = "LESIONES (%d)" % _zones.size() if not _zones.is_empty() else "SIN LESIONES"
+		lt.add_theme_font_size_override("font_size", 15)
+		_zone_box.add_child(lt)
+		for zi in _zones.size():
+			var zz: Dictionary = _zones[zi]
+			var zb := Button.new()
+			var zit := str(zz.item)
+			zb.text = "%s  →  %s" % [str(zz.label).capitalize(), str(Inventory.def(zit).get("name", zit))]
+			zb.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			zb.add_theme_font_size_override("font_size", 13)
+			zb.toggle_mode = true
+			zb.button_pressed = zi == _zone_sel
+			var zidx := zi
+			zb.pressed.connect(func(): _select_zone(zidx))
+			_zone_box.add_child(zb)
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", 14)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.text = _status if _status != "" else ("Zonas dañadas: tocá el punto rojo del cuerpo." if not _zones.is_empty() else "Sin lesiones.")
 	l.add_theme_color_override("font_color", MUTED if _zones.is_empty() or _status == "" else INK)
 	_inj_box.add_child(l)
-	for zi in mini(_zones.size(), 6):                         # lista de zonas dañadas (también se pueden tocar acá)
-		var zz: Dictionary = _zones[zi]
-		var zb := Button.new()
-		var zit := str(zz.item)
-		zb.text = "%s  →  %s" % [str(zz.label).capitalize(), str(Inventory.def(zit).get("name", zit))]
-		zb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		zb.add_theme_font_size_override("font_size", 13)
-		zb.toggle_mode = true
-		zb.button_pressed = zi == _zone_sel
-		var zidx := zi
-		zb.pressed.connect(func(): _select_zone(zidx))
-		_inj_box.add_child(zb)
+	if _zone_sel >= 0:
+		var vb := Button.new()
+		vb.text = "VER TODO EL CUERPO"
+		vb.pressed.connect(_focus_all)
+		_inj_box.add_child(vb)
 	if _zone_sel >= 0 and _zone_sel < _zones.size():
 		var it := str(_zones[_zone_sel].item)
 		var b := Button.new()
@@ -267,7 +312,6 @@ func _rebuild_injuries() -> void:
 func _rebuild() -> void:
 	_dirty = false
 	Carry.sync_layout(player)
-	_rebuild_injuries()
 	for c in _grid_box.get_children():
 		c.queue_free()
 	_grid_box.add_child(_weapons_row())
@@ -275,6 +319,15 @@ func _rebuild() -> void:
 		_grid_box.add_child(_container(kind))
 	var tr := Cell_trash()
 	_grid_box.add_child(tr)
+	var zsc := ScrollContainer.new()
+	zsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	zsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_zone_box = VBoxContainer.new()
+	_zone_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_zone_box.add_theme_constant_override("separation", 3)
+	zsc.add_child(_zone_box)
+	_grid_box.add_child(zsc)
+	_rebuild_injuries()
 	_info.text = "Arrastrá entre espacios para reacomodar · soltá en TIRAR para descartar · doble toque usa un consumible. Cinturón y chaleco = uso rápido."
 
 func Cell_trash() -> Control:
