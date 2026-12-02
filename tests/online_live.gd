@@ -1,13 +1,16 @@
 extends Node
-## Prueba EN VIVO contra el proyecto de Supabase de data/online.json (necesita red). Dos usuarios anónimos: perfil, ranking, y tiempo real por
-## canales privados (el global y el de una celda): se mandan mensajes entre sí y se mide la latencia. Termina con «OK …» o «FALLA …».
+## Prueba EN VIVO contra el proyecto de Supabase de data/online.json (necesita red): cuenta con correo y contraseña, ID de jugador, progreso en la
+## nube, logros, jugadores en línea, búsqueda de partida con salas de 10 y ranking; y, si el entorno deja abrir WebSockets, el tiempo real por
+## canales privados (mensajes entre dos clientes, latencia). Termina con «OK …», «FALLA …» o «REST OK … TIEMPO REAL NO PROBADO».
 ##   godot --headless --path . tests/online_live.tscn
-var cfg := {}
+func _fail(msg: String) -> void:
+	print("FALLA ", msg)
+	get_tree().quit(1)
 
 func _client() -> Array:
 	var api := SupabaseApi.new()
-	api.base_url = str(cfg.url)
-	api.anon_key = str(cfg.anon_key)
+	api.base_url = str(Online.cfg.url)
+	api.anon_key = str(Online.cfg.anon_key)
 	add_child(api)
 	var sock := PhoenixSocket.new()
 	sock.base_url = api.base_url
@@ -15,85 +18,101 @@ func _client() -> Array:
 	add_child(sock)
 	return [api, sock]
 
-func _fail(msg: String) -> void:
-	print("FALLA ", msg)
-	get_tree().quit(1)
-
 func _ready() -> void:
-	cfg = OnlineClient.load_config()
-	if cfg.is_empty():
+	if not Online.available():
 		_fail("no hay data/online.json")
 		return
+	var tag := randi() % 900000 + 100000
+	var mail := "evlive%d@example.com" % tag
+	# 1) cuenta del juego (el autoload Online): crear, ID, progreso en la nube, logros, en línea, sala
+	var err: String = await Online.sign_up(mail, "Prueba1234!", "Live%d" % tag)
+	if err != "" or not Online.signed or Online.player_no < 10001:
+		_fail("crear cuenta: «%s» (ID %d)" % [err, Online.player_no])
+		return
+	var rev0 := Profile.cloud_rev                                           # (al crear la cuenta ya se subió la partida local: revisión 1)
+	Profile.credits = 4321
+	if rev0 != 1 or not await Online.push_save() or Profile.cloud_rev != 2:
+		_fail("subir la partida a la nube (revisión inicial %d, ahora %d)" % [rev0, Profile.cloud_rev])
+		return
+	Profile.credits = 1
+	Profile.cloud_rev = 1                                                # «otro dispositivo» desactualizado: la nube tiene una revisión más nueva
+	await Online.sync_save()
+	if Profile.credits != 4321 or Profile.cloud_rev != 2:
+		_fail("bajar la partida de la nube (créditos %d, rev %d)" % [Profile.credits, Profile.cloud_rev])
+		return
+	var keys: Array = await Online.unlock_achievements(["primera_extraccion", "cazador"])
+	var again: Array = await Online.unlock_achievements(["primera_extraccion"])
+	if keys.size() != 2 or not again.is_empty() or (await Online.my_achievements()).size() != 2:
+		_fail("logros: %s / %s" % [str(keys), str(again)])
+		return
+	var shown: int = await Online.refresh_count()
+	if shown < 100:
+		_fail("el número de jugadores en línea debía mostrar el objetivo configurado (%d)" % shown)
+		return
+	var m1: Dictionary = await Online.find_match("extraccion")
+	var m2: Dictionary = await Online.find_match("extraccion")             # el mismo usuario: se mueve a la misma sala (sin duplicarse)
+	if m1.is_empty() or int(m1.capacity) != 10 or int(m2.room_id) != int(m1.room_id) or int(m2.humans) != 1:
+		_fail("buscar partida: %s / %s" % [str(m1), str(m2)])
+		return
+	if not (await Online.find_match("deathmatch")).is_empty():
+		_fail("un modo sin habilitar no debía devolver sala")
+		return
+	var sub: Dictionary = await Online.submit_match(str(m1.map), "extraido", 3, 4500, 300)
+	if sub.is_empty():
+		_fail("ranking")
+		return
+	var rank: Dictionary = await Online.my_rank()
+	var top: Array = await Online.top_players(5)
+	await Online.leave_room(int(m1.room_id))
+	# 2) cerrar sesión e iniciar de nuevo con correo y contraseña (y con una mala)
+	Online.sign_out()
+	var bad: String = await Online.sign_in(mail, "equivocada")
+	var good: String = await Online.sign_in(mail, "Prueba1234!")
+	if bad == "" or good != "" or not Online.signed:
+		_fail("iniciar sesión: mala «%s», buena «%s»" % [bad, good])
+		return
+	var line := "cuenta ID %d · nube ✔ · logros ✔ · en línea %d · sala %d (%s) · puesto %d con %d pts" % [Online.player_no, shown, int(m1.room_id), str(m1.map), int(rank.get("rank", 0)), int(rank.get("points", 0))]
+	# 3) tiempo real (si el entorno deja abrir WebSockets)
 	var c1 := _client()
 	var c2 := _client()
-	var names := ["Live" + str(randi() % 9000 + 1000), "Live" + str(randi() % 9000 + 1000)]
-	var ids := []
-	for i in 2:
-		var cl: Array = c1 if i == 0 else c2
-		var r: Dictionary = await (cl[0] as SupabaseApi).sign_in_anonymous()
-		if not r.ok:
-			_fail("registro anónimo %d: %s" % [i, str(r)])
-			return
-		(cl[0] as SupabaseApi).token = str(r.data.access_token)
-		(cl[1] as PhoenixSocket).token = str(r.data.access_token)
-		var p: Dictionary = await (cl[0] as SupabaseApi).call_fn("ensure_profile", {"p_name": names[i]})
-		if not p.ok:
-			_fail("perfil %d: %s" % [i, str(p)])
-			return
-		ids.append(str(p.data.id).left(8))
-	# ranking
-	var s1: Dictionary = await (c1[0] as SupabaseApi).call_fn("submit_result", {"p_map": "torre", "p_result": "extraido", "p_kills": 2, "p_loot": 900, "p_secs": 200})
-	var top: Dictionary = await (c2[0] as SupabaseApi).call_fn("top_players", {"p_limit": 10})
-	if not s1.ok or not top.ok or (top.data as Array).is_empty():
-		_fail("ranking: %s / %s" % [str(s1), str(top)])
-		return
-	# tiempo real
-	var got := {"hb": 0, "p": 0, "lat": []}
+	for c in [c1, c2]:
+		(c[1] as PhoenixSocket).token = Online.access_token
 	var room := "g:live:%d" % (randi() % 100000)
-	var cell := "c:live:1:0_1"
+	var cellc := "c:live:1:0_1"
+	var beat := "h:live:1:0_1"
+	var got := {"hb": 0, "p": 0, "h": 0, "lat": []}
 	(c2[1] as PhoenixSocket).broadcast_received.connect(func(t, e, p):
-		if e == "hb":
+		if e == "hb" and t == room:
 			got.hb += 1
 			got.lat.append(Time.get_ticks_msec() - int(p.get("t", 0)))
-		elif e == "p":
-			got.p += 1)
+		elif e == "p" and t == cellc:
+			got.p += 1
+		elif e == "hb" and t == beat:
+			got.h += 1)
 	var joined := {}
-	for cl in [c1, c2]:
-		(cl[1] as PhoenixSocket).joined.connect(func(t): joined[t] = int(joined.get(t, 0)) + 1)
-		(cl[1] as PhoenixSocket).join_failed.connect(func(t, r): print("join_failed ", t, " ", r))
-		(cl[1] as PhoenixSocket).open_socket()
-		(cl[1] as PhoenixSocket).join(room)
-		(cl[1] as PhoenixSocket).join(cell)
+	var denied := [false]
+	for c in [c1, c2]:
+		(c[1] as PhoenixSocket).joined.connect(func(t): joined[t] = int(joined.get(t, 0)) + 1)
+		(c[1] as PhoenixSocket).open_socket()
+		for tp in [room, cellc, beat]:
+			(c[1] as PhoenixSocket).join(tp)
+	(c1[1] as PhoenixSocket).join_failed.connect(func(t, _r): if t == "x:cualquiera:1": denied[0] = true)
+	(c1[1] as PhoenixSocket).join("x:cualquiera:1")
 	var t0 := Time.get_ticks_msec()
-	while (int(joined.get(room, 0)) < 2 or int(joined.get(cell, 0)) < 2) and Time.get_ticks_msec() - t0 < 12000:
+	while (int(joined.get(room, 0)) < 2 or int(joined.get(cellc, 0)) < 2 or int(joined.get(beat, 0)) < 2) and Time.get_ticks_msec() - t0 < 8000:
 		await get_tree().process_frame
-	if int(joined.get(room, 0)) < 2 or int(joined.get(cell, 0)) < 2:
-		print("REST OK (registro anónimo, perfil, ranking) · TIEMPO REAL NO PROBADO: no se pudo abrir el WebSocket desde este entorno (%s)" % str(joined))
+	if int(joined.get(room, 0)) < 2:
+		print("REST OK (", line, ") · TIEMPO REAL NO PROBADO: no se pudo abrir el WebSocket desde este entorno")
 		get_tree().quit(2)
 		return
-	var join_ms := Time.get_ticks_msec() - t0
 	for i in 10:
-		(c1[1] as PhoenixSocket).send_broadcast(room, "hb", {"i": ids[0], "x": 100 + i, "y": 0, "t": Time.get_ticks_msec()})
-		(c1[1] as PhoenixSocket).send_broadcast(cell, "p", InterestGrid.pack(ids[0], Vector3(5.0 + i, 1.0, 0), 2.0, 0, 1.0))
+		(c1[1] as PhoenixSocket).send_broadcast(room, "hb", {"i": "live", "t": Time.get_ticks_msec()})
+		(c1[1] as PhoenixSocket).send_broadcast(cellc, "p", InterestGrid.pack("live", Vector3(5.0 + i, 1.0, 0), 2.0, 0, 1.0))
+		(c1[1] as PhoenixSocket).send_broadcast(beat, "hb", InterestGrid.pack("live", Vector3(5.0 + i, 1.0, 0), 0.0, 0, 1.0))
 		await get_tree().create_timer(0.1).timeout
 	await get_tree().create_timer(1.5).timeout
 	var lat: Array = got.lat
 	lat.sort()
-	var med := int(lat[lat.size() / 2]) if not lat.is_empty() else -1
-	# lo que no es de un jugador no debe pasar: un canal con otro nombre está denegado por las políticas
-	var bad := "x:cualquiera:1"
-	var jf := [false]
-	(c1[1] as PhoenixSocket).join_failed.connect(func(t, r): if t == bad: jf[0] = true)
-	(c1[1] as PhoenixSocket).join(bad)
-	await get_tree().create_timer(2.0).timeout
-	var denied: bool = jf[0] or not (c1[1] as PhoenixSocket).joined_topics().has(bad)
-	for cl in [c1, c2]:
-		(cl[1] as PhoenixSocket).close_socket()
-	if got.hb < 8 or got.p < 8:
-		_fail("mensajes recibidos: latidos %d, posiciones %d de 10" % [got.hb, got.p])
-		return
-	if not denied:
-		_fail("un canal fuera de g:/c: no debía poder unirse")
-		return
-	print("OK unión a canales %d ms · latidos %d/10 · posiciones %d/10 · latencia mediana %d ms · ranking: %s primero con %s pts" % [join_ms, got.hb, got.p, med, str((top.data as Array)[0].name), str((top.data as Array)[0].points)])
-	get_tree().quit(0)
+	var ok: bool = got.hb >= 8 and got.p >= 8 and got.h >= 8 and denied[0]
+	print(("OK " if ok else "FALLA ") + line + " · tiempo real: global %d/10, rápido %d/10, latidos %d/10, canal ajeno denegado: %s, latencia mediana %d ms" % [got.hb, got.p, got.h, str(denied[0]), int(lat[lat.size() / 2]) if not lat.is_empty() else -1])
+	get_tree().quit(0 if ok else 1)

@@ -87,22 +87,41 @@ func show_menu(result := {}) -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
 	v.add_child(gap)
-	var items := [["JUGAR · Torre Alfa", func(): start_game("torre"), true], ["JUGAR · Abismo Vertical", func(): start_game("abismo"), true],
-		["ARMERÍA", _armory, false], ["MERCADO", _market, false], ["RANKING", _ranking, false], ["DEPÓSITO Y EQUIPO", _loadout, false], ["ESPECIALIDAD · " + Specialty.name_of(Profile.specialty), _cycle_spec, false], ["MODO PRÁCTICA", start_practice, false], ["CONFIGURACIÓN", _settings, false],
-		["ANALIZAR RENDIMIENTO", _probe, false], ["SALIR", func(): get_tree().quit(), false]]
-	for d in items:
+	_online_lbl = Label.new()
+	_online_lbl.add_theme_font_size_override("font_size", 16)
+	_online_lbl.add_theme_color_override("font_color", Color(0.1, 0.45, 0.2))
+	_online_lbl.text = _online_text()
+	v.add_child(_online_lbl)
+	_refresh_online_label()
+	var mk := func(text: String, cb: Callable, primary := false, size := Vector2(380, 46), fs := 24, enabled := true) -> Button:
 		var b := Button.new()
-		b.text = d[0]
+		b.text = text
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(380, 46)
-		b.add_theme_font_size_override("font_size", 24)
-		if d[2]:
+		b.custom_minimum_size = size
+		b.add_theme_font_size_override("font_size", fs)
+		b.disabled = not enabled
+		if primary:
 			b.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.TEXT, 10, UiTheme.TEXT, 2))
 			b.add_theme_color_override("font_color", Color.WHITE)
 			b.add_theme_color_override("font_hover_color", Color.WHITE)
 			b.add_theme_stylebox_override("hover", UiTheme.box(Color(0.25, 0.25, 0.28), 10, UiTheme.TEXT, 2))
-		b.pressed.connect(d[1])
-		v.add_child(b)
+		b.pressed.connect(cb)
+		return b
+	v.add_child(mk.call("BUSCAR PARTIDA", _search, true))
+	v.add_child(mk.call("SIN CONEXIÓN · Torre Alfa", func(): start_game("torre"), false, Vector2(380, 38), 19))
+	v.add_child(mk.call("SIN CONEXIÓN · Abismo Vertical", func(): start_game("abismo"), false, Vector2(380, 38), 19))
+	v.add_child(mk.call("DEPÓSITO Y EQUIPO", _loadout, false, Vector2(380, 42), 21))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 6)
+	v.add_child(g)
+	for d in [["ARMERÍA", _armory], ["MERCADO", _market], ["RANKING", _ranking], ["CUENTA", _account], ["MODO PRÁCTICA", start_practice],
+			["ESPECIALIDAD · " + Specialty.name_of(Profile.specialty), _cycle_spec], ["CONFIGURACIÓN", _settings], ["ANALIZAR RENDIMIENTO", _probe]]:
+		g.add_child(mk.call(d[0], d[1], false, Vector2(186, 38), 15))
+	var story: Button = mk.call("HISTORIA · próximamente", func(): pass, false, Vector2(186, 38), 15, false)
+	g.add_child(story)
+	g.add_child(mk.call("SALIR", func(): get_tree().quit(), false, Vector2(186, 38), 15))
 	var credits := Label.new()
 	credits.text = "Animaciones: Mixamo · Personajes y armas: Operación Nexus · Anatomía: BodyParts3D (DBCLS, CC BY 4.0) · Modelos: bibliotecas libres de Sweet Home 3D"
 	credits.add_theme_font_size_override("font_size", 12)
@@ -111,12 +130,55 @@ func show_menu(result := {}) -> void:
 	credits.position = Vector2(20, 696)
 	menu.add_child(credits)
 
+var _online_lbl: Label
+
+func _online_text() -> String:
+	if Online.signed:
+		return "● EN LÍNEA: %d jugadores · %s" % [Online.online_count, Online.player_name]
+	return "○ Sin cuenta: creá una en CUENTA para jugar en línea"
+
+func _refresh_online_label() -> void:
+	if not Online.available():
+		return
+	if not Online.signed:
+		await Online.restore()
+	if Online.signed:
+		await Online.refresh_count()
+	if _online_lbl and is_instance_valid(_online_lbl):
+		_online_lbl.text = _online_text()
+
+## BUSCAR PARTIDA: pide cuenta si falta; si no, elige el modo y busca sala.
+func _search() -> void:
+	_free_stage()
+	if not Online.signed:
+		_account(true)
+		return
+	var m := MatchmakingScreen.new()
+	ui.add_child(m)
+	m.closed.connect(func():
+		m.queue_free()
+		show_menu())
+	m.found.connect(func(info: Dictionary):
+		m.queue_free()
+		start_game(str(info.map), info))
+
+func _account(then_search := false) -> void:
+	_free_stage()
+	var a := AccountScreen.new()
+	ui.add_child(a)
+	a.closed.connect(func():
+		a.queue_free()
+		if then_search and Online.signed:
+			_search()
+		else:
+			show_menu())
+
 func _free_stage() -> void:
 	if stage:
 		stage.queue_free()
 		stage = null
 
-func start_game(map := "torre") -> void:
+func start_game(map := "torre", info := {}) -> void:
 	_free_stage()
 	if menu:
 		menu.queue_free()
@@ -125,6 +187,7 @@ func start_game(map := "torre") -> void:
 		game.queue_free()
 	game = Game.new()
 	game.map_id = map
+	game.match_info = info
 	add_child(game)
 	game.match_over.connect(func(r: Dictionary):
 		get_tree().paused = false

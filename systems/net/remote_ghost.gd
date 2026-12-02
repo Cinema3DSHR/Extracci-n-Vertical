@@ -14,6 +14,7 @@ var _step_t := 0.4
 var _prev := Vector3.ZERO
 var _speed := 0.0
 var body: MeshInstance3D
+var _label: Label3D
 
 func _ready() -> void:
 	set_meta("no_tech", true)
@@ -29,6 +30,7 @@ func _ready() -> void:
 	body.material_override = m
 	add_child(body)
 	var lb := Label3D.new()
+	_label = lb
 	lb.text = display_name
 	lb.font_size = 40
 	lb.pixel_size = 0.004
@@ -38,6 +40,11 @@ func _ready() -> void:
 	add_child(lb)
 	global_position = target
 	_prev = target
+
+func set_display_name(n: String) -> void:
+	display_name = n
+	if _label:
+		_label.text = n
 
 ## Llega una posición nueva (de un latido o de un mensaje rápido).
 func update_from(pos: Vector3, vx: float, fl: int, face: float) -> void:

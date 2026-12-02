@@ -34,7 +34,7 @@ var _reply_t := -1.0
 var _state := "idle"                 ## idle · joining · running
 var _census_t := 0.0
 
-func start(on: OnlineClient, a: Actor, parent: Node, map: String, fh: float, width: float, nfloors: int) -> void:
+func start(on: OnlineClient, a: Actor, parent: Node, map: String, fh: float, width: float, nfloors: int, room_id := 1) -> void:
 	online = on
 	sock = on.socket
 	actor = a
@@ -50,7 +50,7 @@ func start(on: OnlineClient, a: Actor, parent: Node, map: String, fh: float, wid
 	sock.broadcast_received.connect(_on_broadcast)
 	NoiseBus.heard.connect(_on_noise)
 	sock.open_socket()
-	_join_room(1)
+	_join_room(room_id)
 
 func stop() -> void:
 	if sock == null:
@@ -81,7 +81,7 @@ func _join_room(r: int) -> void:
 
 func _on_joined(topic: String) -> void:
 	if topic == InterestGrid.channel_global(map_id, room) and _state == "joining":
-		sock.send_broadcast(topic, "hello", {"i": my_id})              # los que ya están contestan enseguida con su posición
+		sock.send_broadcast(topic, "hello", InterestGrid.pack_named(my_id, online.player_name, actor.global_position, 0.0, 0, actor.facing))              # los que ya están contestan enseguida con su posición
 		stats.hello += 1
 
 func _on_join_failed(topic: String, _reason: String) -> void:
@@ -89,10 +89,6 @@ func _on_join_failed(topic: String, _reason: String) -> void:
 		_state = "idle"
 
 func _finish_census() -> void:
-	if peers.size() >= max_players - 1 and room < max_room:                # sala llena: se prueba la siguiente
-		sock.leave(InterestGrid.channel_global(map_id, room))
-		_join_room(room + 1)
-		return
 	_state = "running"
 	room_ready.emit(room, peers.size())
 
@@ -102,7 +98,7 @@ func _process(delta: float) -> void:
 		return
 	if _state == "joining":
 		_census_t += delta
-		if _census_t >= 1.5 and sock.joined_topics().has(InterestGrid.channel_global(map_id, room)):
+		if _census_t >= 0.6 and sock.joined_topics().has(InterestGrid.channel_global(map_id, room)):
 			_finish_census()
 		return
 	if _state != "running":
@@ -153,7 +149,7 @@ func _publish(delta: float) -> void:
 
 func _send_hb(gtopic: String) -> void:
 	var p := actor.global_position
-	sock.send_broadcast(gtopic, "hb", InterestGrid.pack(my_id, p, actor.velocity.x, _flags(), actor.facing))
+	sock.send_broadcast(gtopic, "hb", InterestGrid.pack_named(my_id, online.player_name, p, actor.velocity.x, _flags(), actor.facing))
 	stats.hb += 1
 	_last_pos = p
 
@@ -189,6 +185,9 @@ func _on_broadcast(topic: String, event: String, payload: Dictionary) -> void:
 		"hello":
 			if str(payload.get("i", "")) != my_id:
 				_reply_t = randf_range(0.05, 0.6)               # contesta con su posición (escalonado para no juntar mensajes)
+				var hd := InterestGrid.unpack(payload)
+				if hd.id != "":
+					_update_peer(hd, false)
 		"hb", "p":
 			var d := InterestGrid.unpack(payload)
 			if d.id == my_id or d.id == "":
@@ -209,7 +208,8 @@ func _update_peer(d: Dictionary, fast: bool) -> void:
 	var id: String = d.id
 	var cell := InterestGrid.cell_of(d.pos, floor_h, cols, floors)
 	var is_new := not peers.has(id)
-	peers[id] = {"pos": d.pos, "vel": d.vel, "flags": d.flags, "facing": d.facing, "cell": cell, "t": Time.get_ticks_msec() / 1000.0, "fast": fast}
+	var known_name := str(d.name) if str(d.name) != "" else str(peers.get(id, {}).get("name", ""))
+	peers[id] = {"name": known_name, "pos": d.pos, "vel": d.vel, "flags": d.flags, "facing": d.facing, "cell": cell, "t": Time.get_ticks_msec() / 1000.0, "fast": fast}
 	if is_new:
 		peer_joined.emit(id)
 	var tier := InterestGrid.tier_of(_my_cell, cell) if _my_cell.x >= 0 else InterestGrid.Tier.FAR
@@ -220,10 +220,12 @@ func _update_peer(d: Dictionary, fast: bool) -> void:
 	if g == null:
 		g = RemoteGhost.new()
 		g.peer_id = id
-		g.display_name = id
+		g.display_name = known_name if known_name != "" else "Operador"
 		g.target = d.pos
 		ghost_parent.add_child(g)
 		ghosts[id] = g
+	if known_name != "":
+		g.set_display_name(known_name)
 	g.update_from(d.pos, d.vel, d.flags, d.facing)
 
 func _age_peers() -> void:
@@ -233,6 +235,10 @@ func _age_peers() -> void:
 		var limit := InterestGrid.STALE_SECONDS if ghosts.has(id) else InterestGrid.FAR_STALE_SECONDS
 		if now - float(p.t) > limit:
 			_remove_peer(str(id))
+
+## Humanos en la sala según lo que se ve en la red (vos + los que mandaron algo hace poco).
+func humans_seen() -> int:
+	return 1 + peers.size()
 
 func _remove_peer(id: String) -> void:
 	if peers.erase(id):

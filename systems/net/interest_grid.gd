@@ -82,8 +82,14 @@ static func pack(id: String, pos: Vector3, vel_x: float, flags: int, facing: flo
 	return {"i": id.left(8), "x": int(round(pos.x * 20.0)), "y": int(round(pos.y * 20.0)), "v": int(round(vel_x * 10.0)), "s": flags, "f": 1 if facing >= 0.0 else -1}
 
 static func unpack(d: Dictionary) -> Dictionary:
-	return {"id": str(d.get("i", "")), "pos": Vector3(float(d.get("x", 0)) / 20.0, float(d.get("y", 0)) / 20.0, 0.0), "vel": float(d.get("v", 0)) / 10.0,
+	return {"id": str(d.get("i", "")), "name": str(d.get("n", "")), "pos": Vector3(float(d.get("x", 0)) / 20.0, float(d.get("y", 0)) / 20.0, 0.0), "vel": float(d.get("v", 0)) / 10.0,
 		"flags": int(d.get("s", 0)), "facing": float(d.get("f", 1))}
+
+## Con el apodo (sólo en el saludo y en el latido global lento: no hace falta en cada mensaje).
+static func pack_named(id: String, name: String, pos: Vector3, vel_x: float, flags: int, facing: float) -> Dictionary:
+	var d := pack(id, pos, vel_x, flags, facing)
+	d["n"] = name.left(20)
+	return d
 
 ## Evento de ruido fuerte: {i, x, y, r (radio en metros), k (tipo)}.
 static func pack_noise(id: String, pos: Vector3, radius: float) -> Dictionary:

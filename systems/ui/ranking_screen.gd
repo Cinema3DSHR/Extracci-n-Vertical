@@ -77,8 +77,8 @@ func _row(cols: Array, bold := false, hl := false) -> Control:
 
 func _load() -> void:
 	_me.text = "Conectando…"
-	if not Online.available() or not await Online.start(""):
-		_me.text = "Sin conexión: el ranking necesita internet."
+	if not Online.available() or not (Online.signed or await Online.restore()):
+		_me.text = "Iniciá sesión en CUENTA para ver el ranking."
 		return
 	_name_edit.text = Online.player_name
 	var mine: Dictionary = await Online.my_rank()
@@ -94,7 +94,7 @@ func _load() -> void:
 
 func _rename() -> void:
 	_status.text = "…"
-	var ok: bool = await Online.rename_player(_name_edit.text)
-	_status.text = "Listo" if ok else "Nombre inválido o en uso"
-	if ok:
+	var err: String = await Online.rename_player(_name_edit.text)
+	_status.text = "Listo" if err == "" else err
+	if err == "":
 		_load()

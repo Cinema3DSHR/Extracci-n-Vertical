@@ -471,10 +471,50 @@ func add_credits(n: int) -> void:
 
 var specialty := "radar"            ## especialidad elegida (ver Specialty)
 
+var cloud_rev := 0                ## última revisión de la partida guardada en la nube que este dispositivo conoce
+signal saved                       ## cada vez que se guarda en disco (el cliente en línea programa la subida)
+
+## Todo lo que se guarda (disco y nube).
+func to_dict() -> Dictionary:
+	return {"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty,
+		"supplies": supplies, "stash_cap": stash_cap, "gear": gear, "worn": worn, "contents": contents, "mag": mag_lvl}
+
 func save() -> void:
+	var d := to_dict()
+	d["cloud_rev"] = cloud_rev
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty, "supplies": supplies, "stash_cap": stash_cap, "gear": gear, "worn": worn, "contents": contents, "mag": mag_lvl}, "\t"))
+		f.store_string(JSON.stringify(d, "\t"))
+	saved.emit()
+
+## Aplica un diccionario guardado (disco o nube), validando lo que cambió entre versiones del juego.
+func from_dict(d: Dictionary) -> void:
+	credits = int(d.get("credits", START_CREDITS))
+	owned = (d.get("owned", ["m1911", "m4a1"]) as Array).filter(func(x): return Firearm.all_stats().has(str(x)))
+	equipped = d.get("equipped", equipped)
+	ammo = d.get("ammo", {})
+	selected = d.get("selected", {})
+	supplies = d.get("supplies", {})
+	stash_cap = int(d.get("stash_cap", 30))
+	gear = (d.get("gear", []) as Array).filter(func(x): return x is Dictionary and Gear.is_gear(str(x.get("id", ""))))
+	worn = d.get("worn", {})
+	if worn.is_empty():      # perfiles anteriores: equipo básico
+		worn = {"vest": Gear.piece("vest_1"), "belt": Gear.piece("belt_1"), "pack": Gear.piece("pack_1")}
+	contents = d.get("contents", {"vest": [], "belt": [], "pack": []})
+	mag_lvl = d.get("mag", {})
+	_fit_contents()
+	specialty = str(d.get("specialty", "radar"))
+	if not Specialty.DEFS.has(specialty):
+		specialty = "radar"
+	for slot in ["primary", "secondary"]:
+		if str(equipped.get(slot, "x")) == "":
+			continue
+		if not Firearm.all_stats().has(str(equipped.get(slot, ""))) or not owned.has(equipped.get(slot, "")):
+			equipped[slot] = "m4a1" if slot == "primary" else "m1911"
+	if not owned.has("m1911"):
+		owned.append("m1911")
+	if not owned.has("m4a1"):
+		owned.append("m4a1")
 
 func load_profile() -> void:
 	if not FileAccess.file_exists(PATH):
@@ -482,32 +522,8 @@ func load_profile() -> void:
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	if d is Dictionary:
-		credits = int(d.get("credits", START_CREDITS))
-		owned = (d.get("owned", ["m1911", "m4a1"]) as Array).filter(func(x): return Firearm.all_stats().has(str(x)))
-		equipped = d.get("equipped", equipped)
-		ammo = d.get("ammo", {})
-		selected = d.get("selected", {})
-		supplies = d.get("supplies", {})
-		stash_cap = int(d.get("stash_cap", 30))
-		gear = (d.get("gear", []) as Array).filter(func(x): return x is Dictionary and Gear.is_gear(str(x.get("id", ""))))
-		worn = d.get("worn", {})
-		if worn.is_empty():      # perfiles anteriores: equipo básico
-			worn = {"vest": Gear.piece("vest_1"), "belt": Gear.piece("belt_1"), "pack": Gear.piece("pack_1")}
-		contents = d.get("contents", {"vest": [], "belt": [], "pack": []})
-		mag_lvl = d.get("mag", {})
-		_fit_contents()
-		specialty = str(d.get("specialty", "radar"))
-		if not Specialty.DEFS.has(specialty):
-			specialty = "radar"
-		for slot in ["primary", "secondary"]:
-			if str(equipped.get(slot, "x")) == "":
-				continue
-			if not Firearm.all_stats().has(str(equipped.get(slot, ""))) or not owned.has(equipped.get(slot, "")):
-				equipped[slot] = "m4a1" if slot == "primary" else "m1911"
-		if not owned.has("m1911"):
-			owned.append("m1911")
-		if not owned.has("m4a1"):
-			owned.append("m4a1")
+		from_dict(d)
+		cloud_rev = int(d.get("cloud_rev", 0))
 
 ## Carga un arma de la partida con lo que hay en el depósito: hasta 5 cargadores por tipo salen con el jugador.
 func load_weapon(w: Firearm, actor: Actor = null) -> void:

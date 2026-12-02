@@ -117,6 +117,7 @@ func _spawn_player() -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
+	_room_tick(delta)
 	if player == null:
 		return
 	var rd := delta / maxf(Engine.time_scale, 0.05)
@@ -197,31 +198,58 @@ var inventory_screen: RaidInventory
 
 ## Inventario sobre el mapa: el juego SIGUE corriendo; la cámara se acerca al operador (de frente) y el operador queda quieto.
 ## Con él se ven y tratan las lesiones (rayos X), se cambia de arma y se reacomoda o descarta lo que lleva.
-## Modo en línea (apagado por defecto): inicia sesión anónima y se une a la sala del mapa. Si algo falla, la partida sigue sin red.
+## Partida en línea (Buscar partida): sala de 10 asignada por el servidor. Se completa con rellenos de la IA hasta 10 y se van sacando a medida que
+## entran humanos. Si algo falla, la partida sigue sin red.
+var match_info := {}              ## {room_id, seed, capacity, humans, mode, map} de find_match (vacío = partida sin conexión)
+var roster: OperatorBots
+var _room_t := 0.0
+
 func _start_online() -> void:
-	if not Settings.online or not Online.available() or player == null or probe_mode:
+	if match_info.is_empty() or not Online.signed or player == null or probe_mode:
 		return
-	if not await Online.start(""):
-		return
+	var cap := int(match_info.get("capacity", 10))
+	var fill: bool = await Online.bots_enabled()
 	if over or not is_inside_tree():
 		return
+	roster = OperatorBots.new()
+	add_child(roster)
+	roster.setup(tower, player, int(match_info.get("seed", 1)), cap, int(match_info.get("humans", 1)), fill)
 	mesh = NetMesh.new()
 	add_child(mesh)
-	mesh.start(Online, player, self, map_id, float(tower.data.floor_h), float(tower.data.width), (tower.data.floors as Array).size() + 1)
+	mesh.start(Online, player, self, map_id, float(tower.data.floor_h), float(tower.data.width), (tower.data.floors as Array).size() + 1, int(match_info.get("room_id", 1)))
 
 func _stop_online() -> void:
 	if mesh and is_instance_valid(mesh):
 		mesh.stop()
 		mesh.queue_free()
 		mesh = null
+	if not match_info.is_empty() and Online.signed:
+		Online.leave_room(int(match_info.get("room_id", 0)))
+		match_info = {}
 
 func _exit_tree() -> void:
 	_stop_online()
 
-## Manda el resultado al ranking (el servidor limita valores y frecuencia). No bloquea ni falla si no hay red.
+## Cada ~30 s: avisa que seguís en la sala y se entera de cuántos humanos hay (entre el servidor y lo que se ve en la red).
+func _room_tick(delta: float) -> void:
+	if match_info.is_empty() or roster == null:
+		return
+	_room_t -= delta
+	if _room_t <= 0.0:
+		_room_t = 30.0
+		var n: int = await Online.room_ping(int(match_info.get("room_id", 0)))
+		if n > 0 and roster and is_instance_valid(roster):
+			roster.set_humans(maxi(n, mesh.humans_seen() if mesh else 1))
+
+## Manda el resultado al ranking y evalúa los logros (el servidor limita valores y frecuencia). No bloquea ni falla si no hay red.
 func _report(result: String, loot: int) -> void:
-	if Settings.online and Online.signed:
-		Online.submit_match(map_id, result, _kills, loot, int(_t))
+	if not Online.signed:
+		return
+	Online.submit_match(map_id, result, _kills, loot, int(_t))
+	var keys := Achievements.evaluate({"result": result, "kills": _kills, "loot": loot, "secs": int(_t)})
+	var fresh: Array = await Online.unlock_achievements(keys)
+	for k in fresh:
+		get_tree().call_group("hud", "toast", "Logro desbloqueado: %s" % Achievements.name_of(str(k)))
 
 func toggle_inventory() -> void:
 	if over:

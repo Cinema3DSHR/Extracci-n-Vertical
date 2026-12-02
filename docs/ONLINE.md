@@ -47,7 +47,17 @@ Lectura honesta: los cuadrantes ya gastan **~19 veces menos** que mandar todo a 
 ## Qué se probó y qué NO
 * ✔ En vivo contra el proyecto (desde Godot, con red): registro anónimo, perfil, ranking, rechazo de partidas seguidas, lectura propia por RLS, función denegada sin sesión (`tests/online_live.tscn`, parte REST).
 * ✔ Con pruebas automáticas (sin red): cuadrantes, vecinas, ritmos, mensajes compactos, protocolo Phoenix y la malla completa con un socket simulado (`red` y `malla` en `tools/run_tests.sh`).
-* ✘ **No se pudo probar el WebSocket de Realtime real** desde el entorno donde se programó (el proxy no deja pasar WebSockets). Falta ver en un teléfono/PC: unirse a canales privados (las políticas de `realtime.messages` no se verificaron), latencia real y fantasmas moviéndose. Para probarlo: `godot --headless --path . tests/online_live.tscn` en una PC con internet (imprime `OK …` con latencias) y luego dos teléfonos con «Modo en línea» encendido en Configuración.
+* ✔ (0.34) En vivo, incluido Realtime: dos clientes en canales privados g:/h:/c: reciben 10/10 mensajes y un canal con prefijo ajeno es denegado; latencia mediana medida 50 ms en una corrida y 1567 ms en otra (desde el entorno de desarrollo, por proxy): falta medirla en teléfonos.
+* ✘ (nota previa, ya superada) No se creía posible probar el WebSocket. Falta ver en un teléfono/PC: unirse a canales privados (las políticas de `realtime.messages` no se verificaron), latencia real y fantasmas moviéndose. Para probarlo: `godot --headless --path . tests/online_live.tscn` en una PC con internet (imprime `OK …` con latencias) y luego dos teléfonos con «Modo en línea» encendido en Configuración.
 
 ## Pendientes
 Validar partidas en el servidor (anti-trampa), ver a los demás con el modelo real del operador (hoy es un muñeco liviano), daño entre jugadores y bots compartidos, matchmaking por nivel, temporadas (columna `season`), cálculo real de gasto con la telemetría del juego (`NetMesh.stats`), pasar a Pro cuando haya jugadores.
+
+
+## Cuentas, salas y administración (0.34)
+* **Cuenta:** correo + contraseña (mín. 8), usuario único, ID de jugador desde 10001. Progreso y logros viven en el servidor (`profiles.save`, `achievements`).
+* **Salas:** `find_match(modo, mapa)`; 10 por sala; los de más van a otra. Relleno con operadores del lado del cliente (no consumen Realtime).
+* **Ajustes del dueño (SQL en el panel de Supabase):** `update app_config set value='250' where key='fake_online_target';` · `fake_online_enabled` = `false` para mostrar sólo el número real · `bots_enabled` = `false` para no rellenar · `capacity` = tamaño de sala.
+* **Aviso honesto:** el relleno sin etiqueta y el contador ficticio pueden considerarse engañosos (tiendas de apps, consumidor). Los resultados los informa el cliente (se puede hacer trampa; hay topes). Humano contra humano: el daño aún no se sincroniza.
+* **Supabase Pro** aporta: sin pausa por inactividad, más mensajes y conexiones simultáneas de Realtime (Free: 100 msg/s, 200 conexiones), copias de seguridad diarias, más base de datos y ancho de banda. Hasta ~10 jugadores simultáneos Free alcanza; salas de 20 o varias salas a la vez, pasar a Pro.
+* **Historia:** sólo un botón deshabilitado; falta diseñar escenas y la colaboración francotirador-operador.

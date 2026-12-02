@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "relleno"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -1180,3 +1180,57 @@ func g_malla(p: Actor) -> String:
 	onl.queue_free()
 	sock.queue_free()
 	return err
+
+## Cuentas y salas: apodos, logros y el relleno de la sala (toma el lugar de enemigos, se va a medida que entran humanos).
+func g_relleno(p: Actor) -> String:
+	var r1 := RandomNumberGenerator.new()
+	r1.seed = 777
+	var r2 := RandomNumberGenerator.new()
+	r2.seed = 777
+	var a := NameGen.batch(r1, 20)
+	var a2 := NameGen.batch(r2, 20)
+	if a != a2 or a.size() != 20:
+		return "los apodos con la misma semilla deben ser iguales y 20 distintos (%d)" % a.size()
+	for n in a:
+		if str(n).length() < 3 or str(n).length() > 20 or not RegEx.create_from_string("^[A-Za-z0-9_ .-]+$").search(str(n)):
+			return "apodo inválido: %s" % str(n)
+	var keys := Achievements.evaluate({"result": "extraido", "kills": 0, "loot": 21000, "secs": 700})
+	for want in ["primera_extraccion", "botin_5000", "botin_20000", "fantasma", "maraton"]:
+		if not (want in keys):
+			return "faltó el logro %s (%s)" % [want, str(keys)]
+	if "cazador" in Achievements.evaluate({"result": "muerto", "kills": 4, "loot": 0, "secs": 100}) or not ("cazador" in Achievements.evaluate({"result": "muerto", "kills": 5, "loot": 0, "secs": 100})):
+		return "cazador exige 5 bajas"
+	for k in Achievements.defs():
+		if not RegEx.create_from_string("^[a-z0-9_]{3,40}$").search(str(k)):
+			return "la clave del logro %s no cumple lo que acepta el servidor" % str(k)
+	var t := g.tower
+	var total := 0
+	for e in t.enemies:
+		if is_instance_valid(e) and not e.is_dead():
+			total += 1                                   # los muertos de pruebas anteriores no se reemplazan
+	if total < 3:
+		return "el mapa debía tener enemigos para tomar su lugar"
+	var rb := OperatorBots.new()
+	add_child(rb)
+	rb.setup(t, p, 4242, 10, 1, true)
+	var made := rb.bots.size()
+	if made != mini(9, total) or t.enemies.size() < total:
+		return "el relleno debía tomar el lugar de enemigos (rellenos %d de %d, enemigos %d → %d)" % [made, mini(9, total), total, t.enemies.size()]
+	var nm := {}
+	for bot in rb.bots:
+		var lbl := str(bot.get_meta("display_name", ""))
+		if lbl == "" or nm.has(lbl):
+			return "cada relleno debe tener su apodo distinto"
+		nm[lbl] = true
+	rb.set_humans(1 + made - 2)                      # entran humanos: se van saliendo rellenos
+	if rb.alive_count() != 2 + (9 - made) and rb.alive_count() != 2:
+		return "con %d humanos debían quedar %d rellenos (%d)" % [1 + made - 2, 10 - (1 + made - 2), rb.alive_count()]
+	rb.set_humans(10)
+	if rb.alive_count() != 0:
+		return "con la sala llena de humanos no debe quedar ningún relleno"
+	rb.enabled = false
+	rb.set_humans(1)
+	if rb.alive_count() != 0:
+		return "con los rellenos desactivados no debe haber ninguno"
+	rb.queue_free()
+	return ""

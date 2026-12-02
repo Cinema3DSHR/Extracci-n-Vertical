@@ -1,0 +1,7 @@
+{
+ "_doc": "Modos de la búsqueda de partida. enabled=false se muestra como «Próximamente». El servidor sólo acepta los modos con mapas en app_config.modes (supabase/schema_02_cuentas_y_salas.sql).",
+ "extraccion": {"name": "EXTRACCIÓN", "desc": "Entrá al edificio, saqueá y salí con vida.", "enabled": true},
+ "conquista": {"name": "CONQUISTA VERTICAL", "desc": "Controlá pisos y sumá puntos para tu equipo.", "enabled": false},
+ "muerte_equipos": {"name": "MUERTE POR EQUIPOS", "desc": "Dos equipos, un edificio.", "enabled": false},
+ "la_presa": {"name": "LA PRESA", "desc": "Cazá al objetivo antes de que escape.", "enabled": false}
+}

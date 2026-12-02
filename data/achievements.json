@@ -1,0 +1,12 @@
+{
+ "_doc": "Logros. Se evalúan al terminar cada partida (Achievements.evaluate) y se guardan en la cuenta (tabla achievements). Las claves deben cumplir ^[a-z0-9_]{3,40}$.",
+ "primera_extraccion": {"name": "Primera extracción", "desc": "Salí con vida de una raid."},
+ "cazador": {"name": "Cazador", "desc": "5 bajas en una sola raid."},
+ "botin_5000": {"name": "Buen botín", "desc": "Extraé con 5.000 de botín o más."},
+ "botin_20000": {"name": "Golpe maestro", "desc": "Extraé con 20.000 de botín o más."},
+ "fantasma": {"name": "Fantasma", "desc": "Extraé sin una sola baja."},
+ "maraton": {"name": "Maratón", "desc": "Extraé después de 10 minutos de raid."},
+ "arsenal": {"name": "Arsenal", "desc": "Tené 8 armas en el depósito."},
+ "ricachon": {"name": "Ricachón", "desc": "Juntá 20.000 créditos."},
+ "blindado": {"name": "Blindado", "desc": "Vestí un chaleco de nivel 3 o más."}
+}

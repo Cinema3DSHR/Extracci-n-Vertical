@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.34 Cuentas, ID de jugador, salas de 10 y BUSCAR PARTIDA
+- **Cuentas con correo y contraseña** (`Online.sign_up/sign_in`, pantalla CUENTA): usuario único + **ID de jugador** correlativo desde 10001 (`profiles.player_no`). Inicio anónimo desactivado. Progreso (créditos, depósito, equipo) en la nube (`get_save/put_save` con revisión; se sube 15 s después de guardar) y **logros** en la cuenta (`data/achievements.json`, `unlock_achievements`).
+- **BUSCAR PARTIDA** (`MatchmakingScreen`, `find_match`): modos en `data/modes.json` (Extracción con Torre y Abismo; el resto «próximamente»). El servidor llena la sala más llena con lugar (10 personas, ventana de 240 s) o crea otra con mapa al azar. Los botones SIN CONEXIÓN siguen.
+- **Relleno** (`OperatorBots`): los lugares sin humano los ocupan operadores con apodo verosímil (`NameGen`), que toman el lugar de enemigos existentes y se retiran a medida que entran humanos. En ningún texto se los llama bots.
+- **Jugadores en línea ficticios** (`app_config`: `fake_online_enabled`, `fake_online_target`=180, `bots_enabled`, `capacity`=10): sólo los cambia el dueño por SQL; el número real los reemplaza de a poco.
+- HISTORIA: botón deshabilitado (en una tarea aparte).
+- Pruebas: 32 de 32 (`relleno`, `malla`, `red`); en vivo `tests/online_live.tscn`: cuenta, nube, logros, sala, ranking y Realtime por canales privados (canal ajeno denegado).
+
 ## 0.33 En línea: perfil, ranking y tiempo real por cuadrantes (Supabase)
 - **Servidor** (proyecto `dultoruyzkitfbyucoyi`, `supabase/schema.sql`): perfiles anónimos, ranking por temporada, historial de partidas, funciones con límites (`submit_result`, `top_players`, `my_rank`, `ensure_profile`, `set_name`), RLS y políticas de canales privados de Realtime. Inicio de sesión anónimo habilitado, sólo canales privados, 20 canales por cliente.
 - **Cliente** (`systems/net/`): `Online` (autoload; sesión, perfil, ranking), `SupabaseApi`, `PhoenixSocket` (Realtime), `InterestGrid` (celdas de 12 m por piso: latido global lento, latido de celda, posición rápida sólo con alguien cerca), `NetMesh` (canales y publicación), `RemoteGhost` (otros jugadores: pasos y ruido calculados desde su posición). `Game` los usa si `Settings.online` (apagado por defecto) y manda el resultado al terminar. Pantalla **RANKING** en el menú; opción «Modo en línea» en Configuración.

@@ -1,25 +1,33 @@
 class_name OnlineClient
 extends Node
-## Sesión en línea (autoload «Online»): usuario anónimo de Supabase Auth, perfil, ranking y el socket de tiempo real. Todo es opcional:
-## sin red o con el modo en línea apagado el juego sigue igual (los métodos devuelven resultados vacíos).
-## La configuración está en data/online.json (URL y clave PÚBLICA «anon»; la seguridad está en las políticas RLS: supabase/schema.sql).
+## Cuenta en línea (autoload «Online»): inicio de sesión con CORREO Y CONTRASEÑA (Supabase Auth), perfil con ID de jugador, logros, partida
+## guardada en la nube, jugadores en línea, salas de partida y ranking. Todo es opcional: sin cuenta o sin red el juego funciona igual.
+## La configuración está en data/online.json (URL y clave PÚBLICA «anon»; la seguridad está en las políticas RLS: supabase/schema*.sql).
 
 signal signed_in
-signal sign_in_failed(reason: String)
+signal signed_out
+signal save_synced(direction: String)
 
 const SESSION_PATH := "user://online_session.json"
 const CONFIG_PATH := "res://data/online.json"
+const PUSH_QUIET := 15.0            ## segundos sin guardar antes de subir la partida a la nube
+const PING_EVERY := 60.0
 
 var cfg := {}
 var api: SupabaseApi
 var socket: PhoenixSocket
 var user_id := ""
+var email := ""
 var player_name := ""
+var player_no := 0
 var access_token := ""
 var refresh_token := ""
 var expires_at := 0
 var signed := false
-var _signing := false
+var online_count := 0
+var _busy := false
+var _push_t := -1.0
+var _ping_t := 0.0
 
 static func load_config() -> Dictionary:
 	if not FileAccess.file_exists(CONFIG_PATH):
@@ -41,47 +49,119 @@ func _ready() -> void:
 	socket.base_url = api.base_url
 	socket.apikey = api.anon_key
 	add_child(socket)
+	Profile.saved.connect(func(): if signed: _push_t = PUSH_QUIET)       # sube la partida cuando pasa un rato sin cambios
 
-func _process(_d: float) -> void:
-	# renueva la sesión unos minutos antes de que venza (y avisa al socket)
-	if signed and not _signing and Time.get_unix_time_from_system() > expires_at - 300:
-		_signing = true
+func _process(delta: float) -> void:
+	if not signed or _busy:
+		return
+	if Time.get_unix_time_from_system() > expires_at - 300:                # renueva la sesión antes de que venza
+		_busy = true
 		var ok: bool = await _refresh()
-		_signing = false
+		_busy = false
 		if not ok:
-			signed = false
+			sign_out(false)
+		return
+	_ping_t -= delta
+	if _ping_t <= 0.0:
+		_ping_t = PING_EVERY
+		api.call_fn("ping_online")
+	if _push_t > 0.0:
+		_push_t -= delta
+		if _push_t <= 0.0:
+			_push_t = -1.0
+			push_save()
 
-## Inicia sesión (retoma la anterior o crea un usuario anónimo) y se asegura el perfil. true si quedó listo.
-func start(wanted_name := "") -> bool:
+# ---------------------------------------------------------------- cuenta
+static func friendly_error(res: Dictionary) -> String:
+	var d = res.get("data")
+	var msg := ""
+	if d is Dictionary:
+		msg = str(d.get("msg", d.get("message", d.get("error_description", d.get("error", "")))))
+	if int(res.get("code", 0)) == 0:
+		return "Sin conexión con el servidor."
+	var m := msg.to_lower()
+	if "already" in m and "registered" in m:
+		return "Ese correo ya tiene una cuenta."
+	if "invalid login" in m or "invalid_credentials" in m:
+		return "Correo o contraseña incorrectos."
+	if "password" in m and ("least" in m or "short" in m or "weak" in m):
+		return "La contraseña es muy corta (mínimo 8 caracteres)."
+	if "valid email" in m or "invalid email" in m or "email address" in m:
+		return "Ese correo no es válido."
+	if "nombre en uso" in m or "unique" in m or "duplicate" in m:
+		return "Ese nombre ya está en uso."
+	if "nombre inválido" in m:
+		return "Nombre inválido (3 a 20 letras, números, espacios, _ . -)."
+	if "rate" in m or "too many" in m:
+		return "Demasiados intentos: esperá unos minutos."
+	return msg if msg != "" else "No se pudo completar (código %d)." % int(res.get("code", 0))
+
+## Crea una cuenta con correo y contraseña y su perfil (con el nombre elegido; recibe un ID de jugador). Devuelve "" si salió bien o el error.
+func sign_up(mail: String, password: String, username: String) -> String:
+	if not available():
+		return "El modo en línea no está configurado."
+	var r: Dictionary = await api.request(HTTPClient.METHOD_POST, "/auth/v1/signup", {"email": mail.strip_edges(), "password": password}, false)
+	if not r.ok:
+		return friendly_error(r)
+	if not (r.data is Dictionary) or not (r.data as Dictionary).has("access_token"):
+		return "Falta confirmar el correo (revisá tu bandeja)."
+	_take_session(r.data)
+	var p: Dictionary = await api.call_fn("ensure_profile", {"p_name": username})
+	if not p.ok:
+		return friendly_error(p)
+	await _finish_sign_in()
+	return ""
+
+func sign_in(mail: String, password: String) -> String:
+	if not available():
+		return "El modo en línea no está configurado."
+	var r: Dictionary = await api.request(HTTPClient.METHOD_POST, "/auth/v1/token?grant_type=password", {"email": mail.strip_edges(), "password": password}, false)
+	if not r.ok:
+		return friendly_error(r)
+	_take_session(r.data)
+	var ok: bool = await _finish_sign_in()
+	return "" if ok else "Tu cuenta no tiene perfil todavía: creala con «Crear cuenta»."
+
+## Retoma la sesión guardada (al abrir el juego o el menú). true si quedó iniciada.
+func restore() -> bool:
 	if signed:
 		return true
-	if not available() or _signing:
+	if not available() or _busy or not FileAccess.file_exists(SESSION_PATH):
 		return false
-	_signing = true
-	var ok := false
-	if FileAccess.file_exists(SESSION_PATH):
-		var s = JSON.parse_string(FileAccess.get_file_as_string(SESSION_PATH))
-		if s is Dictionary:
-			refresh_token = str(s.get("refresh", ""))
-			user_id = str(s.get("uid", ""))
-			ok = await _refresh()
-	if not ok:
-		var r: Dictionary = await api.sign_in_anonymous()
-		if r.ok and r.data is Dictionary:
-			_take_session(r.data)
-			ok = true
+	var s = JSON.parse_string(FileAccess.get_file_as_string(SESSION_PATH))
+	if not (s is Dictionary):
+		return false
+	_busy = true
+	refresh_token = str(s.get("refresh", ""))
+	var ok: bool = await _refresh()
 	if ok:
-		var p: Dictionary = await api.call_fn("ensure_profile", {"p_name": wanted_name if wanted_name != "" else "Operador"})
-		if p.ok and p.data is Dictionary:
-			player_name = str(p.data.get("name", ""))
-			signed = true
-			signed_in.emit()
-		else:
-			ok = false
-	_signing = false
-	if not ok:
-		sign_in_failed.emit("sin conexión o sesión rechazada")
+		ok = await _finish_sign_in()
+	_busy = false
 	return ok
+
+func sign_out(forget := true) -> void:
+	signed = false
+	access_token = ""
+	if forget:
+		refresh_token = ""
+		if FileAccess.file_exists(SESSION_PATH):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(SESSION_PATH))
+	api.token = ""
+	socket.close_socket()
+	signed_out.emit()
+
+func _finish_sign_in() -> bool:
+	var r: Dictionary = await api.request(HTTPClient.METHOD_GET, "/rest/v1/profiles?select=name,player_no", null)
+	if not r.ok or not (r.data is Array) or (r.data as Array).is_empty():
+		return false
+	player_name = str(r.data[0].name)
+	player_no = int(r.data[0].player_no)
+	signed = true
+	_ping_t = 0.0
+	signed_in.emit()
+	await sync_save()
+	refresh_count()
+	return true
 
 func _refresh() -> bool:
 	if refresh_token == "":
@@ -97,15 +177,69 @@ func _take_session(d: Dictionary) -> void:
 	refresh_token = str(d.get("refresh_token", refresh_token))
 	expires_at = int(d.get("expires_at", int(Time.get_unix_time_from_system()) + int(d.get("expires_in", 3600))))
 	var u = d.get("user", {})
-	if u is Dictionary and (u as Dictionary).has("id"):
-		user_id = str(u.id)
+	if u is Dictionary:
+		if (u as Dictionary).has("id"):
+			user_id = str(u.id)
+		email = str(u.get("email", email))
 	api.token = access_token
 	socket.set_token(access_token)
 	var f := FileAccess.open(SESSION_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"refresh": refresh_token, "uid": user_id}))
 
-## Manda el resultado de una partida (el servidor limita valores y frecuencia). Devuelve la fila de ranking o {}.
+# ---------------------------------------------------------------- progreso en la nube
+## Al iniciar sesión: gana la partida más nueva (la nube si otro dispositivo se adelantó; si no, se sube la de acá).
+func sync_save() -> void:
+	var r: Dictionary = await api.call_fn("get_save")
+	if not r.ok or not (r.data is Array) or (r.data as Array).is_empty():
+		return
+	var row: Dictionary = (r.data as Array)[0]
+	var rev := int(row.get("rev", 0))
+	if rev > Profile.cloud_rev and row.get("save") is Dictionary and not (row.save as Dictionary).is_empty():
+		Profile.from_dict(row.save)
+		Profile.cloud_rev = rev
+		Profile.save()
+		save_synced.emit("bajada")
+	elif Profile.cloud_rev >= rev:
+		await push_save()
+
+func push_save() -> bool:
+	if not signed:
+		return false
+	var rev := Profile.cloud_rev + 1
+	var r: Dictionary = await api.call_fn("put_save", {"p_rev": rev, "p_save": Profile.to_dict()})
+	if r.ok:
+		Profile.cloud_rev = rev
+		var f := FileAccess.open(Profile.PATH, FileAccess.WRITE)           # (guarda la nueva revisión sin volver a programar otra subida)
+		if f:
+			var d := Profile.to_dict()
+			d["cloud_rev"] = rev
+			f.store_string(JSON.stringify(d, "\\t"))
+		save_synced.emit("subida")
+		return true
+	return false
+
+# ---------------------------------------------------------------- en línea, logros, ranking
+func refresh_count() -> int:
+	if not signed:
+		return online_count
+	var r: Dictionary = await api.call_fn("online_stats")
+	if r.ok and (r.data is float or r.data is int):
+		online_count = int(r.data)
+	return online_count
+
+func unlock_achievements(keys: Array) -> Array:
+	if not signed or keys.is_empty():
+		return []
+	var r: Dictionary = await api.call_fn("unlock_achievements", {"p_keys": keys})
+	return r.data if r.ok and r.data is Array else []
+
+func my_achievements() -> Array:
+	if not signed:
+		return []
+	var r: Dictionary = await api.request(HTTPClient.METHOD_GET, "/rest/v1/achievements?select=key,unlocked_at&order=unlocked_at.desc", null)
+	return r.data if r.ok and r.data is Array else []
+
 func submit_match(map_id: String, result: String, kills: int, loot: int, secs: int) -> Dictionary:
 	if not signed:
 		return {}
@@ -126,11 +260,36 @@ func my_rank() -> Dictionary:
 		return (r.data as Array)[0]
 	return {}
 
-func rename_player(new_name: String) -> bool:
+func rename_player(new_name: String) -> String:
 	if not signed:
-		return false
+		return "Iniciá sesión primero."
 	var r: Dictionary = await api.call_fn("set_name", {"p_name": new_name})
 	if r.ok and r.data is Dictionary:
 		player_name = str(r.data.get("name", player_name))
-		return true
-	return false
+		return ""
+	return friendly_error(r)
+
+# ---------------------------------------------------------------- salas de partida
+## Buscar partida: devuelve {room_id, mode, map, seed, capacity, humans} o {} si falla.
+func find_match(mode: String, map_id := "") -> Dictionary:
+	if not signed:
+		return {}
+	var args := {"p_mode": mode}
+	if map_id != "":
+		args["p_map"] = map_id
+	var r: Dictionary = await api.call_fn("find_match", args)
+	if r.ok and r.data is Array and not (r.data as Array).is_empty():
+		return (r.data as Array)[0]
+	return {}
+
+func room_ping(room_id: int) -> int:
+	var r: Dictionary = await api.call_fn("room_ping", {"p_room": room_id})
+	return int(r.data) if r.ok and (r.data is float or r.data is int) else -1
+
+func leave_room(room_id: int) -> void:
+	if signed:
+		await api.call_fn("leave_room", {"p_room": room_id})
+
+func bots_enabled() -> bool:
+	var r: Dictionary = await api.call_fn("bots_enabled")
+	return bool(r.data) if r.ok else true
