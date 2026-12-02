@@ -323,7 +323,8 @@ func _icon_of(e: Dictionary) -> Texture2D:
 ## Ícono de un objeto: la munición usa sus modelos propios (cartuchos con punta hueca, trazante, etc.).
 func _item_icon(id: String) -> Texture2D:
 	if id.begins_with("ammo:"):
-		return _icons.get_ammo_icon(id.substr(5))
+		var path := "res://assets/icons/ammo/%s.png" % id.substr(5)          # ícono de nuestro cartucho (tools: WeaponIcons.get_ammo_icon)
+		return load(path) if ResourceLoader.exists(path) else _icons.get_ammo_icon(id.substr(5))
 	return Gear.icon(id)
 
 func _fill_stash_cell(c: Cell, e: Dictionary) -> void:

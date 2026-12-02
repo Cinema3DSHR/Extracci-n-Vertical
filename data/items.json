@@ -621,7 +621,7 @@
   ],
   "caliber": "380",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/380_std"
  },
  "ammo_380_tr": {
   "name": "Munición .380 ACP · Trazante",
@@ -633,7 +633,7 @@
   ],
   "caliber": "380",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/380_tr"
  },
  "ammo_380_hp": {
   "name": "Munición .380 ACP · Punta hueca",
@@ -645,7 +645,7 @@
   ],
   "caliber": "380",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/380_hp"
  },
  "ammo_380_ap": {
   "name": "Munición .380 ACP · Perforante",
@@ -657,7 +657,7 @@
   ],
   "caliber": "380",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/380_ap"
  },
  "ammo_380_in": {
   "name": "Munición .380 ACP · Incendiaria",
@@ -669,7 +669,7 @@
   ],
   "caliber": "380",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/380_in"
  },
  "ammo_380_fl": {
   "name": "Munición .380 ACP · Punta de flor",
@@ -681,7 +681,7 @@
   ],
   "caliber": "380",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/380_fl"
  },
  "ammo_9x19_std": {
   "name": "Munición 9×19 mm · Estándar (FMJ)",
@@ -701,7 +701,7 @@
   ],
   "caliber": "9x19",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/9x19_std"
  },
  "ammo_9x19_tr": {
   "name": "Munición 9×19 mm · Trazante",
@@ -721,7 +721,7 @@
   ],
   "caliber": "9x19",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/9x19_tr"
  },
  "ammo_9x19_hp": {
   "name": "Munición 9×19 mm · Punta hueca",
@@ -741,7 +741,7 @@
   ],
   "caliber": "9x19",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/9x19_hp"
  },
  "ammo_9x19_ap": {
   "name": "Munición 9×19 mm · Perforante",
@@ -761,7 +761,7 @@
   ],
   "caliber": "9x19",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/9x19_ap"
  },
  "ammo_9x19_in": {
   "name": "Munición 9×19 mm · Incendiaria",
@@ -781,7 +781,7 @@
   ],
   "caliber": "9x19",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/9x19_in"
  },
  "ammo_9x19_fl": {
   "name": "Munición 9×19 mm · Punta de flor",
@@ -801,7 +801,7 @@
   ],
   "caliber": "9x19",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/9x19_fl"
  },
  "ammo_40sw_std": {
   "name": "Munición .40 S&W · Estándar (FMJ)",
@@ -813,7 +813,7 @@
   ],
   "caliber": "40sw",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/40sw_std"
  },
  "ammo_40sw_tr": {
   "name": "Munición .40 S&W · Trazante",
@@ -825,7 +825,7 @@
   ],
   "caliber": "40sw",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/40sw_tr"
  },
  "ammo_40sw_hp": {
   "name": "Munición .40 S&W · Punta hueca",
@@ -837,7 +837,7 @@
   ],
   "caliber": "40sw",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/40sw_hp"
  },
  "ammo_40sw_ap": {
   "name": "Munición .40 S&W · Perforante",
@@ -849,7 +849,7 @@
   ],
   "caliber": "40sw",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/40sw_ap"
  },
  "ammo_40sw_in": {
   "name": "Munición .40 S&W · Incendiaria",
@@ -861,7 +861,7 @@
   ],
   "caliber": "40sw",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/40sw_in"
  },
  "ammo_40sw_fl": {
   "name": "Munición .40 S&W · Punta de flor",
@@ -873,7 +873,7 @@
   ],
   "caliber": "40sw",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/40sw_fl"
  },
  "ammo_45acp_std": {
   "name": "Munición .45 ACP · Estándar (FMJ)",
@@ -892,7 +892,7 @@
   ],
   "caliber": "45acp",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/45acp_std"
  },
  "ammo_45acp_tr": {
   "name": "Munición .45 ACP · Trazante",
@@ -911,7 +911,7 @@
   ],
   "caliber": "45acp",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/45acp_tr"
  },
  "ammo_45acp_hp": {
   "name": "Munición .45 ACP · Punta hueca",
@@ -930,7 +930,7 @@
   ],
   "caliber": "45acp",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/45acp_hp"
  },
  "ammo_45acp_ap": {
   "name": "Munición .45 ACP · Perforante",
@@ -949,7 +949,7 @@
   ],
   "caliber": "45acp",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/45acp_ap"
  },
  "ammo_45acp_in": {
   "name": "Munición .45 ACP · Incendiaria",
@@ -968,7 +968,7 @@
   ],
   "caliber": "45acp",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/45acp_in"
  },
  "ammo_45acp_fl": {
   "name": "Munición .45 ACP · Punta de flor",
@@ -987,7 +987,7 @@
   ],
   "caliber": "45acp",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/45acp_fl"
  },
  "ammo_38sp_std": {
   "name": "Munición .38 Special · Estándar (FMJ)",
@@ -999,7 +999,7 @@
   ],
   "caliber": "38sp",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/38sp_std"
  },
  "ammo_38sp_tr": {
   "name": "Munición .38 Special · Trazante",
@@ -1011,7 +1011,7 @@
   ],
   "caliber": "38sp",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/38sp_tr"
  },
  "ammo_38sp_hp": {
   "name": "Munición .38 Special · Punta hueca",
@@ -1023,7 +1023,7 @@
   ],
   "caliber": "38sp",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/38sp_hp"
  },
  "ammo_38sp_ap": {
   "name": "Munición .38 Special · Perforante",
@@ -1035,7 +1035,7 @@
   ],
   "caliber": "38sp",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/38sp_ap"
  },
  "ammo_38sp_in": {
   "name": "Munición .38 Special · Incendiaria",
@@ -1047,7 +1047,7 @@
   ],
   "caliber": "38sp",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/38sp_in"
  },
  "ammo_38sp_fl": {
   "name": "Munición .38 Special · Punta de flor",
@@ -1059,7 +1059,7 @@
   ],
   "caliber": "38sp",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/38sp_fl"
  },
  "ammo_357_std": {
   "name": "Munición .357 Magnum · Estándar (FMJ)",
@@ -1073,7 +1073,7 @@
   ],
   "caliber": "357",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/357_std"
  },
  "ammo_357_tr": {
   "name": "Munición .357 Magnum · Trazante",
@@ -1087,7 +1087,7 @@
   ],
   "caliber": "357",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/357_tr"
  },
  "ammo_357_hp": {
   "name": "Munición .357 Magnum · Punta hueca",
@@ -1101,7 +1101,7 @@
   ],
   "caliber": "357",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/357_hp"
  },
  "ammo_357_ap": {
   "name": "Munición .357 Magnum · Perforante",
@@ -1115,7 +1115,7 @@
   ],
   "caliber": "357",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/357_ap"
  },
  "ammo_357_in": {
   "name": "Munición .357 Magnum · Incendiaria",
@@ -1129,7 +1129,7 @@
   ],
   "caliber": "357",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/357_in"
  },
  "ammo_357_fl": {
   "name": "Munición .357 Magnum · Punta de flor",
@@ -1143,7 +1143,7 @@
   ],
   "caliber": "357",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/357_fl"
  },
  "ammo_44mag_std": {
   "name": "Munición .44 Magnum · Estándar (FMJ)",
@@ -1155,7 +1155,7 @@
   ],
   "caliber": "44mag",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/44mag_std"
  },
  "ammo_44mag_tr": {
   "name": "Munición .44 Magnum · Trazante",
@@ -1167,7 +1167,7 @@
   ],
   "caliber": "44mag",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/44mag_tr"
  },
  "ammo_44mag_hp": {
   "name": "Munición .44 Magnum · Punta hueca",
@@ -1179,7 +1179,7 @@
   ],
   "caliber": "44mag",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/44mag_hp"
  },
  "ammo_44mag_ap": {
   "name": "Munición .44 Magnum · Perforante",
@@ -1191,7 +1191,7 @@
   ],
   "caliber": "44mag",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/44mag_ap"
  },
  "ammo_44mag_in": {
   "name": "Munición .44 Magnum · Incendiaria",
@@ -1203,7 +1203,7 @@
   ],
   "caliber": "44mag",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/44mag_in"
  },
  "ammo_44mag_fl": {
   "name": "Munición .44 Magnum · Punta de flor",
@@ -1215,7 +1215,7 @@
   ],
   "caliber": "44mag",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/44mag_fl"
  },
  "ammo_454_std": {
   "name": "Munición .454 Casull · Estándar (FMJ)",
@@ -1227,7 +1227,7 @@
   ],
   "caliber": "454",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/454_std"
  },
  "ammo_454_tr": {
   "name": "Munición .454 Casull · Trazante",
@@ -1239,7 +1239,7 @@
   ],
   "caliber": "454",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/454_tr"
  },
  "ammo_454_hp": {
   "name": "Munición .454 Casull · Punta hueca",
@@ -1251,7 +1251,7 @@
   ],
   "caliber": "454",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/454_hp"
  },
  "ammo_454_ap": {
   "name": "Munición .454 Casull · Perforante",
@@ -1263,7 +1263,7 @@
   ],
   "caliber": "454",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/454_ap"
  },
  "ammo_454_in": {
   "name": "Munición .454 Casull · Incendiaria",
@@ -1275,7 +1275,7 @@
   ],
   "caliber": "454",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/454_in"
  },
  "ammo_454_fl": {
   "name": "Munición .454 Casull · Punta de flor",
@@ -1287,7 +1287,7 @@
   ],
   "caliber": "454",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/454_fl"
  },
  "ammo_50ae_std": {
   "name": "Munición .50 AE · Estándar (FMJ)",
@@ -1299,7 +1299,7 @@
   ],
   "caliber": "50ae",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50ae_std"
  },
  "ammo_50ae_tr": {
   "name": "Munición .50 AE · Trazante",
@@ -1311,7 +1311,7 @@
   ],
   "caliber": "50ae",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50ae_tr"
  },
  "ammo_50ae_hp": {
   "name": "Munición .50 AE · Punta hueca",
@@ -1323,7 +1323,7 @@
   ],
   "caliber": "50ae",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50ae_hp"
  },
  "ammo_50ae_ap": {
   "name": "Munición .50 AE · Perforante",
@@ -1335,7 +1335,7 @@
   ],
   "caliber": "50ae",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50ae_ap"
  },
  "ammo_50ae_in": {
   "name": "Munición .50 AE · Incendiaria",
@@ -1347,7 +1347,7 @@
   ],
   "caliber": "50ae",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50ae_in"
  },
  "ammo_50ae_fl": {
   "name": "Munición .50 AE · Punta de flor",
@@ -1359,7 +1359,7 @@
   ],
   "caliber": "50ae",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50ae_fl"
  },
  "ammo_46x30_std": {
   "name": "Munición 4,6×30 mm · Estándar (FMJ)",
@@ -1371,7 +1371,7 @@
   ],
   "caliber": "46x30",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/46x30_std"
  },
  "ammo_46x30_tr": {
   "name": "Munición 4,6×30 mm · Trazante",
@@ -1383,7 +1383,7 @@
   ],
   "caliber": "46x30",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/46x30_tr"
  },
  "ammo_46x30_hp": {
   "name": "Munición 4,6×30 mm · Punta hueca",
@@ -1395,7 +1395,7 @@
   ],
   "caliber": "46x30",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/46x30_hp"
  },
  "ammo_46x30_ap": {
   "name": "Munición 4,6×30 mm · Perforante",
@@ -1407,7 +1407,7 @@
   ],
   "caliber": "46x30",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/46x30_ap"
  },
  "ammo_46x30_in": {
   "name": "Munición 4,6×30 mm · Incendiaria",
@@ -1419,7 +1419,7 @@
   ],
   "caliber": "46x30",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/46x30_in"
  },
  "ammo_46x30_fl": {
   "name": "Munición 4,6×30 mm · Punta de flor",
@@ -1431,7 +1431,7 @@
   ],
   "caliber": "46x30",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/46x30_fl"
  },
  "ammo_57x28_std": {
   "name": "Munición 5,7×28 mm · Estándar (FMJ)",
@@ -1444,7 +1444,7 @@
   ],
   "caliber": "57x28",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/57x28_std"
  },
  "ammo_57x28_tr": {
   "name": "Munición 5,7×28 mm · Trazante",
@@ -1457,7 +1457,7 @@
   ],
   "caliber": "57x28",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/57x28_tr"
  },
  "ammo_57x28_hp": {
   "name": "Munición 5,7×28 mm · Punta hueca",
@@ -1470,7 +1470,7 @@
   ],
   "caliber": "57x28",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/57x28_hp"
  },
  "ammo_57x28_ap": {
   "name": "Munición 5,7×28 mm · Perforante",
@@ -1483,7 +1483,7 @@
   ],
   "caliber": "57x28",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/57x28_ap"
  },
  "ammo_57x28_in": {
   "name": "Munición 5,7×28 mm · Incendiaria",
@@ -1496,7 +1496,7 @@
   ],
   "caliber": "57x28",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/57x28_in"
  },
  "ammo_57x28_fl": {
   "name": "Munición 5,7×28 mm · Punta de flor",
@@ -1509,7 +1509,7 @@
   ],
   "caliber": "57x28",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/57x28_fl"
  },
  "ammo_556_std": {
   "name": "Munición 5,56×45 mm · Estándar (FMJ)",
@@ -1538,7 +1538,7 @@
   ],
   "caliber": "556",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/556_std"
  },
  "ammo_556_tr": {
   "name": "Munición 5,56×45 mm · Trazante",
@@ -1567,7 +1567,7 @@
   ],
   "caliber": "556",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/556_tr"
  },
  "ammo_556_hp": {
   "name": "Munición 5,56×45 mm · Punta hueca",
@@ -1596,7 +1596,7 @@
   ],
   "caliber": "556",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/556_hp"
  },
  "ammo_556_ap": {
   "name": "Munición 5,56×45 mm · Perforante",
@@ -1625,7 +1625,7 @@
   ],
   "caliber": "556",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/556_ap"
  },
  "ammo_556_in": {
   "name": "Munición 5,56×45 mm · Incendiaria",
@@ -1654,7 +1654,7 @@
   ],
   "caliber": "556",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/556_in"
  },
  "ammo_556_fl": {
   "name": "Munición 5,56×45 mm · Punta de flor",
@@ -1683,7 +1683,7 @@
   ],
   "caliber": "556",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/556_fl"
  },
  "ammo_762x39_std": {
   "name": "Munición 7,62×39 mm · Estándar (FMJ)",
@@ -1697,7 +1697,7 @@
   ],
   "caliber": "762x39",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x39_std"
  },
  "ammo_762x39_tr": {
   "name": "Munición 7,62×39 mm · Trazante",
@@ -1711,7 +1711,7 @@
   ],
   "caliber": "762x39",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x39_tr"
  },
  "ammo_762x39_hp": {
   "name": "Munición 7,62×39 mm · Punta hueca",
@@ -1725,7 +1725,7 @@
   ],
   "caliber": "762x39",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x39_hp"
  },
  "ammo_762x39_ap": {
   "name": "Munición 7,62×39 mm · Perforante",
@@ -1739,7 +1739,7 @@
   ],
   "caliber": "762x39",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x39_ap"
  },
  "ammo_762x39_in": {
   "name": "Munición 7,62×39 mm · Incendiaria",
@@ -1753,7 +1753,7 @@
   ],
   "caliber": "762x39",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x39_in"
  },
  "ammo_762x39_fl": {
   "name": "Munición 7,62×39 mm · Punta de flor",
@@ -1767,7 +1767,7 @@
   ],
   "caliber": "762x39",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x39_fl"
  },
  "ammo_762x51_std": {
   "name": "Munición 7,62×51 mm · Estándar (FMJ)",
@@ -1784,7 +1784,7 @@
   ],
   "caliber": "762x51",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x51_std"
  },
  "ammo_762x51_tr": {
   "name": "Munición 7,62×51 mm · Trazante",
@@ -1801,7 +1801,7 @@
   ],
   "caliber": "762x51",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x51_tr"
  },
  "ammo_762x51_hp": {
   "name": "Munición 7,62×51 mm · Punta hueca",
@@ -1818,7 +1818,7 @@
   ],
   "caliber": "762x51",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x51_hp"
  },
  "ammo_762x51_ap": {
   "name": "Munición 7,62×51 mm · Perforante",
@@ -1835,7 +1835,7 @@
   ],
   "caliber": "762x51",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x51_ap"
  },
  "ammo_762x51_in": {
   "name": "Munición 7,62×51 mm · Incendiaria",
@@ -1852,7 +1852,7 @@
   ],
   "caliber": "762x51",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x51_in"
  },
  "ammo_762x51_fl": {
   "name": "Munición 7,62×51 mm · Punta de flor",
@@ -1869,7 +1869,7 @@
   ],
   "caliber": "762x51",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/762x51_fl"
  },
  "ammo_308_std": {
   "name": "Munición .308 Win · Estándar (FMJ)",
@@ -1883,7 +1883,7 @@
   ],
   "caliber": "308",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/308_std"
  },
  "ammo_308_tr": {
   "name": "Munición .308 Win · Trazante",
@@ -1897,7 +1897,7 @@
   ],
   "caliber": "308",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/308_tr"
  },
  "ammo_308_hp": {
   "name": "Munición .308 Win · Punta hueca",
@@ -1911,7 +1911,7 @@
   ],
   "caliber": "308",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/308_hp"
  },
  "ammo_308_ap": {
   "name": "Munición .308 Win · Perforante",
@@ -1925,7 +1925,7 @@
   ],
   "caliber": "308",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/308_ap"
  },
  "ammo_308_in": {
   "name": "Munición .308 Win · Incendiaria",
@@ -1939,7 +1939,7 @@
   ],
   "caliber": "308",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/308_in"
  },
  "ammo_308_fl": {
   "name": "Munición .308 Win · Punta de flor",
@@ -1953,7 +1953,7 @@
   ],
   "caliber": "308",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/308_fl"
  },
  "ammo_300wm_std": {
   "name": "Munición .300 Win Mag · Estándar (FMJ)",
@@ -1965,7 +1965,7 @@
   ],
   "caliber": "300wm",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/300wm_std"
  },
  "ammo_300wm_tr": {
   "name": "Munición .300 Win Mag · Trazante",
@@ -1977,7 +1977,7 @@
   ],
   "caliber": "300wm",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/300wm_tr"
  },
  "ammo_300wm_hp": {
   "name": "Munición .300 Win Mag · Punta hueca",
@@ -1989,7 +1989,7 @@
   ],
   "caliber": "300wm",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/300wm_hp"
  },
  "ammo_300wm_ap": {
   "name": "Munición .300 Win Mag · Perforante",
@@ -2001,7 +2001,7 @@
   ],
   "caliber": "300wm",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/300wm_ap"
  },
  "ammo_300wm_in": {
   "name": "Munición .300 Win Mag · Incendiaria",
@@ -2013,7 +2013,7 @@
   ],
   "caliber": "300wm",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/300wm_in"
  },
  "ammo_300wm_fl": {
   "name": "Munición .300 Win Mag · Punta de flor",
@@ -2025,7 +2025,7 @@
   ],
   "caliber": "300wm",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/300wm_fl"
  },
  "ammo_338_std": {
   "name": "Munición .338 Lapua · Estándar (FMJ)",
@@ -2037,7 +2037,7 @@
   ],
   "caliber": "338",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/338_std"
  },
  "ammo_338_tr": {
   "name": "Munición .338 Lapua · Trazante",
@@ -2049,7 +2049,7 @@
   ],
   "caliber": "338",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/338_tr"
  },
  "ammo_338_hp": {
   "name": "Munición .338 Lapua · Punta hueca",
@@ -2061,7 +2061,7 @@
   ],
   "caliber": "338",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/338_hp"
  },
  "ammo_338_ap": {
   "name": "Munición .338 Lapua · Perforante",
@@ -2073,7 +2073,7 @@
   ],
   "caliber": "338",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/338_ap"
  },
  "ammo_338_in": {
   "name": "Munición .338 Lapua · Incendiaria",
@@ -2085,7 +2085,7 @@
   ],
   "caliber": "338",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/338_in"
  },
  "ammo_338_fl": {
   "name": "Munición .338 Lapua · Punta de flor",
@@ -2097,7 +2097,7 @@
   ],
   "caliber": "338",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/338_fl"
  },
  "ammo_50bmg_std": {
   "name": "Munición .50 BMG · Estándar (FMJ)",
@@ -2110,7 +2110,7 @@
   ],
   "caliber": "50bmg",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50bmg_std"
  },
  "ammo_50bmg_tr": {
   "name": "Munición .50 BMG · Trazante",
@@ -2123,7 +2123,7 @@
   ],
   "caliber": "50bmg",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50bmg_tr"
  },
  "ammo_50bmg_hp": {
   "name": "Munición .50 BMG · Punta hueca",
@@ -2136,7 +2136,7 @@
   ],
   "caliber": "50bmg",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50bmg_hp"
  },
  "ammo_50bmg_ap": {
   "name": "Munición .50 BMG · Perforante",
@@ -2149,7 +2149,7 @@
   ],
   "caliber": "50bmg",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50bmg_ap"
  },
  "ammo_50bmg_in": {
   "name": "Munición .50 BMG · Incendiaria",
@@ -2162,7 +2162,7 @@
   ],
   "caliber": "50bmg",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50bmg_in"
  },
  "ammo_50bmg_fl": {
   "name": "Munición .50 BMG · Punta de flor",
@@ -2175,7 +2175,7 @@
   ],
   "caliber": "50bmg",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/50bmg_fl"
  },
  "ammo_12ga_std": {
   "name": "Munición 12 ga · Postas",
@@ -2194,7 +2194,7 @@
   ],
   "caliber": "12ga",
   "ammo_type": "std",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/12ga_std"
  },
  "ammo_12ga_tr": {
   "name": "Munición 12 ga · Postas trazantes",
@@ -2213,7 +2213,7 @@
   ],
   "caliber": "12ga",
   "ammo_type": "tr",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/12ga_tr"
  },
  "ammo_12ga_hp": {
   "name": "Munición 12 ga · Balón (slug)",
@@ -2232,7 +2232,7 @@
   ],
   "caliber": "12ga",
   "ammo_type": "hp",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/12ga_hp"
  },
  "ammo_12ga_ap": {
   "name": "Munición 12 ga · Balón perforante",
@@ -2251,7 +2251,7 @@
   ],
   "caliber": "12ga",
   "ammo_type": "ap",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/12ga_ap"
  },
  "ammo_12ga_in": {
   "name": "Munición 12 ga · Incendiaria",
@@ -2270,7 +2270,7 @@
   ],
   "caliber": "12ga",
   "ammo_type": "in",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/12ga_in"
  },
  "ammo_12ga_fl": {
   "name": "Munición 12 ga · Balón de pétalos",
@@ -2289,7 +2289,7 @@
   ],
   "caliber": "12ga",
   "ammo_type": "fl",
-  "icon": "ammo_9mm_common"
+  "icon": "ammo/12ga_fl"
  },
  "inj_life": {
   "name": "Inyección de vida",

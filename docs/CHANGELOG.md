@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.29 Mochila en la espalda durante la partida, armas colgadas, íconos de munición propios
+- **Mochila liviana** (`BackGear`, `Actor.pack_id`): en la partida el operador lleva SÓLO la mochila (modelos `pack_N_lp.glb` de 270–490 triángulos, colores opacos y apagados, contorno por silueta). El casco, el chaleco y el cinturón no se dibujan sobre el personaje (sólo en el depósito: `GearVisual`). Los enemigos llevan una mochila variada (pack_1–3).
+- **Armas colgadas:** a cada costado de la mochila cuelga el arma que no está en la mano (principal de un lado, secundaria del otro), detrás del cuerpo y de los brazos. Prueba `mochila` (aparece, es liviana, cuelga la que corresponde, desaparece sin mochila).
+- Mochilas del depósito re-renderizadas en colores opacos; chaleco con espalda.
+- **Íconos de munición propios:** los 114 cartuchos de `assets/ammo/cartridges` se renderizaron a `assets/icons/ammo/<calibre>_<tipo>.png` (punta hueca, trazante, perforante, flor, incendiaria…) y `data/items.json` los usa. Se borraron los íconos genéricos viejos (`ammo_556_common`, `ammo_9mm_common`, `ammo_127_ap`, `ammo_shotgun_buckshot`, `assault_rifle`, `bandage_roll`, `medkit_basic_bag`).
+- Pruebas: 25 de 25 sin fallas.
+
 ## 0.28 Depósito y equipo estilo extracción, equipo con protección y vida útil, objetos casi realistas
 - **Pantalla DEPÓSITO Y EQUIPO** (`StashScreen`, `OperatorStage`, `WeaponIcons`): a la izquierda el depósito con celdas limitadas (30, ampliable de a 6 hasta 54 en el Mercado); en el centro el operador 3D parado con sus puestos (casco, chaleco, cinturón, mochila, principal y secundaria; el arma principal la empuña como en la Armería); a la derecha el detalle de lo tocado (protección, vida útil, espacios con sus apilados, mejora de cargador). Se arrastra del depósito al puesto o al espacio de un contenedor y de vuelta; doble toque equipa o guarda solo. «Equipar automático» arma un equipo razonable.
 - **Modelo de datos** (`Profile`): `stash_cap`, `gear` (piezas sin vestir), `worn` (casco/chaleco/cinturón/mochila vestidos), `contents` (espacios de chaleco, cinturón y mochila), `put/take/move_slot/put_auto/wear/unwear/unequip`, `deploy/undeploy` (lo guardado sale con el operador y lo no usado vuelve). Se reemplazó el sistema de niveles de la 0.27 y el plan de EQUIPO. Los puestos de arma pueden quedar vacíos.

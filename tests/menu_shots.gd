@@ -49,12 +49,16 @@ func _ready() -> void:
 	if out.ends_with("nohud"):
 		get_tree().quit()
 		return
+	Profile.worn["pack"] = Gear.piece("pack_3")
 	m.start_game()
 	await _w(60)
 	m.game.hud.touch_mode = true
 	m.game.hud._layout()
 	await _w(10)
 	await _snap(out, "hud_tactil")
+	m.game.toggle_pause()
+	await _w(20)
+	await _snap(out, "pausa_inventario")
 	get_tree().quit()
 func _w(n: int) -> void:
 	for i in n:

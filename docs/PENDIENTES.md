@@ -45,3 +45,4 @@
 * Arma encontrada → se cuelga en la espalda (tercer puesto de arma durante la partida).
 * Ver casco, chaleco y mochila puestos sobre el operador 3D (hoy sólo en los puestos).
 * Armería: mostrar el depósito lleno al comprar; descartar/vender objetos del depósito.
+* Inventario en la partida: hoy es la barra de uso rápido + la pausa con lista y silueta; falta usar la misma vista de contenedores (arrastrar entre chaleco, cinturón y mochila) dentro de la pausa.

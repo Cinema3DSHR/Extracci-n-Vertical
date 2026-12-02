@@ -243,11 +243,11 @@ def belt(lv):
             pass
 
 # ------------------------------------------------------------------ mochilas
-PACKS = {  # nivel: (ancho, alto, fondo, color, color2, bolsillos laterales, frontales, rollo, molle filas)
-    1: (0.78, 0.92, 0.38, COY, "#6e5f43", 0, 1, False, 0),
-    2: (0.95, 1.2, 0.5, OLV, "#3d4430", 1, 2, False, 3),
-    3: (1.1, 1.55, 0.6, "#2c2e30", "#1c1e20", 2, 2, False, 4),
-    4: (1.3, 1.95, 0.72, RNG, "#31381f", 2, 3, True, 5)}
+PACKS = {  # nivel: (ancho, alto, fondo, color, color2, bolsillos laterales, frontales, rollo, molle filas) — colores opacos y apagados
+    1: (0.78, 0.92, 0.38, "#7d7258", "#5c5340", 0, 1, False, 0),
+    2: (0.95, 1.2, 0.5, "#565a44", "#3a3d2e", 1, 2, False, 3),
+    3: (1.1, 1.55, 0.6, "#3b3e40", "#26282a", 2, 2, False, 4),
+    4: (1.3, 1.95, 0.72, "#474d3a", "#2d3223", 2, 3, True, 5)}
 def backpack(lv):
     w, h, d, c, c2, side, front, roll, mrows = PACKS[lv]
     box((w, d, h), (0, 0, 0), c, bevel=0.11, seg=5, rough=0.95)                               # cuerpo
@@ -272,9 +272,29 @@ def backpack(lv):
         for sx in (-0.3, 0.3):
             box((0.05, d * 0.5, h * 0.3), (sx * w, -d * 0.2, h * 0.52), "#1c1d18", bevel=0, seg=1)
 
+def backpack_lp(lv):
+    """Mochila liviana para la partida (unos cientos de triángulos): cuerpo, tapa, bolsillos y tirantes; sin costuras ni hebillas."""
+    w, h, d, c, c2, side, front, roll, mrows = PACKS[lv]
+    box((w, d, h), (0, 0, 0), c, bevel=0.07, seg=1, rough=1.0)
+    box((w * 0.98, d * 0.5, h * 0.28), (0, -d * 0.2, h * 0.4), c2, bevel=0.06, seg=1, rough=1.0)
+    for i in range(front):
+        hh = h * 0.42 / front
+        box((w * 0.78, d * 0.3, hh * 0.9), (0, -d * 0.6, -h * 0.34 + i * hh * 1.05 + hh * 0.5), c2, bevel=0.04, seg=1, rough=1.0)
+    for s_ in ([-1, 1]):
+        # correas laterales donde cuelgan las armas (dos tiras verticales por lado)
+        for z in (-0.25, 0.15):
+            box((0.05, d * 1.02, 0.06), (s_ * (w * 0.5 + 0.01), 0, h * z), "#1c1d1a", bevel=0, seg=1, rough=1.0)
+        if side:
+            box((d * 0.3, d * 0.5, h * 0.34), (s_ * (w * 0.5 + d * 0.1), -d * 0.02, -h * 0.25), c2, bevel=0.04, seg=1, rough=1.0)
+    for sx in (-0.26, 0.26):
+        box((0.12, 0.08, h * 0.8), (sx * w * 1.1, d * 0.5, -h * 0.02), "#1d1f1c", bevel=0.03, seg=1, rough=1.0)
+    if roll:
+        cyl(h * 0.13, w * 0.95, (0, -d * 0.2, h * 0.5 + h * 0.1), "#5c6657", (0, math.pi / 2, 0), v=12, rough=1.0)
+
 ITEMS = {"inj_life": lambda: autoinjector("#b3322d"), "inj_adrenaline": lambda: autoinjector("#d3a21c"),
     "bandage": bandage, "medkit": medkit, "surgical_kit": surgical}
 for _l in (1, 2, 3, 4):
+    ITEMS["pack_%d_lp" % _l] = (lambda l: lambda: backpack_lp(l))(_l)
     ITEMS["pack_%d" % _l] = (lambda l: lambda: backpack(l))(_l)
     ITEMS["helmet_%d" % _l] = (lambda l: lambda: helmet(l))(_l)
     ITEMS["vest_%d" % _l] = (lambda l: lambda: vest(l))(_l)
@@ -346,8 +366,9 @@ def build(id_, px=320):
     el = math.radians(46 if kind == "belt" else 22)
     co.location = ctr + Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el))) * 12
     co.rotation_euler = (ctr - co.location).to_track_quat("-Z", "Y").to_euler()
-    sc.render.filepath = os.path.join(ICON, id_ + ".png")
-    bpy.ops.render.render(write_still=True)
+    if not id_.endswith("_lp"):
+        sc.render.filepath = os.path.join(ICON, id_ + ".png")
+        bpy.ops.render.render(write_still=True)
     for o in list(bpy.context.scene.objects):
         o.select_set(o.type == "MESH")
     bpy.ops.export_scene.gltf(filepath=os.path.join(GLB, id_ + ".glb"), use_selection=True, export_format="GLB")

@@ -35,17 +35,20 @@ static func attach(a: Actor, worn: Dictionary, kinds: Array) -> void:
 		a.skel.add_child(att)
 		var n := (load(path) as PackedScene).instantiate() as Node3D
 		att.add_child(n)
-		# se coloca en el espacio del modelo (adelante = +Z) y se pasa al espacio del hueso: así no importa cómo estén orientados los huesos
-		var bi := a.skel.find_bone(att.bone_name)
-		var rest := a.skel.get_bone_global_rest(bi)
-		var origin_m := a.skel.transform * rest.origin
-		var rot: Vector3 = cfg[2]
-		var target_m := Transform3D(Basis.from_euler(rot * PI / 180.0).scaled(Vector3.ONE * float(cfg[3])), origin_m + (cfg[1] as Vector3))
-		n.transform = rest.affine_inverse() * (a.skel.transform.affine_inverse() * target_m)
-		_ink(n)
+		place(a, att, n, cfg[1], Basis.from_euler((cfg[2] as Vector3) * PI / 180.0).scaled(Vector3.ONE * float(cfg[3])))
+		ink(n)
+
+## Coloca `n` (hijo de la BoneAttachment3D `att`) a `offset` del hueso EN EL ESPACIO DEL MODELO (adelante = +Z) con la orientación `basis`;
+## así no importa cómo estén orientados los huesos del esqueleto.
+static func place(a: Actor, att: BoneAttachment3D, n: Node3D, offset: Vector3, basis: Basis) -> void:
+	var bi := a.skel.find_bone(att.bone_name)
+	var rest := a.skel.get_bone_global_rest(bi)
+	var origin_m := a.skel.transform * rest.origin
+	var target_m := Transform3D(basis, origin_m + offset)
+	n.transform = rest.affine_inverse() * (a.skel.transform.affine_inverse() * target_m)
 
 ## Colores del modelo conservados, con contorno de tinta por silueta (mismo estilo que los cartuchos).
-static func _ink(n: Node3D) -> void:
+static func ink(n: Node3D) -> void:
 	n.set_meta("no_tech", true)
 	var sh := load("res://systems/ui/ink_line.gdshader") as Shader
 	for m in n.find_children("*", "MeshInstance3D", true, false):

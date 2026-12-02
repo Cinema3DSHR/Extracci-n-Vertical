@@ -70,12 +70,12 @@ func _pump_ammo(key: String) -> void:
 		_ink(n)
 		if lying:
 			n.rotation_degrees = Vector3(0, 38, 90)
-			n.position = Vector3(0.3, 0.2, 0.3)
+			n.position = Vector3(0.12, 0.2, 0.3)
 		else:
-			n.position = Vector3(-0.2, 0.0, 0.0)
-	_cam.size = 0.95
-	_cam.global_position = Vector3(0.05, 0.5, 3.0)
-	_cam.look_at(Vector3(0.05, 0.5, 0.0), Vector3.UP)
+			n.position = Vector3(-0.6, 0.0, 0.0)
+	_cam.size = 1.5
+	_cam.global_position = Vector3(-0.05, 0.5, 3.0)
+	_cam.look_at(Vector3(-0.05, 0.5, 0.0), Vector3.UP)
 	_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw

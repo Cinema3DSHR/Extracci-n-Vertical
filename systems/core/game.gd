@@ -100,12 +100,14 @@ func _spawn_player() -> void:
 	for g in player.grenades:
 		player.grenades[g] = 0                  # el operador sólo lleva lo que guardó en sus contenedores
 	player.mines = 0
+	player.pack_id = str((Profile.worn.get("pack", {}) as Dictionary).get("id", ""))      # mochila puesta (se ve en la espalda)
 	Profile.deploy(player)                      # lo guardado en chaleco, cinturón y mochila sale con él; casco y chaleco protegen
 	for slot in ["primary", "secondary"]:
 		var wid := str(Profile.equipped.get(slot, "m4a1" if slot == "primary" else "m1911"))
 		if wid == "":
 			continue                                  # puesto de arma vacío
 		Profile.load_weapon(player.give_weapon(slot, wid), player)        # arma y munición del perfil (Armería)
+	BackGear.update(player)
 	player.equip("primary" if player.weapons.has("primary") else ("secondary" if player.weapons.has("secondary") else "fists"))
 	player.specialty = Profile.specialty
 	player.add_to_group("perf_personajes_jugador")

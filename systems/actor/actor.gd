@@ -90,6 +90,7 @@ var spec_cd := 0.0
 var shield_hp := 0.0
 var shield_t := 0.0
 var boost_t := 0.0
+var pack_id := ""                      ## mochila que se ve en la espalda en la partida (pack_1…pack_4; vacío = ninguna)
 var armor := {}                       ## casco / chaleco puestos: tipo → pieza {id, dur} (la vida útil baja con los golpes)
 var radar_t := 0.0
 var mines := 0
@@ -355,6 +356,7 @@ func give_weapon(slot_name: String, weapon_id: String) -> Firearm:
 	weapons[slot_name] = f
 	if current == "fists" or current == slot_name:
 		equip(slot_name)
+	BackGear.update(self)
 	return f
 
 ## Pasa al siguiente tipo de munición que haya a mano (estándar → trazante → punta hueca → perforante → incendiaria → flor). Devuelve el texto para el aviso.
@@ -387,6 +389,7 @@ func equip(slot_name: String) -> void:
 	for k in weapons:
 		(weapons[k] as Firearm).visible = k == current
 	knife_node.visible = current == "knife"
+	BackGear.update(self)                  # el arma que no está en la mano cuelga de la mochila
 	var f := weapon()
 	if f:
 		ik.use_attached_weapon = true

@@ -576,6 +576,7 @@ func _enemy(parent: Node3D, pos: Vector3, char_id: String, weapon_id: String, fl
 	a.global_position = pos
 	a.facing = -1.0
 	a.aim_dir = Vector2(-1, 0)
+	a.pack_id = ["pack_1", "pack_2", "pack_3"][enemies.size() % 3]       # mochila liviana a la vista (varía entre enemigos)
 	var slot_name := "secondary" if Firearm.all_stats()[weapon_id].hold == "pistol" else "primary"
 	a.give_weapon(slot_name, weapon_id)
 	a.equip(slot_name)

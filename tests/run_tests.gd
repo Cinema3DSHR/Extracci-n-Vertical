@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -781,4 +781,35 @@ func g_deposito(p: Actor) -> String:
 	if absf(ap - 40.0 * 0.45 * 0.5) > 0.01:
 		return "la munición perforante debía ignorar la mitad (%.1f)" % ap
 	Profile.reset()
+	return ""
+
+func g_mochila(p: Actor) -> String:
+	# la mochila liviana y las armas colgadas de sus costados (sólo la que no está en la mano)
+	p.give_weapon("primary", "m4a1")
+	p.give_weapon("secondary", "m1911")
+	p.pack_id = "pack_3"
+	p.equip("primary")
+	var root := p.skel.get_node_or_null("BackGear")
+	if root == null or root.get_node_or_null("Pack") == null:
+		return "no apareció la mochila"
+	var tris := 0
+	for mi in root.get_node("Pack").find_children("*", "MeshInstance3D", true, false):
+		var m: Mesh = (mi as MeshInstance3D).mesh
+		for s in m.get_surface_count():
+			tris += int(m.surface_get_arrays(s)[Mesh.ARRAY_INDEX].size() / 3)
+	if tris > 700:
+		return "la mochila pesa %d triángulos (debe ser liviana)" % tris
+	var hp := root.get_node_or_null("Hang_primary") as Node3D
+	var hs := root.get_node_or_null("Hang_secondary") as Node3D
+	if (hp != null and hp.visible) or hs == null or not hs.visible:
+		return "con el fusil en la mano sólo debe colgar la pistola"
+	p.equip("secondary")
+	hp = root.get_node_or_null("Hang_primary") as Node3D
+	if hp == null or not hp.visible or hs.visible:
+		return "con la pistola en la mano debe colgar el fusil"
+	p.pack_id = ""
+	BackGear.update(p)
+	await _wait_phys(2)
+	if p.skel.get_node_or_null("BackGear") != null and not p.skel.get_node("BackGear").is_queued_for_deletion():
+		return "sin mochila no debe quedar nada colgado"
 	return ""
