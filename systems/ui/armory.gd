@@ -147,7 +147,7 @@ func _build_ui() -> void:
 		b.pressed.connect(func(): _set_class(str(c[0])))
 		tabs.add_child(b)
 		_tabs[c[0]] = b
-	var sc := ScrollContainer.new()
+	var sc := SafeScroll.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	lv.add_child(sc)

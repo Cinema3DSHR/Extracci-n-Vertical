@@ -297,6 +297,7 @@ func _on_extracted(a: Actor, label: String) -> void:
 	over = true
 	for slot in player.weapons:
 		Profile.store_weapon(player.weapons[slot] as Firearm)        # lo que sobró de munición vuelve al depósito
+	Profile.keep_found_weapons(a)                # las armas encontradas pasan al depósito (o se venden si no hay lugar)
 	Profile.undeploy(a)                          # lo que no se usó vuelve al depósito
 	var earned := a.inventory.total_value()
 	Profile.add_credits(earned)                  # el botín extraído se cobra en créditos
@@ -308,6 +309,7 @@ func _on_player_died(info: Dictionary) -> void:
 	if over:
 		return
 	over = true
+	Profile.save()                               # el desgaste del casco y del chaleco queda guardado aunque se muera
 	if inventory_screen and is_instance_valid(inventory_screen):
 		inventory_screen.close()
 		inventory_screen.queue_free()

@@ -64,3 +64,14 @@
 * **Velos por sector:** el jugador sólo ve bien el sector donde está; lo ya visto queda en penumbra y lo no visitado
   oscuro. Además se ocultan los pisos lejanos (menos dibujo).
 * **IA con las mismas reglas que el jugador** (llena un `ActorInput`): sirve igual en red.
+
+
+## Depósito, equipo e inventario (0.26 – 0.32)
+| Sistema | Archivos | Qué hace | Depende de |
+|---|---|---|---|
+| Perfil / depósito | `core/profile.gd` | Créditos, armas, munición y consumibles guardados en un **depósito de celdas limitadas** (`stash_cap` 30, +6 hasta 54), equipo vestido (`worn`) y lo guardado en chaleco, cinturón y mochila (`contents`). `deploy/undeploy` sacan y devuelven lo que se lleva a la partida; `keep_found_weapons`, `sell`, `buy_*`. | `Gear`, `Carry`, `Ammo` |
+| Equipo | `data/gear.json`, `inventory/gear.gd` | Cascos 1–4 y chalecos 1–4 (protección % y vida útil), cinturones 1–3 y mochilas 1–4 (espacios). | — |
+| Espacios de carga | `inventory/carry.gd` | Un espacio = un apilado de un solo tipo (munición 100, vendas 3, botiquín 1…). `sync_layout` reparte lo que lleva el operador en cinturón/chaleco/mochila (`Actor.layout`), `discard`, `drop_weapon`, `quick_slots` (barra rápida). | `Profile`, `Inventory` |
+| Armas largas | `actor.gd` (`weapons`: primary/back/secondary), `inventory.gd` (`_long_slot`), `actor/back_gear.gd` | Mano + un costado de la mochila cada una; la pistola va aparte y una pistola de repuesto sí cabe en la mochila. | `Carry` |
+| Curación | `actor/injuries.gd` (`wounds/plan/apply_plan`), `actor.gd` (`use_medical/heal_wound/quick_heal/charge`) | Puntos de gravedad por consumible, de lo más grave a lo más leve; se interrumpe sin perder lo gastado (`charge`). | `Anatomía` |
+| Pantallas | `ui/stash_screen.gd` (depósito y equipo), `ui/raid_inventory.gd` (inventario sobre el mapa), `ui/market.gd`, `ui/operator_stage.gd`, `ui/weapon_icons.gd`, `ui/safe_scroll.gd` | Arrastrar y soltar entre depósito, puestos y contenedores; rayos X sobre el operador real; listas con desplazamiento táctil que no aprietan botones. | `Profile`, `Carry`, `AnatomyBody` |

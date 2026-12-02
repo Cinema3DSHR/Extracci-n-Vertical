@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -994,4 +994,75 @@ func g_dos_largas(p: Actor) -> String:
 	if not p.weapons.has("back") or (p.weapons["back"] as Firearm).id != "shotgun_2":
 		return "con el puesto libre la nueva arma larga debía ir a la espalda"
 	p.inventory.items.clear()
+	return ""
+
+func g_flujo(p: Actor) -> String:
+	# Recorrido completo del depósito a la partida y vuelta: nada se pierde ni se inventa
+	Profile.reset()
+	Profile.credits = 10000
+	Profile.supplies = {"bandage": 4, "medkit": 2, "inj_life": 2, "g_frag": 3}
+	Profile.ammo = {"556_std": 150, "45acp_std": 40}
+	Profile.auto_fill()
+	var before_supplies := {}
+	var carried_ammo := 0
+	for k in ["vest", "belt", "pack"]:
+		for e in Profile.contents[k]:
+			if e is Dictionary:
+				if str(e.id).begins_with("ammo:"):
+					carried_ammo += int(e.n)
+				else:
+					before_supplies[str(e.id)] = int(before_supplies.get(str(e.id), 0)) + int(e.n)
+	if carried_ammo <= 0 or before_supplies.is_empty():
+		return "el equipo automático no cargó nada"
+	var stash_ammo := int(Profile.ammo.get("556_std", 0)) + int(Profile.ammo.get("45acp_std", 0))
+	p.inventory.items.clear()
+	for g in p.grenades:
+		p.grenades[g] = 0
+	p.mines = 0
+	for slot in p.weapons.keys():
+		(p.weapons[slot] as Node).queue_free()
+	p.weapons.clear()
+	Profile.deploy(p)
+	for slot in ["primary", "secondary"]:
+		Profile.load_weapon(p.give_weapon(slot, str(Profile.equipped[slot])), p)
+	if p.inventory.count("bandage") + p.inventory.count("medkit") + p.inventory.count("inj_life") <= 0:
+		return "lo guardado en los contenedores no pasó al operador"
+	var rounds := 0
+	for slot in p.weapons:
+		rounds += (p.weapons[slot] as Firearm).reserve
+	if rounds != carried_ammo:
+		return "la munición llevada (%d) no coincide con la guardada (%d) · libres %d de %d · carry %s · armas %s" % [rounds, carried_ammo, Carry.free_slots(p), Carry.capacity(), str(Profile._carry_ammo), str(p.weapons.keys())]
+	if Profile.contents["pack"].any(func(e): return e is Dictionary) or Profile.contents["vest"].any(func(e): return e is Dictionary):
+		return "los contenedores debían quedar vacíos al salir"
+	# se usa un poco y se extrae con un arma encontrada
+	p.inventory.remove("bandage", 1)
+	(p.weapons["primary"] as Firearm).reserve -= 10
+	Inventory.apply_pickup(p, "w_shotgun_1", 1)
+	Profile.keep_found_weapons(p)
+	if not Profile.owned.has("shotgun_1"):
+		return "el arma encontrada debía pasar al depósito"
+	for slot in p.weapons:
+		Profile.store_weapon(p.weapons[slot] as Firearm)
+	Profile.undeploy(p)
+	var back_ammo := int(Profile.ammo.get("556_std", 0)) + int(Profile.ammo.get("45acp_std", 0))
+	if back_ammo != stash_ammo + carried_ammo - 10:
+		return "munición: antes %d, después %d (se gastaron 10)" % [stash_ammo + carried_ammo, back_ammo]
+	var meds_back := int(Profile.supplies.get("medkit", 0)) + int(Profile.supplies.get("inj_life", 0)) + int(Profile.supplies.get("bandage", 0)) + int(Profile.supplies.get("g_frag", 0))
+	var meds_total := 0
+	for id in before_supplies:
+		meds_total += int(before_supplies[id])
+	if meds_back < meds_total - 1:
+		return "los consumibles no volvieron al depósito (%d de %d)" % [meds_back, meds_total]
+	# vender libera celdas y paga
+	var used := Profile.stash_used()
+	var cr := Profile.credits
+	var wid_cell := {"t": "weapon", "id": "shotgun_1", "n": 1}
+	if Profile.sell(wid_cell) <= 0 or Profile.owned.has("shotgun_1") or Profile.stash_used() != used - 1 or Profile.credits <= cr:
+		return "vender el arma debía pagar y liberar una celda"
+	# comprar munición ocupa celdas del depósito
+	Profile.stash_cap = Profile.stash_used()
+	if Profile.can_buy_ammo("m4a1", "std") and int(Profile.ammo.get("556_std", 0)) % Carry.AMMO_STACK == 0:
+		return "con el depósito lleno no se debía poder comprar munición"
+	Profile.stash_cap = 30
+	Profile.reset()
 	return ""

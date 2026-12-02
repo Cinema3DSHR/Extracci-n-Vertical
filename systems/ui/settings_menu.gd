@@ -61,7 +61,7 @@ func _ready() -> void:
 			(pages[k] as Control).visible = k == n
 			(nav_btns[k] as Button).button_pressed = k == n
 	var add_page := func(icon_name: String) -> VBoxContainer:
-		var sc := ScrollContainer.new()
+		var sc := SafeScroll.new()
 		sc.set_anchors_preset(Control.PRESET_FULL_RECT)
 		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		stack.add_child(sc)
@@ -209,7 +209,7 @@ func set_report(t: String) -> void:
 	_report.text = t
 
 func _tab(tabs: TabContainer, name_: String) -> VBoxContainer:
-	var sc := ScrollContainer.new()
+	var sc := SafeScroll.new()
 	sc.name = name_
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	tabs.add_child(sc)

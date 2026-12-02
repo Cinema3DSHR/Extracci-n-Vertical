@@ -96,7 +96,7 @@ func _panel(left: bool) -> VBoxContainer:
 	pc.offset_top = 10.0
 	pc.offset_bottom = -10.0
 	add_child(pc)
-	var sc := ScrollContainer.new()
+	var sc := SafeScroll.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	pc.add_child(sc)
 	var v := VBoxContainer.new()

@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 0.32 Auditoría previa al APK
+- **Munición que volvía de más:** el cargador con el que se sale (gratis) se devolvía al depósito al extraer, fabricando munición en cada partida; ahora sólo vuelve la reserva (`Profile.store_weapon`).
+- **Reserva en cero al salir:** con munición estándar la reserva se pisaba con 0 al cargar el arma (`Profile.load_weapon` / `Firearm.set_ammo`): el arma salía con 30 | 0. Corregido.
+- **Armas encontradas** (en la mano, en la espalda o pistolas de repuesto) pasan al depósito al extraer, o se venden si no hay lugar (`Profile.keep_found_weapons`). **Vender** desde el depósito (arrastrar a «Vender»: `Profile.sell`, armas y equipo 40 %, resto 50 %) para liberar celdas. Comprar munición exige celdas libres.
+- El desgaste del casco y del chaleco se guarda aunque se muera.
+- **Listas desplazables** (`SafeScroll`): deslizar el dedo con un gesto rápido y vertical mueve la lista y NO aprieta los botones; un toque corto sí; mantener y mover arrastra el objeto de una celda. Aplicado a Armería, Mercado, Configuración, Práctica, Depósito e Inventario. `tests/scroll_probe.tscn` (con pantalla) lo comprueba con eventos de mouse.
+- **La IA ve con 3 rayos** (cabeza, pecho y pelvis; agachado, más bajos): una caja de 1 m tapa a quien se agacha detrás pero no a quien asoma.
+- La grilla del depósito se acomoda al ancho (1280 o 1600 px); descripciones del Mercado con la regla de puntos. `docs/ARQUITECTURA.md` con el bloque de depósito/equipo/inventario. Prueba `flujo` (depósito → partida → extracción sin perder ni inventar nada).
+
 ## 0.31.3 Las armas largas no van en la mochila
 - Sólo hay tres lugares para armas: **en la mano, un costado de la mochila (principal) y el otro (espalda)**, más la **pistola**. Las armas largas ya no se guardan como objeto en la mochila: con los dos costados ocupados no se puede levantar otra («Ya llevás dos armas largas: soltá una»); queda en el piso/caja.
 - Una **pistola de repuesto sí va a la mochila** (ocupa un espacio) y se cambia por la de la funda con doble toque.

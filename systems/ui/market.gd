@@ -8,9 +8,9 @@ signal closed
 const DESC := {
 	"inj_life": "Cura 50 de vida en 1 s. No trata heridas.",
 	"inj_adrenaline": "Correr más rápido durante 15 s.",
-	"bandage": "Corta hemorragias chicas y entablilla la pierna.",
-	"medkit": "Corta hemorragias, brazo, mano y conmoción. No sirve para órganos.",
-	"surgical_kit": "Repara órganos dañados (pulmón, hígado, riñón, estómago…).",
+	"bandage": "Trata hasta 3 heridas leves (1,5 puntos de gravedad). Entablilla la pierna.",
+	"medkit": "Trata hasta 4 heridas (3,5 puntos): hemorragias, brazo, mano y conmoción. No sirve para órganos.",
+	"surgical_kit": "Repara hasta 2 órganos (3 puntos): pulmón, hígado, riñón, estómago… Una herida grande puede pedir más de uno.",
 	"g_frag": "Explota con esquirlas.", "g_smoke": "Nube de humo para cubrirse.",
 	"g_stun": "Aturde a los que estén cerca.", "g_incendiary": "Fuego en el piso."}
 
@@ -39,7 +39,7 @@ func _ready() -> void:
 	_credits = Label.new()
 	_credits.add_theme_font_size_override("font_size", 28)
 	head.add_child(_credits)
-	var sc := ScrollContainer.new()
+	var sc := SafeScroll.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(sc)
 	var cols := VBoxContainer.new()

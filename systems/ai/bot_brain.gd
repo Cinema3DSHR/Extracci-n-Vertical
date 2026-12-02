@@ -97,7 +97,7 @@ func _sense() -> void:
 			state = S.PATROL
 		return
 	var eye := actor.global_position + Vector3.UP * 1.55
-	var chest := p.global_position + Vector3.UP * (0.9 if p.crouching else 1.3)
+	var chest := p.global_position + Vector3.UP * (0.8 if p.crouching else 1.3)
 	var d := eye.distance_to(chest)
 	var rng := SIGHT_CROUCH if p.crouching and absf(p.velocity.x) < 0.5 else SIGHT
 	if state == S.COMBAT:
@@ -108,13 +108,26 @@ func _sense() -> void:
 	var dx := chest.x - eye.x
 	if state == S.PATROL and signf(dx) != actor.facing and absf(dx) > 1.5:
 		return
-	var q := PhysicsRayQueryParameters3D.create(eye, chest, 1 | 8)
-	q.exclude = actor.hitbox_rids()
-	if not actor.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+	# la vista son 3 rayos: cabeza, pecho y pelvis (agachado, más bajos). Si al menos uno llega limpio, lo ve; una caja que sólo tapa
+	# parte del cuerpo no lo oculta del todo, y agachado detrás de una caja de 1 m queda tapado.
+	var heights := [1.1, 0.8, 0.5] if p.crouching else [1.62, 1.3, 0.95]
+	var seen_any := false
+	for hh in heights:
+		var pt: Vector3 = p.global_position + Vector3.UP * float(hh)
+		var q := PhysicsRayQueryParameters3D.create(eye, pt, 1 | 8)
+		q.exclude = actor.hitbox_rids()
+		if not actor.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			continue
+		var smoked := false
+		for s in get_tree().get_nodes_in_group("smoke"):
+			if s.has_method("blocks") and s.blocks(eye, pt):
+				smoked = true
+				break
+		if not smoked:
+			seen_any = true
+			break
+	if not seen_any:
 		return
-	for s in get_tree().get_nodes_in_group("smoke"):
-		if s.has_method("blocks") and s.blocks(eye, chest):
-			return
 	_sees = true
 	target = p
 	last_seen = p.global_position

@@ -284,6 +284,67 @@ func undeploy(actor: Actor) -> void:
 				actor.inventory.remove(id, n)
 	save()
 
+## Lo encontrado en la partida que se conserva: armas (en la mano, en la espalda o pistolas de repuesto de la mochila) pasan al depósito si
+## hay lugar; si no hay, las armas se venden. Se llama al extraer, antes de contar el botín.
+func keep_found_weapons(actor: Actor) -> void:
+	var found: Array = []
+	for slot in actor.weapons:
+		found.append((actor.weapons[slot] as Firearm).id)
+	for id in actor.inventory.items.keys():
+		if str(id).begins_with("w_") and str(Inventory.def(str(id)).get("type", "")) == "arma":
+			for i in actor.inventory.count(str(id)):
+				found.append(str(Inventory.def(str(id)).weapon))
+			if stash_free() >= 1:
+				actor.inventory.remove(str(id), actor.inventory.count(str(id)))     # (si no hay lugar, se vende con el botín)
+	for wid in found:
+		if owned.has(wid) or not Firearm.all_stats().has(wid):
+			continue
+		if stash_free() >= 1:
+			owned.append(wid)
+		else:
+			credits += int(weapon_price(wid) * 0.4)
+	save()
+
+## Valor de venta de algo del depósito ({t, id, n, idx}): armas y equipo 40 %, consumibles y munición 50 %.
+func sell_value(e: Dictionary) -> int:
+	match str(e.t):
+		"weapon":
+			return int(weapon_price(str(e.id)) * 0.4)
+		"gear":
+			return int(float(Gear.def(str(e.id)).price) * 0.4)
+		"supply":
+			var id := str(e.id)
+			if id.begins_with("ammo:"):
+				var it: Dictionary = Ammo.data().items.get(id.substr(5), {})
+				return int(float(it.get("price", 0)) / maxf(float(it.get("box", 1)), 1.0) * 0.5 * float(e.n))
+			return int(float(supply_price(id)) * 0.5 * float(e.n))
+	return 0
+
+func sell(e: Dictionary) -> int:
+	var v := sell_value(e)
+	match str(e.t):
+		"weapon":
+			var id := str(e.id)
+			if id == str(equipped.get("primary")) or id == str(equipped.get("secondary")):
+				return -1                              # lo equipado no se vende (se desequipa antes)
+			owned.erase(id)
+		"gear":
+			var idx := int(e.idx)
+			if idx < 0 or idx >= gear.size():
+				return -1
+			gear.remove_at(idx)
+		"supply":
+			var sid := str(e.id)
+			if _stash_have(sid) < int(e.n):
+				return -1
+			_stash_take(sid, int(e.n))
+		_:
+			return -1
+	credits += v
+	save()
+	changed.emit()
+	return v
+
 func mag_level(weapon_id: String) -> int:
 	return int(mag_lvl.get(weapon_id, 0))
 
@@ -380,7 +441,13 @@ func rounds(weapon_id: String, type: String) -> int:
 
 ## ¿Se puede comprar esa munición para esa arma? (hay que tener el arma y alcanzar los créditos)
 func can_buy_ammo(weapon_id: String, type: String) -> bool:
-	return has_weapon(weapon_id) and credits >= int(Ammo.item(weapon_id, type).get("price", 1 << 30))
+	if not has_weapon(weapon_id) or credits < int(Ammo.item(weapon_id, type).get("price", 1 << 30)):
+		return false
+	# la caja ocupa celdas del depósito (100 cartuchos por celda)
+	var it := Ammo.item(weapon_id, type)
+	var cur := int(ammo.get(Ammo.item_id(weapon_id, type), 0))
+	var extra := ceili(float(cur + int(it.get("box", 0))) / Carry.AMMO_STACK) - ceili(float(cur) / Carry.AMMO_STACK)
+	return extra <= stash_free()
 
 func buy_ammo(weapon_id: String, type: String) -> bool:
 	if not can_buy_ammo(weapon_id, type):
@@ -452,7 +519,7 @@ func load_weapon(w: Firearm, actor: Actor = null) -> void:
 	var per_mag := w.mag_cap()
 	w.reserves.clear()
 	w.reserve = 0
-	w.ammo_type = "std"
+	w.ammo_type = "__ninguno"                 # (set_ammo guarda lo anterior en reserves[ammo_type]: con «std» pisaba lo recién cargado con 0)
 	var first := ""
 	var slots_left := Carry.free_slots(actor) if actor != null else 99
 	for t in Ammo.TYPE_ORDER:
@@ -466,13 +533,14 @@ func load_weapon(w: Firearm, actor: Actor = null) -> void:
 				first = t
 	var want := ammo_type(id)
 	w.set_ammo(want if w.reserves.has(want) else (first if first != "" else "std"))
+	w.reserves.erase("__ninguno")
 	save()
 
 ## Al extraer, lo que sobró vuelve al depósito (si se muere, se pierde).
 func store_weapon(w: Firearm) -> void:
 	if w == null:
 		return
-	w.reserves[w.ammo_type] = w.reserve + w.mag
+	w.reserves[w.ammo_type] = w.reserve              # (el cargador que sale puesto es gratis: no vuelve al depósito, si no se fabricaría munición)
 	for t in w.reserves:
 		add_rounds(w.id, str(t), int(w.reserves[t]))
 	w.reserves.clear()

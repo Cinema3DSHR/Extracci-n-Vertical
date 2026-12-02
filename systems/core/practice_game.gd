@@ -398,7 +398,7 @@ func _build_ui() -> void:
 	toggle.pressed.connect(func():
 		panel.visible = not panel.visible
 		toggle.text = "PRÁCTICA ▾" if panel.visible else "PRÁCTICA ▸")
-	var scroll := ScrollContainer.new()
+	var scroll := SafeScroll.new()
 	scroll.custom_minimum_size = Vector2(360, 600)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	panel.add_child(scroll)

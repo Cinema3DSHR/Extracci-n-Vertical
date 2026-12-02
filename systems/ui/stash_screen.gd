@@ -15,15 +15,15 @@ const LEVEL_COL := [Color(0.55, 0.57, 0.6), Color(0.35, 0.62, 0.4), Color(0.3, 0
 const SLOT_LABEL := {"helmet": "CASCO", "vest": "CHALECO", "belt": "CINTURÓN", "pack": "MOCHILA", "primary": "PRINCIPAL", "secondary": "SECUNDARIA"}
 const DESC := {
 	"inj_life": "Inyección de vida: cura 50 en 1 s.", "inj_adrenaline": "Adrenalina: más velocidad al correr durante 15 s.",
-	"bandage": "Venda: corta hemorragias chicas y entablilla.", "medkit": "Botiquín: heridas, brazo, mano y conmoción; no órganos.",
-	"surgical_kit": "Kit quirúrgico: repara órganos dañados.", "g_frag": "Granada de fragmentación.", "g_smoke": "Granada de humo.",
+	"bandage": "Venda: hasta 3 heridas leves (1,5 puntos); entablilla.", "medkit": "Botiquín: hasta 4 heridas (3,5 puntos); no órganos.",
+	"surgical_kit": "Kit quirúrgico: hasta 2 órganos (3 puntos).", "g_frag": "Granada de fragmentación.", "g_smoke": "Granada de humo.",
 	"g_stun": "Granada aturdidora.", "g_incendiary": "Granada incendiaria."}
 
 var sel := "pack"
 var _stage: OperatorStage
 var _icons: WeaponIcons
 var _left: VBoxContainer
-var _grid: GridContainer
+var _grid: HFlowContainer
 var _right: VBoxContainer
 var _slotbox := {}
 var _top_info: Label
@@ -172,16 +172,24 @@ func _ready() -> void:
 	_top_info = Label.new()
 	_top_info.add_theme_font_size_override("font_size", 16)
 	lv.add_child(_top_info)
-	var sc := ScrollContainer.new()
+	var sc := SafeScroll.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	lv.add_child(sc)
-	_grid = GridContainer.new()
-	_grid.columns = 5
+	_grid = HFlowContainer.new()                    # las celdas se acomodan según el ancho (en 1280 o en 1600 píxeles)
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 5)
 	_grid.add_theme_constant_override("v_separation", 5)
 	sc.add_child(_grid)
 	_left = lv
+	var sell := Cell.new(Vector2(0, 40))
+	sell.empty_hint = "VENDER · arrastrá aquí lo que no quieras (armas y equipo 40 %, resto 50 %)"
+	sell.accept = func(d: Dictionary) -> bool: return str(d.get("t", "")) in ["weapon", "gear", "supply"]
+	sell.drop = func(d: Dictionary):
+		var v := Profile.sell(d)
+		_inspect = "Vendido por %d CR" % v if v >= 0 else "No se puede vender eso"
+		_fill_right()
+	lv.add_child(sell)
 	# el panel del depósito recibe lo que se arrastra desde el equipo
 	lp.set_drag_forwarding(Callable(), _stash_can_drop, _stash_drop)
 	# --- centro: slots + operador
