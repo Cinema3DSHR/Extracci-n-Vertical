@@ -180,21 +180,29 @@ def helmet(lv):
 VEST = {1: (COY, False, 0), 2: (OLV, True, 3), 3: (TAN, True, 6), 4: (BLK, True, 8)}
 def vest(lv):
     col, plates, pouches = VEST[lv]
-    # panel frontal con hombros y escote
-    box((1.12, 0.2, 1.3), (0, 0, 0), col, bevel=0.1, seg=4, rough=0.95)
-    for sx in (-1, 1):
-        box((0.3, 0.2, 0.46), (sx * 0.38, 0.0, 0.8), col, rot=(0, sx * 0.25, 0), bevel=0.06, seg=3, rough=0.95)  # hombreras
-        box((0.12, 0.22, 0.5), (sx * 0.36, 0.02, 0.86), "#1f2124", rot=(0, sx * 0.25, 0), bevel=0.02)             # correa del hombro
-    box((0.46, 0.21, 0.1), (0, 0, 0.74), "#16181a", bevel=0.04)                                                   # cuello
-    # cummerbund (faja lateral elástica)
-    box((1.3, 0.24, 0.3), (0, 0.0, -0.46), "#2b2d27", bevel=0.05, rough=0.95)
-    box((1.34, 0.12, 0.14), (0, 0.02, -0.46), col, bevel=0.03, rough=0.95)
+    D = 0.5        # distancia entre el panel frontal y el trasero (el chaleco rodea el torso)
+    # panel frontal y trasero con hombros
+    for sy in (0.0, D):
+        box((1.12, 0.2, 1.3), (0, sy, 0), col, bevel=0.1, seg=4, rough=0.95)
+        for sx in (-1, 1):
+            box((0.3, 0.2, 0.46), (sx * 0.38, sy, 0.8), col, rot=(0, sx * 0.25, 0), bevel=0.06, seg=3, rough=0.95)
+        box((0.46, 0.21, 0.1), (0, sy, 0.74), "#16181a", bevel=0.04)
+    for sx in (-1, 1):                                                                  # hombreras que unen frente y espalda
+        box((0.3, D + 0.2, 0.12), (sx * 0.38, D / 2, 0.98), col, bevel=0.04, seg=3, rough=0.95)
+        box((0.12, D + 0.22, 0.05), (sx * 0.38, D / 2, 1.05), "#1f2124", bevel=0.015)
+    # cummerbund: faja que rodea el torso por los costados
+    box((1.3, D + 0.24, 0.3), (0, D / 2, -0.46), "#2b2d27", bevel=0.05, rough=0.95)
+    box((1.34, D + 0.28, 0.14), (0, D / 2, -0.46), col, bevel=0.03, rough=0.95)
+    for sx in (-1, 1):                                                                  # laterales abiertos con elástico
+        box((0.12, D, 1.0), (sx * 0.58, D / 2, 0.05), "#2b2d27", bevel=0.03, rough=0.95)
     buckle((0.62, -0.14, -0.46))
     buckle((-0.62, -0.14, -0.46))
     molle(-0.5, 0.5, -0.4, 0.5, -0.108, 6, "#23251f")
+    molle(-0.5, 0.5, -0.4, 0.5, D + 0.108, 6, "#23251f")
     if plates:
-        box((0.82, 0.05, 0.9), (0, -0.14, 0.12), "#2c2e30", bevel=0.05, seg=3, rough=0.7)                      # placa balística
-        box((0.5, 0.012, 0.28), (0, -0.17, 0.0), "#d9d6cb", bevel=0, seg=1)                                     # cinta de identificación
+        box((0.82, 0.05, 0.9), (0, -0.14, 0.12), "#2c2e30", bevel=0.05, seg=3, rough=0.7)
+        box((0.82, 0.05, 0.9), (0, D + 0.14, 0.12), "#2c2e30", bevel=0.05, seg=3, rough=0.7)
+        box((0.5, 0.012, 0.28), (0, -0.17, 0.0), "#d9d6cb", bevel=0, seg=1)
     for i in range(min(pouches, 3)):
         pouch(0.26, 0.3, 0.1, (-0.3 + i * 0.3, -0.18, -0.2), col)
     if pouches > 3:
@@ -202,11 +210,11 @@ def vest(lv):
             pouch(0.22, 0.2, 0.1, (-0.34 + i * 0.17, -0.18, 0.4), col, flap=False)
     if lv >= 3:
         for sx in (-1, 1):
-            box((0.1, 0.18, 0.6), (sx * 0.62, 0.0, 0.1), "#2c2e30", bevel=0.03, rough=0.7)                     # placas laterales
+            box((0.1, 0.18, 0.6), (sx * 0.62, D / 2, 0.1), "#2c2e30", bevel=0.03, rough=0.7)
     if lv >= 4:
-        box((0.8, 0.12, 0.3), (0, -0.04, 1.0), "#15171a", bevel=0.05)                                           # protector de cuello
+        box((0.8, 0.12, 0.3), (0, -0.04, 1.0), "#15171a", bevel=0.05)
         for sx in (-1, 1):
-            box((0.3, 0.26, 0.2), (sx * 0.52, 0.0, 0.98), "#15171a", bevel=0.05)                               # hombros reforzados
+            box((0.3, 0.26, 0.2), (sx * 0.52, D / 2, 0.98), "#15171a", bevel=0.05)
 
 # ------------------------------------------------------------------ cinturones
 def belt(lv):
