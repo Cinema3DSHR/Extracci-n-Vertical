@@ -43,6 +43,17 @@ func total_value() -> int:
 
 static var last_left := 0          ## unidades de la última recogida que NO entraron (no hay espacios)
 
+## Dónde va un arma larga: al puesto principal si está libre, si no a la espalda (segundo costado de la mochila); con los dos ocupados
+## reemplaza a la que NO tiene en la mano (la que cambia va al inventario como objeto). Si ya tiene ese modelo, es su munición.
+static func _long_slot(actor: Actor, wid: String) -> String:
+	for s in ["primary", "back"]:
+		if actor.weapons.has(s) and (actor.weapons[s] as Firearm).id == wid:
+			return s
+	for s in ["primary", "back"]:
+		if not actor.weapons.has(s):
+			return s
+	return "back" if actor.current != "back" else "primary"
+
 ## Aplica un objeto recogido al personaje (munición al arma que corresponde, armas al slot, granadas a la riñonera).
 ## Respeta los espacios de carga (Carry): lo que no entra queda en `last_left`. Devuelve el texto para el aviso del HUD.
 static func apply_pickup(actor: Actor, id: String, n: int) -> String:
@@ -77,7 +88,7 @@ static func apply_pickup(actor: Actor, id: String, n: int) -> String:
 			return "%s (guardada)" % d.name
 		"arma":
 			var wid := str(d.weapon)
-			var slot_name := "secondary" if Firearm.all_stats()[wid].hold == "pistol" else "primary"
+			var slot_name := "secondary" if Firearm.all_stats()[wid].hold == "pistol" else _long_slot(actor, wid)
 			if actor.weapons.has(slot_name) and (actor.weapons[slot_name] as Firearm).id == wid:
 				var w1 := actor.weapons[slot_name] as Firearm
 				var fitm := Carry.room_for(actor, id, int(Firearm.all_stats()[wid].mag), w1)

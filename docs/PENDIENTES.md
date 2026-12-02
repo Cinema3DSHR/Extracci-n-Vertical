@@ -47,3 +47,4 @@
 * Armería: mostrar el depósito lleno al comprar; descartar/vender objetos del depósito.
 * Inventario en la partida: HECHO 02/12 (operador con rayos X, curación por zona, acomodo y descarte). Falta: arrastrar una zona dañada con el dedo para elegir el consumible, ver más de 4 zonas a la vez y probarlo en el teléfono.
 * Inventario sobre el mapa (0.31): probar en el teléfono; en una captura de escritorio, al tocar «Mano herida» la cámara se acercó pero la ventana de rayos X no se abrió (revisar `Settings.xray` y `AnatomyBody.show_xray` sobre el operador real); evitar que el texto del HUD se vea detrás de los paneles.
+* Munición compartida: hoy cada arma lleva su propia reserva (aunque dos armas usen el mismo calibre, lo recogido va a la primera). Evaluar una reserva compartida por tipo de cartucho. El puesto «espalda» todavía no se elige en el depósito (sólo se llena en la partida).

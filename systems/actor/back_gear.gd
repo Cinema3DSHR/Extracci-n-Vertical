@@ -10,7 +10,7 @@ const PACK_HALF := {"pack_1": 0.165, "pack_2": 0.2, "pack_3": 0.23, "pack_4": 0.
 ## Dónde cuelga el arma larga: a un costado de la mochila, a media altura (x se suma al medio ancho de la mochila puesta).
 ## Sólo las armas largas se cuelgan de la mochila (la pistola queda en la funda del muslo). La mochila tiene dos costados: la primera arma larga
 ## va a un lado y, si hay otra, al otro.
-const HANG := {"primary": Vector3(1.0, -0.14, -0.3), "secondary": Vector3(-1.0, -0.1, -0.28)}
+const HANG := {"primary": Vector3(1.0, -0.14, -0.3), "back": Vector3(-1.0, -0.1, -0.28)}
 
 static func update(a: Actor) -> void:
 	if a.skel == null:

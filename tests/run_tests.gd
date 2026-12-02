@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "acomodo", "curacion", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -953,4 +953,33 @@ func g_curacion(p: Actor) -> String:
 	p.inventory.items.clear()
 	if p.heal_wound(p.injuries.wounds()[0]) == "":
 		return "sin consumible no debía poder curar"
+	return ""
+
+func g_dos_largas(p: Actor) -> String:
+	# segunda arma larga: va a la espalda (otro costado de la mochila); con las dos ocupadas, la nueva reemplaza a la que no está en la mano
+	p.give_weapon("primary", "m4a1")
+	p.pack_id = "pack_2"
+	p.equip("primary")
+	Inventory.apply_pickup(p, "w_shotgun_1", 1)
+	if not p.weapons.has("back") or (p.weapons["back"] as Firearm).id != "shotgun_1":
+		return "la segunda arma larga debía ir a la espalda (%s)" % str(p.weapons.keys())
+	p.equip("primary")
+	var root := p.skel.get_node_or_null("BackGear")
+	var hb := root.get_node_or_null("Hang_back") as Node3D
+	if hb == null or not hb.visible or (root.get_node_or_null("Hang_primary") != null and (root.get_node("Hang_primary") as Node3D).visible):
+		return "con el fusil en la mano debía colgar sólo la escopeta (del otro costado)"
+	p.equip("fists")
+	if not (root.get_node("Hang_primary") as Node3D).visible or not (root.get_node("Hang_back") as Node3D).visible:
+		return "con las manos libres deben colgar las dos armas largas, una de cada lado"
+	# cambiar de arma larga con el botón de la raid recorre principal → espalda → pistola
+	p.give_weapon("secondary", "m1911")
+	p.equip("primary")
+	p.cycle_weapon()
+	if p.current != "back":
+		return "cambiar de arma debía pasar a la escopeta de la espalda (%s)" % p.current
+	# con las dos ocupadas, una tercera reemplaza a la que no se tiene en la mano y la vieja queda como objeto en la mochila
+	Inventory.apply_pickup(p, "w_shotgun_2", 1)
+	if (p.weapons["primary"] as Firearm).id != "shotgun_2" or p.inventory.count("w_m4a1") != 1:
+		return "la tercera arma debía reemplazar a la que no estaba en la mano (%s)" % str((p.weapons["primary"] as Firearm).id)
+	p.inventory.items.clear()
 	return ""

@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.31.2 Segunda arma larga en la espalda y cambio de armas desde el inventario
+- **Puesto «espalda»** (`Actor.weapons["back"]`): una segunda arma larga cuelga del otro costado de la mochila. Al recoger un arma larga va al puesto principal si está libre, si no a la espalda; con los dos ocupados reemplaza a la que NO tiene en la mano y la vieja queda como objeto en la mochila (`Inventory._long_slot`). El botón de cambiar arma recorre principal → espalda → pistola → cuchillo → manos.
+- **En el inventario** (`RaidInventory`): tres puestos —principal, espalda y pistola—; tocar uno elige cuál se empuña al cerrar (el operador sigue con el arma guardada mientras tanto) y doble toque sobre un arma guardada en la mochila la cambia con la del puesto. Prueba `dos_largas`.
+- La munición sigue siendo de cada arma (se gasta al recargar y los espacios se achican solos); ver dudas en `docs/PENDIENTES.md`.
+
 ## 0.31.1 Curación que se conserva, inventario limpio y arma guardada
 - **Curación interrumpida:** si te movés a mitad de la curación, lo aplicado se mantiene y el consumible conserva lo que no se gastó (`Actor.charge`: «Botiquín 40 %» en el inventario); se retoma con el próximo uso. Un consumible sólo gasta lo que la herida necesita (una herida chica deja el botiquín a medio usar) y una herida grande gasta más de uno. La unidad sólo sale del inventario cuando se agota. Prueba `curacion` ampliada (parcial, retomar, interrumpir).
 - **Inventario limpio:** al abrirlo el operador guarda el arma (cuelga de la mochila) y se oculta todo el texto del HUD (objetivo, «recoger…», munición, avisos). Al cerrar vuelve a empuñar el arma elegida (tocar un arma del panel elige cuál).

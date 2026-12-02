@@ -79,7 +79,7 @@ func _ready() -> void:
 	Carry.sync_layout(player)
 	# el operador guarda el arma (cuelga de la mochila) para verse limpio, sin el fusil delante
 	_prev_weapon = player.current
-	if player.current in ["primary", "secondary"]:
+	if player.current in ["primary", "back", "secondary"]:
 		player.equip("fists")
 	_cam_front()
 	_rebuild()
@@ -106,7 +106,7 @@ func _panel(left: bool) -> VBoxContainer:
 	return v
 
 func close() -> void:
-	if _prev_weapon in ["primary", "secondary"] and player.weapons.has(_prev_weapon) and player.current == "fists":
+	if _prev_weapon in ["primary", "back", "secondary"] and player.weapons.has(_prev_weapon) and player.current == "fists":
 		player.equip(_prev_weapon)
 	var sa := AnatomyBody.for_actor(player)
 	if sa and sa.available:
@@ -317,10 +317,10 @@ func _build_right() -> void:
 	var wr := HBoxContainer.new()
 	wr.add_theme_constant_override("separation", 6)
 	_right.add_child(wr)
-	for slot in ["primary", "secondary"]:
-		var cell := StashScreen.Cell.new(Vector2(150, 62))
+	for slot in ["primary", "back", "secondary"]:
+		var cell := StashScreen.Cell.new(Vector2(98, 62))
 		var w = player.weapons.get(slot)
-		cell.caption = "PRINCIPAL" if slot == "primary" else "SECUNDARIA"
+		cell.caption = {"primary": "PRINCIPAL", "back": "ESPALDA", "secondary": "PISTOLA"}[slot]
 		cell.selected = _prev_weapon == slot
 		if w is Firearm:
 			cell.icon = _icons.get_icon(w.id)
@@ -376,6 +376,8 @@ func _container(kind: String) -> Control:
 				elif id.begins_with("g_"):
 					player.grenade_kind = id.substr(2)
 					_info.text = "Granada elegida: %s" % _name(id)
+				elif str(Inventory.def(id).get("type", "")) == "arma":
+					_swap_in_weapon(id)
 				_dirty = true
 		c.accept = func(d: Dictionary) -> bool: return str(d.get("t", "")) == "slot"
 		var kk := kind
@@ -385,6 +387,19 @@ func _container(kind: String) -> Control:
 			_dirty = true
 		g.add_child(c)
 	return v
+
+## Un arma guardada en la mochila pasa a su puesto (la que estaba ahí vuelve a la mochila). Queda guardada hasta cerrar el inventario.
+func _swap_in_weapon(id: String) -> void:
+	var wid := str(Inventory.def(id).get("weapon", ""))
+	if wid == "" or not Firearm.all_stats().has(wid):
+		return
+	var slot := "secondary" if str(Firearm.all_stats()[wid].hold) == "pistol" else Inventory._long_slot(player, wid)
+	if not player.inventory.remove(id):
+		return
+	Inventory.apply_pickup(player, id, 1)
+	player.equip("fists")
+	_prev_weapon = slot
+	_info.text = "Cambiaste a %s (al cerrar la empuñás)" % str(Firearm.all_stats()[wid].name)
 
 func _name(id: String) -> String:
 	if id.begins_with("ammo:"):

@@ -82,8 +82,8 @@ var severed := {}                   ## hueso de la articulación → true (miemb
 var limb_damage := {}               ## daño acumulado por miembro (desmembramiento)
 var reach: Area3D
 ## inventario de armas
-var weapons := {}                   ## "primary"/"secondary" → Firearm
-var current := "fists"              ## "primary" | "secondary" | "knife" | "fists"
+var weapons := {}                   ## "primary" (arma larga) / "back" (segunda arma larga, colgada de la mochila) / "secondary" (pistola) → Firearm
+var current := "fists"              ## "primary" | "back" | "secondary" | "knife" | "fists"
 var has_knife := true
 var specialty := "radar"             ## especialidad del operador (ver Specialty)
 var spec_cd := 0.0
@@ -382,7 +382,7 @@ func weapon() -> Firearm:
 func equip(slot_name: String) -> void:
 	if slot_name == "knife" and not has_knife:
 		return
-	if slot_name in ["primary", "secondary"] and not weapons.has(slot_name):
+	if slot_name in ["primary", "back", "secondary"] and not weapons.has(slot_name):
 		return
 	var w := weapon()
 	if w:
@@ -416,9 +416,9 @@ func equip(slot_name: String) -> void:
 	weapon_changed.emit()
 
 func cycle_weapon() -> void:
-	var order := ["primary", "secondary", "knife", "fists"]
+	var order := ["primary", "back", "secondary", "knife", "fists"]
 	var i := order.find(current)
-	for n in range(1, 5):
+	for n in range(1, 6):
 		var cand: String = order[(i + n) % order.size()]
 		if cand == "fists" or (cand == "knife" and has_knife) or weapons.has(cand):
 			equip(cand)
