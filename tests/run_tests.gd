@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "acomodo", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -784,7 +784,7 @@ func g_deposito(p: Actor) -> String:
 	return ""
 
 func g_mochila(p: Actor) -> String:
-	# la mochila liviana y las armas colgadas de sus costados (sólo la que no está en la mano)
+	# la mochila liviana y el arma larga colgada de su costado (sólo cuando no está en la mano)
 	p.give_weapon("primary", "m4a1")
 	p.give_weapon("secondary", "m1911")
 	p.pack_id = "pack_3"
@@ -800,16 +800,67 @@ func g_mochila(p: Actor) -> String:
 	if tris > 700:
 		return "la mochila pesa %d triángulos (debe ser liviana)" % tris
 	var hp := root.get_node_or_null("Hang_primary") as Node3D
-	var hs := root.get_node_or_null("Hang_secondary") as Node3D
-	if (hp != null and hp.visible) or hs == null or not hs.visible:
-		return "con el fusil en la mano sólo debe colgar la pistola"
+	if (hp != null and hp.visible) or root.get_node_or_null("Hang_secondary") != null:
+		return "con el fusil en la mano no debe colgar nada (la pistola no se cuelga)"
 	p.equip("secondary")
 	hp = root.get_node_or_null("Hang_primary") as Node3D
-	if hp == null or not hp.visible or hs.visible:
+	if hp == null or not hp.visible:
 		return "con la pistola en la mano debe colgar el fusil"
 	p.pack_id = ""
 	BackGear.update(p)
 	await _wait_phys(2)
 	if p.skel.get_node_or_null("BackGear") != null and not p.skel.get_node("BackGear").is_queued_for_deletion():
 		return "sin mochila no debe quedar nada colgado"
+	return ""
+
+func g_acomodo(p: Actor) -> String:
+	Profile.reset()
+	p.inventory.items.clear()
+	p.layout = {}
+	p.grenades = {"frag": 2}
+	p.mines = 0
+	p.inventory.add("inj_life", 2)
+	p.inventory.add("bandage", 3)
+	p.inventory.add("hard_drive", 1)
+	Carry.sync_layout(p)
+	var q := Carry.quick_slots(p)
+	var ids: Array = q.filter(func(e): return e is Dictionary).map(func(e): return str(e.id))
+	if not ("inj_life" in ids and "bandage" in ids and "g_frag" in ids):
+		return "los consumibles debían ir al cinturón/chaleco: %s" % str(ids)
+	var in_pack := false
+	for e in p.layout["pack"]:
+		if e is Dictionary and str(e.id) == "hard_drive":
+			in_pack = true
+	if not in_pack:
+		return "el botín debía ir a la mochila"
+	# mover un espacio de la mochila al cinturón y tirarlo
+	var idx := -1
+	for i in p.layout["pack"].size():
+		if p.layout["pack"][i] is Dictionary:
+			idx = i
+	var tgt := -1
+	for i in p.layout["belt"].size():
+		if p.layout["belt"][i] == null:
+			tgt = i
+	if tgt >= 0 and not Carry.layout_move(p, "pack", idx, "belt", tgt):
+		return "no se pudo mover entre contenedores"
+	var before := p.inventory.count("inj_life")
+	var kind := "belt"
+	var slot := -1
+	for k in ["belt", "vest", "pack"]:
+		for i in p.layout[k].size():
+			var e = p.layout[k][i]
+			if e is Dictionary and str(e.id) == "inj_life":
+				kind = k
+				slot = i
+	if Carry.discard(p, kind, slot) == "" or p.inventory.count("inj_life") != before - 2:
+		return "tirar el espacio debía sacar las 2 inyecciones (quedan %d)" % p.inventory.count("inj_life")
+	Carry.sync_layout(p)
+	for k in ["belt", "vest", "pack"]:
+		for e in p.layout[k]:
+			if e is Dictionary and str(e.id) == "inj_life":
+				return "lo tirado seguía en el acomodo"
+	p.inventory.items.clear()
+	p.grenades = {"frag": 2, "smoke": 1}
+	Profile.reset()
 	return ""

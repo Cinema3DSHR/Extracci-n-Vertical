@@ -378,14 +378,16 @@ func _qb_touch(pos: Vector2) -> bool:
 		return false
 	var r := _qb_rect(get_viewport_rect().size)
 	var i := int((pos.x - r.position.x - 4.0) / (QB_SLOT + 4.0))
-	var items := Carry.quick_items(player)
-	if i >= 0 and i < items.size():
+	Carry.sync_layout(player)
+	var items := Carry.quick_slots(player)
+	if i >= 0 and i < items.size() and items[i] is Dictionary:
 		var id := str(items[i].id)
 		if id.begins_with("g_"):
 			player.grenade_kind = id.substr(2)
 			toast("Granada: %s" % str(Inventory.def(id).name).replace("Granada de ", "").replace("Granada ", ""))
-		elif not player.use_medical(id):
-			toast("No hace falta ahora" if id == "inj_life" else "Ahora no se puede usar")
+		elif str(Inventory.def(id).get("type", "")) == "medico":
+			if not player.use_medical(id):
+				toast("No hace falta ahora" if id == "inj_life" else "Ahora no se puede usar")
 	return true
 
 class QuickBar extends Control:
@@ -395,14 +397,15 @@ class QuickBar extends Control:
 
 func _qb_paint(c: Control) -> void:
 	var n := _qb_slots()
-	var items := Carry.quick_items(player)
+	Carry.sync_layout(player)
+	var items := Carry.quick_slots(player)
 	var font := c.get_theme_default_font()
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.04, 0.06, 0.09, 0.55))
 	for i in n:
 		var r := Rect2(Vector2(4.0 + i * (QB_SLOT + 4.0), 4.0), Vector2(QB_SLOT, QB_SLOT))
 		c.draw_rect(r, Color(0.0, 0.0, 0.0, 0.35))
 		c.draw_rect(r, Color(0.45, 0.72, 1.0, 0.55), false, 1.0)
-		if i < items.size():
+		if i < items.size() and items[i] is Dictionary:
 			var id := str(items[i].id)
 			var tex := _icon(id)
 			if tex:
@@ -415,6 +418,8 @@ var _icons := {}
 func _icon(id: String) -> Texture2D:
 	if not _icons.has(id):
 		var ic := str(Inventory.def(id).get("icon", id))
+		if id.begins_with("ammo:"):
+			ic = "ammo/" + id.substr(5)
 		var path := "res://assets/icons/%s.png" % ic
 		_icons[id] = load(path) if ResourceLoader.exists(path) else null
 	return _icons[id]

@@ -1,14 +1,15 @@
 class_name BackGear
 extends RefCounted
 ## Lo que se ve en la espalda del operador durante la partida: la mochila (modelo liviano de ~300–500 triángulos, color opaco con
-## contorno) y, a cada lado, un arma colgada de sus correas (principal a un lado, secundaria al otro) mientras no la tiene en la mano.
+## contorno) y, al costado, el arma larga colgada de sus correas mientras no la tiene en la mano.
 ## Todo cuelga de un hueso de la espalda, detrás del cuerpo y de los brazos: no atraviesa nada.
 
 const PACK_OFFSET := Vector3(0.0, -0.1, -0.24)
 const PACK_SCALE := 0.42
 const PACK_HALF := {"pack_1": 0.165, "pack_2": 0.2, "pack_3": 0.23, "pack_4": 0.27}         # medio ancho de cada mochila
-## Dónde cuelga cada arma: a un costado de la mochila, a media altura (x se suma al medio ancho de la mochila puesta).
-const HANG := {"primary": Vector3(1.0, -0.14, -0.3), "secondary": Vector3(-1.0, -0.1, -0.28)}
+## Dónde cuelga el arma larga: a un costado de la mochila, a media altura (x se suma al medio ancho de la mochila puesta).
+## Sólo las armas largas se cuelgan de la mochila; la pistola queda en la funda del muslo.
+const HANG := {"primary": Vector3(1.0, -0.14, -0.3)}
 
 static func update(a: Actor) -> void:
 	if a.skel == null:
@@ -55,10 +56,7 @@ static func update(a: Actor) -> void:
 			root.add_child(hang)
 			hang.add_child(m)
 			var rot := Basis.from_euler(Vector3(PI * 0.5, 0.0, 0.0))                  # el cañón mira hacia arriba
-			if slot == "primary":
-				rot = Basis.from_euler(Vector3(0, 0, deg_to_rad(-12.0))) * Basis.from_euler(Vector3(0, -PI * 0.5, 0)) * rot
-			else:
-				rot = Basis.from_euler(Vector3(0, PI * 0.5, 0)) * rot
+			rot = Basis.from_euler(Vector3(0, 0, deg_to_rad(-12.0))) * Basis.from_euler(Vector3(0, -PI * 0.5, 0)) * rot
 			var hp: Vector3 = HANG[slot]
 			hp.x = signf(hp.x) * (float(PACK_HALF.get(a.pack_id, 0.18)) + 0.06)
 			GearVisual.place(a, root, hang, hp, rot)

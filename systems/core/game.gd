@@ -63,7 +63,7 @@ func _ready() -> void:
 	overlay.camera = camera
 	hud_layer.add_child(overlay)
 	hud.pause_pressed.connect(toggle_pause)
-	hud.inventory_pressed.connect(toggle_pause)
+	hud.inventory_pressed.connect(toggle_inventory)
 	controller = PlayerController.new()
 	controller.actor = player
 	controller.hud = hud
@@ -191,9 +191,36 @@ func toggle_pause() -> void:
 	pause_menu = _make_pause()
 	hud_layer.add_child(pause_menu)
 
+var inventory_screen: RaidInventory
+
+## Inventario de la partida: el operador con su salud y rayos X en lo dañado, y los espacios de cinturón, chaleco y mochila.
+func toggle_inventory() -> void:
+	if over:
+		return
+	if inventory_screen and is_instance_valid(inventory_screen):
+		inventory_screen.queue_free()
+		inventory_screen = null
+		get_tree().paused = false
+		return
+	if pause_menu and is_instance_valid(pause_menu):
+		return
+	get_tree().paused = true
+	inventory_screen = RaidInventory.new()
+	inventory_screen.setup(player)
+	inventory_screen.closed.connect(toggle_inventory)
+	inventory_screen.use_item.connect(func(id: String):
+		toggle_inventory()
+		player.use_medical(id))
+	hud_layer.add_child(inventory_screen)
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause") or event.is_action_pressed("inventory"):
-		toggle_pause()
+	if event.is_action_pressed("inventory"):
+		toggle_inventory()
+	elif event.is_action_pressed("pause"):
+		if inventory_screen and is_instance_valid(inventory_screen):
+			toggle_inventory()
+		else:
+			toggle_pause()
 	elif event.is_action_pressed("perf_overlay"):
 		Settings.set_value("show_fps", not Settings.show_fps)
 
@@ -214,7 +241,9 @@ func _make_pause() -> Control:
 	t.text = "PAUSA"
 	t.add_theme_font_size_override("font_size", 40)
 	v.add_child(t)
-	for d in [["Continuar", toggle_pause], ["Configuración", open_settings], ["Analizar rendimiento", func():
+	for d in [["Continuar", toggle_pause], ["Inventario", func():
+			toggle_pause()
+			toggle_inventory()], ["Configuración", open_settings], ["Analizar rendimiento", func():
 			toggle_pause()
 			run_probe()], ["Abandonar partida", func():
 			get_tree().paused = false
@@ -225,57 +254,6 @@ func _make_pause() -> Control:
 		b.add_theme_font_size_override("font_size", 24)
 		b.pressed.connect(d[1])
 		v.add_child(b)
-	# operador: zonas dañadas y qué consumible las trata
-	var op := OperatorPanel.new()
-	op.setup(player)
-	op.use_item.connect(func(id: String):
-		toggle_pause()
-		player.use_medical(id))
-	h.add_child(op)
-	# inventario
-	var inv := VBoxContainer.new()
-	h.add_child(inv)
-	var it := Label.new()
-	it.text = "INVENTARIO · valor $%d" % player.inventory.total_value()
-	it.add_theme_font_size_override("font_size", 26)
-	inv.add_child(it)
-	for id in player.inventory.items:
-		var row := HBoxContainer.new()
-		var d := Inventory.def(id)
-		var icon_path := "res://assets/icons/%s.png" % d.get("icon", "")
-		if ResourceLoader.exists(icon_path):
-			var tr := TextureRect.new()
-			tr.texture = load(icon_path)
-			tr.custom_minimum_size = Vector2(40, 40)
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			row.add_child(tr)
-		var l := Label.new()
-		l.text = "%s ×%d  ($%d)" % [d.get("name", id), player.inventory.items[id], int(d.get("value", 0)) * int(player.inventory.items[id])]
-		l.add_theme_font_size_override("font_size", 20)
-		row.add_child(l)
-		if str(d.get("type", "")) == "medico":
-			var use := Button.new()
-			use.text = "Usar"
-			var item_id: String = id
-			use.pressed.connect(func():
-				toggle_pause()
-				player.use_medical(item_id))
-			row.add_child(use)
-		inv.add_child(row)
-	var g := Label.new()
-	g.text = "Granadas: " + ", ".join(player.grenades.keys().filter(func(k): return int(player.grenades[k]) > 0).map(func(k): return "%s ×%d" % [Explosion.defs()[k].name, player.grenades[k]]))
-	g.add_theme_font_size_override("font_size", 18)
-	inv.add_child(g)
-	var gk := Button.new()
-	gk.text = "Cambiar tipo de granada (%s)" % Explosion.defs().get(player.grenade_kind, {}).get("name", "")
-	gk.pressed.connect(func():
-		var kinds: Array = player.grenades.keys().filter(func(k): return int(player.grenades[k]) > 0)
-		if not kinds.is_empty():
-			player.grenade_kind = kinds[(kinds.find(player.grenade_kind) + 1) % kinds.size()]
-		toggle_pause()
-		toggle_pause())
-	inv.add_child(gk)
 	return p
 
 func open_settings() -> void:

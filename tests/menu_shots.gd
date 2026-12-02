@@ -56,9 +56,18 @@ func _ready() -> void:
 	m.game.hud._layout()
 	await _w(10)
 	await _snap(out, "hud_tactil")
-	m.game.toggle_pause()
-	await _w(20)
-	await _snap(out, "pausa_inventario")
+	var pl: Actor = m.game.player
+	pl.inventory.add("medkit", 1)
+	pl.inventory.add("surgical_kit", 1)
+	for hit in [[Vector3(0.12, 1.3, 0.0), "torso"], [Vector3(0.1, 1.05, 0.0), "torso"], [Vector3(0.05, 0.55, 0.0), "leg"]]:
+		pl.take_damage({"type": "bullet", "damage": 22.0, "zone": hit[1], "point": pl.global_position + hit[0], "dir": Vector3(-1, 0, 0), "shooter": null, "ammo_fx": {}})
+		await _w(5)
+	pl.max_health = 400.0
+	pl.health = 130.0                                  # que no muera por el sangrado mientras se saca la captura
+	print("LESIONES ", pl.injuries.zones(), " vida ", pl.health)
+	m.game.toggle_inventory()
+	await _w(90)
+	await _snap(out, "inventario_raid")
 	get_tree().quit()
 func _w(n: int) -> void:
 	for i in n:

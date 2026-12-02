@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.30 Inventario de la partida con operador y rayos X, acomodo en contenedores, sólo armas largas en la mochila
+- **Inventario** (`RaidInventory`, botón ▤ / tecla I; la pausa quedó con sus botones): el operador real con su salud y el sangrado, **rayos X en las zonas dañadas** (se copian las heridas y huesos rotos de su anatomía a la vista: `AnatomyBody.show_xray`), un punto rojo en cada zona y una lista de lesiones. Tocar una zona (o arrastrarle un consumible) la cura con el consumible que corresponde. Debajo/derecha, los espacios de cinturón, chaleco y mochila: se arrastra para reacomodar o juntar apilados, y a «TIRAR» para descartar (los objetos quedan en el piso); doble toque usa un consumible o elige la granada.
+- **Acomodo** (`Carry.sync_layout`, `Actor.layout`): lo que lleva el operador (inventario, granadas, minas y munición de sus armas) se reparte en los espacios; el contenido real manda y el acomodo elegido se conserva. La barra de uso rápido ahora muestra los espacios de cinturón y chaleco tal como están. Prueba `acomodo`.
+- **Mochila:** sólo las armas largas cuelgan de su costado (la pistola queda en la funda del muslo). Se quitó el panel viejo de silueta (`OperatorPanel`).
+- Pruebas: 26 de 26 sin fallas.
+
 ## 0.29 Mochila en la espalda durante la partida, armas colgadas, íconos de munición propios
 - **Mochila liviana** (`BackGear`, `Actor.pack_id`): en la partida el operador lleva SÓLO la mochila (modelos `pack_N_lp.glb` de 270–490 triángulos, colores opacos y apagados, contorno por silueta). El casco, el chaleco y el cinturón no se dibujan sobre el personaje (sólo en el depósito: `GearVisual`). Los enemigos llevan una mochila variada (pack_1–3).
 - **Armas colgadas:** a cada costado de la mochila cuelga el arma que no está en la mano (principal de un lado, secundaria del otro), detrás del cuerpo y de los brazos. Prueba `mochila` (aparece, es liviana, cuelga la que corresponde, desaparece sin mochila).

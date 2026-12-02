@@ -111,3 +111,13 @@ func _gui_input(ev: InputEvent) -> void:
 	elif ev is InputEventMouseMotion and _drag:
 		_yaw -= (ev as InputEventMouseMotion).relative.x * 0.4
 		_update_cam()
+
+## Posición en pantalla (dentro de este control) de un punto del mundo del visor.
+func project(world_pos: Vector3) -> Vector2:
+	return _cam.unproject_position(world_pos) if _cam else Vector2.ZERO
+
+## Acerca la cámara al tronco (para ver las zonas dañadas con rayos X).
+func focus(target_y: float, dist: float) -> void:
+	_target = Vector3(0, target_y, 0)
+	_dist = dist
+	_update_cam()

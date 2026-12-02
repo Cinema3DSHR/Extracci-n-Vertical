@@ -91,6 +91,7 @@ var shield_hp := 0.0
 var shield_t := 0.0
 var boost_t := 0.0
 var pack_id := ""                      ## mochila que se ve en la espalda en la partida (pack_1…pack_4; vacío = ninguna)
+var layout := {}                      ## dónde está cada cosa que lleva: contenedor → espacios [{id, n} o null] (ver Carry.sync_layout)
 var armor := {}                       ## casco / chaleco puestos: tipo → pieza {id, dur} (la vida útil baja con los golpes)
 var radar_t := 0.0
 var mines := 0
