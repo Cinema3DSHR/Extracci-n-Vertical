@@ -28,6 +28,7 @@ func _ready() -> void:
 	Profile.gear[1].dur = 55.0
 	Profile.worn["helmet"] = Gear.piece("helmet_1")
 	Profile.owned.append_array(["ak47", "mp5_1"])
+	Profile.ammo = {"556_std": 180, "556_hp": 60, "556_ap": 40, "45acp_std": 96, "45acp_tr": 30, "12ga_fl": 20}
 	m._loadout()
 	await _w(40)
 	Profile.auto_fill()

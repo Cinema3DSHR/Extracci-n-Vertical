@@ -39,21 +39,10 @@ static func prot(piece) -> float:
 static func icon_path(id: String) -> String:
 	return "res://assets/icons/%s.png" % id
 
-## Ícono de cualquier objeto del depósito (equipo, consumibles, munición «ammo:<calibre>_<tipo>», armas).
+## Ícono de equipo y consumibles. La munición («ammo:<calibre>_<tipo>») y las armas se dibujan desde sus modelos propios (WeaponIcons).
 static func icon(id: String) -> Texture2D:
 	var ic := id
-	if id.begins_with("ammo:"):
-		ic = ammo_icon_for_key(id.substr(5))
-	elif not is_gear(id):
+	if not is_gear(id):
 		ic = str(Inventory.def(id).get("icon", id))
 	var path := icon_path(ic)
 	return load(path) if ResourceLoader.exists(path) else null
-
-static func ammo_icon_for_key(key: String) -> String:
-	if key.begins_with("12"):
-		return "ammo_shotgun_buckshot"
-	if key.begins_with("127") or key.begins_with("338") or key.begins_with("762") or key.begins_with("300"):
-		return "ammo_127_ap"
-	if key.begins_with("9") or key.begins_with("45") or key.begins_with("38") or key.begins_with("357") or key.begins_with("22") or key.begins_with("40") or key.begins_with("10"):
-		return "ammo_9mm_common"
-	return "ammo_556_common"

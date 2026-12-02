@@ -318,7 +318,13 @@ func _entries() -> Array:
 func _icon_of(e: Dictionary) -> Texture2D:
 	if str(e.t) == "weapon":
 		return _icons.get_icon(str(e.id))
-	return Gear.icon(str(e.id))
+	return _item_icon(str(e.id))
+
+## Ícono de un objeto: la munición usa sus modelos propios (cartuchos con punta hueca, trazante, etc.).
+func _item_icon(id: String) -> Texture2D:
+	if id.begins_with("ammo:"):
+		return _icons.get_ammo_icon(id.substr(5))
+	return Gear.icon(id)
 
 func _fill_stash_cell(c: Cell, e: Dictionary) -> void:
 	c.payload = e
@@ -489,7 +495,7 @@ func _fill_right() -> void:
 					var c := Cell.new(Vector2(62, 62))
 					var e = arr[i] if i < arr.size() else null
 					if e is Dictionary:
-						c.icon = Gear.icon(str(e.id))
+						c.icon = _item_icon(str(e.id))
 						c.count = int(e.n)
 						c.payload = {"t": "slot", "kind": sel, "i": i, "id": str(e.id)}
 						c.dbl = func(): Profile.take(sel, i)
