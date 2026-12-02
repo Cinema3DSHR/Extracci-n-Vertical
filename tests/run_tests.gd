@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -1066,3 +1066,117 @@ func g_flujo(p: Actor) -> String:
 	Profile.stash_cap = 30
 	Profile.reset()
 	return ""
+
+## Tiempo real por cuadrantes: celdas, vecinos, quién manda qué y a qué ritmo, mensajes compactos y el protocolo Phoenix (sin red).
+func g_red(_p: Actor) -> String:
+	var g := InterestGrid
+	var a := g.cell_of(Vector3(13.0, 0.5, 0), 4.5, 5, 5)
+	if a != Vector2i(0, 1):
+		return "celda de (13, 0,5) debía ser piso 0, columna 1 (%s)" % str(a)
+	if g.cell_of(Vector3(13.0, 9.2, 0), 4.5, 5, 5) != Vector2i(2, 1):
+		return "el piso se calcula por altura"
+	if g.cell_of(Vector3(500.0, -3.0, 0), 4.5, 5, 5) != Vector2i(0, 4):
+		return "fuera del mapa debe quedar en el borde"
+	var nb := g.listen_cells(Vector2i(1, 2), 5, 5)
+	if nb.size() != 5 or not (Vector2i(1, 1) in nb and Vector2i(1, 3) in nb and Vector2i(0, 2) in nb and Vector2i(2, 2) in nb):
+		return "vecinas mal: %s" % str(nb)
+	if g.listen_cells(Vector2i(0, 0), 5, 5).size() != 3:
+		return "en la esquina sólo hay 3 celdas (propia, derecha y arriba)"
+	if g.listen_cells(Vector2i(1, 2), 5, 5, g.HB_RING).size() != 7 or g.channel_beat("torre", 1, Vector2i(1, 2)) != "h:torre:1:1_2":
+		return "los latidos se escuchan a 2 columnas (7 celdas con los pisos vecinos)"
+	if g.tier_of(Vector2i(1, 2), Vector2i(1, 3)) != g.Tier.NEAR or g.tier_of(Vector2i(1, 2), Vector2i(1, 4)) != g.Tier.APPROACH or g.tier_of(Vector2i(0, 0), Vector2i(0, 3)) != g.Tier.FAR:
+		return "los niveles de cercanía no coinciden"
+	if g.tier_of(Vector2i(0, 2), Vector2i(2, 2)) != g.Tier.FAR:
+		return "dos pisos de diferencia cuentan como lejos"
+	if g.publish_fast(Vector2i(1, 1), [Vector2i(1, 4)]) or not g.publish_fast(Vector2i(1, 1), [Vector2i(1, 3)]):
+		return "sólo se manda posición rápida si hay alguien a 2 celdas o menos"
+	if g.heartbeat_period(true) >= g.heartbeat_period(false) or g.pos_period(true) >= g.pos_period(false) or g.global_period(true) <= g.heartbeat_period(false):
+		return "quieto debe mandar menos seguido que en movimiento"
+	# mensajes compactos: ida y vuelta con 5 cm de precisión y pocos bytes
+	var m := g.pack("abcdef0123456", Vector3(12.34, 4.56, 0.0), -3.7, 5, -1.0)
+	var u := g.unpack(m)
+	if absf(u.pos.x - 12.35) > 0.06 or absf(u.pos.y - 4.55) > 0.06 or absf(u.vel + 3.7) > 0.06 or u.flags != 5 or u.facing != -1.0 or u.id != "abcdef01":
+		return "ida y vuelta de la posición: %s" % str(u)
+	if JSON.stringify(m).length() > 70:
+		return "el mensaje de posición pesa %d bytes (debe ser compacto)" % JSON.stringify(m).length()
+	if g.shot_sound(12.0) != "bv_pistol_shot" or g.shot_sound(60.0) != "bv_dmr_shot" or g.shot_sound(90.0) != "bv_sniper_shot":
+		return "sonido de disparo por radio"
+	if g.channel_cell("torre", 2, Vector2i(1, 3)) != "c:torre:2:1_3" or g.channel_global("torre", 2) != "g:torre:2":
+		return "nombres de canal (los usan las políticas RLS: g:% y c:%)"
+	# protocolo Phoenix: un join aceptado y un broadcast recibido
+	var s := PhoenixSocket.new()
+	var log := []
+	s.joined.connect(func(t): log.append("joined:" + t))
+	s.broadcast_received.connect(func(t, e, p): log.append("%s|%s|%s" % [t, e, str(p.get("i", ""))]))
+	s._open = true
+	s.join("g:torre:1")
+	var ref := str(s._join_ref["g:torre:1"])
+	s.handle_message({"topic": "realtime:g:torre:1", "event": "phx_reply", "ref": ref, "payload": {"status": "ok", "response": {}}})
+	s.handle_message({"topic": "realtime:g:torre:1", "event": "broadcast", "payload": {"type": "broadcast", "event": "hb", "payload": {"i": "zz"}}})
+	if log != ["joined:g:torre:1", "g:torre:1|hb|zz"]:
+		return "protocolo Phoenix: %s" % str(log)
+	s.free()
+	return ""
+
+## La malla de cuadrantes con un socket simulado: sala, canales de celdas, quién manda posición rápida, fantasmas cercanos y ruido.
+func g_malla(p: Actor) -> String:
+	await _place(p, Vector3(13.0, 0.05, 0))
+	var sock := PhoenixSocket.new()
+	sock.capture_mode = true
+	sock.base_url = "https://x.supabase.co"
+	var onl := OnlineClient.new()
+	add_child(sock)
+	add_child(onl)                                      # (su _ready crea su propio socket: se reemplaza después)
+	onl.cfg = {"max_players_room": 20}
+	onl.socket = sock
+	onl.user_id = "aaaaaaaa-1111"
+	var mesh := NetMesh.new()
+	add_child(mesh)
+	mesh.start(onl, p, self, "torre", 4.5, 60.0, 6)
+	var ack := func():                                  # el servidor acepta todos los joins pendientes
+		for name in sock._join_ref.keys():
+			if sock._topics.get(name, "") == "pending":
+				sock.handle_message({"topic": "realtime:" + name, "event": "phx_reply", "ref": sock._join_ref[name], "payload": {"status": "ok", "response": {}}})
+	ack.call()
+	await get_tree().create_timer(1.8).timeout
+	ack.call()
+	await get_tree().create_timer(0.3).timeout
+	ack.call()
+	var joins: Array = sock.captured.filter(func(m): return m.event == "phx_join").map(func(m): return str(m.topic))
+	var err := ""
+	if mesh._state != "running":
+		err = "la malla debía quedar corriendo (%s, censo %.2f, unidos %s, joins %s)" % [mesh._state, mesh._census_t, str(sock.joined_topics()), str(joins)]
+	elif not ("realtime:g:torre:1" in joins and "realtime:c:torre:1:0_1" in joins and "realtime:c:torre:1:0_2" in joins and "realtime:c:torre:1:1_1" in joins and "realtime:h:torre:1:0_3" in joins and "realtime:h:torre:1:0_0" in joins):
+		err = "debía unirse al global y a su celda y vecinas: %s" % str(joins)
+	elif sock.captured.filter(func(m): return m.event == "broadcast" and m.payload.event == "hello").size() != 1:
+		err = "debía saludar una sola vez"
+	elif sock.captured.any(func(m): return m.event == "broadcast" and m.payload.event == "p"):
+		err = "solo en su sala no debe mandar posición rápida"
+	if err == "":
+		# un jugador lejano (columna 4): sólo se registra, sin fantasma ni mensajes rápidos
+		sock.handle_message({"topic": "realtime:g:torre:1", "event": "broadcast", "payload": {"type": "broadcast", "event": "hb", "payload": InterestGrid.pack("bbbbbbbb", Vector3(52.0, 0.0, 0), 0.0, 0, 1.0)}})
+		await get_tree().create_timer(0.4).timeout
+		if mesh.peers.size() != 1 or mesh.ghosts.size() != 0 or sock.captured.any(func(m): return m.event == "broadcast" and m.payload.event == "p"):
+			err = "lejos: debía registrarlo sin fantasma ni posición rápida (peers %d, fantasmas %d)" % [mesh.peers.size(), mesh.ghosts.size()]
+	if err == "":
+		# se acerca (celda vecina): aparece su fantasma y empieza la posición rápida por el canal de su celda
+		sock.handle_message({"topic": "realtime:c:torre:1:0_2", "event": "broadcast", "payload": {"type": "broadcast", "event": "p", "payload": InterestGrid.pack("bbbbbbbb", Vector3(26.0, 0.0, 0), -2.0, 0, -1.0)}})
+		await get_tree().create_timer(0.5).timeout
+		if mesh.ghosts.size() != 1:
+			err = "cerca: debía aparecer su fantasma"
+		elif not sock.captured.any(func(m): return m.event == "broadcast" and m.payload.event == "p" and str(m.topic) == "realtime:c:torre:1:0_1"):
+			err = "con alguien cerca debía mandar su posición por el canal de su celda"
+	if err == "":
+		# un disparo propio se manda como evento de ruido por el canal global; los pasos no
+		NoiseBus.emit_noise(p.global_position, 12.0, p)
+		NoiseBus.emit_noise(p.global_position, 45.0, p)
+		var noises: Array = sock.captured.filter(func(m): return m.event == "broadcast" and m.payload.event == "noise")
+		if noises.size() != 1 or int(noises[0].payload.payload.r) != 45:
+			err = "sólo el ruido fuerte (45 m) debía mandarse como evento (%d)" % noises.size()
+	mesh.stop()
+	if err == "" and not sock.captured.any(func(m): return m.event == "broadcast" and m.payload.event == "bye"):
+		err = "al salir debía avisar"
+	mesh.queue_free()
+	onl.queue_free()
+	sock.queue_free()
+	return err

@@ -100,6 +100,7 @@ func _ready() -> void:
 	_option(g, "fps_target", "FPS objetivo", ["30", "60"], [30, 60])
 	_check(g, "fog_war", "Tapar el piso de arriba")
 	_check(g, "paint_lights", "Luces pintadas en los focos")
+	_check(g, "online", "Modo en línea: ranking y jugadores cercanos (prueba)")
 	# ---- Efectos
 	var e: VBoxContainer = add_page.call("💥  Efectos")
 	_head(e, "Partículas")

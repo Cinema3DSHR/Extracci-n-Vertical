@@ -1,0 +1,7 @@
+{
+ "_doc": "Configuración del cliente online. La clave «anon» es PÚBLICA por diseño (la seguridad está en las políticas RLS y en las funciones del servidor, ver supabase/schema.sql). Nunca poner aquí la clave service_role.",
+ "url": "https://dultoruyzkitfbyucoyi.supabase.co",
+ "anon_key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR1bHRvcnV5emtpdGZieXVjb3lpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNzY0OTAsImV4cCI6MjExMTc1MjQ5MH0.58xTjRfZzPw4Y1iSxAzrtX4Jgus8t4UBdtChClZFurI",
+ "season": 1,
+ "max_players_room": 20
+}

@@ -6,6 +6,7 @@ extends Node3D
 
 signal match_over(result: Dictionary)
 
+var mesh: NetMesh                 ## tiempo real por cuadrantes (sólo con el modo en línea encendido)
 var map_id := "torre"             ## "torre" (Torre Alfa) o "abismo" (Abismo Vertical)
 var tower: TowerBuilder
 var overlay: NoiseOverlay
@@ -28,6 +29,7 @@ var injury_stats: Array = []          ## lesiones causadas y recibidas (para est
 var over := false
 
 func _ready() -> void:
+	_start_online.call_deferred()
 	PlayerController.setup_input_map()
 	Fx.attach(self)
 	ballistics = Ballistics.new()
@@ -195,6 +197,32 @@ var inventory_screen: RaidInventory
 
 ## Inventario sobre el mapa: el juego SIGUE corriendo; la cámara se acerca al operador (de frente) y el operador queda quieto.
 ## Con él se ven y tratan las lesiones (rayos X), se cambia de arma y se reacomoda o descarta lo que lleva.
+## Modo en línea (apagado por defecto): inicia sesión anónima y se une a la sala del mapa. Si algo falla, la partida sigue sin red.
+func _start_online() -> void:
+	if not Settings.online or not Online.available() or player == null or probe_mode:
+		return
+	if not await Online.start(""):
+		return
+	if over or not is_inside_tree():
+		return
+	mesh = NetMesh.new()
+	add_child(mesh)
+	mesh.start(Online, player, self, map_id, float(tower.data.floor_h), float(tower.data.width), (tower.data.floors as Array).size() + 1)
+
+func _stop_online() -> void:
+	if mesh and is_instance_valid(mesh):
+		mesh.stop()
+		mesh.queue_free()
+		mesh = null
+
+func _exit_tree() -> void:
+	_stop_online()
+
+## Manda el resultado al ranking (el servidor limita valores y frecuencia). No bloquea ni falla si no hay red.
+func _report(result: String, loot: int) -> void:
+	if Settings.online and Online.signed:
+		Online.submit_match(map_id, result, _kills, loot, int(_t))
+
 func toggle_inventory() -> void:
 	if over:
 		return
@@ -252,6 +280,7 @@ func _make_pause() -> Control:
 			toggle_pause()
 			run_probe()], ["Abandonar partida", func():
 			get_tree().paused = false
+			_report("abandono", 0)
 			match_over.emit({"result": "abandono"})]]:
 		var b := Button.new()
 		b.text = d[0]
@@ -302,6 +331,7 @@ func _on_extracted(a: Actor, label: String) -> void:
 	var earned := a.inventory.total_value()
 	Profile.add_credits(earned)                  # el botín extraído se cobra en créditos
 	Sfx.play_ui("ui_confirm", 0.0)
+	_report("extraido", earned)
 	match_over.emit({"result": "extraido", "where": label, "value": earned, "kills": _kills, "time": _t,
 		"items": a.inventory.items.duplicate()})
 
@@ -310,6 +340,7 @@ func _on_player_died(info: Dictionary) -> void:
 		return
 	over = true
 	Profile.save()                               # el desgaste del casco y del chaleco queda guardado aunque se muera
+	_report("muerto", 0)
 	if inventory_screen and is_instance_valid(inventory_screen):
 		inventory_screen.close()
 		inventory_screen.queue_free()

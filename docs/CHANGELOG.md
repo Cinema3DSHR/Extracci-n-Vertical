@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.33 En línea: perfil, ranking y tiempo real por cuadrantes (Supabase)
+- **Servidor** (proyecto `dultoruyzkitfbyucoyi`, `supabase/schema.sql`): perfiles anónimos, ranking por temporada, historial de partidas, funciones con límites (`submit_result`, `top_players`, `my_rank`, `ensure_profile`, `set_name`), RLS y políticas de canales privados de Realtime. Inicio de sesión anónimo habilitado, sólo canales privados, 20 canales por cliente.
+- **Cliente** (`systems/net/`): `Online` (autoload; sesión, perfil, ranking), `SupabaseApi`, `PhoenixSocket` (Realtime), `InterestGrid` (celdas de 12 m por piso: latido global lento, latido de celda, posición rápida sólo con alguien cerca), `NetMesh` (canales y publicación), `RemoteGhost` (otros jugadores: pasos y ruido calculados desde su posición). `Game` los usa si `Settings.online` (apagado por defecto) y manda el resultado al terminar. Pantalla **RANKING** en el menú; opción «Modo en línea» en Configuración.
+- `tools/online_cost.py`: cuánto cuestan los mensajes (≈19 veces menos que sin cuadrantes). `docs/ONLINE.md` con el diseño, el gasto y qué falta probar.
+- Pruebas: `red` y `malla` (sin red) y `tests/online_live.tscn` (en vivo). 31 de 31 sin fallas. **El WebSocket de Realtime no se pudo probar desde el entorno de desarrollo.**
+
 ## 0.32 Auditoría previa al APK
 - **Munición que volvía de más:** el cargador con el que se sale (gratis) se devolvía al depósito al extraer, fabricando munición en cada partida; ahora sólo vuelve la reserva (`Profile.store_weapon`).
 - **Reserva en cero al salir:** con munición estándar la reserva se pisaba con 0 al cargar el arma (`Profile.load_weapon` / `Firearm.set_ammo`): el arma salía con 30 | 0. Corregido.
