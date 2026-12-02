@@ -27,6 +27,7 @@ var _wounds: Array = []
 var _hots := {}                          ## idx → Hot
 var _t := 0.0
 var _dirty := true
+var _prev_weapon := ""
 
 class Hot extends Control:
 	var selected := false
@@ -76,6 +77,10 @@ func _ready() -> void:
 	close.pressed.connect(func(): closed.emit())
 	add_child(close)
 	Carry.sync_layout(player)
+	# el operador guarda el arma (cuelga de la mochila) para verse limpio, sin el fusil delante
+	_prev_weapon = player.current
+	if player.current in ["primary", "secondary"]:
+		player.equip("fists")
 	_cam_front()
 	_rebuild()
 
@@ -101,6 +106,8 @@ func _panel(left: bool) -> VBoxContainer:
 	return v
 
 func close() -> void:
+	if _prev_weapon in ["primary", "secondary"] and player.weapons.has(_prev_weapon) and player.current == "fists":
+		player.equip(_prev_weapon)
 	var sa := AnatomyBody.for_actor(player)
 	if sa and sa.available:
 		sa.hide_all()
@@ -314,14 +321,15 @@ func _build_right() -> void:
 		var cell := StashScreen.Cell.new(Vector2(150, 62))
 		var w = player.weapons.get(slot)
 		cell.caption = "PRINCIPAL" if slot == "primary" else "SECUNDARIA"
-		cell.selected = player.current == slot
+		cell.selected = _prev_weapon == slot
 		if w is Firearm:
 			cell.icon = _icons.get_icon(w.id)
 			cell.tap = func():
-				player.equip(slot)
+				_prev_weapon = slot                  # al cerrar el inventario se empuña ésta
+				_info.text = "Al cerrar empuñás: %s" % str(w.stats.name)
 				_dirty = true
 		wr.add_child(cell)
-	var w2 = player.weapon()
+	var w2 = player.weapons.get(_prev_weapon)
 	if w2 is Firearm:
 		_right.add_child(_lbl("%s · %d | %d · %s" % [str(w2.stats.name), w2.mag, w2.reserve, Ammo.label(w2.id, w2.ammo_type)], 13, MUTED))
 	for kind in ["belt", "vest", "pack"]:
@@ -359,6 +367,8 @@ func _container(kind: String) -> Control:
 			c.count = int(e.n)
 			c.payload = {"t": "slot", "kind": kind, "i": i, "id": id}
 			var medical := str(Inventory.def(id).get("type", "")) == "medico"
+			if medical and player.charge.has(id):
+				c.caption = "%d%%" % int(round(player.charge_fraction(id) * 100.0))      # unidad empezada: lo que le queda
 			c.tap = func(): _info.text = "%s ×%d" % [_name(id), int(e.n)]
 			c.dbl = func():
 				if medical:

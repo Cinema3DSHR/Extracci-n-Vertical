@@ -91,6 +91,7 @@ var shield_hp := 0.0
 var shield_t := 0.0
 var boost_t := 0.0
 var pack_id := ""                      ## mochila que se ve en la espalda en la partida (pack_1…pack_4; vacío = ninguna)
+var charge := {}                      ## consumible → puntos que le quedan a la unidad empezada (se conserva si se interrumpe la curación)
 var layout := {}                      ## dónde está cada cosa que lleva: contenedor → espacios [{id, n} o null] (ver Carry.sync_layout)
 var armor := {}                       ## casco / chaleco puestos: tipo → pieza {id, dur} (la vida útil baja con los golpes)
 var radar_t := 0.0
@@ -1626,25 +1627,41 @@ func use_medical(item := "", target := -1) -> bool:
 			if is_player:
 				get_tree().call_group("hud", "toast", "Inyección de vida: +%d" % int(Inventory.def("inj_life").get("heal", 50)) if item == "inj_life" else "Adrenalina: corrés más rápido 15 s"))
 		return true
-	var pl := injuries.plan(item, target)
+	var avail := float(charge.get(item, Injuries.ITEM_POINTS.get(item, 1.0)))      # una unidad empezada conserva lo que le queda
+	var pl := injuries.plan(item, target, avail)
 	if not injuries.plan_useful(pl):
-		return false
-	if not inventory.remove(item):
 		return false
 	Sfx.play("bandage", global_position + Vector3.UP, -6.0)
 	var hp_total := float(pl.hp)
 	var hp_given := [0.0]
+	charge[item] = avail                    # la unidad se abre: de acá en adelante se gasta de a poco
 	begin_task("kneel_work", float(pl.secs), func():
-		injuries.apply_plan(pl, 1.0)
+		_spend(item, injuries.apply_plan(pl, 1.0))
 		heal(hp_total - hp_given[0])
 		if is_player:
 			get_tree().call_group("hud", "toast", "%s aplicado%s" % [str(Inventory.def(item).get("name", item)), "" if injuries.wounds().is_empty() else " · quedan %d lesiones" % injuries.wounds().size()]),
 		func(k: float):
-			injuries.apply_plan(pl, k)
+			_spend(item, injuries.apply_plan(pl, k))
 			var want := hp_total * k
 			heal(want - hp_given[0])
 			hp_given[0] = want)
 	return true
+
+## Gasta puntos de la unidad empezada; cuando se acaba, la unidad sale del inventario. Si la curación se interrumpe, lo que queda sigue ahí
+## («Botiquín 40 %») y se retoma con el próximo uso.
+func _spend(item: String, points: float) -> void:
+	if points <= 0.0 or not charge.has(item):
+		return
+	charge[item] = float(charge[item]) - points
+	if float(charge[item]) <= 0.02:
+		charge.erase(item)
+		inventory.remove(item)
+
+## Fracción (0–1) que le queda a la unidad empezada de un consumible (1 = entera).
+func charge_fraction(item: String) -> float:
+	if not charge.has(item):
+		return 1.0
+	return clampf(float(charge[item]) / float(Injuries.ITEM_POINTS.get(item, 1.0)), 0.0, 1.0)
 
 ## Mensaje de por qué no se puede curar una herida con lo que se lleva ("" = se puede).
 func why_not_heal(wound: Dictionary) -> String:
@@ -1658,7 +1675,7 @@ func why_not_heal(wound: Dictionary) -> String:
 func _item_for_wound(wound: Dictionary) -> String:
 	var opts: Array = {"bandage": ["bandage", "medkit"], "medkit": ["medkit"], "surgical_kit": ["surgical_kit"]}.get(str(wound.item), [])
 	for it in opts:
-		if inventory.count(it) > 0 and injuries.plan_useful(injuries.plan(it, int(wound.idx))):
+		if inventory.count(it) > 0 and injuries.plan_useful(injuries.plan(it, int(wound.idx), float(charge.get(it, -1.0)))):
 			return it
 	return ""
 

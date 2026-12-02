@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.31.1 Curación que se conserva, inventario limpio y arma guardada
+- **Curación interrumpida:** si te movés a mitad de la curación, lo aplicado se mantiene y el consumible conserva lo que no se gastó (`Actor.charge`: «Botiquín 40 %» en el inventario); se retoma con el próximo uso. Un consumible sólo gasta lo que la herida necesita (una herida chica deja el botiquín a medio usar) y una herida grande gasta más de uno. La unidad sólo sale del inventario cuando se agota. Prueba `curacion` ampliada (parcial, retomar, interrumpir).
+- **Inventario limpio:** al abrirlo el operador guarda el arma (cuelga de la mochila) y se oculta todo el texto del HUD (objetivo, «recoger…», munición, avisos). Al cerrar vuelve a empuñar el arma elegida (tocar un arma del panel elige cuál).
+- **Mochila con dos costados** (`BackGear`): la primera arma larga cuelga de un lado y, si hay otra, del otro.
+
 ## 0.31 Inventario sobre el mapa y curación por puntos
 - **Inventario en el mismo mapa** (`RaidInventory`): ya no pausa ni cambia de pantalla; el juego sigue, la cámara (`SideCamera.override_target`) se acerca y muestra al operador de frente con su fusil y su mochila, y queda quieto. Paneles transparentes: a la izquierda lesiones y curación; a la derecha armas (tocar para empuñar) y espacios de cinturón, chaleco y mochila (reacomodar arrastrando, TIRAR para descartar). Los controles táctiles, el minimapa y la barra rápida se esconden mientras está abierto.
 - **Lesiones:** cada una con su gravedad (LEVE / MODERADA / GRAVE / MORTAL por la sangre que pierde) y un botón **CURAR** directo (sin arrastrar); si falta el consumible el botón dice «No tenés venda». Tocar el nombre acerca la cámara a esa zona y abre los rayos X sobre el operador real con su daño real; «Ver lesiones (rayos X)» muestra todas.

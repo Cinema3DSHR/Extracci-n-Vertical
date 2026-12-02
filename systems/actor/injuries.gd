@@ -568,9 +568,10 @@ func speed_mult() -> float:
 	return clampf(1.0 - 0.035 * float(bleeds.size()) - (0.12 if breath else 0.0), 0.6, 1.0)
 
 ## Qué haría un consumible sobre una herida (idx) o sobre las más graves que cubre (−1): {secs, steps, hp}. No cambia nada todavía.
-func plan(item: String, target := -1) -> Dictionary:
+func plan(item: String, target := -1, avail := -1.0) -> Dictionary:
 	var steps: Array = []
-	var points := float(ITEM_POINTS.get(item, 0.0))
+	var points := float(ITEM_POINTS.get(item, 0.0)) if avail < 0.0 else avail          # `avail`: lo que le queda a una unidad ya empezada
+	var start_points := points
 	var covers: Array = ITEM_COVERS.get(item, [])
 	var max_n := int(ITEM_MAX.get(item, 1))
 	var ws := wounds()
@@ -594,16 +595,20 @@ func plan(item: String, target := -1) -> Dictionary:
 		removed += take
 	var secs := clampf(1.4 + removed * 0.9 + 0.8 * flags_done.size(), 1.5, 7.0)
 	var share := float(steps.size() + flags_done.size())
-	return {"secs": secs, "steps": steps, "flags": flags_done, "hp": float(ITEM_HP.get(item, 0.0)) if share > 0.0 else 0.0, "applied": 0.0}
+	# los puntos que realmente se gastan: lo que quita de sangrado, y un punto simbólico por cada lesión sin sangrado que cura
+	var spent := removed + 0.5 * float(flags_done.size())
+	var full := float(ITEM_POINTS.get(item, 1.0))
+	return {"secs": secs, "steps": steps, "flags": flags_done, "spent": minf(spent, start_points), "hp": float(ITEM_HP.get(item, 0.0)) * minf(spent / full, 1.0) if share > 0.0 else 0.0, "applied": 0.0}
 
 func plan_useful(pl: Dictionary) -> bool:
 	return not (pl.steps as Array).is_empty() or not (pl.flags as Array).is_empty()
 
-## Aplica la parte `k` (0–1) del plan que falta (se llama cuadro a cuadro mientras dura la curación).
-func apply_plan(pl: Dictionary, k: float) -> void:
+## Aplica la parte `k` (0–1) del plan que falta (se llama cuadro a cuadro mientras dura la curación). Devuelve cuántos puntos del
+## consumible se gastaron en esta tanda (si se interrumpe, lo que se alcanzó a gastar queda aplicado y el resto del consumible se conserva).
+func apply_plan(pl: Dictionary, k: float) -> float:
 	var dk := clampf(k - float(pl.applied), 0.0, 1.0)
 	if dk <= 0.0:
-		return
+		return 0.0
 	pl.applied = k
 	var dead: Array = []
 	for st in pl.steps:
@@ -617,6 +622,7 @@ func apply_plan(pl: Dictionary, k: float) -> void:
 			dead.append(b)
 	for b in dead:
 		bleeds.erase(b)
+	var spent := float(pl.spent) * dk
 	if k >= 0.999:
 		for f in pl.flags:
 			match str(f):
@@ -632,6 +638,7 @@ func apply_plan(pl: Dictionary, k: float) -> void:
 				"breath":
 					breath = false
 	changed.emit()
+	return spent
 
 ## Zonas del cuerpo con daño y qué consumible las trata (para la pantalla de inventario): [{zone, text, item, sev, idx}]
 func zones() -> Array:

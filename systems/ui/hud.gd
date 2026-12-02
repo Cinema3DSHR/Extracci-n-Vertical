@@ -327,8 +327,11 @@ func _process(delta: float) -> void:
 	for n in ["fire", "jump", "melee", "grenade", "reload", "swap", "ammo", "crouch"]:
 		(buttons[n] as Control).modulate.a = 1.0 - _cinematic
 	(buttons.melee as TouchButton).label = "🔪" if player.current == "knife" else "✊"
-	for n in ["ammo", "weapon", "floor", "objective", "prompt", "loot"]:
-		(_lbl[n] as Label).visible = not _cinematic_on
+	for n in _lbl:
+		if n in ["ammo", "weapon", "floor", "objective", "prompt", "loot"]:
+			(_lbl[n] as Label).visible = not _cinematic_on and not inventory_open
+		elif inventory_open:
+			(_lbl[n] as Label).visible = false          # con el inventario abierto el operador se ve limpio: sin textos del HUD
 	(buttons.crouch as TouchButton).pressed = crouch_toggle
 	var sp: Dictionary = Specialty.DEFS.get(player.specialty, Specialty.DEFS.radar)
 	(buttons.spec as TouchButton).label = str(sp.label) if player.spec_cd <= 0.0 else str(int(ceil(player.spec_cd)))
@@ -337,7 +340,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var s := get_viewport_rect().size
-	if player == null:
+	if player == null or inventory_open:
 		return
 	# barra de vida
 	draw_rect(Rect2(20, s.y - 22, 260, 10), Color(0, 0, 0, 0.5))
@@ -372,6 +375,10 @@ var _qb: Control
 var inventory_open := false:         ## con el inventario abierto se esconden los controles táctiles, el minimapa y la barra rápida
 	set(v):
 		inventory_open = v
+		if _qb:
+			_qb.visible = not v
+		if _mm:
+			_mm.visible = not v
 		if v:
 			for n in buttons:
 				(buttons[n] as Control).visible = false

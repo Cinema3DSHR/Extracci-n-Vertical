@@ -867,7 +867,8 @@ func g_acomodo(p: Actor) -> String:
 
 func g_curacion(p: Actor) -> String:
 	await _place(p, Vector3(4.0, 0.05, 0))
-	p.health = 50.0
+	p.max_health = 3000.0
+	p.health = 2500.0                                     # las hemorragias de la prueba son enormes: que no muera a mitad
 	p.inventory.items.clear()
 	p.injuries = Injuries.new()
 	p.injuries.bleeds = [
@@ -899,11 +900,18 @@ func g_curacion(p: Actor) -> String:
 			aorta = float(b.rate)
 	if absf(aorta - 0.5) > 0.05:
 		return "tras un botiquín la aorta debía quedar en 0,5 (%.2f)" % aorta
+	if p.inventory.count("medkit") != 1 or p.charge.has("medkit"):
+		return "el primer botiquín debía gastarse entero (cuenta %d, carga %s)" % [p.inventory.count("medkit"), str(p.charge.get("medkit"))]
 	p.use_medical("medkit")
 	await _wait_phys(300)
 	for b in p.injuries.bleeds:
 		if str(b.text) == "aorta":
-			return "con el segundo botiquín la aorta debía curarse"
+			return "con el segundo botiquín la aorta debía curarse (rate %s, charge %s, cuenta %d, estado %s)" % [str(b.rate), str(p.charge), p.inventory.count("medkit"), Actor.State.keys()[p.state]]
+	# la herida chica sólo gasta lo que necesita: al botiquín le quedan 3,0 de 3,5 puntos y sigue en el inventario
+	if p.inventory.count("medkit") != 1 or float(p.charge.get("medkit", 9.0)) >= 3.5 or float(p.charge.get("medkit", 0.0)) <= 0.5:
+		return "al botiquín le debía quedar una parte (%s) y 1 unidad (%d)" % [str(p.charge.get("medkit")), p.inventory.count("medkit")]
+	if absf(p.charge_fraction("medkit") - float(p.charge["medkit"]) / 3.5) > 0.01:
+		return "fracción del botiquín mal calculada"
 	# kit quirúrgico: 3,0 puntos en como mucho 2 órganos (los más graves): hígado 2,0 y pulmón 1,0 de 1,5; el riñón no se toca
 	p.inventory.add("surgical_kit", 1)
 	p.use_medical("surgical_kit")
@@ -917,7 +925,31 @@ func g_curacion(p: Actor) -> String:
 			lung = float(b.rate)
 	if absf(kid - 1.0) > 0.01 or absf(lung - 0.5) > 0.05:
 		return "el kit debía curar el hígado, achicar el pulmón a 0,5 y no tocar el riñón (%.2f / %.2f)" % [lung, kid]
+	# interrumpir la curación a la mitad: lo aplicado se mantiene y el consumible conserva lo que no se gastó
+	p.injuries.bleeds = [{"rate": 1.2, "treat": "bandage", "text": "muslo", "src": null}, {"rate": 0.9, "treat": "bandage", "text": "hombro", "src": null}]
+	p.charge.clear()
+	p.inventory.items.clear()
+	p.inventory.add("bandage", 1)
+	var tot0 := p.injuries.bleeding
+	p.use_medical("bandage")
+	await _wait_phys(55)
+	p.inp.move = Vector2(1, 0)                           # se va: la curación se corta
+	await _wait_phys(30)
+	p.inp.move = Vector2.ZERO
+	var tot1 := p.injuries.bleeding
+	var left := float(p.charge.get("bandage", 0.0))
+	if tot1 >= tot0 - 0.05 or tot1 <= 0.05:
+		return "al interrumpirse debía quedar curado a medias (%.2f → %.2f)" % [tot0, tot1]
+	if left <= 0.05 or left >= 1.5 or p.inventory.count("bandage") != 1:
+		return "la venda debía quedar usada a medias (%.2f puntos, %d unidades)" % [left, p.inventory.count("bandage")]
+	# se retoma con lo que queda
+	await _wait_phys(40)
+	p.use_medical("bandage")
+	await _wait_phys(250)
+	if p.injuries.bleeding > 0.05 and p.inventory.count("bandage") > 0 and not p.charge.has("bandage"):
+		return "la venda retomada debía seguir curando"
 	# sin el elemento no se puede
+	p.charge.clear()
 	p.inventory.items.clear()
 	if p.heal_wound(p.injuries.wounds()[0]) == "":
 		return "sin consumible no debía poder curar"
