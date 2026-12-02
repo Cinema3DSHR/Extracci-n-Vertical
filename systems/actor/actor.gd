@@ -90,6 +90,7 @@ var spec_cd := 0.0
 var shield_hp := 0.0
 var shield_t := 0.0
 var boost_t := 0.0
+var armor := {}                       ## casco / chaleco puestos: tipo → pieza {id, dur} (la vida útil baja con los golpes)
 var radar_t := 0.0
 var mines := 0
 var _dome: MeshInstance3D
@@ -1137,10 +1138,13 @@ func take_damage(info: Dictionary) -> void:
 		return
 	if t in ["bullet", "fragment"]:
 		amount *= float(ZONE_MULT.get(zone, 1.0))
+		var blocked := _armor_absorb(zone, amount, info)
+		amount -= blocked
 	elif t == "punch" and zone in ["torso", "pelvis"]:
 		amount *= 0.6                  # al cuerpo duele, pero menos que a la cara
 	# lo que se rompe por dentro (anatomía real) suma su propio daño
-	var res: Dictionary = injuries.process(self, info) if skel else {}
+	var stopped := info.has("armor_block") and randf() < float(info.armor_block) * 0.8      # el blindaje frenó la bala: no llega a los órganos
+	var res: Dictionary = injuries.process(self, info) if skel and not stopped else {}
 	info["injuries"] = res.get("texts", [])
 	info["anatomy_nodes"] = res.get("nodes", [])
 	info["anatomy_main"] = res.get("main", "")
@@ -1574,6 +1578,25 @@ func _update_laser(w: Firearm, on: bool) -> void:
 	laser.global_transform = Transform3D(Basis.looking_at(seg / l, up).scaled_local(Vector3(1, 1, l)), from + seg * 0.5)
 	laser_dot.global_position = to
 	laser_dot.visible = not hit.is_empty()
+
+## Casco (zona cabeza) y chaleco (torso) frenan parte del daño mientras les queda vida útil. La munición perforante ignora la
+## mitad. Devuelve cuánto daño absorbió; ese golpe también se gasta de la pieza. Con protección alta se frena además el daño interno.
+func _armor_absorb(zone: String, amount: float, info: Dictionary) -> float:
+	var kind := "helmet" if zone == "head" else ("vest" if zone == "torso" else "")
+	if kind == "" or not (armor.get(kind) is Dictionary):
+		return 0.0
+	var piece: Dictionary = armor[kind]
+	var pr := Gear.prot(piece)
+	if pr <= 0.0:
+		return 0.0
+	if str((info.get("ammo_fx", {}) as Dictionary).get("type", "")) == "ap":
+		pr *= 0.5
+	var absorbed := amount * pr
+	piece["dur"] = maxf(float(piece.get("dur", 0.0)) - absorbed * 0.35, 0.0)
+	info["armor_block"] = pr
+	if is_player and float(piece.dur) <= 0.0:
+		get_tree().call_group("hud", "toast", "%s destruido" % str(Gear.def(str(piece.id)).name))
+	return absorbed
 
 # ---------------------------------------------------------------- curación
 

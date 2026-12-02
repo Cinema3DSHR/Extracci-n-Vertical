@@ -88,7 +88,7 @@ func show_menu(result := {}) -> void:
 	gap.custom_minimum_size = Vector2(0, 8)
 	v.add_child(gap)
 	var items := [["JUGAR · Torre Alfa", func(): start_game("torre"), true], ["JUGAR · Abismo Vertical", func(): start_game("abismo"), true],
-		["ARMERÍA", _armory, false], ["MERCADO", _market, false], ["EQUIPO", _loadout, false], ["ESPECIALIDAD · " + Specialty.name_of(Profile.specialty), _cycle_spec, false], ["MODO PRÁCTICA", start_practice, false], ["CONFIGURACIÓN", _settings, false],
+		["ARMERÍA", _armory, false], ["MERCADO", _market, false], ["DEPÓSITO Y EQUIPO", _loadout, false], ["ESPECIALIDAD · " + Specialty.name_of(Profile.specialty), _cycle_spec, false], ["MODO PRÁCTICA", start_practice, false], ["CONFIGURACIÓN", _settings, false],
 		["ANALIZAR RENDIMIENTO", _probe, false], ["SALIR", func(): get_tree().quit(), false]]
 	for d in items:
 		var b := Button.new()
@@ -179,7 +179,7 @@ func _armory() -> void:
 
 func _loadout() -> void:
 	_free_stage()
-	var m := Loadout.new()
+	var m := StashScreen.new()
 	ui.add_child(m)
 	m.closed.connect(func():
 		m.queue_free()

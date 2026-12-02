@@ -1,0 +1,18 @@
+{
+ "_doc": "Equipo del operador. kind: helmet (casco), vest (chaleco/portaplacas), belt (cinturón), pack (mochila). prot = parte del daño que frena (0–1) mientras le queda vida útil (dur); slots = espacios de carga que suma; price en créditos. La munición perforante ignora la mitad de la protección.",
+ "helmet_1": {"kind": "helmet", "lvl": 1, "name": "Casco ligero", "prot": 0.15, "dur": 40, "slots": 0, "price": 350},
+ "helmet_2": {"kind": "helmet", "lvl": 2, "name": "Casco balístico", "prot": 0.30, "dur": 60, "slots": 0, "price": 900},
+ "helmet_3": {"kind": "helmet", "lvl": 3, "name": "Casco táctico", "prot": 0.45, "dur": 80, "slots": 0, "price": 2200},
+ "helmet_4": {"kind": "helmet", "lvl": 4, "name": "Casco pesado con visera", "prot": 0.60, "dur": 100, "slots": 0, "price": 4800},
+ "vest_1": {"kind": "vest", "lvl": 1, "name": "Chaleco blando", "prot": 0.15, "dur": 40, "slots": 3, "price": 300},
+ "vest_2": {"kind": "vest", "lvl": 2, "name": "Portaplacas ligero", "prot": 0.30, "dur": 70, "slots": 5, "price": 1000},
+ "vest_3": {"kind": "vest", "lvl": 3, "name": "Portaplacas táctico", "prot": 0.45, "dur": 100, "slots": 7, "price": 2600},
+ "vest_4": {"kind": "vest", "lvl": 4, "name": "Portaplacas pesado", "prot": 0.60, "dur": 130, "slots": 9, "price": 5500},
+ "belt_1": {"kind": "belt", "lvl": 1, "name": "Cinturón básico", "prot": 0.0, "dur": 0, "slots": 2, "price": 150},
+ "belt_2": {"kind": "belt", "lvl": 2, "name": "Cinturón acolchado", "prot": 0.0, "dur": 0, "slots": 3, "price": 500},
+ "belt_3": {"kind": "belt", "lvl": 3, "name": "Cinturón de combate", "prot": 0.0, "dur": 0, "slots": 4, "price": 1200},
+ "pack_1": {"kind": "pack", "lvl": 1, "name": "Mochila pequeña", "prot": 0.0, "dur": 0, "slots": 6, "price": 300},
+ "pack_2": {"kind": "pack", "lvl": 2, "name": "Mochila de asalto", "prot": 0.0, "dur": 0, "slots": 9, "price": 800},
+ "pack_3": {"kind": "pack", "lvl": 3, "name": "Mochila táctica", "prot": 0.0, "dur": 0, "slots": 12, "price": 1800},
+ "pack_4": {"kind": "pack", "lvl": 4, "name": "Mochila de expedición", "prot": 0.0, "dur": 0, "slots": 16, "price": 3800}
+}

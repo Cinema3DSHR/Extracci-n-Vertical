@@ -56,15 +56,26 @@ func _ready() -> void:
 			h.add_theme_color_override("font_color", UiTheme.MUTED)
 			cols.add_child(h)
 		cols.add_child(_row(str(e[0])))
-	var gh := Label.new()
-	gh.text = "EQUIPO DE CARGA (más espacios)"
-	gh.add_theme_font_size_override("font_size", 22)
-	gh.add_theme_color_override("font_color", UiTheme.MUTED)
-	cols.add_child(gh)
-	for id in Profile.GEAR:
-		cols.add_child(_gear_row(str(id)))
+	for kind in Gear.KINDS:
+		var gh := Label.new()
+		gh.text = str(Gear.KIND_NAME[kind])
+		gh.add_theme_font_size_override("font_size", 22)
+		gh.add_theme_color_override("font_color", UiTheme.MUTED)
+		cols.add_child(gh)
+		for id in Gear.data():
+			if str(Gear.def(id).kind) == kind:
+				cols.add_child(_gear_row(str(id)))
+	var sh := Label.new()
+	sh.text = "DEPÓSITO"
+	sh.add_theme_font_size_override("font_size", 22)
+	sh.add_theme_color_override("font_color", UiTheme.MUTED)
+	cols.add_child(sh)
+	_stash_btn = Button.new()
+	_stash_btn.custom_minimum_size = Vector2(0, 46)
+	_stash_btn.pressed.connect(func(): Profile.buy_stash_space())
+	cols.add_child(_stash_btn)
 	var note := Label.new()
-	note.text = "Mejoras de armas (cargador) en EQUIPO. Casco y blindaje: próximamente."
+	note.text = "Todo lo que comprás va al depósito; ahí lo equipás (menú DEPÓSITO)."
 	note.add_theme_color_override("font_color", UiTheme.MUTED)
 	cols.add_child(note)
 	var back := Button.new()
@@ -83,7 +94,7 @@ func _row(id: String) -> Control:
 	h.add_theme_constant_override("separation", 12)
 	pnl.add_child(h)
 	var tr := TextureRect.new()
-	tr.texture = Loadout.icon(id)
+	tr.texture = Gear.icon(id)
 	tr.custom_minimum_size = Vector2(64, 64)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -111,56 +122,53 @@ func _row(id: String) -> Control:
 	h.add_child(b)
 	return pnl
 
-const GEAR_NAMES := {"pack": "Mochila", "vest": "Chaleco", "belt": "Cinturón"}
-
 func _gear_row(id: String) -> Control:
-	var kind := id.get_slice("_", 0)
-	var lvl := int(id.get_slice("_", 1))
+	var d := Gear.def(id)
 	var pnl := PanelContainer.new()
 	pnl.add_theme_stylebox_override("panel", UiTheme.box(Color.WHITE, 8, UiTheme.TEXT, 1))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	pnl.add_child(h)
 	var tr := TextureRect.new()
-	tr.texture = Loadout.icon(id)
-	tr.custom_minimum_size = Vector2(72, 72)
+	tr.texture = Gear.icon(id)
+	tr.custom_minimum_size = Vector2(84, 84)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	h.add_child(tr)
-	var slots: Array = {"pack": Profile.PACK_SLOTS, "vest": Profile.VEST_SLOTS, "belt": Profile.BELT_SLOTS}[kind]
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
 	var n := Label.new()
-	n.text = "%s nivel %d" % [GEAR_NAMES[kind], lvl]
+	n.text = "%s · nivel %d" % [str(d.name), int(d.lvl)]
 	n.add_theme_font_size_override("font_size", 22)
 	v.add_child(n)
+	var info: Array[String] = []
+	if int(d.slots) > 0:
+		info.append("%d espacios" % int(d.slots))
+	if float(d.prot) > 0.0:
+		info.append("frena %d %% del daño · vida útil %d" % [int(float(d.prot) * 100.0), int(d.dur)])
 	var ds := Label.new()
-	ds.text = "%d espacios (antes %d)" % [int(slots[lvl]), int(slots[lvl - 1])]
+	ds.text = " · ".join(info)
 	ds.add_theme_font_size_override("font_size", 14)
 	ds.add_theme_color_override("font_color", UiTheme.MUTED)
 	v.add_child(ds)
 	var b := Button.new()
-	b.custom_minimum_size = Vector2(150, 44)
+	b.custom_minimum_size = Vector2(170, 44)
+	b.text = "COMPRAR · %d CR" % int(d.price)
 	b.pressed.connect(func(): Profile.buy_gear(id))
 	h.add_child(b)
 	_gear_buttons[id] = b
 	return pnl
 
 var _gear_buttons := {}
+var _stash_btn: Button
 
 func _refresh() -> void:
 	for id in _gear_buttons:
-		var b: Button = _gear_buttons[id]
-		var kind := str(id).get_slice("_", 0)
-		var lvl := int(str(id).get_slice("_", 1))
-		if Profile.gear_level(kind) >= lvl:
-			b.text = "COMPRADO"
-			b.disabled = true
-		else:
-			b.text = "COMPRAR · %d CR" % int(Profile.GEAR[id])
-			b.disabled = not Profile.can_buy_gear(id)
+		(_gear_buttons[id] as Button).disabled = not Profile.can_buy_gear(id)
+	_stash_btn.text = ("AMPLIAR DEPÓSITO +%d celdas · %d CR  (hoy %d, usadas %d)" % [Profile.STASH_STEP, Profile.STASH_UPGRADE_PRICE, Profile.stash_cap, Profile.stash_used()]) if Profile.stash_cap < Profile.STASH_MAX else "DEPÓSITO AL MÁXIMO (%d celdas)" % Profile.stash_cap
+	_stash_btn.disabled = Profile.stash_cap >= Profile.STASH_MAX or Profile.credits < Profile.STASH_UPGRADE_PRICE
 	_credits.text = "%d CR" % Profile.credits
 	for id in _counts:
 		(_counts[id] as Label).text = "tenés %d" % int(Profile.supplies.get(id, 0))
-		(_buttons[id] as Button).disabled = Profile.credits < Profile.supply_price(id)
+		(_buttons[id] as Button).disabled = Profile.credits < Profile.supply_price(id) or Profile.stash_free() < 1

@@ -366,7 +366,7 @@ var _qb: Control
 const QB_SLOT := 54.0
 
 func _qb_slots() -> int:
-	return int(Profile.VEST_SLOTS[Profile.vest_lvl]) + int(Profile.BELT_SLOTS[Profile.belt_lvl])
+	return Profile.slots_of("vest") + Profile.slots_of("belt")
 
 func _qb_rect(s: Vector2) -> Rect2:
 	var n := _qb_slots()

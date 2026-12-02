@@ -22,9 +22,16 @@ func _ready() -> void:
 	await _snap(out, "mercado")
 	m.ui.get_child(m.ui.get_child_count() - 1).closed.emit()
 	await _w(5)
+	Profile.reset()
 	Profile.supplies = {"inj_life": 3, "inj_adrenaline": 2, "bandage": 5, "medkit": 1, "surgical_kit": 1, "g_frag": 3}
+	Profile.gear = [Gear.piece("helmet_2"), Gear.piece("vest_3"), Gear.piece("pack_3"), Gear.piece("belt_2")]
+	Profile.gear[1].dur = 55.0
+	Profile.worn["helmet"] = Gear.piece("helmet_1")
+	Profile.owned.append_array(["ak47", "mp5_1"])
 	m._loadout()
-	await _w(30)
+	await _w(40)
+	Profile.auto_fill()
+	await _w(60)
 	await _snap(out, "equipo")
 	m.ui.get_child(m.ui.get_child_count() - 1).closed.emit()
 	await _w(5)

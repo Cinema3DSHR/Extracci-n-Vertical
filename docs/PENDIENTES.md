@@ -39,3 +39,9 @@
 * Mejoras de armas, casco, chaleco y mochila con ranuras (propuesta en `docs/DISENO_PROGRESION.md`).
 * Cajas de suministros: ya existen (`data/loot_tables.json`: monedas, armas, munición, vendas); falta marcarlas más visibles y sumar botiquines/inyecciones a las tablas.
 * Equipo (pedido 02/12): mejoras de puntería, estabilidad y alcance por arma; blindaje del chaleco y casco; mostrar mochila/chaleco puestos en el operador; modelos 3D (GLB) de los objetos dentro del mundo (hoy sólo íconos); organizar el botín dentro del juego (mover apilados entre contenedores a mano).
+
+## Equipo y heridas (pedido 02/12/2026, siguiente tanda)
+* Panel de heridas con el operador real: tocar la zona y ver órganos y huesos dañados (rayos X), y arrastrar el consumible adecuado para curar esa parte (hoy: silueta + botones en la pausa).
+* Arma encontrada → se cuelga en la espalda (tercer puesto de arma durante la partida).
+* Ver casco, chaleco y mochila puestos sobre el operador 3D (hoy sólo en los puestos).
+* Armería: mostrar el depósito lleno al comprar; descartar/vender objetos del depósito.

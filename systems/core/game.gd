@@ -97,13 +97,17 @@ func _spawn_player() -> void:
 	player.max_health = 100.0
 	add_child(player)
 	player.global_position = tower.data.start
+	for g in player.grenades:
+		player.grenades[g] = 0                  # el operador sólo lleva lo que guardó en sus contenedores
+	player.mines = 0
+	Profile.deploy(player)                      # lo guardado en chaleco, cinturón y mochila sale con él; casco y chaleco protegen
 	for slot in ["primary", "secondary"]:
 		var wid := str(Profile.equipped.get(slot, "m4a1" if slot == "primary" else "m1911"))
+		if wid == "":
+			continue                                  # puesto de arma vacío
 		Profile.load_weapon(player.give_weapon(slot, wid), player)        # arma y munición del perfil (Armería)
-	player.equip("primary")
+	player.equip("primary" if player.weapons.has("primary") else ("secondary" if player.weapons.has("secondary") else "fists"))
 	player.specialty = Profile.specialty
-	Profile.take_supplies(player)             # consumables y granadas comprados en el Mercado
-	player.mines = 2
 	player.add_to_group("perf_personajes_jugador")
 	player.died.connect(_on_player_died)
 
@@ -308,7 +312,7 @@ func _on_extracted(a: Actor, label: String) -> void:
 	over = true
 	for slot in player.weapons:
 		Profile.store_weapon(player.weapons[slot] as Firearm)        # lo que sobró de munición vuelve al depósito
-	Profile.return_supplies(a)                   # lo que no se usó del Mercado vuelve al depósito
+	Profile.undeploy(a)                          # lo que no se usó vuelve al depósito
 	var earned := a.inventory.total_value()
 	Profile.add_credits(earned)                  # el botín extraído se cobra en créditos
 	Sfx.play_ui("ui_confirm", 0.0)

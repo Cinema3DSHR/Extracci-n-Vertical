@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -707,10 +707,10 @@ func g_consumibles(p: Actor) -> String:
 	return ""
 
 func g_carga(p: Actor) -> String:
-	# Espacios: mochila 6 + chaleco 3 + cinturón 2 = 11 al empezar; munición 100 por espacio; vendas 3 por espacio
+	# Espacios = suma de lo que dan chaleco, cinturón y mochila vestidos; munición 100 por espacio; vendas 3 por espacio
 	var cap := Profile.slots_total()
-	if cap != int(Profile.PACK_SLOTS[Profile.pack_lvl]) + int(Profile.VEST_SLOTS[Profile.vest_lvl]) + int(Profile.BELT_SLOTS[Profile.belt_lvl]):
-		return "capacidad mal sumada"
+	if cap != Profile.slots_of("vest") + Profile.slots_of("belt") + Profile.slots_of("pack") or cap < 1:
+		return "capacidad mal sumada (%d)" % cap
 	p.inventory.items.clear()
 	var base := Carry.used(p)
 	if Carry.stack_of("bandage") != 3 or Carry.stack_of("inj_life") != 2 or Carry.stack_of("medkit") != 1:
@@ -718,7 +718,6 @@ func g_carga(p: Actor) -> String:
 	p.inventory.add("bandage", 4)                 # 2 espacios (3 + 1)
 	if Carry.used(p) != base + 2:
 		return "4 vendas debían ocupar 2 espacios (%d)" % (Carry.used(p) - base)
-	# llenar todo con botiquines (1 por espacio): no puede pasar de la capacidad
 	var left := Carry.free_slots(p)
 	var fit := Carry.room_for(p, "medkit", 99)
 	if fit != left:
@@ -727,4 +726,59 @@ func g_carga(p: Actor) -> String:
 	if Inventory.last_left != 3 or Carry.free_slots(p) != 0:
 		return "sobrante %d (esperaba 3) libres %d: %s" % [Inventory.last_left, Carry.free_slots(p), msg]
 	p.inventory.items.clear()
+	return ""
+
+func g_deposito(p: Actor) -> String:
+	Profile.reset()
+	# reglas: depósito limitado, equipar/desequipar, espacios de contenedor, ida y vuelta, protección
+	if Profile.stash_cap != 30 or Profile.slots_total() != 11:
+		return "estado inicial: celdas %d espacios %d (esperaba 30 y 11)" % [Profile.stash_cap, Profile.slots_total()]
+	Profile.credits = 99999
+	if not Profile.buy_gear("vest_2") or Profile.gear.size() != 1:
+		return "no se compró el chaleco"
+	var base := Profile.stash_used()
+	if not Profile.wear(0):
+		return "no se vistió el chaleco nuevo"
+	if Profile.slots_of("vest") != 5 or Profile.gear.size() != 1 or str(Profile.gear[0].id) != "vest_1":
+		return "el chaleco anterior debía volver al depósito"
+	# munición y consumibles del depósito → contenedor y de vuelta
+	Profile.supplies["medkit"] = 2
+	var cells0 := Profile.stash_used()
+	if Profile.put("vest", 0, "medkit", 2) != 1:       # un botiquín por espacio
+		return "un espacio guarda 1 botiquín"
+	if Profile.put("vest", 1, "medkit", 1) != 1 or Profile.supplies.has("medkit"):
+		return "el segundo botiquín no pasó al otro espacio"
+	if Profile.put("vest", 2, "ammo:45acp_std", 50) != 50 or int(Profile.ammo["45acp_std"]) != 46:
+		return "munición mal movida (%s)" % str(Profile.ammo.get("45acp_std"))
+	if not Profile.take("vest", 0) or int(Profile.supplies.get("medkit", 0)) != 1:
+		return "sacar un espacio debía devolverlo al depósito"
+	# al cambiar el chaleco, lo guardado vuelve al depósito
+	Profile.gear.append(Gear.piece("vest_3"))
+	if not Profile.wear(Profile.gear.size() - 1):
+		return "no se cambió de chaleco"
+	if Profile.contents["vest"].any(func(e): return e is Dictionary):
+		return "el chaleco nuevo debía estar vacío"
+	if int(Profile.ammo["45acp_std"]) != 96 or int(Profile.supplies.get("medkit", 0)) != 2:
+		return "lo guardado no volvió al depósito (%s / %s)" % [str(Profile.ammo.get("45acp_std")), str(Profile.supplies.get("medkit"))]
+	# depósito lleno no admite compras
+	Profile.stash_cap = Profile.stash_used()
+	if Profile.can_buy_gear("helmet_1"):
+		return "con el depósito lleno no se debía poder comprar"
+	Profile.stash_cap = 30
+	# protección: casco frena el daño a la cabeza y gasta vida útil
+	Profile.gear.append(Gear.piece("helmet_2"))
+	if not Profile.wear(Profile.gear.size() - 1):
+		return "no se vistió el casco"
+	p.armor = {"helmet": Profile.worn["helmet"], "vest": Profile.worn["vest"]}
+	var before := float(Profile.worn["helmet"].dur)
+	var blocked := p._armor_absorb("head", 40.0, {})
+	if absf(blocked - 12.0) > 0.01 or float(Profile.worn["helmet"].dur) >= before:
+		return "el casco nivel 2 debía frenar 12 de 40 y gastarse (frenó %.1f)" % blocked
+	Profile.worn["helmet"].dur = 0.0
+	if p._armor_absorb("head", 40.0, {}) != 0.0:
+		return "un casco destruido no debe proteger"
+	var ap := p._armor_absorb("torso", 40.0, {"ammo_fx": {"type": "ap"}})
+	if absf(ap - 40.0 * 0.45 * 0.5) > 0.01:
+		return "la munición perforante debía ignorar la mitad (%.1f)" % ap
+	Profile.reset()
 	return ""

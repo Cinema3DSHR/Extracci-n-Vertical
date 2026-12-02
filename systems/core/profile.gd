@@ -13,40 +13,276 @@ var owned: Array = ["m1911", "m4a1"]
 var equipped := {"primary": "m4a1", "secondary": "m1911"}
 var ammo := {}                    ## "<calibre>_<tipo>" → cartuchos en el depósito
 var selected := {}                ## arma → tipo de munición elegido
-## Equipo de carga: niveles de mochila (1–4), chaleco (1–3) y cinturón (1–3). Cada uno suma espacios (ver Carry).
-var pack_lvl := 1
-var vest_lvl := 1
-var belt_lvl := 1
+## ---- Depósito y equipo (estilo extracción): el depósito tiene celdas limitadas; el operador viste casco, chaleco, cinturón y
+## mochila, y cada uno de esos (menos el casco) guarda objetos en sus espacios.
+var stash_cap := 30
+var gear: Array = []              ## piezas de equipo en el depósito (sin vestir): [{id, dur}]
+var worn := {}                    ## tipo → pieza vestida {id, dur}
+var contents := {"vest": [], "belt": [], "pack": []}   ## tipo → espacios (null o {id, n}); «ammo:<calibre>_<tipo>» es munición
 var mag_lvl := {}                 ## arma → nivel de cargador (0–3): +20 % de capacidad por nivel
-var plan := {}                    ## id → cantidad que se lleva a la partida (si falta, se lleva todo lo que entre)
-const PACK_SLOTS := [0, 6, 9, 12, 16]
-const VEST_SLOTS := [0, 3, 5, 7]
-const BELT_SLOTS := [0, 2, 3, 4]
-## Mejoras de equipo en el Mercado: id → [precio]. Se compran en orden (nivel anterior primero).
-const GEAR := {"pack_2": 600, "pack_3": 1500, "pack_4": 3500, "vest_2": 500, "vest_3": 1400, "belt_2": 400, "belt_3": 1100}
+var supplies := {}                ## id de consumible/granada guardado en el depósito → cantidad
+## Mercado: consumibles e inyecciones que se compran con los créditos de las extracciones. [id, categoría, precio]
+const SHOP := [
+	["inj_life", "Inyecciones", 120], ["inj_adrenaline", "Inyecciones", 90],
+	["bandage", "Consumibles", 30], ["medkit", "Consumibles", 120], ["surgical_kit", "Consumibles", 280],
+	["g_frag", "Granadas", 80], ["g_smoke", "Granadas", 50], ["g_stun", "Granadas", 60], ["g_incendiary", "Granadas", 90]]
+
+func supply_price(id: String) -> int:
+	for e in SHOP:
+		if e[0] == id:
+			return int(e[2])
+	return 1 << 30
 const MAG_PRICE := [0, 300, 700, 1400]
+const STASH_STEP := 6
+const STASH_UPGRADE_PRICE := 1200
+const STASH_MAX := 54
+
+func slots_of(kind: String) -> int:
+	return Gear.slots_of(worn.get(kind))
 
 func slots_total() -> int:
-	return int(PACK_SLOTS[pack_lvl]) + int(VEST_SLOTS[vest_lvl]) + int(BELT_SLOTS[belt_lvl])
+	return slots_of("vest") + slots_of("belt") + slots_of("pack")
 
-func gear_level(kind: String) -> int:
-	return {"pack": pack_lvl, "vest": vest_lvl, "belt": belt_lvl}[kind]
+func _fit_contents() -> void:
+	for k in ["vest", "belt", "pack"]:
+		var arr: Array = contents.get(k, [])
+		arr.resize(slots_of(k))
+		contents[k] = arr
 
+## Celdas del depósito ocupadas: armas sin equipar, equipo sin vestir, apilados de consumibles y de munición.
+func stash_used() -> int:
+	var n := gear.size()
+	for id in owned:
+		if equipped.get("primary") != id and equipped.get("secondary") != id:
+			n += 1
+	for id in supplies:
+		n += ceili(float(supplies[id]) / maxf(Carry.stack_of(str(id)), 1))
+	for k in ammo:
+		n += ceili(float(ammo[k]) / Carry.AMMO_STACK)
+	return n
+
+func stash_free() -> int:
+	return stash_cap - stash_used()
+
+func buy_stash_space() -> bool:
+	if stash_cap >= STASH_MAX or credits < STASH_UPGRADE_PRICE:
+		return false
+	credits -= STASH_UPGRADE_PRICE
+	stash_cap += STASH_STEP
+	save()
+	changed.emit()
+	return true
+
+## Compra una pieza de equipo (va al depósito).
 func can_buy_gear(id: String) -> bool:
-	var kind := id.get_slice("_", 0)
-	return GEAR.has(id) and gear_level(kind) == int(id.get_slice("_", 1)) - 1 and credits >= int(GEAR[id])
+	return Gear.is_gear(id) and credits >= int(Gear.def(id).price) and stash_free() > 0
 
 func buy_gear(id: String) -> bool:
 	if not can_buy_gear(id):
 		return false
-	credits -= int(GEAR[id])
-	match id.get_slice("_", 0):
-		"pack": pack_lvl += 1
-		"vest": vest_lvl += 1
-		"belt": belt_lvl += 1
+	credits -= int(Gear.def(id).price)
+	gear.append(Gear.piece(id))
 	save()
 	changed.emit()
 	return true
+
+## Viste la pieza `idx` del depósito; la que llevaba vuelve al depósito junto con lo que guardaba. false si no entra.
+func wear(idx: int) -> bool:
+	if idx < 0 or idx >= gear.size():
+		return false
+	var p: Dictionary = gear[idx]
+	var kind := str(Gear.def(str(p.id)).kind)
+	var old = worn.get(kind)
+	if kind != "helmet" and not _contents_to_stash(kind, true):
+		return false
+	gear.remove_at(idx)
+	if old is Dictionary:
+		gear.append(old)
+	worn[kind] = p
+	if kind != "helmet":
+		_contents_to_stash(kind, false)
+	_fit_contents()
+	save()
+	changed.emit()
+	return true
+
+## Se quita la pieza vestida de ese tipo y la deja en el depósito (con lo que guardaba).
+func unwear(kind: String) -> bool:
+	if not (worn.get(kind) is Dictionary) or stash_free() < 1:
+		return false
+	if kind != "helmet" and not _contents_to_stash(kind, true):
+		return false
+	gear.append(worn[kind])
+	worn.erase(kind)
+	if kind != "helmet":
+		_contents_to_stash(kind, false)
+	_fit_contents()
+	save()
+	changed.emit()
+	return true
+
+## Devuelve lo que guarda un contenedor al depósito (dry = sólo comprobar que entra; el depósito puede quedar justo).
+func _contents_to_stash(kind: String, dry: bool) -> bool:
+	var arr: Array = contents.get(kind, [])
+	var need := 0
+	for e in arr:
+		if e is Dictionary:
+			need += 1
+	if dry:
+		return need == 0 or stash_free() + 1 >= need           # +1: la pieza que se mueve libera o consume una celda
+	for i in arr.size():
+		if arr[i] is Dictionary:
+			_stash_add(str(arr[i].id), int(arr[i].n))
+			arr[i] = null
+	return true
+
+func _stash_add(id: String, n: int) -> void:
+	if id.begins_with("ammo:"):
+		var key := id.substr(5)
+		ammo[key] = int(ammo.get(key, 0)) + n
+	else:
+		supplies[id] = int(supplies.get(id, 0)) + n
+
+func _stash_have(id: String) -> int:
+	return int(ammo.get(id.substr(5), 0)) if id.begins_with("ammo:") else int(supplies.get(id, 0))
+
+func _stash_take(id: String, n: int) -> void:
+	if id.begins_with("ammo:"):
+		var key := id.substr(5)
+		ammo[key] = int(ammo.get(key, 0)) - n
+		if int(ammo[key]) <= 0:
+			ammo.erase(key)
+	else:
+		supplies[id] = int(supplies.get(id, 0)) - n
+		if int(supplies[id]) <= 0:
+			supplies.erase(id)
+
+static func stack_limit(id: String) -> int:
+	return Carry.AMMO_STACK if id.begins_with("ammo:") else Carry.stack_of(id)
+
+## Pasa del depósito a un espacio de un contenedor hasta `n` unidades (se limita al apilado). Devuelve cuántas pasaron.
+func put(kind: String, slot: int, id: String, n: int) -> int:
+	var arr: Array = contents.get(kind, [])
+	if slot < 0 or slot >= arr.size():
+		return 0
+	var lim := stack_limit(id)
+	var cur: Dictionary = arr[slot] if arr[slot] is Dictionary else {}
+	if not cur.is_empty() and str(cur.id) != id:
+		return 0
+	var room := lim - int(cur.get("n", 0))
+	var k := mini(mini(n, room), _stash_have(id))
+	if k <= 0:
+		return 0
+	_stash_take(id, k)
+	arr[slot] = {"id": id, "n": int(cur.get("n", 0)) + k}
+	save()
+	changed.emit()
+	return k
+
+## Reparte `n` unidades en espacios libres o a medio llenar de los contenedores, en el orden dado. Devuelve cuántas entraron.
+func put_auto(id: String, n: int, order: Array) -> int:
+	var done := 0
+	for kind in order:
+		var arr: Array = contents.get(kind, [])
+		for pass_ in 2:                                   # primero completar apilados, después espacios vacíos
+			for i in arr.size():
+				var e = arr[i]
+				if (pass_ == 0 and e is Dictionary and str(e.id) == id) or (pass_ == 1 and e == null):
+					done += put(str(kind), i, id, n - done)
+					if done >= n:
+						return done
+	return done
+
+## Saca un espacio de un contenedor y lo devuelve al depósito.
+func take(kind: String, slot: int) -> bool:
+	var arr: Array = contents.get(kind, [])
+	if slot < 0 or slot >= arr.size() or not (arr[slot] is Dictionary):
+		return false
+	_stash_add(str(arr[slot].id), int(arr[slot].n))
+	arr[slot] = null
+	save()
+	changed.emit()
+	return true
+
+## Mueve (o une) el contenido de un espacio a otro espacio de contenedor.
+func move_slot(ka: String, ia: int, kb: String, ib: int) -> bool:
+	var A: Array = contents.get(ka, [])
+	var B: Array = contents.get(kb, [])
+	if ia < 0 or ia >= A.size() or ib < 0 or ib >= B.size() or (ka == kb and ia == ib) or not (A[ia] is Dictionary):
+		return false
+	var a: Dictionary = A[ia]
+	if B[ib] is Dictionary and str(B[ib].id) == str(a.id):
+		var lim := stack_limit(str(a.id))
+		var k := mini(int(a.n), lim - int(B[ib].n))
+		if k <= 0:
+			return false
+		B[ib].n = int(B[ib].n) + k
+		a.n = int(a.n) - k
+		if int(a.n) <= 0:
+			A[ia] = null
+	else:
+		var tmp = B[ib]
+		B[ib] = a
+		A[ia] = tmp
+	save()
+	changed.emit()
+	return true
+
+## Llena los contenedores con lo razonable: 5 cargadores del tipo elegido de cada arma, vendas, botiquín, inyecciones y granadas.
+func auto_fill() -> void:
+	for slot in ["primary", "secondary"]:
+		var wid := str(equipped.get(slot, ""))
+		if wid == "":
+			continue
+		var t := ammo_type(wid)
+		var key := Ammo.item_id(wid, t)
+		var want := int(Firearm.all_stats()[wid].mag * (1.0 + 0.2 * mag_level(wid))) * (8 if Ammo.is_shotgun(wid) else 5)
+		put_auto("ammo:" + key, mini(want, int(ammo.get(key, 0))), ["vest", "pack", "belt"])
+	for id in ["inj_life", "bandage", "medkit", "inj_adrenaline", "surgical_kit"]:
+		put_auto(id, mini(int(supplies.get(id, 0)), 2 if id != "bandage" else 3), ["belt", "vest", "pack"])
+	for id in ["g_frag", "g_smoke", "g_stun", "g_incendiary"]:
+		put_auto(id, mini(int(supplies.get(id, 0)), 2), ["belt", "vest", "pack"])
+
+## Al empezar la partida lo que hay en los contenedores sale con el operador (munición al arma que corresponde).
+var _carry_ammo := {}
+func deploy(actor: Actor) -> void:
+	_carry_ammo.clear()
+	for kind in ["vest", "belt", "pack"]:
+		var arr: Array = contents.get(kind, [])
+		for i in arr.size():
+			if not (arr[i] is Dictionary):
+				continue
+			var id := str(arr[i].id)
+			var n := int(arr[i].n)
+			if id.begins_with("ammo:"):
+				_carry_ammo[id.substr(5)] = int(_carry_ammo.get(id.substr(5), 0)) + n
+			else:
+				Inventory.apply_pickup(actor, id, n)
+			arr[i] = null
+	for k in ["helmet", "vest"]:
+		if worn.get(k) is Dictionary:
+			actor.armor[k] = worn[k]            # la misma pieza: su vida útil baja con los golpes
+	save()
+
+## Fin de partida: lo que sobró vuelve al depósito (munición de las armas, consumibles, granadas y lo que quedó sin cargar).
+func undeploy(actor: Actor) -> void:
+	for k in _carry_ammo:
+		ammo[k] = int(ammo.get(k, 0)) + int(_carry_ammo[k])
+	_carry_ammo.clear()
+	for e in SHOP:
+		var id := str(e[0])
+		if str(Inventory.def(id).get("type", "")) == "explosivo":
+			var g := str(Inventory.def(id).grenade)
+			var left := int(actor.grenades.get(g, 0))
+			if left > 0:
+				supplies[id] = int(supplies.get(id, 0)) + left
+				actor.grenades[g] = 0
+		else:
+			var n := actor.inventory.count(id)
+			if n > 0:
+				supplies[id] = int(supplies.get(id, 0)) + n
+				actor.inventory.remove(id, n)
+	save()
 
 func mag_level(weapon_id: String) -> int:
 	return int(mag_lvl.get(weapon_id, 0))
@@ -61,68 +297,17 @@ func buy_mag(weapon_id: String) -> bool:
 	changed.emit()
 	return true
 
-## ¿Cuántas unidades de `id` hay para llevar? (el plan elegido en EQUIPO o, sin plan, todo)
-func planned(id: String) -> int:
-	var have := int(supplies.get(id, 0))
-	return mini(int(plan.get(id, have)), have)
-
-var supplies := {}                ## id de consumible/granada comprado en el Mercado → cantidad en el depósito
-
-## Mercado: lo que se compra con los créditos que se sacan en las extracciones. [id, categoría, precio]
-const SHOP := [
-	["inj_life", "Inyecciones", 120], ["inj_adrenaline", "Inyecciones", 90],
-	["bandage", "Consumibles", 30], ["medkit", "Consumibles", 120], ["surgical_kit", "Consumibles", 280],
-	["g_frag", "Granadas", 80], ["g_smoke", "Granadas", 50], ["g_stun", "Granadas", 60], ["g_incendiary", "Granadas", 90]]
-const START_GRENADES := {"frag": 2, "smoke": 1}
-
-func supply_price(id: String) -> int:
-	for e in SHOP:
-		if e[0] == id:
-			return int(e[2])
-	return 1 << 30
-
 func buy_supply(id: String) -> bool:
 	var pr := supply_price(id)
-	if credits < pr:
+	var st := Carry.stack_of(id)
+	var needs_cell := int(supplies.get(id, 0)) % maxi(st, 1) == 0
+	if credits < pr or (needs_cell and stash_free() < 1):
 		return false
 	credits -= pr
 	supplies[id] = int(supplies.get(id, 0)) + 1
 	save()
 	changed.emit()
 	return true
-
-## Al empezar la partida: lo elegido en EQUIPO pasa al operador (consumibles, granadas) mientras haya espacios;
-## lo que no entra o no se elige queda en el depósito.
-func take_supplies(actor: Actor) -> void:
-	for e in SHOP:
-		var id := str(e[0])
-		var n := planned(id)
-		if n <= 0:
-			continue
-		Inventory.apply_pickup(actor, id, n)
-		supplies[id] = int(supplies.get(id, 0)) - (n - Inventory.last_left)
-		if int(supplies[id]) <= 0:
-			supplies.erase(id)
-	plan.clear()
-	save()
-
-## Al extraer: lo que no se usó vuelve al depósito (si se muere, se pierde).
-func return_supplies(actor: Actor) -> void:
-	for e in SHOP:
-		var id := str(e[0])
-		var d := Inventory.def(id)
-		if str(d.get("type", "")) == "explosivo":
-			var g := str(d.grenade)
-			var extra := int(actor.grenades.get(g, 0)) - int(START_GRENADES.get(g, 0))
-			if extra > 0:
-				supplies[id] = int(supplies.get(id, 0)) + extra
-				actor.grenades[g] = int(START_GRENADES.get(g, 0))
-		else:
-			var n := actor.inventory.count(id)
-			if n > 0:
-				supplies[id] = int(supplies.get(id, 0)) + n
-				actor.inventory.remove(id, n)
-	save()
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -135,11 +320,13 @@ func reset() -> void:
 	ammo = {"45acp_std": 96, "556_std": 180}
 	selected = {}
 	supplies = {}
-	pack_lvl = 1
-	vest_lvl = 1
-	belt_lvl = 1
+	stash_cap = 30
+	gear = []
+	worn = {"vest": Gear.piece("vest_1"), "belt": Gear.piece("belt_1"), "pack": Gear.piece("pack_1")}
+	contents = {"vest": [], "belt": [], "pack": []}
+	_fit_contents()
 	mag_lvl = {}
-	plan = {}
+	supplies = {"bandage": 3, "inj_life": 1}
 	save()
 	changed.emit()
 
@@ -150,7 +337,7 @@ func weapon_price(id: String) -> int:
 	return int(Firearm.all_stats()[id].get("price", 0))
 
 func can_buy_weapon(id: String) -> bool:
-	return not has_weapon(id) and credits >= weapon_price(id)
+	return not has_weapon(id) and credits >= weapon_price(id) and stash_free() > 0
 
 func buy_weapon(id: String) -> bool:
 	if not can_buy_weapon(id):
@@ -163,6 +350,15 @@ func buy_weapon(id: String) -> bool:
 
 func slot_for(id: String) -> String:
 	return "secondary" if str(Firearm.all_stats()[id].get("hold", "rifle")) == "pistol" else "primary"
+
+## Deja libre el puesto de arma (el arma vuelve al depósito si hay lugar).
+func unequip(slot: String) -> bool:
+	if str(equipped.get(slot, "")) == "" or stash_free() < 1:
+		return false
+	equipped[slot] = ""
+	save()
+	changed.emit()
+	return true
 
 func equip(id: String) -> void:
 	if not has_weapon(id):
@@ -211,7 +407,7 @@ var specialty := "radar"            ## especialidad elegida (ver Specialty)
 func save() -> void:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f:
-		f.store_string(JSON.stringify({"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty, "supplies": supplies, "pack": pack_lvl, "vest": vest_lvl, "belt": belt_lvl, "mag": mag_lvl, "plan": plan}, "\t"))
+		f.store_string(JSON.stringify({"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty, "supplies": supplies, "stash_cap": stash_cap, "gear": gear, "worn": worn, "contents": contents, "mag": mag_lvl}, "\t"))
 
 func load_profile() -> void:
 	if not FileAccess.file_exists(PATH):
@@ -225,15 +421,20 @@ func load_profile() -> void:
 		ammo = d.get("ammo", {})
 		selected = d.get("selected", {})
 		supplies = d.get("supplies", {})
-		pack_lvl = clampi(int(d.get("pack", 1)), 1, 4)
-		vest_lvl = clampi(int(d.get("vest", 1)), 1, 3)
-		belt_lvl = clampi(int(d.get("belt", 1)), 1, 3)
+		stash_cap = int(d.get("stash_cap", 30))
+		gear = (d.get("gear", []) as Array).filter(func(x): return x is Dictionary and Gear.is_gear(str(x.get("id", ""))))
+		worn = d.get("worn", {})
+		if worn.is_empty():      # perfiles anteriores: equipo básico
+			worn = {"vest": Gear.piece("vest_1"), "belt": Gear.piece("belt_1"), "pack": Gear.piece("pack_1")}
+		contents = d.get("contents", {"vest": [], "belt": [], "pack": []})
 		mag_lvl = d.get("mag", {})
-		plan = d.get("plan", {})
+		_fit_contents()
 		specialty = str(d.get("specialty", "radar"))
 		if not Specialty.DEFS.has(specialty):
 			specialty = "radar"
 		for slot in ["primary", "secondary"]:
+			if str(equipped.get(slot, "x")) == "":
+				continue
 			if not Firearm.all_stats().has(str(equipped.get(slot, ""))) or not owned.has(equipped.get(slot, "")):
 				equipped[slot] = "m4a1" if slot == "primary" else "m1911"
 		if not owned.has("m1911"):
@@ -255,12 +456,12 @@ func load_weapon(w: Firearm, actor: Actor = null) -> void:
 	var first := ""
 	var slots_left := Carry.free_slots(actor) if actor != null else 99
 	for t in Ammo.TYPE_ORDER:
-		var carry := mini(rounds(id, t), per_mag * (8 if Ammo.is_shotgun(id) else 5))
+		var carry: int = mini(int(_carry_ammo.get(Ammo.item_id(id, t), 0)), per_mag * (8 if Ammo.is_shotgun(id) else 5))
 		carry = mini(carry, slots_left * Carry.AMMO_STACK)      # la munición ocupa espacios (100 por apilado)
 		slots_left -= ceili(float(carry) / Carry.AMMO_STACK)
 		if carry > 0:
 			w.reserves[t] = carry
-			add_rounds(id, t, -carry)
+			_carry_ammo[Ammo.item_id(id, t)] = int(_carry_ammo.get(Ammo.item_id(id, t), 0)) - carry
 			if first == "":
 				first = t
 	var want := ammo_type(id)
