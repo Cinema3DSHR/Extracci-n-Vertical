@@ -34,7 +34,7 @@ func _ready() -> void:
 	back.pressed.connect(func(): if not _searching: closed.emit())
 	top.add_child(back)
 	var n := Label.new()
-	n.text = "● En línea: %d jugadores" % Online.online_count
+	n.text = ("● En línea: %d jugadores" % Online.online_count) if bool(Online.server_cfg.get("show_count", false)) else "● Conectado · rivales de nivel %d" % BotLevel.current()
 	n.add_theme_color_override("font_color", Color(0.1, 0.45, 0.2))
 	_box.add_child(n)
 	var modes: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/modes.json"))

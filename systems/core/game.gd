@@ -103,6 +103,8 @@ func _spawn_player() -> void:
 		player.grenades[g] = 0                  # el operador sólo lleva lo que guardó en sus contenedores
 	player.mines = 0
 	player.pack_id = str((Profile.worn.get("pack", {}) as Dictionary).get("id", ""))      # mochila puesta (se ve en la espalda)
+	Profile.begin_batch()                       # abrir la partida y sacar el equipo del depósito: un solo guardado
+	Profile.begin_raid(map_id)
 	Profile.deploy(player)                      # lo guardado en chaleco, cinturón y mochila sale con él; casco y chaleco protegen
 	for slot in ["primary", "secondary"]:
 		var wid := str(Profile.equipped.get(slot, "m4a1" if slot == "primary" else "m1911"))
@@ -112,6 +114,7 @@ func _spawn_player() -> void:
 	BackGear.update(player)
 	player.equip("primary" if player.weapons.has("primary") else ("secondary" if player.weapons.has("secondary") else "fists"))
 	player.specialty = Profile.specialty
+	Profile.end_batch()
 	player.add_to_group("perf_personajes_jugador")
 	player.died.connect(_on_player_died)
 
@@ -208,12 +211,13 @@ func _start_online() -> void:
 	if match_info.is_empty() or not Online.signed or player == null or probe_mode:
 		return
 	var cap := int(match_info.get("capacity", 10))
-	var fill: bool = await Online.bots_enabled()
-	if over or not is_inside_tree():
-		return
+	var fill: bool = bool(Online.server_cfg.get("bots", true))
+	var live: bool = bool(Online.server_cfg.get("realtime", false))      # humanos contra humanos: apagado hasta que el dueño lo encienda
 	roster = OperatorBots.new()
 	add_child(roster)
-	roster.setup(tower, player, int(match_info.get("seed", 1)), cap, int(match_info.get("humans", 1)), fill)
+	roster.setup(tower, player, int(match_info.get("seed", 1)), cap, int(match_info.get("humans", 1)) if live else 1, fill)
+	if not live:
+		return                                                               # cada uno juega su partida; al final sólo se informa el resultado
 	mesh = NetMesh.new()
 	add_child(mesh)
 	mesh.start(Online, player, self, map_id, float(tower.data.floor_h), float(tower.data.width), (tower.data.floors as Array).size() + 1, int(match_info.get("room_id", 1)))
@@ -223,7 +227,7 @@ func _stop_online() -> void:
 		mesh.stop()
 		mesh.queue_free()
 		mesh = null
-	if not match_info.is_empty() and Online.signed:
+	if not match_info.is_empty() and Online.signed and bool(Online.server_cfg.get("realtime", false)):
 		Online.leave_room(int(match_info.get("room_id", 0)))
 		match_info = {}
 
@@ -232,7 +236,7 @@ func _exit_tree() -> void:
 
 ## Cada ~30 s: avisa que seguís en la sala y se entera de cuántos humanos hay (entre el servidor y lo que se ve en la red).
 func _room_tick(delta: float) -> void:
-	if match_info.is_empty() or roster == null:
+	if match_info.is_empty() or roster == null or mesh == null:
 		return
 	_room_t -= delta
 	if _room_t <= 0.0:
@@ -242,14 +246,18 @@ func _room_tick(delta: float) -> void:
 			roster.set_humans(maxi(n, mesh.humans_seen() if mesh else 1))
 
 ## Manda el resultado al ranking y evalúa los logros (el servidor limita valores y frecuencia). No bloquea ni falla si no hay red.
-func _report(result: String, loot: int) -> void:
+func _report(result: String, loot: int, raid_id := "") -> void:
 	if not Online.signed:
 		return
-	Online.submit_match(map_id, result, _kills, loot, int(_t))
 	var keys := Achievements.evaluate({"result": result, "kills": _kills, "loot": loot, "secs": int(_t)})
-	var fresh: Array = await Online.unlock_achievements(keys)
+	var fresh: Array = await Online.submit_report({"uid": raid_id, "map": map_id, "result": result, "kills": _kills, "loot": loot, "secs": int(_t), "keys": keys})
 	for k in fresh:
 		get_tree().call_group("hud", "toast", "Logro desbloqueado: %s" % Achievements.name_of(str(k)))
+
+## Si el teléfono pierde el foco (llamada, otra app, pantalla apagada) la partida se pausa sola: no te matan mientras no mirás.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and not over and player and not (pause_menu and is_instance_valid(pause_menu)):
+		toggle_pause()
 
 func toggle_inventory() -> void:
 	if over:
@@ -308,7 +316,9 @@ func _make_pause() -> Control:
 			toggle_pause()
 			run_probe()], ["Abandonar partida", func():
 			get_tree().paused = false
-			_report("abandono", 0)
+			if not over:
+				over = true
+				_report("abandono", 0, Profile.end_raid("abandono"))
 			match_over.emit({"result": "abandono"})]]:
 		var b := Button.new()
 		b.text = d[0]
@@ -352,14 +362,17 @@ func _on_extracted(a: Actor, label: String) -> void:
 	if over:
 		return
 	over = true
+	Profile.begin_batch()                        # todo lo de la extracción se guarda junto: o entra todo o no entra nada
 	for slot in player.weapons:
 		Profile.store_weapon(player.weapons[slot] as Firearm)        # lo que sobró de munición vuelve al depósito
 	Profile.keep_found_weapons(a)                # las armas encontradas pasan al depósito (o se venden si no hay lugar)
 	Profile.undeploy(a)                          # lo que no se usó vuelve al depósito
 	var earned := a.inventory.total_value()
 	Profile.add_credits(earned)                  # el botín extraído se cobra en créditos
+	var raid_id := Profile.end_raid("extraido")
+	Profile.end_batch()
 	Sfx.play_ui("ui_confirm", 0.0)
-	_report("extraido", earned)
+	_report("extraido", earned, raid_id)
 	match_over.emit({"result": "extraido", "where": label, "value": earned, "kills": _kills, "time": _t,
 		"items": a.inventory.items.duplicate()})
 
@@ -367,8 +380,11 @@ func _on_player_died(info: Dictionary) -> void:
 	if over:
 		return
 	over = true
+	Profile.begin_batch()
 	Profile.save()                               # el desgaste del casco y del chaleco queda guardado aunque se muera
-	_report("muerto", 0)
+	var raid_id := Profile.end_raid("muerto")
+	Profile.end_batch()
+	_report("muerto", 0, raid_id)
 	if inventory_screen and is_instance_valid(inventory_screen):
 		inventory_screen.close()
 		inventory_screen.queue_free()

@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.35 Partida a prueba de cierres y cortes, rivales que saquean y suben de nivel, sin tiempo real por ahora
+- **Cierre del juego / pérdida de conexión** (`Profile`, `Online`, `Game`): el perfil se escribe de forma atómica con copia `.bak`; «partida abierta» queda anotada al salir (con lo que sale del depósito, en un solo guardado) y, si el juego se cierra, al volver se pierde lo que se llevaba y cuenta como abandono (`recover_raid`); la extracción es un solo guardado; los partes de resultado van a una cola en disco que reintenta sola y el servidor cuenta una vez (`uid`, `supabase/schema_03_idempotencia.sql`); las subidas a la nube se reintentan; la partida se pausa al perder el foco. Una unidad a medio usar (venda, botiquín) ya no vuelve entera al depósito.
+- **Rivales** (`BotLevel`, `BotBrain`): nivel 1–10 según el progreso del jugador (reflejos, puntería, vista, oído, vida), saquean cajas y objetos, cambian de piso por escalera de mano y dejan su botín al morir. `docs/IA_ENEMIGOS.md`.
+- **Sin tiempo real y sin número ficticio** por defecto (`app_config.realtime_enabled=false`, `fake_online_enabled=false`; función `client_config`): BUSCAR PARTIDA crea la sala y juega contra la IA; sólo se informa el resultado. Se enciende por SQL. `ping_online` y `room_ping` ya no se mandan.
+- `docs/COSTOS_Y_DATOS.md` + `tools/online_usage.py`: inventario de llamadas y estimación de gasto.
+- Pruebas: 34 de 34 (`cierre`, `bots` nuevas).
+
 ## 0.34 Cuentas, ID de jugador, salas de 10 y BUSCAR PARTIDA
 - **Cuentas con correo y contraseña** (`Online.sign_up/sign_in`, pantalla CUENTA): usuario único + **ID de jugador** correlativo desde 10001 (`profiles.player_no`). Inicio anónimo desactivado. Progreso (créditos, depósito, equipo) en la nube (`get_save/put_save` con revisión; se sube 15 s después de guardar) y **logros** en la cuenta (`data/achievements.json`, `unlock_achievements`).
 - **BUSCAR PARTIDA** (`MatchmakingScreen`, `find_match`): modos en `data/modes.json` (Extracción con Torre y Abismo; el resto «próximamente»). El servidor llena la sala más llena con lugar (10 personas, ventana de 240 s) o crea otra con mapa al azar. Los botones SIN CONEXIÓN siguen.

@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "relleno"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "cierre", "bots", "relleno"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -1182,6 +1182,156 @@ func g_malla(p: Actor) -> String:
 	return err
 
 ## Cuentas y salas: apodos, logros y el relleno de la sala (toma el lugar de enemigos, se va a medida que entran humanos).
+## Cierre del juego, corte de conexión y partes repetidos: nada se duplica ni se pierde a medias.
+func g_cierre(p: Actor) -> String:
+	Profile.reset()
+	Profile.supplies = {"bandage": 6, "medkit": 2}
+	Profile.auto_fill()
+	var total_before := 0
+	for id in ["bandage", "medkit"]:
+		total_before += int(Profile.supplies.get(id, 0))
+	for k in ["vest", "belt", "pack"]:
+		for e in Profile.contents[k]:
+			if e is Dictionary and str(e.id) in ["bandage", "medkit"]:
+				total_before += int(e.n)
+	p.inventory.items.clear()
+	Profile.begin_batch()
+	Profile.begin_raid("torre")
+	Profile.deploy(p)
+	Profile.end_batch()
+	var on_disk = JSON.parse_string(FileAccess.get_file_as_string(Profile.PATH))
+	if not (on_disk is Dictionary) or (on_disk.get("raid", {}) as Dictionary).is_empty():
+		return "la partida abierta debía quedar anotada en el disco antes de jugar"
+	var carried := p.inventory.count("bandage") + p.inventory.count("medkit")
+	if carried <= 0:
+		return "no salió ningún consumible a la partida"
+	# el juego se cierra a mitad de partida: al abrirlo de nuevo se lee el disco
+	Profile.load_profile()
+	var rec := Profile.recover_raid()
+	if rec.is_empty():
+		return "al reabrir debía detectarse la partida cortada"
+	if not Profile.recover_raid().is_empty():
+		return "la partida cortada se informó dos veces"
+	var stash_after := int(Profile.supplies.get("bandage", 0)) + int(Profile.supplies.get("medkit", 0))
+	if stash_after > total_before - carried:
+		return "cerrar el juego devolvió consumibles de más (depósito %d, antes %d, llevaba %d)" % [stash_after, total_before, carried]
+	if Profile.end_raid("muerto") != "" or Profile.raids != 1:
+		return "una partida cortada debe contarse una sola vez (raids=%d)" % Profile.raids
+	# una unidad a medio usar no vuelve entera al depósito (si no, usar la mitad de un botiquín y salir lo duplicaría)
+	Profile.reset()
+	Profile.supplies = {}
+	p.inventory.items.clear()
+	p.inventory.add("medkit", 2)
+	p.charge["medkit"] = 5.0
+	Profile.undeploy(p)
+	p.charge.clear()
+	if int(Profile.supplies.get("medkit", 0)) != 1:
+		return "con un botiquín a medio usar debía volver 1 unidad al depósito (volvieron %d)" % int(Profile.supplies.get("medkit", 0))
+	# extracción: lo que volvió + lo que se perdió = lo de antes (nada de más)
+	Profile.reset()
+	Profile.supplies = {"bandage": 5}
+	Profile.begin_raid("torre")
+	var id1 := Profile.end_raid("extraido")
+	if id1 == "" or Profile.end_raid("extraido") != "" or Profile.extractions != 1:
+		return "cerrar dos veces la misma partida no debe contar dos veces (extracciones %d)" % Profile.extractions
+	# disco corrupto (se cortó la luz escribiendo): se usa la copia anterior
+	Profile.credits = 4242
+	Profile.save()
+	Profile.credits = 4243
+	Profile.save()
+	var f := FileAccess.open(Profile.PATH, FileAccess.WRITE)
+	f.store_string("{\"credits\": 99, ")
+	f.close()
+	Profile.load_profile()
+	if Profile.credits != 4242:
+		return "con el perfil dañado debía volver la copia anterior (créditos %d)" % Profile.credits
+	Profile.reset()
+	# parte al ranking: un mismo uid no se anota dos veces; sin red queda pendiente
+	if FileAccess.file_exists(Online.OUTBOX_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Online.OUTBOX_PATH))
+	var sig := Online.signed
+	Online.signed = false
+	await Online.submit_report({"uid": "t-1", "map": "torre", "result": "muerto", "kills": 1, "loot": 0, "secs": 40, "keys": []})
+	await Online.submit_report({"uid": "t-1", "map": "torre", "result": "muerto", "kills": 1, "loot": 0, "secs": 40, "keys": []})
+	var q := Online._outbox()
+	Online.signed = sig
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Online.OUTBOX_PATH))
+	if q.size() != 1:
+		return "el mismo parte quedó %d veces en la cola" % q.size()
+	return ""
+
+## IA de los rivales: nivel progresivo, saqueo de cajas y cambio de piso por escalera.
+func g_bots(p: Actor) -> String:
+	var prev := -1.0
+	for lv in range(1, BotLevel.MAX + 1):
+		var pr := BotLevel.params(lv)
+		if float(pr.reaction) >= prev and prev >= 0.0:
+			return "el nivel %d no reacciona más rápido que el anterior" % lv
+		prev = float(pr.reaction)
+	if BotLevel.level_for(0, 0) != 1 or BotLevel.level_for(30, 30) != BotLevel.MAX or BotLevel.level_for(3, 1) != 3:
+		return "el nivel debe empezar en 1, subir con las extracciones y partidas y topar en %d" % BotLevel.MAX
+	var boxes: Array = []
+	for n in get_tree().get_nodes_in_group("interactables"):
+		if n is LootContainer and not (n as LootContainer).is_open:
+			boxes.append(n)
+	if boxes.size() < 3:
+		return "el mapa debía tener cajas"
+	# un enemigo de nivel 8 cerca de una caja: la saquea solo
+	var box: LootContainer = boxes[0]
+	var e: Actor = null
+	for c in g.tower.enemies:
+		if is_instance_valid(c) and not c.is_dead():
+			e = c
+			break
+	var brain: BotBrain = null
+	for c in e.get_children():
+		if c is BotBrain:
+			brain = c
+	BotLevel.apply_one(e, 8)
+	if brain.level != 8 or brain.reaction > 0.45:
+		return "el nivel no llegó al cerebro del enemigo"
+	await _place(p, Vector3(float(g.tower.data.width) - 2.0, 0.1, 0))   # el jugador, lejos y en el mismo piso (los pisos lejanos se apagan)
+	e.global_position = Vector3(box.global_position.x - 3.0, box.global_position.y + 0.1, 0)
+	e.velocity = Vector3.ZERO
+	brain.state = BotBrain.S.PATROL
+	brain.greed = 1.0
+	for o in boxes:
+		if o != box:
+			(o as LootContainer).is_open = true               # que sólo quede esa caja
+	brain.set_physics_process(true)
+	var t := 0
+	while not box.is_open and t < 1500:
+		brain._idle_t = 5.0
+		await get_tree().physics_frame
+		t += 1
+	brain.set_physics_process(false)
+	if not box.is_open:
+		return "el rival no saqueó la caja en %d cuadros (estado %d, meta %s)" % [t, brain.state, str(brain._goal)]
+	# sin cajas en el piso: busca una escalera de mano y cambia de piso
+	var lad: Ladder = null
+	for n in get_tree().get_nodes_in_group("ladders"):
+		if absf((n as Ladder).bottom_y) < 0.5:
+			lad = n
+			break
+	if lad == null:
+		return ""                                                  # (mapa sin escalera de mano en planta baja)
+	for o in boxes:
+		(o as LootContainer).is_open = true
+	e.global_position = Vector3(lad.global_position.x - 2.5, lad.bottom_y + 0.1, 0)
+	e.velocity = Vector3.ZERO
+	brain.state = BotBrain.S.PATROL
+	brain._ignore.clear()
+	brain.set_physics_process(true)
+	t = 0
+	while e.global_position.y < lad.bottom_y + 2.5 and t < 3000:
+		brain._idle_t = 5.0
+		await get_tree().physics_frame
+		t += 1
+	brain.set_physics_process(false)
+	if e.global_position.y < lad.bottom_y + 2.5:
+		return "el rival no subió por la escalera (y=%.2f, estado %d, meta %s, x %.1f vs %.1f)" % [e.global_position.y, brain.state, str(brain._goal), e.global_position.x, lad.global_position.x]
+	return ""
+
 func g_relleno(p: Actor) -> String:
 	var r1 := RandomNumberGenerator.new()
 	r1.seed = 777

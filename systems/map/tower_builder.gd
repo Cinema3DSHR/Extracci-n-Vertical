@@ -566,6 +566,8 @@ func _extraction(parent: Node3D, pos: Vector3, label: String, opens_at := 0.0) -
 	lab.position = pos + Vector3(0, 2.8, Z_BACK + 0.05)
 	parent.add_child(lab)
 
+var bot_level := BotLevel.current()       ## nivel de los rivales (sube con lo que progresa el jugador)
+
 func _enemy(parent: Node3D, pos: Vector3, char_id: String, weapon_id: String, floor_i: int) -> void:
 	var a := Actor.new()
 	a.character_id = char_id
@@ -587,6 +589,7 @@ func _enemy(parent: Node3D, pos: Vector3, char_id: String, weapon_id: String, fl
 	bot.home_x = pos.x
 	bot.floor_y = pos.y
 	a.add_child(bot)
+	BotLevel.apply_one(a, bot_level)
 	a.died.connect(func(_i): _drop_enemy_loot(a, weapon_id))
 	enemies.append(a)
 
@@ -595,6 +598,17 @@ func _drop_enemy_loot(a: Actor, weapon_id: String) -> void:
 	p.item_id = "w_" + weapon_id
 	a.get_parent().add_child(p)
 	p.global_position = a.global_position + Vector3(0.6 * -a.facing, 0.05, 0.2)
+	# lo que había saqueado (sus «créditos») queda en el piso para quien lo encuentre
+	var n := 0
+	for id in a.inventory.items.keys():
+		if n >= 4 or str(id).begins_with("w_"):
+			continue
+		var q := WorldInteractables.Pickup.new()
+		q.item_id = str(id)
+		q.amount = int(a.inventory.items[id])
+		a.get_parent().add_child(q)
+		q.global_position = a.global_position + Vector3(0.3 * float(n) - 0.4, 0.05, 0.2)
+		n += 1
 
 # ---------------------------------------------------------------- conexiones verticales
 

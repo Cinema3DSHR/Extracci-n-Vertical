@@ -279,6 +279,8 @@ func undeploy(actor: Actor) -> void:
 				actor.grenades[g] = 0
 		else:
 			var n := actor.inventory.count(id)
+			if actor.charge.has(id) and n > 0:
+				n -= 1                           # la unidad empezada (venda o botiquín a medio usar) no vuelve entera al depósito: se da por gastada
 			if n > 0:
 				supplies[id] = int(supplies.get(id, 0)) + n
 				actor.inventory.remove(id, n)
@@ -388,6 +390,9 @@ func reset() -> void:
 	_fit_contents()
 	mag_lvl = {}
 	supplies = {"bandage": 3, "inj_life": 1}
+	raids = 0
+	extractions = 0
+	raid = {}
 	save()
 	changed.emit()
 
@@ -477,15 +482,79 @@ signal saved                       ## cada vez que se guarda en disco (el client
 ## Todo lo que se guarda (disco y nube).
 func to_dict() -> Dictionary:
 	return {"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty,
-		"supplies": supplies, "stash_cap": stash_cap, "gear": gear, "worn": worn, "contents": contents, "mag": mag_lvl}
+		"supplies": supplies, "stash_cap": stash_cap, "gear": gear, "worn": worn, "contents": contents, "mag": mag_lvl,
+		"raids": raids, "extractions": extractions, "raid": raid}
+
+## Estadísticas para el nivel de los rivales (ver BotLevel) y registro de la partida en curso.
+var raids := 0                     ## partidas terminadas (cualquier resultado)
+var extractions := 0               ## extracciones logradas
+var raid := {}                     ## partida abierta: {id, t, map}. Si al abrir el juego sigue acá, la partida se cortó (ver recover_raid)
+var recovered := {}                ## aviso para el menú: la partida anterior se cortó {map, t}
+var _batch := 0
+var _dirty := false
+
+## Agrupa varios cambios en UN solo guardado (si el juego se cierra en el medio no queda a medias).
+func begin_batch() -> void:
+	_batch += 1
+
+func end_batch() -> void:
+	_batch = maxi(_batch - 1, 0)
+	if _batch == 0 and _dirty:
+		save()
 
 func save() -> void:
+	if _batch > 0:
+		_dirty = true
+		return
+	_dirty = false
 	var d := to_dict()
 	d["cloud_rev"] = cloud_rev
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(d, "\t"))
+	write_file(d)
 	saved.emit()
+
+## Escritura atómica: se escribe un archivo temporal completo y recién después reemplaza al bueno (queda una copia .bak).
+## Si el juego se cierra o se corta la luz a mitad de escritura, el perfil anterior sigue intacto.
+func write_file(d: Dictionary) -> void:
+	var tmp := PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(d, "\t"))
+	f.flush()
+	f.close()
+	if FileAccess.file_exists(PATH):
+		DirAccess.copy_absolute(PATH, PATH + ".bak")
+	DirAccess.rename_absolute(tmp, PATH)
+
+## Abre una partida (al salir al mapa): queda anotada en disco ANTES de que el jugador toque nada.
+func begin_raid(map_id: String) -> void:
+	raid = {"id": "%d-%d" % [Time.get_unix_time_from_system(), randi() % 100000], "t": int(Time.get_unix_time_from_system()), "map": map_id}
+	save()
+
+## Cierra la partida abierta (se llama UNA vez por partida, con cualquier resultado). Devuelve el id (para el parte al servidor).
+func end_raid(result: String) -> String:
+	var id := str(raid.get("id", ""))
+	if raid.is_empty():
+		return id
+	raid = {}
+	raids += 1
+	if result == "extraido":
+		extractions += 1
+	save()
+	return id
+
+## Al abrir el juego: si quedó una partida abierta es que se cortó (cierre, batería, llamada, caída). Lo que se llevaba ya salió del
+## depósito al empezar, así que se pierde igual que si hubieran matado al jugador: no se devuelve nada (si se devolviera, cerrar el juego
+## al morir sería una trampa para no perder el equipo). Cuenta como abandono.
+func recover_raid() -> Dictionary:
+	if raid.is_empty():
+		return {}
+	var r := raid.duplicate()
+	raid = {}
+	raids += 1
+	recovered = r
+	save()
+	return r
 
 ## Aplica un diccionario guardado (disco o nube), validando lo que cambió entre versiones del juego.
 func from_dict(d: Dictionary) -> void:
@@ -502,6 +571,9 @@ func from_dict(d: Dictionary) -> void:
 		worn = {"vest": Gear.piece("vest_1"), "belt": Gear.piece("belt_1"), "pack": Gear.piece("pack_1")}
 	contents = d.get("contents", {"vest": [], "belt": [], "pack": []})
 	mag_lvl = d.get("mag", {})
+	raids = int(d.get("raids", 0))
+	extractions = int(d.get("extractions", 0))
+	raid = d.get("raid", {}) if d.get("raid", {}) is Dictionary else {}
 	_fit_contents()
 	specialty = str(d.get("specialty", "radar"))
 	if not Specialty.DEFS.has(specialty):
@@ -517,13 +589,15 @@ func from_dict(d: Dictionary) -> void:
 		owned.append("m4a1")
 
 func load_profile() -> void:
-	if not FileAccess.file_exists(PATH):
-		reset()
-		return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	if d is Dictionary:
-		from_dict(d)
-		cloud_rev = int(d.get("cloud_rev", 0))
+	for path in [PATH, PATH + ".bak"]:
+		if not FileAccess.file_exists(path):
+			continue
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if d is Dictionary:
+			from_dict(d)
+			cloud_rev = int(d.get("cloud_rev", 0))
+			return
+	reset()
 
 ## Carga un arma de la partida con lo que hay en el depósito: hasta 5 cargadores por tipo salen con el jugador.
 func load_weapon(w: Firearm, actor: Actor = null) -> void:

@@ -12,6 +12,8 @@ const SESSION_PATH := "user://online_session.json"
 const CONFIG_PATH := "res://data/online.json"
 const PUSH_QUIET := 15.0            ## segundos sin guardar antes de subir la partida a la nube
 const PING_EVERY := 60.0
+const RETRY_AFTER := 60.0           ## segundos hasta reintentar algo que falló por falta de red
+const OUTBOX_PATH := "user://online_pendiente.json"
 
 var cfg := {}
 var api: SupabaseApi
@@ -64,12 +66,14 @@ func _process(delta: float) -> void:
 	_ping_t -= delta
 	if _ping_t <= 0.0:
 		_ping_t = PING_EVERY
-		api.call_fn("ping_online")
+		if bool(server_cfg.get("show_count", false)) or bool(server_cfg.get("realtime", false)):
+			api.call_fn("ping_online")           # (sólo hace falta si se muestra el número de jugadores o hay humanos en tiempo real)
 	if _push_t > 0.0:
 		_push_t -= delta
 		if _push_t <= 0.0:
 			_push_t = -1.0
-			push_save()
+			await push_save()
+			flush_outbox()
 
 # ---------------------------------------------------------------- cuenta
 static func friendly_error(res: Dictionary) -> String:
@@ -160,6 +164,8 @@ func _finish_sign_in() -> bool:
 	_ping_t = 0.0
 	signed_in.emit()
 	await sync_save()
+	await refresh_config()
+	flush_outbox()
 	refresh_count()
 	return true
 
@@ -210,13 +216,13 @@ func push_save() -> bool:
 	var r: Dictionary = await api.call_fn("put_save", {"p_rev": rev, "p_save": Profile.to_dict()})
 	if r.ok:
 		Profile.cloud_rev = rev
-		var f := FileAccess.open(Profile.PATH, FileAccess.WRITE)           # (guarda la nueva revisión sin volver a programar otra subida)
-		if f:
-			var d := Profile.to_dict()
-			d["cloud_rev"] = rev
-			f.store_string(JSON.stringify(d, "\\t"))
+		var d := Profile.to_dict()                                         # (guarda la nueva revisión sin volver a programar otra subida)
+		d["cloud_rev"] = rev
+		Profile.write_file(d)
 		save_synced.emit("subida")
 		return true
+	if int(r.get("code", 0)) == 0 or int(r.get("code", 0)) >= 500:         # sin red: se reintenta solo en un minuto
+		_push_t = RETRY_AFTER
 	return false
 
 # ---------------------------------------------------------------- en línea, logros, ranking
@@ -240,11 +246,86 @@ func my_achievements() -> Array:
 	var r: Dictionary = await api.request(HTTPClient.METHOD_GET, "/rest/v1/achievements?select=key,unlocked_at&order=unlocked_at.desc", null)
 	return r.data if r.ok and r.data is Array else []
 
-func submit_match(map_id: String, result: String, kills: int, loot: int, secs: int) -> Dictionary:
+func submit_match(map_id: String, result: String, kills: int, loot: int, secs: int, uid := "") -> Dictionary:
 	if not signed:
 		return {}
-	var r: Dictionary = await api.call_fn("submit_result", {"p_map": map_id, "p_result": result, "p_kills": kills, "p_loot": loot, "p_secs": secs, "p_season": int(cfg.get("season", 1))})
+	var args := {"p_map": map_id, "p_result": result, "p_kills": kills, "p_loot": loot, "p_secs": secs, "p_season": int(cfg.get("season", 1))}
+	if uid != "":
+		args["p_uid"] = uid
+	var r: Dictionary = await api.call_fn("submit_result", args)
 	return r.data if r.ok and r.data is Dictionary else {}
+
+## Parte de fin de partida con cola de reintentos: se anota en disco ANTES de enviarlo, el servidor lo cuenta una sola vez (uid) y,
+## si no hay red, queda pendiente y sale solo cuando vuelve (también si se cierra el juego). Devuelve los logros nuevos.
+func submit_report(rep: Dictionary) -> Array:
+	var q := _outbox()
+	if str(rep.get("uid", "")) == "":
+		rep["uid"] = "%d-%d" % [Time.get_unix_time_from_system(), randi() % 100000]
+	for e in q:
+		if str(e.get("uid", "")) == str(rep.uid):
+			return []                                                       # el mismo parte no se anota dos veces
+	q.append(rep)
+	_save_outbox(q)
+	return await flush_outbox()
+
+var _flushing := false
+
+func flush_outbox() -> Array:
+	var fresh := []
+	if not signed or _flushing:
+		return fresh
+	_flushing = true
+	var q := _outbox()
+	var keep := []
+	for e in q:
+		var r: Dictionary = await api.call_fn("submit_result", {"p_map": str(e.get("map", "?")), "p_result": str(e.result), "p_kills": int(e.kills),
+			"p_loot": int(e.loot), "p_secs": int(e.secs), "p_season": int(cfg.get("season", 1)), "p_uid": str(e.uid)})
+		var code := int(r.get("code", 0))
+		if r.ok or (code >= 400 and code < 500 and not ("demasiado" in str(r.get("data", "")))):
+			var ks: Array = e.get("keys", [])
+			if not ks.is_empty():
+				var u: Dictionary = await api.call_fn("unlock_achievements", {"p_keys": ks})
+				if u.ok and u.data is Array:
+					fresh.append_array(u.data)
+			continue                                                        # enviado (o rechazado para siempre): sale de la cola
+		keep.append(e)
+		if code == 0 or code >= 500:
+			_push_t = maxf(_push_t, RETRY_AFTER)
+			keep.append_array(q.slice(q.find(e) + 1))                       # sin red: se corta y quedan todos los siguientes
+			break
+		await get_tree().create_timer(21.0).timeout                         # «demasiado seguido»: el servidor pide esperar entre partes
+	_save_outbox(keep)
+	_flushing = false
+	return fresh
+
+func _outbox() -> Array:
+	if not FileAccess.file_exists(OUTBOX_PATH):
+		return []
+	var d = JSON.parse_string(FileAccess.get_file_as_string(OUTBOX_PATH))
+	return d if d is Array else []
+
+func _save_outbox(q: Array) -> void:
+	var tmp := OUTBOX_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(q))
+		f.close()
+		DirAccess.rename_absolute(tmp, OUTBOX_PATH)
+
+## Una partida que se cortó cuenta como abandono en el ranking (una sola vez: el uid es el id de la partida abierta).
+func report_interrupted(r: Dictionary) -> void:
+	if str(r.get("id", "")) == "":
+		return
+	submit_report({"uid": str(r.id), "map": str(r.get("map", "?")), "result": "abandono", "kills": 0, "loot": 0, "secs": 15, "keys": []})
+
+## Configuración que decide el dueño en el servidor (tiempo real con humanos, número en línea, relleno).
+var server_cfg := {"realtime": false, "show_count": false, "bots": true}
+
+func refresh_config() -> void:
+	var r: Dictionary = await api.call_fn("client_config")
+	if r.ok and r.data is Dictionary:
+		for k in r.data:
+			server_cfg[k] = r.data[k]
 
 func top_players(n := 50) -> Array:
 	if not signed:

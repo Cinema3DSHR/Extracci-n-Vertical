@@ -7,7 +7,7 @@ extends Node
 ## Sentidos: vista con rayo contra el mundo (las paredes y el humo tapan), alcance menor si el jugador está agachado y
 ## quieto; oído por NoiseBus (los pasos al correr, disparos, cajas forzadas, ascensores y explosiones lo alertan).
 
-enum S { PATROL, ALERT, COMBAT, SEARCH }
+enum S { PATROL, ALERT, COMBAT, SEARCH, LOOT, TRAVEL }
 
 var actor: Actor
 var home_x := 0.0
@@ -29,6 +29,35 @@ var _sees := false
 var reaction := 0.45            ## segundos desde que lo ve hasta que empieza a disparar
 const SIGHT := 17.0
 const SIGHT_CROUCH := 8.0
+## Habilidad (ver BotLevel): se fija al crear el enemigo según el nivel del jugador.
+var level := 5
+var sight := SIGHT
+var err0 := 0.35
+var err1 := 0.04
+var hear_k := 0.05
+var greed := 0.5
+var roams := true
+var burst_k := 1.0
+## Saqueo y recorrido: va a abrir cajas, recoger objetos y cambia de piso por escaleras de mano, como un jugador.
+var _goal: Node3D
+var _goal_t := 0.0
+var _stuck_t := 0.0
+var _stuck_x := 0.0
+var _ignore := {}               ## instancia → hasta cuándo no insistir (no llegó o estaba trabado)
+var _ladder_dir := 0.0
+var _from_y := 0.0
+var _idle_t := 0.0
+
+func set_skill(lv: int, p: Dictionary) -> void:
+	level = lv
+	reaction = float(p.reaction)
+	err0 = float(p.err0)
+	err1 = float(p.err1)
+	sight = float(p.sight)
+	hear_k = float(p.hear)
+	greed = float(p.greed)
+	roams = bool(p.roam)
+	burst_k = float(p.burst)
 
 func _ready() -> void:
 	process_physics_priority = -10
@@ -52,7 +81,8 @@ func on_noise(pos: Vector3, k: float, source: Node) -> void:
 		return
 	if source is Actor and (source as Actor).team == actor.team:
 		return
-	if k > 0.05:
+	if k > hear_k:
+		_drop_goal()
 		state = S.ALERT
 		alert_pos = pos
 		_t = 0.0
@@ -64,6 +94,8 @@ func _physics_process(delta: float) -> void:
 	inp.fire = false
 	inp.move = Vector2.ZERO
 	inp.melee = false
+	inp.interact = false
+	inp.move.y = 0.0
 	_t += delta
 	_think -= delta
 	_burst_cool -= delta
@@ -87,6 +119,10 @@ func _physics_process(delta: float) -> void:
 			_go_to(last_seen.x if last_seen != Vector3.ZERO else home_x, 0.4)
 			if _t > 6.0:
 				state = S.PATROL
+		S.LOOT:
+			_loot(delta)
+		S.TRAVEL:
+			_travel(delta)
 	inp.aim = _aim
 
 func _sense() -> void:
@@ -99,7 +135,7 @@ func _sense() -> void:
 	var eye := actor.global_position + Vector3.UP * 1.55
 	var chest := p.global_position + Vector3.UP * (0.8 if p.crouching else 1.3)
 	var d := eye.distance_to(chest)
-	var rng := SIGHT_CROUCH if p.crouching and absf(p.velocity.x) < 0.5 else SIGHT
+	var rng := minf(SIGHT_CROUCH, sight) if p.crouching and absf(p.velocity.x) < 0.5 else sight
 	if state == S.COMBAT:
 		rng *= 1.4
 	if d > rng:
@@ -132,11 +168,17 @@ func _sense() -> void:
 	target = p
 	last_seen = p.global_position
 	if state != S.COMBAT:
+		_drop_goal()
 		state = S.COMBAT
 		_seen_t = 0.0
 		Sfx.play("breath_fast", actor.global_position + Vector3.UP * 1.5, -14.0)
 
 func _patrol(delta: float) -> void:
+	_idle_t += delta
+	if _idle_t > 1.5 and (_pause > 0.0 or _idle_t > 4.0):
+		_idle_t = 0.0
+		if randf() < greed and _choose_goal():
+			return
 	if _pause > 0.0:
 		_pause -= delta
 		return
@@ -167,7 +209,7 @@ func _combat(delta: float) -> void:
 	var dx := tp.x - actor.global_position.x
 	var dist := absf(dx)
 	# error de puntería que se achica mientras lo sigue viendo
-	var err := lerpf(0.35, 0.04, clampf(_seen_t / 3.0, 0.0, 1.0))
+	var err := lerpf(err0, err1, clampf(_seen_t / 3.0, 0.0, 1.0))
 	var aim_pt := tp + Vector3.UP * (0.9 if target.crouching else 1.25) + Vector3(0, sin(_t * 3.1) * err * dist * 0.3, 0)
 	_look_at(aim_pt, delta, 3.5)
 	var w := actor.weapon()
@@ -194,7 +236,7 @@ func _combat(delta: float) -> void:
 		_burst += 1
 		if _burst > (6 if bool(w.stats.auto) else 1):
 			_burst = 0
-			_burst_cool = randf_range(0.5, 1.2)
+			_burst_cool = randf_range(0.5, 1.2) * burst_k
 
 func _go_to(x: float, tilt: float) -> void:
 	var dx := x - actor.global_position.x
@@ -223,3 +265,159 @@ func _wall_ahead(dir: float) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(dir * 0.7, 0, 0), 1 | 8)
 	q.exclude = [actor.get_rid()]
 	return not actor.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+# ---------------------------------------------------------------- saqueo y recorrido
+
+func _drop_goal() -> void:
+	if is_instance_valid(_goal):
+		_goal.remove_meta("claimed")
+	_goal = null
+	_goal_t = 0.0
+
+func _fl() -> float:
+	return actor.global_position.y
+
+func _free_for_me(n: Node3D) -> bool:
+	if _ignore.has(n.get_instance_id()) and float(_ignore[n.get_instance_id()]) > _clock():
+		return false
+	var c = n.get_meta("claimed", null)
+	return c == null or c == actor or not is_instance_valid(c)
+
+func _clock() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+## Elige adónde ir: la caja u objeto sin tocar más cercano del piso; si no queda ninguno, una escalera de mano hacia un piso con botín.
+func _choose_goal() -> bool:
+	var best: Node3D = null
+	var bd := 9999.0
+	for n in get_tree().get_nodes_in_group("interactables"):
+		var is_box := n is LootContainer and not (n as LootContainer).is_open
+		var is_pick := n is WorldInteractables.Pickup
+		if not (is_box or is_pick) or absf((n as Node3D).global_position.y - _fl()) > 1.6 or not _free_for_me(n):
+			continue
+		var d := absf((n as Node3D).global_position.x - actor.global_position.x)
+		if is_pick and d > 14.0:
+			continue
+		if d < bd:
+			bd = d
+			best = n
+	if best:
+		_goal = best
+		_goal.set_meta("claimed", actor)
+		_goal_t = 0.0
+		_stuck_t = 0.0
+		_stuck_x = actor.global_position.x
+		state = S.LOOT
+		return true
+	if not roams:
+		return false
+	return _choose_ladder()
+
+func _floors_with_loot() -> Dictionary:
+	var f := {}
+	for n in get_tree().get_nodes_in_group("interactables"):
+		if n is LootContainer and not (n as LootContainer).is_open:
+			f[int(round((n as Node3D).global_position.y / 4.5))] = true
+	return f
+
+func _choose_ladder() -> bool:
+	var loot := _floors_with_loot()
+	var best: Ladder = null
+	var bs := -1.0
+	for n in get_tree().get_nodes_in_group("ladders"):
+		var l := n as Ladder
+		if l == null or not _free_for_me(l):
+			continue
+		var up := absf(l.bottom_y - _fl()) < 1.5
+		var down := absf(l.top_y - _fl()) < 1.5
+		if not (up or down):
+			continue
+		var dest_y: float = l.top_y if up else l.bottom_y
+		var score := randf() * 2.0 + (6.0 if loot.has(int(round(dest_y / 4.5))) else 0.0) - absf(l.global_position.x - actor.global_position.x) * 0.05
+		if score > bs:
+			bs = score
+			best = l
+			_ladder_dir = 1.0 if up else -1.0
+	if best == null:
+		return false
+	_goal = best
+	_goal.set_meta("claimed", actor)
+	_goal_t = 0.0
+	_stuck_t = 0.0
+	_stuck_x = actor.global_position.x
+	_from_y = _fl()
+	state = S.TRAVEL
+	return true
+
+## Marca la meta como inalcanzable un rato y vuelve a patrullar.
+func _give_up() -> void:
+	if is_instance_valid(_goal):
+		_ignore[_goal.get_instance_id()] = _clock() + 90.0
+	_drop_goal()
+	state = S.PATROL
+	_idle_t = 0.0
+
+func _stuck_check(delta: float) -> bool:
+	_goal_t += delta
+	_stuck_t += delta
+	if _stuck_t > 4.0:
+		if absf(actor.global_position.x - _stuck_x) < 0.4:
+			return true
+		_stuck_t = 0.0
+		_stuck_x = actor.global_position.x
+	return _goal_t > 40.0
+
+func _loot(delta: float) -> void:
+	if actor.state == Actor.State.ACTION:
+		return                                               # forzando la caja: quieto
+	if not is_instance_valid(_goal) or (_goal is LootContainer and (_goal as LootContainer).is_open) or absf(_goal.global_position.y - _fl()) > 1.8:
+		_drop_goal()
+		state = S.PATROL
+		home_x = actor.global_position.x
+		_pause = randf_range(0.3, 1.2)
+		return
+	var dx := _goal.global_position.x - actor.global_position.x
+	if absf(dx) > 0.6:
+		_go_to(_goal.global_position.x, 0.6)
+		_aim = _aim.slerp(Vector2(signf(dx), -0.05).normalized(), clampf(delta * 4.0, 0.0, 1.0))
+		if _stuck_check(delta):
+			_give_up()
+		return
+	_aim = Vector2(signf(dx) if dx != 0.0 else actor.facing, -0.1).normalized()
+	actor.inp.interact = true
+	_goal_t += delta
+	if _goal_t > 40.0:
+		_give_up()
+
+func _travel(delta: float) -> void:
+	var l := _goal as Ladder
+	if l == null or not is_instance_valid(l):
+		_drop_goal()
+		state = S.PATROL
+		return
+	if actor.state == Actor.State.LADDER or actor.state == Actor.State.CLIMB:
+		actor.inp.move.y = _ladder_dir
+		_goal_t += delta
+		if _goal_t > 40.0:
+			_give_up()
+		return
+	if absf(_fl() - _from_y) > 2.5 and actor.state == Actor.State.GROUND:
+		_drop_goal()                                        # llegó al otro piso
+		state = S.PATROL
+		home_x = actor.global_position.x
+		floor_y = _fl()
+		_idle_t = 2.0
+		return
+	var dx := l.global_position.x - actor.global_position.x
+	if absf(dx) > 0.25:
+		if absf(dx) > 0.5:
+			_go_to(l.global_position.x, 0.6)
+		else:
+			actor.inp.move.x = signf(dx) * 0.25                  # el último tramo: despacio, hasta quedar sobre la escalera
+		if _stuck_check(delta):
+			_give_up()
+		return
+	actor.inp.move.y = _ladder_dir
+	_goal_t += delta
+	if _goal_t > 25.0:
+		_give_up()

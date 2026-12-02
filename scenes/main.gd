@@ -11,6 +11,7 @@ var ui: CanvasLayer
 
 func _ready() -> void:
 	_smooth_motion()
+	Profile.recover_raid()                       # ¿quedó una partida abierta de la vez anterior? (se perdió lo que se llevaba)
 	ui = CanvasLayer.new()
 	ui.layer = 10
 	add_child(ui)
@@ -84,6 +85,14 @@ func show_menu(result := {}) -> void:
 				r.text = ""
 		r.add_theme_font_size_override("font_size", 20)
 		v.add_child(r)
+	if not Profile.recovered.is_empty():
+		var rc := Label.new()
+		rc.text = "La partida anterior se interrumpió (el juego se cerró o se cortó).\nSe perdió lo que llevabas, como si hubieras abandonado."
+		rc.add_theme_font_size_override("font_size", 16)
+		rc.add_theme_color_override("font_color", Color(0.7, 0.12, 0.1))
+		v.add_child(rc)
+		Online.report_interrupted(Profile.recovered)
+		Profile.recovered = {}
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
 	v.add_child(gap)
@@ -134,7 +143,9 @@ var _online_lbl: Label
 
 func _online_text() -> String:
 	if Online.signed:
-		return "● EN LÍNEA: %d jugadores · %s" % [Online.online_count, Online.player_name]
+		if bool(Online.server_cfg.get("show_count", false)):
+			return "● EN LÍNEA: %d jugadores · %s" % [Online.online_count, Online.player_name]
+		return "● EN LÍNEA · %s · ID %d" % [Online.player_name, Online.player_no]
 	return "○ Sin cuenta: creá una en CUENTA para jugar en línea"
 
 func _refresh_online_label() -> void:
@@ -142,7 +153,7 @@ func _refresh_online_label() -> void:
 		return
 	if not Online.signed:
 		await Online.restore()
-	if Online.signed:
+	if Online.signed and bool(Online.server_cfg.get("show_count", false)):
 		await Online.refresh_count()
 	if _online_lbl and is_instance_valid(_online_lbl):
 		_online_lbl.text = _online_text()

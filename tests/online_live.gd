@@ -25,6 +25,7 @@ func _ready() -> void:
 	var tag := randi() % 900000 + 100000
 	var mail := "evlive%d@example.com" % tag
 	# 1) cuenta del juego (el autoload Online): crear, ID, progreso en la nube, logros, en línea, sala
+	Profile.cloud_rev = 0                                                    # instalación nueva
 	var err: String = await Online.sign_up(mail, "Prueba1234!", "Live%d" % tag)
 	if err != "" or not Online.signed or Online.player_no < 10001:
 		_fail("crear cuenta: «%s» (ID %d)" % [err, Online.player_no])
@@ -46,8 +47,8 @@ func _ready() -> void:
 		_fail("logros: %s / %s" % [str(keys), str(again)])
 		return
 	var shown: int = await Online.refresh_count()
-	if shown < 100:
-		_fail("el número de jugadores en línea debía mostrar el objetivo configurado (%d)" % shown)
+	if bool(Online.server_cfg.get("show_count", true)) or bool(Online.server_cfg.get("realtime", true)) or shown > 5:
+		_fail("por defecto el número en línea y el tiempo real deben estar apagados (cfg %s, número %d)" % [str(Online.server_cfg), shown])
 		return
 	var m1: Dictionary = await Online.find_match("extraccion")
 	var m2: Dictionary = await Online.find_match("extraccion")             # el mismo usuario: se mueve a la misma sala (sin duplicarse)
@@ -57,9 +58,13 @@ func _ready() -> void:
 	if not (await Online.find_match("deathmatch")).is_empty():
 		_fail("un modo sin habilitar no debía devolver sala")
 		return
-	var sub: Dictionary = await Online.submit_match(str(m1.map), "extraido", 3, 4500, 300)
+	var sub: Dictionary = await Online.submit_match(str(m1.map), "extraido", 3, 4500, 300, "live-uid-1")
 	if sub.is_empty():
 		_fail("ranking")
+		return
+	var sub2: Dictionary = await Online.submit_match(str(m1.map), "extraido", 3, 4500, 300, "live-uid-1")      # el mismo parte reenviado
+	if sub2.is_empty() or int(sub2.matches) != int(sub.matches) or int(sub2.points) != int(sub.points):
+		_fail("el mismo parte se contó dos veces: %s vs %s" % [str(sub), str(sub2)])
 		return
 	var rank: Dictionary = await Online.my_rank()
 	var top: Array = await Online.top_players(5)
