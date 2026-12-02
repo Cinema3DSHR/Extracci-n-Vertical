@@ -94,7 +94,7 @@ func _physics_process(_delta: float) -> void:
 		_crouch_kb = not _crouch_kb
 	inp.crouch = hud.crouch_toggle or _crouch_kb
 	if hud.take_edge("heal") or Input.is_action_just_pressed("heal"):
-		actor.use_medical()
+		actor.quick_heal()
 	if Input.is_physical_key_pressed(KEY_Q) and not _q_down:
 		hud.toast(actor.use_specialty())
 	_q_down = Input.is_physical_key_pressed(KEY_Q)

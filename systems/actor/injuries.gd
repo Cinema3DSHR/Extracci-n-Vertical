@@ -513,30 +513,132 @@ func treat(item: String) -> float:
 			return 60.0
 	return 0.0
 
-## Zonas del cuerpo con daño y qué consumible las trata (para el panel del operador): [{zone, text, item}]
+# ---------------------------------------------------------------- curación por puntos (en la partida)
+## Cada herida tiene una gravedad (la sangre que pierde por segundo). Un consumible quita «puntos» de gravedad empezando por lo
+## más grave, hasta un máximo de heridas por uso; si la herida es muy grande queda reducida, no curada (hay que usar otro).
+## Venda: 1,5 puntos en hasta 3 heridas · Botiquín: 3,5 en hasta 4 · Kit quirúrgico: 3,0 en hasta 2 órganos.
+const ITEM_POINTS := {"bandage": 1.5, "medkit": 3.5, "surgical_kit": 3.0}
+const ITEM_MAX := {"bandage": 3, "medkit": 4, "surgical_kit": 2}
+const ITEM_HP := {"bandage": 8.0, "medkit": 25.0, "surgical_kit": 12.0}
+const ITEM_COVERS := {"bandage": ["bandage"], "medkit": ["bandage", "medkit"], "surgical_kit": ["surgical"]}
+const FLAGS := ["leg", "arm", "hand", "head", "breath"]
+const FLAG_ITEM := {"leg": "bandage", "arm": "bandage", "hand": "medkit", "head": "medkit", "breath": "surgical_kit"}
+const FLAG_SEV := {"leg": 1.6, "arm": 0.8, "hand": 0.8, "head": 1.2, "breath": 2.6}
+const FLAG_NAME := {"leg": "Pierna rota", "arm": "Brazo herido", "hand": "Mano herida", "head": "Conmoción", "breath": "Pulmón / tráquea"}
+
+func flag_on(f: String) -> bool:
+	match f:
+		"leg": return leg_broken
+		"arm": return arm > 0.0
+		"hand": return hand > 0.0
+		"head": return head > 0.0
+		"breath": return breath
+	return false
+
+static func severity_name(sev: float) -> String:
+	return "MORTAL" if sev >= 5.0 else ("GRAVE" if sev >= 2.5 else ("MODERADA" if sev >= 1.0 else "LEVE"))
+
+static func _item_for(treat: String) -> String:
+	return {"surgical": "surgical_kit", "medkit": "medkit"}.get(treat, "bandage")
+
+## Heridas actuales de la más grave a la más leve: [{idx, label, sev, item, kind}]. idx ≥ 0 es una hemorragia; −2… es una lesión sin
+## sangrado (pierna, brazo, mano, cabeza, pulmón: idx = −2 − posición en FLAGS).
+func wounds() -> Array:
+	var out: Array = []
+	for i in bleeds.size():
+		var b: Dictionary = bleeds[i]
+		if str(b.treat) == "none":
+			continue
+		out.append({"idx": i, "label": str(b.text), "sev": float(b.rate), "item": _item_for(str(b.treat)), "kind": "bleed"})
+	for fi in FLAGS.size():
+		var f: String = FLAGS[fi]
+		if flag_on(f):
+			out.append({"idx": -2 - fi, "label": str(FLAG_NAME[f]), "sev": float(FLAG_SEV[f]), "item": str(FLAG_ITEM[f]), "kind": f})
+	out.sort_custom(func(a, b): return float(a.sev) > float(b.sev))
+	return out
+
+func worst_severity() -> float:
+	var w := 0.0
+	for x in wounds():
+		w = maxf(w, float(x.sev))
+	return w
+
+## Cuánto frenan las heridas al moverse (no matan, pero pesan): 0,6–1,0.
+func speed_mult() -> float:
+	return clampf(1.0 - 0.035 * float(bleeds.size()) - (0.12 if breath else 0.0), 0.6, 1.0)
+
+## Qué haría un consumible sobre una herida (idx) o sobre las más graves que cubre (−1): {secs, steps, hp}. No cambia nada todavía.
+func plan(item: String, target := -1) -> Dictionary:
+	var steps: Array = []
+	var points := float(ITEM_POINTS.get(item, 0.0))
+	var covers: Array = ITEM_COVERS.get(item, [])
+	var max_n := int(ITEM_MAX.get(item, 1))
+	var ws := wounds()
+	var removed := 0.0
+	var flags_done: Array = []
+	for w in ws:
+		if steps.size() + flags_done.size() >= max_n:
+			break
+		if target != -1 and int(w.idx) != target:
+			continue
+		if int(w.idx) <= -2:
+			if FLAG_ITEM[str(w.kind)] == item or (item == "medkit" and str(w.kind) in ["leg", "arm", "hand", "head"]):
+				flags_done.append(str(w.kind))
+			continue
+		var tr := str(bleeds[int(w.idx)].treat)
+		if not covers.has(tr) or points <= 0.01:
+			continue
+		var take := minf(points, float(w.sev))
+		steps.append({"b": bleeds[int(w.idx)], "amount": take})
+		points -= take
+		removed += take
+	var secs := clampf(1.4 + removed * 0.9 + 0.8 * flags_done.size(), 1.5, 7.0)
+	var share := float(steps.size() + flags_done.size())
+	return {"secs": secs, "steps": steps, "flags": flags_done, "hp": float(ITEM_HP.get(item, 0.0)) if share > 0.0 else 0.0, "applied": 0.0}
+
+func plan_useful(pl: Dictionary) -> bool:
+	return not (pl.steps as Array).is_empty() or not (pl.flags as Array).is_empty()
+
+## Aplica la parte `k` (0–1) del plan que falta (se llama cuadro a cuadro mientras dura la curación).
+func apply_plan(pl: Dictionary, k: float) -> void:
+	var dk := clampf(k - float(pl.applied), 0.0, 1.0)
+	if dk <= 0.0:
+		return
+	pl.applied = k
+	var dead: Array = []
+	for st in pl.steps:
+		var b: Dictionary = st.b
+		var d := minf(float(st.amount) * dk, float(b.rate))
+		b.rate = float(b.rate) - d
+		if b.src and is_instance_valid(b.src):
+			b.src.rate = maxf(float(b.src.rate) - d, 0.0)
+		if float(b.rate) <= 0.05:
+			_stop(b)
+			dead.append(b)
+	for b in dead:
+		bleeds.erase(b)
+	if k >= 0.999:
+		for f in pl.flags:
+			match str(f):
+				"leg":
+					if not paralysis:
+						leg_broken = false
+				"arm":
+					arm = 0.0
+				"hand":
+					hand = 0.0
+				"head":
+					head = 0.0
+				"breath":
+					breath = false
+	changed.emit()
+
+## Zonas del cuerpo con daño y qué consumible las trata (para la pantalla de inventario): [{zone, text, item, sev, idx}]
 func zones() -> Array:
 	var out: Array = []
-	var seen := {}
-	for b in bleeds:
-		var item := str(b.treat)
-		if item == "none":
-			continue
-		var z := "órganos" if item == "surgical" else "herida"
-		var key := "%s%s" % [item, str(b.text)]
-		if seen.has(key):
-			continue
-		seen[key] = true
-		out.append({"zone": z, "text": str(b.text), "item": {"surgical": "surgical_kit", "medkit": "medkit"}.get(item, "bandage")})
-	if breath and not seen.has("surgical"):
-		out.append({"zone": "órganos", "text": "pulmón / tráquea", "item": "surgical_kit"})
-	if leg_broken:
-		out.append({"zone": "pierna", "text": "pierna rota", "item": "bandage"})
-	if arm > 0.0:
-		out.append({"zone": "brazo", "text": "brazo", "item": "bandage"})
-	if hand > 0.0:
-		out.append({"zone": "mano", "text": "mano", "item": "medkit"})
-	if head > 0.0:
-		out.append({"zone": "cabeza", "text": "conmoción", "item": "medkit"})
+	for w in wounds():
+		var zn: String = "órganos" if str(w.item) == "surgical_kit" else ("herida" if str(w.kind) == "bleed" else {"leg": "pierna", "arm": "brazo", "hand": "mano", "head": "cabeza", "breath": "órganos"}.get(str(w.kind), "herida"))
+		out.append({"zone": zn, "text": str(w.label), "item": str(w.item), "sev": float(w.sev), "idx": int(w.idx)})
 	return out
 
 func _stop(b: Dictionary) -> void:

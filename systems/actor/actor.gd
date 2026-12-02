@@ -554,7 +554,7 @@ func _move_free(delta: float) -> void:
 	if _action_anim in ["punch_jab", "punch_cross", "punch_hook", "kick_front", "kick_side", "stab", "stab_reverse", "throw_grenade"]:
 		mx *= 0.25
 	crouching = on_floor and (inp.crouch or (inp.move.y < -0.6 and absf(inp.move.x) < 0.5 and not _ladder_here())) and state == State.GROUND
-	var target := speed_for(mx) * signf(mx) * (1.5 if boost_t > 0.0 else 1.0)
+	var target := speed_for(mx) * signf(mx) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
 	if crouching:
 		target = clampf(target, -CROUCH_MAX, CROUCH_MAX)
 	elif weapon() != null and signf(target) != facing and absf(target) > BACK_MAX:
@@ -1604,47 +1604,86 @@ func _armor_absorb(zone: String, amount: float, info: Dictionary) -> float:
 
 # ---------------------------------------------------------------- curación
 
-## Usa un consumable del inventario (venda, botiquín, kit quirúrgico, inyecciones). Sin argumento elige el que corresponde a la lesión.
-## Devuelve false si no hay o si está ocupado.
-func use_medical(item := "") -> bool:
+## Usa un consumible (venda, botiquín, kit quirúrgico, inyecciones). La curación dura según la gravedad de lo que trata y se va
+## aplicando de a poco, de lo más grave a lo más leve; `target` = una herida en particular (ver Injuries.wounds) o −1 = las más graves.
+## Devuelve false si no hay, si está ocupado o si no sirve para nada ahora.
+func use_medical(item := "", target := -1) -> bool:
 	if item == "":
 		item = _pick_medical()
 	if item == "" or inventory.count(item) <= 0 or busy() or state != State.GROUND:
 		return false
-	if item == "inj_life" and health >= max_health - 0.5:
-		return false
-	var secs: float = {"bandage": 2.2, "medkit": 3.5, "surgical_kit": 5.0, "inj_life": 1.2, "inj_adrenaline": 1.0}.get(item, 2.5)
-	Sfx.play("bandage", global_position + Vector3.UP, -6.0)
-	begin_task("kneel_work", secs, func():
-		if not inventory.remove(item):
-			return
-		var msg := ""
-		match item:
-			"bandage":
-				heal(injuries.treat("bandage"))
-				msg = "Venda aplicada: hemorragia cortada, pierna entablillada"
-			"medkit":
-				heal(injuries.treat("medkit"))
-				msg = "Botiquín: lesiones curadas (los órganos necesitan kit quirúrgico)"
-			"surgical_kit":
-				heal(injuries.treat("surgical"))
-				msg = "Kit quirúrgico: órganos reparados"
-			"inj_life":
+	if item in ["inj_life", "inj_adrenaline"]:
+		if item == "inj_life" and health >= max_health - 0.5:
+			return false
+		Sfx.play("bandage", global_position + Vector3.UP, -6.0)
+		begin_task("kneel_work", 1.2 if item == "inj_life" else 1.0, func():
+			if not inventory.remove(item):
+				return
+			if item == "inj_life":
 				heal(float(Inventory.def("inj_life").get("heal", 50)))
-				msg = "Inyección de vida: +%d" % int(Inventory.def("inj_life").get("heal", 50))
-			"inj_adrenaline":
+			else:
 				boost_t = maxf(boost_t, 15.0)
-				msg = "Adrenalina: corrés más rápido 15 s"
+			if is_player:
+				get_tree().call_group("hud", "toast", "Inyección de vida: +%d" % int(Inventory.def("inj_life").get("heal", 50)) if item == "inj_life" else "Adrenalina: corrés más rápido 15 s"))
+		return true
+	var pl := injuries.plan(item, target)
+	if not injuries.plan_useful(pl):
+		return false
+	if not inventory.remove(item):
+		return false
+	Sfx.play("bandage", global_position + Vector3.UP, -6.0)
+	var hp_total := float(pl.hp)
+	var hp_given := [0.0]
+	begin_task("kneel_work", float(pl.secs), func():
+		injuries.apply_plan(pl, 1.0)
+		heal(hp_total - hp_given[0])
 		if is_player:
-			get_tree().call_group("hud", "toast", msg))
+			get_tree().call_group("hud", "toast", "%s aplicado%s" % [str(Inventory.def(item).get("name", item)), "" if injuries.wounds().is_empty() else " · quedan %d lesiones" % injuries.wounds().size()]),
+		func(k: float):
+			injuries.apply_plan(pl, k)
+			var want := hp_total * k
+			heal(want - hp_given[0])
+			hp_given[0] = want)
 	return true
 
+## Mensaje de por qué no se puede curar una herida con lo que se lleva ("" = se puede).
+func why_not_heal(wound: Dictionary) -> String:
+	var item := _item_for_wound(wound)
+	if item == "":
+		var base := str(wound.item)
+		return "No tenés %s" % str(Inventory.def(base).get("name", base)).to_lower()
+	return ""
+
+## Qué consumible usaría para esa herida con lo que lleva (la venda también puede ir con botiquín).
+func _item_for_wound(wound: Dictionary) -> String:
+	var opts: Array = {"bandage": ["bandage", "medkit"], "medkit": ["medkit"], "surgical_kit": ["surgical_kit"]}.get(str(wound.item), [])
+	for it in opts:
+		if inventory.count(it) > 0 and injuries.plan_useful(injuries.plan(it, int(wound.idx))):
+			return it
+	return ""
+
+## Cura una herida en particular con el consumible que corresponde. Devuelve el aviso.
+func heal_wound(wound: Dictionary) -> String:
+	var it := _item_for_wound(wound)
+	if it == "":
+		return why_not_heal(wound)
+	if not use_medical(it, int(wound.idx)):
+		return "Ahora no se puede"
+	return ""
+
+## Curación rápida: la herida más grave que se pueda tratar con lo que lleva (o una inyección de vida si queda poca vida).
+func quick_heal() -> bool:
+	return use_medical(_pick_medical())
+
+## ¿Hay algo grave que sugiera curarse ya? (el botón de curación rápida late en rojo)
+func heal_suggested() -> bool:
+	return is_player and (injuries.worst_severity() >= 2.5 or health < max_health * 0.35) and _pick_medical() != ""
+
 func _pick_medical() -> String:
-	var zs := injuries.zones()
-	for want in ["surgical_kit", "medkit", "bandage"]:
-		for z in zs:
-			if z.item == want and inventory.count(want) > 0:
-				return want
+	for w in injuries.wounds():
+		var it := _item_for_wound(w)
+		if it != "":
+			return it
 	if health < max_health * 0.5 and inventory.count("inj_life") > 0:
 		return "inj_life"
 	return ""

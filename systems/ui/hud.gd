@@ -154,7 +154,7 @@ func _place(n: String, p: Vector2) -> void:
 # ---------------------------------------------------------------- toques (multitáctil)
 
 func _input(event: InputEvent) -> void:
-	if not visible or get_tree().get_node_count_in_group("editing_controls") > 0:
+	if not visible or inventory_open or get_tree().get_node_count_in_group("editing_controls") > 0:
 		return
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
@@ -277,7 +277,13 @@ func _process(delta: float) -> void:
 	_lbl.health.text = "♥ %d" % int(maxf(player.health, 0.0))
 	_lbl.status.text = ""               # sin textos de lesiones en pantalla
 	var can_heal := (player.injuries.any() or player.health < player.max_health * 0.5) and player._pick_medical() != ""
-	(buttons.heal as Control).visible = touch_mode and can_heal
+	(buttons.heal as Control).visible = touch_mode and can_heal and not inventory_open
+	# curación rápida: late en rojo cuando hay algo grave (sugerencia); si no, verde
+	var hb: TouchButton = buttons.heal
+	var sug := player.heal_suggested()
+	hb.tint = Color(1.0, 0.25 + 0.3 * absf(sin(Time.get_ticks_msec() / 220.0)), 0.2) if sug else Color(0.4, 1.0, 0.5)
+	hb.label = "✚" if not sug else "✚!"
+	hb.queue_redraw()
 	var w := player.weapon()
 	if w:
 		_lbl.ammo.text = ("RECARGANDO" if w.reloading else "%d | %d" % [w.mag, w.reserve])
@@ -363,6 +369,16 @@ func _draw() -> void:
 ## Barra de uso rápido (abajo, al centro): los espacios del chaleco y del cinturón con sus consumibles y granadas.
 ## Tocar un objeto lo usa (inyecciones, vendas, botiquines) o lo deja elegido (granadas).
 var _qb: Control
+var inventory_open := false:         ## con el inventario abierto se esconden los controles táctiles, el minimapa y la barra rápida
+	set(v):
+		inventory_open = v
+		if v:
+			for n in buttons:
+				(buttons[n] as Control).visible = false
+			left_stick.visible = false
+			right_stick.visible = false
+		elif is_inside_tree():
+			_layout()
 const QB_SLOT := 54.0
 
 func _qb_slots() -> int:
@@ -461,7 +477,7 @@ func _draw_minimap(s: Vector2) -> void:
 	var r := _mm_rect(s)
 	_mm.position = r.position
 	_mm.size = r.size
-	_mm.visible = not _cinematic_on
+	_mm.visible = not _cinematic_on and not inventory_open
 	_mm.queue_redraw()
 	if _qb == null:
 		_qb = QuickBar.new()
@@ -471,7 +487,7 @@ func _draw_minimap(s: Vector2) -> void:
 	var qr := _qb_rect(s)
 	_qb.position = qr.position
 	_qb.size = qr.size
-	_qb.visible = not _cinematic_on
+	_qb.visible = not _cinematic_on and not inventory_open
 	_qb.queue_redraw()
 
 class MiniMap extends Control:

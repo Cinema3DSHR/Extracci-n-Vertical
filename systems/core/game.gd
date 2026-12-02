@@ -193,24 +193,29 @@ func toggle_pause() -> void:
 
 var inventory_screen: RaidInventory
 
-## Inventario de la partida: el operador con su salud y rayos X en lo dañado, y los espacios de cinturón, chaleco y mochila.
+## Inventario sobre el mapa: el juego SIGUE corriendo; la cámara se acerca al operador (de frente) y el operador queda quieto.
+## Con él se ven y tratan las lesiones (rayos X), se cambia de arma y se reacomoda o descarta lo que lleva.
 func toggle_inventory() -> void:
 	if over:
 		return
 	if inventory_screen and is_instance_valid(inventory_screen):
+		inventory_screen.close()
 		inventory_screen.queue_free()
 		inventory_screen = null
-		get_tree().paused = false
+		controller.set_physics_process(true)
+		hud.inventory_open = false
 		return
 	if pause_menu and is_instance_valid(pause_menu):
 		return
-	get_tree().paused = true
+	controller.set_physics_process(false)
+	player.inp.move = Vector2.ZERO
+	player.inp.fire = false
+	player.inp.jump = false
+	player.inp.grenade = false
+	hud.inventory_open = true
 	inventory_screen = RaidInventory.new()
-	inventory_screen.setup(player)
+	inventory_screen.setup(player, camera)
 	inventory_screen.closed.connect(toggle_inventory)
-	inventory_screen.use_item.connect(func(id: String):
-		toggle_inventory()
-		player.use_medical(id))
 	hud_layer.add_child(inventory_screen)
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -303,6 +308,11 @@ func _on_player_died(info: Dictionary) -> void:
 	if over:
 		return
 	over = true
+	if inventory_screen and is_instance_valid(inventory_screen):
+		inventory_screen.close()
+		inventory_screen.queue_free()
+		inventory_screen = null
+		hud.inventory_open = false
 	await get_tree().create_timer(2.5).timeout
 	match_over.emit({"result": "muerto", "cause": str(info.get("type", "")), "value": 0, "kills": _kills, "time": _t,
 		"lost": player.inventory.total_value()})

@@ -1,357 +1,341 @@
 class_name RaidInventory
 extends Control
-## INVENTARIO de la partida: el operador real a la izquierda con su salud y los RAYOS X en cada zona dañada (huesos y órganos rotos,
-## copiados de su anatomía), y a la derecha los espacios de cinturón, chaleco y mochila con lo que lleva. Se toca una zona dañada
-## (o se arrastra un consumible encima) para curarla; se arrastra entre espacios para reacomodar o a «TIRAR» para descartar.
-## Lo que queda en cinturón y chaleco es lo de uso rápido de la barra de abajo.
+## INVENTARIO sobre el mapa (el juego sigue corriendo): al abrirlo la cámara se acerca al operador y lo muestra de frente, parado con su
+## fusil y su mochila. A la izquierda, sus LESIONES: cada una con su gravedad y un botón CURAR que la trata directamente (la curación dura
+## según la herida y se va aplicando de lo más grave a lo más leve); tocar el nombre de una lesión acerca la cámara y abre los rayos X
+## en esa zona, con el daño real de su anatomía. A la derecha, las armas (tocar para empuñar) y los espacios de cinturón, chaleco y
+## mochila: se arrastra para reacomodar y a TIRAR para descartar. El operador no se mueve mientras está abierto.
 
 signal closed
-signal use_item(id: String)
 
 const INK := Color(0.07, 0.07, 0.09)
 const MUTED := Color(0.42, 0.44, 0.48)
-const PART_GROUP := {"pierna": "fémur", "brazo": "húmero", "mano": "huesos de la mano", "cabeza": "cráneo"}
+const PANEL := Color(1, 1, 1, 0.95)
+const SEV_COL := {"MORTAL": Color(0.8, 0.1, 0.08), "GRAVE": Color(0.9, 0.4, 0.1), "MODERADA": Color(0.85, 0.65, 0.1), "LEVE": Color(0.4, 0.6, 0.4)}
+const PART_GROUP := {"leg": "fémur", "arm": "húmero", "hand": "huesos de la mano", "head": "cráneo", "breath": "pulmón"}
 
 var player: Actor
-var _stage: OperatorStage
-var _hot: Control
-var _grid_box: VBoxContainer
+var camera: SideCamera
+var _icons: WeaponIcons
+var _left: VBoxContainer
+var _right: VBoxContainer
+var _hot_layer: Control
 var _info: Label
-var _health: Control
-var _inj_box: VBoxContainer
-var _zone_box: VBoxContainer
-var _status := ""
-var _dirty := false
-var _zone_sel := -1
-var _zones: Array = []              ## [{label, node, item, text}] zonas dañadas con su grupo de anatomía
+var _sel := -999                         ## idx de la herida elegida (−999 = ninguna: vista del operador de frente)
+var _xray_all := false
+var _wounds: Array = []
+var _hots := {}                          ## idx → Hot
+var _t := 0.0
+var _dirty := true
 
 class Hot extends Control:
-	var cb: Callable
-	var accept: Callable
-	var drop: Callable
 	var selected := false
 	func _init() -> void:
-		custom_minimum_size = Vector2(34, 34)
-		mouse_filter = Control.MOUSE_FILTER_STOP
+		custom_minimum_size = Vector2(30, 30)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func _draw() -> void:
 		var c := size * 0.5
 		var t := float(Time.get_ticks_msec() % 1200) / 1200.0
-		draw_circle(c, 10.0 + 8.0 * t, Color(0.9, 0.1, 0.08, 0.35 * (1.0 - t)))
-		draw_circle(c, 10.0, Color(0.9, 0.12, 0.1, 0.9))
-		draw_arc(c, 11.0, 0, TAU, 20, Color.WHITE if not selected else Color(1, 0.85, 0.2), 2.0)
-		draw_string(get_theme_default_font(), c + Vector2(-3.5, 5), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color.WHITE)
+		draw_circle(c, 9.0 + 8.0 * t, Color(0.9, 0.1, 0.08, 0.35 * (1.0 - t)))
+		draw_circle(c, 9.0, Color(0.9, 0.12, 0.1, 0.9))
+		draw_arc(c, 10.0, 0, TAU, 20, Color(1, 0.85, 0.2) if selected else Color.WHITE, 2.0)
 	func _process(_d: float) -> void:
 		queue_redraw()
-	func _gui_input(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and cb.is_valid():
-			cb.call()
-	func _can_drop_data(_at: Vector2, data: Variant) -> bool:
-		return accept.is_valid() and data is Dictionary and bool(accept.call(data))
-	func _drop_data(_at: Vector2, data: Variant) -> void:
-		if drop.is_valid():
-			drop.call(data)
 
-func setup(p: Actor) -> void:
+func setup(p: Actor, cam: SideCamera) -> void:
 	player = p
+	camera = cam
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
 	theme = UiTheme.make()
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(UiTheme.BG.r, UiTheme.BG.g, UiTheme.BG.b, 0.98)
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
-	root.add_theme_constant_override("separation", 8)
-	add_child(root)
-	var top := HBoxContainer.new()
-	root.add_child(top)
-	var t := Label.new()
-	t.text = "INVENTARIO"
-	t.add_theme_font_size_override("font_size", 30)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	var back := Button.new()
-	back.text = "CONTINUAR"
-	back.custom_minimum_size = Vector2(160, 0)
-	back.pressed.connect(func(): closed.emit())
-	top.add_child(back)
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	root.add_child(body)
-	# --- operador con rayos X
-	var lp := PanelContainer.new()
-	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lp.size_flags_stretch_ratio = 4.0
-	lp.add_theme_stylebox_override("panel", UiTheme.box(Color(1, 1, 1, 0.96), 10, INK, 1))
-	body.add_child(lp)
-	var lv := VBoxContainer.new()
-	lp.add_child(lv)
-	_health = Control.new()
-	_health.custom_minimum_size = Vector2(0, 44)
-	_health.draw.connect(_draw_health)
-	lv.add_child(_health)
-	var sv := Control.new()
-	sv.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	sv.clip_contents = true
-	lv.add_child(sv)
-	_stage = OperatorStage.new()
-	_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	sv.add_child(_stage)
-	_hot = Control.new()
-	_hot.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_hot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	sv.add_child(_hot)
-	_inj_box = VBoxContainer.new()
-	_inj_box.add_theme_constant_override("separation", 3)
-	lv.add_child(_inj_box)
-	# --- contenedores
-	var rp := PanelContainer.new()
-	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rp.size_flags_stretch_ratio = 5.0
-	rp.add_theme_stylebox_override("panel", UiTheme.box(Color(1, 1, 1, 0.96), 10, INK, 1))
-	body.add_child(rp)
-	_grid_box = VBoxContainer.new()
-	_grid_box.add_theme_constant_override("separation", 8)
-	rp.add_child(_grid_box)
+	_icons = WeaponIcons.new()
+	add_child(_icons)
+	_icons.ready_icon.connect(func(_i): _dirty = true)
+	_hot_layer = Control.new()
+	_hot_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hot_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_hot_layer)
+	_left = _panel(true)
+	_right = _panel(false)
 	_info = Label.new()
-	_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_info.add_theme_font_size_override("font_size", 14)
-	_info.add_theme_color_override("font_color", MUTED)
-	root.add_child(_info)
-	await get_tree().process_frame
-	_stage.hold("")
-	_stage.focus(1.02, 3.3)
-	_copy_anatomy()
+	_info.add_theme_color_override("font_color", Color.WHITE)
+	_info.add_theme_color_override("font_outline_color", Color.BLACK)
+	_info.add_theme_constant_override("outline_size", 5)
+	_info.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_info.position.y -= 70
+	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_info)
+	var close := Button.new()
+	close.text = "✕  CERRAR"
+	close.custom_minimum_size = Vector2(130, 44)
+	close.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	close.position.y += 8
+	close.pressed.connect(func(): closed.emit())
+	add_child(close)
+	Carry.sync_layout(player)
+	_cam_front()
 	_rebuild()
-	# la anatomía de la vista se abre un par de cuadros después, cuando el esqueleto ya está en su lugar
-	await get_tree().create_timer(0.3).timeout
-	_open_xray()
 
-func _process(_d: float) -> void:
-	if _health:
-		_health.queue_redraw()
+func _panel(left: bool) -> VBoxContainer:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", UiTheme.box(PANEL, 10, INK, 1))
+	pc.anchor_top = 0.0
+	pc.anchor_bottom = 1.0
+	pc.anchor_left = 0.0 if left else 1.0
+	pc.anchor_right = 0.0 if left else 1.0
+	pc.offset_left = 10.0 if left else -350.0
+	pc.offset_right = 350.0 if left else -10.0
+	pc.offset_top = 10.0
+	pc.offset_bottom = -10.0
+	add_child(pc)
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	pc.add_child(sc)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 6)
+	sc.add_child(v)
+	return v
 
-func _mark_dirty() -> void:
-	if not _dirty:
-		_dirty = true
-		_rebuild.call_deferred()
+func close() -> void:
+	var sa := AnatomyBody.for_actor(player)
+	if sa and sa.available:
+		sa.hide_all()
+	if camera and is_instance_valid(camera):
+		camera.release_override()
 
-# ------------------------------------------------------------------ salud y rayos X
+func _process(d: float) -> void:
+	_t += d
+	if _t > 0.3 or _dirty:
+		_t = 0.0
+		_dirty = false
+		_rebuild()
+	for idx in _hots:
+		var h: Hot = _hots[idx]
+		var wp: Vector3 = h.get_meta("wp")
+		h.position = camera.unproject_position(wp) - h.size * 0.5
+		h.visible = not camera.is_position_behind(wp)
 
-func _draw_health() -> void:
-	var f := get_theme_default_font()
-	var k := clampf(player.health / maxf(player.max_health, 1.0), 0.0, 1.0)
-	_health.draw_string(f, Vector2(4, 16), "SALUD  %d / %d" % [int(maxf(player.health, 0.0)), int(player.max_health)], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, INK)
-	if player.injuries.bleeding > 0.0:
-		_health.draw_string(f, Vector2(_health.size.x - 150, 16), "SANGRADO %.1f/s" % player.injuries.bleeding, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.8, 0.1, 0.08))
-	_health.draw_rect(Rect2(4, 24, _health.size.x - 8, 12), Color(0.88, 0.89, 0.91))
-	_health.draw_rect(Rect2(4, 24, (_health.size.x - 8) * k, 12), Color(0.25, 0.7, 0.35).lerp(Color(0.85, 0.2, 0.15), 1.0 - clampf(k * 1.5, 0, 1)))
-	_health.draw_rect(Rect2(4, 24, _health.size.x - 8, 12), INK, false, 1.0)
+# ------------------------------------------------------------------ cámara y rayos X
 
-## Pasa a la anatomía del operador de la vista las heridas y huesos rotos del jugador (mismo personaje, mismo espacio de enlace).
-func _copy_anatomy() -> void:
-	var pa := AnatomyBody.for_actor(player)
-	var sa := AnatomyBody.for_actor(_stage.op)
-	if not pa.available or not sa.available:
-		return
-	sa.wounds = pa.wounds.duplicate(true)
-	sa.broken = pa.broken.duplicate(true)
-	sa.break_hits = pa.break_hits.duplicate(true)
+func _cam_front() -> void:
+	var p := player.global_position
+	camera.override_target(p + Vector3(player.facing * 1.7, 1.25, 4.4), p + Vector3(0, 0.95, 0), 36.0)
 
-func _group_for(z: Dictionary, sa: AnatomyBody) -> String:
-	var label := str(z.text)
-	var node := sa.find_group(label.split(" / ")[0])
-	if node == "" and PART_GROUP.has(str(z.zone)):
-		node = sa.find_group(str(PART_GROUP[str(z.zone)]))
+func _group_of(w: Dictionary, sa: AnatomyBody) -> String:
+	var node := sa.find_group(str(w.label).split(" / ")[0])
+	if node == "" and PART_GROUP.has(str(w.kind)):
+		node = sa.find_group(str(PART_GROUP[str(w.kind)]))
 	return node
 
-func _open_xray() -> void:
-	if not is_inside_tree():
+func _select(w) -> void:
+	_sel = int(w.idx) if w is Dictionary else -999
+	_xray_all = false
+	var sa := AnatomyBody.for_actor(player)
+	if not (w is Dictionary) or not sa.available:
+		sa.hide_all()
+		_cam_front()
+		_clear_hots()
 		return
-	var sa := AnatomyBody.for_actor(_stage.op)
-	_zones.clear()
-	for c in _hot.get_children():
-		c.queue_free()
+	var node := _group_of(w, sa)
+	if node == "" or not sa.groups.has(node):
+		_info.text = "No se ve en los rayos X"
+		return
+	var pos: Vector3 = sa.wounds[node][-1].pos if sa.wounds.has(node) and not (sa.wounds[node] as Array).is_empty() else sa.groups[node].center
+	var wp := sa.bind_to_world(node, pos)
+	camera.override_target(wp + Vector3(player.facing * 0.3, 0.12, 1.5), wp, 26.0)
+	sa.show_xray([{"node": node, "pos": pos}], 9999.0, false, 0.17)
+	_clear_hots()
+	var h := Hot.new()
+	h.selected = true
+	h.set_meta("wp", wp)
+	_hot_layer.add_child(h)
+	_hots[int(w.idx)] = h
+
+func _show_all() -> void:
+	_sel = -999
+	var sa := AnatomyBody.for_actor(player)
+	_clear_hots()
 	if not sa.available:
 		return
 	var zl: Array = []
-	var i := 0
-	for z in player.injuries.zones():
-		var node := _group_for(z, sa)
+	for w in _wounds:
+		var node := _group_of(w, sa)
 		if node == "" or not sa.groups.has(node):
 			continue
 		var pos: Vector3 = sa.wounds[node][-1].pos if sa.wounds.has(node) and not (sa.wounds[node] as Array).is_empty() else sa.groups[node].center
-		var entry := {"label": str(z.text), "node": node, "item": str(z.item), "zone": str(z.zone), "pos": pos}
-		_zones.append(entry)
 		if zl.size() < 4 and not zl.any(func(q): return q.node == node):
 			zl.append({"node": node, "pos": pos})
-		var idx := i
-		var h := Hot.new()
-		h.cb = func(): _select_zone(idx)
-		h.accept = func(d: Dictionary) -> bool: return str(d.get("t", "")) == "slot" and str(Inventory.def(str(d.get("id", ""))).get("type", "")) == "medico"
-		h.drop = func(d: Dictionary): _apply(str(d.id))
-		_hot.add_child(h)
-		entry["hot"] = h
-		i += 1
-	if not zl.is_empty():
-		sa.show_xray(zl, 9999.0, false, 0.3)
-	_place_hotspots()
-	_rebuild_injuries()
+		if _hots.size() < 8:
+			var h := Hot.new()
+			h.set_meta("wp", sa.bind_to_world(node, pos))
+			_hot_layer.add_child(h)
+			_hots[int(w.idx)] = h
+	sa.show_xray(zl, 9999.0, false, 0.3)
+	var p := player.global_position
+	camera.override_target(p + Vector3(player.facing * 0.9, 1.25, 2.1), p + Vector3(0, 1.1, 0), 30.0)
+	_xray_all = true
 
-func _place_hotspots() -> void:
-	var sa := AnatomyBody.for_actor(_stage.op)
-	var placed: Array = []
-	for e in _zones:
-		var h: Hot = e.hot
-		var wp := sa.bind_to_world(str(e.node), e.pos)
-		var pt := _stage.project(wp)
-		var tries := 0
-		while tries < 8 and placed.any(func(q): return q.distance_to(pt) < 26.0):      # separa los puntos que caen juntos
-			pt += Vector2(30.0 if tries % 2 == 0 else -30.0, -14.0 * (tries / 2 + 1))
-			tries += 1
-		placed.append(pt)
-		h.position = pt - h.size * 0.5
-		var zi := _zones.find(e)
-		h.selected = zi == _zone_sel
-		h.visible = (zi == _zone_sel) if _zone_sel >= 0 else zi < 8        # de cerca sólo la zona elegida; de lejos las primeras 8
+func _clear_hots() -> void:
+	for k in _hots:
+		(_hots[k] as Control).queue_free()
+	_hots.clear()
 
-func _select_zone(i: int) -> void:
-	_zone_sel = i
-	var e: Dictionary = _zones[i]
-	var it := str(e.item)
-	var have := player.inventory.count(it)
-	var detail := ""
-	for t in player.injuries.log:                          # lo que realmente pasó (de la anatomía del juego)
-		if str(e.label).split(" ")[0] in str(t).to_lower():
-			detail = str(t)
-	_status = "%s%s\nSe trata con %s (%d)" % [str(e.label).capitalize(), (": " + detail) if detail != "" else "", str(Inventory.def(it).get("name", it)), have]
-	_focus_zone(i)
-	_rebuild_injuries()
+# ------------------------------------------------------------------ paneles
 
-## Acerca la cámara a la zona y abre los rayos X sólo ahí (con todo el daño real: heridas, huesos partidos, órganos).
-func _focus_zone(i: int) -> void:
-	var sa := AnatomyBody.for_actor(_stage.op)
-	var e: Dictionary = _zones[i]
-	var wp := sa.bind_to_world(str(e.node), e.pos)
-	_stage.focus_world(wp, 1.5)
-	var zl: Array = [{"node": str(e.node), "pos": e.pos}]
-	for k in _zones.size():                                # otras heridas pegadas a esa zona entran en la misma ventana
-		if k != i and zl.size() < 4:
-			var o: Dictionary = _zones[k]
-			if sa.bind_to_world(str(o.node), o.pos).distance_to(wp) < 0.22 and str(o.node) != str(e.node):
-				zl.append({"node": str(o.node), "pos": o.pos})
-	sa.show_xray(zl, 9999.0, false, 0.17)
-	_place_hotspots_later()
-
-func _focus_all() -> void:
-	_zone_sel = -1
-	_status = ""
-	_stage.focus(1.02, 3.3)
-	_open_xray()
-
-func _place_hotspots_later() -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_place_hotspots()
-
-func _apply(id: String) -> void:
-	use_item.emit(id)
-
-func _rebuild_injuries() -> void:
-	for c in _inj_box.get_children():
-		c.queue_free()
-	if _zone_box:
-		for c in _zone_box.get_children():
-			c.queue_free()
-		var lt := Label.new()
-		lt.text = "LESIONES (%d)" % _zones.size() if not _zones.is_empty() else "SIN LESIONES"
-		lt.add_theme_font_size_override("font_size", 15)
-		_zone_box.add_child(lt)
-		for zi in _zones.size():
-			var zz: Dictionary = _zones[zi]
-			var zb := Button.new()
-			var zit := str(zz.item)
-			zb.text = "%s  →  %s" % [str(zz.label).capitalize(), str(Inventory.def(zit).get("name", zit))]
-			zb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			zb.add_theme_font_size_override("font_size", 13)
-			zb.toggle_mode = true
-			zb.button_pressed = zi == _zone_sel
-			var zidx := zi
-			zb.pressed.connect(func(): _select_zone(zidx))
-			_zone_box.add_child(zb)
+func _lbl(t: String, size := 15, col := INK) -> Label:
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", 14)
+	l.text = t
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.text = _status if _status != "" else ("Zonas dañadas: tocá el punto rojo del cuerpo." if not _zones.is_empty() else "Sin lesiones.")
-	l.add_theme_color_override("font_color", MUTED if _zones.is_empty() or _status == "" else INK)
-	_inj_box.add_child(l)
-	if _zone_sel >= 0:
-		var vb := Button.new()
-		vb.text = "VER TODO EL CUERPO"
-		vb.pressed.connect(_focus_all)
-		_inj_box.add_child(vb)
-	if _zone_sel >= 0 and _zone_sel < _zones.size():
-		var it := str(_zones[_zone_sel].item)
-		var b := Button.new()
-		b.text = "APLICAR %s ×%d" % [str(Inventory.def(it).get("name", it)).to_upper(), player.inventory.count(it)]
-		b.disabled = player.inventory.count(it) <= 0
-		b.pressed.connect(func(): _apply(it))
-		_inj_box.add_child(b)
-	if player.health < player.max_health * 0.7 and player.inventory.count("inj_life") > 0:
-		var b2 := Button.new()
-		b2.text = "INYECCIÓN DE VIDA ×%d" % player.inventory.count("inj_life")
-		b2.pressed.connect(func(): _apply("inj_life"))
-		_inj_box.add_child(b2)
-
-# ------------------------------------------------------------------ contenedores
+	return l
 
 func _rebuild() -> void:
-	_dirty = false
+	if player == null or not is_instance_valid(player):
+		return
 	Carry.sync_layout(player)
-	for c in _grid_box.get_children():
-		c.queue_free()
-	_grid_box.add_child(_weapons_row())
-	for kind in ["belt", "vest", "pack"]:
-		_grid_box.add_child(_container(kind))
-	var tr := Cell_trash()
-	_grid_box.add_child(tr)
-	var zsc := ScrollContainer.new()
-	zsc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	zsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_zone_box = VBoxContainer.new()
-	_zone_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_zone_box.add_theme_constant_override("separation", 3)
-	zsc.add_child(_zone_box)
-	_grid_box.add_child(zsc)
-	_rebuild_injuries()
-	_info.text = "Arrastrá entre espacios para reacomodar · soltá en TIRAR para descartar · doble toque usa un consumible. Cinturón y chaleco = uso rápido."
+	_wounds = player.injuries.wounds()
+	_build_left()
+	_build_right()
 
-func Cell_trash() -> Control:
-	var c := StashScreen.Cell.new(Vector2(0, 44))
-	c.empty_hint = "TIRAR AQUÍ"
-	c.accept = func(d: Dictionary) -> bool: return str(d.get("t", "")) == "slot"
-	c.drop = func(d: Dictionary):
+func _build_left() -> void:
+	for c in _left.get_children():
+		c.queue_free()
+	_left.add_child(_lbl("LESIONES", 24))
+	var k := clampf(player.health / maxf(player.max_health, 1.0), 0.0, 1.0)
+	_left.add_child(_bar("SALUD  %d / %d" % [int(maxf(player.health, 0.0)), int(player.max_health)], k, Color(0.25, 0.7, 0.35).lerp(Color(0.85, 0.2, 0.15), 1.0 - clampf(k * 1.5, 0, 1))))
+	if player.injuries.bleeding > 0.0:
+		_left.add_child(_lbl("Sangrado %.1f por segundo" % player.injuries.bleeding, 14, SEV_COL["MORTAL"]))
+	if player.action_progress >= 0.0:
+		_left.add_child(_bar("CURANDO…", player.action_progress, Color(0.3, 0.5, 0.78)))
+	if _wounds.is_empty():
+		_left.add_child(_lbl("Sin lesiones. Estás bien.", 15, MUTED))
+	var healing := player.state == Actor.State.ACTION
+	for w in _wounds:
+		_left.add_child(_wound_row(w, healing))
+	var sep := HSeparator.new()
+	_left.add_child(sep)
+	var q := Button.new()
+	q.text = "CURACIÓN RÁPIDA"
+	q.disabled = player._pick_medical() == "" or healing
+	q.pressed.connect(func():
+		if not player.quick_heal():
+			_info.text = "Nada para curar con lo que llevás"
+		_dirty = true)
+	_left.add_child(q)
+	var v := Button.new()
+	v.text = "VER LESIONES (RAYOS X)" if not _xray_all else "VER AL OPERADOR"
+	v.disabled = _wounds.is_empty()
+	v.pressed.connect(func():
+		if _xray_all or _sel != -999:
+			_select(null)
+			_xray_all = false
+		else:
+			_show_all()
+		_dirty = true)
+	_left.add_child(v)
+	if _sel != -999:
+		var b := Button.new()
+		b.text = "VER TODO EL CUERPO"
+		b.pressed.connect(func():
+			_show_all()
+			_dirty = true)
+		_left.add_child(b)
+
+func _bar(text: String, frac: float, col: Color) -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	v.add_child(_lbl(text, 14))
+	var b := Control.new()
+	b.custom_minimum_size = Vector2(0, 10)
+	b.draw.connect(func():
+		b.draw_rect(Rect2(Vector2.ZERO, b.size), Color(0.88, 0.89, 0.91))
+		b.draw_rect(Rect2(Vector2.ZERO, Vector2(b.size.x * clampf(frac, 0, 1), b.size.y)), col)
+		b.draw_rect(Rect2(Vector2.ZERO, b.size), INK, false, 1.0))
+	v.add_child(b)
+	return v
+
+func _wound_row(w: Dictionary, healing: bool) -> Control:
+	var box := VBoxContainer.new()
+	var nm := Button.new()
+	var sevn := Injuries.severity_name(float(w.sev))
+	nm.text = "%s · %s" % [sevn, str(w.label).capitalize()]
+	nm.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	nm.add_theme_font_size_override("font_size", 13)
+	nm.add_theme_color_override("font_color", SEV_COL[sevn])
+	nm.add_theme_color_override("font_hover_color", SEV_COL[sevn])
+	nm.toggle_mode = true
+	nm.button_pressed = int(w.idx) == _sel
+	nm.pressed.connect(func():
+		_select(w)
+		_dirty = true)
+	box.add_child(nm)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	var mb := Control.new()
+	mb.custom_minimum_size = Vector2(110, 8)
+	mb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var frac := clampf(float(w.sev) / 6.0, 0.05, 1.0)
+	mb.draw.connect(func():
+		mb.draw_rect(Rect2(Vector2.ZERO, mb.size), Color(0.88, 0.89, 0.91))
+		mb.draw_rect(Rect2(Vector2.ZERO, Vector2(mb.size.x * frac, mb.size.y)), SEV_COL[sevn]))
+	row.add_child(mb)
+	var why := player.why_not_heal(w)
+	var cure := Button.new()
+	cure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cure.add_theme_font_size_override("font_size", 13)
+	if why == "":
+		var it := player._item_for_wound(w)
+		cure.text = "CURAR · %s" % str(Inventory.def(it).get("name", it))
+		cure.disabled = healing
+		cure.pressed.connect(func():
+			var msg := player.heal_wound(w)
+			if msg != "":
+				_info.text = msg
+			_dirty = true)
+	else:
+		cure.text = why
+		cure.disabled = true
+	row.add_child(cure)
+	return box
+
+func _build_right() -> void:
+	for c in _right.get_children():
+		c.queue_free()
+	_right.add_child(_lbl("EQUIPO", 24))
+	var wr := HBoxContainer.new()
+	wr.add_theme_constant_override("separation", 6)
+	_right.add_child(wr)
+	for slot in ["primary", "secondary"]:
+		var cell := StashScreen.Cell.new(Vector2(150, 62))
+		var w = player.weapons.get(slot)
+		cell.caption = "PRINCIPAL" if slot == "primary" else "SECUNDARIA"
+		cell.selected = player.current == slot
+		if w is Firearm:
+			cell.icon = _icons.get_icon(w.id)
+			cell.tap = func():
+				player.equip(slot)
+				_dirty = true
+		wr.add_child(cell)
+	var w2 = player.weapon()
+	if w2 is Firearm:
+		_right.add_child(_lbl("%s · %d | %d · %s" % [str(w2.stats.name), w2.mag, w2.reserve, Ammo.label(w2.id, w2.ammo_type)], 13, MUTED))
+	for kind in ["belt", "vest", "pack"]:
+		_right.add_child(_container(kind))
+	var trash := StashScreen.Cell.new(Vector2(0, 40))
+	trash.empty_hint = "SOLTÁ AQUÍ PARA TIRAR"
+	trash.accept = func(d: Dictionary) -> bool: return str(d.get("t", "")) == "slot"
+	trash.drop = func(d: Dictionary):
 		var msg := Carry.discard(player, str(d.kind), int(d.i))
 		if msg != "":
-			get_tree().call_group("hud", "toast", msg)
-		_mark_dirty()
-	return c
-
-func _weapons_row() -> Control:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
-	for slot in ["primary", "secondary"]:
-		var l := Label.new()
-		var w = player.weapons.get(slot)
-		l.text = "%s: %s" % ["PRINCIPAL" if slot == "primary" else "SECUNDARIA", ("%s  %d | %d  (%s)" % [str(w.stats.name), w.mag, w.reserve, Ammo.label(w.id, w.ammo_type)]) if w is Firearm else "—"]
-		l.add_theme_font_size_override("font_size", 15)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h.add_child(l)
-	return h
+			_info.text = msg
+		_dirty = true
+	_right.add_child(trash)
+	_right.add_child(_lbl("Arrastrá para reacomodar · doble toque usa un consumible. Cinturón y chaleco = uso rápido.", 12, MUTED))
 
 func _container(kind: String) -> Control:
 	var v := VBoxContainer.new()
@@ -361,16 +345,13 @@ func _container(kind: String) -> Control:
 	for e in arr:
 		if e is Dictionary:
 			used += 1
-	var title := Label.new()
-	title.text = "%s · %d de %d espacios%s" % [Gear.KIND_NAME[kind], used, n, "  (uso rápido)" if kind != "pack" else ""]
-	title.add_theme_font_size_override("font_size", 15)
-	v.add_child(title)
+	v.add_child(_lbl("%s · %d de %d%s" % [Gear.KIND_NAME[kind], used, n, "  (rápido)" if kind != "pack" else ""], 13))
 	var g := HFlowContainer.new()
-	g.add_theme_constant_override("h_separation", 5)
-	g.add_theme_constant_override("v_separation", 5)
+	g.add_theme_constant_override("h_separation", 4)
+	g.add_theme_constant_override("v_separation", 4)
 	v.add_child(g)
 	for i in n:
-		var c := StashScreen.Cell.new(Vector2(58, 58))
+		var c := StashScreen.Cell.new(Vector2(54, 54))
 		var e = arr[i] if i < arr.size() else null
 		if e is Dictionary:
 			var id := str(e.id)
@@ -378,20 +359,20 @@ func _container(kind: String) -> Control:
 			c.count = int(e.n)
 			c.payload = {"t": "slot", "kind": kind, "i": i, "id": id}
 			var medical := str(Inventory.def(id).get("type", "")) == "medico"
-			c.tap = func():
-				_info.text = "%s ×%d" % [_name(id), int(e.n)]
+			c.tap = func(): _info.text = "%s ×%d" % [_name(id), int(e.n)]
 			c.dbl = func():
 				if medical:
-					_apply(id)
+					player.use_medical(id)
 				elif id.begins_with("g_"):
 					player.grenade_kind = id.substr(2)
 					_info.text = "Granada elegida: %s" % _name(id)
+				_dirty = true
 		c.accept = func(d: Dictionary) -> bool: return str(d.get("t", "")) == "slot"
 		var kk := kind
 		var ii := i
 		c.drop = func(d: Dictionary):
 			Carry.layout_move(player, str(d.kind), int(d.i), kk, ii)
-			_mark_dirty()
+			_dirty = true
 		g.add_child(c)
 	return v
 

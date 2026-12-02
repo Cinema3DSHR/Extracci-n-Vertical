@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "acomodo", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "acomodo", "curacion", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -863,4 +863,62 @@ func g_acomodo(p: Actor) -> String:
 	p.inventory.items.clear()
 	p.grenades = {"frag": 2, "smoke": 1}
 	Profile.reset()
+	return ""
+
+func g_curacion(p: Actor) -> String:
+	await _place(p, Vector3(4.0, 0.05, 0))
+	p.health = 50.0
+	p.inventory.items.clear()
+	p.injuries = Injuries.new()
+	p.injuries.bleeds = [
+		{"rate": 4.0, "treat": "medkit", "text": "aorta", "src": null}, {"rate": 1.0, "treat": "bandage", "text": "muslo", "src": null},
+		{"rate": 0.6, "treat": "bandage", "text": "antebrazo", "src": null}, {"rate": 0.5, "treat": "bandage", "text": "pantorrilla", "src": null},
+		{"rate": 2.0, "treat": "surgical", "text": "hígado", "src": null}, {"rate": 1.5, "treat": "surgical", "text": "pulmón", "src": null}, {"rate": 1.0, "treat": "surgical", "text": "riñón", "src": null}]
+	var ws := p.injuries.wounds()
+	if str(ws[0].label) != "aorta" or Injuries.severity_name(float(ws[0].sev)) != "GRAVE":
+		return "la herida más grave debía ser la aorta (%s)" % str(ws[0].label)
+	# venda: 1,5 puntos de lo más grave que cubre (el muslo entero y parte del antebrazo); no toca la aorta ni los órganos
+	p.inventory.add("bandage", 2)
+	if not p.use_medical("bandage"):
+		return "no pudo usar la venda"
+	await _wait_phys(30)
+	var mid := p.injuries.bleeding                       # a mitad de camino ya bajó algo (se cura de a poco)
+	await _wait_phys(260)
+	var texts: Array = p.injuries.bleeds.map(func(b): return str(b.text))
+	if "muslo" in texts or not ("aorta" in texts and "hígado" in texts):
+		return "la venda debía quitar el muslo y dejar aorta y órganos: %s" % str(texts)
+	if mid <= p.injuries.bleeding:
+		return "la curación debía ser gradual (%.2f → %.2f)" % [mid, p.injuries.bleeding]
+	# botiquín: 3,5 puntos en la aorta: queda reducida, no curada; hace falta otro
+	p.inventory.add("medkit", 2)
+	p.use_medical("medkit")
+	await _wait_phys(300)
+	var aorta := 0.0
+	for b in p.injuries.bleeds:
+		if str(b.text) == "aorta":
+			aorta = float(b.rate)
+	if absf(aorta - 0.5) > 0.05:
+		return "tras un botiquín la aorta debía quedar en 0,5 (%.2f)" % aorta
+	p.use_medical("medkit")
+	await _wait_phys(300)
+	for b in p.injuries.bleeds:
+		if str(b.text) == "aorta":
+			return "con el segundo botiquín la aorta debía curarse"
+	# kit quirúrgico: 3,0 puntos en como mucho 2 órganos (los más graves): hígado 2,0 y pulmón 1,0 de 1,5; el riñón no se toca
+	p.inventory.add("surgical_kit", 1)
+	p.use_medical("surgical_kit")
+	await _wait_phys(420)
+	var kid := 0.0
+	var lung := 0.0
+	for b in p.injuries.bleeds:
+		if str(b.text) == "riñón":
+			kid = float(b.rate)
+		if str(b.text) == "pulmón":
+			lung = float(b.rate)
+	if absf(kid - 1.0) > 0.01 or absf(lung - 0.5) > 0.05:
+		return "el kit debía curar el hígado, achicar el pulmón a 0,5 y no tocar el riñón (%.2f / %.2f)" % [lung, kid]
+	# sin el elemento no se puede
+	p.inventory.items.clear()
+	if p.heal_wound(p.injuries.wounds()[0]) == "":
+		return "sin consumible no debía poder curar"
 	return ""

@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.31 Inventario sobre el mapa y curación por puntos
+- **Inventario en el mismo mapa** (`RaidInventory`): ya no pausa ni cambia de pantalla; el juego sigue, la cámara (`SideCamera.override_target`) se acerca y muestra al operador de frente con su fusil y su mochila, y queda quieto. Paneles transparentes: a la izquierda lesiones y curación; a la derecha armas (tocar para empuñar) y espacios de cinturón, chaleco y mochila (reacomodar arrastrando, TIRAR para descartar). Los controles táctiles, el minimapa y la barra rápida se esconden mientras está abierto.
+- **Lesiones:** cada una con su gravedad (LEVE / MODERADA / GRAVE / MORTAL por la sangre que pierde) y un botón **CURAR** directo (sin arrastrar); si falta el consumible el botón dice «No tenés venda». Tocar el nombre acerca la cámara a esa zona y abre los rayos X sobre el operador real con su daño real; «Ver lesiones (rayos X)» muestra todas.
+- **Curación por puntos** (`Injuries.plan/apply_plan`, `Actor.use_medical/heal_wound/quick_heal`): cada consumible quita puntos de gravedad empezando por lo más grave y se va aplicando mientras dura la curación (los segundos dependen de la herida): venda 1,5 puntos en hasta 3 heridas, botiquín 3,5 en hasta 4, kit quirúrgico 3,0 en hasta 2 órganos; una herida muy grande queda reducida y hay que usar otro. Las heridas ya no son todo-o-nada: las no mortales ralentizan (`Injuries.speed_mult`). Prueba `curacion`.
+- **Curación rápida** (botón ✚ en la partida): trata automáticamente la herida más grave que se pueda con lo que lleva; el botón **late en rojo** cuando hay algo grave (sugerencia).
+- **Suministros:** las cajas sueltan más vendas, botiquines, kits quirúrgicos e inyecciones (`data/loot_tables.json`).
+- Pruebas: 27 de 27 sin fallas.
+
 ## 0.30.1 Rayos X con el daño real en el inventario
 - Tocar una lesión acerca la cámara a esa zona y abre los rayos X sólo ahí (`RaidInventory._focus_zone`), con el daño real de la anatomía del juego: costillas partidas, astillas que perforan órganos, pulmón e hígado heridos, vasos y hemorragias. Arriba, el texto de lo que pasó (el registro de `Injuries`, p. ej. «Astilla de costillas izq 07 perforó hígado izquierdo»). «Ver todo el cuerpo» vuelve a la vista general.
 - La lista de lesiones pasó al panel derecho (con desplazamiento) para que el operador se vea grande; de cerca sólo se marca la zona elegida.
