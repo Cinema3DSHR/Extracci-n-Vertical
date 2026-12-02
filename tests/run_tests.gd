@@ -573,6 +573,7 @@ func g_lesiones(p: Actor) -> String:
 	if absf(p.velocity.x) > 1.2:
 		return "con la pierna rota corre (%.1f m/s)" % p.velocity.x
 	p.inventory.add("bandage", 1)
+	p.injuries.bleeds.clear()              # la caída puede dejar varias hemorragias: una venda trata las 3 más graves; acá se prueba el entablillado
 	t = 0
 	while (p.busy() or not p.is_on_floor()) and t < 300:
 		await get_tree().physics_frame
@@ -977,9 +978,20 @@ func g_dos_largas(p: Actor) -> String:
 	p.cycle_weapon()
 	if p.current != "back":
 		return "cambiar de arma debía pasar a la escopeta de la espalda (%s)" % p.current
-	# con las dos ocupadas, una tercera reemplaza a la que no se tiene en la mano y la vieja queda como objeto en la mochila
+	# las armas largas NO van a la mochila: con los dos costados ocupados no se puede levantar otra
+	var msg := Inventory.apply_pickup(p, "w_shotgun_2", 1)
+	if Inventory.last_left != 1 or (p.weapons["primary"] as Firearm).id != "m4a1" or p.inventory.count("w_shotgun_2") != 0 or p.inventory.count("w_m4a1") != 0:
+		return "con las dos largas ocupadas no debía levantar otra ni guardarla en la mochila (%s)" % msg
+	# una pistola de repuesto sí va a la mochila, y se puede cambiar por la que tiene
+	Inventory.apply_pickup(p, "w_pistol_1", 1)
+	if p.inventory.count("w_pistol_1") != 1 or (p.weapons["secondary"] as Firearm).id != "m1911":
+		return "la pistola de repuesto debía quedar en la mochila (%d)" % p.inventory.count("w_pistol_1")
+	# soltar un arma la deja en el piso y libera el costado
+	Carry.drop_weapon(p, "back")
+	if p.weapons.has("back"):
+		return "soltar el arma de la espalda debía liberar el puesto"
 	Inventory.apply_pickup(p, "w_shotgun_2", 1)
-	if (p.weapons["primary"] as Firearm).id != "shotgun_2" or p.inventory.count("w_m4a1") != 1:
-		return "la tercera arma debía reemplazar a la que no estaba en la mano (%s)" % str((p.weapons["primary"] as Firearm).id)
+	if not p.weapons.has("back") or (p.weapons["back"] as Firearm).id != "shotgun_2":
+		return "con el puesto libre la nueva arma larga debía ir a la espalda"
 	p.inventory.items.clear()
 	return ""

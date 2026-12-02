@@ -43,8 +43,9 @@ func total_value() -> int:
 
 static var last_left := 0          ## unidades de la última recogida que NO entraron (no hay espacios)
 
-## Dónde va un arma larga: al puesto principal si está libre, si no a la espalda (segundo costado de la mochila); con los dos ocupados
-## reemplaza a la que NO tiene en la mano (la que cambia va al inventario como objeto). Si ya tiene ese modelo, es su munición.
+## Dónde va un arma larga: a la mano/principal si está libre, si no a la espalda (el otro costado de la mochila). Las armas largas NO se
+## guardan dentro de la mochila: con los dos costados ocupados no se puede levantar otra (hay que soltar una). Devuelve "" si no hay lugar.
+## Si ya tiene ese modelo, devuelve su puesto (la recogida es su munición).
 static func _long_slot(actor: Actor, wid: String) -> String:
 	for s in ["primary", "back"]:
 		if actor.weapons.has(s) and (actor.weapons[s] as Firearm).id == wid:
@@ -52,7 +53,7 @@ static func _long_slot(actor: Actor, wid: String) -> String:
 	for s in ["primary", "back"]:
 		if not actor.weapons.has(s):
 			return s
-	return "back" if actor.current != "back" else "primary"
+	return ""
 
 ## Aplica un objeto recogido al personaje (munición al arma que corresponde, armas al slot, granadas a la riñonera).
 ## Respeta los espacios de carga (Carry): lo que no entra queda en `last_left`. Devuelve el texto para el aviso del HUD.
@@ -97,8 +98,17 @@ static func apply_pickup(actor: Actor, id: String, n: int) -> String:
 					return "Sin espacio para munición de %s" % d.name
 				w1.reserve += fitm
 				return "+munición %s" % d.name
+			if slot_name == "":
+				last_left = n
+				return "Ya llevás dos armas largas: soltá una para levantar %s" % d.name
 			if actor.weapons.has(slot_name):
-				actor.inventory.add("w_" + (actor.weapons[slot_name] as Firearm).id, 1)
+				# la pistola de repuesto sí va a la mochila (ocupa un espacio); la que estaba puesta queda donde está
+				var fitp := Carry.room_for(actor, id, 1)
+				if fitp <= 0:
+					last_left = n
+					return "Sin espacio para %s" % d.name
+				actor.inventory.add(id, 1)
+				return "%s (guardada en la mochila)" % d.name
 			actor.give_weapon(slot_name, wid)
 			actor.equip(slot_name)
 			return "Nueva arma: %s" % d.name

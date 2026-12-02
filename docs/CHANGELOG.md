@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.31.3 Las armas largas no van en la mochila
+- Sólo hay tres lugares para armas: **en la mano, un costado de la mochila (principal) y el otro (espalda)**, más la **pistola**. Las armas largas ya no se guardan como objeto en la mochila: con los dos costados ocupados no se puede levantar otra («Ya llevás dos armas largas: soltá una»); queda en el piso/caja.
+- Una **pistola de repuesto sí va a la mochila** (ocupa un espacio) y se cambia por la de la funda con doble toque.
+- **Soltar un arma** (`Carry.drop_weapon`): arrastrar su puesto a «Tirar» en el inventario la deja en el piso y libera el costado; su munición de reserva se pierde. Prueba `dos_largas` ajustada. La prueba `lesiones` ya no depende de las hemorragias de la caída.
+
 ## 0.31.2 Segunda arma larga en la espalda y cambio de armas desde el inventario
 - **Puesto «espalda»** (`Actor.weapons["back"]`): una segunda arma larga cuelga del otro costado de la mochila. Al recoger un arma larga va al puesto principal si está libre, si no a la espalda; con los dos ocupados reemplaza a la que NO tiene en la mano y la vieja queda como objeto en la mochila (`Inventory._long_slot`). El botón de cambiar arma recorre principal → espalda → pistola → cuchillo → manos.
 - **En el inventario** (`RaidInventory`): tres puestos —principal, espalda y pistola—; tocar uno elige cuál se empuña al cerrar (el operador sigue con el arma guardada mientras tanto) y doble toque sobre un arma guardada en la mochila la cambia con la del puesto. Prueba `dos_largas`.

@@ -324,6 +324,7 @@ func _build_right() -> void:
 		cell.selected = _prev_weapon == slot
 		if w is Firearm:
 			cell.icon = _icons.get_icon(w.id)
+			cell.payload = {"t": "wslot", "slot": slot}
 			cell.tap = func():
 				_prev_weapon = slot                  # al cerrar el inventario se empuña ésta
 				_info.text = "Al cerrar empuñás: %s" % str(w.stats.name)
@@ -335,10 +336,12 @@ func _build_right() -> void:
 	for kind in ["belt", "vest", "pack"]:
 		_right.add_child(_container(kind))
 	var trash := StashScreen.Cell.new(Vector2(0, 40))
-	trash.empty_hint = "SOLTÁ AQUÍ PARA TIRAR"
-	trash.accept = func(d: Dictionary) -> bool: return str(d.get("t", "")) == "slot"
+	trash.empty_hint = "SOLTÁ AQUÍ PARA TIRAR (objetos y armas)"
+	trash.accept = func(d: Dictionary) -> bool: return str(d.get("t", "")) in ["slot", "wslot"]
 	trash.drop = func(d: Dictionary):
-		var msg := Carry.discard(player, str(d.kind), int(d.i))
+		var msg := Carry.drop_weapon(player, str(d.slot)) if str(d.t) == "wslot" else Carry.discard(player, str(d.kind), int(d.i))
+		if str(d.t) == "wslot" and _prev_weapon == str(d.slot):
+			_prev_weapon = ""
 		if msg != "":
 			_info.text = msg
 		_dirty = true
@@ -388,17 +391,19 @@ func _container(kind: String) -> Control:
 		g.add_child(c)
 	return v
 
-## Un arma guardada en la mochila pasa a su puesto (la que estaba ahí vuelve a la mochila). Queda guardada hasta cerrar el inventario.
+## Una pistola guardada en la mochila pasa a su puesto (la que estaba ahí vuelve a la mochila). Las armas largas no van en la mochila.
 func _swap_in_weapon(id: String) -> void:
 	var wid := str(Inventory.def(id).get("weapon", ""))
-	if wid == "" or not Firearm.all_stats().has(wid):
+	if wid == "" or not Firearm.all_stats().has(wid) or str(Firearm.all_stats()[wid].hold) != "pistol":
 		return
-	var slot := "secondary" if str(Firearm.all_stats()[wid].hold) == "pistol" else Inventory._long_slot(player, wid)
 	if not player.inventory.remove(id):
 		return
-	Inventory.apply_pickup(player, id, 1)
+	var old = player.weapons.get("secondary")
+	if old is Firearm:
+		player.inventory.add("w_" + (old as Firearm).id, 1)
+	player.give_weapon("secondary", wid)
 	player.equip("fists")
-	_prev_weapon = slot
+	_prev_weapon = "secondary"
 	_info.text = "Cambiaste a %s (al cerrar la empuñás)" % str(Firearm.all_stats()[wid].name)
 
 func _name(id: String) -> String:

@@ -206,6 +206,25 @@ static func discard(a: Actor, kind: String, slot: int) -> String:
 		pk.global_position = a.global_position + Vector3(-a.facing * 0.5, 0.05, 0.0)
 	return "Tiraste %s ×%d" % [name, n]
 
+## Suelta un arma de su puesto (principal, espalda o pistola): queda en el piso como objeto. Su munición de reserva se pierde.
+static func drop_weapon(a: Actor, slot: String) -> String:
+	if not a.weapons.has(slot):
+		return ""
+	var w: Firearm = a.weapons[slot]
+	var wid := w.id
+	a.weapons.erase(slot)
+	w.queue_free()
+	if a.current == slot:
+		a.equip("fists")
+	BackGear.update(a)
+	if a.is_inside_tree() and Inventory.defs().has("w_" + wid):
+		var pk := WorldInteractables.Pickup.new()
+		pk.item_id = "w_" + wid
+		pk.amount = 1
+		a.get_parent().add_child(pk)
+		pk.global_position = a.global_position + Vector3(-a.facing * 0.6, 0.05, 0.0)
+	return "Soltaste %s" % str(Firearm.all_stats()[wid].name)
+
 static func _remove_ammo(a: Actor, key: String, n: int) -> void:
 	var left := n
 	for slot in a.weapons:
