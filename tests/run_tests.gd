@@ -1092,6 +1092,11 @@ func g_red(_p: Actor) -> String:
 		return "sólo se manda posición rápida si hay alguien a 2 celdas o menos"
 	if g.heartbeat_period(true) >= g.heartbeat_period(false) or g.pos_period(true) >= g.pos_period(false) or g.global_period(true) <= g.heartbeat_period(false):
 		return "quieto debe mandar menos seguido que en movimiento"
+	# ritmo adaptativo: con más gente cerca se manda menos seguido (entre 1 y 5 por s); quieto, un aviso cada 3 s
+	if absf(g.pos_period(true, 1) - 0.2) > 0.001 or g.pos_period(true, 3) <= g.pos_period(true, 1) or absf(g.pos_period(true, 9) - 1.0) > 0.001 or g.pos_period(false, 1) != 3.0:
+		return "ritmo adaptativo: 1 cerca %.2f s, 3 cerca %.2f s, 9 cerca %.2f s, quieto %.2f s" % [g.pos_period(true, 1), g.pos_period(true, 3), g.pos_period(true, 9), g.pos_period(false, 1)]
+	if g.near_count(Vector2i(1, 1), [Vector2i(1, 3), Vector2i(1, 4), Vector2i(1, 1)]) != 2:
+		return "near_count debía contar los de 2 celdas o menos"
 	# mensajes compactos: ida y vuelta con 5 cm de precisión y pocos bytes
 	var m := g.pack("abcdef0123456", Vector3(12.34, 4.56, 0.0), -3.7, 5, -1.0)
 	var u := g.unpack(m)

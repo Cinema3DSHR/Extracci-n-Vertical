@@ -5,7 +5,7 @@ Proyecto Supabase: `dultoruyzkitfbyucoyi` (Extracci-n-Vertical, us-east-1, plan 
 ## Qué hay
 | Pieza | Dónde | Para qué |
 |---|---|---|
-| Esquema SQL | `supabase/schema.sql` (idempotente) | Tablas `profiles`, `rankings`, `matches`; seguridad por filas (RLS); funciones `ensure_profile`, `set_name`, `submit_result`, `top_players`, `my_rank`; políticas de los canales privados de Realtime. |
+| Esquema SQL | `supabase/migrations/*.sql` (en orden, idempotentes; se prueban con `tools/online/sql_test.sh` y el flujo «SQL · prueba de migraciones») | Tablas `profiles`, `rankings`, `matches`; seguridad por filas (RLS); funciones `ensure_profile`, `set_name`, `submit_result`, `top_players`, `my_rank`; políticas de los canales privados de Realtime. |
 | Sesión | `systems/net/online.gd` (autoload `Online`), `supabase_api.gd` | Usuario **anónimo** de Supabase Auth (sin registro, se guarda el refresh token en `user://online_session.json`), perfil, ranking. Renueva el token solo. |
 | Tiempo real | `phoenix_socket.gd`, `interest_grid.gd`, `net_mesh.gd`, `remote_ghost.gd` | Un solo WebSocket (protocolo Phoenix de Realtime) con canales privados por cuadrante. |
 | Pantalla | `ui/ranking_screen.gd` (botón RANKING del menú) | Tu puesto, los 50 mejores, cambiar nombre. |

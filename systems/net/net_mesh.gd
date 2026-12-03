@@ -31,6 +31,8 @@ var _last_pos := Vector3.INF
 var _moving := false
 var _noise_t := 0.0
 var _reply_t := -1.0
+var _last_flags := 0
+var _last_dir := 0.0
 var _state := "idle"                 ## idle · joining · running
 var _census_t := 0.0
 
@@ -140,7 +142,12 @@ func _publish(delta: float) -> void:
 		_glob_t = 0.0
 		_send_hb(gtopic)
 	_pos_t += delta
-	if _pos_t >= InterestGrid.pos_period(_moving) and InterestGrid.publish_fast(_my_cell, _peer_cells()):
+	var near := InterestGrid.near_count(_my_cell, _peer_cells())
+	var f := _flags()
+	var turned := _pos_t >= 0.15 and (f != _last_flags or signf(actor.velocity.x) != _last_dir)       # cambio de postura o de sentido: se manda enseguida
+	if (_pos_t >= InterestGrid.pos_period(_moving, near) or turned) and near > 0:
+		_last_flags = f
+		_last_dir = signf(actor.velocity.x)
 		_pos_t = 0.0
 		var p := actor.global_position
 		sock.send_broadcast(InterestGrid.channel_cell(map_id, room, _my_cell), "p", InterestGrid.pack(my_id, p, actor.velocity.x, _flags(), actor.facing))

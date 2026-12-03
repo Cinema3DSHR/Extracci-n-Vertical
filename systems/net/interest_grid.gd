@@ -17,7 +17,10 @@ const GLOBAL_HB_IDLE := 40.0
 const HEARTBEAT_MOVING := 4.0      ## latido de celda (lo oyen los de hasta HB_RING celdas)
 const HEARTBEAT_IDLE := 8.0
 const POS_PERIOD_NEAR := 0.2
-const POS_PERIOD_IDLE := 1.0
+const POS_PERIOD_IDLE := 3.0        ## quieto: un aviso cada 3 s (los pasos se calculan del movimiento, quieto no suena nada)
+const POS_BUDGET := 40.0            ## entregas por segundo que se reparten entre los que están cerca (con k cerca: 40 / (k·(k+1)) mensajes por s, entre 1 y 5)
+const POS_HZ_MAX := 5.0
+const POS_HZ_MIN := 1.0
 const SUBSCRIBE_RING := 1           ## posición rápida: celdas vecinas a las que se escucha (misma fila ±1, piso ±1)
 const HB_RING := 2                  ## latidos de celda: se escuchan hasta 2 columnas a cada lado (y el piso de arriba y de abajo)
 const PUBLISH_RING := 2             ## si alguien está a esta distancia o menos, se manda posición rápida
@@ -73,8 +76,20 @@ static func heartbeat_period(moving: bool) -> float:
 static func global_period(moving: bool) -> float:
 	return GLOBAL_HB_MOVING if moving else GLOBAL_HB_IDLE
 
-static func pos_period(moving: bool) -> float:
-	return POS_PERIOD_NEAR if moving else POS_PERIOD_IDLE
+## Ritmo adaptativo: cada mensaje lo reciben todos los cercanos, así que con más gente se manda menos seguido (el movimiento se interpola igual).
+static func pos_period(moving: bool, near := 1) -> float:
+	if not moving:
+		return POS_PERIOD_IDLE
+	var k := float(maxi(near, 1))
+	return 1.0 / clampf(POS_BUDGET / (k * (k + 1.0)), POS_HZ_MIN, POS_HZ_MAX)
+
+## Cuántos conocidos hay lo bastante cerca como para mandarles posición rápida.
+static func near_count(mine: Vector2i, others: Array) -> int:
+	var n := 0
+	for o in others:
+		if dist(mine, o as Vector2i) <= PUBLISH_RING:
+			n += 1
+	return n
 
 # ---------------------------------------------------------------- mensajes compactos
 ## {i: id corto, x, y en pasos de 5 cm, v: velocidad horizontal en décimas, s: banderas (1 agachado · 2 en el aire · 4 escalera), f: mira ±1}

@@ -5,7 +5,7 @@ extends Control
 
 signal closed
 
-var _mode := "login"            ## login | register
+var _mode := "login"            ## login | register | recover
 var _mail: LineEdit
 var _pass: LineEdit
 var _name: LineEdit
@@ -75,6 +75,9 @@ func _build_login() -> void:
 		return
 	var tabs := HBoxContainer.new()
 	_box.add_child(tabs)
+	if _mode == "recover":
+		_build_recover()
+		return
 	for m in [["login", "INICIAR SESIÓN"], ["register", "CREAR CUENTA"]]:
 		var b := Button.new()
 		b.text = m[1]
@@ -99,7 +102,61 @@ func _build_login() -> void:
 	go.add_theme_font_size_override("font_size", 22)
 	go.pressed.connect(func(): _submit(go))
 	_box.add_child(go)
+	if _mode == "login":
+		var fb := Button.new()
+		fb.text = "¿Olvidaste tu contraseña?"
+		fb.flat = true
+		fb.pressed.connect(func():
+			_mode = "recover"
+			_build())
+		_box.add_child(fb)
 	_box.add_child(_lbl("Al crear la cuenta recibís un ID de jugador. Tus logros y tu progreso se guardan en ella y los recuperás en cualquier dispositivo.", 14, UiTheme.MUTED))
+
+## Recuperar la contraseña en dos pasos: 1) pedir el código al correo; 2) escribir el código y la contraseña nueva.
+var _code: LineEdit
+
+func _build_recover() -> void:
+	_box.add_child(_lbl("Recuperar contraseña", 26))
+	_mail = _field("Correo electrónico de tu cuenta", false, "tu@correo.com")
+	var ask := Button.new()
+	ask.text = "ENVIAR CÓDIGO AL CORREO"
+	ask.custom_minimum_size = Vector2(0, 48)
+	_box.add_child(ask)
+	_code = _field("Código que llegó al correo", false, "123456")
+	_pass = _field("Contraseña nueva (mínimo 8 caracteres)", true)
+	_msg = _lbl("", 16, UiTheme.MUTED)
+	_box.add_child(_msg)
+	var go := Button.new()
+	go.text = "CAMBIAR LA CONTRASEÑA Y ENTRAR"
+	go.custom_minimum_size = Vector2(0, 54)
+	_box.add_child(go)
+	var back := Button.new()
+	back.text = "Volver a iniciar sesión"
+	back.flat = true
+	back.pressed.connect(func():
+		_mode = "login"
+		_build())
+	_box.add_child(back)
+	_box.add_child(_lbl("Si el correo trae un enlace en vez de un código, abrilo en el navegador para elegir la contraseña nueva y después iniciá sesión acá.", 14, UiTheme.MUTED))
+	ask.pressed.connect(func():
+		if _mail.text.strip_edges() == "":
+			_msg.text = "Escribí tu correo."
+			return
+		ask.disabled = true
+		_msg.text = "Enviando…"
+		var e: String = await Online.request_recovery(_mail.text)
+		if is_instance_valid(ask):
+			ask.disabled = false
+			_msg.text = e if e != "" else "Si ese correo tiene una cuenta, te mandamos un mensaje. Revisá también el spam."
+			_msg.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1) if e != "" else UiTheme.MUTED))
+	go.pressed.connect(func():
+		go.disabled = true
+		_msg.text = "Comprobando…"
+		var e: String = await Online.reset_password(_mail.text, _code.text, _pass.text)
+		if e != "" and is_instance_valid(go):
+			go.disabled = false
+			_msg.text = e
+			_msg.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1)))
 
 func _submit(btn: Button) -> void:
 	if _mail.text.strip_edges() == "" or _pass.text == "":
@@ -117,6 +174,26 @@ func _submit(btn: Button) -> void:
 		btn.disabled = false
 		_msg.text = err
 		_msg.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1))
+
+## Borrar la cuenta pide escribir BORRAR para confirmar (no se puede deshacer).
+func _ask_delete() -> void:
+	var d := ConfirmationDialog.new()
+	d.title = "Borrar mi cuenta"
+	d.dialog_text = "Se borran tu cuenta, tu ID, tus logros, tu ranking y tu progreso guardado en el servidor. No se puede deshacer.\n\nEscribí BORRAR para confirmar:"
+	d.ok_button_text = "BORRAR PARA SIEMPRE"
+	d.cancel_button_text = "Cancelar"
+	var le := LineEdit.new()
+	d.add_child(le)
+	d.get_ok_button().disabled = true
+	le.text_changed.connect(func(t: String): d.get_ok_button().disabled = t.strip_edges().to_upper() != "BORRAR")
+	d.confirmed.connect(func():
+		var e: String = await Online.delete_account()
+		if e != "" and _msg and is_instance_valid(_msg):
+			_msg.text = e
+		d.queue_free())
+	d.canceled.connect(d.queue_free)
+	add_child(d)
+	d.popup_centered(Vector2i(560, 240))
 
 func _build_account() -> void:
 	_head("MI CUENTA")
@@ -149,6 +226,11 @@ func _build_account() -> void:
 	nr.add_child(out)
 	_msg = _lbl("", 15, UiTheme.MUTED)
 	_box.add_child(_msg)
+	var del := Button.new()
+	del.text = "BORRAR MI CUENTA"
+	del.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1))
+	del.pressed.connect(_ask_delete)
+	_box.add_child(del)
 	_box.add_child(_lbl("LOGROS", 24))
 	var unlocked := {}
 	for a in await Online.my_achievements():

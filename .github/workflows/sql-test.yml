@@ -1,0 +1,29 @@
+name: SQL · prueba de migraciones
+
+# Aplica pg_stub.sql + todas las migraciones de supabase/migrations DOS veces (deben poder repetirse) y corre tools/online/sql_test.sql
+# en un Postgres temporal. No toca el proyecto real de Supabase.
+on:
+  workflow_dispatch:
+  push:
+    paths: ["supabase/**", "tools/online/**", ".github/workflows/sql-test.yml"]
+
+jobs:
+  sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: pg
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: pg
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migraciones dos veces y pruebas
+        run: bash tools/online/sql_test.sh

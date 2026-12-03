@@ -51,3 +51,8 @@
 * Armas largas: soltar un arma pierde su munición de reserva (pasarla a la otra arma del mismo calibre o dejarla en el piso con el arma); el puesto «espalda» no se elige en el depósito; las cajas todavía pueden soltar armas largas cuando ya llevás dos (quedan en el piso, bien) pero sin aviso de que no entran.
 * En línea (0.33): probar el Realtime real en teléfonos (canales privados, latencia), validar partidas en el servidor, usar el modelo real del operador en los fantasmas, daño entre jugadores, salas de 20 en plan Pro. Detalle en `docs/ONLINE.md`.
 * Cuentas (0.34): modo Historia, otros modos de BUSCAR PARTIDA, validación de resultados en el servidor, daño humano contra humano, medir latencia Realtime en teléfonos, revisar el aviso sobre relleno/contador ficticio antes de publicar en tiendas.
+* Cuenta (0.36): configurar SMTP propio en Supabase y la plantilla de recuperación con código; publicar `docs/privacidad.html` y `docs/eliminar_cuenta.html` (GitHub Pages: Settings → Pages → main /docs), completar el contacto y revisar el texto legal; declarar los datos en Play → Seguridad de los datos.
+* Pasar los créditos y las compras al servidor (hoy el teléfono guarda los créditos y reporta el resultado); validar impactos si algún día hay daño entre humanos.
+* Fantasmas: interpolar con la hora del que manda (hoy usa la de llegada); baja por presencia del canal.
+* Medir en dos teléfonos reales: latidos, mensajes por segundo y consumo (Supabase → Usage → Realtime Messages) y correr `tools/online/supabase_usage.py`.
+* Limpiar las cuentas de prueba que quedan en Supabase (`ev…@example.com`).

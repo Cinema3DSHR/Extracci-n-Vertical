@@ -94,8 +94,12 @@ static func friendly_error(res: Dictionary) -> String:
 		return "Ese correo no es válido."
 	if "nombre en uso" in m or "unique" in m or "duplicate" in m:
 		return "Ese nombre ya está en uso."
+	if "nombre no permitido" in m:
+		return "Ese nombre no está permitido: elegí otro."
 	if "nombre inválido" in m:
 		return "Nombre inválido (3 a 20 letras, números, espacios, _ . -)."
+	if "email rate limit" in m or "over_email_send_rate_limit" in m:
+		return "Se mandaron muchos correos: probá de nuevo en una hora."
 	if "rate" in m or "too many" in m:
 		return "Demasiados intentos: esperá unos minutos."
 	return msg if msg != "" else "No se pudo completar (código %d)." % int(res.get("code", 0))
@@ -112,8 +116,51 @@ func sign_up(mail: String, password: String, username: String) -> String:
 	_take_session(r.data)
 	var p: Dictionary = await api.call_fn("ensure_profile", {"p_name": username})
 	if not p.ok:
+		await api.call_fn("delete_my_account")                  # no dejar un usuario sin perfil (p. ej. nombre no permitido): se empieza de cero
+		api.token = ""
+		access_token = ""
 		return friendly_error(p)
 	await _finish_sign_in()
+	return ""
+
+## Recuperar la contraseña, paso 1: Supabase manda un correo con el código (o un enlace, según la plantilla). Devuelve "" o el error.
+func request_recovery(mail: String) -> String:
+	if not available():
+		return "El modo en línea no está configurado."
+	var r: Dictionary = await api.request(HTTPClient.METHOD_POST, "/auth/v1/recover", {"email": mail.strip_edges()}, false)
+	return "" if r.ok else friendly_error(r)
+
+## Paso 2: con el código del correo se fija la contraseña nueva y se inicia sesión. Devuelve "" o el error.
+func reset_password(mail: String, code: String, new_password: String) -> String:
+	if not available():
+		return "El modo en línea no está configurado."
+	if new_password.length() < 8:
+		return "La contraseña es muy corta (mínimo 8 caracteres)."
+	var v: Dictionary = await api.request(HTTPClient.METHOD_POST, "/auth/v1/verify", {"type": "recovery", "email": mail.strip_edges(), "token": code.strip_edges()}, false)
+	if not v.ok or not (v.data is Dictionary) or not (v.data as Dictionary).has("access_token"):
+		return "El código no es válido o venció."
+	api.token = str(v.data.access_token)
+	var u: Dictionary = await api.request(HTTPClient.METHOD_PUT, "/auth/v1/user", {"password": new_password})
+	api.token = ""
+	if not u.ok:
+		return friendly_error(u)
+	return await sign_in(mail, new_password)
+
+## Borra la cuenta y todo lo que tiene en el servidor (perfil, ranking, partidas, logros, progreso en la nube). Sin vuelta atrás.
+## El progreso guardado en este teléfono se queda (se puede seguir jugando sin conexión). Devuelve "" o el error.
+func delete_account() -> String:
+	if not signed:
+		return "No hay una sesión iniciada."
+	var r: Dictionary = await api.call_fn("delete_my_account")
+	if not r.ok:
+		return friendly_error(r)
+	sign_out(true)
+	if FileAccess.file_exists(OUTBOX_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(OUTBOX_PATH))
+	Profile.cloud_rev = 0
+	Profile.save()
+	player_name = ""
+	player_no = 0
 	return ""
 
 func sign_in(mail: String, password: String) -> String:

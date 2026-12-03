@@ -52,3 +52,7 @@ Mensajes enviados + entregados: ≈ 15 000 por partida de 6, 32 000 de 10 y 90 0
 
 ## 8. Cambiar la configuración (SQL en el panel de Supabase)
 `update app_config set value='true'::jsonb where key='realtime_enabled';` (humanos en tiempo real) · `fake_online_enabled` (mostrar número de jugadores en el menú) · `fake_online_target` · `bots_enabled` (relleno de la sala) · `capacity` (jugadores por sala).
+
+## 9. Medir en vez de estimar
+`python3 tools/online/supabase_usage.py` (sólo lectura, sin datos personales): tamaño de la base, cuentas activas, partidas de 24 h y 7 días, configuración y llamadas por ruta si el plan guarda registros (Free: 1 día). Correrlo el mismo día de cada prueba. Los mensajes de Realtime se ven en Supabase → Usage → Realtime Messages (antes y después de la prueba, anotando los minutos jugados).
+Referencia de otro proyecto con tiempo real medido (Dream Racing, 15/10/2026): 24 000–54 000 mensajes por jugador-hora en el peor caso y ≈ 62 USD por 1 000 jugador-horas en Pro; ese proyecto encontró que consultar la lista de conectados por HTTP cada 2 s era su gasto de salida mayor.

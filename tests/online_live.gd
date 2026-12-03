@@ -26,6 +26,14 @@ func _ready() -> void:
 	var mail := "evlive%d@example.com" % tag
 	# 1) cuenta del juego (el autoload Online): crear, ID, progreso en la nube, logros, en línea, sala
 	Profile.cloud_rev = 0                                                    # instalación nueva
+	var bad_name: String = await Online.sign_up("evbad%d@example.com" % tag, "Prueba1234!", "Mierda")
+	if bad_name == "" or Online.signed:
+		_fail("un nombre prohibido debía rechazarse al crear la cuenta («%s»)" % bad_name)
+		return
+	var bad_login: String = await Online.sign_in("evbad%d@example.com" % tag, "Prueba1234!")
+	if bad_login == "":
+		_fail("al rechazarse el nombre no debía quedar una cuenta creada")
+		return
 	var err: String = await Online.sign_up(mail, "Prueba1234!", "Live%d" % tag)
 	if err != "" or not Online.signed or Online.player_no < 10001:
 		_fail("crear cuenta: «%s» (ID %d)" % [err, Online.player_no])
@@ -118,6 +126,13 @@ func _ready() -> void:
 	await get_tree().create_timer(1.5).timeout
 	var lat: Array = got.lat
 	lat.sort()
+	# 4) borrar la cuenta: ya no se puede entrar
+	var del_err: String = await Online.delete_account()
+	var after: String = await Online.sign_in(mail, "Prueba1234!")
+	if del_err != "" or after == "" or Online.signed:
+		_fail("borrar la cuenta («%s») y volver a entrar («%s»)" % [del_err, after])
+		return
+	line += " · cuenta borrada ✔"
 	var ok: bool = got.hb >= 8 and got.p >= 8 and got.h >= 8 and denied[0]
 	print(("OK " if ok else "FALLA ") + line + " · tiempo real: global %d/10, rápido %d/10, latidos %d/10, canal ajeno denegado: %s, latencia mediana %d ms" % [got.hb, got.p, got.h, str(denied[0]), int(lat[lat.size() / 2]) if not lat.is_empty() else -1])
 	get_tree().quit(0 if ok else 1)
