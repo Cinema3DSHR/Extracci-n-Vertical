@@ -8,6 +8,10 @@ signal match_over(result: Dictionary)
 
 var mesh: NetMesh                 ## tiempo real por cuadrantes (sólo con el modo en línea encendido)
 var map_id := "torre"             ## "torre" (Torre Alfa) o "abismo" (Abismo Vertical)
+var mode := "extraccion"          ## "extraccion" (con riesgo: lo que llevás se pierde al morir) o "rapida" (PARTIDA RÁPIDA: equipo prestado, sin riesgo)
+var bot_level := 1                ## nivel de los rivales de esta partida (para el resumen)
+var _quick_t := 0.0
+var _hunt_t := 0.0
 var tower: TowerBuilder
 var overlay: NoiseOverlay
 var player: Actor
@@ -103,6 +107,12 @@ func _spawn_player() -> void:
 		player.grenades[g] = 0                  # el operador sólo lleva lo que guardó en sus contenedores
 	player.mines = 0
 	player.pack_id = str((Profile.worn.get("pack", {}) as Dictionary).get("id", ""))      # mochila puesta (se ve en la espalda)
+	bot_level = tower.bot_level
+	if mode == "rapida":
+		_spawn_quick_kit()
+		player.add_to_group("perf_personajes_jugador")
+		player.died.connect(_on_player_died)
+		return
 	Profile.begin_batch()                       # abrir la partida y sacar el equipo del depósito: un solo guardado
 	Profile.begin_raid(map_id)
 	Profile.deploy(player)                      # lo guardado en chaleco, cinturón y mochila sale con él; casco y chaleco protegen
@@ -118,11 +128,67 @@ func _spawn_player() -> void:
 	player.add_to_group("perf_personajes_jugador")
 	player.died.connect(_on_player_died)
 
+## PARTIDA RÁPIDA: el operador sale con sus armas equipadas, 5 cargadores estándar, vendas, botiquín y una granada PRESTADOS. No sale nada del
+## depósito ni vuelve nada: lo que se encuentra se usa en la partida y se deja. Casco y chaleco son copias (su desgaste no se guarda).
+func _spawn_quick_kit() -> void:
+	var q := Progression.cfg("quick")
+	for slot in ["primary", "secondary"]:
+		var wid := str(Profile.equipped.get(slot, ""))
+		if wid == "" or not Firearm.all_stats().has(wid):
+			wid = "m4a1" if slot == "primary" else "m1911"
+		var w := player.give_weapon(slot, wid)
+		w.mag_mult = 1.0 + 0.2 * Profile.mag_level(wid)
+		w.mag = w.mag_cap()
+		w.reserves.clear()
+		w.ammo_type = "__ninguno"
+		w.reserves["std"] = w.mag_cap() * (8 if Ammo.is_shotgun(wid) else int(q.mags))
+		w.set_ammo("std")
+		w.reserves.erase("__ninguno")
+	for id in [["bandage", int(q.bandages)], ["medkit", int(q.medkit)], ["g_frag", int(q.frag)]]:
+		if int(id[1]) > 0:
+			Inventory.apply_pickup(player, str(id[0]), int(id[1]))
+	for k in ["helmet", "vest"]:
+		if Profile.worn.get(k) is Dictionary:
+			player.armor[k] = (Profile.worn[k] as Dictionary).duplicate()
+	BackGear.update(player)
+	player.equip("primary")
+	player.specialty = Profile.specialty
+	_quick_t = float(q.seconds)
+	_hunt_t = float(q.hunt_every)
+
+func _quick_tick(delta: float) -> void:
+	if mode != "rapida" or over or player == null:
+		return
+	_quick_t -= delta
+	_hunt_t -= delta
+	if _hunt_t <= 0.0:
+		_hunt_t = float(Progression.cfg("quick").hunt_every)
+		NoiseBus.emit_noise(player.global_position, 60.0, null)      # te buscan: los rivales se enteran más o menos dónde estás
+	var alive := tower.enemies.filter(func(e): return is_instance_valid(e) and not e.is_dead()).size()
+	if hud and hud._lbl.has("objective"):
+		hud._lbl.objective.text = "◆ PARTIDA RÁPIDA · rivales %d · bajas %d · %d:%02d" % [alive, _kills, int(maxf(_quick_t, 0.0)) / 60, int(maxf(_quick_t, 0.0)) % 60]
+	if alive == 0:
+		_end_quick(true, "Eliminaste a todos los rivales")
+	elif _quick_t <= 0.0:
+		_end_quick(true, "Sobreviviste hasta el final")
+
+func _end_quick(win: bool, why: String) -> void:
+	if over:
+		return
+	over = true
+	var prog := Progression.record({"mode": "rapida", "result": "ganada" if win else "perdida", "kills": _kills, "win": win, "map": map_id})
+	Sfx.play_ui("ui_confirm", 0.0)
+	if not win:
+		await get_tree().create_timer(2.5).timeout
+	match_over.emit({"result": "rapida", "win": win, "why": why, "kills": _kills, "time": _t, "map": map_id, "mode": mode,
+		"bot_level": bot_level, "progress": prog})
+
 func _process(delta: float) -> void:
 	_t += delta
 	_room_tick(delta)
 	if player == null:
 		return
+	_quick_tick(delta)
 	var rd := delta / maxf(Engine.time_scale, 0.05)
 	if rd > 0.05 and _t > 3.0 and not probe_mode:
 		probe.hitches.append({"t": _t, "ms": rd * 1000.0, "info": _hitch_context()})
@@ -316,10 +382,15 @@ func _make_pause() -> Control:
 			toggle_pause()
 			run_probe()], ["Abandonar partida", func():
 			get_tree().paused = false
+			var prog := {}
 			if not over:
 				over = true
-				_report("abandono", 0, Profile.end_raid("abandono"))
-			match_over.emit({"result": "abandono"})]]:
+				if mode == "rapida":
+					prog = Progression.record({"mode": "rapida", "result": "perdida", "kills": _kills, "win": false, "map": map_id})
+				else:
+					_report("abandono", 0, Profile.end_raid("abandono"))
+					prog = Progression.record({"mode": mode, "result": "abandono", "kills": _kills, "map": map_id})
+			match_over.emit({"result": "abandono", "mode": mode, "map": map_id, "kills": _kills, "time": _t, "bot_level": bot_level, "progress": prog})]]:
 		var b := Button.new()
 		b.text = d[0]
 		b.custom_minimum_size = Vector2(320, 58)
@@ -361,28 +432,37 @@ func run_probe() -> void:
 func _on_extracted(a: Actor, label: String) -> void:
 	if over:
 		return
+	if mode == "rapida":
+		_end_quick(false, "Te retiraste por la extracción")       # en la partida rápida salir no paga el premio de ganar
+		return
 	over = true
 	Profile.begin_batch()                        # todo lo de la extracción se guarda junto: o entra todo o no entra nada
 	for slot in player.weapons:
 		Profile.store_weapon(player.weapons[slot] as Firearm)        # lo que sobró de munición vuelve al depósito
-	Profile.keep_found_weapons(a)                # las armas encontradas pasan al depósito (o se venden si no hay lugar)
+	var found := Profile.keep_found_weapons(a)   # las armas encontradas pasan al depósito (o se cobran si ya las tenías o no hay lugar)
 	Profile.undeploy(a)                          # lo que no se usó vuelve al depósito
+	var items := a.inventory.items.duplicate()
 	var earned := a.inventory.total_value()
 	Profile.add_credits(earned)                  # el botín extraído se cobra en créditos
 	var raid_id := Profile.end_raid("extraido")
+	var prog := Progression.record({"mode": mode, "result": "extraido", "kills": _kills, "loot": earned + int(found.cr), "map": map_id})
 	Profile.end_batch()
 	Sfx.play_ui("ui_confirm", 0.0)
 	_report("extraido", earned, raid_id)
 	match_over.emit({"result": "extraido", "where": label, "value": earned, "kills": _kills, "time": _t,
-		"items": a.inventory.items.duplicate()})
+		"items": items, "found": found, "mode": mode, "map": map_id, "bot_level": bot_level, "progress": prog})
 
 func _on_player_died(info: Dictionary) -> void:
 	if over:
+		return
+	if mode == "rapida":
+		_end_quick(false, "Caíste")
 		return
 	over = true
 	Profile.begin_batch()
 	Profile.save()                               # el desgaste del casco y del chaleco queda guardado aunque se muera
 	var raid_id := Profile.end_raid("muerto")
+	var prog := Progression.record({"mode": mode, "result": "muerto", "kills": _kills, "map": map_id})
 	Profile.end_batch()
 	_report("muerto", 0, raid_id)
 	if inventory_screen and is_instance_valid(inventory_screen):
@@ -392,4 +472,4 @@ func _on_player_died(info: Dictionary) -> void:
 		hud.inventory_open = false
 	await get_tree().create_timer(2.5).timeout
 	match_over.emit({"result": "muerto", "cause": str(info.get("type", "")), "value": 0, "kills": _kills, "time": _t,
-		"lost": player.inventory.total_value()})
+		"lost": player.inventory.total_value(), "mode": mode, "map": map_id, "bot_level": bot_level, "progress": prog})

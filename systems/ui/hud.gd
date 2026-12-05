@@ -292,7 +292,11 @@ func _process(delta: float) -> void:
 		_lbl.ammo.text = "—"
 		_lbl.weapon.text = ""
 	_lbl.weapon.text += "\n● %d × %s" % [int(player.grenades.get(player.grenade_kind, 0)), str(Explosion.defs().get(player.grenade_kind, {}).get("name", "")).replace("Granada de ", "").replace("Granada ", "")]
-	_lbl.loot.text = "Botín: $%d" % player.inventory.total_value()
+	if game is Game and (game as Game).mode == "rapida":
+		var q := Progression.cfg("quick")
+		_lbl.loot.text = "Premio: %d CR" % (int(q.cr_play) + int(q.cr_kill) * (game as Game)._kills)      # en la partida rápida el botín no se cobra
+	else:
+		_lbl.loot.text = "Botín: $%d" % player.inventory.total_value()
 	if tower:
 		var fi := tower.floor_at(player.global_position.y)
 		_lbl.floor.text = ("PISO %s" % str((tower.data.floors[fi] as Dictionary).get("tag", fi)).trim_prefix("B")) if fi < tower.data.floors.size() else ("SUPERFICIE" if tower.data.get("name", "") == "Abismo Vertical" else "AZOTEA")

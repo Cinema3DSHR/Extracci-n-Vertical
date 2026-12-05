@@ -152,7 +152,7 @@ func t_inventario() -> String:
 			return "objeto sin definición: %s" % it[0]
 	var inv := Inventory.new()
 	inv.add("cash", 2)
-	if inv.total_value() != 240:
+	if inv.total_value() != 2 * int(Inventory.def("cash").value):
 		return "valor del inventario"
 	return ""
 
@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "cierre", "bots", "relleno"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "cierre", "bots", "relleno", "economia", "rapida"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -735,6 +735,7 @@ func g_deposito(p: Actor) -> String:
 	if Profile.stash_cap != 30 or Profile.slots_total() != 11:
 		return "estado inicial: celdas %d espacios %d (esperaba 30 y 11)" % [Profile.stash_cap, Profile.slots_total()]
 	Profile.credits = 99999
+	Profile.xp = 100000                     # el equipo de nivel alto pide nivel de jugador (Progression.gear_min_level)
 	if not Profile.buy_gear("vest_2") or Profile.gear.size() != 1:
 		return "no se compró el chaleco"
 	var base := Profile.stash_used()
@@ -999,6 +1000,8 @@ func g_dos_largas(p: Actor) -> String:
 func g_flujo(p: Actor) -> String:
 	# Recorrido completo del depósito a la partida y vuelta: nada se pierde ni se inventa
 	Profile.reset()
+	Profile.contents = {"vest": [], "belt": [], "pack": []}     # (reset ya carga los contenedores: se vacían para medir desde cero)
+	Profile._fit_contents()
 	Profile.credits = 10000
 	Profile.supplies = {"bandage": 4, "medkit": 2, "inj_life": 2, "g_frag": 3}
 	Profile.ammo = {"556_std": 150, "45acp_std": 40}
@@ -1388,4 +1391,163 @@ func g_relleno(p: Actor) -> String:
 	if rb.alive_count() != 0:
 		return "con los rellenos desactivados no debe haber ninguno"
 	rb.queue_free()
+	return ""
+
+## Progresión y economía (0.37): nivel y premio, destreza que mueve a los rivales, contratos que pagan una sola vez, armas repetidas que
+## se cobran (y las propias no), sin doble cobro con el depósito lleno, reparación, kit contra la bancarrota, ofertas, nivel del equipo, paquetes.
+func g_economia(p: Actor) -> String:
+	Profile.reset()
+	if Progression.level_info(0).level != 1 or Progression.level_info(Progression.xp_need(1)).level != 2:
+		return "curva de nivel mal armada"
+	var cr := Profile.credits
+	var up := Progression.add_xp(Progression.xp_need(1))
+	if up != [2] or Profile.credits != cr + Progression.level_reward(2):
+		return "subir de nivel debía pagar el premio una vez (%s, %d)" % [str(up), Profile.credits - cr]
+	# destreza: perder seguido baja a los rivales, ganar seguido los sube
+	Profile.xp = 4000
+	var base := Progression.bot_level()
+	Profile.history = []
+	for i in 10:
+		Profile.history.append({"m": "extraccion", "r": "muerto", "k": 0, "ok": false})
+	var low := Progression.bot_level()
+	Profile.history = []
+	for i in 10:
+		Profile.history.append({"m": "extraccion", "r": "extraido", "k": 4, "ok": true})
+	var high := Progression.bot_level()
+	if not (low < base and high > base):
+		return "la destreza no mueve a los rivales (bajo %d, base %d, alto %d)" % [low, base, high]
+	# contratos: iguales en el mismo día y se cobran una sola vez
+	Profile.contracts = {}
+	var a := JSON.stringify(Progression.contracts())
+	Profile.contracts = {}
+	if JSON.stringify(Progression.contracts()) != a or Progression.contracts().size() != 3:
+		return "los contratos del día no son fijos"
+	var kc: Dictionary = {}
+	for c in Progression.contracts():
+		if str(c.kind) == "kills":
+			kc = c
+	if kc.is_empty():
+		Profile.contracts.list[0] = {"kind": "kills", "goal": 5, "cr": 350, "xp": 140, "text": "Abatí %d rivales", "prog": 0, "done": false}
+		kc = Profile.contracts.list[0]
+	cr = Profile.credits
+	var rep := Progression.record({"mode": "extraccion", "result": "muerto", "kills": 50, "map": "torre"})
+	if not bool(kc.done) or int(rep.contract_cr) < int(kc.cr):
+		return "el contrato de bajas no se cobró"
+	var rep2 := Progression.record({"mode": "extraccion", "result": "muerto", "kills": 50, "map": "torre"})
+	for d in rep2.contracts:
+		if str(d.text) == Progression.contract_text(kc):
+			return "un contrato se cobró dos veces"
+	# armas encontradas: la propia no cuenta, la repetida se cobra al 25 %, la nueva va al depósito
+	Profile.reset()
+	Profile.equipped = {"primary": "m4a1", "secondary": "m1911"}
+	for slot in p.weapons.keys():
+		(p.weapons[slot] as Node).queue_free()
+	p.weapons.clear()
+	p.inventory.items.clear()
+	p.give_weapon("primary", "m4a1")
+	p.give_weapon("secondary", "m1911")
+	p.give_weapon("back", "m4a1")                          # otra M4A1 encontrada
+	p.inventory.add("w_deagle", 1)                       # pistola de repuesto en la mochila
+	cr = Profile.credits
+	var f := Profile.keep_found_weapons(p)
+	var dup := int(Profile.weapon_price("m4a1") * float(Progression.cfg("found_weapon").duplicate_rate))
+	if f.kept != ["deagle"] or f.sold != ["m4a1"] or int(f.cr) != dup or Profile.credits != cr + dup:
+		return "armas encontradas mal resueltas: %s (repetida %d)" % [str(f), dup]
+	# con el depósito lleno se cobra UNA vez (antes se contaba también en el botín)
+	Profile.stash_cap = Profile.stash_used()
+	p.inventory.items.clear()
+	p.inventory.add("w_revolver_3", 1)
+	(p.weapons["back"] as Node).queue_free()
+	p.weapons.erase("back")
+	cr = Profile.credits
+	f = Profile.keep_found_weapons(p)
+	var loot_after := p.inventory.total_value()
+	if Profile.credits != cr + int(Profile.weapon_price("revolver_3") * 0.4) or loot_after != 0:
+		return "arma sin lugar: se cobró %d y quedó %d en el botín" % [Profile.credits - cr, loot_after]
+	Profile.stash_cap = 30
+	# reparación
+	Profile.worn["vest"].dur = 10.0
+	var rc := Progression.repair_cost("vest")
+	cr = Profile.credits
+	if rc <= 0 or not Progression.repair("vest") or Profile.credits != cr - rc or float(Profile.worn["vest"].dur) != float(Gear.def("vest_1").dur):
+		return "la reparación no cobró o no reparó"
+	if Progression.repair_cost("vest") != 0:
+		return "una pieza nueva no debe costar reparación"
+	# kit de reposición: sólo en bancarrota y una vez por período
+	Profile.credits = 0
+	Profile.ammo = {}
+	Profile.contents = {"vest": [], "belt": [], "pack": []}
+	Profile._fit_contents()
+	Profile.kit_t = 0
+	if Progression.emergency_kit() == "" or Profile.rounds("m4a1", "std") <= 0:
+		return "sin créditos ni munición debía llegar el kit de reposición"
+	Profile.ammo = {}
+	if Progression.emergency_kit() != "":
+		return "el kit de reposición se dio dos veces seguidas"
+	# ofertas: fijas en el día y cobradas con descuento
+	if JSON.stringify(Progression.deals()) != JSON.stringify(Progression.deals()) or Progression.deals().size() != 3:
+		return "las ofertas del día no son fijas"
+	Profile.credits = 100000
+	for d in Progression.deals():
+		if str(d.t) == "supply":
+			cr = Profile.credits
+			Profile.buy_supply(str(d.id))
+			if Profile.credits != cr - Progression.supply_price(str(d.id)) or Progression.supply_price(str(d.id)) >= Profile.supply_price(str(d.id)):
+				return "la oferta no se cobró con descuento"
+	# equipo por nivel
+	Profile.xp = 0
+	if Profile.can_buy_gear("helmet_3"):
+		return "el casco táctico pide nivel %d" % Progression.gear_min_level("helmet_3")
+	Profile.xp = 100000
+	if not Profile.can_buy_gear("helmet_3"):
+		return "con nivel alto debía poder comprarse el casco táctico"
+	# paquete
+	var b: Dictionary = Progression.bundles()[0]
+	var before := int(Profile.supplies.get("bandage", 0))
+	cr = Profile.credits
+	if not Progression.buy_bundle(b) or Profile.credits != cr - Progression.bundle_price(b) or int(Profile.supplies.get("bandage", 0)) != before + int(b.items.get("bandage", 0)):
+		return "el paquete no entregó lo que dice"
+	Profile.reset()
+	return ""
+
+## PARTIDA RÁPIDA: sale con equipo prestado (el depósito no se toca), si mueren todos los rivales gana, cobra el premio y no guarda botín.
+func g_rapida(_p: Actor) -> String:
+	Profile.reset()
+	var snap := JSON.stringify([Profile.supplies, Profile.ammo, Profile.contents, Profile.owned])
+	var cr := Profile.credits
+	var q := Game.new()
+	q.mode = "rapida"
+	var got := {}
+	q.match_over.connect(func(r): got.merge(r))
+	add_child(q)
+	await _wait_phys(20)
+	if not Profile.raid.is_empty():
+		q.queue_free()
+		return "la partida rápida no debe abrir una partida con riesgo"
+	var pr: Firearm = q.player.weapons.get("primary")
+	if pr == null or pr.reserve <= 0 or q.player.inventory.count("bandage") <= 0:
+		q.queue_free()
+		return "el equipo prestado no llegó (arma %s)" % str(pr)
+	if JSON.stringify([Profile.supplies, Profile.ammo, Profile.contents, Profile.owned]) != snap:
+		q.queue_free()
+		return "la partida rápida sacó cosas del depósito"
+	q.player.inventory.add("hard_drive", 3)               # lo encontrado no se cobra
+	for e in q.tower.enemies:
+		if is_instance_valid(e) and not e.is_dead():
+			e.take_damage({"damage": 9999.0, "type": "bullet", "zone": "head", "shooter": q.player})
+	for i in 30:
+		await _wait_phys(2)
+		if not got.is_empty():
+			break
+	q.queue_free()
+	if got.is_empty() or not bool(got.get("win", false)):
+		return "eliminar a todos debía ganar la partida rápida (%s)" % str(got)
+	var qc := Progression.cfg("quick")
+	var expect := int(qc.cr_play) + int(qc.cr_win) + int(qc.cr_kill) * int(got.kills)
+	var paid := Profile.credits - cr - int(got.progress.contract_cr) - int(got.progress.level_cr)
+	if paid != expect:
+		return "premio de la partida rápida: %d, esperado %d" % [paid, expect]
+	if JSON.stringify([Profile.supplies, Profile.ammo, Profile.contents, Profile.owned]) != snap:
+		return "la partida rápida cambió el depósito al terminar"
+	Profile.reset()
 	return ""

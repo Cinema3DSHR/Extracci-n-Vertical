@@ -14,8 +14,14 @@
 * Armas: repartir mejor los colores arma por arma (todas ya tienen la piel al 35 %: `tools/weapon_skin`).
 * Personajes: más variedad de colores por equipo/clase y mejorar el contraste entre amigos y enemigos.
 
+## Economía y tienda (0.37, ver `docs/ECONOMIA_Y_PROGRESION.md` §8)
+* Probar el ciclo en el teléfono (5 extracciones + 5 partidas rápidas) y ajustar `data/economy.json` con los créditos reales.
+* Facturación de Google Play para PREMIUM (campaña y pieles) y validación en el servidor; pieles con las paletas de líneas.
+* Contratos semanales y temporada con premios de aspecto. Contenido de la HISTORIA (lo define el dueño).
+* Munición de más en los contenedores: si se guarda más de 5 cargadores de un tipo, el sobrante no pasa al arma (vuelve al extraer, se pierde al morir). Decidir si se sube el tope o se avisa en el depósito.
+
 ## Más adelante
-* Progresión: experiencia, resistencia/velocidad del operador, chaleco, cargadores con más capacidad, economía (armas y munición cara).
+* Progresión: resistencia/velocidad del operador (nivel, XP, contratos y equipo por nivel ya están en 0.37).
 * Modos de juego (`docs/MODOS_DE_JUEGO.md`) y online hasta 20 jugadores (`docs/ANALISIS_VISION_BALAS_ONLINE.md`, `docs/MULTIJUGADOR.md`): servidor autoritativo, visibilidad por rayos, cámara de muerte sin cámara lenta pero con rayos X en cada impacto. IA por perfiles.
 * Rendimiento del rayos X: `docs/RENDIMIENTO.md`.
 * Colores sólidos pálidos: elegir entre pocos / medios / full.

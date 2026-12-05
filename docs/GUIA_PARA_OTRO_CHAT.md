@@ -8,6 +8,8 @@ Shooter táctico de extracción 2.5D para Android (Godot 4.7.2, GDScript, GL Com
 **Publicado (rama `main`, APK en el Release v177):** puntería corregida, formas de los rayos X, una sola anatomía, cierre del juego sin abortar.
 **Sólo en la rama `ccr-8c5f228f-ssghme` (NO publicado, sin APK):** una sola anatomía v3 + limpieza de archivos, ajustes de rendimiento del rayos X, alcance máximo de la bala (2×), precalentado de shaders, y toda la documentación nueva.
 
+**Ciclo de juego (0.37, rama de la sesión):** nivel/XP, destreza que mueve a los rivales, contratos diarios, PARTIDA RÁPIDA, TIENDA con ofertas/vender/premium, resumen con JUGAR OTRA, HISTORIA reservada: `docs/ECONOMIA_Y_PROGRESION.md`.
+
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
 2. **Probar de verdad:** `tools/run_tests.sh` (20 pruebas, debe terminar con 0 fallas y sin `SCRIPT ERROR`). Imágenes: `xvfb-run -a godot --path . --rendering-driver opengl3 tests/shots.tscn -- <carpeta> [escenario]`; rayos X: `tests/anatomia_shots.tscn -- <carpeta> v3` (con `XSHAPE=0|1` para la forma); puntería: `tests/punteria_quieto.tscn`; analizador: `tests/anatomia_rendimiento.tscn`. **Nunca inventar resultados**: si algo no se pudo medir (por ejemplo el teléfono), decirlo.

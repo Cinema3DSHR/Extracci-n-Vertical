@@ -1,0 +1,60 @@
+{
+ "_doc": "Economía y progresión (ver docs/ECONOMIA_Y_PROGRESION.md). Todo se gana jugando con créditos (CR); el dinero real sólo compra cosas que no dan ventaja (cosméticos y campaña). Los números de balance viven acá.",
+ "xp": {
+  "_doc": "Experiencia por partida. Nivel n → n+1 pide base + step·(n−1) XP. Al subir de nivel se cobran level_cr_base + level_cr_step·nivel créditos.",
+  "base": 400, "step": 150, "max_level": 50,
+  "extract": 150, "kill": 40, "loot_div": 20, "death": 30, "abandon": 0, "quick_kill": 30, "quick_win": 100, "quick_play": 20,
+  "level_cr_base": 200, "level_cr_step": 50
+ },
+ "skill": {
+  "_doc": "Destreza 0–1 con las últimas `window` partidas: extracciones, bajas por partida y muertes. Mueve el nivel de los rivales ±`spread` alrededor del que da el nivel del jugador.",
+  "window": 10, "w_extract": 0.5, "w_kills": 0.3, "w_alive": 0.2, "kills_ref": 3.0, "spread": 2, "levels_per_bot": 3
+ },
+ "gear_level": {"_doc": "Nivel de jugador que pide cada nivel de equipo para comprarlo (lo encontrado o ya comprado se usa igual).", "1": 1, "2": 3, "3": 6, "4": 10},
+ "repair": {"_doc": "Reparar casco/chaleco: rate × precio × fracción gastada.", "rate": 0.45},
+ "found_weapon": {"_doc": "Arma encontrada que ya tenés: se cobra este porcentaje del precio al extraer (antes se perdía).", "duplicate_rate": 0.25},
+ "emergency": {"_doc": "Kit de reposición gratis (una vez cada 20 h) si no te alcanza para salir: sin créditos y sin munición para el arma principal.", "below_cr": 600, "hours": 20, "ammo_boxes": 2, "bandages": 2},
+ "quick": {"_doc": "PARTIDA RÁPIDA: contra la IA, con equipo prestado; no se pierde ni se gana equipo. Sólo créditos y XP.", "seconds": 300, "cr_kill": 60, "cr_win": 150, "cr_play": 20, "mags": 5, "bandages": 2, "medkit": 1, "frag": 1, "hunt_every": 25.0},
+ "deals": {"_doc": "Ofertas del día: `count` artículos con descuento, iguales para todos ese día.", "count": 3, "discounts": [15, 20, 30]},
+ "bundles": [
+  {"id": "kit_medico", "name": "Kit médico", "desc": "3 vendas, 1 botiquín y 1 inyección de vida.", "items": {"bandage": 3, "medkit": 1, "inj_life": 1}, "off": 10},
+  {"id": "kit_cirujano", "name": "Kit de cirujano", "desc": "1 kit quirúrgico, 1 botiquín y 2 vendas.", "items": {"surgical_kit": 1, "medkit": 1, "bandage": 2}, "off": 10},
+  {"id": "kit_asalto", "name": "Kit de asalto", "desc": "2 granadas de fragmentación, 1 de humo y 1 aturdidora.", "items": {"g_frag": 2, "g_smoke": 1, "g_stun": 1}, "off": 10}
+ ],
+ "contracts": {
+  "_doc": "Contratos diarios: 3 por día, iguales para todos ese día. kind: extract (extracciones), kills (bajas en cualquier modo), loot (una extracción con al menos goal CR), quick_win (partidas rápidas ganadas), map (extraer en ese mapa).",
+  "per_day": 3,
+  "pool": [
+   {"kind": "extract", "goal": 1, "cr": 300, "xp": 120, "text": "Extraé con vida %d vez"},
+   {"kind": "extract", "goal": 2, "cr": 650, "xp": 220, "text": "Extraé con vida %d veces"},
+   {"kind": "kills", "goal": 5, "cr": 350, "xp": 140, "text": "Abatí %d rivales"},
+   {"kind": "kills", "goal": 12, "cr": 800, "xp": 260, "text": "Abatí %d rivales"},
+   {"kind": "loot", "goal": 1500, "cr": 500, "xp": 180, "text": "Extraé con %d CR de botín o más"},
+   {"kind": "quick_win", "goal": 2, "cr": 300, "xp": 120, "text": "Ganá %d partidas rápidas"},
+   {"kind": "map", "goal": 1, "map": "abismo", "cr": 450, "xp": 160, "text": "Extraé %d vez en Abismo Vertical"},
+   {"kind": "map", "goal": 1, "map": "torre", "cr": 400, "xp": 150, "text": "Extraé %d vez en Torre Alfa"}
+  ]
+ },
+ "premium": {
+  "_doc": "Tienda con dinero real (PREPARADA, sin cobro todavía: falta Google Play Billing). Nunca vende créditos, armas, munición, consumibles ni protección.",
+  "items": [
+   {"id": "campana_completa", "name": "Desbloqueo de campaña", "desc": "Capítulos 4 en adelante de la HISTORIA (los 3 primeros son gratis).", "price": "US$ 3,99", "kind": "campaign"},
+   {"id": "pieles_operador_1", "name": "Pieles de operador · Serie 1", "desc": "4 combinaciones de color para tu operador. Sólo aspecto.", "price": "US$ 1,99", "kind": "cosmetic"},
+   {"id": "pieles_arma_1", "name": "Pieles de arma · Serie 1", "desc": "Colores de línea y cuerpo para todas tus armas. Sólo aspecto.", "price": "US$ 1,99", "kind": "cosmetic"},
+   {"id": "apoyo", "name": "Paquete de apoyo al desarrollo", "desc": "Insignia de fundador en el ranking y pieles exclusivas. Sin ventajas en combate.", "price": "US$ 4,99", "kind": "cosmetic"}
+  ]
+ },
+ "campaign": {
+  "_doc": "HISTORIA: capítulos (contenido a definir con el dueño). free = jugable sin pagar.",
+  "chapters": [
+   {"n": 1, "name": "Llegada a la Torre", "free": true},
+   {"n": 2, "name": "El laboratorio del P4", "free": true},
+   {"n": 3, "name": "Caída al Abismo", "free": true},
+   {"n": 4, "name": "Señal en la azotea", "free": false},
+   {"n": 5, "name": "Apagón", "free": false},
+   {"n": 6, "name": "La bóveda roja", "free": false},
+   {"n": 7, "name": "Infiltración", "free": false},
+   {"n": 8, "name": "Extracción final", "free": false}
+  ]
+ }
+}

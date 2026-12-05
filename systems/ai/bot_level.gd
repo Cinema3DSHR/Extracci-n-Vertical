@@ -1,16 +1,17 @@
 class_name BotLevel
 extends RefCounted
-## Nivel de los rivales controlados por la IA (1 a 10). Sube con lo que el jugador progresa (extracciones y partidas jugadas), así cada
+## Nivel de los rivales controlados por la IA (1 a 10). Sale del nivel del jugador y de su destreza reciente (Progression), así cada
 ## uno se enfrenta a rivales parecidos a su nivel. Cambia reflejos, puntería, vista, oído, vida, ganas de saquear y si recorren el mapa.
 
 const MAX := 10
 
-## Nivel según el progreso del jugador: 1 al empezar; +1 por extracción y +1 cada 3 partidas.
+## (Fórmula vieja, se conserva para comparar en las pruebas: +1 por extracción y +1 cada 3 partidas.)
 static func level_for(raids: int, extractions: int) -> int:
 	return clampi(1 + extractions + raids / 3, 1, MAX)
 
+## Nivel de los rivales para la próxima partida: sale del nivel del jugador y de su destreza reciente (Progression.bot_level).
 static func current() -> int:
-	return level_for(Profile.raids, Profile.extractions)
+	return Progression.bot_level()
 
 ## Parámetros del nivel (0 = nivel 1, 1 = nivel 10). Se muestran en docs/IA_ENEMIGOS.md.
 static func params(level: int) -> Dictionary:

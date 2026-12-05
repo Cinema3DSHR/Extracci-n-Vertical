@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 0.37 Ciclo de juego: nivel, destreza, contratos, partida rápida, tienda nueva y resumen con JUGAR OTRA
+- **Auditoría del recorrido del jugador** (`docs/ECONOMIA_Y_PROGRESION.md` §1). Arreglos: el menú tenía la mitad de los botones **fuera de la pantalla** a 720 px; un jugador nuevo salía **sin munición de repuesto** (contenedores vacíos): ahora arranca cargado y se avisa si salís vacío (cargar automático / salir así / ir al depósito); el **arma repetida encontrada desaparecía** (ahora se cobra al 25 %); una pistola de repuesto con el depósito lleno **se cobraba dos veces** (prueba que falla con el código viejo).
+- **Nivel de jugador por XP** con premio en créditos, **destreza** de las últimas 10 partidas y **rivales que siguen tu nivel ± tu destreza** (`Progression.bot_level`; reemplaza la fórmula por cantidad de partidas). Equipo de nivel 2/3/4 se compra desde el nivel 3/6/10.
+- **Contratos diarios** (3, iguales para todos el mismo día; se cobran solos): extraer, abatir, botín mínimo, mapa, partidas rápidas. A la vista en el menú y en el resumen.
+- **PARTIDA RÁPIDA** (`Game.mode = "rapida"`): 5 min contra la misma IA, equipo prestado, sin riesgo; los rivales te buscan cada 25 s; premio 20 + 60 por baja + 150 por ganar. No toca el depósito ni cobra lo encontrado.
+- **Pantalla de resultado** (`ResultScreen`): créditos por rubro (botín, armas al depósito, armas usadas, contratos, nivel), XP y nivel, contratos, nivel de los rivales de la próxima y **JUGAR OTRA**.
+- **TIENDA** (antes Mercado, `Market`): tarjetas con ícono y precio en pestañas OFERTAS (3 descuentos del día + paquetes −10 %), MEDICINA, GRANADAS, EQUIPO (con **reparación** de casco/chaleco), DEPÓSITO, **VENDER** y **PREMIUM** (sólo aspecto y campaña; precios de referencia, «próximamente»: falta la facturación de Google Play). Botón destacado en el menú.
+- **Kit de reposición** gratis cada 20 h si te quedás sin créditos ni munición (nadie queda sin poder jugar).
+- **HISTORIA** (`CampaignScreen`): 8 capítulos, 1–3 gratis y el resto con un único Desbloqueo de campaña (recomendación en el documento); todos «próximamente».
+- **Botín rebalanceado** (`data/loot_tables.json`, `data/items.json`): las armas pesan ~35 % de antes (eran ~90 % del valor de una caja); componentes, billetes y discos valen más.
+- Datos de balance en `data/economy.json`. Pruebas: 36 de 36 (`economia`, `rapida` nuevas; `inventario`, `deposito` y `flujo` ajustadas a los valores nuevos). Capturas: `tests/economia_shots.tscn`.
+
 ## 0.36 Cuenta lista para publicar: borrar cuenta, recuperar contraseña, nombres filtrados, SQL probado
 - **Borrar la cuenta** (`delete_my_account`, botón BORRAR MI CUENTA con confirmación escribiendo BORRAR): borra usuario, perfil, ranking, partidas, logros, salas y progreso en la nube. Páginas para Google Play: `docs/eliminar_cuenta.html` y `docs/privacidad.html` (borrador: revisarlo antes de publicar y publicarlo con GitHub Pages).
 - **Recuperar contraseña** (`Online.request_recovery/reset_password`, pantalla CUENTA → «¿Olvidaste tu contraseña?»): código por correo + contraseña nueva, sin salir del juego. **Falta del dueño:** con el correo por defecto de Supabase (Free) la plantilla no se puede cambiar (llega un enlace, no un código) y sólo salen 2 correos por hora: hace falta un SMTP propio (Resend/Brevo, plan gratis) y después poner la plantilla con `{{ .Token }}` (`mailer_templates_recovery_content`).

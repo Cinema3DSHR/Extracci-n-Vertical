@@ -76,3 +76,9 @@
 | Curación | `actor/injuries.gd` (`wounds/plan/apply_plan`), `actor.gd` (`use_medical/heal_wound/quick_heal/charge`) | Puntos de gravedad por consumible, de lo más grave a lo más leve; se interrumpe sin perder lo gastado (`charge`). | `Anatomía` |
 | Pantallas | `ui/stash_screen.gd` (depósito y equipo), `ui/raid_inventory.gd` (inventario sobre el mapa), `ui/market.gd`, `ui/operator_stage.gd`, `ui/weapon_icons.gd`, `ui/safe_scroll.gd` | Arrastrar y soltar entre depósito, puestos y contenedores; rayos X sobre el operador real; listas con desplazamiento táctil que no aprietan botones. | `Profile`, `Carry`, `AnatomyBody` |
 | En línea | `net/online.gd`, `net/net_mesh.gd`, `net/interest_grid.gd`, `net/phoenix_socket.gd`, `net/remote_ghost.gd`, `supabase/migrations/*.sql`, `data/online.json` | Perfil/ranking por REST y tiempo real por cuadrantes (Supabase). Ver `docs/ONLINE.md`. | `Game`, `NoiseBus`, `Sfx` |
+
+## Progresión, economía y tienda (0.37)
+* `Progression` (`systems/core/progression.gd`, estático) + `data/economy.json`: nivel por XP, destreza, nivel de los rivales, contratos diarios, ofertas del día, paquetes, reparación, kit de reposición, catálogo premium y capítulos. El estado vive en `Profile` (`xp`, `history`, `contracts`, `kit_t`, `premium`) y viaja a la nube con el resto.
+* `Progression.record(r)` se llama UNA vez por partida dentro del guardado del resultado (`Game._on_extracted/_on_player_died/_end_quick`, abandono): reparte XP, contratos y premios en un solo guardado.
+* `Game.mode`: `"extraccion"` (con riesgo, `Profile.begin_raid/deploy`) o `"rapida"` (equipo prestado, no toca el depósito). `ResultScreen` muestra el resumen y JUGAR OTRA; `Market` es la TIENDA con pestañas; `CampaignScreen` la HISTORIA.
+* Números fijos: armas repetidas 25 %, venta 40 % (armas/equipo) y 50 % (consumibles/munición), reparación 45 % × gasto, equipo por nivel 1/3/6/10.

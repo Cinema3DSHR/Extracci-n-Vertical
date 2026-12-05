@@ -64,6 +64,14 @@ func stash_used() -> int:
 func stash_free() -> int:
 	return stash_cap - stash_used()
 
+## ¿Los contenedores (chaleco, cinturón, mochila) están vacíos? Se avisa antes de salir sin munición extra.
+func carry_empty() -> bool:
+	for k in ["vest", "belt", "pack"]:
+		for e in contents.get(k, []):
+			if e is Dictionary:
+				return false
+	return true
+
 func buy_stash_space() -> bool:
 	if stash_cap >= STASH_MAX or credits < STASH_UPGRADE_PRICE:
 		return false
@@ -74,13 +82,14 @@ func buy_stash_space() -> bool:
 	return true
 
 ## Compra una pieza de equipo (va al depósito).
+## Pide el nivel de jugador del equipo (Progression.gear_min_level) y paga el precio del día (con oferta si la tiene).
 func can_buy_gear(id: String) -> bool:
-	return Gear.is_gear(id) and credits >= int(Gear.def(id).price) and stash_free() > 0
+	return Gear.is_gear(id) and Progression.level() >= Progression.gear_min_level(id) and credits >= Progression.gear_price(id) and stash_free() > 0
 
 func buy_gear(id: String) -> bool:
 	if not can_buy_gear(id):
 		return false
-	credits -= int(Gear.def(id).price)
+	credits -= Progression.gear_price(id)
 	gear.append(Gear.piece(id))
 	save()
 	changed.emit()
@@ -288,24 +297,44 @@ func undeploy(actor: Actor) -> void:
 
 ## Lo encontrado en la partida que se conserva: armas (en la mano, en la espalda o pistolas de repuesto de la mochila) pasan al depósito si
 ## hay lugar; si no hay, las armas se venden. Se llama al extraer, antes de contar el botín.
-func keep_found_weapons(actor: Actor) -> void:
+## Las armas que ya se tenían no se pierden: se cobran como «arma usada» (economy.json → found_weapon.duplicate_rate). Las armas con las que
+## salió el jugador (las equipadas) no cuentan como encontradas. Devuelve {kept: [ids al depósito], sold: [ids cobrados], cr: créditos}.
+func keep_found_weapons(actor: Actor) -> Dictionary:
+	var rep := {"kept": [], "sold": [], "cr": 0}
 	var found: Array = []
+	var mine := {}
+	for slot in ["primary", "secondary"]:
+		var e := str(equipped.get(slot, ""))
+		if e != "":
+			mine[e] = int(mine.get(e, 0)) + 1
 	for slot in actor.weapons:
-		found.append((actor.weapons[slot] as Firearm).id)
+		var wid := (actor.weapons[slot] as Firearm).id
+		if int(mine.get(wid, 0)) > 0:
+			mine[wid] = int(mine[wid]) - 1          # la que trajo de casa
+			continue
+		found.append(wid)
 	for id in actor.inventory.items.keys():
 		if str(id).begins_with("w_") and str(Inventory.def(str(id)).get("type", "")) == "arma":
 			for i in actor.inventory.count(str(id)):
 				found.append(str(Inventory.def(str(id)).weapon))
-			if stash_free() >= 1:
-				actor.inventory.remove(str(id), actor.inventory.count(str(id)))     # (si no hay lugar, se vende con el botín)
+			actor.inventory.remove(str(id), actor.inventory.count(str(id)))     # se resuelve abajo (depósito o cobro); antes, sin lugar, se cobraba dos veces
 	for wid in found:
-		if owned.has(wid) or not Firearm.all_stats().has(wid):
+		if not Firearm.all_stats().has(wid):
 			continue
-		if stash_free() >= 1:
+		var v := 0
+		if owned.has(wid):
+			v = int(weapon_price(wid) * float(Progression.cfg("found_weapon").get("duplicate_rate", 0.25)))
+		elif stash_free() >= 1:
 			owned.append(wid)
+			rep.kept.append(wid)
+			continue
 		else:
-			credits += int(weapon_price(wid) * 0.4)
+			v = int(weapon_price(wid) * 0.4)
+		credits += v
+		rep.cr = int(rep.cr) + v
+		rep.sold.append(wid)
 	save()
+	return rep
 
 ## Valor de venta de algo del depósito ({t, id, n, idx}): armas y equipo 40 %, consumibles y munición 50 %.
 func sell_value(e: Dictionary) -> int:
@@ -361,7 +390,7 @@ func buy_mag(weapon_id: String) -> bool:
 	return true
 
 func buy_supply(id: String) -> bool:
-	var pr := supply_price(id)
+	var pr := Progression.supply_price(id)          # precio del día (oferta)
 	var st := Carry.stack_of(id)
 	var needs_cell := int(supplies.get(id, 0)) % maxi(st, 1) == 0
 	if credits < pr or (needs_cell and stash_free() < 1):
@@ -393,6 +422,12 @@ func reset() -> void:
 	raids = 0
 	extractions = 0
 	raid = {}
+	xp = 0
+	history = []
+	contracts = {}
+	kit_t = 0
+	premium = []
+	auto_fill()                                  # la primera partida sale con munición y vendas en los contenedores
 	save()
 	changed.emit()
 
@@ -483,9 +518,15 @@ signal saved                       ## cada vez que se guarda en disco (el client
 func to_dict() -> Dictionary:
 	return {"credits": credits, "owned": owned, "equipped": equipped, "ammo": ammo, "selected": selected, "specialty": specialty,
 		"supplies": supplies, "stash_cap": stash_cap, "gear": gear, "worn": worn, "contents": contents, "mag": mag_lvl,
-		"raids": raids, "extractions": extractions, "raid": raid}
+		"raids": raids, "extractions": extractions, "raid": raid, "xp": xp, "history": history, "contracts": contracts, "kit_t": kit_t,
+		"premium": premium}
 
 ## Estadísticas para el nivel de los rivales (ver BotLevel) y registro de la partida en curso.
+var xp := 0                        ## experiencia (nivel: Progression.level_info)
+var history: Array = []            ## últimas partidas para la destreza: [{m, r, k, ok}]
+var contracts := {}                ## contratos del día {day, list}
+var kit_t := 0                     ## última vez que se dio el kit de reposición (unix)
+var premium: Array = []            ## compras con dinero real (cosméticos / campaña); hoy vacío: falta la facturación
 var raids := 0                     ## partidas terminadas (cualquier resultado)
 var extractions := 0               ## extracciones logradas
 var raid := {}                     ## partida abierta: {id, t, map}. Si al abrir el juego sigue acá, la partida se cortó (ver recover_raid)
@@ -574,6 +615,11 @@ func from_dict(d: Dictionary) -> void:
 	raids = int(d.get("raids", 0))
 	extractions = int(d.get("extractions", 0))
 	raid = d.get("raid", {}) if d.get("raid", {}) is Dictionary else {}
+	xp = int(d.get("xp", 0))
+	history = d.get("history", []) if d.get("history", []) is Array else []
+	contracts = d.get("contracts", {}) if d.get("contracts", {}) is Dictionary else {}
+	kit_t = int(d.get("kit_t", 0))
+	premium = d.get("premium", []) if d.get("premium", []) is Array else []
 	_fit_contents()
 	specialty = str(d.get("specialty", "radar"))
 	if not Specialty.DEFS.has(specialty):

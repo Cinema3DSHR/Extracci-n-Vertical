@@ -3,7 +3,7 @@
 Los rivales usan el mismo `ActorInput` que un jugador. Estados: PATRULLA → ALERTA → COMBATE → BÚSQUEDA, y desde 0.35 **SAQUEO** (va a la caja u objeto sin tocar más cercano del piso, la abre como un jugador —con el cuchillo o forzándola, con su ruido— y se queda con el botín) y **RECORRIDO** (si no quedan cajas en el piso, toma una escalera de mano hacia un piso con botín). Si oye un ruido o ve al jugador, abandona lo que hacía. Si una meta no se alcanza (se traba 4 s sin avanzar o pasan 40 s) la descarta 90 s. Al morir dejan en el piso lo que habían saqueado («sus créditos») además de su arma.
 
 ## Nivel (1 a 10, `BotLevel`)
-Nivel = 1 + extracciones + partidas/3 (tope 10), guardado en el perfil (`raids`, `extractions`). Todos los rivales de la partida usan ese nivel.
+Nivel (desde 0.37) = 1 + (nivel del jugador − 1)/3, ± 2 según la destreza de las últimas 10 partidas (`Progression.bot_level`, ver `docs/ECONOMIA_Y_PROGRESION.md`): si venís extrayendo y matando aprietan, si venís muriendo aflojan. Todos los rivales de la partida usan ese nivel. En la PARTIDA RÁPIDA, cada 25 s escuchan dónde está el jugador y lo van a buscar.
 | Nivel | Reacción | Error de puntería (al verte → 3 s) | Vista | Vida | Ganas de saquear | Recorre pisos |
 |---|---|---|---|---|---|---|
 | 1 | 0,85 s | 0,55 → 0,12 | 12 m | ×0,8 | 30 % | no |
