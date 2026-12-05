@@ -84,9 +84,9 @@ func _chapter(c: Dictionary) -> Control:
 			pb.text = d[0]
 			pb.custom_minimum_size = Vector2(0, 44)
 			pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var n := int(c.n)
+			var chapter := int(c.n)
 			var dif: String = d[1]
-			pb.pressed.connect(func(): play.emit(n, dif))
+			pb.pressed.connect(func(): play.emit(chapter, dif))
 			row.add_child(pb)
 		return p
 	var b := Button.new()

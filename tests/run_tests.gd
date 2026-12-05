@@ -11,7 +11,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["mapa", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
+	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -94,6 +94,21 @@ func t_municion() -> String:
 		return "pistolas del mismo calibre deben compartir munición"
 	pr.reset()
 	return ""
+
+## Todos los scripts del juego compilan (un error de sintaxis en una pantalla que ninguna prueba abre dejaría la APK en negro).
+func t_scripts() -> String:
+	var bad: Array[String] = []
+	var stack: Array[String] = ["res://systems", "res://scenes", "res://boot"]
+	while not stack.is_empty():
+		var dir: String = stack.pop_back()
+		for sub in DirAccess.get_directories_at(dir):
+			stack.append(dir + "/" + sub)
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				var sc = load(dir + "/" + f)
+				if sc == null:
+					bad.append(dir + "/" + f)
+	return "" if bad.is_empty() else "no compilan: " + ", ".join(bad)
 
 func t_mapa() -> String:
 	var gr := MapGraph.from_data(TorreAlfa.data())

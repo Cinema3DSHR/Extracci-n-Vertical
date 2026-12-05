@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.39.1 Arreglo: pantalla negra tras la descarga
+- `CampaignScreen` tenía una variable `n` repetida (error de compilación): `main.gd` no cargaba y, al terminar la descarga de paquetes, el juego se quedaba en negro. Corregido (`chapter`). Ninguna prueba abría esa pantalla, así que nada lo detectó.
+- Prueba nueva `scripts` (`t_scripts`): carga todos los `.gd` de `systems/`, `scenes/` y `boot/`; un error de compilación hace fallar la suite (`run_tests.sh` ya trata `SCRIPT ERROR` como fallo).
+
 ## 0.39 HISTORIA · Francotirador realista a 300 m: balística, penetración con bala deformada, onda de choque, mira nueva y patio de carga
 - **Balística real** (`Sniper`): la bala es un proyectil (850 m/s, arrastre, gravedad, cero a 100 m, viento cruzado con ráfagas) que vuela en vivo a **300 m** (`Chapter1.SNIPER_POS`): cae ~0,5 m y el viento la corre; hay que compensar (marcas en milésimas o torreta AJUSTAR) y adelantar al que camina.
 - **Penetración real**: si la bala sale de un cuerpo (`Injuries.process` → `exit`, `Actor.last_hit_info.bullet_exit`) sigue desde el orificio de salida, más lenta y **deformada y desviada si tocó hueso**, y le pega al de atrás; atraviesa madera (troncos, palés, cajas), rebota en ángulo rasante en hormigón/metal. Guardias con **carriles de profundidad** (`lane` → `Actor.plane_shift`): parejas uno detrás del otro y patrullas que se cruzan. Los tiros de frente recorren la anatomía en 3D y la toma por dentro usa la bala deformada (`BulletTime`).
