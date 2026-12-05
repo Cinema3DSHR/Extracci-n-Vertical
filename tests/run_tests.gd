@@ -170,7 +170,7 @@ func _game_tests(filt: String) -> void:
 	var p := g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "cierre", "bots", "relleno", "economia", "rapida"]:
+	for t in ["apuntado", "apuntado_fino", "escalera", "escalera_elevada", "consumibles", "carga", "deposito", "mochila", "dos_largas", "acomodo", "curacion", "flujo", "red", "malla", "ascensor", "balistica", "destruccion", "granada", "lesiones", "cuerpo_muerto", "desmembrar", "anatomia", "captador", "mecanicas", "practica_armas", "cierre", "bots", "relleno", "economia", "rapida", "campana"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -1550,4 +1550,206 @@ func g_rapida(_p: Actor) -> String:
 	if JSON.stringify([Profile.supplies, Profile.ammo, Profile.contents, Profile.owned]) != snap:
 		return "la partida rápida cambió el depósito al terminar"
 	Profile.reset()
+	return ""
+
+## HISTORIA cap. 1: arma el nivel (exterior, guardias con rutina, trampas), órdenes a Lobo (marcar no mueve, avanzar recorre la ruta y
+## sube escaleras solo), disparo del francotirador (toma de la bala en cada impacto, nada al errar, dos de un tiro), trampa, cuerpo
+## descubierto, caja fuerte, helicóptero y final; la muerte de Lobo hace fallar la misión.
+func _zone_pos(a: Actor, zone: String) -> Vector3:
+	for c in a.find_children("*", "Area3D", true, false):
+		if str(c.get_meta("zone", "")) == zone:
+			return (c as Area3D).global_position
+	return a.global_position + Vector3.UP * 1.6
+
+func _aim_at(cg: CampaignGame, p: Vector3) -> void:
+	cg.camera.aim = p
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+func _wait_ready(cg: CampaignGame) -> void:
+	for i in 2000:
+		if cg.sniper.can_fire():
+			return
+		await get_tree().process_frame
+
+func _wait_cine(cg: CampaignGame, skip := true) -> void:
+	for i in 900:
+		if not cg.sniper.flying and cg.bullet_time.phase == "":
+			return
+		if skip and cg.bullet_time.phase != "":
+			cg.bullet_time.skip()
+		await get_tree().process_frame
+
+func g_campana(_p: Actor) -> String:
+	var cg := CampaignGame.new()
+	var got := {}
+	cg.match_over.connect(func(r): got.merge(r))
+	add_child(cg)
+	await _wait_phys(15)
+	cg.radio.muted = true
+	cg.camera.steady = true
+	if cg.stage != "intro" or not cg.hud.letterbox:
+		cg.queue_free()
+		return "la misión debía empezar con la apertura de película (etapa %s)" % cg.stage
+	cg.skip_intro()
+	await _wait_phys(5)
+	if cg.stage != "exterior" or cg.camera.override_active:
+		cg.queue_free()
+		return "saltar la apertura no devolvió la mira (etapa %s)" % cg.stage
+	var err := await _campana_checks(cg)
+	cg.queue_free()
+	Engine.time_scale = 1.0
+	await _wait_phys(5)
+	if err != "":
+		return err
+	# Lobo muere: misión fallida
+	var c2 := CampaignGame.new()
+	add_child(c2)
+	await _wait_phys(10)
+	c2.lobo.take_damage({"damage": 9999.0, "type": "bullet", "zone": "head"})
+	await _wait_phys(5)
+	var failed := c2.over and c2.radio._last.has("condor/mission_fail")
+	c2.queue_free()
+	Engine.time_scale = 1.0
+	await _wait_phys(5)
+	if not failed:
+		return "la muerte de Lobo debía terminar la misión como fallida"
+	return ""
+
+func _campana_checks(cg: CampaignGame) -> String:
+	if cg.guards.size() != Chapter1.guards().size() or cg.lobo.global_position.x > -30.0:
+		return "nivel mal armado: %d guardias, Lobo en %s" % [cg.guards.size(), str(cg.lobo.global_position)]
+	for gid in cg.guards:
+		if OperatorBrain._brain(cg.guards[gid]).route.is_empty():
+			return "el guardia %s no tiene rutina" % gid
+	# órdenes: marcar NO mueve; avanzar recorre los puntos en orden y se detiene en el último
+	var x0 := cg.lobo.global_position.x
+	cg.mark(Vector3(-34.0, 2.0, 0))
+	cg.mark(Vector3(-31.0, 0.8, 0))
+	await _wait_phys(40)
+	if absf(cg.lobo.global_position.x - x0) > 0.3:
+		return "marcar puntos movió a Lobo (de %.2f a %.2f)" % [x0, cg.lobo.global_position.x]
+	if absf((cg.brain.points[0] as Vector3).y) > 0.01:
+		return "el punto marcado no se apoyó en el suelo: %s" % str(cg.brain.points[0])
+	cg.order("avanzar")
+	for i in 600:
+		await _wait_phys(2)
+		if not cg.brain.moving:
+			break
+	if absf(cg.lobo.global_position.x + 31.0) > 0.7 or not cg.brain.points.is_empty():
+		return "AVANZAR no llevó a Lobo al último punto (x = %.2f, quedan %d)" % [cg.lobo.global_position.x, cg.brain.points.size()]
+	# escalera: un punto en el P1 lo hace ir a la escalera de mano y subir solo (guardias quietos para la prueba)
+	for gid in cg.guards:
+		cg.guards[gid].process_mode = Node.PROCESS_MODE_DISABLED
+	cg.lobo.global_position = Vector3(29.0, 0.05, 0)
+	cg.lobo.velocity = Vector3.ZERO
+	await _wait_phys(10)
+	cg.mark(Vector3(24.0, 5.5, 0))
+	cg.order("avanzar")
+	for i in 900:
+		await _wait_phys(2)
+		if not cg.brain.moving:
+			break
+	if cg.lobo_floor() != 1 or absf(cg.lobo.global_position.x - 24.0) > 0.8:
+		return "Lobo no subió por la escalera al punto del P1 (piso %d, x %.2f)" % [cg.lobo_floor(), cg.lobo.global_position.x]
+	for gid in cg.guards:
+		cg.guards[gid].process_mode = Node.PROCESS_MODE_INHERIT
+	cg.lobo.global_position = Vector3(-44.0, 0.05, 0)
+	await _wait_phys(5)
+	# disparo errado (a la pared): sin cámara lenta
+	await _aim_at(cg, Vector3(30.0, 11.5, 0))
+	var r: Dictionary = cg.sniper.fire()
+	await _wait_phys(3)
+	if str(r.kind) == "hit" or cg.bullet_time.phase != "" or TimeFx.active:
+		return "un disparo errado no debe tener cámara lenta (%s, fase %s)" % [str(r.kind), cg.bullet_time.phase]
+	# impacto: toma de la bala en vuelo y después la toma por dentro del cuerpo
+	var tgt: Actor = cg.guards["p1_centinela"]
+	await _wait_ready(cg)
+	await _aim_at(cg, _zone_pos(tgt, "torso"))
+	r = cg.sniper.fire()
+	if str(r.kind) != "hit" or r.actor != tgt:
+		return "la mira sobre el centinela no le pegó: %s" % str(r.get("kind"))
+	if not cg.sniper.flying:
+		return "un impacto debía mostrar la bala en vuelo"
+	var saw_kill := false
+	for i in 900:
+		await get_tree().process_frame
+		if cg.bullet_time.phase == "kill":
+			saw_kill = true
+			break
+	if not saw_kill or tgt.last_hit_info.is_empty():
+		return "después del vuelo no hubo toma del impacto (fase %s)" % cg.bullet_time.phase
+	await _wait_cine(cg)
+	# impacto que NO mata: también tiene su toma
+	var hurt: Actor = cg.guards["p2_fondo"]
+	hurt.take_damage({"damage": 5.0, "type": "bullet", "zone": "arm", "point": _zone_pos(hurt, "arm"), "dir": Vector3(-0.86, 0, -0.5), "sniper": true})
+	await get_tree().process_frame
+	if hurt.is_dead() or cg.bullet_time.phase != "kill":
+		return "un impacto que no mata también debía tener toma (fase %s)" % cg.bullet_time.phase
+	await _wait_cine(cg)
+	# dos de un tiro: la pareja que charla en el P0 está alineada
+	var a: Actor = cg.guards["p0_a"]
+	var b: Actor = cg.guards["p0_b"]
+	b.global_position = a.global_position + Vector3(1.2, 0, 0)
+	await _wait_phys(2)
+	if cg.sniper.partner_behind(a, cg.sniper._body_dir(a)) != b:
+		return "la pareja pegada no cuenta como alineada"
+	cg.sniper.skip_flight = true
+	await _wait_ready(cg)
+	await _aim_at(cg, _zone_pos(a, "head") + Vector3(0, 0.06, 0))
+	r = cg.sniper.fire()
+	await _wait_cine(cg)
+	await _wait_phys(4)
+	await _wait_cine(cg)
+	if not (a.is_dead() and b.is_dead() and cg.doubles == 1 and cg.radio._last.has("lobo/double")):
+		return "dos de un tiro: a muerto %s, b muerto %s, dobles %d (%s %s %s %s)" % [a.is_dead(), b.is_dead(), cg.doubles, str(r.get("kind")), str(r.get("zone")), str(r.get("partner")), str(r.get("double"))]
+	# trampa: el reflector cae sobre el guardia del patio
+	var pat: Actor = cg.guards["patio"]
+	var tr: CampaignTrap = cg.traps[0]
+	pat.process_mode = Node.PROCESS_MODE_DISABLED
+	pat.global_position = Vector3(tr.global_position.x + 0.3, 0.05, 0)
+	await _wait_ready(cg)
+	await _aim_at(cg, tr.target.global_position)
+	r = cg.sniper.fire()
+	if str(r.kind) != "trap":
+		return "la mira en la cadena del reflector no la alcanzó: %s" % str(r.kind)
+	pat.process_mode = Node.PROCESS_MODE_INHERIT
+	for i in 300:
+		await _wait_phys(1)
+		if pat.is_dead():
+			break
+	await _wait_cine(cg)
+	if not pat.is_dead() or not cg.radio._last.has("lobo/trap"):
+		return "el reflector no aplastó al guardia (muerto %s)" % pat.is_dead()
+	# cuerpo descubierto: un guardia que patrulla y ve un cuerpo va a mirar
+	var dead: Actor = cg.guards["p3_lampara"]
+	var w: Actor = cg.guards["p3_boveda"]
+	dead.take_damage({"damage": 9999.0, "type": "bullet", "zone": "head"})
+	await _wait_cine(cg)
+	dead.global_position = Vector3(w.global_position.x - 3.0, dead.global_position.y, 0)
+	w.facing = -1.0
+	await _wait_phys(40)
+	if OperatorBrain._brain(w).state == BotBrain.S.PATROL:
+		return "el guardia de la bóveda no reaccionó al cuerpo"
+	# caja fuerte, helicóptero y final
+	for e in cg.tower.enemies:
+		if is_instance_valid(e) and not e.is_dead():
+			e.take_damage({"damage": 9999.0, "type": "bullet", "zone": "head"})
+	await _wait_cine(cg)
+	cg.stage = "edificio"
+	cg.lobo.global_position = Vector3(Chapter1.VAULT_X + 0.5, Chapter1.FH * 3.0 + 0.05, 0)
+	for i in 900:
+		await _wait_phys(2)
+		if cg.stage == "escape":
+			break
+	if cg.stage != "escape" or not cg.radio._last.has("lobo/package"):
+		return "la caja fuerte no se abrió (etapa %s)" % cg.stage
+	cg.heli_t = 0.05
+	cg.lobo.global_position = Vector3(Chapter1.HELI_X + 0.5, Chapter1.FH * 4.0 + 0.05, 0)
+	for i in 200:
+		await _wait_phys(2)
+		if cg.over:
+			break
+	if not cg.over or cg.heli == null or not cg.radio._last.has("condor/mission_ok"):
+		return "el helicóptero no extrajo a Lobo (fin %s, heli %s)" % [cg.over, str(cg.heli)]
 	return ""

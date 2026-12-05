@@ -74,6 +74,16 @@ SOUNDS = {
     "amb_offices": (22.0, "Quiet office floor room tone, soft air conditioning airflow, fluorescent light buzz, faint computer fans, very subtle, seamless loop, no music, no voices"),
     "amb_pipes": (20.0, "Distant metal pipes creaking and water dripping in a large concrete industrial building, sparse and atmospheric, low rumble, no music, no voices"),
     "bullet_whoosh": (1.5, "Cinematic slow motion bullet flying past, deep stretched whoosh with air ripple, no music"),
+    # HISTORIA cap. 1
+    "car_alarm": (3.0, "Car alarm going off outdoors at night, classic siren wail alternating tones, distant parking lot, no music"),
+    "heli_rotor": (4.0, "Military helicopter hovering close overhead, steady thumping rotor blades and turbine whine, seamless loop, no music"),
+    "chain_snap": (1.0, "Heavy steel chain snapping under load, sharp metallic crack and links rattling, no music"),
+    "heavy_crash": (1.5, "Huge heavy metal floodlight crashing onto concrete from a height, violent metal impact with glass shattering, no music"),
+    "vault_dial": (2.5, "Bank safe combination dial being turned with precise clicks, tumblers falling into place, quiet tense close foley, no music"),
+    "vault_open": (1.5, "Heavy steel vault door unlocking with a clunk and swinging open on big hinges, no music"),
+    "cine_intro": (9.0, "Cinematic military thriller opening: low tense synth drone, distant war drums building slowly, deep braam hit at the end, film trailer style"),
+    "cine_win": (6.0, "Cinematic victory stinger for a military thriller: powerful orchestral brass swell with drums, triumphant but dark, film ending"),
+    "radio_click": (0.5, "Military radio push-to-talk click with a short burst of static squelch, no music"),
 }
 
 def _open(req, timeout=120):

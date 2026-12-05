@@ -9,6 +9,7 @@ Shooter táctico de extracción 2.5D para Android (Godot 4.7.2, GDScript, GL Com
 **Sólo en la rama `ccr-8c5f228f-ssghme` (NO publicado, sin APK):** una sola anatomía v3 + limpieza de archivos, ajustes de rendimiento del rayos X, alcance máximo de la bala (2×), precalentado de shaders, y toda la documentación nueva.
 
 **Ciclo de juego (0.37, rama de la sesión):** nivel/XP, destreza que mueve a los rivales, contratos diarios, PARTIDA RÁPIDA, TIENDA con ofertas/vender/premium, resumen con JUGAR OTRA, HISTORIA reservada: `docs/ECONOMIA_Y_PROGRESION.md`.
+**HISTORIA cap. 1 jugable (0.38):** francotirador en la mira guiando a Lobo, bala en cámara lenta en cada impacto, trampas, radio en español neutro (el dueño NO quiere acento argentino en las voces): `docs/CAMPANA_CAP1.md`, código en `systems/campaign/`.
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.

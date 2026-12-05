@@ -5,6 +5,7 @@ extends Node
 
 var game: Game
 var practice: PracticeGame
+var campaign: CampaignGame
 var menu: Control
 var stage: Node3D                 ## fondo 3D del menú (la Torre dibujada en línea y el operador)
 var ui: CanvasLayer
@@ -105,7 +106,7 @@ func show_menu(notice := "") -> void:
 	v.add_child(row2)
 	row2.add_child(_mk("DEPÓSITO / EQUIPO", _loadout, "", Vector2(186, 46), 16))
 	row2.add_child(_mk("TIENDA  ★ OFERTAS", _market, "accent", Vector2(186, 46), 17))
-	v.add_child(_mk("HISTORIA · 3 capítulos gratis · próximamente", _story, "", Vector2(380, 36), 15))
+	v.add_child(_mk("HISTORIA · capítulo 1 jugable · 3 gratis", _story, "", Vector2(380, 36), 15))
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 6)
@@ -361,6 +362,31 @@ func _story() -> void:
 	c.closed.connect(func():
 		c.queue_free()
 		show_menu())
+	c.play.connect(func(_n: int, dif: String):
+		c.queue_free()
+		start_campaign(dif))
+
+## HISTORIA capítulo 1: la mira del francotirador (CampaignGame). Al terminar: REINTENTAR o volver a la lista de capítulos.
+func start_campaign(difficulty := "normal") -> void:
+	_free_stage()
+	if menu:
+		menu.queue_free()
+		menu = null
+	if campaign:
+		campaign.queue_free()
+	campaign = CampaignGame.new()
+	campaign.difficulty = difficulty
+	add_child(campaign)
+	campaign.match_over.connect(func(r: Dictionary):
+		get_tree().paused = false
+		Engine.time_scale = 1.0
+		Sfx.stop_ambient()
+		campaign.queue_free()
+		campaign = null
+		if r.get("again", false):
+			start_campaign(difficulty)
+		else:
+			_story())
 
 func start_practice() -> void:
 	_free_stage()

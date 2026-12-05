@@ -225,6 +225,9 @@ func _build_floor(node: Node3D, f: Dictionary, fh: float) -> void:
 	_shape(body, Vector3(w * 0.5, y + (fh - slab) * 0.5, Z_BACK - 0.1), Vector3(w, fh - slab, 0.2))
 	# paredes exteriores (con ventanas en el lado derecho)
 	for ex in [-0.15, w + 0.15]:
+		if ex < 0.0 and int(f.id) == 0 and bool(data.get("entry_left", false)):
+			_build_wall(node, bb, body, ex, y, fh - slab, "door")      # HISTORIA: puerta de entrada desde el exterior (izquierda)
+			continue
 		bb.add_box("concrete", cm.concrete, Vector3(ex, y + (fh - slab) * 0.5, (Z_BACK + Z_FRONT) * 0.5), Vector3(0.3, fh - slab, DEPTH))
 		_shape(body, Vector3(ex, y + (fh - slab) * 0.5, (Z_BACK + Z_FRONT) * 0.5), Vector3(0.3, fh - slab, DEPTH))
 	# tabiques
@@ -809,6 +812,8 @@ func _build_crater(d: Dictionary) -> void:
 		m.add_to_group("perf_escombros")
 
 func _build_elevator(d: Dictionary) -> void:
+	if (d.elevator.stops as Array).size() < 2:
+		return                         # mapa sin ascensor (HISTORIA)
 	elevator = Elevator.new()
 	var st: Array[float] = []
 	var names: Array[String] = []

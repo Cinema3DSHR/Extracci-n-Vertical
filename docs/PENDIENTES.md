@@ -17,7 +17,7 @@
 ## Economía y tienda (0.37, ver `docs/ECONOMIA_Y_PROGRESION.md` §8)
 * Probar el ciclo en el teléfono (5 extracciones + 5 partidas rápidas) y ajustar `data/economy.json` con los créditos reales.
 * Facturación de Google Play para PREMIUM (campaña y pieles) y validación en el servidor; pieles con las paletas de líneas.
-* Contratos semanales y temporada con premios de aspecto. Contenido de la HISTORIA (lo define el dueño).
+* Contratos semanales y temporada con premios de aspecto. HISTORIA: capítulo 1 jugable para que el dueño lo analice (`docs/CAMPANA_CAP1.md`); capítulos 2–8, música, medallas y guardar el progreso de la campaña.
 * Munición de más en los contenedores: si se guarda más de 5 cargadores de un tipo, el sobrante no pasa al arma (vuelve al extraer, se pierde al morir). Decidir si se sube el tope o se avisa en el depósito.
 
 ## Más adelante

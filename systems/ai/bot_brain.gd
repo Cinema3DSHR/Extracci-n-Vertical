@@ -28,6 +28,7 @@ var _think := 0.0
 var _sees := false
 var reaction := 0.45            ## segundos desde que lo ve hasta que empieza a disparar
 const SIGHT := 17.0
+const VISION_MASK := 1 | 8 | 128    ## el mundo, los destructibles y las coberturas que sólo tapan la vista (árboles, arbustos de la HISTORIA)
 const SIGHT_CROUCH := 8.0
 ## Habilidad (ver BotLevel): se fija al crear el enemigo según el nivel del jugador.
 var level := 5
@@ -47,7 +48,12 @@ var _ignore := {}               ## instancia → hasta cuándo no insistir (no l
 var _ladder_dir := 0.0
 var _from_y := 0.0
 var _idle_t := 0.0
-
+## Rutina fija (HISTORIA): puntos [x, segundos de espera, hacia dónde mira al esperar (±1, 0 = el sentido de la marcha)].
+## Con rutina no patrulla al azar ni sale a saquear: camina de punto en punto en bucle (ver docs/CAMPANA_CAP1.md).
+var route: Array = []
+var route_i := 0
+var _route_wait := 0.0
+var walk_tilt := 0.3
 func set_skill(lv: int, p: Dictionary) -> void:
 	level = lv
 	reaction = float(p.reaction)
@@ -106,7 +112,10 @@ func _physics_process(delta: float) -> void:
 		_sense()
 	match state:
 		S.PATROL:
-			_patrol(delta)
+			if route.is_empty():
+				_patrol(delta)
+			else:
+				_route(delta)
 		S.ALERT:
 			_go_to(alert_pos.x, 0.45)
 			_look_at(alert_pos + Vector3.UP * 1.2, delta, 2.0)
@@ -150,7 +159,7 @@ func _sense() -> void:
 	var seen_any := false
 	for hh in heights:
 		var pt: Vector3 = p.global_position + Vector3.UP * float(hh)
-		var q := PhysicsRayQueryParameters3D.create(eye, pt, 1 | 8)
+		var q := PhysicsRayQueryParameters3D.create(eye, pt, VISION_MASK)
 		q.exclude = actor.hitbox_rids()
 		if not actor.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			continue
@@ -193,6 +202,30 @@ func _patrol(delta: float) -> void:
 		return
 	actor.inp.move.x = _patrol_dir * 0.3
 	_aim = _aim.slerp(Vector2(_patrol_dir, -0.05).normalized(), clampf(delta * 3.0, 0.0, 1.0))
+
+## Alerta desde afuera (vio un cuerpo, sonó una alarma): va a mirar ese lugar.
+func alert_at(pos: Vector3) -> void:
+	if actor.is_dead() or state == S.COMBAT:
+		return
+	_drop_goal()
+	state = S.ALERT
+	alert_pos = pos
+	_t = 0.0
+
+func _route(delta: float) -> void:
+	var p: Array = route[route_i % route.size()]
+	var dx := float(p[0]) - actor.global_position.x
+	if absf(dx) > 0.35:
+		_route_wait = float(p[1]) if p.size() > 1 else 0.0
+		_go_to(float(p[0]), walk_tilt)
+		_aim = _aim.slerp(Vector2(signf(dx), -0.05).normalized(), clampf(delta * 3.0, 0.0, 1.0))
+		return
+	var face := float(p[2]) if p.size() > 2 else 0.0
+	if face != 0.0:
+		_aim = _aim.slerp(Vector2(face, -0.05).normalized(), clampf(delta * 3.0, 0.0, 1.0))
+	_route_wait -= delta
+	if _route_wait <= 0.0:
+		route_i = (route_i + 1) % route.size()
 
 func _combat(delta: float) -> void:
 	if not _sees:

@@ -1,0 +1,153 @@
+{
+ "voices": {
+  "lobo": {
+   "name": "Miguel",
+   "id": "eA1KGxXkPw301wzoKzzz",
+   "role": "Lobo, operador en el terreno (español latino neutro)",
+   "stability": 0.42,
+   "style": 0.4
+  },
+  "sombra": {
+   "name": "George",
+   "id": "FhYLMWssrTVwXrHwcCYd",
+   "role": "Sombra, francotirador (el jugador)",
+   "stability": 0.55,
+   "style": 0.25
+  },
+  "condor": {
+   "name": "El Faraon",
+   "id": "58QnkARHQMOO1qd1FDao",
+   "role": "Cóndor, piloto y mando",
+   "stability": 0.5,
+   "style": 0.35
+  }
+ },
+ "lines": {
+  "condor/intro": {
+   "text": "Aquí Cóndor. Operación Meridiano en marcha. Hace seis horas perdimos contacto con nuestro agente adentro. Lo último que envió: un disco con nombres. Hoy lo recuperamos."
+  },
+  "condor/brief": {
+   "text": "Sombra, tienes la torre en la mira. Lobo entra por el patio oeste. La caja fuerte está en el último piso. Cúbrelo hasta la azotea."
+  },
+  "condor/heli_inbound": {
+   "text": "Cóndor en camino. Dos minutos para la azotea."
+  },
+  "condor/heli_arrive": {
+   "text": "Estoy sobre la azotea. Sube, Lobo."
+  },
+  "condor/mission_ok": {
+   "text": "Paquete a bordo. Buen trabajo, Sombra. Nos vamos."
+  },
+  "condor/mission_fail": {
+   "text": "Perdimos a Lobo. Aborten la misión."
+  },
+  "lobo/intro": {
+   "text": "Lobo en el perímetro. Hay guardias en el patio. Sombra, tú eres mis ojos."
+  },
+  "lobo/brief_ready": {
+   "text": "En posición. Márcame la ruta."
+  },
+  "lobo/ack_move": {
+   "text": "Avanzando."
+  },
+  "lobo/ack_move2": {
+   "text": "Copiado. En movimiento."
+  },
+  "lobo/ack_crouch": {
+   "text": "Modo sigilo."
+  },
+  "lobo/ack_hold": {
+   "text": "Me detengo."
+  },
+  "lobo/arrived": {
+   "text": "En el punto."
+  },
+  "lobo/no_route": {
+   "text": "Negativo, por ahí no paso."
+  },
+  "lobo/wait_pair": {
+   "text": "Todavía no. Están juntos. Espera a que se separen."
+  },
+  "lobo/now": {
+   "text": "Ahora. Es el momento."
+  },
+  "lobo/aligned": {
+   "text": "Están alineados. Una bala alcanza para los dos."
+  },
+  "lobo/good_shot": {
+   "text": "Buen disparo."
+  },
+  "lobo/headshot": {
+   "text": "Directo a la cabeza. Limpio."
+  },
+  "lobo/double": {
+   "text": "¡Dos de un tiro! Eso fue espectacular."
+  },
+  "lobo/trap": {
+   "text": "Qué manera más dolorosa de morir."
+  },
+  "lobo/explosion": {
+   "text": "¡Eso se oyó en todo el edificio!"
+  },
+  "lobo/miss": {
+   "text": "Fallaste. Ahora está alerta."
+  },
+  "lobo/wounded": {
+   "text": "Sigue vivo. Termínalo."
+  },
+  "lobo/enemy": {
+   "text": "Contacto. Enemigo al frente."
+  },
+  "lobo/spotted": {
+   "text": "¡Me vieron! ¡Cúbreme!"
+  },
+  "lobo/hurt": {
+   "text": "¡Me dieron! Sigo en pie."
+  },
+  "lobo/footsteps": {
+   "text": "Escucho pasos a las doce. ¿Ves algo?"
+  },
+  "lobo/hurry": {
+   "text": "Sombra, no tenemos toda la noche."
+  },
+  "lobo/door_in": {
+   "text": "Estoy adentro."
+  },
+  "lobo/climb": {
+   "text": "Subiendo."
+  },
+  "lobo/vault_reach": {
+   "text": "Llegué a la caja fuerte. Cúbreme mientras la abro."
+  },
+  "lobo/package": {
+   "text": "Tengo el disco. Voy a la azotea."
+  },
+  "lobo/roof": {
+   "text": "Azotea. Despéjame la zona."
+  },
+  "lobo/clear": {
+   "text": "Despejado."
+  },
+  "lobo/body_found": {
+   "text": "Encontraron un cuerpo. Se van a poner nerviosos."
+  },
+  "lobo/lamp": {
+   "text": "Mira esa carga colgando. Si cae, aplasta al que esté debajo."
+  },
+  "sombra/nothing": {
+   "text": "Negativo. No hay nada. Sigue."
+  },
+  "sombra/copy": {
+   "text": "Copiado."
+  },
+  "sombra/wait": {
+   "text": "Espera."
+  },
+  "sombra/go": {
+   "text": "Adelante. Te cubro."
+  },
+  "sombra/one_down": {
+   "text": "Uno menos."
+  }
+ }
+}

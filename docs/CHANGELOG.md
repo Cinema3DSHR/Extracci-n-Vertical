@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.38 HISTORIA · Capítulo 1 jugable: francotirador, Lobo por radio, bala en cámara lenta y apertura de película
+- **Modo campaña** (`systems/campaign/`, `docs/CAMPANA_CAP1.md`): la vista es siempre la **mira** del francotirador desde el edificio de enfrente (`SniperCamera`); guías a **Lobo** con MARCAR / AVANZAR / ALTO / SIGILO (`OperatorBrain`: sube y baja escaleras solo, se defiende si lo ven). Exterior con árboles y arbustos que tapan la vista, auto con alarma, edificio de 4 pisos con puerta de entrada, caja fuerte y helicóptero en la azotea. 17 guardias con **rutinas** (parejas que charlan y se separan, patrullas que se cruzan, centinelas que giran) y **cuerpos descubiertos**.
+- **Bala espectacular** (`Sniper`): en cada impacto, la bala aparece en vuelo girando, se frena al llegar y sigue por dentro del cuerpo con rayos X (también si no mata). Al errar, nada de cámara lenta. **Dos de un tiro** con parejas alineadas. **Trampas** con cadena (reflector, carga colgada, lámpara), barriles.
+- **Radio** con 42 frases en español latino neutro (ElevenLabs, voces Miguel / George / El Faraón) y subtítulos; apertura con franjas de cine, placa de título y planos de cámara; final con el helicóptero despegando. Efectos nuevos: alarma, rotor, cadena, golpe pesado, caja fuerte, clic de radio, apertura y victoria.
+- Cambios mínimos en sistemas existentes: `TowerBuilder` (puerta de entrada a la izquierda, mapa sin ascensor), `BotBrain` (rutinas, `alert_at`, coberturas de vista en la capa 128), `BulletTime.sniper_mode`.
+- Pruebas: 37 de 37 (`campana` nueva). Capturas: `tests/campana_shots.tscn`.
+
 ## 0.37 Ciclo de juego: nivel, destreza, contratos, partida rápida, tienda nueva y resumen con JUGAR OTRA
 - **Auditoría del recorrido del jugador** (`docs/ECONOMIA_Y_PROGRESION.md` §1). Arreglos: el menú tenía la mitad de los botones **fuera de la pantalla** a 720 px; un jugador nuevo salía **sin munición de repuesto** (contenedores vacíos): ahora arranca cargado y se avisa si salís vacío (cargar automático / salir así / ir al depósito); el **arma repetida encontrada desaparecía** (ahora se cobra al 25 %); una pistola de repuesto con el depósito lleno **se cobraba dos veces** (prueba que falla con el código viejo).
 - **Nivel de jugador por XP** con premio en créditos, **destreza** de las últimas 10 partidas y **rivales que siguen tu nivel ± tu destreza** (`Progression.bot_level`; reemplaza la fórmula por cantidad de partidas). Equipo de nivel 2/3/4 se compra desde el nivel 3/6/10.

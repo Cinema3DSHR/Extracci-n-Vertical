@@ -73,6 +73,9 @@ Limitaciones de BodyParts3D: no trae pulmones (sí tráquea y bronquios) y casi 
   tapa), madera y vidrio rompiéndose, chapa cayendo, escalón de escalera, ascensor (arranque, marcha, frenada), botón,
   acceso denegado, aturdidora, humo, fuego, vapor, latido y bala en cámara lenta. Registro con el texto de cada uno y los
   créditos: `docs/audio/elevenlabs_ledger.jsonl` (≈300 créditos en total).
+* HISTORIA (ElevenLabs): efectos `car_alarm`, `heli_rotor`, `chain_snap`, `heavy_crash`, `vault_dial`, `vault_open`,
+  `radio_click`, `cine_intro`, `cine_win` y 42 frases de radio en `assets/audio/story/` (texto a voz, voces de la
+  biblioteca Miguel, George y El Faraón; filtro de radio con ffmpeg). Gasto anotado en el mismo registro.
 
 ### Decorado (galería de Nexus / Sweet Home 3D)
 

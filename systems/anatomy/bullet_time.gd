@@ -33,6 +33,9 @@ var flash_wounds := false
 ## rayos X + cámara lenta al morir). El modo práctica las activa para probar.
 var follow_bullet := false        ## (desarrollo) cámara que sigue a la bala: apagada (plan maestro §18)
 var bullet_replay := false
+## HISTORIA (francotirador): sólo cuentan los impactos del tirador (info.sniper) y la muerte del operador; CADA impacto
+## (también el que no mata) tiene su toma con la bala por dentro. Los disparos del operador no abren tomas.
+var sniper_mode := false
 var debug_u := -1.0               ## (capturas) fija el avance de la repetición 0..1
 const HOLD_SECONDS := 1.6         ## después de atravesar el cuerpo, la toma queda quieta y termina
 const REPLAY_SECONDS := 4.0       ## (tiempo real) la bala atravesando el cuerpo, muy lenta
@@ -70,6 +73,8 @@ func _now() -> float:
 
 ## Disparo del jugador: si la bala va a matar, la cámara la sigue en cámara lenta.
 func _on_shot(idx: int, w: Firearm) -> void:
+	if sniper_mode:
+		return
 	if not (follow_bullet or Settings.kill_cam == 1) or Settings.bullet_time == 0 or phase != "" or idx < 0 or Ballistics.instance == null:
 		return
 	var b := Ballistics.instance
@@ -120,9 +125,15 @@ func _on_damage(a: Actor, info: Dictionary) -> void:
 	if not lines.is_empty():
 		injury_report.emit(a, lines)
 	var involved: bool = a == player or info.get("shooter") == player
+	if sniper_mode:
+		involved = a == player or bool(info.get("sniper", false))
 	if not involved:
 		return
 	var t := str(info.get("type", ""))
+	if sniper_mode and bool(info.get("sniper", false)) and not bool(info.get("lethal", false)) and Settings.bullet_time > 0:
+		if phase == "":
+			_killcam(a, info)             # francotirador: toma en cámara lenta en cada impacto, aunque no mate
+		return
 	if bool(info.get("lethal", false)):
 		if Settings.bullet_time > 0 and phase != "bullet":
 			_killcam(a, info)

@@ -1,9 +1,13 @@
 class_name CampaignScreen
 extends Control
 ## HISTORIA: lugar reservado para la campaña (el contenido lo define el dueño). Capítulos 1–3 gratis; del 4 en adelante con el
-## «Desbloqueo de campaña» (un solo pago, ver docs/ECONOMIA_Y_PROGRESION.md). Hoy todos dicen «próximamente».
+## «Desbloqueo de campaña» (un solo pago, ver docs/ECONOMIA_Y_PROGRESION.md). El capítulo 1 se juega (NORMAL o VETERANO,
+## ver CampaignGame y docs/CAMPANA_CAP1.md); el resto dice «próximamente».
 
 signal closed
+signal play(chapter: int, difficulty: String)
+
+const PLAYABLE := [1]
 
 func _ready() -> void:
 	theme = UiTheme.make()
@@ -71,6 +75,20 @@ func _chapter(c: Dictionary) -> Control:
 	tag.add_theme_font_size_override("font_size", 15)
 	tag.add_theme_color_override("font_color", UiTheme.MUTED)
 	v.add_child(tag)
+	if int(c.n) in PLAYABLE and open:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		v.add_child(row)
+		for d in [["NORMAL", "normal"], ["VETERANO", "veterano"]]:
+			var pb := Button.new()
+			pb.text = d[0]
+			pb.custom_minimum_size = Vector2(0, 44)
+			pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var n := int(c.n)
+			var dif: String = d[1]
+			pb.pressed.connect(func(): play.emit(n, dif))
+			row.add_child(pb)
+		return p
 	var b := Button.new()
 	b.text = "PRÓXIMAMENTE"
 	b.disabled = true
