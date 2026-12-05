@@ -80,7 +80,9 @@ func _process_impl(actor: Actor, info: Dictionary) -> Dictionary:
 	# 2.5D: los proyectiles viajan en z = 0 pero el cuerpo tiene volumen; la trayectoria se pasa a la profundidad del
 	# hueso golpeado para que cruce de verdad la anatomía de esa zona
 	var bi := actor.skel.find_bone(str(info.get("bone", "")))
-	if bi >= 0:
+	# tiro en 3D (francotirador de la HISTORIA, desde enfrente): el punto ya está en la superficie real del cuerpo y la bala
+	# lo cruza de costado a costado; no se lleva al plano del hueso
+	if bi >= 0 and absf(dir.z) < 0.6:
 		var bw := actor.skel.global_transform * actor.skel.get_bone_global_pose(bi)
 		var kids := actor.skel.get_bone_children(bi)
 		var mid := bw.origin
@@ -183,18 +185,26 @@ func _process_impl(actor: Actor, info: Dictionary) -> Dictionary:
 				# la bala se desvía en el hueso: nueva dirección y sigue desde la salida
 				var exit_w := anat.bind_to_world(str(deflect.node), deflect.p_out)
 				var ang := deg_to_rad(randf_range(10.0, 30.0)) * (1.0 if randf() < 0.5 else -1.0)
-				d = d.rotated(Vector3.BACK, ang).normalized()
+				# en el plano de juego gira sobre z; un tiro en 3D gira sobre un eje perpendicular al azar
+				var ax := Vector3.BACK if absf(d.z) < 0.6 else d.cross(Vector3.UP).normalized().rotated(d, randf_range(0.0, TAU))
+				d = d.rotated(ax, ang).normalized()
+				res["deflected"] = int(res.get("deflected", 0)) + 1
 				o = exit_w
 				length = 0.3
 				if left_depth < INF:
 					left_depth = maxf(left_depth - float(deflect.t_out), 0.04)
 				res.texts.append("La bala se desvió en %s" % deflect.label)
 			# la bala que quedó adentro: aplastada en hongo, alojada al final del recorrido
+			var hit_bone := (res.path as Array).any(func(e): return str(e.get("sys", "")) == "hueso")
 			if not last_hit.is_empty() and not (res.path as Array).is_empty():
 				if max_depth < INF:
 					res.path[-1]["lodged"] = true
 				else:
 					res.path.append({"node": last_hit.node, "p": last_hit.p_out + (last_hit.dir as Vector3) * 0.35, "seq": -1, "exit": true})
+					# lo que sale del cuerpo (para que siga hacia lo que hay detrás): punto, dirección después de los desvíos, si
+					# tocó hueso (sale deformada) y cuántas veces se desvió
+					res["exit"] = {"point": anat.bind_to_world(str(last_hit.node), last_hit.p_out), "dir": d, "bone": hit_bone,
+						"deflected": int(res.get("deflected", 0)), "depth": float(last_hit.t_out)}
 			# incendiaria / punta de flor: el daño interno se ensancha (revienta lo que hay alrededor del recorrido)
 			var organ_k := float(afx.get("organ", 1.0))
 			var is_burst := bool(afx.get("burst", false))

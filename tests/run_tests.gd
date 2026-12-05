@@ -1656,20 +1656,50 @@ func _campana_checks(cg: CampaignGame) -> String:
 		cg.guards[gid].process_mode = Node.PROCESS_MODE_INHERIT
 	cg.lobo.global_position = Vector3(-44.0, 0.05, 0)
 	await _wait_phys(5)
-	# disparo errado (a la pared): sin cámara lenta
+	# balística: a 300 m la bala cae y el viento la corre; aim_for compensa (lo que hace el jugador con las marcas)
+	var rng := cg.camera.origin.distance_to(Vector3(-20.0, 1.5, 0))
+	if rng < 280.0 or rng > 330.0:
+		return "la mira debía estar a ~300 m (%.0f m)" % rng
+	var straight := cg.sniper.impact_on_plane(Vector3(-20.0, 1.5, 0))
+	if straight.y > 1.5 - 0.25 or straight.y < 1.5 - 1.2:
+		return "a 300 m con cero a 100 m la bala debía caer 0,3–1,2 m (pega en y = %.2f)" % straight.y
+	cg.sniper.elevation_mil = cg.sniper.dial_for(rng)
+	var dialed := cg.sniper.impact_on_plane(Vector3(-20.0, 1.5, 0))
+	cg.sniper.elevation_mil = 0.0
+	if absf(dialed.y - 1.5) > 0.08:
+		return "la torreta ajustada a la distancia no compensó la caída (y = %.2f)" % dialed.y
+	if absf(straight.x + 20.0) < 0.05:
+		return "el viento no corrió la bala (x = %.2f)" % straight.x
+	# disparo errado (a la pared): la bala vuela en vivo y no hay cámara lenta
 	await _aim_at(cg, Vector3(30.0, 11.5, 0))
-	var r: Dictionary = cg.sniper.fire()
-	await _wait_phys(3)
-	if str(r.kind) == "hit" or cg.bullet_time.phase != "" or TimeFx.active:
-		return "un disparo errado no debe tener cámara lenta (%s, fase %s)" % [str(r.kind), cg.bullet_time.phase]
-	# impacto: toma de la bala en vuelo y después la toma por dentro del cuerpo
+	var landed := {}
+	var on_land := func(sm: Dictionary): landed.merge(sm, true)
+	cg.sniper.landed.connect(on_land)
+	cg.sniper.fire()
+	var slow := false
+	for i in 120:
+		await _wait_phys(1)
+		slow = slow or TimeFx.active or cg.sniper.flying or cg.bullet_time.phase != ""
+		if not cg.sniper.in_air:
+			break
+	if slow or landed.is_empty() or int(landed.bodies) != 0:
+		return "un disparo errado no debe tener cámara lenta (lenta %s, terminó %s)" % [slow, str(landed)]
+	# impacto: toma de la bala en vuelo (al entrar en el último tramo) y después la toma por dentro del cuerpo
 	var tgt: Actor = cg.guards["p1_centinela"]
+	OperatorBrain._brain(tgt).process_mode = Node.PROCESS_MODE_DISABLED     # quieto (desactivar el Actor lo saca de la física)
 	await _wait_ready(cg)
-	await _aim_at(cg, _zone_pos(tgt, "torso"))
-	r = cg.sniper.fire()
-	if str(r.kind) != "hit" or r.actor != tgt:
-		return "la mira sobre el centinela no le pegó: %s" % str(r.get("kind"))
-	if not cg.sniper.flying:
+	await _aim_at(cg, cg.sniper.aim_for(_zone_pos(tgt, "torso")))
+	var pv := cg.sniper.preview()
+	if str(pv.kind) != "hit" or pv.actor != tgt:
+		return "la mira (compensada) sobre el centinela no le pegaría: %s en %s (%s) · blanco %s" % [str(pv.get("kind")), str(pv.get("point")), str(pv.get("body")), str(_zone_pos(tgt, "torso"))]
+	cg.sniper.fire()
+	var saw_fly := false
+	for i in 120:
+		await _wait_phys(1)
+		if cg.sniper.flying:
+			saw_fly = true
+			break
+	if not saw_fly:
 		return "un impacto debía mostrar la bala en vuelo"
 	var saw_kill := false
 	for i in 900:
@@ -1680,6 +1710,7 @@ func _campana_checks(cg: CampaignGame) -> String:
 	if not saw_kill or tgt.last_hit_info.is_empty():
 		return "después del vuelo no hubo toma del impacto (fase %s)" % cg.bullet_time.phase
 	await _wait_cine(cg)
+	OperatorBrain._brain(tgt).process_mode = Node.PROCESS_MODE_INHERIT
 	# impacto que NO mata: también tiene su toma
 	var hurt: Actor = cg.guards["p2_fondo"]
 	hurt.take_damage({"damage": 5.0, "type": "bullet", "zone": "arm", "point": _zone_pos(hurt, "arm"), "dir": Vector3(-0.86, 0, -0.5), "sniper": true})
@@ -1687,32 +1718,70 @@ func _campana_checks(cg: CampaignGame) -> String:
 	if hurt.is_dead() or cg.bullet_time.phase != "kill":
 		return "un impacto que no mata también debía tener toma (fase %s)" % cg.bullet_time.phase
 	await _wait_cine(cg)
-	# dos de un tiro: la pareja que charla en el P0 está alineada
+	# dos de un tiro: la pareja del P0 en carriles distintos, uno detrás del otro; la bala atraviesa al de adelante
 	var a: Actor = cg.guards["p0_a"]
 	var b: Actor = cg.guards["p0_b"]
-	b.global_position = a.global_position + Vector3(1.2, 0, 0)
-	await _wait_phys(2)
-	if cg.sniper.partner_behind(a, cg.sniper._body_dir(a)) != b:
-		return "la pareja pegada no cuenta como alineada"
+	for g in [a, b]:
+		OperatorBrain._brain(g).process_mode = Node.PROCESS_MODE_DISABLED
+		(g as Actor).inp = ActorInput.new()                  # de pie y quietos (sin lo último que pedía el cerebro)
+		(g as Actor).facing = 1.0
+		(g as Actor).velocity = Vector3.ZERO
+		(g as Actor).crouching = false
+	b.global_position = a.global_position
+	await _wait_phys(40)                                   # que se acomoden (pose quieta) antes de medir
+	for g in [a, b]:
+		(g as Actor).velocity = Vector3.ZERO
+	b.global_position = a.global_position                  # por si se corrió al pararse
+	await _wait_phys(6)
+	for g in [a, b]:
+		for ap in (g as Actor).find_children("*", "AnimationPlayer", true, false):
+			(ap as AnimationPlayer).pause()                # pose congelada: la respiración del reposo no mueve la cabeza
+	b.global_position.x += _zone_pos(a, "head").x - _zone_pos(b, "head").x     # cabezas una detrás de la otra (cada pose inclina distinto)
+	await _wait_phys(3)
 	cg.sniper.skip_flight = true
 	await _wait_ready(cg)
-	await _aim_at(cg, _zone_pos(a, "head") + Vector3(0, 0.06, 0))
-	r = cg.sniper.fire()
+	await _aim_at(cg, cg.sniper.aim_for(_zone_pos(a, "head")))
+	pv = cg.sniper.preview()
+	if str(pv.kind) != "hit" or pv.actor != a or pv.get("behind") != b:
+		return "la pareja en carriles no quedó alineada para la mira (%s en %s %s, detrás %s, cabeza %s)" % [str(pv.get("kind")), str(pv.get("point")), str(pv.get("body")), str(pv.get("behind")), str([_zone_pos(a, "head"), _zone_pos(b, "head"), pv.get("actor") == a])]
+	var chain := []
+	var on_imp := func(ri: Dictionary):
+		if str(ri.kind) == "hit":
+			chain.append([ri.actor, int(ri.chain), bool(ri.deformed), float(ri.speed)])
+	cg.sniper.impact.connect(on_imp)
+	cg.sniper.fire()
 	await _wait_cine(cg)
 	await _wait_phys(4)
 	await _wait_cine(cg)
-	if not (a.is_dead() and b.is_dead() and cg.doubles == 1 and cg.radio._last.has("lobo/double")):
-		return "dos de un tiro: a muerto %s, b muerto %s, dobles %d (%s %s %s %s)" % [a.is_dead(), b.is_dead(), cg.doubles, str(r.get("kind")), str(r.get("zone")), str(r.get("partner")), str(r.get("double"))]
+	cg.sniper.impact.disconnect(on_imp)
+	# lo que pasa adentro es física (desvíos al azar en el hueso): se comprueba el mecanismo, no un resultado fijo
+	var ex: Dictionary = a.last_hit_info.get("bullet_exit", {})
+	var info_s := "cadena %s · a: %s %s · b: %s" % [str(chain), str(a.last_hit_info.get("injuries", [])), str(ex), str(b.last_hit_info.get("injuries", []))]
+	if not a.is_dead():
+		return "el tiro a la cabeza no mató al primero: " + info_s
+	if ex.is_empty():
+		if chain.size() > 1:
+			return "la bala quedó adentro del primero pero siguió: " + info_s
+	else:
+		if chain.size() > 1:
+			if chain[1][0] != b or int(chain[1][1]) != 1 or float(chain[1][3]) >= float(chain[0][3]) * 0.8:
+				return "lo que salió del primero debía pegarle al segundo, más lento: " + info_s
+			if bool(chain[1][2]) != (bool(ex.bone) or int(ex.deflected) > 0):
+				return "la bala que tocó hueso debía llegar deformada al segundo (y entera si no): " + info_s
+	if b.is_dead() != (cg.doubles == 1) or (b.is_dead() and not cg.radio._last.has("lobo/double")):
+		return "dos de un tiro mal contado (b muerto %s, dobles %d): %s" % [b.is_dead(), cg.doubles, info_s]
+	print("  dos de un tiro: ", "b muerto" if b.is_dead() else "b vivo", " · ", info_s)
 	# trampa: el reflector cae sobre el guardia del patio
 	var pat: Actor = cg.guards["patio"]
 	var tr: CampaignTrap = cg.traps[0]
 	pat.process_mode = Node.PROCESS_MODE_DISABLED
 	pat.global_position = Vector3(tr.global_position.x + 0.3, 0.05, 0)
 	await _wait_ready(cg)
-	await _aim_at(cg, tr.target.global_position)
-	r = cg.sniper.fire()
-	if str(r.kind) != "trap":
-		return "la mira en la cadena del reflector no la alcanzó: %s" % str(r.kind)
+	await _aim_at(cg, cg.sniper.aim_for(tr.target.global_position))
+	pv = cg.sniper.preview()
+	if str(pv.kind) != "trap":
+		return "la mira en la cadena del reflector no la alcanzaría: %s" % str(pv.kind)
+	cg.sniper.fire()
 	pat.process_mode = Node.PROCESS_MODE_INHERIT
 	for i in 300:
 		await _wait_phys(1)

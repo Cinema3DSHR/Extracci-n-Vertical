@@ -7,7 +7,12 @@
 * **Ejes:** X = horizontal (0..60 m), Y = arriba, plano de juego **z = 0** (los personajes, balas y granadas se mueven
   sólo en X/Y; la profundidad es decorado). Cámara en +Z mirando a −Z. Altura de piso 4,5 m.
 * **Capas de física:** 1 mundo · 2 cuerpos de personajes · 3 hitbox (zonas del cuerpo, `Area3D`) · 4 destructibles ·
-  6 interacción (`Interactable`, `Ladder`) · 7 escombros / granadas.
+  6 interacción (`Interactable`, `Ladder`) · 7 escombros / granadas. HISTORIA: bit 128 (valor) coberturas de vista
+  (`BotBrain.VISION_MASK`), 256 blancos de la mira (cadenas de trampas, tambores de ruido), 512 decorado sólido del
+  exterior que sólo detiene la bala del francotirador (`CampaignExterior.SOLID_LAYER`, `Sniper.BODY_MASK`).
+* **HISTORIA (`systems/campaign/`):** `Sniper` (balística: integración en pasos de 2,5 ms, penetración en cadena con
+  `Actor.last_hit_info.bullet_exit`), `BulletFx` (onda de choque), `SniperCamera` (aumento continuo, retícula en mil),
+  `CampaignHud`, `CampaignExterior`, `Chapter1` (datos). Detalle: `docs/CAMPANA_CAP1.md`.
 * Los balances viven en datos (`data/*.json`) y en constantes al principio de cada clase (`Actor.SPEED_CURVE`,
   `Actor.ZONE_MULT`, `Actor.MELEE`, `Elevator.speed`…).
 

@@ -83,6 +83,13 @@ Limitaciones de BodyParts3D: no trae pulmones (sí tráquea y bronquios) y casi 
 estanterías, bancos de trabajo, armarios, consolas y equipos de laboratorio, luces, rejas. Licencias en
 `assets/props/CREDITOS_SH3D.txt`.
 
+### HISTORIA · árboles y arbustos «papercraft» (propios, procedurales)
+* `assets/textures/campaign/{tree_round,tree_round_lima,tree_poplar,tree_pine,tree_autumn,bush_flor,bush_lima}.png`: dibujados
+  hoja por hoja por `tools/art/papercraft_trees.py` (PIL; sin imágenes de terceros). En el juego son dos láminas cruzadas en
+  X (`CampaignExterior._papercraft`). El decorado del patio (contenedores, palés, tambores, cajas, bolsas de arena, barreras,
+  carretes, generador, garita, postes) es geometría del código; autoelevador, reja, cajas plásticas, carro y contenedor de
+  basura son modelos de la galería ya usados en la torre.
+
 ## Anatomía liviana (v2) — `assets/anatomy_v2/`
 
 Esqueleto y músculo: Tripo3D, generados por el dueño (propio). Corazón, cerebro, ojos, pulmones, hígado/estómago, intestinos y riñones: Tripo3D (imagen → 3D, `flux.1_kontext_pro` para la imagen), gasto en `docs/tripo/ledger.jsonl`. Hígado, estómago, páncreas, vesícula, vasos, aparato reproductor, tiroides y esófago: de Z-Anatomy (CC BY-SA 4.0, ver `assets/anatomy/CREDITOS.md`), pasados por `tools/anatomy_v2/importar_anatomia_juego.py`. Detalle en `docs/ANATOMIA_V2.md`.

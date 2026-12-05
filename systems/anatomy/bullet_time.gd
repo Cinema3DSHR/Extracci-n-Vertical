@@ -223,8 +223,9 @@ func _killcam(a: Actor, info: Dictionary) -> void:
 		_rp_anat = anat
 		_rp_seen = -1
 		_rp_spin = 0.0
-		_rp_tumble = false
-		_rp_flat = false
+		# llega deformada (atravesó otro cuerpo o madera): ya es un hongo y entra dando vueltas
+		_rp_tumble = bool(info.get("deformed", false))
+		_rp_flat = bool(info.get("deformed", false))
 		anat.set_reveal(int(info.get("seq0", 1)) - 1)
 	else:
 		_replay = []
@@ -424,6 +425,11 @@ func _replay_step() -> bool:
 	_rp_bullet.global_transform = Transform3D(basis.scaled(sc), pos) * Transform3D(Basis.IDENTITY, -mc)
 	# cámara pegada a la bala, del lado de la cámara del juego, un poco por delante
 	var side := Vector3(0, 0, 1)
+	if sniper_mode and absf(fwd.z) > 0.5:
+		# tiro desde enfrente: la cámara se pone de costado al recorrido, del lado de la cara de la víctima
+		side = fwd.cross(Vector3.UP).normalized()
+		if is_instance_valid(_victim) and side.x * _victim.facing < 0.0:
+			side = -side
 	# cámara de costado, a distancia (sin zoom): mira el cuerpo y sigue a la bala de forma suave
 	var center := _focus if _focus != Vector3.ZERO else pos
 	var look := center.lerp(pos, 0.5)

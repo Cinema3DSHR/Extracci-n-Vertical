@@ -7,7 +7,10 @@ global uniform float tech_line_k;
 void vertex() {
 	vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	float dist = max(-vp.z, 0.5);
-	VERTEX += normalize(NORMAL) * tech_line_w * 0.0012 * dist;
+	// con la cámara acercada (mira de francotirador: campo angosto) el contorno se achica igual que el mundo; con el
+	// campo normal (40°) queda como siempre
+	float zoom_k = min(1.0, 2.747 / PROJECTION_MATRIX[1][1]);
+	VERTEX += normalize(NORMAL) * tech_line_w * 0.0012 * dist * zoom_k;
 }
 void fragment() {
 	if (tech_line_k < 0.02) { discard; }

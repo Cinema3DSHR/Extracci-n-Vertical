@@ -29,7 +29,7 @@ func _ready() -> void:
 	await _snap("01_apertura_torre")
 	await _w(200)
 	await _snap("02_apertura_patio")
-	cg.intro_t = 12.5
+	cg.intro_t = 20.5
 	await _w(120)
 	await _snap("03_apertura_lobo")
 	cg.skip_intro()
@@ -42,10 +42,18 @@ func _ready() -> void:
 	cg.camera.aim = Vector3(-30.0, 1.5, 0)
 	await _w(40)
 	await _snap("05_ruta_marcada")
+	cg.camera.set_mag(3.0)
+	cg.camera.aim = Vector3(-24.0, 4.0, 0)
+	await _w(40)
+	await _snap("05b_patio_x3")
+	cg.camera.set_mag(12.0)
+	cg.camera.aim = Vector3(-11.5, 1.2, 0)
+	await _w(40)
+	await _snap("05c_tambores_x12")
 	cg.camera.steady = true
 	var a: Actor = cg.guards["puerta_a"]
 	cg.camera.set_zoom(1)
-	cg.camera.aim = _zone(a, "head")
+	cg.camera.aim = cg.sniper.aim_for(_zone(a, "head"))
 	await _w(60)
 	await _snap("06_pareja_en_la_mira")
 	cg.sniper.fire()
@@ -76,7 +84,7 @@ func _ready() -> void:
 	await _snap("09_reflector")
 	while not cg.sniper.can_fire():
 		await get_tree().process_frame
-	cg.camera.aim = tr.target.global_position
+	cg.camera.aim = cg.sniper.aim_for(tr.target.global_position)
 	await _w(3)
 	cg.sniper.fire()
 	await _w(14)

@@ -1,7 +1,7 @@
 class_name Chapter1
 extends RefCounted
-## HISTORIA · Capítulo 1 «Llegada a la Torre» como DATOS: el edificio (lo arma TowerBuilder), el exterior (patio con árboles,
-## arbustos, auto y reflector), los guardias con sus RUTINAS, las trampas y los momentos de la misión. Secuencia completa y
+## HISTORIA · Capítulo 1 «Llegada a la Torre» como DATOS: el edificio (lo arma TowerBuilder), el exterior (patio de carga con
+## árboles, contenedores y reflector), los guardias con sus RUTINAS, las trampas y los momentos de la misión. Secuencia completa y
 ## criterios de diseño en docs/CAMPANA_CAP1.md.
 ## Ejes: x horizontal (exterior x < 0, edificio 0..36), y arriba (pisos cada 4,5 m), plano de juego z = 0.
 
@@ -52,18 +52,34 @@ static func tower() -> Dictionary:
 		"elevator": {"x": 0.0, "width": 0.0, "stops": []},
 	}
 
-## Exterior (y = 0, x < 0). Las coberturas sólo tapan la VISTA de los guardias (capa 128): se camina a través.
-## trees: [x] · bushes: [x] (arbusto: tapa al que está agachado) · car: x · fence: [x0, x1] (reja al fondo)
+## Exterior (y = 0, x < 0): patio de carga. Lo arma CampaignExterior.
+## trees: [x, z, lámina, alto] (z ≈ -0,3 = en el plano de juego: el tronco tapa la vista de los guardias) ·
+## bushes: [x, z, lámina, ancho] (en el plano: tapa al que está agachado) · decor: [tipo, x, z, …] (z < 0 detrás, z > 0
+## adelante y bajo) · noise: x de los tambores vacíos (un tiro los tira y atrae a los guardias) · fence: [x0, x1]
 static func exterior() -> Dictionary:
 	return {
 		"x0": -46.0,
-		"trees": [-41.0, -35.5, -30.0, -24.5, -17.5, -6.0],
-		"bushes": [-33.0, -27.5, -14.0, -9.0, -3.8],
-		"car": -11.5,
+		"trees": [[-41.0, -0.3, "tree_round", 8.0], [-35.5, -0.3, "tree_poplar", 9.0], [-30.0, -0.3, "tree_round_lima", 7.6],
+			[-24.5, -0.3, "tree_autumn", 8.2], [-17.5, -0.3, "tree_round", 8.4], [-6.0, -0.3, "tree_pine", 9.4],
+			[-40.0, -9.5, "tree_poplar", 10.0], [-29.0, -10.0, "tree_round", 9.0], [-14.0, -9.5, "tree_autumn", 9.4], [-3.0, -10.0, "tree_pine", 11.0]],
+		"bushes": [[-33.0, 0.4, "bush_flor", 2.4], [-27.5, 0.45, "bush_lima", 2.2], [-14.0, 0.4, "bush_flor", 2.4], [-9.6, 0.45, "bush_lima", 2.2],
+			[-4.2, 0.4, "bush_flor", 2.0]],
+		"decor": [
+			["container", -42.0, -5.3, 2, 0], ["container", -33.0, -5.3, 1, 1], ["container", -25.5, -5.3, 2, 2], ["container", -17.0, -5.3, 3, 3],
+			["container", -9.0, -5.3, 1, 4],
+			["pallets", -42.5, -2.0, 5], ["spool", -38.6, -1.8, 0.7], ["forklift", -35.5, -2.6], ["drums", -31.5, -2.0, 4],
+			["crates", -27.0, -2.2, 3], ["generator", -22.6, -2.6], ["bin", -19.0, -2.4], ["pallets", -15.4, -2.0, 3],
+			["booth", -8.4, -2.8], ["drums", -4.8, -2.4, 3], ["boxes", -1.6, -2.3],
+			["lamp", -39.0, -3.1], ["lamp", -13.0, -3.1],
+			["cones", -30.4, 1.9], ["sandbags", -19.5, 2.3, 3.0], ["jersey", -45.0, 2.6, 2],
+		],
+		"noise": -11.5,
 		"fence": [-46.0, 0.0],
 	}
 
 ## Guardias: id, piso (y), x inicial, personaje, arma, rutina [[x, espera, mirada]]. «pair» = conversan (se separan solos).
+## «lane»: profundidad del cuerpo (Actor.plane_shift.z; + = más cerca de Sombra). Dos guardias en el mismo x y distinto
+## carril quedan uno DETRÁS del otro para la mira: la bala que atraviesa al primero le pega al segundo.
 static func guards() -> Array:
 	var y1 := FH
 	var y2 := FH * 2.0
@@ -72,11 +88,11 @@ static func guards() -> Array:
 	return [
 		# exterior: patrulla bajo el reflector y la pareja de la puerta
 		{"id": "patio", "y": 0.0, "x": -26.0, "char": "vigia", "w": "m4a1", "route": [[-27.0, 3.0, -1.0], [-15.5, 4.0, 1.0]]},
-		{"id": "puerta_a", "y": 0.0, "x": -3.0, "char": "zapador", "w": "m4a1", "route": [[-3.0, 9999.0, 1.0]], "pair": "puerta"},
-		{"id": "puerta_b", "y": 0.0, "x": -1.8, "char": "mortero", "w": "m4a1", "route": [[-1.8, 14.0, -1.0], [-10.0, 9.0, -1.0], [-1.8, 14.0, -1.0]], "pair": "puerta"},
+		{"id": "puerta_a", "y": 0.0, "x": -2.6, "char": "zapador", "w": "m4a1", "route": [[-2.6, 9999.0, -1.0]], "pair": "puerta", "lane": 0.38},
+		{"id": "puerta_b", "y": 0.0, "x": -2.6, "char": "mortero", "w": "m4a1", "route": [[-2.6, 14.0, -1.0], [-10.0, 9.0, -1.0], [-2.6, 14.0, -1.0]], "pair": "puerta", "lane": -0.38},
 		# P0: pareja que charla, operario junto a los barriles, patrulla de la escalera
-		{"id": "p0_a", "y": 0.0, "x": 6.0, "char": "fantasma", "w": "m4a1", "route": [[6.0, 9999.0, 1.0]], "pair": "p0"},
-		{"id": "p0_b", "y": 0.0, "x": 7.3, "char": "doc", "w": "mp5_1", "route": [[7.3, 12.0, -1.0], [16.5, 8.0, 1.0], [7.3, 12.0, -1.0]], "pair": "p0"},
+		{"id": "p0_a", "y": 0.0, "x": 6.0, "char": "fantasma", "w": "m4a1", "route": [[6.0, 9999.0, 1.0]], "pair": "p0", "lane": 0.36},
+		{"id": "p0_b", "y": 0.0, "x": 6.0, "char": "doc", "w": "mp5_1", "route": [[6.0, 12.0, 1.0], [16.5, 8.0, 1.0], [6.0, 12.0, 1.0]], "pair": "p0", "lane": -0.36},
 		{"id": "operario", "y": 0.0, "x": 18.8, "char": "zapador", "w": "m1911", "route": [[18.8, 9999.0, 1.0]]},
 		{"id": "p0_esc", "y": 0.0, "x": 27.0, "char": "vigia", "w": "m4a1", "route": [[26.0, 4.0, 1.0], [31.0, 4.0, -1.0]]},
 		# P1: centinela de espaldas, patrulla bajo la carga colgada, guardia de la escalera
@@ -84,8 +100,8 @@ static func guards() -> Array:
 		{"id": "p1_carga", "y": y1, "x": 14.0, "char": "vigia", "w": "m4a1", "route": [[13.0, 3.0, 1.0], [20.5, 3.0, -1.0]]},
 		{"id": "p1_esc", "y": y1, "x": 5.5, "char": "zapador", "w": "m1911", "route": [[5.5, 6.0, 1.0], [5.5, 5.0, -1.0]]},
 		# P2: dos patrullas que se cruzan sobre el tanque de gas
-		{"id": "p2_a", "y": y2, "x": 9.0, "char": "fantasma", "w": "m4a1", "route": [[8.0, 2.5, 1.0], [22.0, 2.5, -1.0]]},
-		{"id": "p2_b", "y": y2, "x": 21.0, "char": "doc", "w": "mp5_1", "route": [[22.0, 2.5, -1.0], [8.0, 2.5, 1.0]]},
+		{"id": "p2_a", "y": y2, "x": 9.0, "char": "fantasma", "w": "m4a1", "route": [[8.0, 2.5, 1.0], [22.0, 2.5, -1.0]], "lane": 0.4},
+		{"id": "p2_b", "y": y2, "x": 21.0, "char": "doc", "w": "mp5_1", "route": [[22.0, 2.5, -1.0], [8.0, 2.5, 1.0]], "lane": -0.4},
 		{"id": "p2_fondo", "y": y2, "x": 30.0, "char": "mortero", "w": "m16_1", "route": [[29.0, 6.0, -1.0], [31.5, 6.0, 1.0]]},
 		# P3: patrulla bajo la lámpara y guardia de la bóveda (mira la caja fuerte)
 		{"id": "p3_lampara", "y": y3, "x": 16.0, "char": "vigia", "w": "m4a1", "route": [[13.0, 3.0, 1.0], [19.5, 3.0, -1.0]]},
@@ -107,4 +123,4 @@ const VAULT_X := 2.6           ## caja fuerte (P3, pared izquierda)
 const VAULT_SECONDS := 7.0     ## lo que tarda Lobo en abrirla (cubrirlo mientras tanto)
 const HELI_X := 7.0            ## helipuerto en la azotea
 const HELI_DELAY := 35.0       ## segundos desde que tiene el disco hasta que llega el helicóptero
-const SNIPER_POS := Vector3(14.0, 15.0, 58.0)     ## el otro edificio: piso alto, enfrente (z +)
+const SNIPER_POS := Vector3(12.0, 26.6, 300.0)    ## azotea del edificio de enfrente, a 300 m (z +): la mira de Sombra

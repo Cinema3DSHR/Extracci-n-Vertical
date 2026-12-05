@@ -1156,6 +1156,7 @@ func take_damage(info: Dictionary) -> void:
 	info["bullet_path"] = res.get("path", [])
 	info["seq0"] = res.get("seq0", 0)
 	info["seq1"] = res.get("seq1", 0)
+	info["bullet_exit"] = res.get("exit", {})          ## la bala salió del cuerpo: punto, dirección, si tocó hueso (vacío = quedó adentro)
 	if t in ["bullet", "fragment", "knife"]:
 		amount = amount * 0.5 + float(res.get("hp", 0.0))
 	else:

@@ -10,6 +10,7 @@ Shooter táctico de extracción 2.5D para Android (Godot 4.7.2, GDScript, GL Com
 
 **Ciclo de juego (0.37, rama de la sesión):** nivel/XP, destreza que mueve a los rivales, contratos diarios, PARTIDA RÁPIDA, TIENDA con ofertas/vender/premium, resumen con JUGAR OTRA, HISTORIA reservada: `docs/ECONOMIA_Y_PROGRESION.md`.
 **HISTORIA cap. 1 jugable (0.38):** francotirador en la mira guiando a Lobo, bala en cámara lenta en cada impacto, trampas, radio en español neutro (el dueño NO quiere acento argentino en las voces): `docs/CAMPANA_CAP1.md`, código en `systems/campaign/`.
+**Francotirador realista (0.39):** balística a 300 m (caída, viento, torreta), penetración en cadena con bala deformada por hueso/madera, onda de choque de Mach en la toma, mira con regla de aumento y retícula en mil, patio de carga con árboles papercraft (el dueño pidió líneas visibles, colores sólidos vivos, nada «básico», nada de autos).
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.

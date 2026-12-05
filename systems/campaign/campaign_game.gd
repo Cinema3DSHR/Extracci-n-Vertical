@@ -48,6 +48,8 @@ func _ready() -> void:
 	tower.bot_level = int(dd.bot)
 	add_child(tower)
 	tower.build(Chapter1.tower())
+	if tower.world_env:
+		tower.world_env.environment.background_color = Color(0.60, 0.79, 0.95)     # cielo de día (exterior)
 	for c in tower.covers.values():
 		(c as Node3D).visible = false          # la mira ve todo el edificio (sin velos de sectores)
 	ext = CampaignExterior.new()
@@ -77,10 +79,8 @@ func _ready() -> void:
 	sniper.camera = camera
 	sniper.reserve = int(dd.ammo)
 	add_child(sniper)
-	sniper.shot.connect(_on_shot)
-	sniper.flight_done.connect(func(r: Dictionary):
-		if r.get("double", false):
-			_flags["double_pending"] = r.partner)
+	sniper.impact.connect(_on_impact)
+	sniper.landed.connect(_on_landed)
 	radio = Radio.new()
 	add_child(radio)
 	var layer := CanvasLayer.new()
@@ -131,6 +131,7 @@ func _spawn_guards() -> void:
 		a.name = "Guardia_" + str(g.id)
 		a.set_meta("guard_id", str(g.id))
 		a.set_meta("pair", str(g.get("pair", "")))
+		a.plane_shift = Vector3(0, 0, float(g.get("lane", 0.0)))      # carril de profundidad (uno detrás del otro para la mira)
 		var face := float((g.route[0] as Array)[2]) if (g.route[0] as Array).size() > 2 else -1.0
 		a.facing = face
 		a.aim_dir = Vector2(face, -0.05).normalized()
@@ -156,13 +157,15 @@ func lobo_floor() -> int:
 
 # ---------------------------------------------------------------- apertura y cierre de película
 
-## Planos de la apertura: [segundo, posición de cámara, punto que mira, campo de visión]. Edificio entero → patio con el
-## reflector y la patrulla → Lobo escondido detrás del primer árbol. Después la mira «se cierra» sobre él.
+## Planos de la apertura: [segundo, posición de cámara, punto que mira, campo de visión]. Detrás de Sombra en su azotea (la
+## torre a 300 m) → vuelo hasta el edificio entero → patio con el reflector y la patrulla → Lobo detrás del primer árbol. Después la mira «se cierra» sobre él.
 const INTRO := [
-	[0.0, Vector3(16.0, 34.0, 78.0), Vector3(4.0, 9.0, 0.0), 46.0],
-	[7.0, Vector3(-4.0, 9.0, 34.0), Vector3(-20.0, 3.0, 0.0), 40.0],
-	[13.0, Vector3(-33.5, 2.4, 9.0), Vector3(-38.0, 1.3, 0.0), 36.0],
-	[18.5, Vector3(-33.5, 2.4, 9.0), Vector3(-38.0, 1.3, 0.0), 36.0],
+	[0.0, Vector3(16.5, 28.4, 304.5), Vector3(4.0, 9.0, 0.0), 9.0],
+	[4.5, Vector3(14.0, 27.6, 301.5), Vector3(4.0, 9.0, 0.0), 6.0],
+	[9.0, Vector3(16.0, 34.0, 78.0), Vector3(4.0, 9.0, 0.0), 46.0],
+	[15.0, Vector3(-4.0, 9.0, 34.0), Vector3(-20.0, 3.0, 0.0), 40.0],
+	[20.0, Vector3(-33.5, 2.4, 9.0), Vector3(-38.0, 1.3, 0.0), 36.0],
+	[24.0, Vector3(-33.5, 2.4, 9.0), Vector3(-38.0, 1.3, 0.0), 36.0],
 ]
 var intro_t := -1.0
 var _outro_t := -1.0
@@ -243,19 +246,26 @@ func fire() -> void:
 
 # ---------------------------------------------------------------- reacciones
 
-func _on_shot(r: Dictionary) -> void:
+## Cada cosa que alcanza la bala (Sniper.impact): ruido de los tambores, impacto cerca de un guardia, barril.
+func _on_impact(r: Dictionary) -> void:
 	match str(r.kind):
-		"car":
-			_car_alarm()
-		"world", "nothing":
+		"noise":
+			_drums_noise(r)
+		"world", "soft":
 			var near := _nearest_guard(r.point, 3.0)
-			if near:
+			if near and not near.is_dead():
 				OperatorBrain._brain(near).alert_at(r.point)
-				radio.say("lobo/miss", 6.0)
 		"barrel":
 			radio.say("lobo/explosion", 4.0)
-	if str(r.kind) != "hit":
-		hud.flash_miss()
+
+## La bala terminó (Sniper.landed): si no tocó a nadie, la mira parpadea y, si pegó cerca de un guardia, Lobo lo dice.
+func _on_landed(sum: Dictionary) -> void:
+	if int(sum.get("bodies", 0)) > 0:
+		return
+	hud.flash_miss()
+	var p: Vector3 = sum.get("point", Vector3.INF)
+	if p != Vector3.INF and _nearest_guard(p, 3.0) != null:
+		radio.say("lobo/miss", 6.0)
 
 func _nearest_guard(p: Vector3, r: float) -> Actor:
 	var best: Actor = null
@@ -267,17 +277,17 @@ func _nearest_guard(p: Vector3, r: float) -> Actor:
 			best = a
 	return best
 
-func _car_alarm() -> void:
-	if _flags.has("alarm_on"):
+## Tambores vacíos derribados: estrépito metálico que se oye en todo el patio; los guardias de afuera van a mirar.
+func _drums_noise(r: Dictionary) -> void:
+	if not _once("drums"):
 		return
-	_flags["alarm_on"] = true
-	var cp := Vector3(float(Chapter1.exterior().car), 0.0, 0.0)
-	for i in 3:
-		get_tree().create_timer(i * 2.9).timeout.connect(func(): Sfx.play("car_alarm", cp, 4.0, 1.0, 0.0))
+	var cp := ext.knock_drums(r.get("dir", Vector3.LEFT))
+	Sfx.play("heavy_crash", cp, 2.0, 1.0, 0.0)
+	for i in 4:
+		get_tree().create_timer(0.25 + i * 0.33).timeout.connect(func(): Sfx.play("impact_metal", cp + Vector3(i * 0.8, 0, 0), 0.0, randf_range(0.7, 0.9), 0.0))
 	for a in alive_guards():
 		if (a as Actor).global_position.y < 1.0 and absf((a as Actor).global_position.x - cp.x) < 26.0:
 			OperatorBrain._brain(a).alert_at(cp + Vector3(1.5, 0, 0))
-	get_tree().create_timer(9.0).timeout.connect(func(): _flags.erase("alarm_on"))
 
 func _on_guard_damaged(info: Dictionary, a: Actor) -> void:
 	if bool(info.get("sniper", false)) and not bool(info.get("lethal", false)) and str(info.get("type", "")) == "bullet":
@@ -294,9 +304,8 @@ func _on_guard_died(info: Dictionary, a: Actor) -> void:
 		return
 	if not bool(info.get("sniper", false)):
 		return
-	if _flags.get("double_pending") == a:
-		_flags.erase("double_pending")
-		doubles += 1
+	if int(info.get("chain", 0)) > 0:
+		doubles += 1                                     # la bala (o lo que quedó de ella) venía de atravesar a otro
 		radio.say("lobo/double", 1.0, true)            # dos de un tiro (la bala atravesó a la pareja)
 	elif str(info.get("zone", "")) == "head":
 		radio.say("lobo/headshot", 8.0)
@@ -450,16 +459,15 @@ func _hints() -> void:
 			continue
 		var gap := absf(a.global_position.x - b.global_position.x)
 		if gap < 2.0:
-			if _once("wait_" + pair):
-				radio.say("lobo/wait_pair", 0.0)
+			_flags["wait_" + pair] = true
 		elif gap > 5.0 and _flags.has("wait_" + pair) and _once("now_" + pair):
 			radio.say("lobo/now", 0.0)
 	if bullet_time.phase != "" or sniper.flying:
 		return
-	var r := sniper.trace()
+	var r := sniper.preview()
 	if str(r.kind) == "hit" and r.actor != lobo and not (r.actor as Actor).is_dead():
-		if sniper.partner_behind(r.actor, sniper._body_dir(r.actor)) != null:
-			radio.say("lobo/aligned", 20.0)
+		if r.get("behind") != null:
+			radio.say("lobo/aligned", 20.0)               # uno detrás del otro en la línea de la bala
 	for tr in traps:
 		if tr.fallen:
 			continue
