@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 01/12/2026)
+# Guía para un chat nuevo (estado al 05/12/2026)
 
 Leer en este orden: **esta guía** → `README.md` (estado) → `docs/ARQUITECTURA.md` (sistemas y números fijos) → `docs/PENDIENTES.md` (lo que falta) → `docs/CHANGELOG.md` (lo último). Hablar con el dueño en **español rioplatense**, claro y sin tecnicismos de más.
 
@@ -11,6 +11,14 @@ Shooter táctico de extracción 2.5D para Android (Godot 4.7.2, GDScript, GL Com
 **Ciclo de juego (0.37, rama de la sesión):** nivel/XP, destreza que mueve a los rivales, contratos diarios, PARTIDA RÁPIDA, TIENDA con ofertas/vender/premium, resumen con JUGAR OTRA, HISTORIA reservada: `docs/ECONOMIA_Y_PROGRESION.md`.
 **HISTORIA cap. 1 jugable (0.38):** francotirador en la mira guiando a Lobo, bala en cámara lenta en cada impacto, trampas, radio en español neutro (el dueño NO quiere acento argentino en las voces): `docs/CAMPANA_CAP1.md`, código en `systems/campaign/`.
 **Francotirador realista (0.39):** balística a 300 m (caída, viento, torreta), penetración en cadena con bala deformada por hueso/madera, onda de choque de Mach en la toma, mira con regla de aumento y retícula en mil, patio de carga con árboles papercraft (el dueño pidió líneas visibles, colores sólidos vivos, nada «básico», nada de autos).
+
+## 1b. Estado al 05/12 (lo más nuevo; manda sobre lo de arriba si hay diferencias)
+* **Todo el francotirador realista (0.39) y el arreglo de la pantalla negra (0.39.1) ya están en `main`; última APK probada: v224.** La pantalla negra después de bajar los recursos era un error de compilación en `systems/ui/campaign_screen.gd` (variable `n` repetida); ahora una prueba (`scripts` en `tests/run_tests.gd`) compila todos los scripts y falla si alguno no carga.
+* Las pruebas `campana` y `bots` del CI son sensibles al tiempo: esperan por reloj real (20 s), no por cuadros.
+* **Rayos X para otros juegos:** `docs/RAYOS_X_PARA_OTRO_JUEGO.md` (qué es, capturas en `docs/rayos_x/`) y `docs/GUIA_RAYOS_X_PARA_OTRO_CHAT.md` (guía paso a paso, errores típicos como el círculo feo).
+* **Este sistema (anatomía, heridas, sangre, desmembramiento, rayos X) ya se portó a Operación Nexus** (rama `ccr-fba2b8a3-t0r1x4`, módulo `game/gore/`, detalle en `docs/GORE_RAYOS_X.md` de ese repo). Es una COPIA: si cambiás `systems/anatomy/`, `systems/actor/injuries.gd`, `dismember.gd` o `systems/fx/blood.gd`, avisá al dueño que Nexus no se actualiza solo. Nexus es 3D de verdad (`GoreCfg.plane_2d = false`); acá sigue siendo 2.5D.
+* La tarea «una sola anatomía base + parámetros por personaje» quedó **para el chat de Nexus** (`docs/PENDIENTE_ANATOMIA_UNICA.md` en ese repo). Este chat y este repo no la hacen.
+* Regla: este chat se ocupa sólo de Extracción Vertical; no editar Operación Nexus desde acá salvo que el dueño lo pida.
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
