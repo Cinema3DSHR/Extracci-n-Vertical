@@ -1588,7 +1588,8 @@ func _wait_ready(cg: CampaignGame) -> void:
 		await get_tree().process_frame
 
 func _wait_cine(cg: CampaignGame, skip := true) -> void:
-	for i in 900:
+	var until := Time.get_ticks_msec() + 20000        # por tiempo real, no por cuadros: en CI los cuadros van más rápido que 60/s
+	while Time.get_ticks_msec() < until:
 		if not cg.sniper.flying and cg.bullet_time.phase == "":
 			return
 		if skip and cg.bullet_time.phase != "":
@@ -1717,7 +1718,8 @@ func _campana_checks(cg: CampaignGame) -> String:
 	if not saw_fly:
 		return "un impacto debía mostrar la bala en vuelo"
 	var saw_kill := false
-	for i in 900:
+	var until_kill := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < until_kill:
 		await get_tree().process_frame
 		if cg.bullet_time.phase == "kill":
 			saw_kill = true
