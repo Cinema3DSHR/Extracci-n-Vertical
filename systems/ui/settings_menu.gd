@@ -7,12 +7,14 @@ extends PanelContainer
 
 signal closed
 signal probe_requested
+signal benchmark_requested          ## sólo desde el menú principal (ver benchmark_available)
 
 var _rows := {}
 var _report: TextEdit
 var _preset_lbl: Label
 var _probe_status: Label
 var probe_available := true
+var benchmark_available := false     ## true sólo cuando lo abre el menú principal: el benchmark es una pantalla aparte y no se abre en plena partida
 
 func _ready() -> void:
 	theme = UiTheme.make()
@@ -175,6 +177,14 @@ func _ready() -> void:
 			DisplayServer.clipboard_set(_report.text)))
 	_probe_status = Label.new()
 	r.add_child(_probe_status)
+	if benchmark_available:
+		_head(r, "Benchmark (técnico)")
+		var bi := Label.new()
+		bi.text = "Mide FPS, tiempos de cuadro, CPU, GPU y memoria del juego real en escenarios fijos y guarda un JSON por corrida (user://benchmark/). Es una pantalla aparte: no cambia el juego ni su calidad."
+		bi.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bi.add_theme_color_override("font_color", UiTheme.MUTED)
+		r.add_child(bi)
+		r.add_child(_btn("▶  BENCHMARK", func(): benchmark_requested.emit()))
 	_report = TextEdit.new()
 	_report.editable = false
 	_report.size_flags_vertical = Control.SIZE_EXPAND_FILL

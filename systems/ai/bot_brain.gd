@@ -93,7 +93,16 @@ func on_noise(pos: Vector3, k: float, source: Node) -> void:
 		alert_pos = pos
 		_t = 0.0
 
+## Sólo el benchmark enciende `BenchMetrics.ai_on` para medir cuánto tarda la IA; fuera de él es una comprobación de un booleano.
 func _physics_process(delta: float) -> void:
+	if BenchMetrics.ai_on:
+		var t0 := Time.get_ticks_usec()
+		_physics_process_impl(delta)
+		BenchMetrics.ai_add(Time.get_ticks_usec() - t0)
+	else:
+		_physics_process_impl(delta)
+
+func _physics_process_impl(delta: float) -> void:
 	if actor == null or actor.is_dead():
 		return
 	var inp := actor.inp

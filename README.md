@@ -9,6 +9,8 @@ Motor **Godot 4.7.2** · renderer **GL Compatibility** (teléfonos de gama baja)
 
 ## Estado: primer entregable (vertical slice) jugable
 
+> **Benchmark de rendimiento (Android): `docs/BENCHMARK.md`** (Ajustes → Rendimiento → BENCHMARK).
+>
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`** (estado actual, método de trabajo, reglas, pendientes y mecánicas nuevas).
 
 | Pedido | Estado | Dónde |

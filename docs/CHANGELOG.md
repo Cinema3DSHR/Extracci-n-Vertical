@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## Benchmark de rendimiento (M1) — sólo medición
+- Sistema de benchmark para el Z2356: `systems/bench/` (runner, escenarios, jugador guionado, métricas), `scenes/benchmark.tscn`, `data/benchmark.json`, `tools/bench/{compare.py,adb_monitor.sh,perfetto.cfg}`, `tests/benchmark_smoke.gd` y `docs/BENCHMARK.md`. 14 escenarios (S1–S10, con S4/S9 en variantes), semilla 12345, 10 s de calentamiento + 60 s de medición, 3 repeticiones; un JSON por corrida en `user://benchmark/`.
+- Mide tiempos de cuadro reales (p50/p95/p99, 1 % low, tirones), CPU, IA, física, GPU (sólo si el driver la entrega), memoria de Godot, dibujos/primitivas/objetos, nodos, animaciones y físicas; lo que no se puede medir queda como `disponible: false` con el motivo. PSS, temperatura y frecuencias: `adb_monitor.sh` (y lectura de mejor esfuerzo dentro de la app).
+- Cambios en archivos existentes (sin cambiar comportamiento): `bot_brain.gd` (medidor de IA apagado fuera del benchmark), `settings_menu.gd` (botón sólo desde el menú principal), `main.gd` (conecta el botón y `--benchmark`), `run_tests.gd` (prueba de humo).
+- **No se midió el rendimiento del Z2356**: la prueba de humo es estructural (computadora). No se tocó calidad, shaders, geometría, anatomía, IA ni mecánicas. No se implementó M2–M5, S1–S6, E1–E3 ni P1–P3.
+
 ## 0.39.1 Arreglo: pantalla negra tras la descarga
 - `CampaignScreen` tenía una variable `n` repetida (error de compilación): `main.gd` no cargaba y, al terminar la descarga de paquetes, el juego se quedaba en negro. Corregido (`chapter`). Ninguna prueba abría esa pantalla, así que nada lo detectó.
 - Prueba nueva `scripts` (`t_scripts`): carga todos los `.gd` de `systems/`, `scenes/` y `boot/`; un error de compilación hace fallar la suite (`run_tests.sh` ya trata `SCRIPT ERROR` como fallo).

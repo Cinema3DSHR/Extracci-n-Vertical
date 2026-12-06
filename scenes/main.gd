@@ -20,6 +20,9 @@ func _ready() -> void:
 	for lv in ["baja", "media", "alta"]:
 		if "--" + lv in args:
 			Settings.preset(["baja", "media", "alta"].find(lv))
+	if "--benchmark" in args:                       # entrada independiente (docs/BENCHMARK.md): abre la pantalla del benchmark
+		get_tree().change_scene_to_file.call_deferred("res://scenes/benchmark.tscn")
+		return
 	if "--practica" in args:
 		start_practice()
 		return
@@ -457,8 +460,12 @@ func _market() -> void:
 
 func _settings() -> void:
 	var sm := SettingsMenu.new()
+	sm.benchmark_available = true
 	ui.add_child(sm)
 	sm.closed.connect(sm.queue_free)
+	sm.benchmark_requested.connect(func():
+		sm.queue_free()
+		get_tree().change_scene_to_file("res://scenes/benchmark.tscn"))
 	sm.probe_requested.connect(func():
 		sm.queue_free()
 		_probe())

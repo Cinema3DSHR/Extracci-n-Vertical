@@ -2,6 +2,12 @@
 
 **02/12/2026: el juego es SOLO el modo lateral vertical (Torre Alfa y Abismo Vertical). Se quitó por completo el modo de 1.ª y 3.ª persona (Torre explorable).** Se mantienen las mejoras gráficas: armas al 35 %, personajes de color, colores tenues, sonidos nuevos.
 
+
+## Benchmark (M1) — hecho el 06/12/2026, falta correrlo en el Z2356
+* Instrucciones y límites: `docs/BENCHMARK.md`. Pendiente: la línea base en el teléfono (3 repeticiones por escenario + S10 con `adb_monitor.sh`), confirmar en el Z2356 si hay tiempo de GPU, qué rutas `/sys` y `dumpsys` dan datos, y cómo traer los JSON.
+* Problemas detectados sin tocar: `bot_brain.gd` (`_free_for_me`) llama a `get_meta("claimed")` sin comprobarlo (ERROR del motor repetido); la suite imprime «Parse JSON failed… Expected key» desde antes del benchmark.
+* Siguientes etapas (NO autorizadas): M2 memoria anatómica por tipo, M3 bisección de búferes, M4 analizador, M5 contornos.
+
 * Dirección vigente: `docs/DIRECCION_LINEAS_Y_EDIFICIOS.md` (piel en línea con color, armas simples). Láser como accesorio comprable y mira de punto por defecto siguen anotados.
 
 ## Pedido del dueño (01/12/2026): armas

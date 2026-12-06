@@ -11,11 +11,13 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
+	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "abismo", "benchmark", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
-		if t == "juego":
+		if t == "benchmark":
+			_report(t, await BenchmarkSmoke.run(self))
+		elif t == "juego":
 			await _game_tests(filt)
 		else:
 			_report(t, call("t_" + t))

@@ -1,0 +1,32 @@
+{
+  "_doc": "Configuración del benchmark (docs/BENCHMARK.md). Los tiempos son los del pedido M1: 10 s de calentamiento, 60 s de medición, 3 repeticiones, semilla 12345.",
+  "version_benchmark": "1.0",
+  "semilla": 12345,
+  "calentamiento_s": 10.0,
+  "medicion_s": 60.0,
+  "repeticiones": 3,
+  "ventana_s": 5.0,
+  "tiron_ms": 50.0,
+  "tiron_grave_ms": 100.0,
+  "max_picos_guardados": 200,
+  "referencia": {"commit": "eae3f69", "apk": "v180", "dispositivo": "Z2356", "gpu": "Mali-G57"},
+  "umbrales_regresion": {"p95_pct": 10.0, "dibujos_pct": 5.0, "memoria_pct": 5.0},
+  "escenarios": [
+    {"id": "S1", "nombre": "Torre Alfa · recorrido por pisos", "tipo": "ruta", "mapa": "torre", "camara": 9.0},
+    {"id": "S2", "nombre": "Abismo Vertical · recorrido por los 8 niveles", "tipo": "ruta", "mapa": "abismo", "camara": 9.0},
+    {"id": "S3", "nombre": "Abismo Vertical · objetos visibles (cámara a 16 m)", "tipo": "ruta", "mapa": "abismo", "camara": 16.0},
+    {"id": "S4a", "nombre": "Torre Alfa · 10 personajes activos", "tipo": "enemigos", "mapa": "torre", "camara": 9.0, "personajes": 10},
+    {"id": "S4b", "nombre": "Torre Alfa · 20 personajes activos", "tipo": "enemigos", "mapa": "torre", "camara": 9.0, "personajes": 20},
+    {"id": "S4c", "nombre": "Torre Alfa · 30 personajes activos", "tipo": "enemigos", "mapa": "torre", "camara": 9.0, "personajes": 30},
+    {"id": "S5", "nombre": "Torre Alfa · combate con IA", "tipo": "combate", "mapa": "torre", "camara": 9.0, "personajes": 12},
+    {"id": "S6", "nombre": "Torre Alfa · diez explosiones y partículas", "tipo": "explosiones", "mapa": "torre", "camara": 9.0, "explosiones": 10},
+    {"id": "S7", "nombre": "Anatomía y rayos X (analizador existente)", "tipo": "anatomia", "mapa": "torre", "camara": 9.0},
+    {"id": "S8", "nombre": "Abismo Vertical · veinte cambios de piso", "tipo": "cambios_piso", "mapa": "abismo", "camara": 9.0, "cambios": 20},
+    {"id": "S9a", "nombre": "Abismo Vertical · cámara a 7 m", "tipo": "ruta", "mapa": "abismo", "camara": 7.0},
+    {"id": "S9b", "nombre": "Abismo Vertical · cámara a 9 m", "tipo": "ruta", "mapa": "abismo", "camara": 9.0},
+    {"id": "S9c", "nombre": "Abismo Vertical · cámara a 12 m", "tipo": "ruta", "mapa": "abismo", "camara": 12.0},
+    {"id": "S9d", "nombre": "Abismo Vertical · cámara a 16 m", "tipo": "ruta", "mapa": "abismo", "camara": 16.0},
+    {"id": "S10", "nombre": "Prueba prolongada de 15 minutos (Abismo + combate)", "tipo": "prolongada", "mapa": "abismo", "camara": 9.0,
+      "medicion_s": 900.0, "repeticiones": 1, "sin_tope_fps": true}
+  ]
+}
