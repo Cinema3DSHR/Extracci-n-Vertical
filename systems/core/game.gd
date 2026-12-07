@@ -7,7 +7,7 @@ extends Node3D
 signal match_over(result: Dictionary)
 
 var mesh: NetMesh                 ## tiempo real por cuadrantes (sólo con el modo en línea encendido)
-var map_id := "torre"             ## "torre" (Torre Alfa) o "abismo" (Abismo Vertical)
+var map_id := "torre"             ## "torre" (Torre Alfa), "abismo" (Abismo Vertical) o "aurora"
 var mode := "extraccion"          ## "extraccion" (con riesgo: lo que llevás se pierde al morir) o "rapida" (PARTIDA RÁPIDA: equipo prestado, sin riesgo)
 var bot_level := 1                ## nivel de los rivales de esta partida (para el resumen)
 var _quick_t := 0.0
@@ -42,7 +42,7 @@ func _ready() -> void:
 	tower = TowerBuilder.new()
 	tower.name = "TorreAlfa"
 	add_child(tower)
-	tower.build(AbismoVertical.data() if map_id == "abismo" else TorreAlfa.data())
+	tower.build(AbismoVertical.data() if map_id == "abismo" else (Aurora.data() if map_id == "aurora" else TorreAlfa.data()))
 	tower.extracted.connect(_on_extracted)
 	_spawn_player()
 	# la anatomía de calidad máxima se prepara en segundo plano (un hilo por tipo de personaje)

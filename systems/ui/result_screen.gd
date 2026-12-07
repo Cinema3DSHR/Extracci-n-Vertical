@@ -8,7 +8,7 @@ signal go(where: String)          ## "deposito" · "tienda" · "menu"
 
 var result := {}
 
-const MAP_NAME := {"torre": "Torre Alfa", "abismo": "Abismo Vertical"}
+const MAP_NAME := {"torre": "Torre Alfa", "abismo": "Abismo Vertical", "aurora": "Aurora"}
 
 func _ready() -> void:
 	theme = UiTheme.make()
