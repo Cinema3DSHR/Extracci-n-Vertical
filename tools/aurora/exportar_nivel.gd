@@ -12,7 +12,7 @@ func _init() -> void:
 	var out := {
 		"nombre": "aurora", "ancho": d.width, "alto_piso": d.floor_h,
 		"z_fondo": TowerBuilder.Z_BACK, "z_frente": TowerBuilder.Z_FRONT, "losa": TorreAlfa.SLAB,
-		"pisos": [], "azotea": d.roof, "escaleras_mano": d.ladders, "escaleras": d.stairs, "ascensor": d.elevator,
+		"pisos": [], "azotea": d.roof, "escaleras_mano": d.ladders, "escaleras": d.stairs, "ascensor": d.elevator, "decorado": Aurora.RENDER_PROPS,
 	}
 	for f in d.floors:
 		out.pisos.append({"id": f.id, "nombre": f.name, "tag": f.tag, "huecos": f.holes, "tabiques": f.walls, "plataformas": f.platforms, "lamparas": f.lamps})

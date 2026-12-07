@@ -5,7 +5,7 @@ func _ready() -> void:
 	var out: String = a[0]
 	DirAccess.make_dir_recursive_absolute(out)
 	var g := Game.new()
-	g.map_id = "abismo"
+	g.map_id = "aurora"
 	add_child(g)
 	await _w(30)
 	var spots: Array = a.slice(1) if a.size() > 1 else ["0:6", "0:40", "1:60", "2:30", "3:100", "4:95", "6:112", "7:60"]
