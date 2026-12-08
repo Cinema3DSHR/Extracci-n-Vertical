@@ -11,6 +11,9 @@ var tris := 0
 ## los mapas de normales. Lo prende y apaga AlfaFullBuilder alrededor de su armado; el resto del juego no cambia.
 static var plain := false
 
+## Mapa horneado (mosaicos prerenderizados): las colisiones se arman igual, pero NO se crea ninguna malla visible.
+static var skip_visuals := false
+
 ## Largo de cada tramo (m). Las piezas largas se cortan en tramos y cada tramo es su propia malla: Godot descarta solo
 ## los que no están en pantalla (renderizado por sectores). Sin esto, el piso de 60 m se dibujaría entero siempre.
 const CHUNK := 15.0
@@ -77,6 +80,9 @@ func _add_box(mat_key: String, mat: Material, center: Vector3, size: Vector3, ba
 ## Crea los MeshInstance3D (uno por material) bajo `parent`.
 func commit(parent: Node3D, cast_shadow := true) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
+	if skip_visuals:
+		_st.clear()
+		return out
 	for k in _st:
 		var st: SurfaceTool = _st[k]
 		if plain:

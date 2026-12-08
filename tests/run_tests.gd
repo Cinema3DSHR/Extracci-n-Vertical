@@ -11,7 +11,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "alfa_full", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
+	var tests := ["scripts", "mapa", "alfa_full", "alfa_full_horneado", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -133,7 +133,7 @@ func t_alfa_full() -> String:
 	var a := TowerBuilder.new()
 	add_child(a)
 	a.build(TorreAlfa.data())
-	var b := AlfaFullBuilder.new()
+	var b = load("res://systems/map/alfa_full_builder.gd").new()
 	add_child(b)
 	b.build(AlfaFull.data())
 	var sa := _collision_signature(a)
@@ -152,6 +152,31 @@ func t_alfa_full() -> String:
 		err = "Alfa Full sin luces reales"
 	if err == "" and b.stats.tris_static <= a.stats.tris_static:
 		err = "Alfa Full no tiene más detalle que la Torre"
+	a.queue_free()
+	b.queue_free()
+	return err
+
+## Alfa Full PRERENDERIZADO: mismas colisiones que la Torre, y ninguna malla estática (sólo lo vivo se dibuja).
+func t_alfa_full_horneado() -> String:
+	var a := TowerBuilder.new()
+	add_child(a)
+	a.build(TorreAlfa.data())
+	var b = load("res://systems/map/alfa_full_builder.gd").new()
+	b.baked = true
+	add_child(b)
+	b.build(AlfaFull.data())
+	var sa := _collision_signature(a)
+	var sb := _collision_signature(b)
+	var err := ""
+	if sa != sb:
+		err = "colisiones del mapa horneado distintas: %d vs %d" % [sa.size(), sb.size()]
+	if err == "":
+		for n in b.find_children("*", "GeometryInstance3D", true, false):
+			if b.is_static_visual(n):
+				err = "queda una malla estática: %s" % n.get_path()
+				break
+	if err == "" and b.enemies.size() != a.enemies.size():
+		err = "enemigos distintos"
 	a.queue_free()
 	b.queue_free()
 	return err

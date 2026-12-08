@@ -12,6 +12,7 @@ var mode := "extraccion"          ## "extraccion" (con riesgo: lo que llevás se
 var bot_level := 1                ## nivel de los rivales de esta partida (para el resumen)
 var _quick_t := 0.0
 var _hunt_t := 0.0
+const AlfaFullBuilderS := preload("res://systems/map/alfa_full_builder.gd")
 var tower: TowerBuilder
 var overlay: NoiseOverlay
 var player: Actor
@@ -39,7 +40,7 @@ func _ready() -> void:
 	ballistics = Ballistics.new()
 	ballistics.name = "Ballistics"
 	add_child(ballistics)
-	tower = AlfaFullBuilder.new() if map_id == "alfa_full" else TowerBuilder.new()
+	tower = AlfaFullBuilderS.new() if map_id == "alfa_full" else TowerBuilder.new()
 	tower.name = "TorreAlfa"
 	add_child(tower)
 	match map_id:

@@ -1,4 +1,3 @@
-class_name AlfaFullBuilder
 extends TowerBuilder
 ## Arma «Alfa Full»: el MISMO mapa que la Torre Alfa (hereda todo TowerBuilder: losas, paredes, huecos, escaleras,
 ## ascensor, cráter, cajas, enemigos, extracciones y TODAS las colisiones, sin cambiar un número) pero con imagen
@@ -15,10 +14,18 @@ const PROPS := "res://assets/alfa_full/props/%s.glb"
 
 var pbr := {}                    ## clave → ShaderMaterial (alfa_surface)
 var lights: Array[Light3D] = []
-var detail: AlfaFullDetail
+var detail
+const DetailS := preload("res://systems/map/alfa_full_detail.gd")
+
+## Modos: `baked` = el mapa se dibuja con los mosaicos prerenderizados (AlfaFullBake): no se arma NINGUNA malla estática (sí
+## todas las colisiones y los objetos vivos). `export_mode` = se arma el detalle completo para exportarlo a Blender.
+var baked := false
+var export_mode := false
+var surf_defs := {}              ## clave de material → parámetros (para el exportador a Blender)
 
 func build(d: Dictionary) -> void:
 	BoxBatcher.plain = true
+	BoxBatcher.skip_visuals = baked
 	data = d
 	graph = MapGraph.from_data(d)
 	_make_materials()
@@ -38,14 +45,45 @@ func build(d: Dictionary) -> void:
 	_build_crater(d)
 	_build_elevator(d)
 	_build_covers()
-	_set_exterior(floors_nodes[floors_nodes.size() - 1])
-	detail = AlfaFullDetail.new()
-	detail.builder = self
-	detail.build_all()
-	_set_exterior(floors_nodes[floors_nodes.size() - 1])
-	_upgrade_loose(self)
+	if baked:
+		_upgrade_loose(self)                 # cajas y objetos vivos conservan su imagen realista
+		_strip_static_visuals()
+	else:
+		_set_exterior(floors_nodes[floors_nodes.size() - 1])
+		detail = DetailS.new()
+		detail.builder = self
+		detail.build_all()
+		_set_exterior(floors_nodes[floors_nodes.size() - 1])
+		_upgrade_loose(self)
 	_build_environment()
 	BoxBatcher.plain = false
+	BoxBatcher.skip_visuals = false
+
+## ¿Es una malla ESTÁTICA (va en los mosaicos) o parte de algo vivo (se dibuja en Godot)? Vivos: cajas y puertas rompibles,
+## actores, ascensor, plataformas móviles, zonas y recogibles (Area3D que no sea escalera de mano).
+func is_static_visual(n: Node) -> bool:
+	var p: Node = n
+	while p != null and p != self:
+		if p is Destructible or p is Actor or p is Elevator or p is AnimatableBody3D or p.has_meta("live"):
+			return false
+		if p is Area3D and not (p is Ladder):
+			return false
+		p = p.get_parent()
+	return true
+
+## Modo horneado: lo que el armado dejó como imagen estática (escaleras de mano, lámparas, helicóptero…) ya está en los
+## mosaicos; se liberan las mallas y las luces estáticas. Las colisiones y los objetos vivos no se tocan.
+func _strip_static_visuals() -> void:
+	var kill: Array[Node] = []
+	for n in find_children("*", "", true, false):
+		if n is GeometryInstance3D and is_static_visual(n):
+			kill.append(n)
+		elif n is Light3D and not (n is DirectionalLight3D) and is_static_visual(n):
+			kill.append(n)
+	for n in kill:
+		if is_instance_valid(n):
+			n.get_parent().remove_child(n)
+			n.queue_free()
 
 # ---------------------------------------------------------------- materiales
 
@@ -70,6 +108,8 @@ func surf(key: String, tex: String, tint := Color.WHITE, uv := 1.0, opts := {}) 
 	for k in opts:
 		if k not in ["normal_from", "arm_from"]:
 			m.set_shader_parameter(k, opts[k])
+	m.set_meta("pbr_key", key)
+	surf_defs[key] = {"tex": tex, "tint": [tint.r, tint.g, tint.b], "uv": uv, "opts": opts.duplicate()}
 	pbr[key] = m
 	return m
 
@@ -216,7 +256,11 @@ func _prop(parent: Node3D, id: String, pos: Vector3, scale: float, role: String)
 	if not ResourceLoader.exists(path):
 		super._prop(parent, id, pos, scale, role)
 		return
+	if baked:
+		_prop_collision_only(parent, path, pos, scale, role)
+		return
 	var n := (load(path) as PackedScene).instantiate() as Node3D
+	n.set_meta("prop_id", id)
 	if scale > 0.0:
 		n.scale = Vector3.ONE * scale
 	n.rotation.y = PI * 0.5 if id in ["truck_fork_lift", "crate_shipping_container"] else 0.0
@@ -232,6 +276,23 @@ func _prop(parent: Node3D, id: String, pos: Vector3, scale: float, role: String)
 	else:
 		n.add_to_group("decor_%d" % (1 if id.begins_with("sf_") or id.begins_with("shelf") else 2))
 		n.add_to_group("perf_decorado")
+
+## Horneado: el decorado ya está en los mosaicos; sólo se arma la colisión de las coberturas (igual que sin hornear).
+func _prop_collision_only(parent: Node3D, path: String, pos: Vector3, scale: float, role: String) -> void:
+	stats.props += 1
+	if role != "cover":
+		return
+	var n := (load(path) as PackedScene).instantiate() as Node3D
+	var id := path.get_file().get_basename()
+	if scale > 0.0:
+		n.scale = Vector3.ONE * scale
+	n.rotation.y = PI * 0.5 if id in ["truck_fork_lift", "crate_shipping_container"] else 0.0
+	n.position = pos
+	var aabb := Destructible._aabb(n, Transform3D.IDENTITY)       # mismas cuentas que sin hornear: colisión idéntica
+	var sc := n.scale
+	n.free()
+	var sb := _static_body(parent, "metal")
+	_shape(sb, pos + Vector3(0, aabb.size.y * 0.5 * sc.y, 0), Vector3(aabb.size.x * sc.x, aabb.size.y * sc.y, 1.0))
 
 func _crate(parent: Node3D, x: float, y: float, kind: String, table: String, floor_i: int) -> void:
 	super._crate(parent, x, y, kind, table, floor_i)

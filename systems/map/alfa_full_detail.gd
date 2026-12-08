@@ -1,4 +1,3 @@
-class_name AlfaFullDetail
 extends RefCounted
 ## Capa de detalle de Alfa Full. SÓLO IMAGEN: nada de lo que se arma acá tiene colisión ni cambia una medida del mapa
 ## (la Torre Alfa se juega igual). Todo sale de los mismos datos del mapa (huecos, tabiques, escaleras, ascensor, cráter):
@@ -11,7 +10,7 @@ extends RefCounted
 ##  * escalera: largueros, peldaños de chapa antideslizante, parantes de baranda; cráter: hierros retorcidos.
 ## Los tornillos y tuercas van en un MultiMesh por piso (una sola llamada de dibujo para cientos de piezas).
 
-var builder: AlfaFullBuilder
+var builder
 var d: Dictionary
 var fh := 4.5
 var slab := 0.3
