@@ -55,3 +55,14 @@ más cercano, apagar mapas de normales en los detalles chicos, bajar texturas a 
 * Contenedor marítimo de cobertura se ve muy oscuro: darle pintura propia.
 * Personajes y armas siguen en su estilo actual (el pedido fue el mapa).
 * Fondo de ciudad detrás de la azotea, ventanas en las paredes exteriores, vapor y polvo en el aire.
+
+## Versión PRERENDERIZADA (opción A de Nexus)
+Mismo mapa, pero lo estático es imagen: Cinema3DSHR (`prerender/alfa_full/`, flujo `prerender_alfa_full.yml`) exporta el mapa con el
+código del juego (`tools/alfa_full/exportar_glb.gd`), lo arma en Blender con los mismos materiales PBR y 30 focos reales, y renderiza 72
+mosaicos de 6 m (144 px/m, ortográfica, cabeceo 10°, Cycles 512 muestras + OIDN, 60 máquinas a la vez). En el juego (`map_id =
+"alfa_full_bake"`) `AlfaFullBuilder.baked = true` arma sólo colisiones y objetos vivos (cajas, puertas, ascensor, velos, actores) y
+`alfa_full_bake.gd` pega los mosaicos en z = 0 (sin luz, sin escribir profundidad, prioridad −128). Entorno sin tono/brillo/niebla
+(la imagen ya trae el suyo). Sin mosaicos descargados cae a la versión 3D. Límite conocido: los actores se dibujan siempre por delante de
+la imagen (no pasan «detrás» de columnas del fondo). Pendiente: helicóptero muy oscuro en el render; sombras de los actores sobre la imagen.
+Repetir el render: cambiar `prerender/alfa_full/orden.json` en Cinema3DSHR (tag, muestras, ref); bajar los PNG del Release a
+`assets/alfa_full/bake/` (WebP sin pérdida) y reimportar.

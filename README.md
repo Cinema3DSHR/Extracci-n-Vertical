@@ -15,6 +15,7 @@ Motor **Godot 4.7.2** · renderer **GL Compatibility** (teléfonos de gama baja)
 |---|---|---|
 | Personaje 3D con animaciones de Mixamo | ✅ 65 clips (locomoción con arma, pistola, escalera, borde, trepar, golpes, patadas, cuchillo, 9 reacciones, 6 muertes, caídas, herido, interacción) | `tools/anim_builder/anims.json` |
 | Mapa industrial de 5 niveles irregular | ✅ Torre Alfa P0–P4 + azotea, 26 sectores, comprobado sin sectores inaccesibles | `docs/MAPA_TORRE_ALFA.md` |
+| Alfa Full prerenderizado (Blender, 72 mosaicos) + cliente liviano | ✅ mismas colisiones (prueba `alfa_full_horneado`); código por paquete con modo seguro (`tools/test_cliente_liviano.sh`) · no medido en el celu | `docs/CLIENTE_LIVIANO.md`, `docs/MAPA_ALFA_FULL.md` |
 | Alfa Full (Torre Alfa realista) | ✅ mismas medidas y colisiones (prueba `alfa_full`), PBR, luces con sombra, detalle sin colisión · no medido en el celu | `docs/MAPA_ALFA_FULL.md` |
 | Joystick izquierdo progresivo | ✅ sigilo → caminar → correr → máximo según inclinación, frena en seco | `Actor.SPEED_CURVE` |
 | Joystick derecho con apuntado persistente | ✅ dirección en coordenadas del mundo; el movimiento no la pisa; retrocede apuntando | `Actor.aim_dir` |

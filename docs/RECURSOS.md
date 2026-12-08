@@ -107,3 +107,7 @@ Paquete 3D de anatomía comprado por el dueño (€1). Licencia, según el dueñ
 público y los archivos sueltos quedarían descargables por cualquiera, así que (criterio prudente, no una obligación confirmada) sólo se sube el resultado final ajustado a los personajes (`assets/anatomy/fit_v3/*.scn`); nunca los OBJ/GLB
 originales ni intermedios (`fuentes_privadas/` ignorada). Completado con corazón, cerebro y ojos de Tripo3D y vasos de Z-Anatomy.
 
+
+### Alfa Full prerenderizado
+* Mosaicos `assets/alfa_full/bake/` renderizados en Blender (Cycles) con las mismas texturas Poly Haven CC0 y el decorado de arriba;
+  flujo y escenas en Cinema3DSHR `prerender/alfa_full/` (release `mapa-alfa-full-v1`).

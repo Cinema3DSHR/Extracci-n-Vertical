@@ -71,3 +71,7 @@ Shooter táctico de extracción 2.5D para Android (Godot 4.7.2, GDScript, GL Com
 
 ## 8. Dónde está cada cosa
 `systems/{core,actor,anatomy,weapons,ai,map,destruction,interaction,fx,camera,ui,audio}` · datos en `data/*.json` · pruebas en `tests/` (suite en `tests/run_tests.gd`) · herramientas en `tools/` (anatomía v3: `tools/anatomy_v3/`, fuentes de Tripo3D: `tools/anatomy_v3/fuentes_tripo/`) · documentación en `docs/`.
+
+## Alfa Full prerenderizado y cliente liviano (0.41)
+Léase `docs/CLIENTE_LIVIANO.md` y la sección «Versión PRERENDERIZADA» de `docs/MAPA_ALFA_FULL.md`. Scripts nuevos sin `class_name` (usar `preload`).
+Publicar = subir a `main` (pedir permiso al dueño). Rendimiento en el teléfono: pendiente de medir.

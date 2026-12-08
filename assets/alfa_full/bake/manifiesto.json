@@ -1,0 +1,16 @@
+{
+ "ppm": 144.0,
+ "tile_px": 864,
+ "tile_m": 6.0,
+ "rect": [
+  -6.0,
+  -5.5,
+  72.0,
+  36.0
+ ],
+ "cols": 12,
+ "filas": 6,
+ "pitch": 10.0,
+ "prefijo": "alfa",
+ "tag": "mapa-alfa-full-v1"
+}

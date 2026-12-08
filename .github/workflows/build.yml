@@ -63,6 +63,8 @@ jobs:
         run: godot --headless --path . --import 2>&1 | tail -n 3 || true
       - name: Pruebas
         run: tools/run_tests.sh
+      - name: Prueba del cliente liviano (código por paquete + modo seguro)
+        run: tools/test_cliente_liviano.sh
 
       - name: Firma (clave estable)
         env:
@@ -98,7 +100,13 @@ jobs:
         run: |
           N=${{ github.run_number }}
           PREV=$(curl -sfL "https://github.com/$REPO/releases/latest/download/manifest.json" || echo '{"packs":[]}')
-          MIN=$(cat build/min_apk.txt 2>/dev/null || echo 1)
+          # Cliente liviano: el código viaja en el paquete «codigo». Sólo hace falta APK nueva cuando cambia lo que el motor carga ANTES de
+          # montar paquetes (autoloads y lanzador, su cierre de dependencias, project.godot) o aparece/mueve un class_name (tools/closure.py).
+          SIG=$(python3 tools/closure.py --sig)
+          PSIG=$(echo "$PREV" | jq -r '.apk_sig // ""')
+          MIN=$(echo "$PREV" | jq -r '.min_apk // 1')
+          if [ "$SIG" != "$PSIG" ]; then MIN=$N; echo "La APK instalada ya no sirve (firma $PSIG → $SIG): min_apk=$N"; else echo "Misma base de APK ($SIG): los teléfonos con APK $MIN o más se actualizan solos"; fi
+          FLOOR=$(cat build/min_apk.txt 2>/dev/null || echo 1); [ "$FLOOR" -gt "$MIN" ] && MIN=$FLOOR
           packs='[]'
           add_pack() { # nombre, preset, descripción, carpetas...
             name=$1; preset=$2; desc=$3; shift 3
@@ -119,9 +127,11 @@ jobs:
           NEW_FILES=""
           add_pack personajes "Paquete personajes" "personajes, armas, anatomía y sonidos" assets/lined assets/anatomy assets/anims assets/weapons assets/ammo assets/sounds assets/icons
           add_pack mapa_torre_alfa "Paquete mapa Torre Alfa" "mapa Torre Alfa (decorado y texturas)" assets/props assets/textures
-          add_pack mapa_alfa_full "Paquete mapa Alfa Full" "mapa Alfa Full (texturas PBR, modelos y carteles)" assets/alfa_full
-          jq -n --argjson apk "$N" --argjson min "$MIN" --argjson packs "$packs" --arg notes "$(git log -1 --pretty=%s | head -c 200)" \
-            '{apk:$apk, min_apk:$min, notes:$notes, packs:$packs}' > out/manifest.json
+          add_pack mapa_alfa_full "Paquete mapa Alfa Full" "mapa Alfa Full (texturas PBR, modelos y carteles)" assets/alfa_full/tex assets/alfa_full/props
+          add_pack alfa_full_prerender "Paquete Alfa Full prerender" "mapa Alfa Full prerenderizado (mosaicos de Blender)" assets/alfa_full/bake
+          add_pack codigo "Paquete código" "código y datos del juego (actualizaciones sin reinstalar)" systems scenes data
+          jq -n --argjson apk "$N" --argjson min "$MIN" --arg sig "$SIG" --argjson packs "$packs" --arg notes "$(git log -1 --pretty=%s | head -c 200)" \
+            '{apk:$apk, min_apk:$min, apk_sig:$sig, notes:$notes, packs:$packs}' > out/manifest.json
           cat out/manifest.json
           echo "NEW_FILES=$NEW_FILES" >> $GITHUB_ENV
 

@@ -102,6 +102,7 @@ func show_menu(notice := "") -> void:
 	row.add_child(_mk("SIN RED · Torre", func(): _go_raid("torre"), "", Vector2(122, 38), 13))
 	row.add_child(_mk("ALFA FULL", func(): _go_raid("alfa_full"), "accent", Vector2(122, 38), 14))
 	row.add_child(_mk("SIN RED · Abismo", func(): _go_raid("abismo"), "", Vector2(122, 38), 13))
+	v.add_child(_mk("NUEVO · ALFA FULL PRERENDERIZADO (probar)", func(): _go_raid("alfa_full_bake"), "accent", Vector2(380, 40), 16))
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 8)
 	v.add_child(row2)

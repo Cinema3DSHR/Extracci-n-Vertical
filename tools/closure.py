@@ -25,7 +25,10 @@ if "--list" in sys.argv:
     print("\n".join(sorted(seen)))
 elif "--sig" in sys.argv:
     h = hashlib.sha256()
-    for f in sorted(seen | {"project.godot"}): h.update(f.encode()); h.update((ROOT / f).read_bytes())
+    extra = {"project.godot"} | {q.relative_to(ROOT).as_posix() for q in (ROOT / "boot").iterdir() if q.is_file() and q.name != "local_version.json"}
+    for f in sorted(seen | extra): h.update(f.encode()); h.update((ROOT / f).read_bytes())
+    # un class_name nuevo (o movido) no existe en el índice de clases de la APK vieja: exige APK nueva
+    for k in sorted(cls): h.update(("%s=%s;" % (k, cls[k])).encode())
     print(h.hexdigest()[:16])
 else:
     print(len(seen), "scripts congelados en la APK de", len(cls), "con class_name")

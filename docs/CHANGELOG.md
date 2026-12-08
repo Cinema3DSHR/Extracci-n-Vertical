@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## 0.41 Alfa Full PRERENDERIZADO y cliente liviano (código por paquete)
+- **Alfa Full prerenderizado** (técnica «opción A» de Operación Nexus): Blender/Cycles dibuja todo lo estático (72 mosaicos de 6 m,
+  144 px/m, cámara ortográfica con cabeceo 10°, 512 muestras, OIDN) en Cinema3DSHR (60 máquinas en paralelo) y Godot sólo dibuja lo
+  vivo. `AlfaFullBuilder.baked` arma TODAS las colisiones igual que la Torre pero ninguna malla estática; `alfa_full_bake.gd` pega los
+  mosaicos en z = 0. Prueba nueva `alfa_full_horneado` (colisiones idénticas, ninguna malla estática). Menú: **NUEVO · ALFA FULL
+  PRERENDERIZADO**. Mosaicos en WebP SIN pérdida (idéntico al PNG, verificado), importados ASTC alta calidad con mipmaps.
+- En el contenedor: 174 llamadas de dibujo y 2.160 triángulos contra 963 y 63.856 de la versión 3D. **No medido en el teléfono.**
+- Exportador `tools/alfa_full/exportar_glb.gd` (mapa completo → GLB + `escena.json`); escenas de Blender en Cinema3DSHR
+  `prerender/alfa_full/` y flujo `prerender_alfa_full.yml`.
+- **Cliente liviano:** paquete `codigo` (systems/ scenes/ data/, ≈ 1 MB) que el lanzador baja y monta ÚLTIMO pisando los scripts de la
+  APK; modo seguro (código roto → se descarta y no se vuelve a bajar); `min_apk` automático por la firma de `tools/closure.py`.
+  Detalle en `docs/CLIENTE_LIVIANO.md`. Prueba: `tools/test_cliente_liviano.sh` (también en CI).
+- Paquetes nuevos: `alfa_full_prerender` (mosaicos) y `codigo`; `mapa_alfa_full` ya no incluye los mosaicos.
+
 ## 0.40 Mapa «Alfa Full»: la Torre Alfa con imagen realista (mismas medidas y colisiones)
 - Mapa nuevo **Alfa Full** (`AlfaFull`, `AlfaFullBuilder`, `AlfaFullDetail`, `alfa_surface.gdshader`): la Torre Alfa con
   texturas PBR CC0 (Poly Haven), focos con sombra, sol sólo en el exterior, cielo, niebla y brillo, y una capa de detalle

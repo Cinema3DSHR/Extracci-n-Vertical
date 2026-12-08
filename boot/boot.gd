@@ -13,6 +13,9 @@ const CONTENT_DIR := "user://content"
 const INSTALLED := "user://content/instalado.json"
 const NEXT_SCENE := "res://scenes/main.tscn"
 const PROBE := "res://assets/lined/characters/alfa.scn"
+const CODE_PACK := "codigo"                       ## paquete de CÓDIGO (systems/ scenes/ data/): parcha la APK sin reinstalar
+const PENDING := "user://content/arranque_pendiente"
+const BAD_CODE := "user://content/codigo_malo.json"
 
 var _label: Label
 var _sub: Label
@@ -144,7 +147,10 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 	_queue.clear()
 	_total_bytes = 0
 	_done_bytes = 0
+	var bad := str(_read_json(BAD_CODE).get("version", ""))
 	for p in _manifest.get("packs", []):
+		if str(p.name) == CODE_PACK and str(p.version) == bad:
+			continue                      # esa versión del código ya falló en este teléfono: no se vuelve a bajar
 		var inst: Dictionary = _installed.get(str(p.name), {})
 		var have := FileAccess.file_exists("%s/%s.pck" % [CONTENT_DIR, p.name]) and str(inst.get("version", "")) == str(p.version)
 		if not have and bool(p.get("required", true)):
@@ -313,10 +319,62 @@ func _fail(msg: String) -> void:
 # ---------------------------------------------------------------- montar y arrancar
 
 func _go() -> void:
+	# Modo seguro: si el arranque anterior con paquete de código nunca llegó a «todo bien» (cierre, cuelgue), ese código se descarta.
+	if FileAccess.file_exists(PENDING):
+		_discard_code("el arranque anterior no terminó")
 	var dir := DirAccess.open(CONTENT_DIR)
+	var code_path := ""
 	if dir:
 		for f in dir.get_files():
-			if f.ends_with(".pck"):
+			if not f.ends_with(".pck"):
+				continue
+			if f == CODE_PACK + ".pck":
+				code_path = "%s/%s" % [CONTENT_DIR, f]       # el código se monta ÚLTIMO y pisa los scripts de la APK
+			else:
 				ProjectSettings.load_resource_pack("%s/%s" % [CONTENT_DIR, f], false)   # false: no pisa el índice propio de la APK
+	if code_path != "":
+		var fl := FileAccess.open(PENDING, FileAccess.WRITE)
+		fl.store_string("1")
+		fl.close()
+		ProjectSettings.load_resource_pack(code_path, true)
+		get_tree().root.add_child(_Guard.new())
 	_say("Listo")
 	get_tree().change_scene_to_file.call_deferred(NEXT_SCENE)
+
+## Descarta el paquete de código instalado y recuerda su versión para no volver a bajarlo.
+func _discard_code(why: String) -> void:
+	var ver := str(_read_json(INSTALLED).get(CODE_PACK, {}).get("version", ""))
+	push_warning("Modo seguro: se descarta el código descargado (%s)" % why)
+	DirAccess.remove_absolute("%s/%s.pck" % [CONTENT_DIR, CODE_PACK])
+	DirAccess.remove_absolute(PENDING)
+	var inst := _read_json(INSTALLED)
+	inst.erase(CODE_PACK)
+	var f := FileAccess.open(INSTALLED, FileAccess.WRITE)
+	f.store_string(JSON.stringify(inst))
+	f.close()
+	var b := FileAccess.open(BAD_CODE, FileAccess.WRITE)
+	b.store_string(JSON.stringify({"version": ver, "motivo": why}))
+	b.close()
+
+## Vigilante del arranque con código nuevo (sobrevive al lanzador). A los 4 s la escena del menú debe estar viva; a los 15 s sin
+## novedades se da por bueno y se borra la marca. Si no, la marca queda y el próximo arranque entra en modo seguro.
+class _Guard extends Node:
+	var t := 0.0
+	func _menu_ok() -> bool:
+		var cs := get_tree().current_scene
+		if cs == null or cs.scene_file_path != "res://scenes/main.tscn":
+			return false
+		var sc: Script = cs.get_script()
+		return sc != null and sc.can_instantiate()          # el script del menú compiló bien
+	func _process(d: float) -> void:
+		t += d
+		if t > 4.0 and not _menu_ok():
+			var b := FileAccess.open("user://content/codigo_malo.json", FileAccess.WRITE)
+			b.store_string(JSON.stringify({"version": str(JSON.parse_string(FileAccess.get_file_as_string("user://content/instalado.json")).get("codigo", {}).get("version", "")), "motivo": "no abrió el menú"}))
+			b.close()
+			DirAccess.remove_absolute("user://content/codigo.pck")
+			DirAccess.remove_absolute("user://content/arranque_pendiente")
+			get_tree().quit(1)                  # al volver a abrir, arranca con el código de la APK
+		elif t > 15.0:
+			DirAccess.remove_absolute("user://content/arranque_pendiente")
+			queue_free()

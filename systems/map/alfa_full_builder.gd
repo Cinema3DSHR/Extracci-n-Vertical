@@ -16,6 +16,8 @@ var pbr := {}                    ## clave → ShaderMaterial (alfa_surface)
 var lights: Array[Light3D] = []
 var detail
 const DetailS := preload("res://systems/map/alfa_full_detail.gd")
+const BakeS := preload("res://systems/map/alfa_full_bake.gd")
+var bake_view: Node3D
 
 ## Modos: `baked` = el mapa se dibuja con los mosaicos prerenderizados (AlfaFullBake): no se arma NINGUNA malla estática (sí
 ## todas las colisiones y los objetos vivos). `export_mode` = se arma el detalle completo para exportarlo a Blender.
@@ -56,8 +58,20 @@ func build(d: Dictionary) -> void:
 		_set_exterior(floors_nodes[floors_nodes.size() - 1])
 		_upgrade_loose(self)
 	_build_environment()
+	if baked:
+		bake_view = BakeS.new()
+		bake_view.name = "MosaicosPrerender"
+		bake_view.set_meta("live", true)             # no es malla del mapa 3D: no se descarta
+		add_child(bake_view)
+		bake_view.build()
 	BoxBatcher.plain = false
 	BoxBatcher.skip_visuals = false
+
+## Los velos de sectores (niebla de guerra) son VIVOS: se animan según dónde esté el jugador.
+func _build_covers() -> void:
+	super._build_covers()
+	for id in covers:
+		(covers[id] as Node).set_meta("live", true)
 
 ## ¿Es una malla ESTÁTICA (va en los mosaicos) o parte de algo vivo (se dibuja en Godot)? Vivos: cajas y puertas rompibles,
 ## actores, ascensor, plataformas móviles, zonas y recogibles (Area3D que no sea escalera de mano).
@@ -361,6 +375,9 @@ func _build_ground(d: Dictionary) -> void:
 		_set_exterior(floors_nodes[0].get_child(k))
 
 func _build_environment() -> void:
+	if baked:
+		_build_environment_baked()
+		return
 	world_env = WorldEnvironment.new()
 	var env := Environment.new()
 	var sky := Sky.new()
@@ -415,6 +432,29 @@ func _build_environment() -> void:
 	fill.shadow_enabled = false
 	add_child(fill)
 	lights.append(fill)
+
+## Mapa prerenderizado: la imagen ya trae su luz y su tono (Filmic/AgX de Blender), así que el motor NO vuelve a aplicar tono, brillo ni
+## niebla (se vería lavado). Los actores se alumbran con ambiente + dos luces sin sombra que imitan el ambiente de la imagen.
+func _build_environment_baked() -> void:
+	world_env = WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color8(163, 173, 183)          # cielo del mosaico (muestreado)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.74, 0.77, 0.82)
+	env.ambient_light_energy = 0.75
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.fog_enabled = false
+	env.glow_enabled = false
+	world_env.environment = env
+	add_child(world_env)
+	var key := DirectionalLight3D.new()
+	key.name = "Relleno"
+	key.light_color = Color(1.0, 0.93, 0.84)
+	key.light_energy = 0.7
+	key.rotation_degrees = Vector3(-32, 18, 0)
+	add_child(key)
+	lights.append(key)
 
 ## La configuración gráfica del juego (decorado, fondo) sigue valiendo; las luces de Alfa Full son siempre reales.
 func apply_settings(player_floor: int) -> void:
