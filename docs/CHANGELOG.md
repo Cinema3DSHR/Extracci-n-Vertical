@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 0.40 Mapa «Alfa Full»: la Torre Alfa con imagen realista (mismas medidas y colisiones)
+- Mapa nuevo **Alfa Full** (`AlfaFull`, `AlfaFullBuilder`, `AlfaFullDetail`, `alfa_surface.gdshader`): la Torre Alfa con
+  texturas PBR CC0 (Poly Haven), focos con sombra, sol sólo en el exterior, cielo, niebla y brillo, y una capa de detalle
+  sólo visual (columnas, vigas abulonadas, caños con bridas, bandejas, zócalos, extintores, tableros, carteles, barandas,
+  escalera con largueros, hierros del cráter, equipos en la azotea). Detalle en `docs/MAPA_ALFA_FULL.md`.
+- Mismo mapa garantizado por la prueba nueva **`alfa_full`**: compara cada colisión de los dos mapas (falla si se corre una
+  pared 0,5 m). 39 de 39 pruebas.
+- Menú: botón **ALFA FULL** (sin red). Resumen: nombre del mapa. Paquete de contenido nuevo `mapa_alfa_full` (≈ 44 MB).
+- Cambios mínimos en código existente: `BoxBatcher.plain` (Alfa Full no pasa por el estilo en línea; mallas con tangentes y
+  sombra), `Game` elige el armador según `map_id`. La Torre Alfa y el Abismo no cambian.
+- No medido en el Z2356.
+
 ## 0.39.1 Arreglo: pantalla negra tras la descarga
 - `CampaignScreen` tenía una variable `n` repetida (error de compilación): `main.gd` no cargaba y, al terminar la descarga de paquetes, el juego se quedaba en negro. Corregido (`chapter`). Ninguna prueba abría esa pantalla, así que nada lo detectó.
 - Prueba nueva `scripts` (`t_scripts`): carga todos los `.gd` de `systems/`, `scenes/` y `boot/`; un error de compilación hace fallar la suite (`run_tests.sh` ya trata `SCRIPT ERROR` como fallo).

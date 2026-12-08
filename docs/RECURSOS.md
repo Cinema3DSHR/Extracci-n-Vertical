@@ -83,6 +83,14 @@ Limitaciones de BodyParts3D: no trae pulmones (sí tráquea y bronquios) y casi 
 estanterías, bancos de trabajo, armarios, consolas y equipos de laboratorio, luces, rejas. Licencias en
 `assets/props/CREDITOS_SH3D.txt`.
 
+### Alfa Full (mapa realista)
+* Texturas PBR de **Poly Haven** (CC0, dominio público): `assets/alfa_full/tex/` — lista y procedencia en
+  `assets/alfa_full/tex/procedencia.json` (`concrete_wall_008`, `concrete_slab_wall`, `concrete_floor_worn_001`,
+  `garage_floor`, `corrugated_iron_02`, `metal_plate`, `rusty_painted_metal`, `rusty_metal_02`, `metal_grate_rusty`,
+  `concrete_debris`, `painted_concrete`, `plywood`), 1k. Franjas de peligro y carteles: propios (`tools/alfa_full/make_textures.py`).
+* Modelos con sus texturas originales: copia de `Operaci-n-Nexus-1/game/assets/sh3d/models` (galería Sweet Home 3D,
+  mismos créditos que `assets/props/CREDITOS_SH3D.txt`) en `assets/alfa_full/props/`. Nexus no se modificó.
+
 ### HISTORIA · árboles y arbustos «papercraft» (propios, procedurales)
 * `assets/textures/campaign/{tree_round,tree_round_lima,tree_poplar,tree_pine,tree_autumn,bush_flor,bush_lima}.png`: dibujados
   hoja por hoja por `tools/art/papercraft_trees.py` (PIL; sin imágenes de terceros). En el juego son dos láminas cruzadas en

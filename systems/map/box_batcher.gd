@@ -7,6 +7,10 @@ var _st := {}            ## clave de material → SurfaceTool
 var _mats := {}
 var tris := 0
 
+## Alfa Full (mapa realista): mientras está en true, las mallas NO se pasan al estilo en línea y llevan tangentes para
+## los mapas de normales. Lo prende y apaga AlfaFullBuilder alrededor de su armado; el resto del juego no cambia.
+static var plain := false
+
 ## Largo de cada tramo (m). Las piezas largas se cortan en tramos y cada tramo es su propia malla: Godot descarta solo
 ## los que no están en pantalla (renderizado por sectores). Sin esto, el piso de 60 m se dibujaría entero siempre.
 const CHUNK := 15.0
@@ -75,12 +79,14 @@ func commit(parent: Node3D, cast_shadow := true) -> Array[MeshInstance3D]:
 	var out: Array[MeshInstance3D] = []
 	for k in _st:
 		var st: SurfaceTool = _st[k]
+		if plain:
+			st.generate_tangents()
 		var mesh := st.commit()
 		var mi := MeshInstance3D.new()
 		mi.name = "Batch_" + str(k)
 		mi.mesh = mesh
 		mi.material_override = _mats[k]
-		if LinedBake.native_lines():
+		if LinedBake.native_lines() and not plain:
 			# arquitectura «en línea» de fábrica: relleno plano + aristas dibujadas, sin pasar por el filtro (ni texturas)
 			mi.material_override = LinedBake.flat_material(str(k).split("#")[0])      # color sólido tenue según el tipo de pieza (piso, acero, concreto…)
 			mi.set_meta("no_tech", true)
@@ -94,7 +100,7 @@ func commit(parent: Node3D, cast_shadow := true) -> Array[MeshInstance3D]:
 				lm.extra_cull_margin = 0.5
 				lm.set_meta("no_tech", true)
 				mi.add_child(lm)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (cast_shadow or plain) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(mi)
 		out.append(mi)
 	_st.clear()

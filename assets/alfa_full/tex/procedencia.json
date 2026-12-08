@@ -1,0 +1,19 @@
+{
+ "fuente": "Poly Haven (https://polyhaven.com)",
+ "licencia": "CC0 (dominio público)",
+ "resolucion": "1k",
+ "materiales": {
+  "concrete_wall": "concrete_wall_008",
+  "concrete_struct": "concrete_slab_wall",
+  "concrete_floor": "concrete_floor_worn_001",
+  "garage_floor": "garage_floor",
+  "metal_wall": "corrugated_iron_02",
+  "metal_plate": "metal_plate",
+  "painted_steel": "rusty_painted_metal",
+  "rust": "rusty_metal_02",
+  "grate": "metal_grate_rusty",
+  "debris": "concrete_debris",
+  "painted_concrete": "painted_concrete",
+  "plywood": "plywood"
+ }
+}

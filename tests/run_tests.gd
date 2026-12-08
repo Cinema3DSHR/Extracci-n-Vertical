@@ -11,7 +11,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
+	var tests := ["scripts", "mapa", "alfa_full", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -126,6 +126,58 @@ func t_mapa() -> String:
 		if not types.has(need):
 			return "falta conexión de tipo %s" % need
 	return ""
+
+## Alfa Full es la MISMA Torre Alfa con otra imagen: mismas colisiones (posición, giro, tipo y medida de cada forma),
+## mismas capas, mismos enemigos y cajas; el detalle realista no agrega ninguna colisión.
+func t_alfa_full() -> String:
+	var a := TowerBuilder.new()
+	add_child(a)
+	a.build(TorreAlfa.data())
+	var b := AlfaFullBuilder.new()
+	add_child(b)
+	b.build(AlfaFull.data())
+	var sa := _collision_signature(a)
+	var sb := _collision_signature(b)
+	var err := ""
+	if sa.size() != sb.size():
+		err = "cantidad de colisiones distinta: Torre %d · Alfa Full %d" % [sa.size(), sb.size()]
+	else:
+		for k in sa.size():
+			if sa[k] != sb[k]:
+				err = "colisión distinta: %s ≠ %s" % [sa[k], sb[k]]
+				break
+	if err == "" and a.enemies.size() != b.enemies.size():
+		err = "enemigos distintos"
+	if err == "" and b.lights.is_empty():
+		err = "Alfa Full sin luces reales"
+	if err == "" and b.stats.tris_static <= a.stats.tris_static:
+		err = "Alfa Full no tiene más detalle que la Torre"
+	a.queue_free()
+	b.queue_free()
+	return err
+
+func _collision_signature(root: Node) -> Array:
+	var out := []
+	for n in root.find_children("*", "CollisionShape3D", true, false):
+		var cs := n as CollisionShape3D
+		var co := cs.get_parent() as CollisionObject3D
+		var t := cs.global_transform
+		var sh := cs.shape
+		var dims := ""
+		if sh is BoxShape3D:
+			dims = str((sh as BoxShape3D).size.snapped(Vector3.ONE * 0.001))
+		elif sh is ConcavePolygonShape3D:
+			dims = "faces%d" % (sh as ConcavePolygonShape3D).get_faces().size()
+		elif sh is CapsuleShape3D:
+			dims = "cap%.3f/%.3f" % [(sh as CapsuleShape3D).radius, (sh as CapsuleShape3D).height]
+		elif sh is SphereShape3D:
+			dims = "sph%.3f" % (sh as SphereShape3D).radius
+		elif sh is CylinderShape3D:
+			dims = "cyl%.3f/%.3f" % [(sh as CylinderShape3D).radius, (sh as CylinderShape3D).height]
+		out.append("%s %s %s %s L%d M%d" % [sh.get_class(), str(t.origin.snapped(Vector3.ONE * 0.001)),
+			str(t.basis.get_euler().snapped(Vector3.ONE * 0.001)), dims, co.collision_layer if co else -1, co.collision_mask if co else -1])
+	out.sort()
+	return out
 
 func t_velocidad() -> String:
 	if Actor.speed_for(0.08) != 0.0:
