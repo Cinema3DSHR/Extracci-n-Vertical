@@ -434,27 +434,20 @@ func _build_environment() -> void:
 	lights.append(fill)
 
 ## Mapa prerenderizado: la imagen ya trae su luz y su tono (Filmic/AgX de Blender), así que el motor NO vuelve a aplicar tono, brillo ni
-## niebla (se vería lavado). Los actores se alumbran con ambiente + dos luces sin sombra que imitan el ambiente de la imagen.
+## niebla (se vería lavado). Los actores se alumbran sólo con luz ambiente (sin luces ni sombras reales).
 func _build_environment_baked() -> void:
 	world_env = WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color8(163, 173, 183)          # cielo del mosaico (muestreado)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.74, 0.77, 0.82)
-	env.ambient_light_energy = 0.75
+	env.ambient_light_color = Color(0.9, 0.92, 0.95)
+	env.ambient_light_energy = 1.0
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	env.fog_enabled = false
 	env.glow_enabled = false
 	world_env.environment = env
-	add_child(world_env)
-	var key := DirectionalLight3D.new()
-	key.name = "Relleno"
-	key.light_color = Color(1.0, 0.93, 0.84)
-	key.light_energy = 0.7
-	key.rotation_degrees = Vector3(-32, 18, 0)
-	add_child(key)
-	lights.append(key)
+	add_child(world_env)                                  # sin luces direccionales ni sombras: todo eso ya está en la imagen
 
 ## La configuración gráfica del juego (decorado, fondo) sigue valiendo; las luces de Alfa Full son siempre reales.
 func apply_settings(player_floor: int) -> void:
