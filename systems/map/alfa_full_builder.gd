@@ -50,6 +50,7 @@ func build(d: Dictionary) -> void:
 	if baked:
 		_upgrade_loose(self)                 # cajas y objetos vivos conservan su imagen realista
 		_strip_static_visuals()
+		_cheapen_live_materials()
 	else:
 		_set_exterior(floors_nodes[floors_nodes.size() - 1])
 		detail = DetailS.new()
@@ -84,6 +85,32 @@ func is_static_visual(n: Node) -> bool:
 			return false
 		p = p.get_parent()
 	return true
+
+## Horneado: lo vivo (cajas, puertas, ascensor, plataformas) no necesita el shader PBR (ruido, suciedad, normales: caro en el
+## teléfono). Se reemplaza por un material común con la misma textura y tinte, que se comparte entre todas las piezas.
+func _cheapen_live_materials() -> void:
+	var cache := {}
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		var sm := gi.material_override as ShaderMaterial
+		if sm == null or not sm.has_meta("pbr_key"):
+			continue
+		var key := str(sm.get_meta("pbr_key"))
+		if not cache.has(key):
+			var d: Dictionary = surf_defs.get(key, {})
+			var m := StandardMaterial3D.new()
+			var t: Array = d.get("tint", [1, 1, 1])
+			m.albedo_color = Color(t[0], t[1], t[2])
+			var path := TEX % [str(d.get("tex", "")), "diff.jpg"]
+			if not ResourceLoader.exists(path):
+				path = TEX % [str(d.get("tex", "")), "diff.png"]
+			if ResourceLoader.exists(path):
+				m.albedo_texture = load(path)
+			m.uv1_scale = Vector3.ONE * float(d.get("uv", 1.0))
+			m.roughness = 0.85
+			m.metallic = 0.0
+			cache[key] = m
+		gi.material_override = cache[key]
 
 ## Modo horneado: lo que el armado dejó como imagen estática (escaleras de mano, lámparas, helicóptero…) ya está en los
 ## mosaicos; se liberan las mallas y las luces estáticas. Las colisiones y los objetos vivos no se tocan.

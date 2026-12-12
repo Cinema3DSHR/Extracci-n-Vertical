@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.42 Alfa Full prerenderizado liviano (carga por cuadrantes, sin luces)
+- Los mosaicos se cargan SÓLO alrededor de la cámara (hilo de carga, ±15 m × ±9 m; se liberan a ±23 m × ±14 m): ~20 de 72 en memoria en vez de
+  los 72 de golpe. Sin luces direccionales, sombras, niebla ni brillo: sólo luz ambiente. Filtro trilineal sin anisotrópico (una lectura de
+  textura por píxel). Lo vivo (cajas, puertas, ascensor, plataformas) usa un material común en vez del shader PBR (`_cheapen_live_materials`).
+- **Corregido:** los mosaicos `alfa_1_4` y `alfa_9_3` habían quedado con importación inválida (`valid=false`) y no entraron al paquete (huecos en el
+  mapa en el APK 234). Reimportados; ahora los 72 tienen ruta ASTC.
+- `tests/perf_mapa.gd`: milisegundos por cuadro y recursos de dibujo por mapa (sólo comparativo, llvmpipe). En el contenedor, mismo punto:
+  487 → 252 ms/cuadro por la carga por cuadrantes (el resto es decodificación BPTC en software, que en el teléfono es ASTC por hardware).
+  **No medido en el Z2356.** Para medir allá: CONFIGURACIÓN → mostrar FPS.
+
 ## 0.41 Alfa Full PRERENDERIZADO y cliente liviano (código por paquete)
 - **Alfa Full prerenderizado** (técnica «opción A» de Operación Nexus): Blender/Cycles dibuja todo lo estático (72 mosaicos de 6 m,
   144 px/m, cámara ortográfica con cabeceo 10°, 512 muestras, OIDN) en Cinema3DSHR (60 máquinas en paralelo) y Godot sólo dibuja lo
