@@ -5,6 +5,7 @@ extends Node
 
 var game: Game
 var practice: PracticeGame
+var c90: Node3D
 var campaign: CampaignGame
 var menu: Control
 var stage: Node3D                 ## fondo 3D del menú (la Torre dibujada en línea y el operador)
@@ -102,6 +103,7 @@ func show_menu(notice := "") -> void:
 	row.add_child(_mk("SIN RED · Torre", func(): _go_raid("torre"), "", Vector2(122, 38), 13))
 	row.add_child(_mk("ALFA FULL", func(): _go_raid("alfa_full_bake"), "accent", Vector2(122, 38), 14))
 	row.add_child(_mk("SIN RED · Abismo", func(): _go_raid("abismo"), "", Vector2(122, 38), 13))
+	v.add_child(_mk("C90 · CQB CENITAL (mapa de prueba)", start_c90, "accent", Vector2(380, 38), 15))
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 8)
 	v.add_child(row2)
@@ -388,6 +390,23 @@ func start_campaign(difficulty := "normal") -> void:
 			start_campaign(difficulty)
 		else:
 			_story())
+
+func start_c90() -> void:
+	_free_stage()
+	if menu:
+		menu.queue_free()
+		menu = null
+	if c90:
+		c90.queue_free()
+	c90 = load("res://systems/core/c90_game.gd").new()
+	add_child(c90)
+	c90.match_over.connect(func(_r: Dictionary):
+		get_tree().paused = false
+		Engine.time_scale = 1.0
+		Sfx.stop_ambient()
+		c90.queue_free()
+		c90 = null
+		show_menu())
 
 func start_practice() -> void:
 	_free_stage()
