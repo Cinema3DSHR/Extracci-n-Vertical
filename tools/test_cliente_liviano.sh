@@ -22,7 +22,7 @@ PY
 run() { HOME="$T/home$1" EV_FORZAR_DESCARGA=1 EV_MANIFEST_URL=http://127.0.0.1:$PORT/manifest.json timeout 25 godot --headless --main-pack "$T/base.pck" > "$T/out.txt" 2>&1; echo $?; }
 fail=0
 # 1) código bueno
-sed -i '13a\	print("PARCHE_ACTIVO")' scenes/main.gd
+sed -i '/^\t_smooth_motion()/a\	print("PARCHE_ACTIVO")' scenes/main.gd
 godot --headless --path . --export-pack "Paquete código" "$T/srv/codigo.pck" >/dev/null 2>&1; cp "$T/main.bak" scenes/main.gd
 manifest bueno; run A >/dev/null
 grep -q PARCHE_ACTIVO "$T/out.txt" && echo "OK   1) baja y monta el código nuevo al abrir" || { echo "FALLA 1)"; fail=1; }
