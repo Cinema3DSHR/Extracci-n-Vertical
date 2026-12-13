@@ -8,7 +8,7 @@ Uso: python3 tools/c90/layout.py   (desde la raíz del repositorio)"""
 import json, math, os, random
 
 random.seed(90)
-H = 3.0                                            # alto de paredes
+H = 2.6                                            # alto de paredes (escala real)
 TE, TI = 0.30, 0.15                                # grosor exterior / interior
 partes = []                                        # todo lo que se dibuja y/o colisiona
 pisos = []
@@ -142,12 +142,12 @@ def biblioteca(w=1.4):
     for i, c in enumerate(["libro_a", "libro_b", "libro_c", "libro_d"]):
         s.append(L("box", -w * 0.3 + i * w * 0.2, 0.0, 2.0, w * 0.17, 0.04, 0.28, c, False))   # tope visible desde arriba
     return s
-def barril_billar():
-    return [L("box", 0, 0, 0.0, 2.7, 0.78, 1.5, "madera_oscura", True, b=0.03), L("box", 0, 0, 0.78, 2.45, 0.03, 1.25, "paño_verde", True),
-            L("box", 0, -0.69, 0.80, 2.45, 0.06, 0.10, "madera_oscura", False, b=0.02), L("box", 0, 0.69, 0.80, 2.45, 0.06, 0.10, "madera_oscura", False, b=0.02),
-            L("box", -1.31, 0, 0.80, 0.10, 0.06, 1.25, "madera_oscura", False, b=0.02), L("box", 1.31, 0, 0.80, 0.10, 0.06, 1.25, "madera_oscura", False, b=0.02)] + \
-           [L("sph", 0.7 + 0.07 * (i % 3) * 1.0, (i // 3 - 1) * 0.06, 0.81, 0.057, 0.057, 0.057, ["bola_a", "bola_b", "bola_c", "bola_d", "bola_e", "bola_f"][i % 6], False) for i in range(8)] + \
-           [L("sph", -0.8, 0.1, 0.81, 0.057, 0.057, 0.057, "bola_blanca", False), L("box", -0.2, 0.55, 0.84, 1.5, 0.012, 0.012, "taco", False, rot=6)]
+def barril_billar():                                  # mesa de 8 pies: 2,30 × 1,30 m, paño 2,05 × 1,05 m
+    return [L("box", 0, 0, 0.0, 2.3, 0.78, 1.3, "madera_oscura", True, b=0.03), L("box", 0, 0, 0.78, 2.05, 0.03, 1.05, "paño_verde", True),
+            L("box", 0, -0.59, 0.80, 2.05, 0.06, 0.10, "madera_oscura", False, b=0.02), L("box", 0, 0.59, 0.80, 2.05, 0.06, 0.10, "madera_oscura", False, b=0.02),
+            L("box", -1.1, 0, 0.80, 0.10, 0.06, 1.05, "madera_oscura", False, b=0.02), L("box", 1.1, 0, 0.80, 0.10, 0.06, 1.05, "madera_oscura", False, b=0.02)] + \
+           [L("sph", 0.55 + 0.07 * (i % 3), (i // 3 - 1) * 0.06, 0.81, 0.057, 0.057, 0.057, ["bola_a", "bola_b", "bola_c", "bola_d", "bola_e", "bola_f"][i % 6], False) for i in range(8)] + \
+           [L("sph", -0.6, 0.1, 0.81, 0.057, 0.057, 0.057, "bola_blanca", False), L("box", -0.2, 0.45, 0.84, 1.5, 0.012, 0.012, "taco", False, rot=6)]
 def cocina_l(w, d=0.62): return [L("box", 0, 0, 0, w, 0.88, d, "mueble_cocina", True, b=0.01), L("box", 0, 0, 0.88, w, 0.04, d + 0.04, "mesada", True, b=0.008)]
 def heladera(): return [L("box", 0, 0, 0, 0.75, 1.85, 0.72, "acero", True, b=0.02)]
 def isla(): return [L("box", 0, 0, 0, 2.0, 0.88, 0.9, "mueble_cocina", True, b=0.01), L("box", 0, 0, 0.88, 2.1, 0.05, 1.0, "mesada", True, b=0.01)]
