@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.45 Mapa C90 (casa CQB, cámara cenital 90°) — en preparación
+- Nuevo mapa de prueba con cámara recta hacia abajo: `systems/map/c90_map.gd` (colisiones + mosaicos en círculo), `systems/actor/c90_actor.gd` (operador cenital con láser),
+  `systems/map/c90_shots.gd` (disparos 3D), `systems/camera/c90_camera.gd` (cenital + cámara de muerte), `systems/core/c90_game.gd` (partida, NPC estáticos, panel de cámara).
+- Descripción única `data/maps/c90.json` (`tools/c90/layout.py`) para Godot y Blender; render en `Cinema3DSHR/prerender/c90`. Detalle: `docs/MAPA_C90.md`.
+- Prueba `c90` en `tests/run_tests.gd` (41 pruebas). Ningún script congelado cambió (firma de cierre `901f5e9f60278d9f`): no pide APK nueva.
+
 ## 0.44 Alfa Full 3D retirado del juego
 - Pedido del dueño: «borralo completo». El botón **ALFA FULL** abre ahora el mapa PRERENDERIZADO (`alfa_full_bake`); `map_id = "alfa_full"` se redirige a él y
   ya no existe el camino 3D con luces y sombras del motor (el prerenderizado nunca cae a 3D, aunque falten mosaicos). Se quitó el botón extra.

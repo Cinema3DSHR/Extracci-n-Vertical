@@ -11,14 +11,14 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "alfa_full", "alfa_full_horneado", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
+	var tests := ["scripts", "mapa", "alfa_full", "alfa_full_horneado", "c90", "velocidad", "settings", "inventario", "municion", "abismo", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
 		if t == "juego":
 			await _game_tests(filt)
 		else:
-			_report(t, call("t_" + t))
+			_report(t, await call("t_" + t))
 	var bad := results.filter(func(r): return r[1] != "")
 	print("\n==== %d pruebas, %d fallas ====" % [results.size(), bad.size()])
 	get_tree().quit(1 if not bad.is_empty() else 0)
@@ -179,6 +179,36 @@ func t_alfa_full_horneado() -> String:
 		err = "enemigos distintos"
 	a.queue_free()
 	b.queue_free()
+	return err
+
+## C90 (casa CQB cenital): el mapa levanta colisiones de su descripción, un operador cenital dispara y mata a un NPC, la cámara mira recto hacia abajo.
+func t_c90() -> String:
+	var g = load("res://systems/core/c90_game.gd").new()
+	add_child(g)
+	for i in 12:
+		await get_tree().physics_frame
+	var err := ""
+	if g.map.solids < 100:
+		err = "pocas colisiones: %d" % g.map.solids
+	if err == "" and g.npcs.size() != g.map.npcs.size():
+		err = "NPC: %d de %d" % [g.npcs.size(), g.map.npcs.size()]
+	if err == "":
+		var fwd: Vector3 = -g.camera.global_basis.z
+		if fwd.dot(Vector3.DOWN) < 0.99:
+			err = "la cámara no mira recto hacia abajo: %s" % str(fwd)
+	if err == "":
+		g.controller.set_physics_process(false)
+		var npc = g.npcs[0]
+		g.player.global_position = npc.global_position + Vector3(0, 0, 5.0)
+		g.player.aim_dir = Vector2(0, 1)
+		for i in 240:
+			await get_tree().physics_frame
+			g.player.inp.fire = true
+			if npc.is_dead():
+				break
+		if not npc.is_dead():
+			err = "el disparo desde arriba no mató al NPC"
+	g.queue_free()
 	return err
 
 func _collision_signature(root: Node) -> Array:
