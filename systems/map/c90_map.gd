@@ -57,7 +57,8 @@ func _build_collisions() -> void:
 	# piso: una losa grande bajo el plano y = 0
 	_shape(sb, BoxShape3D.new(), Transform3D(Basis.IDENTITY, Vector3(rect.get_center().x, -0.5, rect.get_center().y)), Vector3(rect.size.x + 8, 1.0, rect.size.y + 8))
 	for p in d.partes:
-		if not bool(p.solid):
+		var is_door := str(p.get("tag", "")) == "puerta"
+		if not bool(p.solid) and not is_door:             # las hojas de las puertas (abiertas) también frenan: no se atraviesan
 			continue
 		var t: Array = p.t
 		var y0 := float(p.y0)
@@ -67,7 +68,7 @@ func _build_collisions() -> void:
 		var origin := Vector3(float(c[0]), y0 + h * 0.5, float(c[1]))
 		match str(p.s):
 			"box":
-				_shape(sb, BoxShape3D.new(), Transform3D(basis, origin), Vector3(float(t[0]), h, float(t[2])))
+				_shape(sb, BoxShape3D.new(), Transform3D(basis, origin), Vector3(maxf(float(t[0]), 0.1), h, maxf(float(t[2]), 0.1)))
 			"cyl":
 				var cs := CylinderShape3D.new()
 				cs.radius = float(t[0]) * 0.5

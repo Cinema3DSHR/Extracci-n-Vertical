@@ -7,6 +7,14 @@ extends Actor
 ## Sin class_name (se carga con preload): viaja en el paquete de código, sin APK nueva.
 
 const SHOTS := preload("res://systems/map/c90_shots.gd")
+const Opt := preload("res://systems/map/c90_options.gd")
+const WEAPON_LEN := 1.0                 ## cuánto sobresale el fusil por delante del pecho (m): si hay pared más cerca, el cuerpo «retrocede» visualmente
+const STRAFE_SPEED := 1.25              ## m/s a los que corresponde el ciclo de las animaciones de caminar de costado
+
+var lean_in := 0.0                      ## -1 = asomarse a la izquierda, +1 = a la derecha (lo manda el juego: botones / teclas Q y E)
+var _lean := 0.0
+var _push := 0.0
+var _lean_ray_cd := 0.0
 
 func _ready() -> void:
 	super._ready()
@@ -14,6 +22,8 @@ func _ready() -> void:
 	collision_mask = 1 | 8 | 2
 	floor_snap_length = 0.0
 	facing = 1.0
+	var cs := _cap.shape as CapsuleShape3D
+	cs.radius = 0.36                    # más ancho que en el 2.5D: el cuerpo (hombros, fusil) no debe meterse en paredes ni muebles
 
 func _physics_process(delta: float) -> void:
 	_time += delta
@@ -93,23 +103,27 @@ func _move_top(delta: float) -> void:
 	crouching = inp.crouch and state == State.GROUND
 	var tilt := clampf(raw.length(), 0.0, 1.0)
 	var dir := Vector3(raw.x, 0.0, -raw.y).normalized() if tilt > 0.01 else Vector3.ZERO
-	var spd := speed_for(tilt) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
+	# paso TÁCTICO: la velocidad máxima la fija la opción (1,7 m/s por defecto); el joystick la gradúa suavemente
+	var k := clampf((tilt - 0.12) / 0.88, 0.0, 1.0)
+	var spd := (Opt.vel if is_player else 1.4) * k * (0.6 + 0.4 * k) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
 	if crouching:
-		spd = minf(spd, CROUCH_MAX)
-	elif weapon() != null and dir.dot(aim_world()) < -0.35 and spd > BACK_MAX:
-		spd = BACK_MAX                                  # retroceder apuntando: como mucho trotar hacia atrás
+		spd = minf(spd, 1.0)
+	elif weapon() != null and dir.length() > 0.0:
+		var fwd_k := dir.dot(aim_world())
+		if fwd_k < 0.35:
+			spd *= lerpf(0.72, 1.0, clampf((fwd_k + 1.0) / 1.35, 0.0, 1.0))        # de costado y de espaldas: más lento
 	if stunned > 0.0:
 		spd *= 0.4
 	if injuries.paralysis:
 		spd = minf(spd, 0.35)
 	elif injuries.leg_broken:
-		spd = minf(spd, 1.1)
+		spd = minf(spd, 0.9)
 	elif injuries.breath:
-		spd = minf(spd, 2.4)
+		spd = minf(spd, 1.3)
 	speed_target = spd
 	var want := dir * spd
 	var v := Vector3(velocity.x, 0.0, velocity.z)
-	var rate := ACCEL * 1.6 if want.length() > v.length() else DECEL
+	var rate := 7.0 if want.length() > v.length() else 9.0
 	v = v.move_toward(want, rate * delta)
 	velocity = v
 	move_and_slide()
@@ -131,7 +145,7 @@ func _shoot(w: Firearm) -> void:
 	var st := w.stats
 	var dirv := fire_dir()
 	var from := w.muzzle_world()
-	var chest := global_position + Vector3(0, 1.35 if not crouching else 0.95, 0)
+	var chest := global_position + Vector3(0, 1.35 if not crouching else 0.95, 0) + _lean_vec()
 	var wall := _ray(chest, from, 1)
 	if not wall.is_empty():
 		from = (wall.position as Vector3) - dirv * 0.05
@@ -154,31 +168,43 @@ func _shoot(w: Firearm) -> void:
 
 # ---------------------------------------------------------------- visual
 
+## Sector (0 = adelante, 1 = adelante-derecha, 2 = derecha, 3 = atrás-derecha, 4 = atrás, 5.. = lado izquierdo) del movimiento respecto de hacia dónde mira el cuerpo.
+func _sector() -> int:
+	var v := Vector3(velocity.x, 0.0, velocity.z)
+	var fwd := aim_world()
+	var right := fwd.cross(Vector3.UP)
+	var ang := atan2(v.dot(right), v.dot(fwd))
+	return posmod(roundi(ang / (PI * 0.25)), 8)
+
+const SUF := ["f", "fr", "r", "br", "b", "bl", "l", "fl"]
+
 func _loco_anim() -> Array:
 	var v := Vector3(velocity.x, 0.0, velocity.z)
 	var aspeed := v.length()
-	var fwd := aspeed < 0.05 or v.dot(aim_world()) > -0.25 * aspeed
 	var w := weapon()
 	var pistol := w != null and w.is_pistol
 	if crouching:
 		if aspeed < 0.12:
 			return ["crouch_aim" if w else "crouch_idle", 1.0]
-		var c := "cwalk_f" if fwd else "cwalk_b"
-		return [c, aspeed / CLIP_SPEED[c]]
+		return ["cwalk_" + SUF[_sector()], clampf(aspeed / 1.0, 0.5, 1.4)]
 	if injuries.leg_broken:
 		if aspeed < 0.12:
 			return ["injured_idle" if w == null else ("pistol_idle" if pistol else "idle_aim"), 1.0]
+		var fwd := _sector() in [0, 1, 7]
 		var iw := "injured_walk_f" if fwd else "injured_walk_b"
 		return [iw, clampf(aspeed / float(CLIP_SPEED[iw]), 0.5, 1.4)]
 	if aspeed < 0.12:
 		if w:
 			return ["pistol_idle" if pistol else "idle_aim", 1.0]
 		return ["knife_idle" if current == "knife" else "idle", 1.0]
-	var base := "walk" if aspeed < 2.3 else ("run" if (aspeed < 4.4 or not fwd) else "sprint")
-	var n := ("pistol_" if pistol and base != "sprint" else "") + base + ("_f" if fwd else "_b")
-	if not CLIP_SPEED.has(n):
-		n = base + ("_f" if fwd else "_b")
-	return [n, clampf(aspeed / float(CLIP_SPEED.get(n, 1.4)), 0.45, 1.7)]
+	var sec := _sector()
+	var n: String = "walk_" + SUF[sec]
+	var ref: float = float(CLIP_SPEED.get(n, STRAFE_SPEED))
+	return [n, clampf(aspeed / ref, 0.45, 1.5)]
+
+## Desplazamiento lateral (m) del cuerpo al asomarse hacia un costado, en el mundo.
+func _lean_vec() -> Vector3:
+	return aim_world().cross(Vector3.UP) * (_lean * Opt.inclina)
 
 func _update_visual(delta: float) -> void:
 	if model == null:
@@ -193,8 +219,18 @@ func _update_visual(delta: float) -> void:
 		look = Vector3(velocity.x, 0, velocity.z).normalized()
 	var target_yaw := atan2(look.x, look.z)
 	_yaw = lerp_angle(_yaw, target_yaw, clampf(delta * 14.0, 0.0, 1.0))
-	model.rotation = Vector3(0, _yaw, 0)
-	model.position = model.position.lerp(Vector3.ZERO, clampf(delta * 10.0, 0.0, 1.0))
+	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if state == State.GROUND else 0.0, delta * 4.5)
+	_lean_ray_cd -= delta
+	if _lean_ray_cd <= 0.0:                      # fusil contra una pared: el cuerpo se echa hacia atrás para que el cañón no la atraviese
+		_lean_ray_cd = 0.05
+		var o := global_position + Vector3(0, 1.2, 0) + _lean_vec()
+		var hit := _ray(o, o + aim_world() * (WEAPON_LEN + 0.15), 1)
+		_push = 0.0 if hit.is_empty() else clampf(WEAPON_LEN + 0.1 - (hit.position as Vector3).distance_to(o), 0.0, 0.7)
+	var roll := -_lean * deg_to_rad(9.0)        # inclinación sutil del tronco
+	model.basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.BACK, roll)
+	var want_pos := _lean_vec() - aim_world() * _push
+	want_pos = Vector3(want_pos.x, 0.0, want_pos.z)
+	model.position = model.position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
 	var aiming := w != null and not menu_pose and state in [State.GROUND, State.AIR] and _action_anim == "" and not w.reloading
 	_ik_w = move_toward(_ik_w, 1.0 if aiming else 0.0, delta * 6.0)
 	_update_laser(w, aiming and _ik_w > 0.6)

@@ -1,7 +1,7 @@
 extends SideCamera
 ## Cámara CENITAL 90° del mapa C90: mira recto hacia abajo (arriba de la pantalla = norte = −z), sigue al operador y se adelanta un poco hacia donde apunta.
-## La altura, el campo visual y el adelanto se eligen en el panel de C90 (C90Options). Cámara de MUERTE: al abatir a alguien el operador la baja a unos
-## metros sobre la víctima y la inclina para ver el cuerpo y las heridas, mientras corre la cámara lenta; después vuelve a la altura de juego.
+## La altura, el campo visual y el adelanto se eligen en el panel de C90 (C90Options). Cámara de MUERTE: al abatir a alguien la cámara BAJA (zoom) sobre la víctima, siempre mirando recto hacia abajo
+## (nunca cambia de ángulo), mientras corre la cámara lenta; después vuelve a la altura de juego.
 ## Sin class_name (se carga con preload): viaja en el paquete de código.
 
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -38,8 +38,8 @@ func _want() -> Vector3:
 
 func start_kill(victim: Vector3) -> void:
 	kill_on = true
-	kill_look = victim + Vector3(0, 1.0, 0)
-	kill_pos = victim + Vector3(0.0, 4.2, 2.8)
+	kill_look = victim
+	kill_pos = Vector3(victim.x, clampf(Opt.altura * 0.42, 4.5, 8.0), victim.z)        # sólo acerca (zoom): siempre mirando recto hacia abajo, sin inclinar ni girar
 
 func end_kill() -> void:
 	kill_on = false
@@ -51,14 +51,8 @@ func _process(delta: float) -> void:
 	var want := kill_pos if kill_on else _want()
 	var k := clampf(rd * (3.5 if kill_on else maxf(Settings.cam_follow, 3.0)), 0.0, 1.0)
 	_p = _p.lerp(want, k)
-	var tq: Quaternion
-	if kill_on:
-		tq = Basis.looking_at((kill_look - _p).normalized(), Vector3.UP).get_rotation_quaternion()
-	else:
-		tq = Basis.looking_at(Vector3.DOWN, DOWN_UP).get_rotation_quaternion()
-	_q = _q.slerp(tq, clampf(rd * (4.0 if kill_on else 6.0), 0.0, 1.0))
-	var want_fov := (Opt.fov * 0.8) if kill_on else Opt.fov
-	fov = lerpf(fov, want_fov, clampf(rd * 4.0, 0.0, 1.0))
+	_q = Basis.looking_at(Vector3.DOWN, DOWN_UP).get_rotation_quaternion()
+	fov = lerpf(fov, Opt.fov, clampf(rd * 4.0, 0.0, 1.0))
 	var off := Vector3.ZERO
 	if _shake > 0.001:
 		_shake_t += rd * 40.0

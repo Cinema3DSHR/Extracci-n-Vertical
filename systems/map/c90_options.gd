@@ -12,6 +12,11 @@ static var fov := 40.0
 static var lead := 0.18
 static var radio := 15.0
 static var killcam := true
+static var estilo := 1         ## 0 = color de siempre · 1 = color con la luz del render
+static var vel := 1.7          ## velocidad máxima de marcha (m/s): paso táctico
+static var vision := true      ## el operador sólo ve lo que está dentro de su cono y con línea de visión
+static var cono := 130.0       ## ancho del cono de visión (grados)
+static var inclina := 0.22     ## cuánto se asoma al inclinarse (m)
 static var _loaded := false
 
 static func load_opts() -> void:
@@ -25,6 +30,11 @@ static func load_opts() -> void:
 		lead = clampf(float(cf.get_value("c90", "lead", lead)), 0.0, 0.5)
 		radio = clampf(float(cf.get_value("c90", "radio", radio)), 8.0, 30.0)
 		killcam = bool(cf.get_value("c90", "killcam", killcam))
+		estilo = int(cf.get_value("c90", "estilo", estilo))
+		vel = clampf(float(cf.get_value("c90", "vel", vel)), 0.8, 4.0)
+		vision = bool(cf.get_value("c90", "vision", vision))
+		cono = clampf(float(cf.get_value("c90", "cono", cono)), 60.0, 220.0)
+		inclina = clampf(float(cf.get_value("c90", "inclina", inclina)), 0.05, 0.5)
 
 static func save() -> void:
 	var cf := ConfigFile.new()
@@ -33,4 +43,9 @@ static func save() -> void:
 	cf.set_value("c90", "lead", lead)
 	cf.set_value("c90", "radio", radio)
 	cf.set_value("c90", "killcam", killcam)
+	cf.set_value("c90", "estilo", estilo)
+	cf.set_value("c90", "vel", vel)
+	cf.set_value("c90", "vision", vision)
+	cf.set_value("c90", "cono", cono)
+	cf.set_value("c90", "inclina", inclina)
 	cf.save(PATH)

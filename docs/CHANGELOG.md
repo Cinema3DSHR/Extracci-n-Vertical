@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.46 C90 ronda 2 (marcha táctica, de costado, asomarse, visión, cámara de muerte cenital)
+- **Marcha táctica:** velocidad máxima 1,7 m/s (opción 0,8–4), de costado y de espaldas más lenta; animaciones nuevas de caminar de costado y en diagonal, de pie y agachado
+  (`walk_l/r/fl/fr/bl/br`, `cwalk_*`, del pack Pro Rifle de mixamo-respaldo; `tools/anim_builder/anims.json` → `assets/anims/player_anims.res`, 77 clips). El cuerpo mira siempre hacia donde apunta (joystick derecho) y el movimiento no cambia la mira.
+- **Asomarse** a izquierda/derecha (botones ◀ ASOMAR / ASOMAR ▶ o teclas Q / E): el cuerpo se corre 0,22 m y se inclina 9°; el disparo sale desde la posición asomada.
+- **Visión limitada:** cono (130° por defecto) centrado en la mira, con línea de visión: los NPC fuera del cono o tras una pared/puerta se ocultan.
+- **Cámara de muerte cenital:** sólo hace ZOOM sobre la víctima, siempre recta hacia abajo (sin inclinar ni girar), en cámara lenta.
+- **Impactos:** en paredes la marca va sobre el borde superior (a ras del dibujo del render), no a 1 m de altura; la sangre son manchas planas en el piso (`c90_blood.gd`), nunca en paredes.
+- **Colisiones:** las hojas de las puertas ahora frenan; cápsula del operador más ancha (0,36 m) y el fusil no atraviesa paredes (el cuerpo se echa hacia atrás).
+- **Personajes con la luz del render** (`c90_style.gd`, opción del panel, activada): conserva el color y lo tiñe con la luz del sol del render; sin luces del motor.
+- Ningún script congelado cambió (firma `901f5e9f60278d9f`). Las animaciones nuevas viajan en el paquete de personajes.
+
 ## 0.45 Mapa C90 (casa CQB, cámara cenital 90°)
 - Nuevo mapa de prueba con cámara recta hacia abajo: `systems/map/c90_map.gd` (colisiones + mosaicos en círculo), `systems/actor/c90_actor.gd` (operador cenital con láser),
   `systems/map/c90_shots.gd` (disparos 3D), `systems/camera/c90_camera.gd` (cenital + cámara de muerte), `systems/core/c90_game.gd` (partida, NPC estáticos, panel de cámara).

@@ -10,6 +10,7 @@ const MapS := preload("res://systems/map/c90_map.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const CamS := preload("res://systems/camera/c90_camera.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
+const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
 
 var map
@@ -25,6 +26,10 @@ var _panel: PanelContainer
 var _shade0 := 1.0
 var _respawn := {}
 var _slow_kill := false
+var _lean_btn := 0              ## -1 / +1 mientras se mantiene un botón de inclinación en pantalla
+var _vis_t := 0.0
+var _style_t := 0.0
+var _styled := {}
 
 func _ready() -> void:
 	PlayerController.setup_input_map()
@@ -63,6 +68,7 @@ func _ready() -> void:
 	controller.camera = camera
 	add_child(controller)
 	_build_ui()
+	_build_lean_buttons()
 	map.set_focus(player.global_position)
 	Sfx.ambient("amb_wind", -30.0)
 
@@ -166,10 +172,78 @@ func _on_npc_died(a: Node3D, n: Dictionary, info: Dictionary) -> void:
 		npcs.erase(a)
 		_spawn_npc(n))
 
-func _process(_dt: float) -> void:
+## Aplica el estilo a los actores nuevos (reaparecen NPC, cambia el equipo del jugador, se equipa otra arma).
+func _restyle_new() -> void:
+	if Opt.estilo != 1:
+		return
+	_restyle()
+
+func _restyle() -> void:
+	if player and is_instance_valid(player):
+		Style.apply(player, Opt.estilo == 1)
+	for a in npcs:
+		if is_instance_valid(a):
+			Style.apply(a, Opt.estilo == 1)
+
+func _process(dt: float) -> void:
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
+		var k := _lean_btn
+		if Input.is_key_pressed(KEY_Q):
+			k -= 1
+		if Input.is_key_pressed(KEY_E):
+			k += 1
+		player.lean_in = clampf(float(k), -1.0, 1.0)
+		_vis_t -= dt
+		if _vis_t <= 0.0:
+			_vis_t = 0.08
+			_update_vision()
+		_style_t -= dt
+		if _style_t <= 0.0:
+			_style_t = 1.0
+			_restyle_new()
 	RenderingServer.global_shader_parameter_set("flash_c", Vector4(0, 0, 0, 1))      # sin destello global del motor
+
+# ---------------------------------------------------------------------------------------------- visión
+
+## El operador sólo ve lo que está dentro de su cono (centrado en hacia dónde apunta; no ve hacia atrás) y con línea de visión libre
+## (paredes, puertas y muebles altos la cortan). Lo que no ve se oculta, así que NPC en otra habitación sólo aparecen al cruzar una abertura delante de él.
+func _update_vision() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var eye: Vector3 = player.global_position + Vector3(0, 1.45, 0) + player._lean_vec()
+	var fwd: Vector3 = player.aim_world()
+	var half := deg_to_rad(Opt.cono) * 0.5
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	for a in get_tree().get_nodes_in_group("enemies"):
+		var n := a as Node3D
+		if n == null or not is_instance_valid(n):
+			continue
+		if not Opt.vision:
+			n.visible = true
+			continue
+		var to: Vector3 = n.global_position + Vector3(0, 1.2, 0)
+		var flat := Vector3(to.x - eye.x, 0.0, to.z - eye.z)
+		var dist := flat.length()
+		var ok := dist < 1.3
+		if not ok and dist > 0.01 and acos(clampf(flat.normalized().dot(fwd), -1.0, 1.0)) <= half:
+			var q := PhysicsRayQueryParameters3D.create(eye, to, 1)
+			ok = space.intersect_ray(q).is_empty()
+		n.visible = ok
+
+func _build_lean_buttons() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	for side in [-1, 1]:
+		var b := Button.new()
+		b.text = "◀ ASOMAR" if side < 0 else "ASOMAR ▶"
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(150, 70)
+		b.size = Vector2(150, 70)
+		b.position = Vector2(vp.x * 0.09 + (0 if side < 0 else 170), vp.y * 0.50)
+		b.modulate = Color(1, 1, 1, 0.75)
+		b.button_down.connect(func(): _lean_btn = side)
+		b.button_up.connect(func(): _lean_btn = 0)
+		hud_layer.add_child(b)
 
 # ---------------------------------------------------------------------------------------------- interfaz
 
@@ -206,8 +280,21 @@ func _toggle_panel() -> void:
 	_slider(v, "Campo visual (°)", 20.0, 70.0, 1.0, Opt.fov, func(x): Opt.fov = x)
 	_slider(v, "Adelanto hacia donde apunta", 0.0, 0.5, 0.02, Opt.lead, func(x): Opt.lead = x)
 	_slider(v, "Radio de carga del mapa (m)", 8.0, 30.0, 1.0, Opt.radio, func(x): Opt.radio = x; map.radius = x)
+	_slider(v, "Velocidad de marcha (m/s)", 0.8, 4.0, 0.1, Opt.vel, func(x): Opt.vel = x)
+	_slider(v, "Cono de visión (°)", 60.0, 220.0, 5.0, Opt.cono, func(x): Opt.cono = x)
+	_slider(v, "Inclinación al asomarse (m)", 0.05, 0.5, 0.01, Opt.inclina, func(x): Opt.inclina = x)
+	var vc := CheckButton.new()
+	vc.text = "Visión limitada (oculta lo que no ve)"
+	vc.button_pressed = Opt.vision
+	vc.toggled.connect(func(on): Opt.vision = on; Opt.save())
+	v.add_child(vc)
+	var sc := CheckButton.new()
+	sc.text = "Personajes: color con la luz del render"
+	sc.button_pressed = Opt.estilo == 1
+	sc.toggled.connect(func(on): Opt.estilo = 1 if on else 0; Opt.save(); _restyle())
+	v.add_child(sc)
 	var kc := CheckButton.new()
-	kc.text = "Cámara de muerte (baja y cámara lenta)"
+	kc.text = "Cámara de muerte (acerca y cámara lenta)"
 	kc.button_pressed = Opt.killcam
 	kc.toggled.connect(func(on): Opt.killcam = on)
 	v.add_child(kc)

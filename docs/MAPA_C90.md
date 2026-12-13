@@ -45,3 +45,9 @@ Interiores a la sombra con rayos de sol por ventanas y puertas + lámparas cáli
   campo visual y subir la altura (más ortográfica).
 * Dos NPC cerca de un mismo mueble pueden solaparse en el dibujo (son cuerpos 3D reales sobre una imagen).
 * Notas del dueño para mapas nuevos: `docs/PENDIENTES_PROXIMO_MAPA.md` (en este mapa no aplican los pies tapados ni la animación de trepar: no hay desnivel).
+
+## Ronda 2 (13/12/2026, tras la primera prueba del dueño en el teléfono)
+Hecho: marcha táctica y animaciones de costado, asomarse (Q/E y botones), visión por cono con línea de visión, cámara de muerte sólo con zoom, marcas de impacto
+sobre el borde de la pared, sangre plana en el piso, puertas con colisión, fusil que no atraviesa paredes, estilo de personaje «color con la luz del render».
+Pendiente (ver `docs/PENDIENTES_C90_MODELO_POTENTE.md`): vista de rayos X/anatomía desde arriba en cámara lenta, contraste de muebles en el render, caída inclinada de los NPC,
+animaciones propias de asomarse (hoy es corrimiento + inclinación del cuerpo).

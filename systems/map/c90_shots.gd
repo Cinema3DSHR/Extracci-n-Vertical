@@ -2,6 +2,7 @@ extends RefCounted
 ## Disparos del mapa C90 (vista cenital): rayo de impacto instantáneo en 3D (a la velocidad de una bala de fusil cruza la casa en milésimas de segundo) +
 ## una estela que se apaga rápido. Los impactos usan EXACTAMENTE lo mismo que Ballistics: zonas de impacto (Area3D con meta «actor»), `take_damage(info)`
 ## con el mismo diccionario, efectos de carne / hormigón y atravesar partes finas del cuerpo. Ballistics no sirve aquí: fuerza z = 0 (plano 2.5D).
+const Blood3 := preload("res://systems/map/c90_blood.gd")
 const MASK := 1 | 4 | 8
 const MAX_RANGE := 70.0
 static var _mat: StandardMaterial3D
@@ -46,6 +47,7 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 			if is_instance_valid(actor) and actor.has_method("take_damage"):
 				actor.take_damage(info)
 			Fx.impact(point, -dir, "flesh")
+			Blood3.splat(tree.current_scene if tree.current_scene else tree.root, point, dir, dmg)
 			Sfx.play("impact_flesh", point, -2.0)
 			var thin: bool = str(info.zone) in ["head", "neck", "arm", "leg", "hand", "foot"]
 			if thin and pen >= 2.5:
@@ -59,7 +61,13 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 		var surface := "concrete"
 		if col is Node and (col as Node).has_meta("surface"):
 			surface = str((col as Node).get_meta("surface"))
-		Fx.impact(point, normal, surface)
+		if absf(normal.y) < 0.6:
+			# pared: desde arriba sólo se ve su borde. La marca va sobre el borde superior (a ras del plano que dibuja el render), no a 1 m de altura
+			var foot := Vector3(point.x, 0.0, point.z)
+			Fx.emit("dust", foot + Vector3(0, 0.25, 0), Vector3.UP, 0.6)
+			Fx.mark(foot + Vector3(0, 0.02, 0), Vector3.UP)
+		else:
+			Fx.impact(point, normal, surface)
 		Sfx.play("impact_concrete", point, -6.0, 1.0, 6.0)
 		end = point
 		break
