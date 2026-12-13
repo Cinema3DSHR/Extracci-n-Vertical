@@ -13,3 +13,9 @@ Reglas: no inventar resultados de pruebas; plano de juego z = 0 (X horizontal, Y
 nunca lo cambia el movimiento; no destruir estructura (losas, paredes); efectos siempre desde los grupos fijos de `Fx`.
 Recursos: no modificar `mixamo-respaldo` ni Operación Nexus; anotar procedencia en `docs/RECURSOS.md`. ElevenLabs:
 `tools/sfx/elevenlabs_sfx.py` anota cada gasto en `docs/audio/elevenlabs_ledger.jsonl`; nunca escribir claves en el repo.
+
+## Regla permanente del dueño (13/12/2026): mapas PRERENDERIZADOS
+Un mapa prerenderizado (p. ej. `alfa_full_bake`) **nunca** usa efectos de Godot: ni luces, ni sombras, ni sombreado de 4 tonos, ni niebla, brillo ni
+shaders PBR. La imagen ya trae toda la luz. Sólo hay imagen por cuadrantes (cargada alrededor del personaje), colisiones, velos de oclusión y lo vivo
+(actores, cajas, puertas, ascensor) con materiales simples. Los efectos del motor sólo existen en los mapas lineales. Si un mapa prerenderizado
+necesita algo del motor para verse bien, se corrige en el render de Blender, no sumando luces en Godot. No hace falta que el dueño lo repita.
