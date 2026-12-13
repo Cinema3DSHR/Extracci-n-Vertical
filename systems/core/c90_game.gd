@@ -188,12 +188,7 @@ func _restyle() -> void:
 func _process(dt: float) -> void:
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
-		var k := _lean_btn
-		if Input.is_key_pressed(KEY_Q):
-			k -= 1
-		if Input.is_key_pressed(KEY_E):
-			k += 1
-		player.lean_in = clampf(float(k), -1.0, 1.0)
+		player.lean_in = float(_lean_btn)
 		_vis_t -= dt
 		if _vis_t <= 0.0:
 			_vis_t = 0.08
@@ -231,6 +226,17 @@ func _update_vision() -> void:
 			ok = space.intersect_ray(q).is_empty()
 		n.visible = ok
 
+## Asomarse es un INTERRUPTOR: se queda activo hasta volver a tocar el mismo botón (o la tecla) o tocar el del otro lado.
+func _toggle_lean(side: int) -> void:
+	_lean_btn = 0 if _lean_btn == side else side
+
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode == KEY_Q:
+			_toggle_lean(-1)
+		elif e.keycode == KEY_E:
+			_toggle_lean(1)
+
 func _build_lean_buttons() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	for side in [-1, 1]:
@@ -241,8 +247,7 @@ func _build_lean_buttons() -> void:
 		b.size = Vector2(150, 70)
 		b.position = Vector2(vp.x * 0.09 + (0 if side < 0 else 170), vp.y * 0.50)
 		b.modulate = Color(1, 1, 1, 0.75)
-		b.button_down.connect(func(): _lean_btn = side)
-		b.button_up.connect(func(): _lean_btn = 0)
+		b.button_down.connect(func(): _toggle_lean(side))
 		hud_layer.add_child(b)
 
 # ---------------------------------------------------------------------------------------------- interfaz

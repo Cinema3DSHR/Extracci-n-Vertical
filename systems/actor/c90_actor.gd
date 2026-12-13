@@ -226,7 +226,7 @@ func _update_visual(delta: float) -> void:
 		var o := global_position + Vector3(0, 1.2, 0) + _lean_vec()
 		var hit := _ray(o, o + aim_world() * (WEAPON_LEN + 0.15), 1)
 		_push = 0.0 if hit.is_empty() else clampf(WEAPON_LEN + 0.1 - (hit.position as Vector3).distance_to(o), 0.0, 0.7)
-	var roll := -_lean * deg_to_rad(9.0)        # inclinación sutil del tronco
+	var roll := -_lean * deg_to_rad(16.0)       # el tronco se inclina de costado (poco corrimiento): se apunta sin exponer el cuerpo
 	model.basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.BACK, roll)
 	var want_pos := _lean_vec() - aim_world() * _push
 	want_pos = Vector3(want_pos.x, 0.0, want_pos.z)

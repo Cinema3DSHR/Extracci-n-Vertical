@@ -32,13 +32,13 @@ func _ready() -> void:
 	p.inp.move = Vector2.ZERO
 	await _w(20)
 	# 3) inclinado a la derecha
-	g._lean_btn = 1
+	g._toggle_lean(1)
 	for i in 60:
 		await get_tree().physics_frame
 	await _w(5)
 	get_viewport().get_texture().get_image().save_png(out.path_join("2_inclinado.png"))
 	print("R2 lean=", snappedf(p._lean, 0.01), " modelo=", p.model.position)
-	g._lean_btn = 0
+	g._toggle_lean(1)
 	# 4) contra una pared (el fusil no la atraviesa): pared norte del recibidor
 	p.global_position = Vector3(6.0, 0, 0.75)
 	p.velocity = Vector3.ZERO

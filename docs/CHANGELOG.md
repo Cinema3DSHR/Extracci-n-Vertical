@@ -3,7 +3,7 @@
 ## 0.46 C90 ronda 2 (marcha táctica, de costado, asomarse, visión, cámara de muerte cenital)
 - **Marcha táctica:** velocidad máxima 1,7 m/s (opción 0,8–4), de costado y de espaldas más lenta; animaciones nuevas de caminar de costado y en diagonal, de pie y agachado
   (`walk_l/r/fl/fr/bl/br`, `cwalk_*`, del pack Pro Rifle de mixamo-respaldo; `tools/anim_builder/anims.json` → `assets/anims/player_anims.res`, 77 clips). El cuerpo mira siempre hacia donde apunta (joystick derecho) y el movimiento no cambia la mira.
-- **Asomarse** a izquierda/derecha (botones ◀ ASOMAR / ASOMAR ▶ o teclas Q / E): el cuerpo se corre 0,22 m y se inclina 9°; el disparo sale desde la posición asomada.
+- **Asomarse** a izquierda/derecha (interruptor: botones ◀ ASOMAR / ASOMAR ▶ o teclas Q / E; queda activo hasta volver a tocarlo): el tronco se inclina 16° y se corre sólo 0,10 m; el disparo sale desde la posición asomada.
 - **Visión limitada:** cono (130° por defecto) centrado en la mira, con línea de visión: los NPC fuera del cono o tras una pared/puerta se ocultan.
 - **Cámara de muerte cenital:** sólo hace ZOOM sobre la víctima, siempre recta hacia abajo (sin inclinar ni girar), en cámara lenta.
 - **Impactos:** en paredes la marca va sobre el borde superior (a ras del dibujo del render), no a 1 m de altura; la sangre son manchas planas en el piso (`c90_blood.gd`), nunca en paredes.

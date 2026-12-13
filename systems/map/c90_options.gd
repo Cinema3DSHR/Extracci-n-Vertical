@@ -16,7 +16,7 @@ static var estilo := 1         ## 0 = color de siempre · 1 = color con la luz d
 static var vel := 1.7          ## velocidad máxima de marcha (m/s): paso táctico
 static var vision := true      ## el operador sólo ve lo que está dentro de su cono y con línea de visión
 static var cono := 130.0       ## ancho del cono de visión (grados)
-static var inclina := 0.22     ## cuánto se asoma al inclinarse (m)
+static var inclina := 0.10     ## cuánto se asoma al inclinarse (m)
 static var _loaded := false
 
 static func load_opts() -> void:
