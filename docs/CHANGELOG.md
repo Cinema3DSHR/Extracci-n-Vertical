@@ -1,9 +1,10 @@
 # Registro de cambios
 
-## 0.45 Mapa C90 (casa CQB, cámara cenital 90°) — en preparación
+## 0.45 Mapa C90 (casa CQB, cámara cenital 90°)
 - Nuevo mapa de prueba con cámara recta hacia abajo: `systems/map/c90_map.gd` (colisiones + mosaicos en círculo), `systems/actor/c90_actor.gd` (operador cenital con láser),
   `systems/map/c90_shots.gd` (disparos 3D), `systems/camera/c90_camera.gd` (cenital + cámara de muerte), `systems/core/c90_game.gd` (partida, NPC estáticos, panel de cámara).
 - Descripción única `data/maps/c90.json` (`tools/c90/layout.py`) para Godot y Blender; render en `Cinema3DSHR/prerender/c90`. Detalle: `docs/MAPA_C90.md`.
+- Mosaicos prerenderizados incluidos (release `c90-v1`, 35 × 768 px, paquete `c90_prerender`). Paredes 2,6 m, techo simulado. Se publica junto con el retiro del Alfa Full 3D (0.44).
 - Prueba `c90` en `tests/run_tests.gd` (41 pruebas). Ningún script congelado cambió (firma de cierre `901f5e9f60278d9f`): no pide APK nueva.
 
 ## 0.44 Alfa Full 3D retirado del juego

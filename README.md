@@ -16,7 +16,7 @@ Motor **Godot 4.7.2** · renderer **GL Compatibility** (teléfonos de gama baja)
 | Personaje 3D con animaciones de Mixamo | ✅ 65 clips (locomoción con arma, pistola, escalera, borde, trepar, golpes, patadas, cuchillo, 9 reacciones, 6 muertes, caídas, herido, interacción) | `tools/anim_builder/anims.json` |
 | Mapa industrial de 5 niveles irregular | ✅ Torre Alfa P0–P4 + azotea, 26 sectores, comprobado sin sectores inaccesibles | `docs/MAPA_TORRE_ALFA.md` |
 | Alfa Full prerenderizado (Blender, 72 mosaicos) + cliente liviano | ✅ mismas colisiones (prueba `alfa_full_horneado`); código por paquete con modo seguro (`tools/test_cliente_liviano.sh`) · el dueño confirmó que anda muy bien en el celu | `docs/CLIENTE_LIVIANO.md`, `docs/MAPA_ALFA_FULL.md` |
-| **C90** casa CQB cenital 90° (mapa de prueba) | 🚧 código y colisiones listos y probados en el contenedor; falta aprobar la vista previa y renderizar los mosaicos | `docs/MAPA_C90.md` |
+| **C90** casa CQB cenital 90° (mapa de prueba) | ✅ mosaicos renderizados (35, Cinema3DSHR) y probados en el contenedor; **sin medir en el celu todavía** | `docs/MAPA_C90.md` |
 | Alfa Full 3D | retirado del juego (queda sólo como generador para Blender) | `docs/MAPA_ALFA_FULL.md` |
 | Joystick izquierdo progresivo | ✅ sigilo → caminar → correr → máximo según inclinación, frena en seco | `Actor.SPEED_CURVE` |
 | Joystick derecho con apuntado persistente | ✅ dirección en coordenadas del mundo; el movimiento no la pisa; retrocede apuntando | `Actor.aim_dir` |

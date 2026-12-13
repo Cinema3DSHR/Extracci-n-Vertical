@@ -8,7 +8,7 @@ con muebles de altura real, NPC de entrenamiento estáticos y el mismo manejo de
 * **Godot** (`systems/map/c90_map.gd`) levanta de ella las COLISIONES (lo que se ve es lo que choca: la altura importa para las balas) y los NPC.
 * **Blender** (`Cinema3DSHR/prerender/c90/escena.py`) levanta de ella la casa realista: texturas Poly Haven CC0 (1k, `prerender/c90/tex`), biseles, luz de sol
   alta + cielo, lámparas cálidas, sombras reales de Cycles. Hay una copia de la descripción en `Cinema3DSHR/prerender/c90/c90.json` (se copia al cambiarla).
-Medidas: casa 20 × 14 m, paredes de 3 m; predio 28 × 20 m con cerco de 1,8 m. Habitaciones: dormitorios NO y NE, estudio, living, salón con billar,
+Medidas (escala real): casa 20 × 14 m, paredes de 2,6 m, billar de 8 pies; predio 28 × 20 m con cerco de 1,8 m. Habitaciones: dormitorios NO y NE, estudio, living, salón con billar,
 recibidor, baño, lavadero, cocina. 3 entradas (frente, oeste, trasera). Puertas abiertas a 90°, ventanas con antepecho y vidrio.
 
 ## Render (Cinema3DSHR, regla del dueño)
@@ -16,6 +16,11 @@ recibidor, baño, lavadero, cocina. 3 entradas (frente, oeste, trasera). Puertas
 * `modo: "previa"` → UNA imagen del mapa completo (`c90-previa-N`) para que el dueño apruebe. **Siempre antes del render final.**
 * `modo: "completo"` → 35 mosaicos de 4 m (7 × 5), 192 px/m (768 px), cámara ORTOGRÁFICA a 90°, 60 máquinas, Cycles + OIDN, y Release.
 Los mosaicos van a `assets/c90/bake/c90_<col>_<fila>.webp` (WebP sin pérdida) + `manifiesto.json`.
+
+## Render final (13/12/2026) — release `c90-v1` de Cinema3DSHR
+Casa CERRADA simulada: un techo por habitación, invisible para la cámara pero que tapa sol y cielo (retirado 17 cm de las paredes para que sus tapas queden a la luz).
+Interiores a la sombra con rayos de sol por ventanas y puertas + lámparas cálidas; sol a ~42°. Paredes a tamaño real (sin ensanchar). 35 mosaicos de 768 px
+(192 px/m), 192 muestras, OIDN, convertidos a WebP SIN pérdida (18 MB) en `assets/c90/bake`, importados ASTC+BPTC con mipmaps (igual que Alfa Full).
 
 ## En el juego (`systems/core/c90_game.gd`, botón «C90 · CQB CENITAL» del menú)
 * **Mosaicos en CÍRCULO** (no por cuadrantes): se cargan en un hilo los que tocan el círculo de radio R alrededor del operador (R = 15 m por defecto) y se
