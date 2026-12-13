@@ -39,7 +39,7 @@ func _want() -> Vector3:
 func start_kill(victim: Vector3) -> void:
 	kill_on = true
 	kill_look = victim + Vector3(0, 1.0, 0)
-	kill_pos = victim + Vector3(0.0, 3.4, 2.3)
+	kill_pos = victim + Vector3(0.0, 4.2, 2.8)
 
 func end_kill() -> void:
 	kill_on = false

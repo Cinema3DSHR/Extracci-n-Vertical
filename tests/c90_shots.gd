@@ -34,6 +34,7 @@ func _ready() -> void:
 	g.player.inp.fire = false
 	print("C90 NPC muerto=", npc.is_dead(), " abatidos=", g.kills, " colisiones=", g.map.solids)
 	await _w(25)
+	print("C90 killcam=", g.camera.kill_on, " escala_tiempo=", Engine.time_scale, " cam=", g.camera.global_position)
 	get_viewport().get_texture().get_image().save_png(out.path_join("c90_muerte.png"))
 	await _w(90)
 	get_viewport().get_texture().get_image().save_png(out.path_join("c90_post.png"))

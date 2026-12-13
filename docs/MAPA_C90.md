@@ -26,7 +26,7 @@ Los mosaicos van a `assets/c90/bake/c90_<col>_<fila>.webp` (WebP sin pérdida) +
   el cuerpo mira hacia donde apunta, `aim_dir = (este, norte)`. **Láser rojo en el fusil** (3D real, hasta lo primero que toca).
 * **Disparos** (`systems/map/c90_shots.gd`): rayo 3D a la altura del cañón con las mismas zonas de impacto y `take_damage` que Ballistics (que fuerza z = 0).
 * **Cámara cenital** (`systems/camera/c90_camera.gd`): perspectiva recta hacia abajo, sigue al operador y se adelanta hacia donde apunta.
-  **Cámara de muerte:** al abatir a alguien baja a ~3,4 m sobre la víctima, se inclina para ver el cuerpo y corre en cámara lenta (0,2×, 2 s); luego vuelve.
+  **Cámara de muerte:** al abatir a alguien baja a ~4 m sobre la víctima, se inclina para ver el cuerpo y corre en cámara lenta (0,2×, 2 s); luego vuelve.
 * **Panel de cámara** (botón ☰): altura (5–28 m), campo visual, adelanto, radio de carga, cámara de muerte sí/no. Se guarda en `user://c90.cfg` (`c90_options.gd`).
 * 10 NPC estáticos con fusil (láser ámbar); al caer reaparecen a los 6 s. «ABATIDOS n» arriba a la izquierda.
 
