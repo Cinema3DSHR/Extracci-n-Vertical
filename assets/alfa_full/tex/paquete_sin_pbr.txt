@@ -1,0 +1,1 @@
+Paquete mapa_alfa_full sin mapas de normales ni ARM (sólo se usan en el render de Blender, no en el juego). Este archivo fuerza la versión del paquete.

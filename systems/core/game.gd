@@ -41,9 +41,11 @@ func _ready() -> void:
 	ballistics = Ballistics.new()
 	ballistics.name = "Ballistics"
 	add_child(ballistics)
-	tower = AlfaFullBuilderS.new() if map_id in ["alfa_full", "alfa_full_bake"] else TowerBuilder.new()
+	if map_id == "alfa_full":
+		map_id = "alfa_full_bake"          # la versión 3D se retiró del juego: Alfa Full es SIEMPRE el mapa prerenderizado
+	tower = AlfaFullBuilderS.new() if map_id == "alfa_full_bake" else TowerBuilder.new()
 	if map_id == "alfa_full_bake":
-		tower.baked = AlfaFullBakeS.available()          # sin mosaicos descargados todavía → cae a la versión 3D
+		tower.baked = true                 # nunca cae a 3D con luces y sombras del motor
 	tower.name = "TorreAlfa"
 	add_child(tower)
 	match map_id:

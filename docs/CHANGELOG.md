@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.44 Alfa Full 3D retirado del juego
+- Pedido del dueño: «borralo completo». El botón **ALFA FULL** abre ahora el mapa PRERENDERIZADO (`alfa_full_bake`); `map_id = "alfa_full"` se redirige a él y
+  ya no existe el camino 3D con luces y sombras del motor (el prerenderizado nunca cae a 3D, aunque falten mosaicos). Se quitó el botón extra.
+- El paquete `mapa_alfa_full` ya no lleva mapas de normales ni ARM (sólo los usaba el shader PBR 3D): baja considerablemente.
+- Se CONSERVA fuera del juego (no se puede jugar) el generador `AlfaFullBuilder` con `AlfaFullDetail` y `alfa_surface.gdshader`: es la fuente que
+  `tools/alfa_full/exportar_glb.gd` manda a Blender para volver a renderizar los mosaicos. Borrarlo impediría re-renderizar el mapa.
+
 ## 0.43 Prerender: opción «sin sombreado ni luces del motor» (activada por defecto)
 - Configuración → Imagen → **Mapa prerenderizado: sin sombreado ni luces del motor** (`systems/map/bake_options.gd`, se guarda en
   `user://prerender.cfg`). Activada: personajes y objetos sin el sombreado de 4 tonos (`tech_shade` = 0, eran las «sombras» extra), sin sombra

@@ -1,5 +1,8 @@
 # Alfa Full — la Torre Alfa con imagen realista
 
+> **Desde 0.44 sólo existe la versión PRERENDERIZADA en el juego** (botón ALFA FULL). Lo descrito abajo como «3D» es el GENERADOR (se exporta a Blender
+> con `tools/alfa_full/exportar_glb.gd` para re-renderizar los mosaicos); ya no se puede jugar. Ver la sección «Versión PRERENDERIZADA».
+
 **Qué es:** una copia de la Torre Alfa con **las mismas medidas, los mismos pisos, huecos, paredes, escaleras, ascensor,
 cráter, cajas, enemigos y las mismas colisiones**, pero dibujada en estilo realista: hormigón, chapa y acero con
 texturas reales, luces con sombras, tornillos, caños, columnas, vigas y carteles. La Torre Alfa original (estilo en
