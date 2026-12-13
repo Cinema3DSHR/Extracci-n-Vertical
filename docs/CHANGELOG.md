@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.43 Prerender: opción «sin sombreado ni luces del motor» (activada por defecto)
+- Configuración → Imagen → **Mapa prerenderizado: sin sombreado ni luces del motor** (`systems/map/bake_options.gd`, se guarda en
+  `user://prerender.cfg`). Activada: personajes y objetos sin el sombreado de 4 tonos (`tech_shade` = 0, eran las «sombras» extra), sin sombra
+  circular, ninguna luz real activa (las del juego quedan con máscara de corte 0), sin destello global de disparos. Desactivada: vuelve todo.
+  Se restaura el sombreado al salir del mapa. Todo vive en archivos que viajan por el paquete de código (no cambia la APK).
+- Saltos grandes de cámara (ascensor, reaparición) esperan a los mosaicos para no mostrar el fondo vacío.
+
 ## 0.42 Alfa Full prerenderizado liviano (carga por cuadrantes, sin luces)
 - Los mosaicos se cargan SÓLO alrededor de la cámara (hilo de carga, ±15 m × ±9 m; se liberan a ±23 m × ±14 m): ~20 de 72 en memoria en vez de
   los 72 de golpe. Sin luces direccionales, sombras, niebla ni brillo: sólo luz ambiente. Filtro trilineal sin anisotrópico (una lectura de

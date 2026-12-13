@@ -7,6 +7,7 @@ extends Node3D
 ## El render usó cámara ortográfica con cabeceo θ: pantalla v = y·cosθ − z·sinθ. Sobre z = 0, v = y·cosθ → cada mosaico se estira 1/cosθ.
 ## Sin class_name (se carga con preload): así un paquete de código puede traerlo sin tocar la APK.
 
+const Opt := preload("res://systems/map/bake_options.gd")
 const DIR := "res://assets/alfa_full/bake/"
 const LOAD_X := 15.0          ## m a cada lado de la cámara en que se piden los mosaicos
 const LOAD_V := 9.0
@@ -20,6 +21,10 @@ var _pending := {}            ## "c_f" → ruta pedida al hilo de carga
 var _mat_proto: StandardMaterial3D
 var _t := 0.0
 var _first := true
+var _last_c := Vector2.ZERO
+var _applied := -1                ## estado de «sin luces del motor» ya aplicado (-1 = ninguno)
+var _shade0 := 1.0
+var _flash_zero := false
 
 static func available() -> bool:
 	return ResourceLoader.exists(DIR + "manifiesto.json") and ResourceLoader.exists(DIR + "alfa_0_0.webp")
@@ -30,7 +35,44 @@ func build() -> bool:
 	_m = JSON.parse_string(FileAccess.get_file_as_string(DIR + "manifiesto.json"))
 	_k = 1.0 / cos(deg_to_rad(float(_m.pitch)))
 	_mat_proto = _material()
+	Opt.load_opts()
+	_shade0 = TechView.shade
+	process_priority = 1000                          # después del resto: puede apagar el destello global de Fx cada cuadro
+	get_tree().node_added.connect(_on_node_added)
+	_apply_clean()
 	return true
+
+func _exit_tree() -> void:
+	if _applied == 1:
+		TechView.set_param("shade", _shade0)         # los otros mapas conservan su sombreado
+
+## «Sin luces del motor»: personajes y objetos sin sombreado de 4 tonos (el mapa ya tiene su luz), ninguna luz real activa,
+## sin sombra circular bajo los pies y sin destello global de disparos/explosiones. Se puede apagar en Configuración.
+func _apply_clean() -> void:
+	var on := 1 if Opt.clean else 0
+	if on == _applied:
+		return
+	_applied = on
+	_flash_zero = on == 1
+	TechView.set_param("shade", 0.0 if on == 1 else _shade0)
+	if on == 1:
+		Settings.shadows = 0
+		Settings.lights = 0
+	for l in get_tree().root.find_children("*", "Light3D", true, false):
+		_mute_light(l as Light3D, on == 1)
+
+func _mute_light(l: Light3D, mute: bool) -> void:
+	if mute:
+		if not l.has_meta("cull0"):
+			l.set_meta("cull0", l.light_cull_mask)
+		l.light_cull_mask = 0
+		l.shadow_enabled = false
+	elif l.has_meta("cull0"):
+		l.light_cull_mask = int(l.get_meta("cull0"))
+
+func _on_node_added(n: Node) -> void:
+	if _applied == 1 and n is Light3D:
+		_mute_light(n as Light3D, true)
 
 func loaded_count() -> int:
 	return _tiles.size()
@@ -38,12 +80,19 @@ func loaded_count() -> int:
 func _process(d: float) -> void:
 	_t += d
 	_poll()
-	if _t < 0.2 and not _first:
+	if _flash_zero:
+		RenderingServer.global_shader_parameter_set("flash_c", Vector4(0, 0, 0, 1))
+	if _t >= 0.2:
+		_apply_clean()
+	if _t < 0.1 and not _first:
 		return
 	_t = 0.0
 	var cam := get_viewport().get_camera_3d()
 	if cam:
-		_update(Vector2(cam.global_position.x, cam.global_position.y * cos(deg_to_rad(float(_m.pitch)))), _first)
+		var c := Vector2(cam.global_position.x, cam.global_position.y * cos(deg_to_rad(float(_m.pitch))))
+		# salto grande de cámara (ascensor, reaparición): se espera a los mosaicos para no mostrar el fondo vacío
+		_update(c, _first or c.distance_to(_last_c) > 8.0)
+		_last_c = c
 		_first = false
 
 ## Pide los mosaicos del rectángulo de carga, libera los lejanos. `sync` = esperar a los del centro (primer cuadro).

@@ -8,6 +8,8 @@ extends PanelContainer
 signal closed
 signal probe_requested
 
+const BakeOpt := preload("res://systems/map/bake_options.gd")
+
 var _rows := {}
 var _report: TextEdit
 var _preset_lbl: Label
@@ -100,6 +102,11 @@ func _ready() -> void:
 	_option(g, "fps_target", "FPS objetivo", ["30", "60"], [30, 60])
 	_check(g, "fog_war", "Tapar el piso de arriba")
 	_check(g, "paint_lights", "Luces pintadas en los focos")
+	var ph := _row(g, "Mapa prerenderizado: sin sombreado ni luces del motor")
+	var pcb := CheckBox.new()
+	pcb.set_pressed_no_signal(BakeOpt.clean)
+	pcb.toggled.connect(func(on: bool): BakeOpt.set_clean(on))
+	ph.add_child(pcb)
 	# ---- Efectos
 	var e: VBoxContainer = add_page.call("💥  Efectos")
 	_head(e, "Partículas")
