@@ -4,7 +4,9 @@ extends Node
 const COL := {"patio": Color(0.80, 0.80, 0.76), "pared": Color(0.95, 0.94, 0.91), "pared_ext": Color(0.93, 0.89, 0.82), "madera_calida": Color(0.86, 0.74, 0.62),
 	"madera_laminada": Color(0.9, 0.8, 0.66), "parquet": Color(0.88, 0.76, 0.60), "terrazo": Color(0.92, 0.9, 0.86), "baldosa": Color(0.9, 0.86, 0.8), "baldosa_gris": Color(0.82, 0.88, 0.93),
 	"vidrio": Color(0.82, 0.92, 0.98), "puerta": Color(0.8, 0.66, 0.5), "seto": Color(0.72, 0.85, 0.7), "hoja": Color(0.72, 0.85, 0.7), "maceta": Color(0.8, 0.6, 0.5)}
+var PAL := {}
 func _ready() -> void:
+	PAL = JSON.parse_string(FileAccess.get_file_as_string("res://tests/c90_paleta.json"))
 	var out: String = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(out)
 	var g = load("res://systems/core/c90_game.gd").new()
@@ -36,7 +38,7 @@ func _build(d: Dictionary) -> void:
 	im.surface_begin(Mesh.PRIMITIVE_LINES)
 	var items: Array = []
 	for f in d.pisos:
-		items.append([Vector3(float(f.x) + float(f.w) * 0.5, -0.05, float(f.z) + float(f.d) * 0.5), Vector3(float(f.w), 0.1, float(f.d)), 0.0, str(f.m), true])
+		items.append([Vector3(float(f.x) + float(f.w) * 0.5, -0.05 - (0.02 if str(f.m) == "patio" else 0.0), float(f.z) + float(f.d) * 0.5), Vector3(float(f.w), 0.1, float(f.d)), 0.0, str(f.m), true])
 	for p in d.partes:
 		if str(p.s) != "box":
 			continue
@@ -47,7 +49,8 @@ func _build(d: Dictionary) -> void:
 		var pos: Vector3 = it[0]
 		var size: Vector3 = it[1]
 		var rot: float = it[2]
-		var col: Color = COL.get(it[3], Color.from_hsv(float(str(it[3]).hash() % 100) / 100.0, 0.25, 0.9))
+		var pc = PAL.get(it[3], [0.8, 0.8, 0.8])
+		var col := Color(pc[0], pc[1], pc[2])
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()
 		bm.size = size
