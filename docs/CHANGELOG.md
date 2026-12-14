@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.49 Clasificación de animaciones medida sobre el esqueleto, espejo y 44 clips nuevos en el laboratorio
+- **Corrección del dueño:** «Agachado con rifle (1)/(2)» eran en realidad el **paso táctico lento** (un paso a la vez, apuntando); el laboratorio los pasa a «De pie · paso táctico lento». Agachado = torso baja; «Arrodillado fijo» = postura quieta.
+- **Espejo en el constructor de animaciones:** `"mirror_of": "<id>"` en `tools/anim_builder/anims.json` (intercambia Left/Right y refleja la rotación global respecto del reposo). Primer uso: `lab_rifle_crouch_2_izq`.
+- **Analizador sobre el esqueleto** (`tools/anim_analisis/`): mide 821 clips de mixamo-respaldo (cadera, pies, apoyos, torso, manos, pose final); datos en `datos/analisis_clips.json` y tablas en `datos/clasificacion_auto.md`.
+- **+44 clips en `player_anims.res` (167 en total, ~5,9 MB):** pasos de a uno, heridos, gateo/tendido y 22 muertes/derribos agrupadas por pose final (boca arriba/abajo/costado/sentado/tendido con cabeza levantada).
+- Documento de traspaso para un modelo más potente: `docs/ANIMACIONES_CLASIFICACION.md` (integración en el actor y muertes por zona de impacto **pendientes**).
+- Verificado en el contenedor: construcción de animaciones, carga del laboratorio y capturas de clips nuevos. No probado en el teléfono.
+
 ## 0.48 C90 horneado en cajas, cámara inclinable
 - Nuevo render por **horneado** (Cinema3DSHR `hornear_c90.yml` + `prerender/c90/hornear.py`): el piso (192 px/m) y las caras VISIBLES de cada objeto (≈160 px/m; sin bases ni caras pegadas) con toda la luz de Cycles, por región de 4 m.
   35 regiones en paralelo (3–25 min cada una, ~37 min en total). Peso en WebP sin pérdida: piso 14,3 MB + objetos 25,6 MB + mallas JSON 3,9 MB ≈ 44 MB. 18 543 caras visibles (8 223 descartadas por ocultas o bases).

@@ -15,31 +15,69 @@ const GROUPS := [
 		["walk_fl", "Diagonal adelante-izquierda"], ["walk_fr", "Diagonal adelante-derecha"], ["walk_bl", "Diagonal atrás-izquierda"], ["walk_br", "Diagonal atrás-derecha"],
 		["lab_rifle_walk", "Caminar con el rifle abajo"], ["lab_walk_rifle_1", "Caminar rápido con rifle"], ["lab_walk_rifle_2", "Caminar con rifle a la cintura"],
 		["lab_walk_rifle_3", "Caminar con rifle a la cintura (ciclo 3)"], ["lab_rifle_back", "De espaldas con rifle abajo"], ["lab_cautious_back", "De espaldas con cautela"]]],
-	["DE PIE · SIGILO (silueta baja, no agachado)", [
+	["DE PIE · PASO TÁCTICO LENTO (un paso a la vez, silueta baja, apuntando)", [
+		["lab_rifle_crouch_1", "Paso táctico lento adelante"], ["lab_rifle_crouch_2", "Paso táctico lento a la derecha (abre la pierna y junta)"],
+		["lab_rifle_crouch_2_izq", "Paso táctico lento a la izquierda (espejo de la anterior)"], ["lab_rifle_crouch_back", "Paso táctico lento hacia atrás"],
+		["sneak_l", "Paso lateral izquierda con rifle (tras cubierta)"], ["sneak_r", "Paso lateral derecha con rifle (tras cubierta)"]]],
+	["DE PIE · PASO Y ESPERA (un paso por vez, apuntando) · NUEVOS", [
+		["lab_step_fwd", "Un paso adelante apuntando (paso y espera)"], ["lab_step_back", "Un paso atrás apuntando (paso y espera)"],
+		["lab_step_left", "Un paso a la izquierda apuntando (paso y espera)"], ["lab_step_right", "Un paso a la derecha apuntando (paso y espera)"],
+		["lab_cautious_steps", "Pasos cautelosos de a pocos (ciclo largo)"], ["lab_corner_11", "Avance corto hacia la esquina (1)"],
+		["lab_corner_12", "Paso lateral desde la esquina"], ["lab_one_foot_back", "Atrás, un pie a la vez"]]],
+	["DE PIE · SIGILO ENCORVADO (ninja)", [
 		["sneak_f", "Sigilo adelante (ninja)"], ["lab_sneak_fwd2", "Sigilo avanzando rápido"], ["lab_sneak_female", "Sigilo (ciclo corto)"],
-		["sneak_l", "Sigilo de lado izquierda con rifle (tras cubierta)"], ["sneak_r", "Sigilo de lado derecha con rifle (tras cubierta)"],
 		["lab_cover_sneak_l", "Sigilo izquierda tras cubierta (sin rifle)"], ["lab_cover_sneak_r", "Sigilo derecha tras cubierta (sin rifle)"]]],
 	["CORRER", [
 		["run_f", "Correr adelante"], ["run_b", "Correr de espaldas"], ["run_l", "Correr de costado izquierda"], ["run_r", "Correr de costado derecha"],
 		["run_fl", "Correr diagonal adelante-izquierda"], ["run_fr", "Correr diagonal adelante-derecha"], ["run_bl", "Correr diagonal atrás-izquierda"], ["run_br", "Correr diagonal atrás-derecha"],
 		["sprint_f", "Sprint adelante"], ["sprint_b", "Sprint de espaldas"]]],
 	["AGACHADO", [
-		["crouch_aim", "Agachado quieto apuntando"], ["cwalk_f", "Agachado adelante"], ["cwalk_b", "Agachado de espaldas"], ["cwalk_l", "Agachado de costado izquierda"], ["cwalk_r", "Agachado de costado derecha"],
+		["crouch_aim", "Arrodillado fijo apuntando (quieto)"], ["cwalk_f", "Agachado adelante"], ["cwalk_b", "Agachado de espaldas"], ["cwalk_l", "Agachado de costado izquierda"], ["cwalk_r", "Agachado de costado derecha"],
 		["cwalk_fl", "Agachado diagonal adelante-izquierda"], ["cwalk_fr", "Agachado diagonal adelante-derecha"], ["cwalk_bl", "Agachado diagonal atrás-izquierda"], ["cwalk_br", "Agachado diagonal atrás-derecha"],
-		["lab_rifle_crouch_1", "Agachado con rifle (1)"], ["lab_rifle_crouch_2", "Agachado con rifle a la derecha (2)"], ["lab_rifle_crouch_back", "Agachado con rifle de espaldas"],
 		["lab_crouch_walk_fwd", "Agachado caminar"], ["lab_crouch_walking", "Agachado caminando (otro)"], ["lab_crouch_running", "Agachado corriendo"],
 		["lab_crouched_sneak_l", "Agachado a hurtadillas izquierda"], ["lab_crouched_sneak_r", "Agachado a hurtadillas derecha"]]],
 	["HERIDO / PISTOLA", [
 		["injured_idle", "Herido quieto"], ["injured_walk_f", "Herido caminando"], ["injured_walk_b", "Herido de espaldas"],
 		["pistol_idle", "Pistola quieto"], ["pistol_walk_f", "Pistola caminando"], ["pistol_walk_b", "Pistola de espaldas"], ["pistol_run_f", "Pistola corriendo"]]],
-	["MUERTES (se ven una vez; REPETIR para ver de nuevo)", [
+	["HERIDO · CAMINANDO / QUIETO (nuevos)", [
+		["lab_inj_hurt_idle", "Herido quieto, se agarra la pierna"], ["lab_inj_stumble", "Herido quieto, tambalea"],
+		["lab_inj_arm_walk", "Herido en el brazo caminando"], ["lab_inj_jog", "Herido trotando"],
+		["lab_inj_run", "Herido corriendo"], ["lab_inj_help", "Herido pide ayuda (quieto)"],
+		["lab_inj_walk_back", "Herido caminando de espaldas"]]],
+	["HERIDO · ARRASTRÁNDOSE / A RAS DE SUELO", [
+		["lab_crawl_low", "Arrastrándose pegado al suelo"], ["lab_crawl", "Gateando con manos y rodillas"],
+		["lab_crawl_fwd", "Gateo adelante"], ["lab_crawl_back", "Gateo hacia atrás"],
+		["lab_prone_fwd", "Tendido boca abajo avanzando"], ["lab_prone_back", "Tendido boca abajo retrocediendo"],
+		["lab_prone_back2", "Tendido retrocediendo (2)"]]],
+	["MUERTES DEL JUEGO (se ven una vez; REPETIR para ver de nuevo)", [
 		["death_head", "Juego: tiro a la cabeza"], ["death_fall_back", "Juego: cae hacia atrás"], ["death_fall_fwd", "Juego: cae hacia adelante"], ["death_chest", "Juego: pecho, hacia atrás"],
-		["death_front", "Juego: de frente (pack rifle)"], ["death_back", "Juego: por la espalda (pack rifle)"],
-		["lab_d_back_01", "De pie hacia atrás"], ["lab_d_fwd_02", "De pie hacia adelante"], ["lab_d_left_01", "De pie hacia la izquierda (1)"], ["lab_d_left_02", "De pie hacia la izquierda (2)"],
-		["lab_d_right_01", "De pie hacia la derecha (1)"], ["lab_d_right_02", "De pie hacia la derecha (2)"], ["lab_d_rifle", "Muerte con rifle"], ["lab_d_flying_back", "Lanzado hacia atrás"],
-		["lab_d_prone", "Boca abajo"], ["lab_d_crouch", "Agachado"], ["lab_d_walking", "Caminando y cae"], ["lab_d_shoulder", "Tiro al hombro y cae"],
-		["lab_d_fall_back_2", "Cae hacia atrás (2)"], ["lab_d_liver", "Tiro al hígado, se derrumba"], ["lab_d_right_side", "Impacto lateral derecho"],
-		["lab_d_crouch_head", "Agachado, tiro a la cabeza"], ["lab_d_back_head", "Tiro a la cabeza por la espalda"], ["lab_d_run_dying", "Corriendo y cae"]]],
+		["death_front", "Juego: de frente (pack rifle)"], ["death_back", "Juego: por la espalda (pack rifle)"]]],
+	["MUERTES · CAEN BOCA ARRIBA (de espaldas)", [
+		["lab_d_left_01", "De pie hacia la izquierda (1)"], ["lab_d_right_01", "De pie hacia la derecha (1)"],
+		["lab_d_rifle", "Muerte con rifle"], ["lab_d_crouch", "Agachado"],
+		["lab_d_shoulder", "Tiro al hombro y cae"], ["lab_d_fall_back_2", "Cae hacia atrás (2)"],
+		["lab_d_run_dying", "Corriendo y cae"], ["lab_d_death_plain", "Muerte simple hacia atrás"],
+		["lab_d_knocked_out2", "Noqueado, boca arriba"], ["lab_d_stunned", "Aturdido y cae de espaldas"],
+		["lab_d_sweep", "Barrido, cae de espaldas"], ["lab_d_fall_over", "Se desploma con el rifle (de espaldas)"],
+		["lab_d_head_litegun", "Cabeza de frente (pack liviano)"], ["lab_d_back_01", "De pie hacia atrás"]]],
+	["MUERTES · CAEN BOCA ABAJO (de frente / de rodillas)", [
+		["lab_d_fwd_02", "De pie hacia adelante"], ["lab_d_left_02", "De pie hacia la izquierda (2)"],
+		["lab_d_right_02", "De pie hacia la derecha (2)"], ["lab_d_prone", "Boca abajo"],
+		["lab_d_crouch_head", "Agachado, tiro a la cabeza"], ["lab_d_back_head", "Tiro a la cabeza por la espalda"],
+		["lab_d_dying_1", "Cabeza: cae de rodillas y se desploma"], ["lab_d_dying_2", "Cabeza: de rodillas, cae de frente"],
+		["lab_d_dying_3", "Espalda: de rodillas, cae"], ["lab_d_dying_4", "Pecho: de rodillas, cae de frente"],
+		["lab_d_dying_5", "Cabeza por la espalda: cae"], ["lab_d_dying_6", "Cabeza: de rodillas, cae"],
+		["lab_d_dying_7", "Cabeza: dos rodillas y cae"], ["lab_d_dying_8", "Efecto trasero: de rodillas, cae"],
+		["lab_d_dying_10", "Explosión por detrás, cae"], ["lab_d_knocked_out", "Noqueado, boca abajo"]]],
+	["MUERTES · CAEN DE COSTADO / MIXTAS", [
+		["lab_d_flying_back", "Lanzado hacia atrás"], ["lab_d_walking", "Caminando y cae"],
+		["lab_d_right_side", "Impacto lateral derecho"]]],
+	["MUERTES · SENTADO", [
+		["lab_d_dying_9", "Sentado en el suelo, muere"]]],
+	["TENDIDO / DERRIBADO (reacciones; algunos quedan con la cabeza levantada)", [
+		["lab_d_liver", "Tiro al hígado, se derrumba"], ["lab_d_knocked_down", "Derribado (queda con la cabeza levantada)"],
+		["lab_d_falling_down", "Golpeado, cae y queda sentado"], ["lab_d_rifle_hit_back", "Rifle: golpe y cae al suelo"],
+		["lab_d_rifle_kneel_hit", "Rifle arrodillado: golpe, cae de espaldas"], ["lab_d_prone_hit", "Tendido: reacción al impacto"]]],
 ]
 
 var actor

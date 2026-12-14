@@ -15,6 +15,8 @@ func _init() -> void:
 	var lib := AnimationLibrary.new()
 	for id in cfg.player:
 		var def: Dictionary = cfg.player[id]
+		if def.has("mirror_of"):
+			continue
 		var scene: Node = load("res://src/player__%s.fbx" % id).instantiate()
 		var ap: AnimationPlayer = scene.find_child("AnimationPlayer", true, false)
 		var names := ap.get_animation_list()
@@ -22,6 +24,15 @@ func _init() -> void:
 		var anim := _clean(raw, ratio, def.get("loop", false), def.get("inplace", true), def.get("inplace_y", false))
 		lib.add_animation(id, anim)
 		scene.free()
+	# Espejos: "mirror_of": id → copia con izquierda/derecha intercambiadas (necesita el esqueleto del FBX de origen)
+	for id in cfg.player:
+		var d2: Dictionary = cfg.player[id]
+		if d2.has("mirror_of"):
+			var base_id: String = d2.mirror_of
+			var scene2: Node = load("res://src/player__%s.fbx" % base_id).instantiate()
+			var sk2: Skeleton3D = scene2.find_child("Skeleton3D", true, false)
+			lib.add_animation(id, _mirror(lib.get_animation(base_id), sk2))
+			scene2.free()
 	var path := out_dir.path_join("player_anims.res")
 	var err := ResourceSaver.save(lib, path, ResourceSaver.FLAG_COMPRESS)
 	print("saved ", path, " anims=", lib.get_animation_list().size(), " err=", err)
@@ -87,3 +98,86 @@ func _clean(raw: Animation, ratio: float, loop: bool, inplace: bool, inplace_y :
 	# avance quitado (metros, espacio del personaje mirando a +Z): el código lo aplica a la cápsula
 	a.set_meta("drift", drift_out)
 	return a
+
+
+## Espejo izquierda↔derecha de una animación (Mixamo, esqueleto simétrico respecto del plano x = 0 y T-pose de reposo).
+## Trabaja con la rotación GLOBAL respecto del reposo: D = G·R⁻¹; el espejo de una rotación respecto del plano YZ es (x,−y,−z,w);
+## el hueso X toma el delta espejado de su opuesto (Left↔Right) aplicado a su propio reposo.
+func _mirror(src: Animation, sk: Skeleton3D) -> Animation:
+	var nb := sk.get_bone_count()
+	var rest_local: Array = []
+	var rest_g: Array = []
+	for i in nb:
+		rest_local.append(sk.get_bone_rest(i).basis.get_rotation_quaternion())
+	for i in nb:
+		var p := sk.get_bone_parent(i)
+		rest_g.append((rest_g[p] if p >= 0 else Quaternion.IDENTITY) * rest_local[i])
+	var opp := {}
+	for i in nb:
+		var nm := sk.get_bone_name(i)
+		var o := nm
+		if "Left" in nm:
+			o = nm.replace("Left", "Right")
+		elif "Right" in nm:
+			o = nm.replace("Right", "Left")
+		var oi := sk.find_bone(o)
+		opp[i] = oi if oi >= 0 else i
+	var tracks := {}   # nombre de hueso -> índice de pista de rotación
+	var path_of := {}
+	for t in src.get_track_count():
+		if src.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			var bn := str(src.track_get_path(t).get_subname(0))
+			tracks[bn] = t
+			path_of[bn] = src.track_get_path(t)
+	var hips_t := -1
+	for t in src.get_track_count():
+		if src.track_get_type(t) == Animation.TYPE_POSITION_3D:
+			hips_t = t
+	var out := Animation.new()
+	out.length = src.length
+	out.loop_mode = src.loop_mode
+	for k in src.get_meta_list():
+		out.set_meta(k, src.get_meta(k))
+	if src.has_meta("drift"):
+		var dr: Vector3 = src.get_meta("drift")
+		out.set_meta("drift", Vector3(-dr.x, dr.y, dr.z))
+	var bone_track := {}
+	for i in nb:
+		var bn := sk.get_bone_name(i).replace(":", "_")
+		if tracks.has(bn):
+			var nt := out.add_track(Animation.TYPE_ROTATION_3D)
+			out.track_set_path(nt, path_of[bn])
+			bone_track[i] = nt
+	var ref_t: int = tracks[tracks.keys()[0]]
+	var times: Array = []
+	var hrot_t: int = tracks.get("mixamorig_Hips", tracks[tracks.keys()[0]])
+	for k in src.track_get_key_count(hrot_t):
+		times.append(src.track_get_key_time(hrot_t, k))
+	for tm in times:
+		var q_loc: Array = []
+		for i in nb:
+			var bn2 := sk.get_bone_name(i).replace(":", "_")
+			q_loc.append(src.rotation_track_interpolate(tracks[bn2], tm) if tracks.has(bn2) else rest_local[i])
+		var g: Array = []
+		var delta: Array = []
+		for i in nb:
+			var p := sk.get_bone_parent(i)
+			g.append((g[p] if p >= 0 else Quaternion.IDENTITY) * q_loc[i])
+			delta.append(g[i] * (rest_g[i] as Quaternion).inverse())
+		var gm: Array = []
+		for i in nb:
+			var d: Quaternion = delta[opp[i]]
+			var dm := Quaternion(d.x, -d.y, -d.z, d.w)
+			var p2 := sk.get_bone_parent(i)
+			var gi: Quaternion = dm * (rest_g[i] as Quaternion)
+			gm.append(gi)
+			var parent_g: Quaternion = (gm[p2] if p2 >= 0 else Quaternion.IDENTITY)
+			if bone_track.has(i):
+				out.rotation_track_insert_key(bone_track[i], tm, (parent_g.inverse() * gi).normalized())
+	if hips_t >= 0:
+		var nt2 := out.add_track(Animation.TYPE_POSITION_3D)
+		out.track_set_path(nt2, src.track_get_path(hips_t))
+		for k in src.track_get_key_count(hips_t):
+			var pv: Vector3 = src.track_get_key_value(hips_t, k)
+			out.position_track_insert_key(nt2, src.track_get_key_time(hips_t, k), Vector3(-pv.x, pv.y, pv.z))
+	return out

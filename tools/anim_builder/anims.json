@@ -732,6 +732,277 @@
    "loop": false,
    "inplace": true,
    "inplace_y": false
+  },
+  "lab_rifle_crouch_2_izq": {
+   "src": "animaciones/armas_shooter/Rifle_Crouch_Walk_2_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false,
+   "mirror_of": "lab_rifle_crouch_2"
+  },
+  "lab_step_fwd": {
+   "src": "animaciones/caminar_correr/Stepping_Forward.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_step_back": {
+   "src": "animaciones/caminar_correr/Stepping_Backward.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_step_left": {
+   "src": "animaciones/caminar_correr/Stepping_Left.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_step_right": {
+   "src": "animaciones/caminar_correr/Single_Step_Right.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_cautious_steps": {
+   "src": "animaciones/caminar_correr/Walking_15.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_corner_11": {
+   "src": "animaciones/caminar_correr/Walking_11.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_corner_12": {
+   "src": "animaciones/caminar_correr/Walking_12.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_one_foot_back": {
+   "src": "animaciones/caminar_correr/Walking_Backwards_2.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_inj_hurt_idle": {
+   "src": "packs/Male_Injured_Pack/injured_hurting_idle.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_inj_stumble": {
+   "src": "packs/Male_Injured_Pack/injured_stumble_idle.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_inj_arm_walk": {
+   "src": "animaciones/caminar_correr/Injured_Walking.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_inj_jog": {
+   "src": "animaciones/caminar_correr/Injured_Jog.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_inj_run": {
+   "src": "packs/Male_Injured_Pack/injured_run.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_inj_help": {
+   "src": "packs/Male_Injured_Pack/injured_wave_idle.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_inj_walk_back": {
+   "src": "packs/Male_Injured_Pack/injured_walk_backwards.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_crawl_low": {
+   "src": "animaciones/caminar_correr/Low_Crawl.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_crawl": {
+   "src": "animaciones/caminar_correr/Crawling.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_crawl_fwd": {
+   "src": "animaciones/caminar_correr/Crawl_Forward.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_crawl_back": {
+   "src": "animaciones/caminar_correr/Moving_Backward_In_Crawl_Position.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_prone_fwd": {
+   "src": "animaciones/caminar_correr/Prone_Forward.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_prone_back": {
+   "src": "animaciones/caminar_correr/Moving_Backward_In_Prone_Position.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_prone_back2": {
+   "src": "animaciones/caminar_correr/Crawl_Backwards_In_Prone.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_1": {
+   "src": "animaciones/caidas_muertes/Dying.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_2": {
+   "src": "animaciones/caidas_muertes/Dying_2.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_3": {
+   "src": "animaciones/caidas_muertes/Dying_3.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_4": {
+   "src": "animaciones/caidas_muertes/Dying_4.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_5": {
+   "src": "animaciones/caidas_muertes/Dying_5.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_6": {
+   "src": "animaciones/caidas_muertes/Dying_6.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_7": {
+   "src": "animaciones/caidas_muertes/Dying_7.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_8": {
+   "src": "animaciones/caidas_muertes/Dying_8.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_9": {
+   "src": "animaciones/caidas_muertes/Dying_9.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_dying_10": {
+   "src": "animaciones/caidas_muertes/Dying_10.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_death_plain": {
+   "src": "animaciones/caidas_muertes/Death.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_knocked_down": {
+   "src": "animaciones/caidas_muertes/Knocked_Down.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_falling_down": {
+   "src": "animaciones/caidas_muertes/Falling_Down.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_knocked_out": {
+   "src": "animaciones/caidas_muertes/Knocked_Out.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_knocked_out2": {
+   "src": "animaciones/caidas_muertes/Knocked_Out_2.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_stunned": {
+   "src": "animaciones/caidas_muertes/Stunned.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_sweep": {
+   "src": "animaciones/caidas_muertes/Sweep_Fall.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_fall_over": {
+   "src": "animaciones/caidas_muertes/Fall_Over.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_rifle_hit_back": {
+   "src": "animaciones/armas_shooter/Rifle_Hit_To_Back.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_rifle_kneel_hit": {
+   "src": "animaciones/armas_shooter/Rifle_Kneel_Hit_To_Back.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_prone_hit": {
+   "src": "animaciones/armas_shooter/Rifle_Prone_Hit_Reaction.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_d_head_litegun": {
+   "src": "packs/Lite_Rifle_Pack/death_from_front_headshot.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
   }
  }
 }
