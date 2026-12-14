@@ -219,15 +219,14 @@ func _update_visual(delta: float) -> void:
 		look = Vector3(velocity.x, 0, velocity.z).normalized()
 	var target_yaw := atan2(look.x, look.z)
 	_yaw = lerp_angle(_yaw, target_yaw, clampf(delta * 14.0, 0.0, 1.0))
-	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if state == State.GROUND else 0.0, delta * 4.5)
+	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if state == State.GROUND else 0.0, delta * 2.0)
 	_lean_ray_cd -= delta
 	if _lean_ray_cd <= 0.0:                      # fusil contra una pared: el cuerpo se echa hacia atrás para que el cañón no la atraviese
 		_lean_ray_cd = 0.05
 		var o := global_position + Vector3(0, 1.2, 0) + _lean_vec()
 		var hit := _ray(o, o + aim_world() * (WEAPON_LEN + 0.15), 1)
 		_push = 0.0 if hit.is_empty() else clampf(WEAPON_LEN + 0.1 - (hit.position as Vector3).distance_to(o), 0.0, 0.7)
-	var roll := -_lean * deg_to_rad(16.0)       # el tronco se inclina de costado (poco corrimiento): se apunta sin exponer el cuerpo
-	model.basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.BACK, roll)
+	model.basis = Basis(Vector3.UP, _yaw)                # el cuerpo y los pies no se mueven: sólo se inclina el TRONCO (ik.spine_roll)
 	var want_pos := _lean_vec() - aim_world() * _push
 	want_pos = Vector3(want_pos.x, 0.0, want_pos.z)
 	model.position = model.position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
@@ -255,6 +254,8 @@ func _update_visual(delta: float) -> void:
 		ik.weapon_target_w = 0.0
 		ik.spine_pitch = 0.0
 		ik.head_pitch = 0.0
+	ik.spine_roll = _lean * deg_to_rad(30.0)
+	ik.head_roll = _lean * deg_to_rad(6.0)
 	ik.enabled_arms = w != null and state != State.DEAD
 	if w and not ik.enabled_arms and state != State.DEAD:
 		_stow_weapon(w, mb)

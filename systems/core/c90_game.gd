@@ -26,7 +26,8 @@ var _panel: PanelContainer
 var _shade0 := 1.0
 var _respawn := {}
 var _slow_kill := false
-var _lean_btn := 0              ## -1 / +1 mientras se mantiene un botón de inclinación en pantalla
+var _lean_hold := 0             ## -1 / +1 mientras se mantiene apretado un botón (o Q / E)
+var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mientras se mantiene y SE QUEDA donde la dejás
 var _vis_t := 0.0
 var _style_t := 0.0
 var _styled := {}
@@ -188,7 +189,13 @@ func _restyle() -> void:
 func _process(dt: float) -> void:
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
-		player.lean_in = float(_lean_btn)
+		var h := _lean_hold
+		if Input.is_key_pressed(KEY_Q):
+			h -= 1
+		if Input.is_key_pressed(KEY_E):
+			h += 1
+		_lean_val = clampf(_lean_val + float(clampi(h, -1, 1)) * dt * 0.8, -1.0, 1.0)
+		player.lean_in = _lean_val
 		_vis_t -= dt
 		if _vis_t <= 0.0:
 			_vis_t = 0.08
@@ -226,28 +233,23 @@ func _update_vision() -> void:
 			ok = space.intersect_ray(q).is_empty()
 		n.visible = ok
 
-## Asomarse es un INTERRUPTOR: se queda activo hasta volver a tocar el mismo botón (o la tecla) o tocar el del otro lado.
-func _toggle_lean(side: int) -> void:
-	_lean_btn = 0 if _lean_btn == side else side
-
-func _unhandled_key_input(e: InputEvent) -> void:
-	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode == KEY_Q:
-			_toggle_lean(-1)
-		elif e.keycode == KEY_E:
-			_toggle_lean(1)
+## Asomarse / inclinarse: se mantiene el botón y el tronco se va inclinando DE A POCO hacia ese lado (para «cortar la torta» en una puerta o esquina); al soltar queda
+## donde está. Para volver, se mantiene el botón del lado contrario o se toca RECTO.
 
 func _build_lean_buttons() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	for side in [-1, 1]:
+	for side in [-1, 0, 1]:
 		var b := Button.new()
-		b.text = "◀ ASOMAR" if side < 0 else "ASOMAR ▶"
+		b.text = "◀ INCLINAR" if side < 0 else ("RECTO" if side == 0 else "INCLINAR ▶")
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(150, 70)
-		b.size = Vector2(150, 70)
-		b.position = Vector2(vp.x * 0.09 + (0 if side < 0 else 170), vp.y * 0.50)
+		b.size = Vector2(150 if side != 0 else 100, 70)
+		b.position = Vector2(vp.x * 0.09 + (0 if side < 0 else (160 if side == 0 else 270)), vp.y * 0.50)
 		b.modulate = Color(1, 1, 1, 0.75)
-		b.button_down.connect(func(): _toggle_lean(side))
+		if side == 0:
+			b.pressed.connect(func(): _lean_val = 0.0)
+		else:
+			b.button_down.connect(func(): _lean_hold = side)
+			b.button_up.connect(func(): _lean_hold = 0)
 		hud_layer.add_child(b)
 
 # ---------------------------------------------------------------------------------------------- interfaz
