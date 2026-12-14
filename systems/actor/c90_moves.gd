@@ -24,6 +24,20 @@ static func body(a) -> Dictionary:
 	var r := f.cross(Vector3.UP).normalized()
 	return {"sr": sr, "sl": sl, "chest": chest, "hips": hips, "f": f, "r": r, "u": Vector3.UP}
 
+## Como body(), pero con f/r/u del PECHO (huesos) en vez de la dirección de apuntado: para mover el arma hacia la espalda cuando el clip
+## gira o inclina el torso (si se usara la mira, el camino quedaría metido en el cuerpo).
+static func chest_body(a) -> Dictionary:
+	var B := body(a)
+	var sk: Skeleton3D = a.skel
+	var gx := sk.global_transform
+	var cu := (gx * sk.get_bone_global_pose(sk.find_bone(P + "Neck")).origin - gx * sk.get_bone_global_pose(sk.find_bone(P + "Spine")).origin).normalized()
+	var cr := (B.sr as Vector3) - (B.sl as Vector3)
+	cr = (cr - cu * cr.dot(cu)).normalized()
+	B.u = cu
+	B.r = cr
+	B.f = cu.cross(cr).normalized()
+	return B
+
 static func smooth(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
@@ -34,6 +48,14 @@ static func env(k: float, a0: float, a1: float, b0: float, b1: float) -> float:
 
 static func lerp_xf(x0: Transform3D, x1: Transform3D, t: float) -> Transform3D:
 	return x0.interpolate_with(x1, clampf(t, 0.0, 1.0))
+
+## Interpola el arma GIRANDO ALREDEDOR DE pivot (punto del arma, p. ej. la empuñadura que sostiene la mano): así la mano sigue un camino
+## recto y el resto del arma rota alrededor de ella. Con lerp_xf el giro es alrededor del origen del modelo y la culata barre el pecho.
+static func lerp_about(x0: Transform3D, x1: Transform3D, t: float, pivot: Vector3) -> Transform3D:
+	t = clampf(t, 0.0, 1.0)
+	var b := Basis(x0.basis.get_rotation_quaternion().slerp(x1.basis.get_rotation_quaternion(), t))
+	var p := (x0 * pivot).lerp(x1 * pivot, t)
+	return Transform3D(b, p - b * pivot)
 
 ## Arma apuntando (igual que la calcula ArmIK: culata en el frente del hombro derecho).
 static func aim_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
@@ -119,7 +141,7 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 	var ax := aim_xf(a, w, B)
 	var wx := reload_work_xf(a, w, B)
 	var e := env(k, 0.0, 0.12, 0.86, 1.0)
-	var xf := lerp_xf(ax, wx, e)
+	var xf := lerp_about(ax, wx, e, w.grip)
 	var wb := xf.basis.orthonormalized()
 	var wup := wb.y
 	var wfw := -wb.z
@@ -217,12 +239,18 @@ static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 		var at: Vector3 = (B.hips as Vector3) + r * 0.17 - fwd * 0.02 + Vector3.DOWN * 0.08
 		var bp := Basis.looking_at(Vector3.DOWN, fwd)
 		return Transform3D(bp, at - bp * w.grip)
+	# en el marco del PECHO (no del mundo): agachado o inclinado, el fusil sigue la espalda y no se clava en la cintura
 	var sk: Skeleton3D = a.skel
-	var sp := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(P + "Spine2"))
-	var dir := (sp.basis.y.normalized() * 0.85 + r * 0.5).normalized()
-	var b := Basis.looking_at(dir, fwd.cross(dir).normalized())
+	var gx := sk.global_transform
+	var sp: Vector3 = gx * sk.get_bone_global_pose(sk.find_bone(P + "Spine2")).origin
+	var cu := (gx * sk.get_bone_global_pose(sk.find_bone(P + "Neck")).origin - gx * sk.get_bone_global_pose(sk.find_bone(P + "Spine")).origin).normalized()
+	var cr := (B.sr as Vector3) - (B.sl as Vector3)
+	cr = (cr - cu * cr.dot(cu)).normalized()
+	var cf := cu.cross(cr).normalized()
+	var dir := (cu * 0.85 + cr * 0.5).normalized()
+	var b := Basis.looking_at(dir, cf.cross(dir).normalized())
 	var mid := (w.muzzle + w.butt) * 0.5
-	var center := sp.origin - fwd * 0.17 + Vector3.DOWN * 0.05
+	var center := sp - cf * (0.19 + (0.2 if bool(a.get("with_pack")) else 0.0)) - cu * 0.06   # con mochila, por encima de ella
 	return Transform3D(b, center - b * mid)
 
 ## Fusil colgado de la correa sobre el pecho (cañón abajo, cruzado): manos libres para otra tarea.
@@ -240,36 +268,106 @@ static func slung_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 ## Guardar (k 0 → 1) o sacar (pasar k de 1 → 0): fusil = apuntando → vertical frente al hombro → por encima del hombro → espalda.
 ## pistola = apuntando → abajo frente a la cadera → funda. rw = peso de la mano derecha (suelta el arma al final).
 static func stow_pose(a, w: Firearm, k: float) -> Dictionary:
-	var B := body(a)
+	var ax := aim_xf(a, w, body(a))
+	var B := chest_body(a)                     # el camino hacia la espalda sigue al PECHO (el clip puede girar o inclinar el torso)
 	var f: Vector3 = B.f
 	var r: Vector3 = B.r
 	var u: Vector3 = B.u
-	var ax := aim_xf(a, w, B)
 	var sx := stowed_xf(a, w, B)
 	var res := {"r": {}, "rw": 1.0, "l": {}, "lw": 0.0}
 	if w.is_pistol:
 		var bl := Basis.looking_at((f * 0.5 - u * 0.86).normalized(), f.cross(r).normalized() * -1.0)
 		var lowx := Transform3D(bl, (B.hips as Vector3) + r * 0.2 + f * 0.18 + u * 0.12 - bl * w.grip)
 		if k < 0.5:
-			res.xf = lerp_xf(ax, lowx, smooth(k / 0.5))
+			res.xf = lerp_about(ax, lowx, smooth(k / 0.5), w.grip)
 		else:
-			res.xf = lerp_xf(lowx, sx, smooth((k - 0.5) / 0.5))
+			res.xf = lerp_about(lowx, sx, smooth((k - 0.5) / 0.5), w.grip)
 		res.lw = 1.0 - smooth(k / 0.3)
 		res.rw = 1.0 - smooth((k - 0.85) / 0.15)
 		return res
-	var bp := Basis.looking_at((u * 0.92 + f * 0.2 - r * 0.15).normalized(), f)                  # frente al hombro, boca arriba
-	var port := Transform3D(bp, (B.sr as Vector3) + f * 0.30 - u * 0.22 - bp * w.grip)
+	if f.dot(Vector3.DOWN) > 0.55:
+		# TENDIDO (el pecho mira al piso): no hay «arriba del hombro» libre. El fusil avanza hacia la cabeza hasta que la culata deja el
+		# hombro, se levanta por encima de la espalda (lejos del piso) y baja a su lugar en la espalda
+		var off_p := Transform3D(ax.basis, ax.origin + u * 0.22 - f * 0.04)
+		var bl := Basis.looking_at(u, -f)
+		var lift := Transform3D(bl, (B.sr as Vector3) + u * 0.12 - f * 0.24 + r * 0.02 - bl * w.grip)
+		if k < 0.25:
+			res.xf = lerp_xf(ax, off_p, smooth(k / 0.25))
+		elif k < 0.6:
+			res.xf = lerp_about(off_p, lift, smooth((k - 0.25) / 0.35), w.grip)
+		else:
+			res.xf = lerp_about(lift, sx, smooth((k - 0.6) / 0.4), w.grip)
+		res.lw = 1.0 - smooth(k / 0.3)
+		res.rw = 1.0 - smooth((k - 0.8) / 0.2)
+		return res
+	# camino (auditado con tests/anim_audit.gd): la boca nunca se inclina hacia la cabeza y la empuñadura pasa POR FUERA del hombro derecho
+	var bp := Basis.looking_at((u * 0.95 + f * 0.18 + r * 0.12).normalized(), f)                   # frente al hombro, boca arriba
+	var port := Transform3D(bp, (B.sr as Vector3) + f * 0.30 + r * 0.06 - u * 0.22 - bp * w.grip)
+	var bh := Basis.looking_at((u * 0.9 - f * 0.1 + r * 0.3).normalized(), f)                      # vertical, al costado del hombro
+	var high := Transform3D(bh, (B.sr as Vector3) + f * 0.12 + r * 0.18 - u * 0.05 - bh * w.grip)
 	var bo := Basis.looking_at((u * 0.75 - f * 0.45 + r * 0.2).normalized(), -f)                   # por encima del hombro, hacia atrás
-	var over := Transform3D(bo, (B.sr as Vector3) + u * 0.06 - f * 0.08 + r * 0.04 - bo * w.grip)
-	if k < 0.4:
-		res.xf = lerp_xf(ax, port, smooth(k / 0.4))
+	var over := Transform3D(bo, (B.sr as Vector3) + u * 0.05 - f * 0.05 + r * 0.16 - bo * w.grip)
+	var g := w.grip
+	# primero la culata SALE del hombro hacia adelante (si girara pegada al hombro se metería en el pecho), después sube a vertical
+	var off := Transform3D(ax.basis, ax.origin + f * 0.16 - u * 0.04)
+	if k < 0.12:
+		res.xf = lerp_xf(ax, off, smooth(k / 0.12))
+	elif k < 0.35:
+		res.xf = lerp_about(off, port, smooth((k - 0.12) / 0.23), g)
+	elif k < 0.55:
+		res.xf = lerp_about(port, high, smooth((k - 0.35) / 0.2), g)
 	elif k < 0.75:
-		res.xf = lerp_xf(port, over, smooth((k - 0.4) / 0.35))
+		res.xf = lerp_about(high, over, smooth((k - 0.55) / 0.2), g)
 	else:
-		res.xf = lerp_xf(over, sx, smooth((k - 0.75) / 0.25))
+		res.xf = lerp_about(over, sx, smooth((k - 0.75) / 0.25), g)
 	res.lw = 1.0 - smooth(k / 0.35)
 	res.rw = 1.0 - smooth((k - 0.78) / 0.22)
 	return res
+
+# ------------------------------------------------------------------------------------------------ GOLPES CON EL ARMA
+
+## Culatazo horizontal (fusil) o golpe con la pistola, procedural (el cuerpo lo pone el clip; las manos no sueltan el arma).
+## Fusil: la culata sale del hombro, la mano izquierda queda adelante como pivote y la culata barre POR DELANTE del hombro derecho hasta la
+## altura de la cabeza del rival (k ≈ 0,45); el cañón termina atrás a la izquierda. Nunca cruza el pecho. Vuelve a apuntar al final.
+## Pistola: sube junto a la oreja derecha (boca atrás) y baja golpeando hacia adelante con la base de la empuñadura.
+static func weapon_strike_pose(a, w: Firearm, k: float) -> Dictionary:
+	var B := body(a)
+	var f: Vector3 = B.f
+	var r: Vector3 = B.r
+	var u: Vector3 = B.u
+	var ax := aim_xf(a, w, B)
+	if w.is_pistol:
+		var bu := Basis.looking_at((-f * 0.3 + u * 0.95).normalized(), -f)          # en alto, boca hacia arriba y atrás
+		var up_x := Transform3D(bu, (B.sr as Vector3) + u * 0.12 + f * 0.05 + r * 0.06 - bu * w.grip)
+		var bs := Basis.looking_at((f * 0.55 - u * 0.8).normalized(), f)            # golpe: boca abajo, empuñadura adelante
+		var hit_x := Transform3D(bs, (B.chest as Vector3) + f * 0.5 + u * 0.22 - bs * w.grip)
+		var xp: Transform3D
+		if k < 0.3:
+			xp = lerp_about(ax, up_x, smooth(k / 0.3), w.grip)
+		elif k < 0.45:
+			xp = lerp_about(up_x, hit_x, smooth((k - 0.3) / 0.15), w.grip)
+		elif k < 0.6:
+			xp = hit_x
+		else:
+			xp = lerp_about(hit_x, ax, smooth((k - 0.6) / 0.4), w.grip)
+		return {"xf": xp, "r": {}, "rw": 1.0, "l": {}, "lw": 1.0 - env(k, 0.0, 0.15, 0.75, 0.95)}
+	var off := Transform3D(ax.basis, ax.origin + f * 0.14 - u * 0.03)
+	# golpe: la mano derecha (empuñadura) empuja la culata hacia adelante, delante del hombro derecho; la izquierda TIRA del cañón hacia
+	# atrás, frente al pecho izquierdo. Las dos manos quedan a ≤ 0,5 m del hombro (alcanzables): el arma no se separa del cuerpo
+	var d_s := (-f * 0.6 - r * 0.8).normalized()                                       # cañón hacia atrás a la izquierda, horizontal
+	var b_s := Basis.looking_at(d_s, u)
+	var grip_s: Vector3 = (B.sr as Vector3) + f * 0.5 - r * 0.1 + u * 0.04          # la izquierda queda ~0,3 m delante del hombro izq.
+	var strike := Transform3D(b_s, grip_s - b_s * w.grip)
+	var xf: Transform3D
+	if k < 0.15:
+		xf = lerp_xf(ax, off, smooth(k / 0.15))
+	elif k < 0.45:
+		xf = lerp_about(off, strike, smooth((k - 0.15) / 0.3), w.grip)
+	elif k < 0.58:
+		xf = strike
+	else:
+		xf = lerp_about(strike, ax, smooth((k - 0.58) / 0.42), w.grip)
+	return {"xf": xf, "r": {}, "rw": 1.0, "l": {}, "lw": 1.0}
 
 # ------------------------------------------------------------------------------------------------ PUERTAS
 
@@ -320,8 +418,8 @@ static func backpack_pose(a, w: Firearm, k: float) -> Dictionary:
 	elif k > 0.88:
 		on_w = smooth((k - 0.88) / 0.12)
 	if on_w > 0.0:
-		strap_r = keys([[0.0, strap_r], [1.0, hand((B.sr as Vector3) + f * 0.1 - u * 0.1 + r * 0.02, u, -f)]], on_w)
-		strap_l = keys([[0.0, strap_l], [1.0, hand((B.sl as Vector3) + f * 0.1 - u * 0.1 - r * 0.02, u, -f)]], on_w)
+		strap_r = keys([[0.0, strap_r], [1.0, hand((B.sr as Vector3) + f * 0.17 - u * 0.08 + r * 0.06, u, -f)]], on_w)
+		strap_l = keys([[0.0, strap_l], [1.0, hand((B.sl as Vector3) + f * 0.17 - u * 0.08 - r * 0.06, u, -f)]], on_w)
 	var dig := sin(k * 40.0) * 0.04
 	var inside_r := hand(top - u * 0.08 + r * 0.06 + f * dig, -u, f)
 	var inside_l := hand(top - u * 0.06 - r * 0.07 - f * dig, -u, f)
@@ -330,5 +428,6 @@ static func backpack_pose(a, w: Firearm, k: float) -> Dictionary:
 		"l": strap_l if holding else inside_l, "rw": 1.0, "lw": 1.0, "bend": -0.4 * env(k, 0.15, 0.28, 0.72, 0.85)}
 	var fade := env(k, 0.0, 0.06, 0.94, 1.0)
 	res.rw = fade
-	res.lw = fade * (1.0 if k > 0.04 else 0.0)
+	# la izquierda sólo ayuda con la mochila adelante, en el piso: mientras pasa por el costado DERECHO cruzaría el pecho (auditado)
+	res.lw = env(k, 0.18, 0.26, 0.74, 0.82)
 	return res

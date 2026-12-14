@@ -24,7 +24,7 @@ const PROC := [
 		["proc:volar", "Volar la puerta (C4)"], ["proc:escopetazo", "Puerta: escopeta a la cerradura"],
 		["proc:ventana", "Saltar un antepecho (ventana)"], ["proc:mochila", "Mochila: bajar, revisar, cerrar, colgar"],
 		["proc:tendido", "Tenderse (transición) y quedar a tierra"], ["proc:agachado", "Agacharse"], ["proc:de_pie", "Pararse"],
-		["proc:culatazo", "Culatazo"], ["proc:impacto_izq", "Impacto grande desde la izquierda"], ["proc:impacto_chico", "Impacto chico (sacudón, sigue tirando)"],
+		["proc:culatazo", "Culatazo (procedural: la culata barre por delante del hombro)"], ["proc:golpe_pistola", "Golpe con la pistola"], ["proc:impacto_izq", "Impacto grande desde la izquierda"], ["proc:impacto_chico", "Impacto chico (sacudón, sigue tirando)"],
 		["proc:muerte_frente", "Muerte: tiro de frente"], ["proc:muerte_espalda", "Muerte: tiro por la espalda"],
 		["proc:muerte_izq", "Muerte: tiro desde la izquierda"], ["proc:muerte_cabeza", "Muerte: tiro a la cabeza"],
 		["proc:muerte_rafaga", "Muerte: ráfaga (3 impactos)"], ["proc:muerte_agachado", "Muerte agachado"],
@@ -321,8 +321,8 @@ func _select(id: String) -> void:
 		return
 	actor.lab_anim = id
 	actor.lab_speed = _speed
-	var death := id.begins_with("death_") or id.begins_with("lab_d_") or id.begins_with("lab_t_")
-	actor.lab_free = death
+	# como en el juego: el modo de arma del clip decide (c90_anim_set.ARMA); sólo las muertes van sin IK (el arma se suelta)
+	actor.lab_free = SET.weapon_mode(id) == "suelta"
 	actor._play(id, 0.12, _speed, true)
 	var a: Animation = actor.ap.get_animation(id) if actor.ap else null
 	_lbl.text = "%s%s" % [id, ("   ·   %.2f s" % a.length) if a else "   (clip no encontrado)"]
@@ -363,6 +363,7 @@ func _fresh(weapon_id := "m4a1") -> void:
 	actor.shoulder_left = false
 	actor._proc = {}
 	actor._yaw_off = 0.0
+	actor._back = 0.0
 	var w = actor.weapons.get("primary")
 	if w == null or w.id != weapon_id:
 		actor.current = "knife"
@@ -476,6 +477,11 @@ func _demo(n: String) -> void:
 		"de_pie":
 			pass
 		"culatazo":
+			actor._melee()
+		"golpe_pistola":
+			actor.give_weapon("secondary", "m1911")
+			actor.equip_now("secondary")
+			await get_tree().create_timer(0.3).timeout
 			actor._melee()
 		"impacto_izq":
 			actor._react({"dir": Vector3(1, 0, 0), "zone": "torso", "type": "bullet"}, 35.0)

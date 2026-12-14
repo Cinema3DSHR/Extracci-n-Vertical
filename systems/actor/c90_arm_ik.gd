@@ -24,9 +24,38 @@ var puppet_lw := 1.0
 ## 0 = la mano de apoyo en el marcador Support del arma; >0 la corre hacia la empuñadura (tendido: el brazo izquierdo apoyado en el codo
 ## no llega al guardamanos largo; el tirador toma el arma más atrás, cerca del brocal del cargador).
 var support_slide := 0.0
+## TRONCO ERGUIDO AL APUNTAR: algunos clips (agachado caminando, herido) encorvan el tronco 45–60° hacia adelante; con el arma al hombro
+## por IK la cabeza termina por delante de la culata (pose rara). Si upright = true y se apunta, el exceso sobre LEAN_MAX se endereza.
+var upright := true
+const LEAN_MAX := 0.2                    ## rad (~11°): inclinación hacia adelante permitida apuntando (auditado: más, el chaleco toca el arma)
+var lean_now := 0.0                     ## inclinación medida del tronco hacia adelante (rad; −9 = no se midió): para el auditor
+var lean_fix := 0.0                    ## diagnóstico: corrección aplicada (rad)
 var twist_now := 0.0                   ## diagnóstico: giro de torso aplicado en este cuadro (rad)
 var _yaw_base := 0.0
 var _head_base := 0.0
+
+## CODO HACIA AFUERA EN EL MARCO DEL PECHO. ArmIK (congelado) fija el polo del codo en el espacio del esqueleto como (±1,5, −1, 0,25), que supone
+## el esqueleto Mixamo con X = costado. El de los operadores (malla Tripo con huesos mixamorig) tiene el COSTADO EN Z (medido: eje derecho del
+## pecho en reposo = (−0,04, −0,02, 1,0)), así que con ese polo un codo apuntaba hacia atrás y el otro hacia adelante, y al girar el torso
+## (clips de apuntar, cambio de hombro, agachado) el brazo se metía en el pecho. Acá el polo sale de los hombros y la columna DE ESTE CUADRO:
+## afuera (1,5) + abajo (1, mitad hacia los pies y mitad hacia el piso real: tendido el codo va al piso) + un poco adelante (0,25).
+func _solve_pole(sk: Skeleton3D, right: bool, target: Transform3D, w: float) -> void:
+	var up: int = _b.RightArm if right else _b.LeftArm
+	var lo: int = _b.RightForeArm if right else _b.LeftForeArm
+	var ha: int = _b.RightHand if right else _b.LeftHand
+	_solve(sk, up, lo, ha, target, chest_pole(sk, right), w)
+
+func chest_pole(sk: Skeleton3D, right: bool) -> Vector3:
+	var R := sk.get_bone_global_pose(_b.RightArm).origin - sk.get_bone_global_pose(_b.LeftArm).origin
+	var U := (sk.get_bone_global_pose(_b.Neck).origin - sk.get_bone_global_pose(_b.Spine1).origin).normalized()
+	R = (R - U * R.dot(U)).normalized()
+	var F := U.cross(R).normalized()
+	var wd := (sk.global_transform.basis.inverse() * Vector3.DOWN).normalized()
+	# erguido: el codo va hacia la cadera y el piso a la vez. Tendido (columna casi horizontal) va al PISO y hacia afuera, nunca hacia los pies
+	# (si no, quedaba debajo del pecho).
+	var horiz := clampf(1.0 - absf(U.dot(-wd)) / 0.7, 0.0, 1.0)
+	var down := (-U * (1.0 - horiz) + wd).normalized()
+	return ((R if right else -R) * (1.5 + horiz * 0.5) + down * 1.0 + F * 0.25 + U * 0.3 * horiz).normalized()
 
 static func frame_of(weapon_xf: Transform3D, marker: Vector3, d: Array) -> Dictionary:
 	var b := weapon_xf.basis.orthonormalized()
@@ -45,6 +74,19 @@ func _process_modification() -> void:
 	_yaw_base = spine_yaw
 	_head_base = head_yaw
 	twist_now = 0.0
+	var pitch_base := spine_pitch
+	lean_fix = 0.0
+	lean_now = -9.0
+	if upright and not puppet and weapon_target_w > 0.001 and use_attached_weapon:
+		var inv0 := sk.global_transform.affine_inverse()
+		var up0 := (inv0.basis * body_up).normalized()
+		var fw0 := (inv0.basis * body_fwd).normalized()
+		var tv := sk.get_bone_global_pose(_b.Neck).origin - sk.get_bone_global_pose(_b.Hips).origin
+		var lean := atan2(tv.dot(fw0), tv.dot(up0))
+		lean_now = lean
+		if lean > LEAN_MAX and lean < 1.3:
+			lean_fix = (lean - LEAN_MAX) * weapon_target_w
+			spine_pitch = pitch_base + lean_fix      # pitch + = hacia atrás (body_right = −x del modelo)
 	if not puppet and _rifle_switch() and weapon_aim_dir.length_squared() > 0.1:
 		# torso en espejo: se mide cuánto gira el pecho respecto de la mira EN ESTA animación (cada clip trae su giro) y se lo da vuelta
 		var inv := sk.global_transform.affine_inverse()
@@ -63,6 +105,7 @@ func _process_modification() -> void:
 	super._process_modification()
 	spine_yaw = _yaw_base
 	head_yaw = _head_base
+	spine_pitch = pitch_base
 
 func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	if puppet:

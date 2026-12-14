@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.51 Auditoría de poses: brazos fuera del torso y el fusil sólo en las manos cuando la animación lo permite
+- **Auditor** (`tests/anim_audit.tscn` + `tests/anim_audit_probe.gd`, capturas con `tests/anim_audit_shot.tscn`): mide en cada cuadro de los 129 clips y 22 procedimientos cuánto entran el brazo en el torso y el arma en el cuerpo (torso medido sobre la malla con chaleco). Informe y método: `docs/AUDITORIA_POSES.md`.
+- **Causa del brazo dentro del torso:** el esqueleto del operador está girado 90° (eje lateral Z) y el polo del codo del IK congelado apuntaba un codo atrás. `c90_arm_ik.chest_pole` lo calcula en el marco del pecho. Con el fusil al hombro, el tronco se endereza si se encorva más de 11°.
+- **`c90_arm_clear.gd`** (nuevo, después del IK): si un brazo entra en el torso, gira el hombro hacia afuera; si la mano sostiene el arma, gira el codo alrededor de la línea hombro–mano y la mano no se mueve.
+- **Modo de arma por clip** (`c90_anim_set.ARMA`, columna «Arma» en `docs/ANIMACIONES_OPERADOR.md`): apunta / al_hombro / en_mano / espalda / suelta. Se apunta sólo si el clip lo permite. Si las manos hacen otra cosa, **primero el fusil va a la espalda y después empieza la acción** (el clip espera en su primer cuadro, 0,6 s). Granada, RCP, mochila, arrastre, revisar, trepar y golpes sin arma: fusil a la espalda.
+- Camino a la espalda rehecho: gira alrededor de la empuñadura, la culata sale primero hacia adelante y la empuñadura pasa por fuera del hombro derecho; camino propio para tendido.
+- **Culatazo** procedural corregido: antes el fusil quedaba a un metro de las manos; ahora las dos manos lo sostienen y la culata barre delante del hombro.
+- **Arrastre** con las dos manos en la manija del chaleco, con el fusil en la espalda. Pasar a tendido y volver: «al_hombro», el IK sostiene el fusil adelante.
+- Resultado medido de a uno: antes 95 de 130 casos con más de 2 cm; ahora 28 de 129, 12 con más de 5 cm. Las 36 muertes, la locomoción y las acciones con el fusil a la espalda quedan en 2 cm o menos. Pendientes en `docs/AUDITORIA_POSES.md` §3: patada a la puerta, inicio del culatazo, golpe con pistola, paso lateral agachado y recargas.
+- 41 pruebas, 0 fallas; firma de la APK sin cambios (`901f5e9f60278d9f`). **Verificado sólo en el contenedor; no probado en el teléfono.**
+
 ## 0.50 Operador táctico: animaciones conectadas al juego (C90), CQB, recargas, puertas, mochila, arrastre
 - **Registro único** `systems/actor/c90_anim_set.gd`: cada papel (58) dice qué clip usa, a qué velocidad, qué hace, para qué sirve y DÓNDE está conectado; más 36 muertes con su dirección de caída medida y la recarga por clase de arma.
   `docs/ANIMACIONES_OPERADOR.md` se genera de ahí (`godot --headless --path . --script tools/anim_analisis/doc_animaciones.gd`).

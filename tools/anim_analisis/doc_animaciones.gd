@@ -18,8 +18,11 @@ func _init() -> void:
 	L.append("Tipos: **clip** = animación tal cual · **clip+IK** = clip con las manos puestas en el arma por IK · **proc** = movimiento hecho por código (IK, sin clip) · **clip+proc** = clip de cuerpo y manos/arma por código.")
 	L.append("`ref` = metros por segundo que recorre el clip a velocidad 1 (el código ajusta la velocidad de reproducción para que los pies no patinen).")
 	L.append("")
-	L.append("| Papel | Clip(s) | Tipo | ref m/s | Qué hace | Para qué sirve / cuándo | Dónde está conectada |")
-	L.append("|---|---|---|---|---|---|---|")
+	L.append("**Arma** (c90_anim_set.ARMA, qué hace el fusil durante el clip): **apunta** = IK en el hombro, puede disparar · **al_hombro** = IK en el hombro sin disparar (pasar a tendido y volver) · **en_mano** = el clip trae el arma en las manos · **espalda** = las manos hacen otra cosa: el fusil va primero a la espalda (el clip espera en su primer cuadro) y vuelve al terminar · **suelta** = muertes, el arma cae.")
+	L.append("Auditoría de poses (brazo dentro del torso, arma atravesando el cuerpo): `docs/AUDITORIA_POSES.md`.")
+	L.append("")
+	L.append("| Papel | Clip(s) | Tipo | Arma | ref m/s | Qué hace | Para qué sirve / cuándo | Dónde está conectada |")
+	L.append("|---|---|---|---|---|---|---|---|")
 	var missing := PackedStringArray()
 	for id in SET.ROLES:
 		var r: Dictionary = SET.ROLES[id]
@@ -28,7 +31,9 @@ func _init() -> void:
 			var cc := c.strip_edges()
 			if cc != "" and not cc.begins_with("(") and not "…" in cc and lib and not lib.has_animation(cc):
 				missing.append("%s (%s)" % [cc, id])
-		L.append("| %s | `%s` | %s | %s | %s | %s | %s |" % [id, clip, r.tipo, str(r.ref), _esc(str(r.que)), _esc(str(r.para)), _esc(str(r.donde))])
+		var first := clip.replace(" + (procedural)", "").split("/")[0].strip_edges()
+		var mode := "—" if first.begins_with("(") or "…" in first else SET.weapon_mode(first)
+		L.append("| %s | `%s` | %s | %s | %s | %s | %s | %s |" % [id, clip, r.tipo, mode, str(r.ref), _esc(str(r.que)), _esc(str(r.para)), _esc(str(r.donde))])
 	L.append("")
 	L.append("## Muertes (elegidas por contexto y por hacia dónde empuja el último impacto)")
 	L.append("")

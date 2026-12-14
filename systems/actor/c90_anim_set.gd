@@ -106,8 +106,12 @@ const ROLES := {
 	"mochila": {"clip": "kneel_work + (procedural)", "ref": 0.0, "tipo": "clip+proc",
 		"que": "Rodilla a tierra, fusil al pecho, se saca la mochila por el hombro derecho, la apoya adelante, la abre y revisa, la cierra y se la vuelve a colgar.",
 		"para": "Revisar o reacomodar el equipo (botón MOCHILA o tecla B).", "donde": "c90_actor.backpack · c90_game (botón MOCHILA)"},
-	"culatazo": {"clip": "lab_a_rifle_butt", "ref": 0.0, "tipo": "clip", "que": "Avanza y golpea con la culata.", "para": "Cuerpo a cuerpo con fusil en mano (GOLPE).", "donde": "c90_actor._melee"},
-	"golpe_pistola": {"clip": "lab_a_pistol_whip", "ref": 0.0, "tipo": "clip", "que": "Golpe con la pistola.", "para": "Cuerpo a cuerpo con pistola.", "donde": "c90_actor._melee"},
+	"culatazo": {"clip": "lab_a_rifle_butt + (procedural)", "ref": 0.0, "tipo": "clip+proc",
+		"que": "Culatazo horizontal: la culata sale del hombro y barre por delante del hombro derecho a la altura de la cabeza; la mano izquierda hace de pivote. El clip pone el paso y el giro del cuerpo.",
+		"para": "Cuerpo a cuerpo con fusil en mano (GOLPE): no se suelta el arma.", "donde": "c90_actor._melee · c90_moves.weapon_strike_pose"},
+	"golpe_pistola": {"clip": "lab_a_pistol_whip + (procedural)", "ref": 0.0, "tipo": "clip+proc",
+		"que": "La pistola sube junto a la oreja y baja golpeando con la base de la empuñadura.", "para": "Cuerpo a cuerpo con pistola.",
+		"donde": "c90_actor._melee · c90_moves.weapon_strike_pose"},
 	"cuchillo": {"clip": "stab / stab_reverse", "ref": 0.0, "tipo": "clip", "que": "Puñalada / puñalada en reverso.", "para": "Cuchillo en mano.", "donde": "Actor._melee + c90_actor._melee_hit"},
 	"machete": {"clip": "lab_a_machete_h / lab_a_machete_down / lab_a_machete_back", "ref": 0.0, "tipo": "clip",
 		"que": "Tajos con arma de una mano (horizontal, de arriba, revés).", "para": "Machete, hacha, cuchillo largo (melee_style = machete).", "donde": "c90_actor._melee"},
@@ -143,6 +147,37 @@ const DEATHS := {
 	"lab_d_run_dying": [-126, ["corre"]], "lab_d_crouch": [137, ["agachado"]], "lab_d_crouch_head": [-45, ["agachado", "cabeza"]],
 	"lab_d_rifle_kneel_hit": [151, ["agachado"]], "lab_d_prone": [-84, ["tendido"]],
 }
+
+## QUÉ HACE EL ARMA EN CADA CLIP (c90_actor._update_visual y el laboratorio lo leen; lo mide tests/anim_audit.tscn):
+##   apunta  = el clip sólo mueve el cuerpo: la IK pone el arma al hombro y las manos en ella (locomoción, agachado, tendido quieto).
+##   en_mano = el clip YA trae el arma en las manos (paquetes de fusil: patada, culatazo, reacción, pasar a tendido): no se apunta, el arma
+##             va entre las manos de la animación.
+##   al_hombro = el IK sostiene el fusil en el hombro apuntando adelante (no dispara) mientras el cuerpo baja o sube: pasar a tendido y
+##             volver, impacto estando tendido. Con el arma del clip, el cañón cruzaba el pecho al tirarse al piso (auditado: 12–15 cm).
+##   espalda = el clip usa las manos para otra cosa (curar, revisar, RCP, saltar, trepar, golpes sin arma, arrastrarse): el fusil se lleva
+##             por encima del hombro a la espalda (la pistola a la funda) y vuelve al terminar. Nunca queda «en el aire» atravesando el cuerpo.
+##   suelta  = muertes: el arma cae al piso (c90_actor._die).
+## Por defecto: apunta (y suelta para los clips de muerte lab_d_* / death_*).
+const ARMA := {
+	"lab_a_kick_door": "en_mano", "lab_a_kick_door_full": "en_mano", "lab_a_rifle_butt": "en_mano", "lab_a_pistol_whip": "en_mano",
+	"lab_a_inspect_rifle": "en_mano", "hit_small": "en_mano", "lab_d_prone_hit": "al_hombro", "lab_t_kneel_prone": "al_hombro",
+	"lab_t_prone_kneel": "al_hombro",
+	"kneel_work": "espalda", "lab_a_cpr": "espalda", "lab_a_cpr_receive": "espalda", "lab_a_open_lid": "espalda", "pickup": "espalda",
+	"button": "espalda", "lab_a_vault": "espalda", "lab_a_choke": "espalda", "lab_a_carry": "espalda", "lab_a_carry_walk": "espalda",
+	"lab_a_door_in": "espalda", "lab_a_door_out": "espalda", "lab_a_search": "espalda", "lab_a_climb_through": "espalda",
+	"punch_jab": "espalda", "punch_cross": "espalda", "punch_hook": "espalda", "kick_front": "espalda", "kick_side": "espalda",
+	"stab": "espalda", "stab_reverse": "espalda", "knife_idle": "espalda", "lab_a_machete_h": "espalda", "lab_a_machete_down": "espalda",
+	"lab_a_machete_back": "espalda", "lab_a_machete_idle": "espalda", "lab_a_sword_draw": "espalda", "lab_a_sword_slash": "espalda",
+	"lab_a_sword_sheath": "espalda", "lab_a_react_left": "espalda", "lab_a_react_right": "espalda", "lab_a_react_head": "espalda",
+	"hit_gut_shot": "espalda", "throw_grenade": "espalda", "lab_prone_fwd": "espalda", "lab_prone_back": "espalda", "idle": "espalda",
+}
+
+static func weapon_mode(clip: String) -> String:
+	if ARMA.has(clip):
+		return ARMA[clip]
+	if clip.begins_with("lab_d_") or clip.begins_with("death_"):
+		return "suelta"
+	return "apunta"
 
 ## Recargas por clase de arma (data/weapons.json → class). seq = qué secuencia procedural usa c90_moves.
 const RELOADS := {"rifle": "cargador", "smg": "cargador", "dmr": "cargador", "sniper": "cargador_cerrojo", "pistol": "pistola", "shotgun": "cartuchos"}
