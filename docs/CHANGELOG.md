@@ -7,6 +7,7 @@
 - **+44 clips en `player_anims.res` (167 en total, ~5,9 MB):** pasos de a uno, heridos, gateo/tendido y 22 muertes/derribos agrupadas por pose final (boca arriba/abajo/costado/sentado/tendido con cabeza levantada).
 - Documento de traspaso para un modelo más potente: `docs/ANIMACIONES_CLASIFICACION.md` (integración en el actor y muertes por zona de impacto **pendientes**).
 - Ronda 3b: +29 clips de arma y posturas (`lab_t_*`: sacar/guardar, bajar/subir, cubierta, arrodillarse/tenderse, paso lateral con rifle) y sección 6 de `docs/ANIMACIONES_CLASIFICACION.md` (modelo de movimiento táctico, reglas de verificación, investigación CQB pendiente).
+- Ronda 3c: +7 clips de recarga y manejo de armas en el laboratorio (fusil de pie/agachado/caminando/corriendo/tendido, sacar pistola) y sección 7 de `docs/ANIMACIONES_CLASIFICACION.md`: no hay recarga propia de pistola (sólo en un GLB de otro esqueleto), subfusil, escopeta ni francotirador.
 - Verificado en el contenedor: construcción de animaciones, carga del laboratorio y capturas de clips nuevos. No probado en el teléfono.
 
 ## 0.48 C90 horneado en cajas, cámara inclinable

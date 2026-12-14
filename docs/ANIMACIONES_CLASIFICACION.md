@@ -122,3 +122,42 @@ Buscar manuales y material público sobre estos temas y escribir las reglas en `
 * Hecho: inventario con datos medidos (§6.2); 29 clips nuevos de arma/posturas en el laboratorio (`lab_t_*`, ahora 196 clips en `player_anims.res`); espejo (`mirror_of`) disponible para crear pares izquierda/derecha.
 * **No hecho (tarea del modelo potente):** corroborar cada clip en el juego, anclaje de arma (mano/espalda/hombro), animaciones propias de sacar/guardar y cambiar de hombro, integración de las marchas/posturas en `c90_actor.gd`,
   heridos/caídos, muertes por impacto, y el documento de reglas CQB con fuentes.
+
+---
+
+# 7. Animaciones de recarga y de manejo de armas (pedido del dueño, 14/12/2026)
+
+El dueño pidió **todas** las recargas (pistola, fusil, subfusil, escopeta) y que el modelo potente las analice y las aplique. Estado real de la biblioteca (buscado por nombre, descripción en inglés y revisando los
+`.glb` extra y el pack «shooter realista»):
+
+| Clase de arma (en `data/weapons.json`) | Armas | Tiempo de recarga (`reload`) | Clip de recarga disponible |
+|---|---|---|---|
+| fusil (`rifle`) | 25 | ~2,1 s (cqbm4) | **Sí**, 6 clips de fusil (ver abajo) |
+| subfusil (`smg`) | 12 | ~2,0 s (mp7) | **No hay propio** → usar los de fusil (mismo agarre de dos manos, cargador por debajo) |
+| pistola (`pistol`; 15 con `hold: pistol`, 2 con `hold: rifle`) | 17 | ~1,7 s (m1911) | **Sólo `Pistol_Reload` dentro de `packs_extra_glb/pack_animaciones_personas.glb`** (esqueleto distinto, no Mixamo: hay que retargetearlo) |
+| escopeta (`shotgun`) | 8 | ~2,4 s | **No hay** (ni recarga cartucho por cartucho ni bombeo/«rack») → hay que **crearla** |
+| francotirador (`sniper`) | 6 | ~3,3 s | **No hay** (ni cerrojo): crear o usar la de fusil con cerrojo procedural |
+| DMR (`dmr`) | 3 | ~2,8 s | los de fusil |
+
+## 7.1 Clips de recarga de fusil encontrados (ya en el laboratorio, grupo «RECARGA Y ARMAS»)
+| id | Origen | Duración | Situación |
+|---|---|---|---|
+| `lab_t_reload_stand` | `packs/Basic_Shooter_Pack/reloading.fbx` (igual en `Slim_Shooter_Pack`) | 3,3–6,4 s | de pie quieto |
+| `lab_t_reload_crouch` | `animaciones/armas_shooter/Reload.fbx` | 6,8 s | agachado |
+| `lab_t_reload_walk` | `Reload_3.fbx` | 6,7 s | **caminando** (el cuerpo sigue avanzando) |
+| `lab_t_reload_walking` | `Reloading.fbx` | 3,6 s | caminando (otra) |
+| `lab_t_reload_run` | `Reload_2.fbx` | 3,7 s | corriendo |
+| `lab_t_reload_prone` | `Prone_Reloading.fbx` | 6,3 s | tendido |
+También sirven para el manejo de armas: `lab_t_grab_ammo` (`Grabbing_Ammo`), `lab_t_draw_gun` (`Drawing_Gun`, pistola de la espalda baja), `lab_t_pistol_aim_holster` (`Pistol_Aim`), y los de sacar/guardar fusil de la sección 6.
+
+## 7.2 Lo que falta y cómo resolverlo (tarea del modelo potente)
+1. **Ajustar la duración al arma:** los clips duran 3,3–6,8 s y las armas del juego recargan en 1,7–3,3 s (`reload` en `data/weapons.json`, `reload_t` en `systems/weapons/firearm.gd`).
+   Escalar la velocidad del clip a `duración_clip / reload_del_arma`, **recortando** el inicio y el final inútiles (el cargador sale y entra en un tramo corto del clip) en vez de acelerar todo.
+2. **Sincronizar con el sonido** (`reload_rifle`, `reload_pistol` en `Firearm`): marcar en cada clip el cuadro «sale el cargador» y «entra el cargador» y disparar el sonido ahí. Hoy el sonido es un solo archivo.
+3. **Cargador visible:** que la mano izquierda lleve un cargador (malla simple) desde el chaleco hasta el arma, y que el cargador viejo caiga. Sin eso la recarga parece un gesto vacío.
+4. **Pistola:** retargetear `Pistol_Reload` del GLB al esqueleto Mixamo (el repositorio ya retargetea con `CharacterModel` + `ref_skeleton.json`), o crear una con IK (mano débil lleva el cargador al arma, saca y mete).
+5. **Escopeta y francotirador:** crear con IK de brazos: escopeta = cartucho por cartucho (mano débil al portal de carga, repetir `mag` veces o hasta lleno) y bombeo; francotirador = cerrojo (mano de apoyo sube, tira atrás y adelante).
+   Se pueden tomar de modelo `Gunplay` (`animaciones/armas_shooter/Gunplay.fbx`, escopeta Remington) para la pose de sostén.
+6. **Recargar en cada postura:** erguido quieto, caminando, corriendo, agachado y tendido tienen clip; **agachado en movimiento** y **tras cubierta lateral** no: reutilizar el de agachado quieto y bloquear el avance.
+7. **Verificar** cada recarga en el laboratorio con el arma real en la mano (que el arma no atraviese el cuerpo, que la mano llegue al cargador), y que el actor mantenga `w.reloading` para no apuntar durante la animación
+   (ya hay `aiming := ... and not w.reloading` en `c90_actor.gd`).

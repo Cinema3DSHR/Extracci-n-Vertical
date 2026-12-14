@@ -61,10 +61,15 @@ const GROUPS := [
 		["lab_t_kneel_prone", "Arrodillado → tenderse"], ["lab_t_prone_kneel", "Tendido → arrodillarse"],
 		["lab_t_prone_idle", "Tendido quieto con rifle"], ["lab_t_cover_cover", "De cubierta a cubierta (de pie)"],
 		["lab_t_crouch_cover_cover", "De cubierta a cubierta (agachado)"], ["lab_t_cover_look", "Asomarse desde la cubierta"],
-		["lab_t_emerging", "Salir de la cubierta avanzando"], ["lab_t_reload_walk", "Recargar caminando"],
-		["lab_t_reload_stand", "Recargar de pie"], ["lab_t_peek", "Asomarse a la esquina (pistola)"],
+		["lab_t_emerging", "Salir de la cubierta avanzando"], ["lab_t_peek", "Asomarse a la esquina (pistola)"],
 		["lab_t_turn_1", "Giro con rifle (1)"], ["lab_t_turn_3", "Giro con rifle 180° (3)"],
 		["lab_t_walk_stop", "Caminar y frenar con rifle"]]],
+	["RECARGA Y ARMAS (animación libre; el juego tiene 71 armas: 25 fusiles, 17 pistolas, 12 subfusiles, 8 escopetas, 6 francotiradores, 3 DMR)", [
+		["lab_t_reload_stand", "Recargar fusil de pie"], ["lab_t_reload_walk", "Recargar caminando (1)"],
+		["lab_t_reload_crouch", "Recargar fusil agachado"], ["lab_t_reload_run", "Recargar corriendo"],
+		["lab_t_reload_walking", "Recargar caminando (2)"], ["lab_t_reload_prone", "Recargar tendido"],
+		["lab_t_grab_ammo", "Buscar munición y volver a apuntar"], ["lab_t_draw_gun", "Sacar pistola de la espalda baja"],
+		["lab_t_pistol_aim_holster", "Pistola: de apuntar a enfundar"]]],
 	["MUERTES DEL JUEGO (se ven una vez; REPETIR para ver de nuevo)", [
 		["death_head", "Juego: tiro a la cabeza"], ["death_fall_back", "Juego: cae hacia atrás"], ["death_fall_fwd", "Juego: cae hacia adelante"], ["death_chest", "Juego: pecho, hacia atrás"],
 		["death_front", "Juego: de frente (pack rifle)"], ["death_back", "Juego: por la espalda (pack rifle)"]]],

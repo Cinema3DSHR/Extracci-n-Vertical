@@ -1177,6 +1177,48 @@
    "loop": false,
    "inplace": true,
    "inplace_y": false
+  },
+  "lab_t_reload_crouch": {
+   "src": "animaciones/armas_shooter/Reload.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_reload_run": {
+   "src": "animaciones/armas_shooter/Reload_2.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_reload_walking": {
+   "src": "packs/Basic_Shooter_Pack/reloading.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_reload_prone": {
+   "src": "animaciones/armas_shooter/Prone_Reloading.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_grab_ammo": {
+   "src": "animaciones/armas_shooter/Grabbing_Ammo.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_draw_gun": {
+   "src": "animaciones/armas_shooter/Drawing_Gun.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_pistol_aim_holster": {
+   "src": "animaciones/armas_shooter/Pistol_Aim.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
   }
  }
 }
