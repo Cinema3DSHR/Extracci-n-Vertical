@@ -194,8 +194,9 @@ func t_c90() -> String:
 		err = "NPC: %d de %d" % [g.npcs.size(), g.map.npcs.size()]
 	if err == "":
 		var fwd: Vector3 = -g.camera.global_basis.z
-		if fwd.dot(Vector3.DOWN) < 0.99:
-			err = "la cámara no mira recto hacia abajo: %s" % str(fwd)
+		var want := sin(deg_to_rad(clampf(load("res://systems/map/c90_options.gd").tilt, 55.0, 90.0))) if g.map.baked else 1.0
+		if fwd.dot(Vector3.DOWN) < want - 0.01:
+			err = "la cámara no mira hacia abajo con la inclinación pedida: %s" % str(fwd)
 	if err == "":
 		g.controller.set_physics_process(false)
 		var npc = g.npcs[0]

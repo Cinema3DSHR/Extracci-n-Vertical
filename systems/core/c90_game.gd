@@ -50,6 +50,7 @@ func _ready() -> void:
 	camera = CamS.new()
 	camera.target = player
 	camera.area = map.rect
+	camera.tilt_enabled = map.baked
 	add_child(camera)
 	camera.make_current()
 	hud_layer = CanvasLayer.new()
@@ -284,6 +285,8 @@ func _toggle_panel() -> void:
 	t.add_theme_font_size_override("font_size", 20)
 	v.add_child(t)
 	_slider(v, "Altura de la cámara (m)", Opt.ALT_MIN, Opt.ALT_MAX, 0.5, Opt.altura, func(x): Opt.altura = x)
+	if map.baked:
+		_slider(v, "Inclinación de la cámara (90 = recta)", 55.0, 90.0, 1.0, Opt.tilt, func(x): Opt.tilt = x)
 	_slider(v, "Campo visual (°)", 20.0, 70.0, 1.0, Opt.fov, func(x): Opt.fov = x)
 	_slider(v, "Adelanto hacia donde apunta", 0.0, 0.5, 0.02, Opt.lead, func(x): Opt.lead = x)
 	_slider(v, "Radio de carga del mapa (m)", 8.0, 30.0, 1.0, Opt.radio, func(x): Opt.radio = x; map.radius = x)

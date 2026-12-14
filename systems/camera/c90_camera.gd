@@ -6,6 +6,7 @@ extends SideCamera
 
 const Opt := preload("res://systems/map/c90_options.gd")
 var area := Rect2(-4, -3, 28, 20)         ## el centro de la cámara no sale de este rectángulo (menos un margen)
+var tilt_enabled := false                 ## true con el mapa horneado: la cámara puede inclinarse (Opt.tilt); si no, recta hacia abajo
 var kill_on := false
 var kill_pos := Vector3.ZERO
 var kill_look := Vector3.ZERO
@@ -26,6 +27,13 @@ func _ready() -> void:
 	global_transform = Transform3D(Basis(_q), _p)
 	_ready_done = true
 
+func _tilt() -> float:
+	return deg_to_rad(clampf(Opt.tilt, 55.0, 90.0)) if tilt_enabled else PI * 0.5
+
+## desplazamiento hacia el sur (+z) para que la cámara inclinada mire al punto del piso
+func _back(h: float) -> float:
+	return h / tan(_tilt()) if _tilt() < PI * 0.499 else 0.0
+
 func _want() -> Vector3:
 	var tp := target.global_position if target else Vector3.ZERO
 	var half := Opt.altura * tan(deg_to_rad(Opt.fov) * 0.5)               # semialto visible a nivel del piso
@@ -34,12 +42,13 @@ func _want() -> Vector3:
 		lead = target.aim_world() * Opt.lead * half
 	var x := clampf(tp.x + lead.x, area.position.x + 3.0, area.end.x - 3.0)
 	var z := clampf(tp.z + lead.z, area.position.y + 2.0, area.end.y - 2.0)
-	return Vector3(x, Opt.altura, z)
+	return Vector3(x, Opt.altura, z + _back(Opt.altura))
 
 func start_kill(victim: Vector3) -> void:
 	kill_on = true
 	kill_look = victim
-	kill_pos = Vector3(victim.x, clampf(Opt.altura * 0.42, 4.5, 8.0), victim.z)        # sólo acerca (zoom): siempre mirando recto hacia abajo, sin inclinar ni girar
+	var kh := clampf(Opt.altura * 0.42, 4.5, 8.0)
+	kill_pos = Vector3(victim.x, kh, victim.z + _back(kh))        # sólo acerca (zoom): siempre mirando recto hacia abajo, sin inclinar ni girar
 
 func end_kill() -> void:
 	kill_on = false
@@ -51,7 +60,12 @@ func _process(delta: float) -> void:
 	var want := kill_pos if kill_on else _want()
 	var k := clampf(rd * (3.5 if kill_on else maxf(Settings.cam_follow, 3.0)), 0.0, 1.0)
 	_p = _p.lerp(want, k)
-	_q = Basis.looking_at(Vector3.DOWN, DOWN_UP).get_rotation_quaternion()
+	var tl := _tilt()
+	if tl >= PI * 0.499:
+		_q = Basis.looking_at(Vector3.DOWN, DOWN_UP).get_rotation_quaternion()
+	else:
+		var gp := Vector3(_p.x, 0.0, _p.z - _p.y / tan(tl))
+		_q = Basis.looking_at((gp - _p).normalized(), Vector3.UP).get_rotation_quaternion()
 	fov = lerpf(fov, Opt.fov, clampf(rd * 4.0, 0.0, 1.0))
 	var off := Vector3.ZERO
 	if _shake > 0.001:

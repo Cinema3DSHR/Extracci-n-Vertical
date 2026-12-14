@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.48 C90 horneado en cajas, cámara inclinable
+- Nuevo render por **horneado** (Cinema3DSHR `hornear_c90.yml` + `prerender/c90/hornear.py`): el piso (192 px/m) y las caras VISIBLES de cada objeto (≈160 px/m; sin bases ni caras pegadas) con toda la luz de Cycles, por región de 4 m.
+  35 regiones en paralelo (3–25 min cada una, ~37 min en total). Peso en WebP sin pérdida: piso 14,3 MB + objetos 25,6 MB + mallas JSON 3,9 MB ≈ 44 MB. 18 543 caras visibles (8 223 descartadas por ocultas o bases).
+- Godot (`c90_map.gd`): si existe `assets/c90/horneado/manifiesto.json` arma cada región como dos mallas (piso y objetos) con textura sin luces, cargadas en círculo; los personajes quedan tapados por las paredes de verdad.
+- **Cámara inclinable** (`c90_camera.gd`, panel ☰ «Inclinación de la cámara», 55°–90°, 75° por defecto): sólo con el mapa horneado; sin él sigue recta hacia abajo.
+- Se conserva por ahora el prerender anterior (`assets/c90/bake`) como respaldo (el paquete lleva ambos). Importar un horneado nuevo: `python3 tools/c90/importar_horneado.py <carpeta> <tag>` y `godot --headless --import`.
+
 ## 0.47 Laboratorio de animaciones
 - Menú → **LABORATORIO DE ANIMACIONES** (`systems/core/anim_lab.gd`): el operador queda en el lugar con fusil o pistola y los brazos apuntando; lista de TODAS las formas de caminar (táctico, sigilo, agachado, correr, herido, pistola)
   y de morir (6 del juego + 18 nuevas), velocidad regulable, inclinación del tronco, cámara libre (arrastrar, vistas arriba/costado/frente/espalda/3/4, zoom, girar). 36 clips nuevos `lab_*` en `player_anims.res` (122 clips).

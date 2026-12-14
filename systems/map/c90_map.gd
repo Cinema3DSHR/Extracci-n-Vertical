@@ -7,6 +7,7 @@ extends Node3D
 
 const DATA := "res://data/maps/c90.json"
 const DIR := "res://assets/c90/bake/"
+const DIR_H := "res://assets/c90/horneado/"           ## versión HORNEADA: cajas con la luz de Cycles (la cámara se puede inclinar)
 const KEEP_EXTRA := 5.0          ## histéresis: se liberan los mosaicos a `radio + KEEP_EXTRA` del operador
 const WORLD_LAYER := 1
 ## color plano por material (sólo para la VISTA DE PRUEBA cuando todavía no existen los mosaicos; nunca con el mapa prerenderizado)
@@ -26,6 +27,7 @@ var _t := 0.0
 var _focus := Vector3.ZERO
 var _first := true
 var has_bake := false
+var baked := false               ## true = mapa horneado en cajas (piso + caras de objetos), con cámara inclinable
 var radius := 15.0
 var solids := 0
 
@@ -39,10 +41,14 @@ func build() -> void:
 	start = Vector3(float(d.inicio[0]), 0.0, float(d.inicio[1]))
 	npcs = d.npc
 	_build_collisions()
-	has_bake = FileAccess.file_exists(DIR + "manifiesto.json") or ResourceLoader.exists(DIR + "manifiesto.json")
+	baked = FileAccess.file_exists(DIR_H + "manifiesto.json") or ResourceLoader.exists(DIR_H + "manifiesto.json")
+	has_bake = baked or FileAccess.file_exists(DIR + "manifiesto.json") or ResourceLoader.exists(DIR + "manifiesto.json")
 	if has_bake:
-		_m = JSON.parse_string(FileAccess.get_file_as_string(DIR + "manifiesto.json"))
+		_m = JSON.parse_string(FileAccess.get_file_as_string((DIR_H if baked else DIR) + "manifiesto.json"))
 		_mat_proto = _material()
+		if baked:
+			_mat_proto.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+			_mat_proto.render_priority = 0
 	else:
 		_build_debug_view()
 	process_priority = 1000
@@ -150,9 +156,21 @@ func _update(c: Vector2, sync: bool) -> void:
 			if dist <= radius:
 				if _tiles.has(key) or _pending.has(key):
 					continue
-				var path := DIR + "%s_%d_%d.webp" % [_m.prefijo, col, f]
-				if ResourceLoader.load_threaded_request(path) == OK:
-					_pending[key] = path
+				var paths: Array = []
+				if baked:
+					paths = [DIR_H + "c90b_%d_%d_piso.webp" % [col, f]]
+					if ResourceLoader.exists(DIR_H + "c90b_%d_%d_obj.webp" % [col, f]):          # hay regiones sin objetos (patio vacío)
+						paths.append(DIR_H + "c90b_%d_%d_obj.webp" % [col, f])
+				else:
+					paths = [DIR + "%s_%d_%d.webp" % [_m.prefijo, col, f]]
+				var okp := true
+				for pth in paths:
+					if ResourceLoader.exists(pth):
+						ResourceLoader.load_threaded_request(pth)
+					else:
+						okp = false
+				if okp:
+					_pending[key] = paths
 			elif dist > radius + KEEP_EXTRA and _tiles.has(key):
 				(_tiles[key] as Node).queue_free()
 				_tiles.erase(key)
@@ -170,30 +188,75 @@ func _poll() -> void:
 		_finish(key, false)
 
 func _finish(key: String, wait: bool) -> void:
-	var path: String = _pending[key]
-	var st := ResourceLoader.load_threaded_get_status(path)
-	if not wait and st != ResourceLoader.THREAD_LOAD_LOADED:
-		if st == ResourceLoader.THREAD_LOAD_FAILED:
-			_pending.erase(key)
-		return
-	var tex := ResourceLoader.load_threaded_get(path) as Texture2D
+	var paths: Array = _pending[key]
+	if not wait:
+		for pth in paths:
+			var st := ResourceLoader.load_threaded_get_status(pth)
+			if st == ResourceLoader.THREAD_LOAD_FAILED:
+				_pending.erase(key)
+				return
+			if st != ResourceLoader.THREAD_LOAD_LOADED:
+				return
+	var texs: Array = []
+	for pth in paths:
+		texs.append(ResourceLoader.load_threaded_get(pth) as Texture2D)
 	_pending.erase(key)
-	if tex == null:
-		return
+	for t in texs:
+		if t == null:
+			return
 	var p := key.split("_")
 	var tm: float = _m.tile_m
 	var x0: float = float(_m.rect[0]) + int(p[0]) * tm
 	var z0: float = float(_m.rect[1]) + int(p[1]) * tm
+	if baked:
+		_tiles[key] = _build_region(key, texs[0], texs[1] if texs.size() > 1 else null)
+		return
 	var mi := MeshInstance3D.new()
 	mi.name = "Mosaico_" + key
 	mi.mesh = _quad(x0, x0 + tm, z0, z0 + tm)
 	var mat := _mat_proto.duplicate() as StandardMaterial3D
-	mat.albedo_texture = tex
+	mat.albedo_texture = texs[0]
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("no_tech", true)
 	add_child(mi)
 	_tiles[key] = mi
+
+## Región horneada: dos mallas (piso y caras de objetos) con su UV de atlas, sin luces: toda la luz ya está pintada en la textura.
+func _build_region(key: String, tex_floor: Texture2D, tex_obj: Texture2D) -> Node3D:
+	var root := Node3D.new()
+	root.name = "Region_" + key
+	var d = JSON.parse_string(FileAccess.get_file_as_string(DIR_H + "c90b_%s.json" % key))
+	for part in [["piso", tex_floor], ["obj", tex_obj]]:
+		var m: Dictionary = d.get(part[0], {})
+		var vf: Array = m.get("v", [])
+		if vf.is_empty() or part[1] == null:
+			continue
+		var n: int = vf.size() / 3
+		var pv := PackedVector3Array()
+		var pu := PackedVector2Array()
+		pv.resize(n)
+		pu.resize(n)
+		var uf: Array = m.uv
+		for i in n:
+			pv[i] = Vector3(vf[i * 3], vf[i * 3 + 1], vf[i * 3 + 2])
+			pu[i] = Vector2(uf[i * 2], uf[i * 2 + 1])
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = pv
+		arr[Mesh.ARRAY_TEX_UV] = pu
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var mi := MeshInstance3D.new()
+		mi.mesh = mesh
+		var mat := _mat_proto.duplicate() as StandardMaterial3D
+		mat.albedo_texture = part[1]
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("no_tech", true)
+		root.add_child(mi)
+	add_child(root)
+	return root
 
 ## Cartel horizontal en y = 0 (la imagen de Blender vista desde arriba: arriba de la imagen = norte = −z).
 func _quad(x0: float, x1: float, z0: float, z1: float) -> ArrayMesh:
