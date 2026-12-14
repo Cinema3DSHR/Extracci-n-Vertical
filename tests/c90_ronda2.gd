@@ -23,6 +23,14 @@ func _ready() -> void:
 	print("R2 costado: sector=", p._sector(), " anim=", p._anim, " vel=", snappedf(p.velocity.length(), 0.01), " avance_x_en_1.5s=", snappedf(p.global_position.x - x0, 0.01))
 	await _w(5)
 	get_viewport().get_texture().get_image().save_png(out.path_join("1_costado.png"))
+	for t in [0.3, 0.6, 1.0]:
+		p.inp.move = Vector2(0, t)
+		for i in 60:
+			await get_tree().physics_frame
+			p.inp.move = Vector2(0, t)
+		print("R2 marcha tilt=", t, " gait=", p.gait, " vel=", snappedf(p.velocity.length(), 0.01), " anim=", p._anim)
+		await _w(4)
+		get_viewport().get_texture().get_image().save_png(out.path_join("g_" + str(t) + ".png"))
 	# 2) de espaldas
 	p.inp.move = Vector2(0, -1)
 	for i in 60:

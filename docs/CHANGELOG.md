@@ -1,6 +1,7 @@
 # Registro de cambios
 
 ## 0.46 C90 ronda 2 (marcha táctica, de costado, asomarse, visión, cámara de muerte cenital)
+- **Tres marchas según el joystick (ronda 3):** despacito = SIGILO (0,25–0,85 m/s, silueta baja, apuntando, clips `sneak_*`: ninja forward + cover-sneak con rifle de lado; de espaldas usa el paso corto normal); medio = paso táctico (hasta 1,7 m/s); a fondo = CORRE (2,2–3,6 m/s, clips `run_*` en 8 direcciones). Agacharse sigue siendo aparte (cwalk_*).
 - **Marcha táctica:** velocidad máxima 1,7 m/s (opción 0,8–4), de costado y de espaldas más lenta; animaciones nuevas de caminar de costado y en diagonal, de pie y agachado
   (`walk_l/r/fl/fr/bl/br`, `cwalk_*`, del pack Pro Rifle de mixamo-respaldo; `tools/anim_builder/anims.json` → `assets/anims/player_anims.res`, 77 clips). El cuerpo mira siempre hacia donde apunta (joystick derecho) y el movimiento no cambia la mira.
 - **Inclinar el tronco** (botones ◀ INCLINAR / RECTO / INCLINAR ▶ o teclas Q / E): se mantiene apretado y el TRONCO se inclina de a poco (hasta 30°, `ik.spine_roll`); al soltar queda donde está. Los pies y el cuerpo no se mueven; el disparo sale desde el arma inclinada.

@@ -13,6 +13,8 @@ const STRAFE_SPEED := 1.25              ## m/s a los que corresponde el ciclo de
 
 var lean_in := 0.0                      ## -1 = asomarse a la izquierda, +1 = a la derecha (lo manda el juego: botones / teclas Q y E)
 var _lean := 0.0
+var gait := "idle"                      ## idle / sneak / walk / run
+const SNEAK_MAX := 0.85
 var _push := 0.0
 var _lean_ray_cd := 0.0
 
@@ -103,12 +105,25 @@ func _move_top(delta: float) -> void:
 	crouching = inp.crouch and state == State.GROUND
 	var tilt := clampf(raw.length(), 0.0, 1.0)
 	var dir := Vector3(raw.x, 0.0, -raw.y).normalized() if tilt > 0.01 else Vector3.ZERO
-	# paso TÁCTICO: la velocidad máxima la fija la opción (1,7 m/s por defecto); el joystick la gradúa suavemente
+	# Tres marchas según cuánto se inclina el joystick: despacito = SIGILO (paso corto, silueta baja, apuntando), medio = paso táctico, a fondo = corre
 	var k := clampf((tilt - 0.12) / 0.88, 0.0, 1.0)
-	var spd := (Opt.vel if is_player else 1.4) * k * (0.6 + 0.4 * k) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
+	var spd := 0.0
+	if k < 0.38:
+		gait = "sneak"
+		spd = lerpf(0.25, SNEAK_MAX, k / 0.38)
+	elif k < 0.8:
+		gait = "walk"
+		spd = lerpf(0.9, Opt.vel, (k - 0.38) / 0.42)
+	else:
+		gait = "run"
+		spd = lerpf(Opt.vel * 1.3, Opt.vel * 2.1, (k - 0.8) / 0.2)
+	if tilt <= 0.01:
+		gait = "idle"
+		spd = 0.0
+	spd *= (1.0 if is_player else 0.8) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
 	if crouching:
 		spd = minf(spd, 1.0)
-	elif weapon() != null and dir.length() > 0.0:
+	elif weapon() != null and dir.length() > 0.0 and gait != "run":
 		var fwd_k := dir.dot(aim_world())
 		if fwd_k < 0.35:
 			spd *= lerpf(0.72, 1.0, clampf((fwd_k + 1.0) / 1.35, 0.0, 1.0))        # de costado y de espaldas: más lento
@@ -128,7 +143,7 @@ func _move_top(delta: float) -> void:
 	velocity = v
 	move_and_slide()
 	_crouch_shape(crouching)
-	noise_level = lerpf(noise_level, v.length() * 2.0, 0.1)
+	noise_level = lerpf(noise_level, v.length() * (0.8 if gait == "sneak" else 2.0), 0.1)
 
 func _move_stopped(delta: float) -> void:
 	velocity = Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, DECEL * delta)
@@ -198,7 +213,22 @@ func _loco_anim() -> Array:
 			return ["pistol_idle" if pistol else "idle_aim", 1.0]
 		return ["knife_idle" if current == "knife" else "idle", 1.0]
 	var sec := _sector()
-	var n: String = "walk_" + SUF[sec]
+	var n: String
+	if gait == "sneak" and not crouching:
+		# silueta baja, paso corto, caminando apuntando (las manos las pone el IK del arma): adelante / de lado; de espaldas no hay clip propio → paso corto de siempre
+		if sec in [0, 1, 7]:
+			n = "sneak_f"
+		elif sec in [2, 3]:
+			n = "sneak_r"
+		elif sec in [5, 6]:
+			n = "sneak_l"
+		else:
+			n = "walk_b"
+		return [n, clampf(aspeed / 0.9, 0.5, 1.4)]
+	if gait == "run":
+		n = "run_" + SUF[sec]
+		return [n, clampf(aspeed / float(CLIP_SPEED.get(n, 3.3)), 0.6, 1.4)]
+	n = "walk_" + SUF[sec]
 	var ref: float = float(CLIP_SPEED.get(n, STRAFE_SPEED))
 	return [n, clampf(aspeed / ref, 0.45, 1.5)]
 

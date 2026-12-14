@@ -462,6 +462,60 @@
    "loop": true,
    "inplace": true,
    "inplace_y": false
+  },
+  "run_l": {
+   "src": "packs/Pro_Rifle_Pack/run_left_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "run_r": {
+   "src": "packs/Pro_Rifle_Pack/run_right_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "run_fl": {
+   "src": "packs/Pro_Rifle_Pack/run_forward_left_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "run_fr": {
+   "src": "packs/Pro_Rifle_Pack/run_forward_right_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "run_bl": {
+   "src": "packs/Pro_Rifle_Pack/run_backward_left_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "run_br": {
+   "src": "packs/Pro_Rifle_Pack/run_backward_right_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "sneak_f": {
+   "src": "animaciones/caminar_correr/Sneak_Walk_2_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "sneak_l": {
+   "src": "animaciones/armas_shooter/Left_Cover_Sneak_W_Rifle.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "sneak_r": {
+   "src": "animaciones/armas_shooter/Right_Cover_Sneak_W_Rifle.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
   }
  }
 }
