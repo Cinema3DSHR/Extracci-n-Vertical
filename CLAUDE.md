@@ -19,3 +19,10 @@ Un mapa prerenderizado (p. ej. `alfa_full_bake`) **nunca** usa efectos de Godot:
 shaders PBR. La imagen ya trae toda la luz. Sólo hay imagen por cuadrantes (cargada alrededor del personaje), colisiones, velos de oclusión y lo vivo
 (actores, cajas, puertas, ascensor) con materiales simples. Los efectos del motor sólo existen en los mapas lineales. Si un mapa prerenderizado
 necesita algo del motor para verse bien, se corrige en el render de Blender, no sumando luces en Godot. No hace falta que el dueño lo repita.
+
+## Regla permanente del dueño (14/12/2026): mapas para combate por EQUIPOS
+Todo mapa nuevo tiene que servir para muerte por equipos y CQB: **nada tapa una puerta o un paso salvo que sea a propósito**
+(coberturas marcadas `"a_proposito": true`); **todo a escala real del operador** (cápsula 0,28 × 1,74 m; puertas ≥ 1,0 m × 2,05 m);
+**cupo**: ambientes grandes ≥ 6 operadores, medianos 3–4, chicos 2; se llega caminando a todos los ambientes desde las dos bases
+y no quedan rincones encerrados por muebles. Se verifica con el validador del mapa (p. ej. `python3 tools/hacienda/validar.py`, debe dar 0 fallas)
+antes de sacar fotos o hornear. No hace falta que el dueño lo repita.

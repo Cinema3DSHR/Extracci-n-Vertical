@@ -3,6 +3,7 @@
 ## 0.52 Mapa «HACIENDA LA ROCA»: instalación grande + mina en la roca (primera versión para revisar)
 - `tools/hacienda/layout.py` → `data/maps/hacienda.json`, medido sobre el plano del dueño (25 px = 1 m): 41 ambientes con puertas de 1 m o más para entrar de a 4, patios, autos, y 12 galerías de mina con rieles, entibado, faroles y vagonetas dentro de un macizo de roca.
 - Imagen en Cinema3DSHR (`prerender/hacienda/`, flujo `fotos_hacienda.yml`): fotos con la cámara inclinada por cuadrantes de 12 × 10 m. Detalle: `docs/MAPA_HACIENDA.md`.
+- **Reglas del dueño para combate por equipos** (regla permanente en `CLAUDE.md`): acomodador de muebles (nada tapa puertas, sin rincones encerrados), puertas ≥ 1 m, galerías de 3,2 m, bases A/B de 6, y validador `tools/hacienda/validar.py` (cupo 6/4/2 por tamaño de ambiente). La primera versión tenía 97 fallas; ahora 0.
 - El juego todavía no carga este mapa (no se tocó código ni la firma de la APK).
 
 ## 0.51 Auditoría de poses: brazos fuera del torso y el fusil sólo en las manos cuando la animación lo permite
