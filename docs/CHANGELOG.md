@@ -6,6 +6,7 @@
 - **Analizador sobre el esqueleto** (`tools/anim_analisis/`): mide 821 clips de mixamo-respaldo (cadera, pies, apoyos, torso, manos, pose final); datos en `datos/analisis_clips.json` y tablas en `datos/clasificacion_auto.md`.
 - **+44 clips en `player_anims.res` (167 en total, ~5,9 MB):** pasos de a uno, heridos, gateo/tendido y 22 muertes/derribos agrupadas por pose final (boca arriba/abajo/costado/sentado/tendido con cabeza levantada).
 - Documento de traspaso para un modelo más potente: `docs/ANIMACIONES_CLASIFICACION.md` (integración en el actor y muertes por zona de impacto **pendientes**).
+- Ronda 3b: +29 clips de arma y posturas (`lab_t_*`: sacar/guardar, bajar/subir, cubierta, arrodillarse/tenderse, paso lateral con rifle) y sección 6 de `docs/ANIMACIONES_CLASIFICACION.md` (modelo de movimiento táctico, reglas de verificación, investigación CQB pendiente).
 - Verificado en el contenedor: construcción de animaciones, carga del laboratorio y capturas de clips nuevos. No probado en el teléfono.
 
 ## 0.48 C90 horneado en cajas, cámara inclinable

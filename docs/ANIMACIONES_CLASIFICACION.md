@@ -63,3 +63,62 @@ paso táctico lento **diagonal**, y arrastrarse herido de costado. Los espejos (
 * Lo medido en el contenedor no es lo medido en el Z2356: no afirmar fluidez ni aspecto en el teléfono sin que el dueño lo confirme.
 * Mapas prerenderizados: nada de efectos de Godot (luces, sombras, niebla, PBR).
 * No gastar créditos de Tripo3D/ElevenLabs; no escribir claves en el repo.
+
+---
+
+# 6. Modelo de movimiento de un operador táctico (pedido del dueño, 14/12/2026) — para el modelo potente
+
+## 6.1 Lo que pidió el dueño, tal cual lo entiendo
+El personaje y los NPC deben moverse **como operadores tácticos** y **todo clip que no sea táctico se corrige, se reemplaza o se descarta** (no se mete algo sólo porque existe).
+Hay **dos formas de desplazarse** y **tres de estar quieto**:
+
+| Postura | Desplazamiento | Quieto |
+|---|---|---|
+| **Erguido** | (a) **táctico lento, un paso a la vez, suave**; (b) avanzar con el **torso inclinado** (Q/E o botones ◀ INCLINAR ▶: sólo el torso, el cuerpo no se corre; gradual, queda donde se lo deja); (c) más rápido según la inclinación del joystick (táctico → trote → corre). La velocidad la manda el joystick. | de pie apuntando / bajo (arma abajo) |
+| **Agachado** (la cadera baja; sirve para ocultarse tras objetos y salir de la vista del enemigo, no para ser sigiloso) | tiene sus propias formas (adelante, atrás, costados, diagonales) | agachado / arrodillado fijo |
+| **Tendido** | ¿hay para avanzar boca abajo? **Sí** (ver 6.3) | acostado con el rifle |
+
+## 6.2 Cosas que el dueño pidió revisar y qué hay en la biblioteca (3 292 clips en `mixamo-respaldo`)
+Todas las ids `lab_t_*` ya están en el laboratorio (grupo «ARMA Y POSTURAS», animación libre sin IK de brazos para ver el clip puro). Medidas en `tools/anim_analisis/datos/analisis_clips.json`.
+
+| Necesidad | Clips encontrados (ruta en `mixamo-respaldo/animaciones/armas_shooter/` salvo que se indique) | Observación |
+|---|---|---|
+| **Sacar el arma** (de la espalda / hombro / costado) | `Grab_Rifle_From_Back` (2,9 s), `Grab_Rifle_From_Behind_Shoulder` (3,5 s), `Grab_Rifle_From_The_Side` (2,5 s), `Rifle_Pull_Out` (2,0 s), `Drawing_Gun` (pistola, espalda baja) | lentos (2–3,5 s): para uso táctico conviene acortarlos (velocidad 1,3–1,6×) o recortar el inicio |
+| **Guardar el arma** | `Put_Back_Rifle`, `Put_Back_Rifle_2`, `Put_Back_Rifle_Behind_Shoulder`, `Rifle_Put_Away`, `Grab_And_Put_Back_Rifle`, `Grab_Rifle_And_Put_Back`, `Grab_Rifle_From_The_Side_And_Put_Back` | ídem |
+| **Bajar / subir el arma** (apuntar ↔ «low ready») | `Rifle_Aim_To_Down`, `Rifle_Down_To_Aim` (rápidos: 1,5 s / 0,9 s) | útiles para entrar a un cuarto con el arma baja y subirla al ver un blanco |
+| **Cambiar el fusil de hombro** | **No existe** ningún clip (se buscó por nombre y descripción en las 3 292) | **hay que crearlo**: ver 6.4 |
+| **Paso lateral con rifle alzado** (izq./der.) | `Rifle_Side_Step` (−85°, 0,25 m/s) y `Rifle_Side_Step_2` (+91°) | pareja izquierda/derecha lista (ya nombrados `lab_t_side_l/r`); cadera 0,96 (erguido) |
+| **Arrodillarse / tenderse con rifle** | `Rifle_Stand_To_Kneel`, `Rifle_Kneel_To_Stand`, `Rifle_Aim_To_Kneel`, `Rifle_Kneel_To_Aim`, `Rifle_Kneel_To_Prone`, `Rifle_Prone_To_Kneel`, `animaciones/otras/Crouch_To_Prone`, `Prone_To_Crouch_Transition` | transiciones completas de postura |
+| **Avanzar tendido** | `animaciones/caminar_correr/Prone_Forward` (+`_Stop`), `Moving_Backward_In_Prone_Position`, `Crawl_Backwards_In_Prone`, `Low_Crawl`, `Crawling`, `Crawl_Forward`; giros `Prone_Left/Right_Turn(_2)`; quieto `animaciones/idle_parado/Prone_Idle`; disparar `Prone_Firing_Rifle(_2)`, recargar `Prone_Reloading` | adelante y atrás hay; **no hay arrastre lateral** (usar giro + avance) |
+| **Cubierta / asomarse** | `Standing_Cover_To_Cover`, `Crouch_Cover_To_Cover`, `Stand_Cover_To_Look`, `Cover_To_Stand(_2)`, `Emerging`, `Left/Right_Cover_Sneak_W_Rifle`, `Femme_Peek_Around_Corner`, `Female_Peek_And_Aim` | `Stand_Cover_To_Look` y los peek son con pistola o sin arma al frente: revisar si sirven con fusil |
+| **Giros con rifle (parado y agachado)** | `Rifle_Turn`..`_8`, `Rifle_Crouch_Turn`..`_8`, `crouching_turn_90_left/right` | para girar en el lugar sin patinar |
+| **Recargar caminando / quieto** | `Reload_3` (camina), `Reload_2` (corre), `Reloading`, `Reload` (arrodillado), `Prone_Reloading` | |
+| **Abrir puerta / patearla** | `animaciones/interaccion/Open_Door_Outwards`, `Opening_Door_Inwards`, `armas_shooter/Rifle_Turn_And_Kick` | CQB |
+| **Inclinarse con el torso (Q/E)** | **no hay clip** apto con fusil (`animaciones/otras/Leaning*` es apoyarse en la pared). Hoy es procedural (`ik.spine_roll`/`head_roll` en `c90_actor.gd`) | mantener procedural; mejorarlo con IK en lugar de clip |
+
+## 6.3 Reglas de verificación para el modelo potente (obligatorias)
+1. **Corroborar cada clip en el juego, no en el nombre ni en mis números.** Para cada clip que vaya a usar: reproducirlo en el laboratorio con el fusil en la mano, mirarlo desde arriba, costado, frente y espalda
+   (`tests/anim_lab_shot.gd` saca capturas), y decidir: ¿es de operador táctico (fusil siempre alzado y pegado al hombro, cañón cubriendo la dirección de avance, paso corto, pies sin cruzar, silueta controlada)?
+   Si no lo es: **corregirlo** (velocidad, recorte, espejo, mezcla con apuntado por IK) **o descartarlo**. Nada de clips «de acción de película» (saltitos, piruetas, boxeo, arco, antorcha) en la locomoción.
+2. **El fusil no puede atravesar la espalda ni el hombro** en ninguna animación (se ve en las capturas de `lab_t_prone_idle`, donde el cañón entra en el torso). Revisar cada clip con el arma
+   (a la mano, al hombro, a la espalda), medir la distancia del arma a los huesos del torso y corregir con: offset del agarre, rotación de la correa/arma, o cambiar de lugar el arma durante el clip.
+3. **Los clips «sacar/guardar» necesitan que el arma cambie de dueño** (hueso de la mano ↔ hueso de la espalda `Spine2`/`Spine1` con correa) en el fotograma correcto. Hoy `CharacterModel`/`c90_actor` dejan el arma
+   siempre en la mano: hay que agregar un «anclaje de arma» con tres posiciones (mano, espalda, hombro) y llamarlo desde marcadores en el clip. Ver cómo se monta el arma en `c90_actor.gd` y `systems/actor/` (el
+   script `Actor` está congelado: todo en `c90_actor.gd` o en un nodo auxiliar).
+4. **Crear lo que falte:** sacar/guardar el arma con el recorrido correcto y **cambio de hombro** (el fusil pasa de un hombro al otro para usar la cobertura del lado contrario, por ejemplo en una esquina). Se hace
+   con IK de brazos + una curva de la posición de la culata (hoy hay IK en `arm_ik.gd`, con `spine_roll`, `head_roll`, `enabled_arms`): el arma sube un poco, la culata cambia del hombro derecho al izquierdo, el torso gira ~20° y
+   vuelve. Verificar que en ningún cuadro el arma atraviese el cuerpo.
+5. **Regla de la ronda:** no se sube a `main` sin permiso del dueño; lo medido en el contenedor no es lo medido en el Z2356.
+
+## 6.4 Cómo entender lo táctico antes de implementarlo (investigación pedida por el dueño)
+Buscar manuales y material público sobre estos temas y escribir las reglas en `docs/` **citando la fuente** (no inventar):
+* **Corte de pastel (slicing the pie / «pieing»)**: despejar una esquina o puerta abriendo el ángulo de visión de a poco, manteniendo la distancia y con el cañón siempre cubriendo lo que se ve; el cuerpo queda detrás de la cobertura y sólo el torso/cabeza avanzan.
+  Palabras para buscar: `slicing the pie CQB`, `limited penetration`, `fatal funnel`, `button hook`, `cross-over / switch shoulders room clearing`, `high ready low ready`, `muzzle awareness`, `stack entry`.
+* **CQB / entrada a cuartos**: formación (stack), esquinas, «fatal funnel», cobertura de sectores, desplazamiento en cuarto (paso táctico, «heel-toe», pies bajo la cadera), cambio de hombro para tirar desde la esquina contraria sin exponer el cuerpo, recarga detrás de cobertura, transiciones arma larga → pistola.
+  Fuentes típicas: manuales de infantería de Estados Unidos (p. ej. FM 3-21.8 «The Infantry Rifle Platoon and Squad», FM 3-06.11, ATP 3-21.8, **FM 3-22.9 «Rifle Marksmanship»**) y manuales civiles de CQB; verificar siempre la edición y no copiar texto completo, resumirlo.
+* Con eso: decidir **qué clips encajan** y **qué comportamientos faltan** (cambio de hombro, corte de pastel con inclinación gradual, bajar el arma al cruzar una puerta, sacar el arma), y registrar en el documento las reglas elegidas.
+
+## 6.5 Estado y entregables de este traspaso
+* Hecho: inventario con datos medidos (§6.2); 29 clips nuevos de arma/posturas en el laboratorio (`lab_t_*`, ahora 196 clips en `player_anims.res`); espejo (`mirror_of`) disponible para crear pares izquierda/derecha.
+* **No hecho (tarea del modelo potente):** corroborar cada clip en el juego, anclaje de arma (mano/espalda/hombro), animaciones propias de sacar/guardar y cambiar de hombro, integración de las marchas/posturas en `c90_actor.gd`,
+  heridos/caídos, muertes por impacto, y el documento de reglas CQB con fuentes.

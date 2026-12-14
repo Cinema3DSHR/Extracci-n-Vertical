@@ -1003,6 +1003,180 @@
    "loop": false,
    "inplace": true,
    "inplace_y": false
+  },
+  "lab_t_side_l": {
+   "src": "animaciones/armas_shooter/Rifle_Side_Step.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_side_r": {
+   "src": "animaciones/armas_shooter/Rifle_Side_Step_2.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_pull_out": {
+   "src": "animaciones/armas_shooter/Rifle_Pull_Out.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_put_away": {
+   "src": "animaciones/armas_shooter/Rifle_Put_Away.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_grab_back": {
+   "src": "animaciones/armas_shooter/Grab_Rifle_From_Back.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_grab_behind": {
+   "src": "animaciones/armas_shooter/Grab_Rifle_From_Behind_Shoulder.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_grab_side": {
+   "src": "animaciones/armas_shooter/Grab_Rifle_From_The_Side.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_putback_1": {
+   "src": "animaciones/armas_shooter/Put_Back_Rifle.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_putback_2": {
+   "src": "animaciones/armas_shooter/Put_Back_Rifle_2.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_putback_shoulder": {
+   "src": "animaciones/armas_shooter/Put_Back_Rifle_Behind_Shoulder.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_aim_down": {
+   "src": "animaciones/armas_shooter/Rifle_Aim_To_Down.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_down_aim": {
+   "src": "animaciones/armas_shooter/Rifle_Down_To_Aim.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_aim_kneel": {
+   "src": "animaciones/armas_shooter/Rifle_Aim_To_Kneel.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_kneel_aim": {
+   "src": "animaciones/armas_shooter/Rifle_Kneel_To_Aim.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_stand_kneel": {
+   "src": "animaciones/armas_shooter/Rifle_Stand_To_Kneel.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_kneel_stand": {
+   "src": "animaciones/armas_shooter/Rifle_Kneel_To_Stand.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_kneel_prone": {
+   "src": "animaciones/armas_shooter/Rifle_Kneel_To_Prone.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_prone_kneel": {
+   "src": "animaciones/armas_shooter/Rifle_Prone_To_Kneel.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_prone_idle": {
+   "src": "animaciones/idle_parado/Prone_Idle.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_cover_cover": {
+   "src": "animaciones/armas_shooter/Standing_Cover_To_Cover.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_crouch_cover_cover": {
+   "src": "animaciones/armas_shooter/Crouch_Cover_To_Cover.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_cover_look": {
+   "src": "animaciones/armas_shooter/Stand_Cover_To_Look.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_emerging": {
+   "src": "animaciones/armas_shooter/Emerging.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_reload_walk": {
+   "src": "animaciones/armas_shooter/Reload_3.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_reload_stand": {
+   "src": "packs/Basic_Shooter_Pack/reloading.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_peek": {
+   "src": "animaciones/armas_shooter/Femme_Peek_Around_Corner.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_turn_1": {
+   "src": "animaciones/armas_shooter/Rifle_Turn.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_turn_3": {
+   "src": "animaciones/armas_shooter/Rifle_Turn_3.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_t_walk_stop": {
+   "src": "animaciones/armas_shooter/Rifle_Walk_To_Stop.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
   }
  }
 }

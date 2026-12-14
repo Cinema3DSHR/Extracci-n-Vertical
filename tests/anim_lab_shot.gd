@@ -5,7 +5,7 @@ func _ready() -> void:
 	var g = load("res://systems/core/anim_lab.gd").new()
 	add_child(g)
 	await _w(40)
-	for c in ["lab_step_left", "lab_crawl_low", "lab_d_knocked_down", "lab_inj_arm_walk"]:
+	for c in ["lab_t_grab_back", "lab_t_putback_1", "lab_t_side_l", "lab_t_prone_idle"]:
 		g._select(c)
 		g.yaw = 35.0; g.pitch = 28.0
 		await _w(25)

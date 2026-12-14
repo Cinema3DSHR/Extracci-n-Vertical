@@ -49,6 +49,22 @@ const GROUPS := [
 		["lab_crawl_fwd", "Gateo adelante"], ["lab_crawl_back", "Gateo hacia atrás"],
 		["lab_prone_fwd", "Tendido boca abajo avanzando"], ["lab_prone_back", "Tendido boca abajo retrocediendo"],
 		["lab_prone_back2", "Tendido retrocediendo (2)"]]],
+	["ARMA Y POSTURAS · sacar/guardar, bajar/subir, cubierta, arrodillarse/tenderse (animación libre, sin IK de brazos)", [
+		["lab_t_side_l", "Paso lateral izquierda con rifle alzado"], ["lab_t_side_r", "Paso lateral derecha con rifle alzado"],
+		["lab_t_pull_out", "Sacar el rifle"], ["lab_t_put_away", "Guardar el rifle"],
+		["lab_t_grab_back", "Tomar el rifle de la espalda"], ["lab_t_grab_behind", "Tomar el rifle por detrás del hombro"],
+		["lab_t_grab_side", "Tomar el rifle del costado"], ["lab_t_putback_1", "Colgar el rifle atrás (1)"],
+		["lab_t_putback_2", "Colgar el rifle atrás (2)"], ["lab_t_putback_shoulder", "Colgar el rifle detrás del hombro"],
+		["lab_t_aim_down", "Bajar el rifle (de apuntar a bajo)"], ["lab_t_down_aim", "Subir el rifle (de bajo a apuntar)"],
+		["lab_t_aim_kneel", "Apuntando → arrodillarse"], ["lab_t_kneel_aim", "Arrodillado → apuntar"],
+		["lab_t_stand_kneel", "De pie → arrodillarse"], ["lab_t_kneel_stand", "Arrodillado → de pie"],
+		["lab_t_kneel_prone", "Arrodillado → tenderse"], ["lab_t_prone_kneel", "Tendido → arrodillarse"],
+		["lab_t_prone_idle", "Tendido quieto con rifle"], ["lab_t_cover_cover", "De cubierta a cubierta (de pie)"],
+		["lab_t_crouch_cover_cover", "De cubierta a cubierta (agachado)"], ["lab_t_cover_look", "Asomarse desde la cubierta"],
+		["lab_t_emerging", "Salir de la cubierta avanzando"], ["lab_t_reload_walk", "Recargar caminando"],
+		["lab_t_reload_stand", "Recargar de pie"], ["lab_t_peek", "Asomarse a la esquina (pistola)"],
+		["lab_t_turn_1", "Giro con rifle (1)"], ["lab_t_turn_3", "Giro con rifle 180° (3)"],
+		["lab_t_walk_stop", "Caminar y frenar con rifle"]]],
 	["MUERTES DEL JUEGO (se ven una vez; REPETIR para ver de nuevo)", [
 		["death_head", "Juego: tiro a la cabeza"], ["death_fall_back", "Juego: cae hacia atrás"], ["death_fall_fwd", "Juego: cae hacia adelante"], ["death_chest", "Juego: pecho, hacia atrás"],
 		["death_front", "Juego: de frente (pack rifle)"], ["death_back", "Juego: por la espalda (pack rifle)"]]],
@@ -262,7 +278,7 @@ func _select(id: String) -> void:
 	_cur = id
 	actor.lab_anim = id
 	actor.lab_speed = _speed
-	var death := id.begins_with("death_") or id.begins_with("lab_d_")
+	var death := id.begins_with("death_") or id.begins_with("lab_d_") or id.begins_with("lab_t_")
 	actor.lab_free = death
 	actor._play(id, 0.12, _speed, true)
 	var a: Animation = actor.ap.get_animation(id) if actor.ap else null
