@@ -540,7 +540,8 @@ for g in GAL:
     for k in range(len(g["pm"]) - 1):
         (ax, az), (bx, bz) = g["pm"][k], g["pm"][k + 1]
         L_ = math.hypot(bx - ax, bz - az); ang = math.degrees(math.atan2(bz - az, bx - ax))
-        P("box", (ax + bx) / 2, (az + bz) / 2, -0.04, L_ + g["wm"], 0.04, g["wm"], g["piso"], False, rot=ang, tag="piso_mina")
+        _n[0] += 1                                   # cada tramo 2–20 mm más alto que el anterior: en los cruces no quedan pisos coplanares (Cycles los sombrea en negro)
+        P("box", (ax + bx) / 2, (az + bz) / 2, -0.04, L_ + g["wm"], 0.04 + 0.002 * (_n[0] % 10 + 1), g["wm"], g["piso"], False, rot=ang, tag="piso_mina")
 
 # rieles con durmientes, tablones en las paredes, postes, vigas, faroles y vagonetas
 lamps = []
