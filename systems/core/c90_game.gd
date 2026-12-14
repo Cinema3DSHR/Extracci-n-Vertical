@@ -31,6 +31,11 @@ var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mie
 var _vis_t := 0.0
 var _style_t := 0.0
 var _styled := {}
+var _btn_ctx: Button            ## botón de contexto: VOLAR (cerca de una puerta cerrada) · ARRASTRAR / SOLTAR (cerca de un compañero caído)
+var _btn_ctx2: Button           ## REANIMAR (cerca de un compañero caído)
+var _btn_prone: Button
+var _btn_sh: Button
+var _keys_prev := {}
 
 func _ready() -> void:
 	PlayerController.setup_input_map()
@@ -71,6 +76,7 @@ func _ready() -> void:
 	add_child(controller)
 	_build_ui()
 	_build_lean_buttons()
+	_build_operator_buttons()
 	map.set_focus(player.global_position)
 	Sfx.ambient("amb_wind", -30.0)
 
@@ -127,6 +133,7 @@ func _spawn_player() -> void:
 		w.set_ammo("std")
 		w.reserves.erase("__ninguno")
 	BackGear.update(player)
+	player.with_pack = true                             # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
 	player.died.connect(func(_i): get_tree().create_timer(2.5, true, false, true).timeout.connect(_respawn_player))
 
@@ -137,6 +144,8 @@ func _respawn_player() -> void:
 	camera.target = player
 	hud.player = player
 	controller.actor = player
+	_btn_prone.text = "TENDERSE"
+	_btn_sh.text = "HOMBRO D"
 
 func _spawn_npc(n: Dictionary) -> void:
 	var a = ActorS.new()
@@ -197,6 +206,8 @@ func _process(dt: float) -> void:
 			h += 1
 		_lean_val = clampf(_lean_val + float(clampi(h, -1, 1)) * dt * 0.8, -1.0, 1.0)
 		player.lean_in = _lean_val
+		_operator_keys()
+		_update_ctx()
 		_vis_t -= dt
 		if _vis_t <= 0.0:
 			_vis_t = 0.08
@@ -253,6 +264,84 @@ func _build_lean_buttons() -> void:
 			b.button_up.connect(func(): _lean_hold = 0)
 		hud_layer.add_child(b)
 
+## Botones del operador (debajo de los de inclinarse). Teclado: Z tenderse · X hombro · B mochila · V volar puerta / arrastrar.
+## ABRIR una puerta es el botón USAR de siempre; PATEARLA es GOLPE cerca de la puerta (c90_actor._melee).
+func _build_operator_buttons() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var x0 := vp.x * 0.09
+	var y0 := vp.y * 0.50 + 80.0
+	_btn_prone = _op_button("TENDERSE", Vector2(x0, y0), func(): _toggle_prone())
+	_btn_sh = _op_button("HOMBRO D", Vector2(x0 + 140, y0), func(): _toggle_shoulder())
+	_op_button("MOCHILA", Vector2(x0 + 280, y0), func(): if player and is_instance_valid(player): player.backpack())
+	_btn_ctx = _op_button("VOLAR", Vector2(x0 + 420, y0), func(): _ctx_action())
+	_btn_ctx.visible = false
+	_btn_ctx2 = _op_button("REANIMAR", Vector2(x0 + 560, y0), func():
+		var c: Array = _ctx_target()
+		if c[0] == "ARRASTRAR":
+			player.revive(c[1]))
+	_btn_ctx2.visible = false
+
+func _op_button(text: String, pos: Vector2, cb: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.size = Vector2(130, 60)
+	b.position = pos
+	b.modulate = Color(1, 1, 1, 0.75)
+	b.pressed.connect(cb)
+	hud_layer.add_child(b)
+	return b
+
+func _toggle_prone() -> void:
+	if player and is_instance_valid(player):
+		player.prone_in = not player.prone_in
+		_btn_prone.text = "PARARSE" if player.prone_in else "TENDERSE"
+
+## HOMBRO: elige el hombro de tiro cuando el tronco está recto (con la inclinación automática, asomarse a la izquierda lo pasa solo al izquierdo).
+func _toggle_shoulder() -> void:
+	if player and is_instance_valid(player):
+		player.shoulder_left = not player.shoulder_left
+		_btn_sh.text = "HOMBRO I" if player.shoulder_left else "HOMBRO D"
+
+func _operator_keys() -> void:
+	for k in [KEY_Z, KEY_X, KEY_B, KEY_V]:
+		var on := Input.is_key_pressed(k)
+		if on and not _keys_prev.get(k, false):
+			match k:
+				KEY_Z: _toggle_prone()
+				KEY_X: _toggle_shoulder()
+				KEY_B: player.backpack()
+				KEY_V: _ctx_action()
+		_keys_prev[k] = on
+
+func _ctx_target():
+	if player._drag != null:
+		return ["SOLTAR", null]
+	var d = player._door_near()
+	if d != null and d.can_kick():
+		return ["VOLAR", d]
+	for a in get_tree().get_nodes_in_group("actors"):
+		if a != player and is_instance_valid(a) and a.state == Actor.State.DOWN and a.team == player.team and (a as Node3D).global_position.distance_to(player.global_position) < 1.6:
+			return ["ARRASTRAR", a]
+	return ["", null]
+
+func _update_ctx() -> void:
+	if _btn_ctx == null:
+		return
+	var c: Array = _ctx_target()
+	_btn_ctx.visible = c[0] != ""
+	_btn_ctx.text = c[0]
+	_btn_ctx2.visible = c[0] == "ARRASTRAR"
+
+func _ctx_action() -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var c: Array = _ctx_target()
+	match c[0]:
+		"SOLTAR": player.drag_stop()
+		"VOLAR": player.door_breach(c[1])
+		"ARRASTRAR": player.drag_start(c[1])
+
 # ---------------------------------------------------------------------------------------------- interfaz
 
 func _build_ui() -> void:
@@ -308,6 +397,22 @@ func _toggle_panel() -> void:
 	kc.button_pressed = Opt.killcam
 	kc.toggled.connect(func(on): Opt.killcam = on)
 	v.add_child(kc)
+	var ac := CheckButton.new()
+	ac.text = "Cambio de hombro automático al inclinarse"
+	ac.button_pressed = player.shoulder_auto
+	ac.toggled.connect(func(on): player.shoulder_auto = on)
+	v.add_child(ac)
+	var mrow := HBoxContainer.new()
+	v.add_child(mrow)
+	var ml := Label.new()
+	ml.text = "Arma blanca: "
+	mrow.add_child(ml)
+	var mo := OptionButton.new()
+	for it in ["Cuchillo", "Machete", "Espada"]:
+		mo.add_item(it)
+	mo.selected = ["", "machete", "espada"].find(player.melee_style)
+	mo.item_selected.connect(func(i): player.melee_style = ["", "machete", "espada"][i])
+	mrow.add_child(mo)
 	var row := HBoxContainer.new()
 	v.add_child(row)
 	var b1 := Button.new()

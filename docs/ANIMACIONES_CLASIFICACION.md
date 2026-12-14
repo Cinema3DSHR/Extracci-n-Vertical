@@ -1,7 +1,7 @@
 # Animaciones de C90: clasificación corregida, datos medidos y tarea para un modelo potente
 
-Estado: **preparado para entregar a un modelo más potente (Opus 5.5)**. Lo hecho acá es medición, reclasificación, el espejo que faltaba y el laboratorio actualizado.
-La integración en el actor (`c90_actor.gd`) y la lógica de muertes por zona de impacto **no está hecha**: ver «Tarea para el modelo potente».
+Estado (14/12/2026, 0.50): **integración HECHA**. El registro de qué clip hace qué y dónde se conecta es `systems/actor/c90_anim_set.gd` →
+`docs/ANIMACIONES_OPERADOR.md`; las reglas tácticas en `docs/CQB_REGLAS.md`. Este documento queda como historia de la medición y la clasificación.
 
 ## 1. Qué corrigió el dueño (14/12/2026, probando el laboratorio en el celular)
 * «Agachado con rifle (1)» y «(2)» **no son agachados**: son el **paso táctico lento** de equipo en habitación (un paso a la vez, silueta apenas baja, apuntando).

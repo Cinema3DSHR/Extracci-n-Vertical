@@ -1191,7 +1191,7 @@
    "inplace_y": false
   },
   "lab_t_reload_walking": {
-   "src": "packs/Basic_Shooter_Pack/reloading.fbx",
+   "src": "animaciones/armas_shooter/Reloading.fbx",
    "loop": false,
    "inplace": true,
    "inplace_y": false
@@ -1216,6 +1216,182 @@
   },
   "lab_t_pistol_aim_holster": {
    "src": "animaciones/armas_shooter/Pistol_Aim.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_kick_door": {
+   "src": "animaciones/armas_shooter/Rifle_Turn_And_Kick.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "t0": 1.0,
+   "t1": 2.7,
+   "pin": 0.0
+  },
+  "lab_a_kick_door_full": {
+   "src": "animaciones/armas_shooter/Rifle_Turn_And_Kick.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_cpr": {
+   "src": "animaciones/otras/Administering_Cpr.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_cpr_receive": {
+   "src": "animaciones/interaccion/Receiving_Cpr.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_open_lid": {
+   "src": "animaciones/interaccion/Opening_A_Lid.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_vault": {
+   "src": "animaciones/saltos_parkour/Vault_Over_Box.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "t0": 0.25,
+   "t1": 1.9,
+   "pin": 0.0
+  },
+  "lab_a_rifle_butt": {
+   "src": "animaciones/armas_shooter/Rifle_Punch.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.2
+  },
+  "lab_a_pistol_whip": {
+   "src": "animaciones/armas_shooter/Pistol_Whip.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.2
+  },
+  "lab_a_machete_h": {
+   "src": "packs/Pro_Melee_Axe_Pack/standing_melee_attack_horizontal.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.2
+  },
+  "lab_a_machete_down": {
+   "src": "packs/Pro_Melee_Axe_Pack/standing_melee_attack_downward.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.2
+  },
+  "lab_a_machete_back": {
+   "src": "packs/Pro_Melee_Axe_Pack/standing_melee_attack_backhand.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.2
+  },
+  "lab_a_machete_idle": {
+   "src": "packs/Pro_Melee_Axe_Pack/standing_idle.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_sword_draw": {
+   "src": "packs/Lite_Sword_and_Shield_Pack/draw_sword_1.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_sword_sheath": {
+   "src": "packs/Lite_Sword_and_Shield_Pack/sheath_sword_1.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_sword_slash": {
+   "src": "packs/Great_Sword_Pack/great_sword_slash.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.2
+  },
+  "lab_a_choke": {
+   "src": "animaciones/caminar_correr/Strangling.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "t0": 6.8,
+   "t1": 14.5,
+   "pin": 0.0
+  },
+  "lab_a_react_left": {
+   "src": "packs/Pro_Melee_Axe_Pack/standing_react_large_from_left.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.3
+  },
+  "lab_a_react_right": {
+   "src": "packs/Pro_Melee_Axe_Pack/standing_react_large_from_right.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.3
+  },
+  "lab_a_react_head": {
+   "src": "packs/Pro_Longbow_Pack/standing_react_small_from_headshot.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.3
+  },
+  "lab_a_carry": {
+   "src": "animaciones/trabajo_acciones/Carrying.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_carry_walk": {
+   "src": "animaciones/caminar_correr/Walking_16.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_door_in": {
+   "src": "animaciones/interaccion/Opening_Door_Inwards.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_door_out": {
+   "src": "animaciones/interaccion/Open_Door_Outwards.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false
+  },
+  "lab_a_search": {
+   "src": "animaciones/trabajo_acciones/Searching_Pockets.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.0
+  },
+  "lab_a_climb_through": {
+   "src": "animaciones/saltos_parkour/Climbing_Down_2.fbx",
+   "loop": false,
+   "inplace": true,
+   "inplace_y": false,
+   "pin": 0.0
+  },
+  "lab_a_inspect_rifle": {
+   "src": "animaciones/trabajo_acciones/Inspecting.fbx",
    "loop": false,
    "inplace": true,
    "inplace_y": false

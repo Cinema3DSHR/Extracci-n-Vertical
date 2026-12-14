@@ -22,6 +22,10 @@ func _init() -> void:
 		var names := ap.get_animation_list()
 		var raw: Animation = ap.get_animation("mixamo_com" if "mixamo_com" in names else names[0])
 		var anim := _clean(raw, ratio, def.get("loop", false), def.get("inplace", true), def.get("inplace_y", false))
+		if def.has("t0") or def.has("t1"):
+			anim = _trim(anim, float(def.get("t0", 0.0)), float(def.get("t1", anim.length)))
+		if def.has("pin"):
+			_pin(anim, float(def.pin))
 		lib.add_animation(id, anim)
 		scene.free()
 	# Espejos: "mirror_of": id → copia con izquierda/derecha intercambiadas (necesita el esqueleto del FBX de origen)
@@ -38,6 +42,50 @@ func _init() -> void:
 	print("saved ", path, " anims=", lib.get_animation_list().size(), " err=", err)
 	_save_ref(out_dir.path_join("ref_skeleton.json"))
 	quit()
+
+## Fija la cadera en XZ en las ACCIONES (no ciclos): "pin": k en anims.json deja sólo k·(desplazamiento) del clip (0 = clavada).
+## El in-place de _clean sólo quita la deriva lineal; en una acción (salto de ventana, culatazo, patada) la cadera se va 0,6–1,2 m a mitad
+## del clip y el modelo se sale de la cápsula. Lo que el clip avanza de verdad lo pone el código (tween hacia el punto de llegada).
+func _pin(a: Animation, keep: float) -> void:
+	for i in a.get_track_count():
+		if a.track_get_type(i) != Animation.TYPE_POSITION_3D or not str(a.track_get_path(i)).ends_with(HIPS):
+			continue
+		var n := a.track_get_key_count(i)
+		if n == 0:
+			continue
+		var p0: Vector3 = a.track_get_key_value(i, 0)
+		for k in n:
+			var p: Vector3 = a.track_get_key_value(i, k)
+			p.x = p0.x + (p.x - p0.x) * keep
+			p.z = p0.z + (p.z - p0.z) * keep
+			a.track_set_key_value(i, k, p)
+	a.set_meta("pin", keep)
+
+## Recorte [t0, t1] (segundos del clip original): "t0"/"t1" en anims.json. Para quedarse con la parte útil de un clip largo
+## (p. ej. la patada después del giro, el salto sin la carrera previa). Las claves se re-muestrean cada 1/30 s.
+func _trim(src: Animation, t0: float, t1: float) -> Animation:
+	t0 = clampf(t0, 0.0, src.length)
+	t1 = clampf(t1, t0 + 0.05, src.length)
+	var a := Animation.new()
+	a.length = t1 - t0
+	a.loop_mode = src.loop_mode
+	for i in src.get_track_count():
+		var ty := src.track_get_type(i)
+		if ty != Animation.TYPE_ROTATION_3D and ty != Animation.TYPE_POSITION_3D:
+			continue
+		var t := a.add_track(ty)
+		a.track_set_path(t, src.track_get_path(i))
+		var n := int(ceil((t1 - t0) * 30.0))
+		for k in n + 1:
+			var tt := minf(t0 + float(k) / 30.0, t1)
+			if ty == Animation.TYPE_ROTATION_3D:
+				a.rotation_track_insert_key(t, tt - t0, src.rotation_track_interpolate(i, tt))
+			else:
+				a.position_track_insert_key(t, tt - t0, src.position_track_interpolate(i, tt))
+	for m in src.get_meta_list():
+		a.set_meta(m, src.get_meta(m))
+	a.set_meta("trim", [t0, t1])
+	return a
 
 func _hips_y(path: String) -> float:
 	var n: Node = load(path).instantiate()

@@ -58,6 +58,39 @@ Buscadas y disponibles para la próxima etapa: apuntar arriba/abajo (no hace fal
 (`Baseball_*`), hacha (`Pro_Melee_Axe_Pack`, 30 clips), arco (`Longbow_Aiming_Pack`, `Pro_Longbow_Pack`),
 cobertura (`Action_Adventure_Pack/*cover*`), cuerdas (`Climbing_A_Rope*`).
 
+### Acciones del operador (0.50, `lab_a_*`, 26 clips de mixamo-respaldo, sólo lectura)
+Qué hace cada una y dónde se conecta: `docs/ANIMACIONES_OPERADOR.md`. Recortes y cadera fija se aplican al construir (`tools/anim_builder/build.gd`):
+el original no se toca. Las recargas, el cambio de hombro, sacar/guardar el arma, la puerta a mano, la mochila y el arrastre son **procedurales** (IK, `systems/actor/c90_moves.gd`), sin recurso externo.
+
+| Clip | Fuente (mixamo-respaldo) | Ajuste |
+|---|---|---|
+| `lab_a_kick_door` | `animaciones/armas_shooter/Rifle_Turn_And_Kick.fbx` | recorte 1.0–2.7 s, cadera fija 0.0 |
+| `lab_a_kick_door_full` | `animaciones/armas_shooter/Rifle_Turn_And_Kick.fbx` |  |
+| `lab_a_cpr` | `animaciones/otras/Administering_Cpr.fbx` |  |
+| `lab_a_cpr_receive` | `animaciones/interaccion/Receiving_Cpr.fbx` |  |
+| `lab_a_open_lid` | `animaciones/interaccion/Opening_A_Lid.fbx` |  |
+| `lab_a_vault` | `animaciones/saltos_parkour/Vault_Over_Box.fbx` | recorte 0.25–1.9 s, cadera fija 0.0 |
+| `lab_a_rifle_butt` | `animaciones/armas_shooter/Rifle_Punch.fbx` | cadera fija 0.2 |
+| `lab_a_pistol_whip` | `animaciones/armas_shooter/Pistol_Whip.fbx` | cadera fija 0.2 |
+| `lab_a_machete_h` | `packs/Pro_Melee_Axe_Pack/standing_melee_attack_horizontal.fbx` | cadera fija 0.2 |
+| `lab_a_machete_down` | `packs/Pro_Melee_Axe_Pack/standing_melee_attack_downward.fbx` | cadera fija 0.2 |
+| `lab_a_machete_back` | `packs/Pro_Melee_Axe_Pack/standing_melee_attack_backhand.fbx` | cadera fija 0.2 |
+| `lab_a_machete_idle` | `packs/Pro_Melee_Axe_Pack/standing_idle.fbx` |  |
+| `lab_a_sword_draw` | `packs/Lite_Sword_and_Shield_Pack/draw_sword_1.fbx` |  |
+| `lab_a_sword_sheath` | `packs/Lite_Sword_and_Shield_Pack/sheath_sword_1.fbx` |  |
+| `lab_a_sword_slash` | `packs/Great_Sword_Pack/great_sword_slash.fbx` | cadera fija 0.2 |
+| `lab_a_choke` | `animaciones/caminar_correr/Strangling.fbx` | recorte 6.8–14.5 s, cadera fija 0.0 |
+| `lab_a_react_left` | `packs/Pro_Melee_Axe_Pack/standing_react_large_from_left.fbx` | cadera fija 0.3 |
+| `lab_a_react_right` | `packs/Pro_Melee_Axe_Pack/standing_react_large_from_right.fbx` | cadera fija 0.3 |
+| `lab_a_react_head` | `packs/Pro_Longbow_Pack/standing_react_small_from_headshot.fbx` | cadera fija 0.3 |
+| `lab_a_carry` | `animaciones/trabajo_acciones/Carrying.fbx` |  |
+| `lab_a_carry_walk` | `animaciones/caminar_correr/Walking_16.fbx` |  |
+| `lab_a_door_in` | `animaciones/interaccion/Opening_Door_Inwards.fbx` |  |
+| `lab_a_door_out` | `animaciones/interaccion/Open_Door_Outwards.fbx` |  |
+| `lab_a_search` | `animaciones/trabajo_acciones/Searching_Pockets.fbx` | cadera fija 0.0 |
+| `lab_a_climb_through` | `animaciones/saltos_parkour/Climbing_Down_2.fbx` | cadera fija 0.0 |
+| `lab_a_inspect_rifle` | `animaciones/trabajo_acciones/Inspecting.fbx` |  |
+
 ### Anatomía (rayos X) — reemplazada en 0.2 por Z-Anatomy completa (ver docs/ANATOMIA.md)
 
 `tools/anatomy/build_anatomy.py` toma huesos, órganos (sin cámaras ni conductos chicos), cerebro y 141 vasos

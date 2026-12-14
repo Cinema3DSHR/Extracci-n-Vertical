@@ -209,6 +209,37 @@ func t_c90() -> String:
 				break
 		if not npc.is_dead():
 			err = "el disparo desde arriba no mató al NPC"
+	# botones del operador (TENDERSE / HOMBRO / MOCHILA): el estado cambia y vuelve (la cámara de muerte deja el tiempo lento un rato:
+	# se espera por cuadros con margen y se corta apenas cambia)
+	if err == "":
+		g.player.inp.fire = false
+		if g._btn_prone == null or g._btn_sh == null or not g.player.with_pack:
+			err = "faltan los botones del operador o la mochila"
+	if err == "":
+		g._toggle_prone()
+		for i in 900:
+			await get_tree().physics_frame
+			if g.player.posture == "prone":
+				break
+		if g.player.posture != "prone":
+			err = "TENDERSE no llevó al operador a tierra (postura %s)" % g.player.posture
+	if err == "":
+		g._toggle_prone()
+		for i in 900:
+			await get_tree().physics_frame
+			if g.player.posture == "stand":
+				break
+		if g.player.posture != "stand":
+			err = "PARARSE no lo levantó (postura %s)" % g.player.posture
+	if err == "":
+		g._toggle_shoulder()
+		if not g.player.shoulder_left or g._btn_sh.text != "HOMBRO I":
+			err = "HOMBRO no cambió la preferencia"
+		g._toggle_shoulder()
+	if err == "":
+		g.player.backpack()
+		if str(g.player._proc.get("id", "")) != "mochila":
+			err = "MOCHILA no empezó la acción"
 	g.queue_free()
 	return err
 

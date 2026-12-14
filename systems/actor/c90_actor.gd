@@ -8,6 +8,9 @@ extends Actor
 
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
+const IKS := preload("res://systems/actor/c90_arm_ik.gd")
+const SET := preload("res://systems/actor/c90_anim_set.gd")
+const MV := preload("res://systems/actor/c90_moves.gd")
 const WEAPON_LEN := 1.0                 ## cuánto sobresale el fusil por delante del pecho (m): si hay pared más cerca, el cuerpo «retrocede» visualmente
 const STRAFE_SPEED := 1.25              ## m/s a los que corresponde el ciclo de las animaciones de caminar de costado
 
@@ -20,6 +23,28 @@ var gait := "idle"                      ## idle / sneak / walk / run
 const SNEAK_MAX := 0.85
 var _push := 0.0
 var _lean_ray_cd := 0.0
+## ---- operador táctico (ver docs/ANIMACIONES_OPERADOR.md: qué hace cada animación y dónde se conecta)
+var posture := "stand"                  ## stand (de pie) · crouch (agachado, cadera baja) · prone (cuerpo a tierra)
+var prone_in := false                   ## lo manda el juego (botón TENDERSE / tecla Z)
+var shoulder_left := false              ## preferencia: tirar desde el hombro izquierdo (botón HOMBRO)
+var shoulder_auto := true               ## inclinarse a la izquierda pasa el fusil al hombro izquierdo; a la derecha, al derecho
+var melee_style := ""                   ## arma blanca: "" cuchillo · "machete" · "espada"
+var with_pack := false                  ## lleva mochila visible (la mochila de la acción MOCHILA)
+var xik                                 ## el mismo ik (c90_arm_ik), sin tipo: para usar sus miembros nuevos
+var _sh := 0.0                          ## 0 = hombro derecho … 1 = izquierdo (animado)
+var _sh_left := false
+var _proc := {}                         ## acción procedural en curso (ver _start_proc)
+var _rl := {}                           ## recarga en curso
+var _hits: Array = []                   ## últimos impactos [tiempo, daño] (ráfagas → otra muerte)
+var _flinch := Vector3.ZERO             ## sacudón del tronco por un impacto (x adelante/atrás, z costado; rad)
+var _yaw_off := 0.0                     ## giro extra del cuerpo durante una acción (la patada viene después de un giro)
+var _drag = null                        ## compañero / cuerpo que arrastra
+var _drag_prev := "stand"
+var _stowed := {}                       ## slot → copia visual del arma guardada (fusil en la espalda, pistola en la funda)
+var _props := {}                        ## utilería: cargador / cartucho en la mano, mochila
+var _melee_keep := false                ## el golpe se da con el arma en la mano (culatazo): no se esconde
+var _cycle_t := 0.0                     ## bombeo / cerrojo en curso
+var _cycle_len := 0.0
 
 func _ready() -> void:
 	super._ready()
@@ -29,6 +54,28 @@ func _ready() -> void:
 	facing = 1.0
 	var cs := _cap.shape as CapsuleShape3D
 	cs.radius = 0.36                    # más ancho que en el 2.5D: el cuerpo (hombros, fusil) no debe meterse en paredes ni muebles
+
+## El cuerpo de siempre, pero con el IK de operador (c90_arm_ik: cambio de hombro y modo títere) en lugar del ArmIK base.
+func _build_body() -> void:
+	super._build_body()
+	var old := ik
+	var n = IKS.new()
+	old.name = "ArmIK_base"
+	n.name = "ArmIK"
+	var idx := old.get_index()
+	skel.add_child(n)
+	skel.move_child(n, idx)
+	n.setup()
+	n.curl_r = old.curl_r
+	n.curl_l = old.curl_l
+	n.grip_r = old.grip_r
+	n.grip_l = old.grip_l
+	n.enabled_arms = false
+	n.weapon_node = slot
+	skel.remove_child(old)
+	old.free()
+	ik = n
+	xik = n
 
 func _physics_process(delta: float) -> void:
 	_time += delta
@@ -51,6 +98,8 @@ func _physics_process(delta: float) -> void:
 	if state != State.DEAD:
 		_update_aim(delta)
 		_handle_weapon_input(delta)
+	if state != State.DEAD:
+		_posture_update()
 	if state == State.GROUND or state == State.AIR:
 		state = State.GROUND
 		_move_top(delta)
@@ -59,6 +108,12 @@ func _physics_process(delta: float) -> void:
 	global_position.y = 0.0
 	velocity.y = 0.0
 	_update_action(delta)
+	_update_proc(delta)
+	_update_drag()
+	if state != State.DEAD and is_player:
+		_find_interactable()
+		if inp.jump and state == State.GROUND and _proc.is_empty():
+			vault_window()
 	inp.clear_edges()
 
 # ---------------------------------------------------------------- apuntado (sin el «espejo» del 2.5D)
@@ -105,7 +160,9 @@ func _move_top(delta: float) -> void:
 	var raw := inp.move if stunned <= 0.0 and _action_anim == "" else inp.move * 0.3
 	if _action_anim in ["punch_jab", "punch_cross", "punch_hook", "kick_front", "kick_side", "stab", "stab_reverse", "throw_grenade"]:
 		raw *= 0.25
-	crouching = inp.crouch and state == State.GROUND
+	if not _proc.is_empty() and bool(_proc.get("lock", true)):
+		raw = Vector2.ZERO
+	crouching = posture != "stand"
 	var tilt := clampf(raw.length(), 0.0, 1.0)
 	var dir := Vector3(raw.x, 0.0, -raw.y).normalized() if tilt > 0.01 else Vector3.ZERO
 	# Tres marchas según cuánto se inclina el joystick: despacito = SIGILO (paso corto, silueta baja, apuntando), medio = paso táctico, a fondo = corre
@@ -124,12 +181,20 @@ func _move_top(delta: float) -> void:
 		gait = "idle"
 		spd = 0.0
 	spd *= (1.0 if is_player else 0.8) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
-	if crouching:
+	if posture == "prone":
+		# cuerpo a tierra: se avanza o se retrocede en el eje del arma (de costado casi nada)
+		var fk := dir.dot(aim_world())
+		spd = minf(spd, 0.32 if fk > 0.0 else 0.28) * clampf(absf(fk) * 1.2, 0.2, 1.0)
+	elif crouching:
 		spd = minf(spd, 1.0)
 	elif weapon() != null and dir.length() > 0.0 and gait != "run":
 		var fwd_k := dir.dot(aim_world())
 		if fwd_k < 0.35:
 			spd *= lerpf(0.72, 1.0, clampf((fwd_k + 1.0) / 1.35, 0.0, 1.0))        # de costado y de espaldas: más lento
+	if gait == "sneak" and weapon() != null and dir.length() > 0.0 and absf(dir.dot(aim_world())) < 0.5:
+		spd *= 0.6                      # paso lateral táctico (abrir y juntar): más corto que el de frente
+	if _drag != null:
+		spd = minf(spd, 0.8)
 	if stunned > 0.0:
 		spd *= 0.4
 	if injuries.paralysis:
@@ -146,7 +211,7 @@ func _move_top(delta: float) -> void:
 	velocity = v
 	move_and_slide()
 	_crouch_shape(crouching)
-	noise_level = lerpf(noise_level, v.length() * (0.8 if gait == "sneak" else 2.0), 0.1)
+	noise_level = lerpf(noise_level, v.length() * (0.8 if gait == "sneak" or posture == "prone" else 2.0), 0.1)
 
 func _move_stopped(delta: float) -> void:
 	velocity = Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, DECEL * delta)
@@ -201,10 +266,18 @@ func _loco_anim() -> Array:
 	var aspeed := v.length()
 	var w := weapon()
 	var pistol := w != null and w.is_pistol
+	if _drag != null:
+		return ["cwalk_b", clampf(aspeed / float(CLIP_SPEED.cwalk_b), 0.4, 1.2)] if aspeed > 0.1 else ["crouch_aim", 1.0]
+	if posture == "prone":
+		if aspeed < 0.06:
+			return ["lab_t_prone_idle", 1.0]
+		var fwdp := v.dot(aim_world()) >= 0.0
+		return ["lab_prone_fwd" if fwdp else "lab_prone_back", clampf(aspeed / (0.24 if fwdp else 0.29), 0.4, 1.6)]
 	if crouching:
 		if aspeed < 0.12:
 			return ["crouch_aim" if w else "crouch_idle", 1.0]
-		return ["cwalk_" + SUF[_sector()], clampf(aspeed / 1.0, 0.5, 1.4)]
+		var cn: String = "cwalk_" + SUF[_sector()]
+		return [cn, clampf(aspeed / float(CLIP_SPEED.get(cn, 1.3)), 0.45, 1.4)]
 	if injuries.leg_broken:
 		if aspeed < 0.12:
 			return ["injured_idle" if w == null else ("pistol_idle" if pistol else "idle_aim"), 1.0]
@@ -217,17 +290,26 @@ func _loco_anim() -> Array:
 		return ["knife_idle" if current == "knife" else "idle", 1.0]
 	var sec := _sector()
 	var n: String
-	if gait == "sneak" and not crouching:
-		# silueta baja, paso corto, caminando apuntando (las manos las pone el IK del arma): adelante / de lado; de espaldas no hay clip propio → paso corto de siempre
-		if sec in [0, 1, 7]:
-			n = "sneak_f"
-		elif sec in [2, 3]:
-			n = "sneak_r"
-		elif sec in [5, 6]:
-			n = "sneak_l"
+	if pistol:
+		var back := sec in [3, 4, 5]
+		if gait == "run":
+			n = "pistol_run_b" if back else "pistol_run_f"
 		else:
-			n = "walk_b"
-		return [n, clampf(aspeed / 0.9, 0.5, 1.4)]
+			n = "pistol_walk_b" if back else "pistol_walk_f"
+		return [n, clampf(aspeed / float(CLIP_SPEED[n]), 0.45, 1.5)]
+	if gait == "sneak" and w != null:
+		# PASO TÁCTICO LENTO (un pie por vez, apuntando): adelante / lateral «abrir y juntar» / atrás (docs/CQB_REGLAS.md)
+		var role := "tactico_lento_adelante"
+		if sec in [2]:
+			role = "tactico_lento_derecha"
+		elif sec in [6]:
+			role = "tactico_lento_izquierda"
+		elif sec in [3, 4, 5]:
+			role = "tactico_lento_atras"
+		var rd: Dictionary = SET.ROLES[role]
+		return [str(rd.clip), clampf(aspeed / float(rd.ref), 0.5, 1.7)]
+	if gait == "sneak":
+		return ["sneak_f" if sec in [0, 1, 7] else "walk_" + SUF[sec], clampf(aspeed / 0.9, 0.5, 1.4)]
 	if gait == "run":
 		n = "run_" + SUF[sec]
 		return [n, clampf(aspeed / float(CLIP_SPEED.get(n, 3.3)), 0.6, 1.4)]
@@ -242,7 +324,8 @@ func _lean_vec() -> Vector3:
 func _update_visual(delta: float) -> void:
 	if model == null:
 		return
-	if _action_anim == "" and state in [State.GROUND, State.AIR]:
+	var proc_anim := str(_proc.get("anim", ""))
+	if _action_anim == "" and proc_anim == "" and state in [State.GROUND, State.AIR]:
 		var la := _loco_anim()
 		if lab_anim != "":
 			la = [lab_anim, lab_speed]
@@ -250,50 +333,134 @@ func _update_visual(delta: float) -> void:
 	# el cuerpo mira hacia donde apunta (sin arma: hacia donde camina)
 	var look := aim_world()
 	var w := weapon()
-	if w == null and velocity.length() > 0.5:
+	if w == null and velocity.length() > 0.5 and _drag == null:
 		look = Vector3(velocity.x, 0, velocity.z).normalized()
 	var target_yaw := atan2(look.x, look.z)
 	_yaw = lerp_angle(_yaw, target_yaw, clampf(delta * 14.0, 0.0, 1.0))
-	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if state == State.GROUND else 0.0, delta * 2.0)
+	var can_lean := state == State.GROUND and posture != "prone" and _proc.is_empty() and _drag == null
+	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if can_lean else 0.0, delta * 2.0)
 	_lean_ray_cd -= delta
 	if _lean_ray_cd <= 0.0:                      # fusil contra una pared: el cuerpo se echa hacia atrás para que el cañón no la atraviese
 		_lean_ray_cd = 0.05
-		var o := global_position + Vector3(0, 1.2, 0) + _lean_vec()
+		var o := global_position + Vector3(0, 1.2 if posture == "stand" else (0.8 if posture == "crouch" else 0.25), 0) + _lean_vec()
 		var hit := _ray(o, o + aim_world() * (WEAPON_LEN + 0.15), 1)
 		_push = 0.0 if hit.is_empty() else clampf(WEAPON_LEN + 0.1 - (hit.position as Vector3).distance_to(o), 0.0, 0.7)
-	model.basis = Basis(Vector3.UP, _yaw)                # el cuerpo y los pies no se mueven: sólo se inclina el TRONCO (ik.spine_roll)
+	model.basis = Basis(Vector3.UP, _yaw + _yaw_off)    # el cuerpo y los pies no se mueven: sólo se inclina el TRONCO (ik.spine_roll)
 	var want_pos := _lean_vec() - aim_world() * _push
 	want_pos = Vector3(want_pos.x, 0.0, want_pos.z)
 	model.position = model.position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
-	var aiming := w != null and not lab_free and not menu_pose and state in [State.GROUND, State.AIR] and _action_anim == "" and not w.reloading
-	_ik_w = move_toward(_ik_w, 1.0 if aiming else 0.0, delta * 6.0)
+	_flinch = _flinch * exp(-delta * 7.0)
+	# ---- pose procedural (títere): recarga, sacar/guardar, bombeo/cerrojo, puerta, mochila, tarea con las manos, arrastre
+	var pose := {}
+	if w and state != State.DEAD and not lab_free and not menu_pose:
+		pose = _puppet_pose(w, delta)
+	var aiming := w != null and not lab_free and not menu_pose and state in [State.GROUND, State.AIR] and _action_anim == "" and proc_anim == "" and pose.is_empty()
+	_ik_w = move_toward(_ik_w, 1.0 if (aiming or not pose.is_empty()) else 0.0, delta * 6.0)
 	_update_laser(w, aiming and _ik_w > 0.6)
 	if state == State.DEAD:
 		_ik_w = 0.0
+	if pose.is_empty() and bool(_props.get("slung", false)) and w and state == State.GROUND:
+		_props.slung = false                     # terminó una tarea con las manos: el fusil vuelve de la correa al hombro (no salta)
+		_start_proc("retomar", 0.3, {"lock": false, "pose": func(k: float) -> Dictionary:
+			var B := MV.body(self)
+			var ww := weapon()
+			if ww == null:
+				return {}
+			return {"xf": MV.lerp_xf(MV.slung_xf(self, ww, B), MV.aim_xf(self, ww, B), MV.smooth(k)), "r": {}, "rw": MV.smooth(k), "l": {}, "lw": MV.smooth(k)}})
+		pose = _puppet_pose(w, delta)
+	_update_shoulder(delta, w, aiming)
 	var mb := model.global_basis.orthonormalized()
 	ik.body_fwd = mb.z
 	ik.body_right = -mb.x
 	ik.body_up = Vector3.UP
-	if w and _ik_w > 0.001:
+	xik.puppet = not pose.is_empty()
+	if xik.puppet:
+		xik.puppet_xf = pose.xf
+		xik.puppet_r = pose.get("r", {})
+		xik.puppet_rw = float(pose.get("rw", 1.0))
+		xik.puppet_l = pose.get("l", {})
+		xik.puppet_lw = float(pose.get("lw", 1.0))
+		ik.weapon_target_w = 0.0
+		ik.weapon_aim_dir = Vector3.ZERO
+	elif w and _ik_w > 0.001:
+		var fd := fire_dir()
+		if _flinch.length_squared() > 1e-5:
+			fd = fd.rotated(Vector3.UP, _flinch.z * 0.6).rotated(fd.cross(Vector3.UP).normalized(), -_flinch.x * 0.5)
 		ik.weapon_target = _weapon_target(w)
-		ik.weapon_aim_dir = fire_dir()
+		ik.weapon_aim_dir = fd
 		ik.weapon_butt = w.butt
 		ik.weapon_aim_facing = 1.0
 		ik.weapon_target_w = _ik_w
-		ik.spine_pitch = 0.0
-		ik.head_pitch = 0.0
 		ik.left_grip_weight = 1.0
 		ik.shoulder_open = deg_to_rad(10.0) * _ik_w
 	else:
 		ik.weapon_aim_dir = Vector3.ZERO
 		ik.weapon_target_w = 0.0
-		ik.spine_pitch = 0.0
-		ik.head_pitch = 0.0
-	ik.spine_roll = _lean * deg_to_rad(30.0)
-	ik.head_roll = _lean * deg_to_rad(6.0)
+		ik.left_grip_weight = 0.0 if (_melee_keep or proc_anim != "") else 1.0
+	ik.spine_pitch = _flinch.x + (drag_bend if _drag != null else 0.0) + float(pose.get("bend", 0.0))   # arrastrando: se inclina sobre el herido para tomarlo del chaleco
+	ik.head_pitch = 0.0
+	ik.spine_roll = _lean * deg_to_rad(30.0) + _flinch.z
+	ik.head_roll = _lean * deg_to_rad(6.0) - _sh * deg_to_rad(10.0)
+	xik.shoulder_l = _sh if (aiming and pose.is_empty()) else 0.0
+	xik.support_slide = move_toward(xik.support_slide, 0.4 if posture == "prone" else 0.0, delta * 2.0)
 	ik.enabled_arms = w != null and state != State.DEAD and not lab_free
 	if w and not ik.enabled_arms and state != State.DEAD:
 		_stow_weapon(w, mb)
+	_update_stowed()
+	_update_props(pose)
+
+## Cambio de hombro: automático con la inclinación (◀ = izquierdo, ▶ = derecho; recto = el preferido) o con el botón HOMBRO.
+## Sólo con arma larga al hombro (la pistola se tira a dos manos al centro). Tarda ~0,4 s (el fusil se recoge contra el pecho y cambia).
+func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
+	var ok := w != null and not w.is_pistol and not w.extended
+	if shoulder_auto and ok:
+		if _lean < -0.35:
+			_sh_left = true
+		elif _lean > 0.35:
+			_sh_left = false
+		elif absf(_lean) < 0.2:
+			_sh_left = shoulder_left
+	else:
+		_sh_left = shoulder_left and ok
+	var tgt := 1.0 if (_sh_left and ok and aiming) else 0.0
+	_sh = move_toward(_sh, tgt, delta / 0.4)
+
+## Qué pose procedural corresponde ahora (vacío = ninguna: apunta normal o manda la animación).
+func _puppet_pose(w: Firearm, delta: float) -> Dictionary:
+	if _proc.has("pose") and (_proc.pose as Callable).is_valid():
+		return (_proc.pose as Callable).call(clampf(float(_proc.t) / maxf(float(_proc.dur), 0.001), 0.0, 1.0))
+	if state == State.ACTION:
+		# tarea con las manos (curarse, revisar): el fusil cuelga de la correa al pecho y las manos quedan para la animación
+		var B := MV.body(self)
+		_props.slung = true
+		return {"xf": MV.slung_xf(self, w, B), "r": {}, "rw": 0.0, "l": {}, "lw": 0.0}
+	if _drag != null:
+		return _drag_pose(w)
+	if w.reloading:
+		if _rl.is_empty():
+			var cap := w.mag_cap()
+			_rl = {"total": maxf(w.reload_t, 0.05), "tactical": w.mag > 0, "empty": w.mag == 0, "shells": mini(cap - w.mag, w.reserve), "dropped": false}
+		var k := clampf(1.0 - w.reload_t / float(_rl.total), 0.0, 1.0)
+		var rp := MV.reload_pose(self, w, k, bool(_rl.tactical), bool(_rl.empty), int(_rl.shells))
+		if float(rp.get("drop", -1.0)) >= 0.0 and k >= float(rp.drop) and not bool(_rl.dropped):
+			_rl.dropped = true
+			_drop_mag(w, rp.xf)
+		return rp
+	_rl = {}
+	if w.cycle_left > 0.0 and posture != "prone":
+		var cls := MV.wclass(w)
+		if cls in ["shotgun", "sniper"]:
+			if _cycle_len <= 0.0:
+				_cycle_len = w.cycle_left
+			var c := clampf(1.0 - w.cycle_left / _cycle_len, 0.0, 1.0)
+			var B2 := MV.body(self)
+			var ax := MV.aim_xf(self, w, B2)
+			if cls == "shotgun":
+				return {"xf": ax, "r": {}, "rw": 1.0, "l": MV.pump_frame(w, ax, c), "lw": 1.0}
+			return {"xf": ax, "r": MV.bolt_frame(w, ax, c), "rw": 1.0, "l": {}, "lw": 1.0}
+	else:
+		_cycle_len = 0.0
+	return {}
 
 ## Láser del fusil: línea roja desde la boca del cañón hasta lo primero que toca, en la dirección REAL del disparo (3D, no en el plano z = 0).
 func _update_laser(w: Firearm, on: bool) -> void:
@@ -348,6 +515,582 @@ func _update_laser(w: Firearm, on: bool) -> void:
 	laser_dot.global_position = to
 	laser_dot.visible = not hit.is_empty()
 
+
+# ================================================================ OPERADOR TÁCTICO: posturas, acciones procedurales, muertes y reacciones
+# Qué hace cada cosa y dónde se conecta: docs/ANIMACIONES_OPERADOR.md (registro en c90_anim_set.gd). Técnica: docs/CQB_REGLAS.md.
+
+## Acción procedural: dura `dur` segundos; puede tener un clip (anim) y/o una pose títere (pose: Callable(k) → Dictionary);
+## events = [[k, Callable], …]; lock = no se camina mientras dura; yaw_off = giro extra del cuerpo.
+func _start_proc(id: String, dur: float, o := {}) -> void:
+	_proc = {"id": id, "t": 0.0, "dur": maxf(dur, 0.01), "anim": str(o.get("anim", "")), "pose": o.get("pose", Callable()),
+		"done": o.get("done", Callable()), "lock": bool(o.get("lock", true)), "ev": []}
+	for e in o.get("events", []):
+		(_proc.ev as Array).append([float(e[0]), e[1], false])
+	_yaw_off = float(o.get("yaw_off", 0.0))
+	if _proc.anim != "":
+		_play(_proc.anim, float(o.get("blend", 0.15)), float(o.get("speed", 1.0)), true)
+
+func _update_proc(delta: float) -> void:
+	if _proc.is_empty():
+		return
+	if state == State.DEAD:
+		_proc = {}
+		_yaw_off = 0.0
+		return
+	_proc.t = float(_proc.t) + delta
+	var k := float(_proc.t) / float(_proc.dur)
+	for e in _proc.ev:
+		if not e[2] and k >= float(e[0]):
+			e[2] = true
+			(e[1] as Callable).call()
+	if k >= 1.0 and not _proc.is_empty():
+		var cb: Callable = _proc.done
+		_proc = {}
+		_yaw_off = 0.0
+		_anim = ""
+		if cb.is_valid():
+			cb.call()
+
+func busy() -> bool:
+	return super.busy() or not _proc.is_empty()
+
+## Durante una acción procedural (sacar/guardar, puerta, ventana, mochila) no se dispara ni se recarga; arrastrando sí (a una mano).
+func _handle_weapon_input(delta: float) -> void:
+	if not _proc.is_empty() and str(_proc.id) != "retomar":
+		inp.fire = false
+		inp.reload = false
+		inp.grenade = _grenade_hold
+	super._handle_weapon_input(delta)
+
+## De pie ↔ agachado: inmediato (mezcla de 0,2 s). A tierra y desde tierra: con la transición del fusil (rodilla → cuerpo a tierra).
+func _posture_update() -> void:
+	if _drag != null:
+		return
+	var want := "prone" if prone_in else ("crouch" if inp.crouch else "stand")
+	if want == posture or state != State.GROUND or not _proc.is_empty() or _action_anim != "":
+		crouching = posture != "stand"
+		return
+	if want == "prone":
+		_start_proc("a_tierra", 1.97 / 1.8, {"anim": "lab_t_kneel_prone", "speed": 1.8, "done": func(): posture = "prone"})
+		posture = "crouch"
+	elif posture == "prone":
+		_start_proc("desde_tierra", 1.97 / 1.8, {"anim": "lab_t_prone_kneel", "speed": 1.8, "done": func(): posture = "crouch" if not prone_in else posture})
+		posture = "crouch"
+	else:
+		posture = want
+	crouching = posture != "stand"
+
+# ---------------------------------------------------------------- sacar / guardar
+
+## Cambiar de arma: la que está en la mano se GUARDA (fusil por encima del hombro a la espalda, pistola a la funda) y la nueva se SACA.
+func equip(slot_name: String) -> void:
+	if model == null or not is_inside_tree() or lab_free or str(_proc.get("id", "")) in ["guardar", "sacar"]:
+		super.equip(slot_name)
+		return
+	if slot_name == current:
+		return
+	if slot_name == "knife" and not has_knife:
+		return
+	if slot_name in ["primary", "back", "secondary"] and not weapons.has(slot_name):
+		return
+	var from := weapon()
+	if from == null:
+		_sw_in(slot_name)
+		return
+	from.cancel_reload()
+	_rl = {}
+	_start_proc("guardar", 0.3 if from.is_pistol else 0.42, {"lock": false, "pose": func(k: float) -> Dictionary: return MV.stow_pose(self, from, k),
+		"done": func(): _sw_in(slot_name)})
+
+## Cambio instantáneo (sin sacar/guardar): laboratorio, reaparición.
+func equip_now(slot_name: String) -> void:
+	_proc = {}
+	super.equip(slot_name)
+
+func _sw_in(slot_name: String) -> void:
+	super.equip(slot_name)
+	var w := weapon()
+	if w and model and is_inside_tree():
+		_start_proc("sacar", 0.3 if w.is_pistol else 0.42, {"lock": false, "pose": func(k: float) -> Dictionary: return MV.stow_pose(self, w, 1.0 - k)})
+
+## Lo guardado se VE: el fusil cruzado en la espalda y la pistola en la funda del muslo (copias livianas del modelo).
+func _update_stowed() -> void:
+	for sl in ["primary", "secondary"]:
+		var w = weapons.get(sl)
+		var show: bool = w is Firearm and current != sl and state != State.DEAD and posture != "prone"
+		var n: Node3D = _stowed.get(sl)
+		if not show:
+			if n:
+				n.visible = false
+			continue
+		if n == null or str(n.get_meta("wid", "")) != (w as Firearm).id:
+			if n:
+				n.queue_free()
+			var tmp := Firearm.create((w as Firearm).id)
+			var m: Node3D = tmp.model
+			tmp.remove_child(m)
+			tmp.free()
+			n = Node3D.new()
+			n.top_level = true
+			n.set_meta("wid", (w as Firearm).id)
+			add_child(n)
+			n.add_child(m)
+			_stowed[sl] = n
+		n.visible = true
+		n.global_transform = MV.stowed_xf(self, w, MV.body(self))
+
+# ---------------------------------------------------------------- utilería (cargador, cartucho, mochila)
+
+func _prop_mesh(kind: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	match kind:
+		"shell":
+			var c := CylinderMesh.new()
+			c.top_radius = 0.011
+			c.bottom_radius = 0.011
+			c.height = 0.07
+			c.radial_segments = 8
+			mi.mesh = c
+			m.albedo_color = Color(0.62, 0.12, 0.1)
+		"pack":
+			var b := BoxMesh.new()
+			b.size = Vector3(0.34, 0.46, 0.2)
+			mi.mesh = b
+			m.albedo_color = Color(0.3, 0.33, 0.24)
+		_:
+			var b2 := BoxMesh.new()
+			b2.size = Vector3(0.024, 0.11, 0.032) if kind == "mag_p" else Vector3(0.026, 0.17, 0.065)
+			mi.mesh = b2
+			m.albedo_color = Color(0.16, 0.16, 0.15)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.top_level = true
+	mi.set_meta("no_tech", true)
+	add_child(mi)
+	return mi
+
+func _update_props(pose: Dictionary) -> void:
+	# lo que tiene la mano izquierda (cargador nuevo / cartucho): en la palma, a lo largo de la palma
+	var want := str(pose.get("prop", ""))
+	for k in ["mag", "mag_p", "shell"]:
+		var n: MeshInstance3D = _props.get(k)
+		if k != want:
+			if n:
+				n.visible = false
+			continue
+		if n == null:
+			n = _prop_mesh(k)
+			_props[k] = n
+		var f: Dictionary = pose.l
+		var pd := (f.palm as Vector3).normalized()
+		var fd := (f.finger as Vector3).normalized()
+		var palm_pos: Vector3 = (f.wrist as Vector3) + fd * 0.07 + pd * 0.03
+		var half := 0.07 if k == "mag" else (0.045 if k == "mag_p" else 0.0)
+		var b := Basis.looking_at(-fd, pd)
+		n.global_transform = Transform3D(b, palm_pos + pd * (half + 0.012))
+		n.visible = true
+	# mochila
+	var pk: MeshInstance3D = _props.get("pack")
+	if with_pack or pose.has("pack_xf"):
+		if pk == null:
+			pk = _prop_mesh("pack")
+			_props["pack"] = pk
+		pk.visible = true
+		if pose.has("pack_xf"):
+			pk.global_transform = pose.pack_xf
+		else:
+			var sp := skel.global_transform * skel.get_bone_global_pose(skel.find_bone(P + "Spine2"))
+			var back := -(model.global_basis.z.normalized())
+			pk.global_transform = Transform3D(sp.basis.orthonormalized(), sp.origin + back * 0.22 + Vector3.DOWN * 0.08)
+	elif pk:
+		pk.visible = false
+
+## Recarga de emergencia: el cargador vacío cae al piso (y queda unos segundos).
+func _drop_mag(w: Firearm, wxf: Transform3D) -> void:
+	var n := _prop_mesh("mag_p" if w.is_pistol else "mag")
+	var p0 := wxf * MV.magwell(w) - wxf.basis.orthonormalized().y * 0.08
+	n.global_position = p0
+	n.global_basis = wxf.basis.orthonormalized()
+	var floor_p := Vector3(p0.x, 0.015, p0.z)
+	var tw := create_tween()
+	tw.tween_property(n, "global_position", floor_p, sqrt(maxf(p0.y, 0.05) * 2.0 / 9.8))
+	tw.parallel().tween_property(n, "rotation", Vector3(PI * 0.5, randf_range(-PI, PI), 0.0), 0.35)
+	tw.tween_interval(8.0)
+	tw.tween_callback(n.queue_free)
+
+# ---------------------------------------------------------------- disparo / granada desde arriba
+
+func grenade_velocity() -> Vector3:
+	return aim_world() * 9.0 + Vector3(velocity.x * 0.5, 3.2, velocity.z * 0.5)
+
+func grenade_origin() -> Vector3:
+	return global_position + aim_world() * 0.3 + Vector3(0, 1.6 if posture == "stand" else 1.0, 0)
+
+func _release_grenade(kind: String) -> void:
+	Sfx.play("grenade_throw", global_position + Vector3.UP * 1.5, -4.0, 1.0, 6.0, self)
+	var g := Grenade.spawn(get_parent(), kind, grenade_origin(), grenade_velocity(), self)
+	if g:
+		g.axis_lock_linear_z = false              # vista cenital: la granada vuela en el plano del piso (x, z), no en el plano del 2.5D
+		g.global_position = grenade_origin()
+		g.linear_velocity = grenade_velocity()
+		g.angular_velocity = aim_world().cross(Vector3.UP) * -10.0
+
+# ---------------------------------------------------------------- cuerpo a cuerpo
+
+const MELEE_C90 := {
+	"lab_a_rifle_butt": {"t": 0.48, "dmg": 26.0, "h": 1.45, "reach": 0.9, "speed": 1.5, "force": 3.5, "sound": "punch"},
+	"lab_a_pistol_whip": {"t": 0.6, "dmg": 18.0, "h": 1.5, "reach": 0.75, "speed": 1.5, "force": 2.0, "sound": "punch"},
+	"lab_a_machete_h": {"t": 0.38, "dmg": 55.0, "h": 1.35, "reach": 1.0, "speed": 1.4, "force": 1.5, "sound": "knife_stab"},
+	"lab_a_machete_down": {"t": 0.41, "dmg": 60.0, "h": 1.4, "reach": 0.95, "speed": 1.4, "force": 1.5, "sound": "knife_stab"},
+	"lab_a_machete_back": {"t": 0.58, "dmg": 50.0, "h": 1.35, "reach": 1.0, "speed": 1.4, "force": 1.5, "sound": "knife_stab"},
+	"lab_a_sword_slash": {"t": 0.5, "dmg": 70.0, "h": 1.35, "reach": 1.25, "speed": 1.2, "force": 2.0, "sound": "knife_stab"},
+}
+
+## GOLPE: con fusil en la mano = culatazo (el arma NO se guarda); con pistola = golpe con la pistola; arma blanca según melee_style;
+## sin nada = puños (combinación de siempre). Cerca de una puerta cerrada = PATADA a la puerta.
+func _melee() -> void:
+	var d = _door_near()
+	if d != null and d.can_kick():
+		door_kick(d)
+		return
+	var w := weapon()
+	var anim_name := ""
+	if w:
+		anim_name = "lab_a_pistol_whip" if w.is_pistol else "lab_a_rifle_butt"
+	elif current == "knife" and melee_style == "machete":
+		anim_name = ["lab_a_machete_h", "lab_a_machete_down", "lab_a_machete_back"][_combo % 3]
+	elif current == "knife" and melee_style == "espada":
+		anim_name = "lab_a_sword_slash"
+	if anim_name == "" or ap.get_animation(anim_name) == null:
+		super._melee()
+		return
+	_combo += 1
+	_combo_t = 0.75
+	var m: Dictionary = MELEE_C90[anim_name]
+	_melee_keep = w != null
+	var a := ap.get_animation(anim_name)
+	_action(anim_name, m.speed, func(): _melee_keep = false, [[float(m.t), func(): _melee_hit(anim_name, 1.0)]])
+	if a == null:
+		_melee_keep = false
+	Sfx.play("swing", global_position + Vector3.UP * 1.3, -10.0, randf_range(0.9, 1.15), 3.0, self)
+
+## El golpe busca hacia donde mira (vista cenital), no hacia ±X del 2.5D.
+func _melee_hit(anim_name: String, _dir: float) -> void:
+	var m: Dictionary = MELEE_C90.get(anim_name, MELEE.get(anim_name, {}))
+	if m.is_empty():
+		return
+	var fw := aim_world()
+	var center := global_position + fw * float(m.reach) * 0.7 + Vector3(0, float(m.h) * (1.0 if posture == "stand" else 0.65), 0)
+	var shape := SphereShape3D.new()
+	shape.radius = 0.38
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = shape
+	q.transform = Transform3D(Basis.IDENTITY, center)
+	q.collision_mask = 4 | 8
+	q.collide_with_areas = true
+	q.exclude = hitbox_rids()
+	var best: Area3D = null
+	var best_rank := 99
+	for r in get_world_3d().direct_space_state.intersect_shape(q, 16):
+		var c: Object = r.collider
+		if c is Area3D and (c as Area3D).has_meta("actor") and (c as Area3D).get_meta("actor") != self:
+			var rank: int = ["head", "neck", "torso", "pelvis", "arm", "leg"].find(str((c as Area3D).get_meta("zone")))
+			if anim_name.begins_with("kick") and rank <= 1:
+				rank += 2
+			if rank < best_rank:
+				best_rank = rank
+				best = c
+	if best == null:
+		return
+	var target: Node = best.get_meta("actor")
+	var blade := current == "knife"
+	var info := {"damage": float(m.dmg), "type": "knife" if blade else ("kick" if anim_name.begins_with("kick") else "punch"),
+		"zone": best.get_meta("zone"), "bone": best.get_meta("bone"), "point": center, "dir": fw, "shooter": self, "force": m.force, "anim": anim_name}
+	target.take_damage(info)
+	Sfx.play(str(m.sound), center, 0.0, randf_range(0.9, 1.1), 14.0, self)
+	TimeFx.hitstop(0.045 if not blade else 0.06)
+	if is_player:
+		TimeFx.shake(0.15)
+
+# ---------------------------------------------------------------- impactos y muertes
+
+## Hacia dónde EMPUJA un impacto respecto del pecho (grados: 0 adelante, + derecha, ±180 atrás).
+func _push_deg(info: Dictionary) -> float:
+	var dir: Vector3 = info.get("dir", -aim_world())
+	var dh := Vector3(dir.x, 0.0, dir.z)
+	if dh.length() < 0.01:
+		return 180.0
+	var fw := aim_world()
+	return rad_to_deg(atan2(dh.dot(fw.cross(Vector3.UP).normalized()), dh.dot(fw)))
+
+## Impacto: los chicos SACUDEN el tronco y desvían el arma un instante (el operador sigue tirando); los grandes tienen su reacción
+## según de dónde vino el tiro. Golpes de puño/patada y explosiones: lo de siempre (Actor._react).
+func _react(info: Dictionary, amount: float) -> void:
+	_hits.append([_time, amount])
+	while _hits.size() > 8:
+		_hits.pop_front()
+	var t := str(info.get("type", "bullet"))
+	if t in ["punch", "kick", "blast", "fall"] or state in [State.DOWN, State.CLIMB]:
+		super._react(info, amount)
+		return
+	var deg := _push_deg(info)
+	var zone := str(info.get("zone", "torso"))
+	var k := clampf(amount / 45.0, 0.08, 0.45)
+	_flinch += Vector3(cos(deg_to_rad(deg)) * k, 0.0, -sin(deg_to_rad(deg)) * k)
+	var big := amount > 28.0 or (zone in ["head", "neck"] and amount > 12.0)
+	if not big or not _proc.is_empty() or _action_anim in ["throw_grenade", "getting_up"]:
+		return
+	var anim_name := "hit_gut_shot"
+	if posture == "prone":
+		anim_name = "lab_d_prone_hit"
+	elif zone in ["head", "neck"]:
+		anim_name = "lab_a_react_head"
+	elif deg > 45.0 and deg < 135.0:
+		anim_name = "lab_a_react_left"            # empuja a la derecha = vino de la izquierda
+	elif deg < -45.0 and deg > -135.0:
+		anim_name = "lab_a_react_right"
+	elif absf(deg) < 45.0:
+		anim_name = "hit_small"                   # por la espalda
+	_action(anim_name, 1.35)
+	if stunned <= 0.0 and amount > 20:
+		stunned = 0.25
+
+## Muerte según el contexto: postura (de pie / agachado / tendido / corriendo), cabeza, ráfaga (3+ impactos en 0,6 s), explosión;
+## entre las que sirven, la que cae hacia donde empuja el último disparo. El arma cae al piso.
 func _die(info: Dictionary) -> void:
+	var w := weapon()
+	var wxf := w.global_transform if w else Transform3D()
+	_proc = {}
+	_yaw_off = 0.0
+	if xik:
+		xik.puppet = false
+	drag_stop()
 	super._die(info)
 	_cap.disabled = false
+	var tags := []
+	var zone := str(info.get("zone", ""))
+	var t := str(info.get("type", ""))
+	if zone in ["head", "neck"]:
+		tags.append("cabeza")
+	if t == "blast":
+		tags.append("explosion")
+	var recent := 0
+	for h in _hits:
+		if _time - float(h[0]) < 0.6:
+			recent += 1
+	if recent >= 3 and not tags.has("explosion"):
+		tags.append("rafaga")
+	if t == "bleed":
+		tags.append("lento")
+	var post := "tendido" if posture == "prone" else ("agachado" if posture == "crouch" else ("corre" if Vector3(velocity.x, 0, velocity.z).length() > 2.4 else "pie"))
+	var clip := SET.pick_death(_push_deg(info) if t != "bleed" else 180.0, post, tags, randf())
+	if ap.get_animation(clip):
+		_play(clip, 0.1, 1.0, true)
+	if w:
+		_drop_weapon(w, wxf)
+
+func _drop_weapon(w: Firearm, wxf: Transform3D) -> void:
+	var tmp := Firearm.create(w.id)
+	var m: Node3D = tmp.model
+	tmp.remove_child(m)
+	tmp.free()
+	var n := Node3D.new()
+	n.top_level = true
+	add_child(n)
+	n.add_child(m)
+	n.global_transform = wxf
+	var flat := Basis(Vector3.UP, randf_range(-PI, PI)) * Basis(Vector3(0, 0, 1), PI * 0.5)
+	var to := Vector3(wxf.origin.x, 0.04, wxf.origin.z) + aim_world() * randf_range(0.1, 0.4)
+	var tw := create_tween()
+	tw.tween_property(n, "global_position", to, 0.45).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(n, "global_basis", flat, 0.45)
+
+# ---------------------------------------------------------------- puertas (systems/interaction/c90_door.gd)
+
+func _door_near():
+	var best = null
+	var bd := 1.6
+	for d in get_tree().get_nodes_in_group("c90_doors"):
+		var dd: float = (d as Node3D).global_position.distance_to(global_position)
+		if dd < bd:
+			bd = dd
+			best = d
+	return best
+
+## ABRIR CON LA MANO: la izquierda deja el guardamanos, toma el picaporte y empuja; el fusil sigue apuntando a la abertura.
+func door_open(d) -> void:
+	if not _proc.is_empty():
+		return
+	var w := weapon()
+	var hp: Vector3 = d.handle_world()
+	var push: Vector3 = d.push_dir_from(global_position)
+	# acercarse: el picaporte tiene que quedar adelante y a la IZQUIERDA del pecho (la mano de apoyo abre; la de tiro no suelta el arma):
+	# ~0,32 m adelante y ~0,2 m a la izquierda del centro; la manija está a 1 m y el hombro a ~1,4 m, así el brazo llega sin estirarse.
+	var f: Vector3 = push
+	f.y = 0.0
+	f = f.normalized()
+	var r := f.cross(Vector3.UP).normalized()
+	var stand_at := Vector3(hp.x, global_position.y, hp.z) - f * 0.32 + r * 0.2
+	if stand_at.distance_to(global_position) > 0.03 and stand_at.distance_to(global_position) < 1.2:
+		var tw := create_tween()
+		tw.tween_property(self, "global_position", stand_at, 0.22)
+	if w == null:
+		_start_proc("puerta_mano", 0.6, {"anim": "button", "speed": 1.6, "events": [[0.5, func(): d.swing(self, false)]]})
+		return
+	_start_proc("puerta_mano", 0.75, {"lock": true, "pose": func(k: float) -> Dictionary: return MV.door_hand_pose(self, w, k, hp, push),
+		"events": [[0.45, func(): d.swing(self, false)]]})
+
+## PATADA: gira y patea con el fusil en las manos (clip medido: el pie llega a la altura de la cadera a los 0,5 s del recorte).
+func door_kick(d) -> void:
+	if not _proc.is_empty():
+		return
+	var a := ap.get_animation("lab_a_kick_door")
+	var sp := 1.3
+	var dur := (a.length if a else 1.7) / sp
+	_start_proc("patada", dur, {"anim": "lab_a_kick_door", "speed": sp, "blend": 0.0, "yaw_off": PI,
+		"events": [[0.29, func():
+			Sfx.play("kick", d.global_position, 2.0, 0.8, 20.0, self)
+			d.swing(self, true)]]})
+
+## VOLAR: rodilla a tierra, pega la carga en la cerradura (gasta una C4) y se aparta; la carga detona sola y la hoja vuela.
+## Con ESCOPETA en la mano: entrada balística (dos tiros a la cerradura a quemarropa).
+func door_breach(d) -> void:
+	if not _proc.is_empty():
+		return
+	var w := weapon()
+	if w and MV.wclass(w) == "shotgun":
+		var hp: Vector3 = d.handle_world()
+		_start_proc("escopetazo", 0.7, {"lock": true, "events": [[0.3, func():
+			Fx.muzzle(w.muzzle_world(), (hp - w.muzzle_world()).normalized())
+			Sfx.play(str(w.stats.sound), hp, 0.0, 1.0, float(w.stats.noise), self)
+			w.mag = maxi(w.mag - 1, 0)
+			d.blow(self, false)]]})
+		return
+	if int(grenades.get("c4", 0)) <= 0:
+		if is_player:
+			get_tree().call_group("hud", "toast", "No tenés C4")
+		return
+	grenades.c4 = int(grenades.c4) - 1
+	begin_task("kneel_work", 1.4, func():
+		d.plant_charge(self))
+
+# ---------------------------------------------------------------- ventana / antepecho
+
+## SALTAR (frente a un antepecho a ≤ 0,8 m con la abertura libre arriba): apoya las manos y pasa por encima, fusil a la correa.
+func vault_window() -> bool:
+	var fw := Vector3(velocity.x, 0.0, velocity.z)
+	fw = fw.normalized() if fw.length() > 0.3 else aim_world()
+	var o := global_position
+	var low := _ray(o + Vector3(0, 0.55, 0), o + Vector3(0, 0.55, 0) + fw * 0.9, 1)
+	if low.is_empty():
+		return false
+	var high := _ray(o + Vector3(0, 1.45, 0), o + Vector3(0, 1.45, 0) + fw * 1.4, 1)
+	if not high.is_empty():
+		return false
+	var hp: Vector3 = low.position
+	var land := Vector3(hp.x, 0.0, hp.z) + fw * 0.75
+	if not _ray(land + Vector3(0, 0.55, 0) - fw * 0.5, land + Vector3(0, 0.55, 0), 1).is_empty():
+		return false
+	var a := ap.get_animation("lab_a_vault")
+	var sp := 1.5
+	var dur := (a.length if a else 1.65) / sp
+	var from := global_position
+	var mask := collision_mask
+	collision_mask = 0
+	var w := weapon()
+	_start_proc("ventana", dur, {"anim": "lab_a_vault", "speed": sp, "lock": true,
+		"pose": (func(_k: float) -> Dictionary: return {"xf": MV.slung_xf(self, w, MV.body(self)), "r": {}, "rw": 0.0, "l": {}, "lw": 0.0}) if w else Callable(),
+		"done": func(): collision_mask = mask})
+	_props.slung = w != null
+	var tw := create_tween()
+	tw.tween_method(func(x: float): global_position = from.lerp(land, MV.smooth(x)), 0.0, 1.0, dur)
+	_yaw = atan2(fw.x, fw.z)
+	return true
+
+# ---------------------------------------------------------------- mochila, loot, rescate
+
+## MOCHILA: rodilla a tierra, fusil a la correa, se la saca por el hombro derecho, la apoya adelante, revisa, la cierra y se la cuelga.
+func backpack(on_open := Callable()) -> void:
+	if not _proc.is_empty() or state != State.GROUND:
+		return
+	with_pack = true
+	var w := weapon()
+	if w == null:
+		begin_task("kneel_work", 4.0, func(): if on_open.is_valid(): on_open.call())
+		return
+	_start_proc("mochila", 5.0, {"anim": "kneel_work", "speed": 1.0, "lock": true,
+		"pose": func(k: float) -> Dictionary: return MV.backpack_pose(self, w, k),
+		"events": [[0.3, func(): if on_open.is_valid(): on_open.call()]]})
+	_props.slung = w != null
+
+## Revisar algo (cajón, cuerpo, piso): tipo "tapa" (baúl), "piso" (levantar) o "" (rodilla a tierra revisando). El fusil va a la correa.
+func loot(seconds: float, on_done: Callable, kind := "") -> void:
+	var anim_name := "kneel_work"
+	if kind == "tapa":
+		anim_name = "lab_a_open_lid"
+	elif kind == "piso":
+		anim_name = "pickup"
+	begin_task(anim_name, seconds, on_done)
+
+## Reanimar a un compañero caído (derribado): RCP de rodillas; él queda boca arriba hasta levantarse.
+func revive(other) -> void:
+	if other == null or not is_instance_valid(other) or other.state != State.DOWN or not _proc.is_empty():
+		return
+	other._action_anim = ""
+	other._play("lab_a_cpr_receive", 0.3, 1.0, true)
+	other._down_t = 99.0
+	_start_proc("rcp", 4.0, {"anim": "lab_a_cpr", "lock": true, "done": func():
+		if is_instance_valid(other) and other.state == State.DOWN:
+			other._down_t = 0.0
+			other.heal(25.0)})
+
+## Arrastrar a un compañero caído o a un cuerpo (por el cuello del chaleco): la izquierda tira, la derecha apunta con el fusil; retrocede.
+func drag_start(other) -> void:
+	if other == null or not is_instance_valid(other) or not (other.state in [State.DOWN, State.DEAD]):
+		return
+	_drag = other
+	_drag_prev = posture
+	posture = "crouch"
+	crouching = true
+	if other.state == State.DOWN:
+		other._down_t = 99.0
+		other._play("lab_a_cpr_receive", 0.3, 1.0, true)
+
+func drag_stop() -> void:
+	if _drag == null:
+		return
+	if is_instance_valid(_drag) and _drag.state == State.DOWN:
+		_drag._down_t = 0.6
+	_drag = null
+	posture = _drag_prev
+
+func _update_drag() -> void:
+	if _drag == null:
+		return
+	if not is_instance_valid(_drag) or state != State.GROUND:
+		drag_stop()
+		return
+	# el herido queda con el cuello ~0,3 m adelante y un poco a la izquierda (lo toma de la manija del chaleco con la mano de apoyo;
+	# la de tiro sigue en el fusil apuntando por encima de él hacia la amenaza)
+	var fl := aim_world()
+	fl.y = 0.0
+	fl = fl.normalized()
+	var want: Vector3 = global_position + fl * 0.3 + fl.cross(Vector3.UP).normalized() * -0.16
+	var off := Vector3.ZERO
+	if _drag.skel:
+		var nk: Vector3 = _drag.skel.global_transform * _drag.skel.get_bone_global_pose(_drag.skel.find_bone(P + "Neck")).origin
+		off = nk - _drag.global_position
+		off.y = 0.0
+	_drag.global_position = _drag.global_position.lerp(Vector3(want.x, 0.0, want.z) - off, 0.3)
+
+var drag_bend := -0.6                     ## rad: torso hacia adelante al arrastrar (con body_right = -x, pitch negativo = hacia adelante; medido)
+
+func _drag_pose(w: Firearm) -> Dictionary:
+	var B := MV.body(self)
+	var xf := MV.aim_xf(self, w, B)
+	var neck: Vector3 = (_drag as Node3D).global_position + Vector3(0, 0.25, 0)
+	if _drag.skel:
+		neck = _drag.skel.global_transform * _drag.skel.get_bone_global_pose(_drag.skel.find_bone(P + "Neck")).origin
+	return {"xf": xf, "r": {}, "rw": 1.0, "l": MV.hand(neck + Vector3.UP * 0.3 - (B.f as Vector3) * 0.04, -(B.f as Vector3), Vector3.DOWN), "lw": 1.0}

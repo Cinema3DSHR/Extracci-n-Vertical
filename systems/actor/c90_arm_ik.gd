@@ -1,0 +1,139 @@
+extends ArmIK
+## IK de brazos del operador C90 (hereda TODO de ArmIK, que queda congelado en la APK) con lo que le falta a un operador táctico:
+##  * CAMBIO DE HOMBRO (transición de hombro): shoulder_l = 0 culata en el hombro derecho, 1 en el izquierdo. Al pasar, el fusil se recoge contra
+##    el pecho (sin barrer a nadie con el cañón), las manos se cruzan por encima y por debajo del arma y la culata se apoya en el otro hombro:
+##    la mano izquierda toma la empuñadura y la derecha el guardamanos. El torso se gira en espejo (el hombro de tiro queda atrás) y la cabeza
+##    compensa para seguir mirando por la mira. Se usa al asomarse a la izquierda de una esquina o puerta: se expone menos el cuerpo.
+##  * La cabeza se apoya del lado del hombro de tiro (cara contra la culata).
+## Sin class_name (paquete de código): lo crea c90_actor._build_body en lugar del ArmIK de siempre.
+
+## Marcos de mano espejados (mismo formato que WeaponGrip: dedos, palma, retroceso de la muñeca, separación de la palma; espacio del arma).
+const RIGHT_ON_HANDGUARD := [Vector3(-0.6, 0.15, -0.78), Vector3(-0.55, 0.85, 0.0), 0.07, 0.035]   ## espejo de RIFLE_LEFT
+const LEFT_ON_GRIP := [Vector3(0.3, -0.55, -0.78), Vector3(0.85, -0.35, 0.1), 0.075, 0.035]          ## espejo de RIFLE_RIGHT
+const TWIST_MAX := 1.4                 ## radianes: giro máximo del torso para el espejo (≈ 80°)
+
+var shoulder_l := 0.0                  ## 0 = hombro derecho … 1 = hombro izquierdo (lo anima c90_actor)
+## MODO TÍTERE (recargas, sacar/guardar, puertas, mochila, bombeo): el código (c90_moves) dice dónde va el arma en el mundo y dónde van las
+## manos. Mano vacía ({}) = la mano agarra el arma (derecha: empuñadura · izquierda: guardamanos). Peso 0 = la mano queda como la animación.
+var puppet := false
+var puppet_xf := Transform3D()
+var puppet_r := {}
+var puppet_rw := 1.0
+var puppet_l := {}
+var puppet_lw := 1.0
+## 0 = la mano de apoyo en el marcador Support del arma; >0 la corre hacia la empuñadura (tendido: el brazo izquierdo apoyado en el codo
+## no llega al guardamanos largo; el tirador toma el arma más atrás, cerca del brocal del cargador).
+var support_slide := 0.0
+var twist_now := 0.0                   ## diagnóstico: giro de torso aplicado en este cuadro (rad)
+var _yaw_base := 0.0
+var _head_base := 0.0
+
+static func frame_of(weapon_xf: Transform3D, marker: Vector3, d: Array) -> Dictionary:
+	var b := weapon_xf.basis.orthonormalized()
+	var fdir: Vector3 = (b * (d[0] as Vector3)).normalized()
+	var pdir: Vector3 = (b * (d[1] as Vector3)).normalized()
+	var p: Vector3 = weapon_xf * marker
+	return {"wrist": p - fdir * float(d[2]) - pdir * float(d[3]), "finger": fdir, "palm": pdir}
+
+func _rifle_switch() -> bool:
+	return shoulder_l > 0.001 and enabled_arms and use_attached_weapon and not weapon_is_pistol and not weapon_extended and weapon_target_w > 0.001
+
+func _process_modification() -> void:
+	var sk := get_skeleton()
+	if sk == null or _b.is_empty():
+		return
+	_yaw_base = spine_yaw
+	_head_base = head_yaw
+	twist_now = 0.0
+	if not puppet and _rifle_switch() and weapon_aim_dir.length_squared() > 0.1:
+		# torso en espejo: se mide cuánto gira el pecho respecto de la mira EN ESTA animación (cada clip trae su giro) y se lo da vuelta
+		var inv := sk.global_transform.affine_inverse()
+		var up := (inv.basis * body_up).normalized()
+		var d := inv.basis * weapon_aim_dir
+		d = (d - up * d.dot(up)).normalized()
+		var v := sk.get_bone_global_pose(_b.LeftArm).origin - sk.get_bone_global_pose(_b.RightArm).origin
+		v = v - up * v.dot(up)
+		if v.length() > 0.05 and d.length() > 0.5:
+			var f := v.normalized().cross(up)
+			var th := atan2(d.cross(f).dot(up), d.dot(f))
+			var k := smoothstep(0.0, 1.0, shoulder_l)
+			twist_now = clampf(-2.0 * th, -TWIST_MAX, TWIST_MAX) * k
+			spine_yaw = _yaw_base + twist_now
+			head_yaw = _head_base - twist_now
+	super._process_modification()
+	spine_yaw = _yaw_base
+	head_yaw = _head_base
+
+func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
+	if puppet:
+		_process_puppet(sk, inv)
+		return
+	if not _rifle_switch():
+		if support_slide > 0.001 and not weapon_is_pistol:
+			var keep := weapon_support
+			weapon_support = weapon_support.lerp(weapon_grip_local, clampf(support_slide, 0.0, 0.8))
+			super._process_attached(sk, inv)
+			weapon_support = keep
+		else:
+			super._process_attached(sk, inv)
+		return
+	if shoulder_open > 0.001:
+		_open_shoulders(sk, inv)
+	var s := clampf(shoulder_l, 0.0, 1.0)
+	var mid := sin(PI * s)                       # 0 en los hombros, 1 en el medio del cambio
+	var sr := sk.global_transform * sk.get_bone_global_pose(_b.RightArm).origin
+	var sl := sk.global_transform * sk.get_bone_global_pose(_b.LeftArm).origin
+	var d := weapon_aim_dir.normalized() if weapon_aim_dir.length_squared() > 0.1 else (weapon_target.basis * Vector3.FORWARD).normalized()
+	var up := Vector3.UP if absf(d.y) < 0.97 else Vector3(weapon_aim_facing, 0, 0)
+	var bb := Basis.looking_at(d, up)
+	# en el medio del cambio el arma se cantea un poco (la boca no se mueve, se recoge contra el pecho)
+	bb = bb * Basis(Vector3(0, 0, 1), deg_to_rad(18.0) * mid * (1.0 if s < 0.5 else -1.0))
+	var fwd := 0.17 if weapon_length < 0.72 else 0.13
+	var pocket := sr.lerp(sl, smoothstep(0.0, 1.0, s)) + d * (fwd - 0.12 * mid) + Vector3(0, -0.02 + 0.05 * mid, 0)
+	var wt := Transform3D(bb, pocket - bb * weapon_butt)
+	if weapon_aim_dir.length_squared() <= 0.1:
+		wt = weapon_target
+	else:
+		weapon_target = wt
+	last_weapon_skel = inv * wt
+	if weapon_node:
+		weapon_node.transform = last_weapon_skel
+	var wx := sk.global_transform * last_weapon_skel
+	var swap := smoothstep(0.3, 0.7, s)
+	var cross := sin(PI * swap)                  # las manos se cruzan: la derecha por arriba del arma, la izquierda por abajo
+	var wup := wx.basis.orthonormalized().y
+	var r0 := WeaponGrip.hand_frame(wx, weapon_grip_local, true, false)
+	var r1 := frame_of(wx, weapon_support, RIGHT_ON_HANDGUARD)
+	var rf := _blend_frames(r0, r1, swap)
+	rf.wrist = (rf.wrist as Vector3) + wup * 0.09 * cross
+	var l0 := WeaponGrip.hand_frame(wx, weapon_support, false, false, weapon_support_kind)
+	var l1 := frame_of(wx, weapon_grip_local, LEFT_ON_GRIP)
+	var lf := _blend_frames(l0, l1, swap)
+	lf.wrist = (lf.wrist as Vector3) - wup * 0.07 * cross
+	if right_override_active and right_override_weight > 0.001:
+		rf = _blend_frames(rf, right_override_frame, right_override_weight)
+	if left_override_active and left_override_weight > 0.001:
+		lf = _blend_frames(lf, left_override_frame, left_override_weight)
+	var w := weapon_target_w
+	var rt := Transform3D(WeaponGrip.frame_basis(finger_local_r, palm_local_r, inv.basis * rf.finger, inv.basis * rf.palm), inv * rf.wrist)
+	_solve_pole(sk, true, rt, w)
+	var lt := Transform3D(WeaponGrip.frame_basis(finger_local_l, palm_local_l, inv.basis * lf.finger, inv.basis * lf.palm), inv * lf.wrist)
+	_solve_pole(sk, false, lt, maxf(w, left_grip_weight) if s > 0.5 else w * left_grip_weight)
+	# dedos: la mano que tiene la empuñadura cierra como empuñadura; la del guardamanos, como guardamanos
+	if swap > 0.5:
+		grip_r = GRIP_HANDGUARD_L
+		grip_l = GRIP_RIFLE_R
+	else:
+		grip_r = GRIP_RIFLE_R
+		grip_l = GRIP_HANDGUARD_L
+
+func _process_puppet(sk: Skeleton3D, inv: Transform3D) -> void:
+	last_weapon_skel = inv * puppet_xf
+	if weapon_node:
+		weapon_node.transform = last_weapon_skel
+	var rf := puppet_r if not puppet_r.is_empty() else WeaponGrip.hand_frame(puppet_xf, weapon_grip_local, true, weapon_is_pistol)
+	var lf := puppet_l if not puppet_l.is_empty() else WeaponGrip.hand_frame(puppet_xf, weapon_support, false, weapon_is_pistol, weapon_support_kind)
+	if puppet_rw > 0.001:
+		_solve_pole(sk, true, Transform3D(WeaponGrip.frame_basis(finger_local_r, palm_local_r, inv.basis * rf.finger, inv.basis * rf.palm), inv * rf.wrist), puppet_rw)
+	if puppet_lw > 0.001:
+		_solve_pole(sk, false, Transform3D(WeaponGrip.frame_basis(finger_local_l, palm_local_l, inv.basis * lf.finger, inv.basis * lf.palm), inv * lf.wrist), puppet_lw)

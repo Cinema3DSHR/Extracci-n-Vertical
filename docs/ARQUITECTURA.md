@@ -45,6 +45,11 @@
 | `BulletTime` | Cámara de muerte (lenta + acercamiento) y destellos de heridas graves | `AnatomyBody`, `Ballistics`, `TimeFx` |
 | `Sfx` / `Fx` | Sonido 3D con reverberación por lugar; partículas y fragmentos reutilizables escalados por calidad | `Settings` |
 | `Settings` / `SettingsMenu` / `PerfProbe` | Calidad gráfica y efectos; captador de rendimiento | — |
+| `c90_actor` (paquete, sin class_name) | Operador de C90: hereda `Actor`; posturas de pie/agachado/tendido, paso táctico lento, cambio de hombro, acciones procedurales (`_start_proc`), puertas, ventana, mochila, arrastre/RCP, reacciones y muertes por dirección | `c90_arm_ik`, `c90_moves`, `c90_anim_set` |
+| `c90_arm_ik` (paquete) | Hereda `ArmIK` (congelado): cambio de hombro (fusil al hombro izquierdo, manos cruzadas, torso en espejo), modo títere (el código pone arma y manos en el mundo), `support_slide` (tendido) | `ArmIK`, `WeaponGrip` |
+| `c90_moves` (paquete) | Poses procedurales estáticas: recargas por clase, bombeo/cerrojo, guardar/sacar, fusil colgado, puerta a mano, mochila | `WeaponGrip`, `Firearm` |
+| `c90_anim_set` (paquete) | Registro único de papeles → clip/velocidad/qué/para qué/dónde, muertes con dirección medida, recarga por clase (genera `docs/ANIMACIONES_OPERADOR.md`) | — |
+| `c90_door` (paquete) | Puerta viva: bisagra y hoja con colisión; abrir, patear, escopetazo, C4 | `Interactable`, `Explosion` |
 
 ## Números fijos importantes
 

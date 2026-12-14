@@ -1,5 +1,20 @@
 # Registro de cambios
 
+## 0.50 Operador táctico: animaciones conectadas al juego (C90), CQB, recargas, puertas, mochila, arrastre
+- **Registro único** `systems/actor/c90_anim_set.gd`: cada papel (58) dice qué clip usa, a qué velocidad, qué hace, para qué sirve y DÓNDE está conectado; más 36 muertes con su dirección de caída medida y la recarga por clase de arma.
+  `docs/ANIMACIONES_OPERADOR.md` se genera de ahí (`godot --headless --path . --script tools/anim_analisis/doc_animaciones.gd`).
+- **Reglas CQB** (manuales FM 3-06.11 / ATP 3-06.11, MCRP 12-10B.1, TC 3-22.9, TCCC) y cómo las cumple el operador: `docs/CQB_REGLAS.md`.
+- **Locomoción:** joystick poco = paso táctico lento (un pie por vez, lateral «paso grande, paso chico», atrás); medio = caminar; a fondo = trotar; agachado; **tendido** (TENDERSE, tecla Z) con transiciones y arrastre; pistola con su caminar/correr.
+- **Cambio de hombro** (`systems/actor/c90_arm_ik.gd`, hereda de ArmIK sin tocarlo): inclinarse a la izquierda pasa el fusil al hombro izquierdo (manos cruzadas por encima y por debajo del arma, torso en espejo, cabeza en la mira); botón HOMBRO (tecla X) y opción «automático» en el panel.
+- **Procedurales con IK** (`systems/actor/c90_moves.gd`): recarga rápida/táctica de fusil (cargador que cae o se guarda, retén del cerrojo), pistola (corredera), escopeta (cartucho por cartucho + bombeo), cerrojo; bombeo/cerrojo después de cada tiro; guardar el fusil por encima del hombro a la espalda y la pistola en la funda del muslo; fusil colgado al pecho cuando las manos trabajan.
+- **Puertas vivas** (`systems/interaction/c90_door.gd`): abrir con la mano de apoyo sin bajar el arma, patear (clip recortado tras el giro), escopetazo a la cerradura y voladura con C4 (aturde/daña a quien está detrás). En el mapa C90 las hojas están pintadas en el render: hace falta un render nuevo sin hojas para ponerlas ahí.
+- **Acciones:** mochila (se la saca por el hombro, la abre, revisa y se la cuelga; botón MOCHILA, tecla B), saltar ventana, revisar/loot, RCP, arrastrar a un compañero caído (botones ARRASTRAR/SOLTAR y REANIMAR de contexto), culatazo, golpe con pistola, machete y espada (arma blanca elegible en el panel).
+- **Impactos:** sacudón procedural que desvía el arma y vuelve; reacciones grandes por lado, vientre, cabeza y tendido; **la muerte cae hacia donde empuja el disparo** según postura, cabeza, carrera, ráfaga o explosión.
+- Constructor de animaciones: recorte `t0`/`t1` y **cadera fija** `pin` para acciones (el salto de ventana y el culatazo sacaban el modelo de la cápsula hasta 1,2 m). 229 clips, `player_anims.res` 9,4 MB.
+- Laboratorio: grupo **EN EL JUEGO · CONECTADAS** (sale del registro) y **PROCEDURALES** (recargas, hombro, puertas, mochila, tendido, ventana, arrastre, muertes por dirección). Capturas: `tests/anim_lab_shot.tscn`.
+- Agarres medidos en el contenedor (metros que le faltan a la mano para llegar): hombro izquierdo 0,05–0,08 (derecha) · recargas 0 · tendido 0,008 · puerta 0,11 · mochila ≤ 0,04 · arrastre ≤ 0,03.
+- Prueba `c90` amplía: TENDERSE/PARARSE, HOMBRO y MOCHILA. 41 pruebas, 0 fallas; firma de la APK sin cambios (`901f5e9f60278d9f`). **Verificado sólo en el contenedor; no probado en el teléfono.**
+
 ## 0.49 Clasificación de animaciones medida sobre el esqueleto, espejo y 44 clips nuevos en el laboratorio
 - **Corrección del dueño:** «Agachado con rifle (1)/(2)» eran en realidad el **paso táctico lento** (un paso a la vez, apuntando); el laboratorio los pasa a «De pie · paso táctico lento». Agachado = torso baja; «Arrodillado fijo» = postura quieta.
 - **Espejo en el constructor de animaciones:** `"mirror_of": "<id>"` en `tools/anim_builder/anims.json` (intercambia Left/Right y refleja la rotación global respecto del reposo). Primer uso: `lab_rifle_crouch_2_izq`.

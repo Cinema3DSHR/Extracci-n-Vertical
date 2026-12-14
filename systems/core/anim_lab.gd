@@ -7,6 +7,40 @@ signal match_over(result: Dictionary)
 
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const Style := preload("res://systems/map/c90_style.gd")
+const SET := preload("res://systems/actor/c90_anim_set.gd")
+const DoorS := preload("res://systems/interaction/c90_door.gd")
+
+## Lo que el JUEGO usa hoy (registro c90_anim_set) y las demostraciones de lo procedural: aparecen primero en la lista.
+## «proc:…» = no es un clip: dispara la acción real del operador (la misma función que usa el juego).
+const PROC := [
+	["PROCEDURALES DEL OPERADOR (IK; la misma función que usa el juego)", [
+		["proc:hombro_izq", "Cambio de hombro → izquierdo"], ["proc:hombro_der", "Cambio de hombro → derecho"],
+		["proc:asomarse_izq", "Asomarse a la izquierda (cambia de hombro solo)"],
+		["proc:recarga_vacio", "Recarga de emergencia (fusil vacío: tira el cargador)"], ["proc:recarga_tactica", "Recarga táctica (guarda el cargador)"],
+		["proc:recarga_pistola", "Recarga de pistola (vacía: corredera)"], ["proc:recarga_escopeta", "Recarga de escopeta (cartucho por cartucho)"],
+		["proc:recarga_cerrojo", "Recarga de francotirador (cerrojo)"], ["proc:bombeo", "Bombeo de escopeta"],
+		["proc:guardar_fusil", "Guardar fusil en la espalda / sacar pistola"], ["proc:sacar_fusil", "Guardar pistola / sacar fusil de la espalda"],
+		["proc:puerta_mano", "Abrir puerta con la mano (fusil apuntando)"], ["proc:patada", "Patear la puerta"],
+		["proc:volar", "Volar la puerta (C4)"], ["proc:escopetazo", "Puerta: escopeta a la cerradura"],
+		["proc:ventana", "Saltar un antepecho (ventana)"], ["proc:mochila", "Mochila: bajar, revisar, cerrar, colgar"],
+		["proc:tendido", "Tenderse (transición) y quedar a tierra"], ["proc:agachado", "Agacharse"], ["proc:de_pie", "Pararse"],
+		["proc:culatazo", "Culatazo"], ["proc:impacto_izq", "Impacto grande desde la izquierda"], ["proc:impacto_chico", "Impacto chico (sacudón, sigue tirando)"],
+		["proc:muerte_frente", "Muerte: tiro de frente"], ["proc:muerte_espalda", "Muerte: tiro por la espalda"],
+		["proc:muerte_izq", "Muerte: tiro desde la izquierda"], ["proc:muerte_cabeza", "Muerte: tiro a la cabeza"],
+		["proc:muerte_rafaga", "Muerte: ráfaga (3 impactos)"], ["proc:muerte_agachado", "Muerte agachado"],
+		["proc:arrastre", "Arrastrar a un compañero caído"], ["proc:rcp", "RCP a un compañero caído"]]],
+	["ACCIONES · CLIPS NUEVOS (animación libre)", [
+		["lab_a_kick_door", "Patada a la puerta (recorte después del giro)"], ["lab_a_kick_door_full", "Girar y patear (completo)"],
+		["lab_a_cpr", "RCP: dar"], ["lab_a_cpr_receive", "RCP: recibir (acostado)"], ["lab_a_open_lid", "Abrir la tapa de un baúl"],
+		["lab_a_vault", "Saltar por encima (recorte)"], ["lab_a_rifle_butt", "Culatazo"], ["lab_a_pistol_whip", "Golpe con pistola"],
+		["lab_a_machete_h", "Machete: tajo horizontal"], ["lab_a_machete_down", "Machete: de arriba"], ["lab_a_machete_back", "Machete: revés"],
+		["lab_a_machete_idle", "Machete: guardia"], ["lab_a_sword_draw", "Espada: desenvainar"], ["lab_a_sword_slash", "Espada: tajo a dos manos"],
+		["lab_a_sword_sheath", "Espada: envainar"], ["lab_a_choke", "Estrangular por la espalda (sin clip de víctima: no conectado)"],
+		["lab_a_react_left", "Reacción grande desde la izquierda"], ["lab_a_react_right", "Reacción grande desde la derecha"],
+		["lab_a_react_head", "Reacción: golpe en la cabeza"], ["lab_a_carry", "Cargar a alguien (quieto)"], ["lab_a_carry_walk", "Cargar a alguien caminando"],
+		["lab_a_door_in", "Abrir puerta hacia adentro (civil, lento: referencia)"], ["lab_a_door_out", "Abrir puerta hacia afuera (civil: referencia)"],
+		["lab_a_search", "Revisarse los bolsillos"], ["lab_a_climb_through", "Pasar una cerca y bajar"], ["lab_a_inspect_rifle", "Mirar el fusil"]]],
+]
 
 ## [grupo, [[clip, descripción]...]]
 const GROUPS := [
@@ -126,19 +160,7 @@ func _ready() -> void:
 	env.environment = e
 	add_child(env)
 	_floor()
-	actor = ActorS.new()
-	actor.name = "Operador"
-	actor.character_id = Settings.character_id if CharacterModel.find(Settings.character_id).id == Settings.character_id else "alfa"
-	actor.is_player = false
-	actor.team = 0
-	add_child(actor)
-	actor.global_position = Vector3.ZERO
-	actor.aim_dir = Vector2(0, 1)
-	actor._yaw = 0.0
-	for slot in ["primary", "secondary"]:
-		var w: Firearm = actor.give_weapon(slot, "m4a1" if slot == "primary" else "m1911")
-		w.mag = w.mag_cap()
-	actor.equip("primary")
+	_make_actor()
 	cam = Camera3D.new()
 	cam.fov = 45.0
 	cam.far = 100.0
@@ -146,7 +168,6 @@ func _ready() -> void:
 	cam.make_current()
 	_ui()
 	_select("walk_f")
-	Style.apply(actor, true)
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
@@ -206,7 +227,7 @@ func _ui() -> void:
 	_list = ItemList.new()
 	_list.custom_minimum_size = Vector2(414, 330)
 	_list.allow_reselect = true
-	for g in GROUPS:
+	for g in _all_groups():
 		_list.add_item("── " + str(g[0]))
 		_list.set_item_disabled(_list.item_count - 1, true)
 		_ids.append("")
@@ -266,6 +287,20 @@ func _ui() -> void:
 	hint.add_theme_font_size_override("font_size", 12)
 	v.add_child(hint)
 
+## Grupo «EN EL JUEGO»: cada papel del registro con su clip (si es un clip solo), para ver exactamente lo que usa el juego.
+func _all_groups() -> Array:
+	var game := []
+	for role in SET.ROLES:
+		var r: Dictionary = SET.ROLES[role]
+		var c := str(r.clip).split(" ")[0]
+		if c.begins_with("(") or (actor and actor.ap and actor.ap.get_animation(c) == null):
+			continue
+		game.append([c, "%s · %s" % [str(role).replace("_", " "), str(r.que)]])
+	var out := [["EN EL JUEGO · CONECTADAS (registro c90_anim_set; detalle en docs/ANIMACIONES_OPERADOR.md)", game]]
+	out.append_array(PROC)
+	out.append_array(GROUPS)
+	return out
+
 func _slider(parent: Node, text: String, lo: float, hi: float, step: float, val: float, on_change: Callable) -> void:
 	var l := Label.new()
 	l.text = text
@@ -281,6 +316,9 @@ func _slider(parent: Node, text: String, lo: float, hi: float, step: float, val:
 
 func _select(id: String) -> void:
 	_cur = id
+	if id.begins_with("proc:"):
+		_demo(id.substr(5))
+		return
 	actor.lab_anim = id
 	actor.lab_speed = _speed
 	var death := id.begins_with("death_") or id.begins_with("lab_d_") or id.begins_with("lab_t_")
@@ -307,3 +345,164 @@ func _unhandled_input(e: InputEvent) -> void:
 			dist = clampf(dist - 0.4, 1.2, 12.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			dist = clampf(dist + 0.4, 1.2, 12.0)
+
+# ---------------------------------------------------------------- demostraciones procedurales (las funciones reales del operador)
+
+var _door
+var _sill: StaticBody3D
+var _buddy
+
+func _fresh(weapon_id := "m4a1") -> void:
+	if actor.is_dead() or actor.posture != "stand" or actor._drag != null:
+		_make_actor()
+	actor.lab_anim = ""
+	actor.lab_free = false
+	actor.prone_in = false
+	actor.inp.crouch = false
+	actor.lean_in = 0.0
+	actor.shoulder_left = false
+	actor._proc = {}
+	actor._yaw_off = 0.0
+	var w = actor.weapons.get("primary")
+	if w == null or w.id != weapon_id:
+		actor.current = "knife"
+		var nw: Firearm = actor.give_weapon("primary", weapon_id)
+		nw.mag = nw.mag_cap()
+	actor.equip_now("primary")
+	actor._proc = {}
+	for o in [_door, _sill, _buddy]:
+		if o and is_instance_valid(o):
+			o.queue_free()
+	_door = null
+	_sill = null
+	_buddy = null
+
+func _make_actor() -> void:
+	if actor and is_instance_valid(actor):
+		actor.queue_free()
+	actor = ActorS.new()
+	actor.name = "Operador"
+	actor.character_id = Settings.character_id if CharacterModel.find(Settings.character_id).id == Settings.character_id else "alfa"
+	actor.is_player = false
+	actor.team = 0
+	add_child(actor)
+	actor.global_position = Vector3.ZERO
+	actor.aim_dir = Vector2(0, 1)
+	actor._yaw = PI
+	for sl in ["primary", "secondary"]:
+		var w: Firearm = actor.give_weapon(sl, "m4a1" if sl == "primary" else "m1911")
+		w.mag = w.mag_cap()
+	actor.grenades["c4"] = 3
+	Style.apply(actor, true)
+
+func _new_door() -> void:
+	_door = DoorS.new()
+	add_child(_door)
+	_door.setup(Vector3(0.25, 0.0, -0.8), 0.95, 0.0)
+
+func _demo(n: String) -> void:
+	var wid := "m4a1"
+	if n in ["recarga_escopeta", "bombeo", "escopetazo"]:
+		wid = "shotgun_1"
+	elif n == "recarga_cerrojo":
+		wid = "sniper_1"
+	_fresh(wid)
+	var w: Firearm = actor.weapon()
+	match n:
+		"hombro_izq":
+			actor.shoulder_left = true
+		"hombro_der":
+			actor.shoulder_left = true
+			actor._sh = 1.0
+			actor._sh_left = true
+			get_tree().create_timer(0.3).timeout.connect(func(): actor.shoulder_left = false)
+		"asomarse_izq":
+			actor.lean_in = -1.0
+		"recarga_vacio", "recarga_escopeta", "recarga_cerrojo":
+			w.mag = 0
+			w.start_reload()
+		"recarga_tactica":
+			w.mag = 10
+			w.start_reload()
+		"recarga_pistola":
+			actor.equip("secondary")
+			get_tree().create_timer(0.9).timeout.connect(func():
+				var p: Firearm = actor.weapon()
+				if p:
+					p.mag = 0
+					p.start_reload())
+		"bombeo":
+			w.cycle_left = w.interval() * 0.8
+		"guardar_fusil":
+			actor.equip("secondary")
+		"sacar_fusil":
+			actor.equip("secondary")
+			get_tree().create_timer(1.0).timeout.connect(func(): actor.equip("primary"))
+		"puerta_mano":
+			_new_door()
+			actor.door_open(_door)
+		"patada":
+			_new_door()
+			actor.door_kick(_door)
+		"volar":
+			_new_door()
+			actor.door_breach(_door)
+		"escopetazo":
+			_new_door()
+			_door.locked = true
+			actor.door_breach(_door)
+		"ventana":
+			_sill = StaticBody3D.new()
+			var cs := CollisionShape3D.new()
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(1.4, 0.9, 0.25)
+			cs.shape = bs
+			_sill.add_child(cs)
+			var mi := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = bs.size
+			mi.mesh = bm
+			_sill.add_child(mi)
+			add_child(_sill)
+			_sill.global_position = Vector3(0, 0.45, -0.6)
+			await get_tree().physics_frame
+			actor.vault_window()
+		"mochila":
+			actor.backpack()
+		"tendido":
+			actor.prone_in = true
+		"agachado":
+			actor.inp.crouch = true
+		"de_pie":
+			pass
+		"culatazo":
+			actor._melee()
+		"impacto_izq":
+			actor._react({"dir": Vector3(1, 0, 0), "zone": "torso", "type": "bullet"}, 35.0)
+		"impacto_chico":
+			actor._react({"dir": Vector3(1, 0, 0.3), "zone": "torso", "type": "bullet"}, 12.0)
+		"muerte_frente", "muerte_espalda", "muerte_izq", "muerte_cabeza", "muerte_rafaga", "muerte_agachado":
+			var d := Vector3(0, 0, 1) if n != "muerte_espalda" else Vector3(0, 0, -1)
+			if n == "muerte_izq":
+				d = Vector3(1, 0, 0)
+			if n == "muerte_rafaga":
+				actor._hits = [[actor._time, 20.0], [actor._time, 20.0], [actor._time, 20.0]]
+			if n == "muerte_agachado":
+				actor.posture = "crouch"
+			actor.health = 0.0
+			actor._die({"dir": d, "zone": "head" if n == "muerte_cabeza" else "torso", "type": "bullet"})
+		"arrastre", "rcp":
+			_buddy = ActorS.new()
+			_buddy.character_id = actor.character_id
+			add_child(_buddy)
+			_buddy.global_position = Vector3(0.3, 0, -0.9)
+			await get_tree().physics_frame
+			_buddy._knock_down()
+			await get_tree().create_timer(0.5).timeout
+			if n == "rcp":
+				actor.revive(_buddy)
+			else:
+				actor.drag_start(_buddy)
+				actor.inp.move = Vector2(0, -0.5)
+				get_tree().create_timer(2.5).timeout.connect(func(): actor.inp.move = Vector2.ZERO)
+	_lbl.text = "proc: %s" % n
