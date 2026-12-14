@@ -144,3 +144,9 @@ originales ni intermedios (`fuentes_privadas/` ignorada). Completado con corazó
 ### Alfa Full prerenderizado
 * Mosaicos `assets/alfa_full/bake/` renderizados en Blender (Cycles) con las mismas texturas Poly Haven CC0 y el decorado de arriba;
   flujo y escenas en Cinema3DSHR `prerender/alfa_full/` (release `mapa-alfa-full-v1`).
+
+## Hacienda La Roca (14/12/2026)
+* Plano: imagen del dueño (14/12/2026). Texturas PBR de **Poly Haven** (CC0), 1k, bajadas por `Cinema3DSHR/prerender/hacienda/bajar_texturas.py`
+  (lista completa ahí: las 13 de C90 + garage_floor, concrete_wall_008, stone_tiles_02, marble_01, dry_ground_01, gravel_floor_02,
+  cobblestone_floor_08, wood_floor_deck, medieval_blocks_02, rock_face_03, rock_wall_08, dirt_floor, weathered_brown_planks, rough_wood,
+  rusty_metal_02, aerial_rocks_02, forrest_ground_01, brick_wall_10). Modelos: piezas simples generadas por código (sin recursos externos).

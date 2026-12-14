@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.52 Mapa «HACIENDA LA ROCA»: instalación grande + mina en la roca (primera versión para revisar)
+- `tools/hacienda/layout.py` → `data/maps/hacienda.json`, medido sobre el plano del dueño (25 px = 1 m): 41 ambientes con puertas de 1 m o más para entrar de a 4, patios, autos, y 12 galerías de mina con rieles, entibado, faroles y vagonetas dentro de un macizo de roca.
+- Imagen en Cinema3DSHR (`prerender/hacienda/`, flujo `fotos_hacienda.yml`): fotos con la cámara inclinada por cuadrantes de 12 × 10 m. Detalle: `docs/MAPA_HACIENDA.md`.
+- El juego todavía no carga este mapa (no se tocó código ni la firma de la APK).
+
 ## 0.51 Auditoría de poses: brazos fuera del torso y el fusil sólo en las manos cuando la animación lo permite
 - **Auditor** (`tests/anim_audit.tscn` + `tests/anim_audit_probe.gd`, capturas con `tests/anim_audit_shot.tscn`): mide en cada cuadro de los 129 clips y 22 procedimientos cuánto entran el brazo en el torso y el arma en el cuerpo (torso medido sobre la malla con chaleco). Informe y método: `docs/AUDITORIA_POSES.md`.
 - **Causa del brazo dentro del torso:** el esqueleto del operador está girado 90° (eje lateral Z) y el polo del codo del IK congelado apuntaba un codo atrás. `c90_arm_ik.chest_pole` lo calcula en el marco del pecho. Con el fusil al hombro, el tronco se endereza si se encorva más de 11°.
