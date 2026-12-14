@@ -6,6 +6,7 @@ extends Node
 var game: Game
 var practice: PracticeGame
 var c90: Node3D
+var anim_lab: Node3D
 var campaign: CampaignGame
 var menu: Control
 var stage: Node3D                 ## fondo 3D del menú (la Torre dibujada en línea y el operador)
@@ -104,6 +105,7 @@ func show_menu(notice := "") -> void:
 	row.add_child(_mk("ALFA FULL", func(): _go_raid("alfa_full_bake"), "accent", Vector2(122, 38), 14))
 	row.add_child(_mk("SIN RED · Abismo", func(): _go_raid("abismo"), "", Vector2(122, 38), 13))
 	v.add_child(_mk("C90 · CQB CENITAL (mapa de prueba)", start_c90, "accent", Vector2(380, 38), 15))
+	v.add_child(_mk("LABORATORIO DE ANIMACIONES", start_anim_lab, "", Vector2(380, 34), 14))
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 8)
 	v.add_child(row2)
@@ -406,6 +408,20 @@ func start_c90() -> void:
 		Sfx.stop_ambient()
 		c90.queue_free()
 		c90 = null
+		show_menu())
+
+func start_anim_lab() -> void:
+	_free_stage()
+	if menu:
+		menu.queue_free()
+		menu = null
+	if anim_lab:
+		anim_lab.queue_free()
+	anim_lab = load("res://systems/core/anim_lab.gd").new()
+	add_child(anim_lab)
+	anim_lab.match_over.connect(func(_r: Dictionary):
+		anim_lab.queue_free()
+		anim_lab = null
 		show_menu())
 
 func start_practice() -> void:

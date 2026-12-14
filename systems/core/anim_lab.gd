@@ -1,0 +1,250 @@
+extends Node3D
+## LABORATORIO DE ANIMACIONES (menú → «LABORATORIO DE ANIMACIONES»). El operador queda en el lugar, con el fusil (o la pistola) en la mano y los brazos apuntando como en el juego,
+## y se le puede poner cualquier forma de caminar / correr / agacharse / morir para compararlas. La cámara es LIBRE: arrastrá para girar alrededor, botones de vista
+## (arriba, costado, frente, 3/4) y zoom. Sirve para elegir cuáles usar en el juego. Sin class_name (paquete de código).
+
+signal match_over(result: Dictionary)
+
+const ActorS := preload("res://systems/actor/c90_actor.gd")
+const Style := preload("res://systems/map/c90_style.gd")
+
+## [grupo, [[clip, descripción]...]]
+const GROUPS := [
+	["DE PIE · PASO TÁCTICO (apuntando)", [
+		["idle_aim", "Quieto apuntando"], ["walk_f", "Caminar adelante"], ["walk_b", "Caminar de espaldas"], ["walk_l", "Caminar de costado izquierda"], ["walk_r", "Caminar de costado derecha"],
+		["walk_fl", "Diagonal adelante-izquierda"], ["walk_fr", "Diagonal adelante-derecha"], ["walk_bl", "Diagonal atrás-izquierda"], ["walk_br", "Diagonal atrás-derecha"],
+		["lab_rifle_walk", "Caminar con el rifle abajo"], ["lab_walk_rifle_1", "Caminar rápido con rifle"], ["lab_walk_rifle_2", "Caminar con rifle a la cintura"],
+		["lab_walk_rifle_3", "Caminar con rifle a la cintura (ciclo 3)"], ["lab_rifle_back", "De espaldas con rifle abajo"], ["lab_cautious_back", "De espaldas con cautela"]]],
+	["DE PIE · SIGILO (silueta baja, no agachado)", [
+		["sneak_f", "Sigilo adelante (ninja)"], ["lab_sneak_fwd2", "Sigilo avanzando rápido"], ["lab_sneak_female", "Sigilo (ciclo corto)"],
+		["sneak_l", "Sigilo de lado izquierda con rifle (tras cubierta)"], ["sneak_r", "Sigilo de lado derecha con rifle (tras cubierta)"],
+		["lab_cover_sneak_l", "Sigilo izquierda tras cubierta (sin rifle)"], ["lab_cover_sneak_r", "Sigilo derecha tras cubierta (sin rifle)"]]],
+	["CORRER", [
+		["run_f", "Correr adelante"], ["run_b", "Correr de espaldas"], ["run_l", "Correr de costado izquierda"], ["run_r", "Correr de costado derecha"],
+		["run_fl", "Correr diagonal adelante-izquierda"], ["run_fr", "Correr diagonal adelante-derecha"], ["run_bl", "Correr diagonal atrás-izquierda"], ["run_br", "Correr diagonal atrás-derecha"],
+		["sprint_f", "Sprint adelante"], ["sprint_b", "Sprint de espaldas"]]],
+	["AGACHADO", [
+		["crouch_aim", "Agachado quieto apuntando"], ["cwalk_f", "Agachado adelante"], ["cwalk_b", "Agachado de espaldas"], ["cwalk_l", "Agachado de costado izquierda"], ["cwalk_r", "Agachado de costado derecha"],
+		["cwalk_fl", "Agachado diagonal adelante-izquierda"], ["cwalk_fr", "Agachado diagonal adelante-derecha"], ["cwalk_bl", "Agachado diagonal atrás-izquierda"], ["cwalk_br", "Agachado diagonal atrás-derecha"],
+		["lab_rifle_crouch_1", "Agachado con rifle (1)"], ["lab_rifle_crouch_2", "Agachado con rifle a la derecha (2)"], ["lab_rifle_crouch_back", "Agachado con rifle de espaldas"],
+		["lab_crouch_walk_fwd", "Agachado caminar"], ["lab_crouch_walking", "Agachado caminando (otro)"], ["lab_crouch_running", "Agachado corriendo"],
+		["lab_crouched_sneak_l", "Agachado a hurtadillas izquierda"], ["lab_crouched_sneak_r", "Agachado a hurtadillas derecha"]]],
+	["HERIDO / PISTOLA", [
+		["injured_idle", "Herido quieto"], ["injured_walk_f", "Herido caminando"], ["injured_walk_b", "Herido de espaldas"],
+		["pistol_idle", "Pistola quieto"], ["pistol_walk_f", "Pistola caminando"], ["pistol_walk_b", "Pistola de espaldas"], ["pistol_run_f", "Pistola corriendo"]]],
+	["MUERTES (se ven una vez; REPETIR para ver de nuevo)", [
+		["death_head", "Juego: tiro a la cabeza"], ["death_fall_back", "Juego: cae hacia atrás"], ["death_fall_fwd", "Juego: cae hacia adelante"], ["death_chest", "Juego: pecho, hacia atrás"],
+		["death_front", "Juego: de frente (pack rifle)"], ["death_back", "Juego: por la espalda (pack rifle)"],
+		["lab_d_back_01", "De pie hacia atrás"], ["lab_d_fwd_02", "De pie hacia adelante"], ["lab_d_left_01", "De pie hacia la izquierda (1)"], ["lab_d_left_02", "De pie hacia la izquierda (2)"],
+		["lab_d_right_01", "De pie hacia la derecha (1)"], ["lab_d_right_02", "De pie hacia la derecha (2)"], ["lab_d_rifle", "Muerte con rifle"], ["lab_d_flying_back", "Lanzado hacia atrás"],
+		["lab_d_prone", "Boca abajo"], ["lab_d_crouch", "Agachado"], ["lab_d_walking", "Caminando y cae"], ["lab_d_shoulder", "Tiro al hombro y cae"],
+		["lab_d_fall_back_2", "Cae hacia atrás (2)"], ["lab_d_liver", "Tiro al hígado, se derrumba"], ["lab_d_right_side", "Impacto lateral derecho"],
+		["lab_d_crouch_head", "Agachado, tiro a la cabeza"], ["lab_d_back_head", "Tiro a la cabeza por la espalda"], ["lab_d_run_dying", "Corriendo y cae"]]],
+]
+
+var actor
+var cam: Camera3D
+var yaw := 35.0
+var pitch := 28.0
+var dist := 4.2
+var target := Vector3(0, 0.95, 0)
+var spin := false
+var _list: ItemList
+var _ids: Array = []
+var _cur := ""
+var _lbl: Label
+var _layer: CanvasLayer
+var _speed := 1.0
+
+func _ready() -> void:
+	PlayerController.setup_input_map()
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.72, 0.74, 0.74)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color.WHITE
+	env.environment = e
+	add_child(env)
+	_floor()
+	actor = ActorS.new()
+	actor.name = "Operador"
+	actor.character_id = Settings.character_id if CharacterModel.find(Settings.character_id).id == Settings.character_id else "alfa"
+	actor.is_player = false
+	actor.team = 0
+	add_child(actor)
+	actor.global_position = Vector3.ZERO
+	actor.aim_dir = Vector2(0, 1)
+	actor._yaw = 0.0
+	for slot in ["primary", "secondary"]:
+		var w: Firearm = actor.give_weapon(slot, "m4a1" if slot == "primary" else "m1911")
+		w.mag = w.mag_cap()
+	actor.equip("primary")
+	cam = Camera3D.new()
+	cam.fov = 45.0
+	cam.far = 100.0
+	add_child(cam)
+	cam.make_current()
+	_ui()
+	_select("walk_f")
+	Style.apply(actor, true)
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+
+func _floor() -> void:
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for i in range(-6, 7):
+		im.surface_add_vertex(Vector3(i, 0.001, -6)); im.surface_add_vertex(Vector3(i, 0.001, 6))
+		im.surface_add_vertex(Vector3(-6, 0.001, i)); im.surface_add_vertex(Vector3(6, 0.001, i))
+	im.surface_end()
+	var mi := MeshInstance3D.new()
+	mi.mesh = im
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.45, 0.47, 0.47)
+	mi.material_override = m
+	mi.set_meta("no_tech", true)
+	add_child(mi)
+	var pl := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(12, 12)
+	q.orientation = PlaneMesh.FACE_Y
+	pl.mesh = q
+	var pm := StandardMaterial3D.new()
+	pm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pm.albedo_color = Color(0.82, 0.83, 0.82)
+	pl.material_override = pm
+	pl.position.y = -0.002
+	pl.set_meta("no_tech", true)
+	add_child(pl)
+	# regla de 1,80 m para comparar la altura
+	var r := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.03, 1.8, 0.03)
+	r.mesh = bm
+	var rm := pm.duplicate() as StandardMaterial3D
+	rm.albedo_color = Color(0.9, 0.3, 0.2)
+	r.material_override = rm
+	r.position = Vector3(1.6, 0.9, 0)
+	r.set_meta("no_tech", true)
+	add_child(r)
+
+func _ui() -> void:
+	_layer = CanvasLayer.new()
+	add_child(_layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(8, 8)
+	panel.custom_minimum_size = Vector2(430, 0)
+	_layer.add_child(panel)
+	var v := VBoxContainer.new()
+	panel.add_child(v)
+	var t := Label.new()
+	t.text = "LABORATORIO DE ANIMACIONES"
+	t.add_theme_font_size_override("font_size", 18)
+	v.add_child(t)
+	_list = ItemList.new()
+	_list.custom_minimum_size = Vector2(414, 330)
+	_list.allow_reselect = true
+	for g in GROUPS:
+		_list.add_item("── " + str(g[0]))
+		_list.set_item_disabled(_list.item_count - 1, true)
+		_ids.append("")
+		for c in g[1]:
+			_list.add_item(str(c[1]))
+			_ids.append(str(c[0]))
+	_list.item_selected.connect(func(i: int): if _ids[i] != "": _select(_ids[i]))
+	v.add_child(_list)
+	_lbl = Label.new()
+	_lbl.add_theme_font_size_override("font_size", 14)
+	v.add_child(_lbl)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	var br := Button.new()
+	br.text = "REPETIR"
+	br.pressed.connect(func(): _select(_cur))
+	row.add_child(br)
+	var bw := Button.new()
+	bw.text = "FUSIL / PISTOLA"
+	bw.pressed.connect(func():
+		actor.equip("secondary" if actor.current == "primary" else "primary"))
+	row.add_child(bw)
+	var bs := Button.new()
+	bs.text = "SALIR"
+	bs.pressed.connect(func(): match_over.emit({"result": "lab"}))
+	row.add_child(bs)
+	_slider(v, "Velocidad de la animación", 0.1, 2.0, 0.05, 1.0, func(x): _speed = x; actor.lab_speed = x)
+	_slider(v, "Inclinar el tronco (izq −1 … der +1)", -1.0, 1.0, 0.05, 0.0, func(x): actor.lean_in = x)
+	var row2 := HBoxContainer.new()
+	v.add_child(row2)
+	for vw in [["ARRIBA", 0.0, 89.0], ["COSTADO", 90.0, 4.0], ["FRENTE", 0.0, 4.0], ["ESPALDA", 180.0, 4.0], ["3/4", 35.0, 28.0]]:
+		var b := Button.new()
+		b.text = vw[0]
+		b.pressed.connect(func(): yaw = vw[1]; pitch = vw[2])
+		row2.add_child(b)
+	var row3 := HBoxContainer.new()
+	v.add_child(row3)
+	var bz1 := Button.new()
+	bz1.text = "ZOOM +"
+	bz1.pressed.connect(func(): dist = clampf(dist - 0.6, 1.2, 12.0))
+	row3.add_child(bz1)
+	var bz2 := Button.new()
+	bz2.text = "ZOOM −"
+	bz2.pressed.connect(func(): dist = clampf(dist + 0.6, 1.2, 12.0))
+	row3.add_child(bz2)
+	var cs := CheckButton.new()
+	cs.text = "GIRAR"
+	cs.toggled.connect(func(on): spin = on)
+	row3.add_child(cs)
+	var cst := CheckButton.new()
+	cst.text = "Luz del render"
+	cst.button_pressed = true
+	cst.toggled.connect(func(on): Style.apply(actor, on))
+	row3.add_child(cst)
+	var hint := Label.new()
+	hint.text = "Arrastrá en el fondo para girar la cámara."
+	hint.add_theme_font_size_override("font_size", 12)
+	v.add_child(hint)
+
+func _slider(parent: Node, text: String, lo: float, hi: float, step: float, val: float, on_change: Callable) -> void:
+	var l := Label.new()
+	l.text = text
+	parent.add_child(l)
+	var s := HSlider.new()
+	s.min_value = lo
+	s.max_value = hi
+	s.step = step
+	s.value = val
+	s.custom_minimum_size = Vector2(400, 26)
+	s.value_changed.connect(func(x: float): on_change.call(x))
+	parent.add_child(s)
+
+func _select(id: String) -> void:
+	_cur = id
+	actor.lab_anim = id
+	actor.lab_speed = _speed
+	var death := id.begins_with("death_") or id.begins_with("lab_d_")
+	actor.lab_free = death
+	actor._play(id, 0.12, _speed, true)
+	var a: Animation = actor.ap.get_animation(id) if actor.ap else null
+	_lbl.text = "%s%s" % [id, ("   ·   %.2f s" % a.length) if a else "   (clip no encontrado)"]
+
+func _process(delta: float) -> void:
+	if spin:
+		yaw += delta * 30.0
+	var cy := deg_to_rad(yaw)
+	var cp := deg_to_rad(pitch)
+	var off := Vector3(sin(cy) * cos(cp), sin(cp), cos(cy) * cos(cp)) * dist
+	cam.global_position = target + off
+	cam.look_at(target, Vector3.UP if pitch < 80.0 else Vector3(0, 0, -1))
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+		yaw -= e.relative.x * 0.4
+		pitch = clampf(pitch + e.relative.y * 0.4, -10.0, 89.0)
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
+			dist = clampf(dist - 0.4, 1.2, 12.0)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			dist = clampf(dist + 0.4, 1.2, 12.0)

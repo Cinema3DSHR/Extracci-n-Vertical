@@ -13,6 +13,9 @@ const STRAFE_SPEED := 1.25              ## m/s a los que corresponde el ciclo de
 
 var lean_in := 0.0                      ## -1 = asomarse a la izquierda, +1 = a la derecha (lo manda el juego: botones / teclas Q y E)
 var _lean := 0.0
+var lab_anim := ""                     ## LABORATORIO DE ANIMACIONES: fuerza este clip (vacío = juego normal)
+var lab_speed := 1.0
+var lab_free := false                   ## laboratorio: sin IK de brazos (muertes, clips que traen su propia pose)
 var gait := "idle"                      ## idle / sneak / walk / run
 const SNEAK_MAX := 0.85
 var _push := 0.0
@@ -241,6 +244,8 @@ func _update_visual(delta: float) -> void:
 		return
 	if _action_anim == "" and state in [State.GROUND, State.AIR]:
 		var la := _loco_anim()
+		if lab_anim != "":
+			la = [lab_anim, lab_speed]
 		_play(la[0], 0.2, la[1])
 	# el cuerpo mira hacia donde apunta (sin arma: hacia donde camina)
 	var look := aim_world()
@@ -260,7 +265,7 @@ func _update_visual(delta: float) -> void:
 	var want_pos := _lean_vec() - aim_world() * _push
 	want_pos = Vector3(want_pos.x, 0.0, want_pos.z)
 	model.position = model.position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
-	var aiming := w != null and not menu_pose and state in [State.GROUND, State.AIR] and _action_anim == "" and not w.reloading
+	var aiming := w != null and not lab_free and not menu_pose and state in [State.GROUND, State.AIR] and _action_anim == "" and not w.reloading
 	_ik_w = move_toward(_ik_w, 1.0 if aiming else 0.0, delta * 6.0)
 	_update_laser(w, aiming and _ik_w > 0.6)
 	if state == State.DEAD:
@@ -286,7 +291,7 @@ func _update_visual(delta: float) -> void:
 		ik.head_pitch = 0.0
 	ik.spine_roll = _lean * deg_to_rad(30.0)
 	ik.head_roll = _lean * deg_to_rad(6.0)
-	ik.enabled_arms = w != null and state != State.DEAD
+	ik.enabled_arms = w != null and state != State.DEAD and not lab_free
 	if w and not ik.enabled_arms and state != State.DEAD:
 		_stow_weapon(w, mb)
 

@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.47 Laboratorio de animaciones
+- Menú → **LABORATORIO DE ANIMACIONES** (`systems/core/anim_lab.gd`): el operador queda en el lugar con fusil o pistola y los brazos apuntando; lista de TODAS las formas de caminar (táctico, sigilo, agachado, correr, herido, pistola)
+  y de morir (6 del juego + 18 nuevas), velocidad regulable, inclinación del tronco, cámara libre (arrastrar, vistas arriba/costado/frente/espalda/3/4, zoom, girar). 36 clips nuevos `lab_*` en `player_anims.res` (122 clips).
+- Sirve para que el dueño elija cuáles usar; la próxima etapa son muertes que dependan de la zona y de los últimos impactos.
+
 ## 0.46 C90 ronda 2 (marcha táctica, de costado, asomarse, visión, cámara de muerte cenital)
 - **Tres marchas según el joystick (ronda 3):** despacito = SIGILO (0,25–0,85 m/s, silueta baja, apuntando, clips `sneak_*`: ninja forward + cover-sneak con rifle de lado; de espaldas usa el paso corto normal); medio = paso táctico (hasta 1,7 m/s); a fondo = CORRE (2,2–3,6 m/s, clips `run_*` en 8 direcciones). Agacharse sigue siendo aparte (cwalk_*).
 - **Marcha táctica:** velocidad máxima 1,7 m/s (opción 0,8–4), de costado y de espaldas más lenta; animaciones nuevas de caminar de costado y en diagonal, de pie y agachado
