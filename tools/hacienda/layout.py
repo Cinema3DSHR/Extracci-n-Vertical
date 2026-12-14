@@ -564,8 +564,11 @@ for g in GAL:
             if q % 3 == 1 and g["n"] != "Caverna central":
                 P("box", ax + ux * t, az + uz * t, 2.4, 0.24, 0.24, g["wm"] - 0.05, "madera_mina", False, rot=ang, b=0.02, tag="viga")
             if q % 3 == 0:
-                lamps.append([round(ax + ux * t + nx_ * (g["wm"] / 2 - 0.35), 2), round(az + uz * t + nz_ * (g["wm"] / 2 - 0.35), 2), 2.0])
-                P("box", lamps[-1][0], lamps[-1][1], 1.9, 0.18, 0.24, 0.18, "lampara", False, tag="farol")
+                fx, fz = ax + ux * t + nx_ * (g["wm"] / 2 - 0.3), az + uz * t + nz_ * (g["wm"] / 2 - 0.3)
+                P("cyl", fx, fz, 1.95, 0.16, 0.22, 0.16, "farol", False, tag="farol")
+                P("box", fx, fz, 2.17, 0.2, 0.03, 0.2, "oxido", False, tag="farol")
+                # la luz va DEBAJO del farol y hacia el centro de la galería (si queda adentro de la pieza, la caja la tapa)
+                lamps.append([round(fx - nx_ * 0.25, 2), round(fz - nz_ * 0.25, 2), 1.75])
         for sd in (-1, 1):                                       # tablones (revestimiento) entre los postes, cortados en los cruces
             off = g["wm"] / 2 - 0.04
             nt = max(1, int(L_ / 1.2))
@@ -593,7 +596,7 @@ for (n, fm, rects) in ROOMS:
         if wm_ * dm_ < 3.0: continue
         luces.append({"c": [round(m((x0 + x1) / 2), 2), round(m((y0 + y1) / 2), 2)], "y": 2.35, "e": round(min(60 * wm_ * dm_, 900), 1), "col": [1.0, 0.82, 0.6]})
 for (x, z, y) in lamps:
-    luces.append({"c": [x, z], "y": y, "e": 140.0, "col": [1.0, 0.7, 0.38]})
+    luces.append({"c": [x, z], "y": y, "e": 220.0, "col": [1.0, 0.68, 0.36]})
 
 # =========================================================================================== NPC y arranque (hasta 4 operadores)
 npc = [{"c": [m(x), m(y)], "yaw": yaw, "n": n} for (x, y, yaw, n) in [
