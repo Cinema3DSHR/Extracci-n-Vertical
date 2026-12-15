@@ -57,7 +57,7 @@ func _ready() -> void:
 		g.npcs.append(op)                          # así c90_game les aplica la red de luz
 	for i in squad.size():
 		var op = squad[i]
-		op.global_position = Vector3(mid.x, 0, mid.z) + n * (0.75 + 0.75 * i) - along * 0.35 * float(i % 2)
+		op.global_position = Vector3(mid.x, 0, mid.z) + n * (0.7 + 0.62 * i) + along * 0.1 * float(i % 2)
 		op.velocity = Vector3.ZERO
 		var f := -n
 		op.aim_dir = Vector2(f.x, -f.z)
@@ -89,7 +89,7 @@ func _ready() -> void:
 	_check(lado_hoja < 0.0, "la hoja se aleja de quien empuja")
 	await _shot("3_empujada_" + estilo)
 	# el resto de la fila entra
-	for i in 240:
+	for i in 420:
 		for op in squad:
 			op.inp.move = Vector2(-n.x, n.z) * 0.55
 		await get_tree().physics_frame
@@ -101,6 +101,9 @@ func _ready() -> void:
 		if (op.global_position - mid).dot(n) < -0.2:
 			dentro += 1
 	print("FILA dentro=", dentro, "/4")
+	for op in squad:
+		print("  op ", op.name, " pos=", op.global_position, " lado(n)=%.2f" % (op.global_position - mid).dot(n), " along=%.2f" % (op.global_position - mid).dot(along))
+	print("  puerta ángulo=%.1f ancho=%.2f" % [door.angle, door.width])
 	await _shot("4_fila_adentro_" + estilo)
 
 	# --- patada a otra puerta cerrada: se abre de golpe, rebota contra el tope y queda entornada
@@ -184,12 +187,15 @@ func _pick_door(m, kick: bool, skip = null):
 		var mid: Vector3 = dr.hinge.global_position + dr.hinge.global_basis.x.normalized() * dr.width * 0.5
 		var ok := true
 		for s in [1.0, -1.0]:
+			var rq := PhysicsRayQueryParameters3D.create(mid + n * s * 0.3 + Vector3(0, 0.9, 0), mid + n * s * (0.7 + 0.62 * (3 if not kick else 1) + 0.35) + Vector3(0, 0.9, 0))
+			if not space.intersect_ray(rq).is_empty():          # hay una pared en el camino: no cabe la fila de ese lado
+				ok = false
 			for k in (4 if not kick else 2):
 				var q := PhysicsShapeQueryParameters3D.new()
 				var sh := SphereShape3D.new()
 				sh.radius = 0.32
 				q.shape = sh
-				q.transform = Transform3D(Basis.IDENTITY, mid + n * s * (0.75 + 0.75 * k) + Vector3(0, 0.9, 0))
+				q.transform = Transform3D(Basis.IDENTITY, mid + n * s * (0.7 + 0.62 * k) + Vector3(0, 0.9, 0))
 				if not space.intersect_shape(q, 1).is_empty():
 					ok = false
 		if ok:

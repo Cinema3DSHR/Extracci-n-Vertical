@@ -23,7 +23,9 @@ void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec2 uv = (wp.xz - luz_rect.xy) / luz_rect.zw;
-	lz = max(textureLod(luz, uv, 0.0).rgb * ganancia, vec3(piso));
+	vec3 t = max(textureLod(luz, uv, 0.0).rgb * ganancia, vec3(piso));
+	float br = max(t.r, max(t.g, t.b));                    // cuánta luz hay (el rojo de emergencia no cuenta como «poca luz»)
+	lz = mix(vec3(br), t, 0.6);                            // el tono se tiñe pero el uniforme no se pierde en el rojo
 	top = clamp(wn.y * 0.5 + 0.5, 0.0, 1.0);
 	vc = COLOR.rgb;
 }

@@ -56,6 +56,7 @@ func build() -> void:
 	has_bake = baked or FileAccess.file_exists(DIR + "manifiesto.json") or ResourceLoader.exists(DIR + "manifiesto.json")
 	if dir_h == DIR_R:
 		_build_doors()
+		_build_border()
 	if has_bake:
 		_m = JSON.parse_string(FileAccess.get_file_as_string((dir_h if baked else DIR) + "manifiesto.json"))
 		_mat_proto = _material()
@@ -99,6 +100,24 @@ func _build_collisions() -> void:
 				solids += 1
 			_:
 				pass
+
+## Fuera del mapa, negro (si no, al acercarse a un borde asoma el gris de fondo de c90_game).
+func _build_border() -> void:
+	var edge := MeshInstance3D.new()
+	edge.name = "Borde"
+	edge.mesh = _quad(rect.position.x - 40.0, rect.end.x + 40.0, rect.position.y - 40.0, rect.end.y + 40.0)
+	var em := StandardMaterial3D.new()
+	em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	em.cull_mode = BaseMaterial3D.CULL_DISABLED
+	em.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	em.render_priority = -128
+	em.albedo_color = Color(0.01, 0.01, 0.012)
+	edge.material_override = em
+	edge.position.y = -0.02
+	edge.set_meta("no_tech", true)
+	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(edge)
+	move_child(edge, 0)
 
 ## Puertas vivas (emergencia roja): de puertas[] del JSON; hojas con inercia que leen la red de luz.
 func _build_doors() -> void:

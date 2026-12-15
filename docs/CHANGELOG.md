@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.54 C90 en EMERGENCIA ROJA (pedido del dueño: «emergencia roja me gusta, hacelo en C90 así lo probamos ahí»)
+- **Render** (Cinema3DSHR `prerender/c90`, `ESTILO=roja`, Release `c90r-v1`): baliza roja en el techo de cada ambiente (se ve desde arriba) + relleno rojo tenue + luna fría por el patio + dos velas; lámparas apagadas. **Ningún ambiente queda negro.** Horneado igual que antes (piso 192 px/m, objetos 160 px/m) y **sin hojas de puerta pintadas**. `assets/c90/horneado_roja/` (39 MB) + `luz.webp` (red de luz, 224 × 160 px).
+- **Red de luz** en C90: los personajes y las hojas de puerta toman la luz del render según dónde están (`hacienda_luz.gd`; el tono se tiñe 60 % y la claridad sigue a la luz: en el patio oscuro se ven más oscuros, bajo una baliza más claros). Sin luces, sombras ni niebla del motor. Jugador y equipo nunca bajan del 35 %; el rival, del 10 %.
+- **Puertas vivas en C90** (`data/maps/c90.json` → `puertas[]`, 11 puertas; 3 exteriores cerradas, 3 entornadas): `hacienda_door.gd` (inercia, empuje del cuerpo, patada con rebote, se traba al cerrar, sombra que lee la red de luz).
+- **Opción** «Ambiente: EMERGENCIA ROJA» en el panel (`Opt.ambiente`, 1 por defecto; 0 = C90 de día de siempre, con hojas pintadas; se aplica al reiniciar el mapa). Fuera del mapa, negro.
+- `c90_map.gd`: `dir_h`, `luz_ok`, `doors`; `c90_game.gd` usa `hacienda_luz` como estilo de personajes cuando hay red de luz. `tools/c90/importar_horneado.py <carpeta> <tag> horneado_roja`.
+- `tests/hacienda_prueba.tscn -- <carpeta> c90`: 4 operadores en fila contra la puerta principal de C90 (4/4 pasan), patada con rebote, cierre, y fotos bajo la luz y en lo oscuro. 41 pruebas, 0 fallas; firma de la APK sin cambios (`901f5e9f60278d9f`). **Verificado sólo en el contenedor; no probado en el teléfono.**
+
 ## 0.53 Hacienda v2: plano abierto, casa abandonada de noche (4 estilos), red de luz, puertas vivas y prueba con operadores
 - **Plano** (`tools/hacienda/layout.py`): 20 px = 1 m → 84 × 48 m; habitaciones angostas unidas con su vecina, sin tiras; sin escalera en el gran salón (eran las «4 tablas paradas»); sin árboles adentro; entradas liberadas (entrada principal doble de 2 m). Validador con lado mínimo 2,2 m y sin vegetación adentro: **0 fallas** (35 ambientes, 57 accesos).
 - **Casa abandonada:** muebles ralos, objetos caídos, escombros, manchas, autos quemados, tachos con fuego, ventanas tapiadas; luces con tipo (lámpara, emergencia, vela, fuego, farol) y estado de cada puerta en `puertas[]`.

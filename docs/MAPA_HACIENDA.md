@@ -92,3 +92,8 @@ su sombra prerenderizada; probar siempre con operadores.
 
 ## Pendiente
 Elección del dueño entre los estilos → horneado por caras (cámara inclinable) → partida jugable con bases A/B.
+
+## C90 en emergencia roja (15/12/2026)
+El dueño eligió «emergencia roja» y pidió probarla primero en C90 (el mapa chico). Detalle y archivos en `docs/CHANGELOG.md` 0.54. Para llevarla a la
+Hacienda grande: subir la luz mínima de los ambientes (en C90 cada ambiente lleva su baliza + relleno; en la Hacienda `roja` sólo había balizas en
+pasillos y salían habitaciones negras), usar `puertas[]` ya existente y la misma red de luz. Pendiente hasta que el dueño pruebe C90 en el teléfono.
