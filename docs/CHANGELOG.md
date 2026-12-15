@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.55 C90 roja v3 (con contraste) + impactos y sangre en paredes + cámara de muerte inclinada
+- **Look** (Release `c90r-v2`): focos rojos tipo baliza por ambiente (charco de luz con zonas oscuras entre focos) + relleno frío suave para que ningún ambiente quede ilegible; baño y estudio con la baliza apagada. Reemplaza al `c90r-v1` (rojo parejo, sin oscuros) en `assets/c90/horneado_roja/`.
+- **Impactos en paredes** (`c90_shots.gd`): con mapa horneado y cámara inclinada (< 88°) la marca y el polvo van en el punto REAL del impacto sobre la cara de la pared; antes se forzaban al pie (y = 0,02). Con cámara cenital 90° queda como antes.
+- **Sangre en paredes** (`c90_blood.gd`): `wall_spray` busca la pared detrás de la herida y deja manchas verticales pegadas a su cara (anillo de 60); sólo con cámara inclinada.
+- **Cámara de muerte** (`c90_camera.gd`): con mapa horneado baja a 5,4 m y se inclina a 55° durante la cámara lenta, y vuelve suave; sin horneado sigue recta. La anatomía (huesos, amputaciones, sangre) es la del `Actor` y ya estaba conectada.
+- Prueba: `tests/hacienda_prueba.gd` (modo `c90`) suma «8_impactos_pared». Verificado en el contenedor (41 pruebas, 0 fallas, firma de cierre sin cambios); NO medido en el Z2356.
+
 ## 0.54 C90 en EMERGENCIA ROJA (pedido del dueño: «emergencia roja me gusta, hacelo en C90 así lo probamos ahí»)
 - **Render** (Cinema3DSHR `prerender/c90`, `ESTILO=roja`, Release `c90r-v1`): baliza roja en el techo de cada ambiente (se ve desde arriba) + relleno rojo tenue + luna fría por el patio + dos velas; lámparas apagadas. **Ningún ambiente queda negro.** Horneado igual que antes (piso 192 px/m, objetos 160 px/m) y **sin hojas de puerta pintadas**. `assets/c90/horneado_roja/` (39 MB) + `luz.webp` (red de luz, 224 × 160 px).
 - **Red de luz** en C90: los personajes y las hojas de puerta toman la luz del render según dónde están (`hacienda_luz.gd`; el tono se tiñe 60 % y la claridad sigue a la luz: en el patio oscuro se ven más oscuros, bajo una baliza más claros). Sin luces, sombras ni niebla del motor. Jugador y equipo nunca bajan del 35 %; el rival, del 10 %.

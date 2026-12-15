@@ -27,8 +27,25 @@ func _ready() -> void:
 	global_transform = Transform3D(Basis(_q), _p)
 	_ready_done = true
 
+var _tl := -1.0
+## Cámara de muerte con mapa horneado: BAJA y se inclina (≈55°) para ver caer el cuerpo, la sangre y los huesos de costado; sin horneado sigue recta.
 func _tilt() -> float:
-	return deg_to_rad(clampf(Opt.tilt, 55.0, 90.0)) if tilt_enabled else PI * 0.5
+	if not tilt_enabled:
+		return PI * 0.5
+	var want := deg_to_rad(clampf(Opt.tilt, 55.0, 90.0))
+	if kill_on:
+		want = minf(want, deg_to_rad(55.0))
+	if _tl < 0.0:
+		_tl = want
+	return _tl
+
+func _ease_tilt(rd: float) -> void:
+	if not tilt_enabled:
+		return
+	var want := deg_to_rad(clampf(Opt.tilt, 55.0, 90.0))
+	if kill_on:
+		want = minf(want, deg_to_rad(55.0))
+	_tl = lerpf(_tl if _tl > 0.0 else want, want, clampf(rd * 4.0, 0.0, 1.0))
 
 ## desplazamiento hacia el sur (+z) para que la cámara inclinada mire al punto del piso
 func _back(h: float) -> float:
@@ -47,8 +64,8 @@ func _want() -> Vector3:
 func start_kill(victim: Vector3) -> void:
 	kill_on = true
 	kill_look = victim
-	var kh := clampf(Opt.altura * 0.42, 4.5, 8.0)
-	kill_pos = Vector3(victim.x, kh, victim.z + _back(kh))        # sólo acerca (zoom): siempre mirando recto hacia abajo, sin inclinar ni girar
+	var kh := clampf(Opt.altura * 0.42, 4.5, 8.0) if not tilt_enabled else 5.4
+	kill_pos = Vector3(victim.x, kh, victim.z + kh / tan(deg_to_rad(55.0)) if tilt_enabled else victim.z + _back(kh))
 
 func end_kill() -> void:
 	kill_on = false
@@ -60,6 +77,7 @@ func _process(delta: float) -> void:
 	var want := kill_pos if kill_on else _want()
 	var k := clampf(rd * (3.5 if kill_on else maxf(Settings.cam_follow, 3.0)), 0.0, 1.0)
 	_p = _p.lerp(want, k)
+	_ease_tilt(rd)
 	var tl := _tilt()
 	if tl >= PI * 0.499:
 		_q = Basis.looking_at(Vector3.DOWN, DOWN_UP).get_rotation_quaternion()

@@ -12,6 +12,7 @@ const CamS := preload("res://systems/camera/c90_camera.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
+const ShotsS := preload("res://systems/map/c90_shots.gd")
 const LuzS := preload("res://systems/map/hacienda_luz.gd")
 
 var map
@@ -66,6 +67,7 @@ func _ready() -> void:
 	camera.target = player
 	camera.area = map.rect
 	camera.tilt_enabled = map.baked
+	ShotsS.baked = map.baked
 	add_child(camera)
 	camera.make_current()
 	hud_layer = CanvasLayer.new()

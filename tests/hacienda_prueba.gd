@@ -174,6 +174,48 @@ func _ready() -> void:
 		g.camera._p = worst[1] + Vector3(0, Opt.altura * 0.8, 0)
 		await _w(20)
 		await _shot("7_en_lo_oscuro_" + estilo)
+	# --- impactos en pared + sangre: un rival frente a una pared recibe disparos; las marcas deben quedar en la cara real de la pared (no al pie)
+	if estilo == "c90":
+		var ShotsS = load("res://systems/map/c90_shots.gd")
+		var sp: PhysicsDirectSpaceState3D = g.get_world_3d().direct_space_state
+		var org: Vector3 = squad[2].global_position
+		var bestf := 0.0
+		for f in m.d.pisos:
+			if f.has("n") and float(f.w) * float(f.d) > bestf:
+				bestf = float(f.w) * float(f.d)
+				org = Vector3(float(f.x) + float(f.w) * 0.5, 0, float(f.z) + float(f.d) * 0.5)
+		var wall_hit := {}
+		for dv in [Vector3(0, 0, -1), Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+			var q := PhysicsRayQueryParameters3D.create(org + Vector3(0, 1.2, 0), org + Vector3(0, 1.2, 0) + dv * 12.0, 1)
+			var h: Dictionary = sp.intersect_ray(q)
+			if not h.is_empty() and absf((h.normal as Vector3).y) < 0.2 and (wall_hit.is_empty() or h.position.distance_to(org + Vector3(0, 1.2, 0)) < wall_hit.position.distance_to(org + Vector3(0, 1.2, 0))):
+				wall_hit = h
+		print("PARED buscada ", wall_hit.get("position"))
+		_check(not wall_hit.is_empty(), "hay pared a la vista para los disparos")
+		if not wall_hit.is_empty():
+			var nrm: Vector3 = wall_hit.normal
+			var tgt: Vector3 = wall_hit.position
+			var rival = g.npcs[0] if g.npcs[0].team != 0 else null
+			for nn in g.npcs:
+				if nn.team != 0:
+					rival = nn
+					break
+			rival.global_position = Vector3(tgt.x, 0, tgt.z) + nrm * 0.8
+			var shooter_pos: Vector3 = Vector3(tgt.x, 0, tgt.z) + nrm * 3.0
+			squad[1].global_position = shooter_pos
+			g.camera.target = rival
+			g.camera._p = tgt + nrm * 3.0 + Vector3(0, 3.0, 0)
+			await _w(10)
+			for k in 3:
+				ShotsS.fire(get_tree(), shooter_pos + Vector3(0, 1.3, 0), (rival.global_position + Vector3(0, 1.1 + 0.1 * k, 0.05 * k) - shooter_pos - Vector3(0, 1.3, 0)), 40.0, squad[1], [squad[1]])
+			for k in 4:
+				ShotsS.fire(get_tree(), shooter_pos + Vector3(0, 1.3, 0), Vector3(-nrm.x, 0.0, -nrm.z) + Vector3(0.15 * (k - 1.5), 0.02 * k, 0.15 * (k - 1.5)), 40.0, squad[1], [squad[1], rival])
+			g.camera.start_kill(Vector3(tgt.x, 0, tgt.z) + nrm * 0.6)
+			await _w(70)
+			print("PARED inclinado=", ShotsS.inclinado, " punto del impacto y=", tgt.y)
+			await _shot("8_impactos_pared_c90")
+			if is_instance_valid(rival):
+				g._on_npc_died(rival, {}, {"shooter": g.player})
 	print("HACIENDA fallas=", fallas, " dibujos=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	get_tree().quit()
 
