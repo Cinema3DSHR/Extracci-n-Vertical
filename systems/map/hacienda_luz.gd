@@ -114,21 +114,22 @@ static func apply(actor: Node, on: bool) -> void:
 			continue
 		var orig: Array = [m.material_override]
 		var any := false
-		var mo := _convert(m.material_override)
+		var floor_v := 0.35 if actor.get("is_player") or actor.get("team") == 0 else 0.06     # el jugador y su equipo siempre se ven; el rival se pierde en lo negro
+		var mo := _convert(m.material_override, floor_v)
 		if mo:
 			m.material_override = mo
 			any = true
 		for i in m.mesh.get_surface_count():
 			var ov := m.get_surface_override_material(i)
 			orig.append(ov)
-			var sm := _convert(ov if ov != null else m.mesh.surface_get_material(i))
+			var sm := _convert(ov if ov != null else m.mesh.surface_get_material(i), floor_v)
 			if sm:
 				m.set_surface_override_material(i, sm)
 				any = true
 		if any:
 			m.set_meta("hacienda_luz", orig)
 
-static func _convert(src_m: Material) -> ShaderMaterial:
+static func _convert(src_m: Material, floor_v := 0.06) -> ShaderMaterial:
 	var src := src_m as ShaderMaterial
 	if src == null or src.shader == null:
 		return null
@@ -139,6 +140,7 @@ static func _convert(src_m: Material) -> ShaderMaterial:
 	var sm := ShaderMaterial.new()
 	sm.shader = shader()
 	sm.set_shader_parameter("use_vc", vc)
+	sm.set_shader_parameter("piso", floor_v)
 	if not vc:
 		var bc = src.get_shader_parameter("base")
 		sm.set_shader_parameter("base", bc if bc != null else Color(0.8, 0.8, 0.8))

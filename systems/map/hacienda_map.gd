@@ -118,6 +118,21 @@ func _build_floor() -> void:
 		mi.set_meta("no_tech", true)
 		add_child(mi)
 		strips += 1
+	# alrededor del mapa: negro (si no, se ve el gris de fondo de c90_game al acercarse a un borde)
+	var edge := MeshInstance3D.new()
+	edge.name = "Borde"
+	edge.mesh = _quad(rect.position.x - 40.0, rect.end.x + 40.0, rect.position.y - 40.0, rect.end.y + 40.0)
+	var em := StandardMaterial3D.new()
+	em.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	em.cull_mode = BaseMaterial3D.CULL_DISABLED
+	em.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	em.render_priority = -128
+	em.albedo_color = Color(0.01, 0.01, 0.012)
+	edge.material_override = em
+	edge.position.y = -0.02
+	edge.set_meta("no_tech", true)
+	add_child(edge)
+	move_child(edge, 0)
 
 func _quad(x0: float, x1: float, z0: float, z1: float) -> ArrayMesh:
 	var arr := []

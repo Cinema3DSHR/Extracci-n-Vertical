@@ -62,14 +62,19 @@ su sombra prerenderizada; probar siempre con operadores.
   (pasillos, cada ~6 m, con baliza), `vela` (45 % de los ambientes), `fuego` (tachos), `farol` (mina).
 * **Estilos** (`ESTILO` en `prerender/hacienda/escena.py`): **luna** (luna fría, 12 % de las lámparas, velas, niebla azul),
   **roja** (casi negra, sólo balizas de emergencia rojas y algunos faroles), **fuego** (tachos y velas, humo naranja),
-  **amanecer** (sol rasante gris, niebla espesa, todo apagado). La niebla es una caja de 10 m de alto sobre el mapa (no del mundo:
+  **amanecer** (sol bajo gris, niebla espesa, todo apagado; adentro de la casa queda negro: es el más flojo).
+  v1 → v2: la mina estaba demasiado clara (faroles 900 W → 6–10 %), luna y fuego salían casi iguales (luna 1,1 que entra por
+  las ventanas; fuego sin luna, fuegos ×3 y más humo) y el amanecer salía negro. La niebla es una caja de 10 m de alto sobre el mapa (no del mundo:
   con niebla de mundo el amanecer salió negro).
 * **Red de luz** (`fotos.py luz`): lámina blanca gris 0,8 a 1,0 m de altura que sólo ve la cámara, iluminada por todo, vista desde arriba
   a 8 px/m (672 × 384). En el juego `systems/map/hacienda_luz.gd` la lee **por vértice** según la posición XZ y multiplica el color del
   operador (y de las hojas de puerta): bajo una lámpara se aclara, en un pasillo negro casi desaparece (mínimo 5 %), junto al fuego se
   tiñe de naranja, bajo la baliza de rojo. Es una lectura de textura por vértice: sin luces, sombras ni niebla del motor.
+  Mínimo de luz: 35 % para el jugador y su equipo (uno siempre se ve a sí mismo y a los suyos), 6 % para el rival (se pierde en lo negro).
+  Tiñe también las pieles de línea (vienen marcadas `no_tech` y con `material_override`).
 * **Fondo del juego:** vista cenital ortográfica del mismo render en 4 franjas de 21 × 48 m a 40 px/m (`orto_k`), sin hojas de puerta.
-  `tools/hacienda/importar_estilos.py <carpeta>` → `assets/hacienda/<estilo>/orto_k.webp`, `luz.webp`, `manifiesto.json`.
+  `tools/hacienda/importar_estilos.py <carpeta>` → `assets/hacienda/<estilo>/orto_k.webp`, `luz.webp`, `manifiesto.json`
+  (render `hacienda-estilos-v2`: 170–424 KB por estilo con las 4 franjas y la red de luz). Fuera del mapa, piso negro.
 * **Puertas vivas** (`systems/interaction/hacienda_door.gd`, hereda de `c90_door.gd`): salen de `puertas[]` (estado cerrada /
   entreabierta / abierta / arrancada, ángulo, lado, madera o acero; doble hoja = dos hojas con bisagra en cada extremo). La hoja tiene
   **inercia**: caminar contra ella la abre según la velocidad y la palanca (empujar cerca del picaporte abre más fácil), con la mano se

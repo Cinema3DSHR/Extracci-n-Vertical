@@ -7,6 +7,7 @@
 - **Red de luz** (`systems/map/hacienda_luz.gd`): la lámina de luz del render a 1 m (8 px/m) tiñe por vértice a operadores y hojas de puerta según dónde están. Sin luces, sombras ni niebla del motor.
 - **Puertas vivas con inercia** (`systems/interaction/hacienda_door.gd`, hereda de `c90_door.gd`): el cuerpo las empuja según velocidad y palanca, la mano las abre ~90°, la patada rebota contra el tope de 105°, al cerrar se traban; mancha de sombra que gira con la hoja y lee la red de luz.
 - **Mapa en Godot** (`systems/map/hacienda_map.gd`) con la misma interfaz que `c90_map`; `c90_game.gd` acepta `map_script`, `map_estilo`, `style_script` y `style_always` (C90 sigue igual por defecto).
+- Render `hacienda-estilos-v2` importado (`assets/hacienda/<estilo>/`, 170–424 KB por estilo). Mínimo de luz: 35 % para el jugador y su equipo, 6 % para el rival.
 - **Prueba con 4 operadores** `tests/hacienda_prueba.tscn` (empujar, entrar en fila, patear, cerrar, luz/oscuridad). Importador `tools/hacienda/importar_estilos.py`.
 - 41 pruebas, 0 fallas; firma de la APK sin cambios (`901f5e9f60278d9f`). **Verificado sólo en el contenedor; no probado en el teléfono.**
 
