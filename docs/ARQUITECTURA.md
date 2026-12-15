@@ -51,6 +51,8 @@
 | `c90_moves` (paquete) | Poses procedurales estáticas: recargas por clase, bombeo/cerrojo, guardar/sacar, fusil colgado, puerta a mano, mochila | `WeaponGrip`, `Firearm` |
 | `c90_anim_set` (paquete) | Registro único de papeles → clip/velocidad/qué/para qué/dónde, muertes con dirección medida, recarga por clase (genera `docs/ANIMACIONES_OPERADOR.md`) | — |
 | `c90_door` (paquete) | Puerta viva: bisagra y hoja con colisión; abrir, patear, escopetazo, C4 | `Interactable`, `Explosion` |
+| `hacienda_door` (paquete) | Puerta de la Hacienda: la de C90 con inercia (empuje del cuerpo, rebote en el tope, se traba al cerrar) y sombra que lee la red de luz | `c90_door`, `hacienda_luz` |
+| `hacienda_map` / `hacienda_luz` (paquete) | Mapa Hacienda (colisiones, fondo ortográfico por estilo, puertas vivas) y red de luz del render que tiñe actores por vértice | `c90_game` (`map_script`, `style_script`) |
 
 ## Números fijos importantes
 

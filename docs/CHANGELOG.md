@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.53 Hacienda v2: plano abierto, casa abandonada de noche (4 estilos), red de luz, puertas vivas y prueba con operadores
+- **Plano** (`tools/hacienda/layout.py`): 20 px = 1 m → 84 × 48 m; habitaciones angostas unidas con su vecina, sin tiras; sin escalera en el gran salón (eran las «4 tablas paradas»); sin árboles adentro; entradas liberadas (entrada principal doble de 2 m). Validador con lado mínimo 2,2 m y sin vegetación adentro: **0 fallas** (35 ambientes, 57 accesos).
+- **Casa abandonada:** muebles ralos, objetos caídos, escombros, manchas, autos quemados, tachos con fuego, ventanas tapiadas; luces con tipo (lámpara, emergencia, vela, fuego, farol) y estado de cada puerta en `puertas[]`.
+- **Estilos en Blender** (Cinema3DSHR `prerender/hacienda/escena.py`, `ESTILO`): luna, roja, fuego, amanecer; niebla en una caja de 10 m sobre el mapa.
+- **Red de luz** (`systems/map/hacienda_luz.gd`): la lámina de luz del render a 1 m (8 px/m) tiñe por vértice a operadores y hojas de puerta según dónde están. Sin luces, sombras ni niebla del motor.
+- **Puertas vivas con inercia** (`systems/interaction/hacienda_door.gd`, hereda de `c90_door.gd`): el cuerpo las empuja según velocidad y palanca, la mano las abre ~90°, la patada rebota contra el tope de 105°, al cerrar se traban; mancha de sombra que gira con la hoja y lee la red de luz.
+- **Mapa en Godot** (`systems/map/hacienda_map.gd`) con la misma interfaz que `c90_map`; `c90_game.gd` acepta `map_script`, `map_estilo`, `style_script` y `style_always` (C90 sigue igual por defecto).
+- **Prueba con 4 operadores** `tests/hacienda_prueba.tscn` (empujar, entrar en fila, patear, cerrar, luz/oscuridad). Importador `tools/hacienda/importar_estilos.py`.
+- 41 pruebas, 0 fallas; firma de la APK sin cambios (`901f5e9f60278d9f`). **Verificado sólo en el contenedor; no probado en el teléfono.**
+
 ## 0.52 Mapa «HACIENDA LA ROCA»: instalación grande + mina en la roca (primera versión para revisar)
 - `tools/hacienda/layout.py` → `data/maps/hacienda.json`, medido sobre el plano del dueño (25 px = 1 m): 41 ambientes con puertas de 1 m o más para entrar de a 4, patios, autos, y 12 galerías de mina con rieles, entibado, faroles y vagonetas dentro de un macizo de roca.
 - Imagen en Cinema3DSHR (`prerender/hacienda/`, flujo `fotos_hacienda.yml`): fotos con la cámara inclinada por cuadrantes de 12 × 10 m. Detalle: `docs/MAPA_HACIENDA.md`.

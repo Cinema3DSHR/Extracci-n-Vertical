@@ -1,0 +1,187 @@
+extends Node
+## PRUEBA DE LA HACIENDA CON OPERADORES: carga el mapa con un estilo de render, pone 4 operadores apilados contra una puerta cerrada,
+## el primero la empuja caminando (la hoja tiene que abrirse alejándose de él), otro patea una segunda puerta (rebote contra el tope),
+## y compara la red de luz bajo una lámpara y en un pasillo oscuro. Saca fotos de cada paso y escribe las comprobaciones.
+##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 tests/hacienda_prueba.tscn -- <carpeta> [estilo]
+const GameS := preload("res://systems/core/c90_game.gd")
+const HMap := preload("res://systems/map/hacienda_map.gd")
+const Luz := preload("res://systems/map/hacienda_luz.gd")
+const ActorS := preload("res://systems/actor/c90_actor.gd")
+const Opt := preload("res://systems/map/c90_options.gd")
+
+var out := "/tmp/hacienda"
+var g
+var fallas := 0
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	out = a[0] if a.size() > 0 else out
+	var estilo: String = a[1] if a.size() > 1 else "luna"
+	DirAccess.make_dir_recursive_absolute(out)
+	Opt.load_opts()
+	Opt.altura = 11.0
+	g = GameS.new()
+	g.map_script = HMap
+	g.map_estilo = estilo
+	g.style_script = Luz
+	g.style_always = true
+	add_child(g)
+	await _w(30)
+	g.controller.set_physics_process(false)
+	var m = g.map
+	print("HACIENDA estilo=", estilo, " colisiones=", m.solids, " franjas=", m.strips, " puertas=", m.doors.size(),
+		" red_de_luz=", ResourceLoader.exists(HMap.DIR + estilo + "/luz.webp"))
+	_check(m.doors.size() > 30, "hay puertas vivas")
+	await _shot("1_base_A")
+
+	# --- 4 operadores apilados contra una puerta cerrada interior; el primero la empuja caminando
+	var door = _pick_door(m, false)
+	var n: Vector3 = door.hinge.global_basis.z.normalized()
+	var along: Vector3 = door.hinge.global_basis.x.normalized()
+	var mid: Vector3 = door.hinge.global_position + along * door.width * 0.5
+	var squad: Array = [g.player]
+	for i in 3:
+		var op = ActorS.new()
+		op.name = "Op%d" % (i + 2)
+		op.character_id = g.player.character_id
+		op.team = 0
+		g.add_child(op)
+		var w = op.give_weapon("primary", "m4a1")
+		w.mag = w.mag_cap()
+		op.equip("primary")
+		squad.append(op)
+		g.npcs.append(op)                          # así c90_game les aplica la red de luz
+	for i in squad.size():
+		var op = squad[i]
+		op.global_position = Vector3(mid.x, 0, mid.z) + n * (0.75 + 0.75 * i) - along * 0.35 * float(i % 2)
+		op.velocity = Vector3.ZERO
+		var f := -n
+		op.aim_dir = Vector2(f.x, -f.z)
+	g.camera.target = squad[0]
+	g.camera._p = mid + Vector3(0, Opt.altura, 0)
+	await _w(25)
+	await _shot("2_fila_en_la_puerta_" + estilo)
+	var lead = squad[0]
+	for i in 70:
+		lead.inp.move = Vector2(-n.x, n.z) * 0.6                    # caminar hacia la hoja (inp.move.y = −z)
+		await get_tree().physics_frame
+	lead.inp.move = Vector2.ZERO
+	await _w(20)
+	var tip: Vector3 = door.leaf.global_transform * Vector3(door.width, 0, 0)
+	var lado_hoja: float = signf((tip - mid).dot(n))
+	print("EMPUJE ángulo=%.1f  punta del lado %s  (el operador entró desde +n)" % [door.angle, "opuesto" if lado_hoja < 0 else "PROPIO"])
+	_check(absf(door.angle) > 30.0, "la puerta se abre al empujarla caminando")
+	_check(lado_hoja < 0.0, "la hoja se aleja de quien empuja")
+	await _shot("3_empujada_" + estilo)
+	# el resto de la fila entra
+	for i in 240:
+		for op in squad:
+			op.inp.move = Vector2(-n.x, n.z) * 0.55
+		await get_tree().physics_frame
+	for op in squad:
+		op.inp.move = Vector2.ZERO
+	await _w(15)
+	var dentro := 0
+	for op in squad:
+		if (op.global_position - mid).dot(n) < -0.2:
+			dentro += 1
+	print("FILA dentro=", dentro, "/4")
+	await _shot("4_fila_adentro_" + estilo)
+
+	# --- patada a otra puerta cerrada: se abre de golpe, rebota contra el tope y queda entornada
+	var d2 = _pick_door(m, true, door)
+	var n2: Vector3 = d2.hinge.global_basis.z.normalized()
+	var mid2: Vector3 = d2.hinge.global_position + d2.hinge.global_basis.x.normalized() * d2.width * 0.5
+	var kicker = squad[1]
+	kicker.global_position = Vector3(mid2.x, 0, mid2.z) + n2 * 0.7
+	g.camera.target = kicker
+	g.camera._p = mid2 + Vector3(0, Opt.altura, 0)
+	await _w(10)
+	d2.swing(kicker, true)
+	var maxa := 0.0
+	for i in 90:
+		maxa = maxf(maxa, absf(d2.angle))
+		await get_tree().physics_frame
+	print("PATADA máximo=%.0f° final=%.0f° (tope %.0f°)" % [maxa, d2.angle, d2.STOP])
+	_check(maxa >= d2.STOP - 0.5 and absf(d2.angle) < d2.STOP - 5.0, "la patada llega al tope y rebota")
+	await _shot("5_patada_" + estilo)
+	# cerrar con la mano: vuelve al marco y se traba
+	d2._rotate_to(0.0, 0.5)
+	await _w(80)
+	print("CERRAR ángulo=%.1f" % d2.angle)
+	_check(absf(d2.angle) < 0.5, "al cerrar se traba en el marco")
+
+	# --- red de luz: un operador bajo la lámpara más fuerte que quede y otro en lo más oscuro de un pasillo
+	var img: Image = Luz.tex.get_image() if Luz.tex else null
+	if img and img.get_width() > 4:
+		var best := [-1.0, Vector3.ZERO]
+		var worst := [9.0, Vector3.ZERO]
+		for l in m.d.luces:
+			var c: Array = l.c
+			var p := Vector3(float(c[0]), 0, float(c[1]))
+			var v := _lum(img, m.rect, p)
+			if v > best[0]:
+				best = [v, p]
+		for f in m.d.pisos:
+			if float(f.w) < 2.0 or float(f.d) < 2.0:
+				continue
+			var p := Vector3(float(f.x) + float(f.w) * 0.5, 0, float(f.z) + float(f.d) * 0.5)
+			var v := _lum(img, m.rect, p)
+			if v < worst[0]:
+				worst = [v, p]
+		print("RED DE LUZ: más claro %.3f en %s · más oscuro %.3f en %s" % [best[0], best[1], worst[0], worst[1]])
+		squad[2].global_position = best[1] + Vector3(0.6, 0, 0)
+		squad[3].global_position = best[1] + Vector3(-0.6, 0, 0.4)
+		g.camera.target = squad[2]
+		g.camera._p = best[1] + Vector3(0, Opt.altura * 0.8, 0)
+		await _w(20)
+		await _shot("6_bajo_la_luz_" + estilo)
+		squad[2].global_position = worst[1]
+		squad[3].global_position = worst[1] + Vector3(0.8, 0, 0)
+		g.camera.target = squad[2]
+		g.camera._p = worst[1] + Vector3(0, Opt.altura * 0.8, 0)
+		await _w(20)
+		await _shot("7_en_lo_oscuro_" + estilo)
+	print("HACIENDA fallas=", fallas, " dibujos=", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+	get_tree().quit()
+
+## Una puerta de una hoja, cerrada, interior y con lugar libre de los dos lados (para que la fila quepa).
+func _pick_door(m, kick: bool, skip = null):
+	var space := get_viewport().world_3d.direct_space_state
+	for dr in m.doors:
+		if dr == skip or absf(dr.angle) > 1.0 or dr.width < 0.9:
+			continue
+		var n: Vector3 = dr.hinge.global_basis.z.normalized()
+		var mid: Vector3 = dr.hinge.global_position + dr.hinge.global_basis.x.normalized() * dr.width * 0.5
+		var ok := true
+		for s in [1.0, -1.0]:
+			for k in (4 if not kick else 2):
+				var q := PhysicsShapeQueryParameters3D.new()
+				var sh := SphereShape3D.new()
+				sh.radius = 0.32
+				q.shape = sh
+				q.transform = Transform3D(Basis.IDENTITY, mid + n * s * (0.75 + 0.75 * k) + Vector3(0, 0.9, 0))
+				if not space.intersect_shape(q, 1).is_empty():
+					ok = false
+		if ok:
+			return dr
+	return m.doors[0]
+
+static func _lum(img: Image, r: Rect2, p: Vector3) -> float:
+	var x := clampi(int((p.x - r.position.x) / r.size.x * img.get_width()), 0, img.get_width() - 1)
+	var y := clampi(int((p.z - r.position.y) / r.size.y * img.get_height()), 0, img.get_height() - 1)
+	var c := img.get_pixel(x, y)
+	return maxf(c.r, maxf(c.g, c.b))
+
+func _check(ok: bool, what: String) -> void:
+	print(("  OK  " if ok else "  FALLA  ") + what)
+	if not ok:
+		fallas += 1
+
+func _shot(nombre: String) -> void:
+	await _w(3)
+	get_viewport().get_texture().get_image().save_png(out.path_join(nombre + ".png"))
+
+func _w(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame

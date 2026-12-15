@@ -2,7 +2,8 @@
 
 Pedido del dueño (14/12/2026): copiar tal cual el plano que mandó (casa grande, patios, autos y, atrás, una mina tallada en una roca
 grande con pasillos y rieles), con ambientes por los que entren **hasta 4 operadores** para practicar CQB en equipo, texturas y colores
-reales, y fotos de todo por cuadrantes con la cámara inclinada (como C90). Estado: **primera versión para revisar**; Godot todavía no lo carga.
+reales, y fotos de todo por cuadrantes con la cámara inclinada (como C90). Estado: **v2 para revisar** (15/12): plano abierto, casa
+abandonada de noche en 4 estilos, red de luz, puertas vivas y prueba con 4 operadores en Godot (`tests/hacienda_prueba.tscn`).
 
 ## Cómo está hecho
 * `tools/hacienda/layout.py` → `data/maps/hacienda.json`: misma descripción única que C90 (Godot = colisiones/NPC; Blender = imagen).
@@ -41,5 +42,48 @@ Flujo `fotos_hacienda.yml` (se dispara con `orden_fotos.json`; 25 trabajos en pa
 El horneado por caras (como `hornear.py` de C90) viene después de aprobar la imagen: las cajas ya sirven tal cual; para la roca
 (malla de altura, no cajas) hay que sumar su atlas propio.
 
+## v2 (15/12/2026): plano abierto + casa abandonada + red de luz + puertas vivas
+Pedido del dueño: «habitaciones súper finas, el operador entra directo y sale»; casa desolada estilo apocalipsis zombi (luces bajas,
+oscuro, alguna luz roja); 3–5 estilos tomando las referencias como ejemplo sin copiarlas; una capa PNG de luces y sombras que aclare u
+oscurezca al personaje («una red tendida sobre la pantalla»), liviana y sin nada del motor; liberar el mapa y las entradas; sacar las
+«4 tablas paradas» del centro y los árboles de adentro; puertas que se abran y cierren, reaccionen a cómo se las abre y mantengan
+su sombra prerenderizada; probar siempre con operadores.
+
+* **Plano más grande y abierto:** 20 px = 1 m (antes 25) → rect 84 × 48 m. Se juntaron las habitaciones angostas con su vecina
+  (vestuario → garaje, servicio → comedor, escalera de servicio → cocina, depósitos → baño/estar, baño norte → oficina) y se sacaron
+  las tiras. El validador ahora exige **lado mínimo 2,2 m** (pasillos, entrada y antesala 1,8 m) y **ningún árbol ni arbusto adentro**.
+  Puertas comunes ≥ 1,0 m, exteriores 1,2 m, entrada principal doble de 2,0 m. 35 ambientes, 57 accesos, **0 fallas**.
+* **Gran salón:** las «4 tablas paradas» eran las barandas de la escalera; la escalera se sacó. En su lugar: la araña caída en el piso,
+  bolsas de arena y una mesa volcada como coberturas **a propósito** (`"a_proposito": true`).
+* **Casa abandonada:** catálogo nuevo (sillas caídas, mesas volcadas, escombros, papeles, manchas de agua/aceite/sangre seca,
+  colchones, cuadros caídos, autos quemados, neumáticos, tachos con fuego, plantas secas) y muebles más ralos; 40 % de las ventanas
+  tapiadas con tablas; suciedad por ruido en espacio de mundo sobre todas las texturas, menos saturación.
+* **Luces con tipo** (`luces[].tipo`): `lampara` (una por ambiente, con `azar` para prenderla o no según el estilo), `emergencia`
+  (pasillos, cada ~6 m, con baliza), `vela` (45 % de los ambientes), `fuego` (tachos), `farol` (mina).
+* **Estilos** (`ESTILO` en `prerender/hacienda/escena.py`): **luna** (luna fría, 12 % de las lámparas, velas, niebla azul),
+  **roja** (casi negra, sólo balizas de emergencia rojas y algunos faroles), **fuego** (tachos y velas, humo naranja),
+  **amanecer** (sol rasante gris, niebla espesa, todo apagado). La niebla es una caja de 10 m de alto sobre el mapa (no del mundo:
+  con niebla de mundo el amanecer salió negro).
+* **Red de luz** (`fotos.py luz`): lámina blanca gris 0,8 a 1,0 m de altura que sólo ve la cámara, iluminada por todo, vista desde arriba
+  a 8 px/m (672 × 384). En el juego `systems/map/hacienda_luz.gd` la lee **por vértice** según la posición XZ y multiplica el color del
+  operador (y de las hojas de puerta): bajo una lámpara se aclara, en un pasillo negro casi desaparece (mínimo 5 %), junto al fuego se
+  tiñe de naranja, bajo la baliza de rojo. Es una lectura de textura por vértice: sin luces, sombras ni niebla del motor.
+* **Fondo del juego:** vista cenital ortográfica del mismo render en 4 franjas de 21 × 48 m a 40 px/m (`orto_k`), sin hojas de puerta.
+  `tools/hacienda/importar_estilos.py <carpeta>` → `assets/hacienda/<estilo>/orto_k.webp`, `luz.webp`, `manifiesto.json`.
+* **Puertas vivas** (`systems/interaction/hacienda_door.gd`, hereda de `c90_door.gd`): salen de `puertas[]` (estado cerrada /
+  entreabierta / abierta / arrancada, ángulo, lado, madera o acero; doble hoja = dos hojas con bisagra en cada extremo). La hoja tiene
+  **inercia**: caminar contra ella la abre según la velocidad y la palanca (empujar cerca del picaporte abre más fácil), con la mano se
+  abre ~90° y se queda, la patada la manda contra el tope de 105° y rebota, al cerrarla se traba sola en el marco. Debajo lleva una
+  mancha de sombra suave que gira con la hoja; la mancha y la hoja leen la red de luz, así la sombra sólo se nota donde hay luz.
+* **Mapa en Godot** (`systems/map/hacienda_map.gd`): misma interfaz que `c90_map` (c90_game lo usa con `map_script`, `map_estilo`,
+  `style_script = hacienda_luz`, `style_always`). Colisiones de las partes sólidas (menos hojas y dinteles), bordes del mapa, franjas
+  del fondo y puertas vivas.
+* **Prueba con operadores** (`tests/hacienda_prueba.tscn -- <carpeta> <estilo>`): 4 operadores en fila contra una puerta cerrada, el
+  primero la empuja caminando (comprueba que se abre y que se aleja de él), entra la fila, otro patea una segunda puerta (tope y rebote),
+  se cierra (se traba), y fotos de un operador bajo la luz más fuerte y en el lugar más oscuro.
+* **Rocas en triángulos:** la roca ya es una malla de altura (cuadrícula de 0,25 m) que se puede partir en triángulos planos; para el
+  horneado por caras va a su propio atlas (las cajas de la casa usan el de C90). Las curvas no hacen falta: con caras de 25 cm a 40 px/m
+  el render ya se ve curvo.
+
 ## Pendiente
-Correcciones del dueño sobre las fotos → horneado por caras → carga en Godot (colisiones de `partes` sólidas + roca invisible).
+Elección del dueño entre los estilos → horneado por caras (cámara inclinable) → partida jugable con bases A/B.

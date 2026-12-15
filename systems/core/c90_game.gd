@@ -14,6 +14,10 @@ const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
 
 var map
+var map_script: Script = MapS          ## otro mapa con la misma interfaz (p. ej. systems/map/hacienda_map.gd); se fija antes de agregar el nodo
+var map_estilo := ""                   ## estilo del render del mapa (hacienda: luna / roja / fuego / amanecer)
+var style_script = Style               ## estilo de personajes (hacienda: hacienda_luz.gd, la red de luz del render)
+var style_always := false              ## true = el estilo de personajes va siempre (no depende de la opción de C90)
 var player
 var camera
 var hud: Hud
@@ -43,8 +47,10 @@ func _ready() -> void:
 	BakeOpt.load_opts()
 	Fx.attach(self)
 	_environment()
-	map = MapS.new()
-	map.name = "C90"
+	map = map_script.new()
+	map.name = "C90" if map_script == MapS else "Mapa"
+	if map_estilo != "":
+		map.estilo = map_estilo
 	add_child(map)
 	map.build()
 	map.radius = Opt.radio
@@ -185,16 +191,16 @@ func _on_npc_died(a: Node3D, n: Dictionary, info: Dictionary) -> void:
 
 ## Aplica el estilo a los actores nuevos (reaparecen NPC, cambia el equipo del jugador, se equipa otra arma).
 func _restyle_new() -> void:
-	if Opt.estilo != 1:
+	if Opt.estilo != 1 and not style_always:
 		return
 	_restyle()
 
 func _restyle() -> void:
 	if player and is_instance_valid(player):
-		Style.apply(player, Opt.estilo == 1)
+		style_script.apply(player, Opt.estilo == 1 or style_always)
 	for a in npcs:
 		if is_instance_valid(a):
-			Style.apply(a, Opt.estilo == 1)
+			style_script.apply(a, Opt.estilo == 1 or style_always)
 
 func _process(dt: float) -> void:
 	if player and is_instance_valid(player):
