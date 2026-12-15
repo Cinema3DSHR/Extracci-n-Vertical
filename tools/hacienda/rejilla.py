@@ -17,7 +17,7 @@ class Rejilla:
         return p["s"] != "roca" and p["t"][1] > 0.05 and p["y0"] < ALTO and p["y0"] + p["t"][1] > 0.25
     def mascara(self, p, pad=0.0):
         cx, cz = p["c"]; w, h, d = p["t"]; r = math.radians(p.get("rot", 0)); cs, sn = math.cos(r), math.sin(r)
-        hw, hd = w / 2 + pad, d / 2 + pad
+        hw, hd = max(w / 2 + pad, self.paso * 0.72), max(d / 2 + pad, self.paso * 0.72)     # lo finito ocupa al menos una celda
         ex, ez = abs(hw * cs) + abs(hd * sn), abs(hw * sn) + abs(hd * cs)
         i0, i1 = max(0, int((cx - ex - self.x0) / self.paso)), min(self.nx - 1, int((cx + ex - self.x0) / self.paso) + 1)
         j0, j1 = max(0, int((cz - ez - self.z0) / self.paso)), min(self.nz - 1, int((cz + ez - self.z0) / self.paso) + 1)

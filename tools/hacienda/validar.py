@@ -3,6 +3,8 @@
  2. Todo a escala del operador (cápsula del juego: radio 0,28 m, alto 1,74 m): puertas 0,9–2,4 m de ancho y 2,05 m de alto.
  3. Cupo: ambientes grandes ≥ 6 operadores, medianos ≥ 4 (mínimo 3), chicos ≥ 2 — parados con el fusil, sin tocarse (círculo de 0,8 m).
  4. Se llega a todos los ambientes desde las dos bases (equipos A y B) caminando.
+ 5. (v2) Ningún ambiente angosto: lado mínimo 2,2 m (pasillos 1,8 m). 6. Nada de árboles adentro.
+ Las puertas vivas giran para los dos lados: la zona libre a cada lado es al menos el radio de la hoja.
 Uso: python3 tools/hacienda/validar.py [--imagen salida.png]     Sale con código 1 si alguna regla falla."""
 import json, math, os, sys
 from collections import deque
@@ -82,9 +84,10 @@ for a in S["accesos"]:
     x, z = a["c"]; w = a["w"]; ori = a["ori"]
     if a["tipo"] != "arco" and not (0.9 <= w <= 2.4): fallas.append(f"puerta ({x:.1f},{z:.1f}): ancho {w} m fuera de 0,9–2,4")
     libre = max(0.7, w - 0.15)
+    fondo = max(1.2, w / (2 if a["tipo"] == "puerta2" else 1)) if a["tipo"].startswith("puerta") else 1.2     # la hoja viva gira para los dos lados
     for lado in (-1, 1):
-        zona = {"s": "box", "c": [x, z + lado * 0.75] if ori == "h" else [x + lado * 0.75, z],
-                "t": [libre, 1, 1.2] if ori == "h" else [1.2, 1, libre], "rot": 0}
+        zona = {"s": "box", "c": [x, z + lado * (0.15 + fondo / 2)] if ori == "h" else [x + lado * (0.15 + fondo / 2), z],
+                "t": [libre, 1, fondo] if ori == "h" else [fondo, 1, libre], "rot": 0}
         g = np.zeros((NZ, NX), bool); huella(zona, g)
         tapan = [k for k, q in quien.items() if (q & g).any()]
         if tapan:
@@ -98,6 +101,20 @@ for k, p in enumerate(S["partes"]):
     if p.get("tag") != "puerta": continue
     g = np.zeros((NZ, NX), bool); huella(p, g)
     if (g & mueble).any(): fallas.append(f"hoja de puerta en ({p['c'][0]:.1f},{p['c'][1]:.1f}) choca con un mueble al abrirse")
+
+# --- 5. sin habitaciones angostas (v2, pedido del dueño: «habitaciones súper finas, el operador entra directo y sale»)
+for f in S["pisos"]:
+    if not f.get("n"): continue
+    corredor = f["n"].startswith(("Pasillo", "Corredor", "Entrada", "Antesala"))
+    minimo = 1.8 if corredor else 2.2
+    if min(f["w"], f["d"]) < minimo - 1e-6:
+        fallas.append(f"{f['n']}: un tramo mide {min(f['w'], f['d']):.2f} m de ancho (mínimo {minimo} m)")
+# --- 6. nada de árboles ni arbustos adentro de la casa
+for p in S["partes"]:
+    if p["m"] not in ("corteza", "follaje"): continue
+    for f in S["pisos"]:
+        if f.get("n") and f["x"] <= p["c"][0] <= f["x"] + f["w"] and f["z"] <= p["c"][1] <= f["z"] + f["d"]:
+            fallas.append(f"árbol/arbusto adentro de {f['n']} en ({p['c'][0]:.1f},{p['c'][1]:.1f})"); break
 
 # --- rincones encerrados: lugar libre (≥ 1 m²) dentro de un ambiente o de una galería al que no se llega
 for nombre_, fs_ in [(f["n"], [f]) for f in S["pisos"] if f.get("n")]:

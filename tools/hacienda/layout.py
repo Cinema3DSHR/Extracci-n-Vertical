@@ -11,7 +11,8 @@ import json, math, os, random, sys
 import numpy as np
 
 random.seed(1672)
-PX = 25.0                                          # píxeles de la imagen por metro
+ANCHO, FONDO = 84.0, 48.0                          # rectángulo del mapa (m)
+PX = 20.0                                          # píxeles de la imagen por metro (v2: 20 px = 1 m, la casa 25 % más grande que el plano medido)
 def m(v): return v / PX
 H = 2.6
 TE, TI = 0.30, 0.15
@@ -153,79 +154,129 @@ def barril(mat="oxido"): return [L("cyl", 0, 0, 0, 0.6, 0.9, 0.6, mat, True)]
 def roca_suelta(s=1.0): return [L("sph", 0, 0, -0.1 * s, 1.4 * s, 0.9 * s, 1.1 * s, "roca", True, rot=random.random() * 180)]
 def farol(): return [L("cyl", 0, 0, 0, 0.08, 2.1, 0.08, "madera_mina", False), L("box", 0, 0, 2.0, 0.22, 0.28, 0.22, "lampara", False)]
 
+
+# ---- casa ABANDONADA (v2): muebles volcados, escombros, manchas, colchones, bolsas de arena (coberturas puestas A PROPÓSITO)
+def silla_caida(mat="madera_clara"):
+    """Silla tirada de espaldas: respaldo en el piso, asiento parado, patas hacia un costado."""
+    return [L("box", 0, 0, 0.0, 0.44, 0.04, 0.46, mat, False, b=0.01), L("box", 0, -0.21, 0.04, 0.44, 0.44, 0.04, mat, True, b=0.01)] + \
+           [L("box", sx * 0.19, -0.02, 0.24, 0.04, 0.04, 0.42, "madera_oscura", False) for sx in (-1, 1)]
+def mesa_volcada(w=1.6, mat="madera_oscura"):
+    """Mesa de costado (tapa parada): cobertura a propósito para el combate por equipos."""
+    s = [L("box", 0, 0, 0, w, 0.76, 0.06, mat, True, b=0.01)]
+    s += [L("box", sx * (w / 2 - 0.1), 0.36, 0.65, 0.07, 0.07, 0.68, "madera_oscura", False) for sx in (-1, 1)]
+    s += [L("box", sx * (w / 2 - 0.1), 0.36, 0.06, 0.07, 0.07, 0.68, "madera_oscura", False) for sx in (-1, 1)]
+    for it in s: it["a_proposito"] = True
+    return s
+def bolsas_arena(w=2.4, h=0.9):
+    """Parapeto de bolsas de arena (cobertura a propósito)."""
+    s = []
+    filas = int(h / 0.18)
+    for f in range(filas):
+        n = int(w / 0.55)
+        for k in range(n):
+            x = -w / 2 + (k + 0.5 + (0.5 if f % 2 else 0)) * (w / (n + 0.5))
+            s.append(L("box", x, 0, f * 0.18, 0.56, 0.19, 0.36, "arpillera", f == 0, rot=random.uniform(-6, 6), b=0.06))
+    s.append(L("box", 0, 0, 0, w, h, 0.36, "arpillera", True, tag="cobertura"))
+    s[-1]["invis"] = True
+    for it in s: it["a_proposito"] = True
+    return s
+def escombros(r=1.2, n=10, mats=("madera_mina", "yeso_caido", "madera_oscura")):
+    """Escombros chatos en el piso (no traban: a ras del suelo)."""
+    s = []
+    for k in range(n):
+        a = random.uniform(0, 2 * math.pi); d = r * math.sqrt(random.random())
+        w, dd = random.uniform(0.15, 0.9), random.uniform(0.06, 0.25)
+        s.append(L("box", math.cos(a) * d, math.sin(a) * d, 0.0, w, random.uniform(0.015, 0.06), dd, random.choice(mats), False, rot=random.uniform(0, 180)))
+    return s
+def papeles(r=1.0, n=8):
+    return [L("box", random.uniform(-r, r), random.uniform(-r, r), 0.0, 0.21, 0.004, 0.297, "papel", False, rot=random.uniform(0, 180)) for _ in range(n)]
+def mancha(w=1.2, d=0.8, mat="mancha"):
+    return [L("cyl", 0, 0, 0.0, w, 0.003, d, mat, False)]
+def colchon(): return [L("box", 0, 0, 0, 0.9, 0.18, 1.9, "sabana_sucia", False, rot=random.uniform(-15, 15), b=0.05)]
+def cuadro_caido(): return [L("box", 0, 0, 0.0, 0.7, 0.03, 0.5, "marco", False, rot=random.uniform(0, 90))]
+def auto_quemado(largo=4.6, ancho=1.8):
+    s = auto("quemado", largo, ancho)
+    return [dict(it, m=("quemado" if it["m"] in ("parabrisas", "goma") else it["m"])) for it in s if it["m"] != "parabrisas"]
+def neumatico(): return [L("cyl", 0, 0, 0, 0.68, 0.22, 0.68, "goma", False)]
+def tacho_fuego():
+    """Tambor con fuego (en el estilo «fuego» escena.py le pone la llama y la luz)."""
+    return [L("cyl", 0, 0, 0, 0.6, 0.9, 0.6, "oxido", True, tag="fogata"), L("cyl", 0, 0, 0.88, 0.5, 0.04, 0.5, "brasas", False, tag="fogata")]
+def araña_caida():
+    """Araña de techo caída en el piso con vidrios alrededor."""
+    s = [L("cyl", 0, 0, 0, 1.3, 0.25, 1.3, "metal_oscuro", False), L("cyl", 0, 0, 0.25, 0.08, 0.6, 0.08, "metal_oscuro", False, rot=0)]
+    s += [L("box", random.uniform(-1.4, 1.4), random.uniform(-1.4, 1.4), 0.0, 0.08, 0.005, 0.05, "vidrio_roto", False, rot=random.uniform(0, 180)) for _ in range(20)]
+    return s
+def planta_seca(): return [L("cyl", 0, 0, 0, 0.34, 0.30, 0.34, "maceta", True), L("sph", 0, 0, 0.30, 0.3, 0.25, 0.3, "hoja_seca", False)]
+
 # =========================================================================================== CASA: habitaciones (píxeles)
 # Cada habitación: (nombre, material del piso, [rectángulos en px]). Las paredes salen SOLAS de los bordes entre habitaciones distintas o con el
 # exterior (exteriores 0,30 m, interiores 0,15 m); después se abren puertas, arcos y ventanas.
+# v2 (15/12/2026): se fusionaron las habitaciones angostas (vestuario, servicio, escalera de servicio, depósitos, baño norte y las tiras
+# de 1–1,5 m) porque «el operador entra directo y sale»: ahora ningún ambiente mide menos de 2,2 m de lado (pasillos 1,8 m) — lo controla el validador.
 ROOMS = [
-    ("Garaje", "hormigon", [(95, 150, 275, 320)]),
-    ("Vestuario", "baldosa_gris", [(275, 150, 315, 320)]),
+    ("Garaje", "hormigon", [(95, 150, 315, 320)]),
     ("Estudio norte", "madera_laminada", [(315, 150, 485, 230)]),
     ("Living", "parquet", [(315, 230, 485, 405)]),
-    ("Pasillo oeste", "terrazo", [(205, 320, 315, 405), (205, 405, 315, 515)]),
+    ("Pasillo oeste", "terrazo", [(205, 320, 315, 515)]),
     ("Dormitorio O1", "madera_calida", [(95, 320, 205, 410)]),
     ("Dormitorio O2", "madera_calida", [(95, 410, 205, 515)]),
-    ("Baño A", "baldosa_gris", [(315, 405, 385, 480)]),
-    ("Baño B", "baldosa_gris", [(385, 405, 450, 480)]),
-    ("Depósito oeste", "hormigon", [(450, 405, 485, 480)]),
-    ("Corredor sur-oeste", "terrazo", [(315, 480, 485, 515)]),
+    ("Baño A", "baldosa_gris", [(315, 405, 385, 470)]),
+    ("Baño B", "baldosa_gris", [(385, 405, 485, 470)]),
+    ("Corredor sur-oeste", "terrazo", [(315, 470, 485, 515)]),
     ("Sala de TV", "madera_laminada", [(95, 515, 235, 700)]),
     ("Billar", "madera_calida", [(235, 515, 345, 700)]),
     ("Antesala", "terrazo", [(345, 515, 485, 575)]),
     ("Dormitorio S1", "madera_calida", [(345, 575, 485, 700)]),
-    ("Servicio", "baldosa", [(485, 185, 510, 330)]),
-    ("Comedor", "parquet", [(510, 185, 685, 330)]),
+    ("Comedor", "parquet", [(485, 185, 685, 330)]),
     ("Despensa", "baldosa", [(685, 185, 740, 330)]),
     ("Gran salón", "marmol", [(485, 330, 740, 550)]),
     ("Baño central", "baldosa_gris", [(485, 550, 540, 715)]),
-    ("Escalera de servicio", "hormigon", [(540, 550, 575, 715)]),
-    ("Cocina", "baldosa", [(575, 550, 655, 715)]),
-    ("Entrada sur", "terrazo", [(655, 550, 690, 715)]),
-    ("Lavadero", "baldosa_gris", [(690, 550, 740, 715)]),
-    ("Pasillo este", "terrazo", [(740, 260, 790, 520), (790, 485, 890, 520), (740, 520, 1020, 575)]),
+    ("Cocina", "baldosa", [(540, 550, 645, 715)]),
+    ("Entrada sur", "terrazo", [(645, 550, 695, 715)]),
+    ("Lavadero", "baldosa_gris", [(695, 550, 740, 715)]),
+    ("Pasillo este", "terrazo", [(740, 260, 790, 520), (740, 520, 1020, 575)]),
     ("Dormitorio principal", "madera_calida", [(740, 575, 870, 700)]),
     ("Dormitorio S3", "madera_calida", [(870, 575, 1020, 720)]),
-    ("Oficina norte", "madera_laminada", [(705, 92, 810, 150), (705, 150, 740, 185)]),
-    ("Baño norte", "baldosa_gris", [(810, 110, 875, 150)]),
+    ("Oficina norte", "madera_laminada", [(705, 92, 875, 150)]),
     ("Dormitorio E1", "madera_calida", [(740, 150, 875, 260)]),
     ("Baño este", "baldosa_gris", [(875, 150, 935, 225)]),
-    ("Dormitorio NE", "madera_calida", [(935, 125, 1085, 225), (1085, 190, 1110, 225)]),
-    ("Corredor NE", "terrazo", [(875, 225, 1035, 300)]),
-    ("Depósito este", "hormigon", [(790, 260, 875, 300)]),
-    ("Estar este", "madera_laminada", [(790, 300, 920, 380)]),
-    ("Spa", "baldosa", [(920, 300, 1035, 380)]),
+    ("Dormitorio NE", "madera_calida", [(935, 125, 1085, 225)]),
+    ("Corredor NE", "terrazo", [(875, 225, 1035, 262)]),
+    ("Estar este", "madera_laminada", [(790, 262, 920, 380)]),
+    ("Spa", "baldosa", [(920, 262, 1035, 380)]),
     ("Sala de radio", "hormigon_pintado", [(1035, 225, 1145, 315)]),
-    ("Biblioteca", "parquet", [(790, 380, 890, 485)]),
+    ("Biblioteca", "parquet", [(790, 380, 890, 520)]),
     ("Sala de reuniones", "piedra_piso", [(890, 380, 1085, 520)]),
     ("Antecámara de la mina", "hormigon", [(1085, 365, 1145, 470)]),
-    ("Sala de control", "hormigon_pintado", [(1085, 470, 1145, 550), (1020, 520, 1085, 550)]),
+    ("Sala de control", "hormigon_pintado", [(1085, 470, 1145, 520), (1020, 520, 1145, 575)]),
 ]
-# puertas / arcos: (x_px, y_px, orientación de la PARED 'h'|'v', ancho_m, tipo, lado de apertura ±1)
+# puertas / arcos: (x_px, y_px, orientación de la PARED 'h'|'v', ancho_m, tipo, lado de apertura ±1). Comunes ≥ 1,0 m; exteriores 1,2 m; entrada doble 2,0 m.
 DOORS = [
-    (210, 150, "h", 3.0, "arco", 1),            # portón del garaje (abierto)
-    (275, 240, "v", 1.0, "puerta", 1), (315, 190, "v", 1.0, "puerta", 1), (295, 320, "h", 1.0, "puerta", 1),
-    (412, 150, "h", 1.0, "puerta", -1),         # estudio → terraza norte
-    (400, 230, "h", 1.6, "arco", 1), (485, 205, "v", 1.0, "puerta", 1),
-    (485, 370, "v", 2.4, "arco", 1), (315, 365, "v", 1.0, "puerta", 1),
-    (510, 255, "v", 1.0, "puerta", 1), (497, 330, "h", 1.0, "puerta", 1),
-    (205, 365, "v", 1.0, "puerta", -1), (205, 462, "v", 1.0, "puerta", -1), (315, 440, "v", 1.0, "puerta", 1),
-    (315, 497, "v", 1.0, "arco", 1), (418, 480, "h", 1.0, "puerta", -1), (467, 480, "h", 1.0, "puerta", -1), (485, 497, "v", 1.2, "arco", 1),
-    (220, 515, "h", 1.0, "puerta", 1), (235, 612, "v", 1.8, "arco", 1), (345, 545, "v", 1.0, "puerta", 1),
-    (420, 515, "h", 1.4, "arco", 1), (415, 575, "h", 1.0, "puerta", 1), (485, 528, "v", 1.0, "puerta", 1),
-    (95, 532, "v", 1.0, "puerta", -1),          # sala de TV → galería oeste
-    (597, 185, "h", 1.8, "puerta2", -1),        # comedor → patio de la fuente (doble)
-    (597, 330, "h", 2.4, "arco", 1), (685, 255, "v", 1.0, "puerta", 1), (712, 330, "h", 1.0, "puerta", 1),
-    (740, 445, "v", 2.4, "arco", 1),
-    (512, 550, "h", 1.0, "puerta", 1), (557, 550, "h", 1.0, "puerta", 1), (615, 550, "h", 1.6, "arco", 1), (672, 550, "h", 1.2, "arco", 1),
-    (690, 640, "v", 1.0, "puerta", 1), (575, 700, "v", 1.0, "puerta", -1),
-    (672, 715, "h", 1.2, "puerta", -1),         # ENTRADA PRINCIPAL (sur)
-    (790, 575, "h", 1.0, "puerta", 1), (935, 575, "h", 1.0, "puerta", 1), (1020, 535, "v", 1.0, "puerta", 1),
-    (790, 430, "v", 1.0, "puerta", 1), (890, 502, "v", 1.0, "puerta", 1), (790, 280, "v", 1.0, "puerta", 1), (790, 340, "v", 1.6, "arco", 1),
-    (765, 260, "h", 1.0, "puerta", -1), (740, 300, "v", 1.0, "puerta", -1),
-    (855, 380, "h", 1.4, "arco", 1), (897, 300, "h", 1.0, "puerta", -1), (905, 225, "h", 1.0, "puerta", -1), (985, 225, "h", 1.0, "puerta", -1),
-    (1035, 262, "v", 1.0, "puerta", 1), (980, 300, "h", 1.0, "puerta", 1), (875, 240, "v", 1.0, "puerta", 1), (875, 280, "v", 1.0, "puerta", -1),
-    (1085, 420, "v", 1.2, "puerta", 1), (1115, 470, "h", 1.0, "puerta", 1), (980, 380, "h", 1.0, "puerta", 1), (890, 430, "v", 1.2, "arco", 1),
-    (770, 150, "h", 1.0, "puerta", 1), (810, 130, "v", 1.0, "puerta", 1), (757, 92, "h", 1.0, "puerta", -1),
-    (1145, 435, "v", 1.6, "puerta_acero", 1),   # salida a la MINA
+    (210, 150, "h", 3.0, "arco", 1),                                                      # portón del garaje (abierto)
+    (315, 190, "v", 1.0, "puerta", 1), (260, 320, "h", 1.0, "puerta", 1),
+    (412, 150, "h", 1.2, "puerta", -1), (400, 230, "h", 1.6, "arco", 1), (485, 207, "v", 1.0, "puerta", 1),
+    (485, 368, "v", 2.4, "arco", 1), (315, 365, "v", 1.2, "arco", 1),
+    (205, 365, "v", 1.0, "puerta", -1), (205, 462, "v", 1.0, "puerta", -1), (315, 437, "v", 1.0, "puerta", 1),
+    (315, 492, "v", 1.2, "arco", 1), (220, 515, "h", 1.0, "puerta", 1), (290, 515, "h", 1.0, "puerta", 1),
+    (435, 470, "h", 1.0, "puerta", -1), (420, 515, "h", 1.4, "arco", 1), (485, 492, "v", 1.2, "arco", 1),
+    (235, 612, "v", 1.8, "arco", 1), (95, 532, "v", 1.2, "puerta", -1), (345, 545, "v", 1.0, "puerta", 1),
+    (415, 575, "h", 1.0, "puerta", 1), (485, 530, "v", 1.0, "puerta", 1),
+    (585, 185, "h", 1.8, "puerta2", -1), (597, 330, "h", 2.4, "arco", 1), (685, 255, "v", 1.0, "puerta", 1),
+    (712, 330, "h", 1.0, "puerta", 1), (740, 300, "v", 1.0, "puerta", -1),
+    (740, 445, "v", 2.4, "arco", 1), (512, 550, "h", 1.0, "puerta", 1), (590, 550, "h", 1.6, "arco", 1),
+    (670, 550, "h", 1.6, "arco", 1), (717, 550, "h", 1.0, "puerta", 1),
+    (670, 715, "h", 2.0, "puerta2", -1),                                                  # ENTRADA PRINCIPAL (sur), doble
+    (695, 640, "v", 1.0, "puerta", 1), (645, 640, "v", 1.0, "puerta", -1),
+    (800, 575, "h", 1.0, "puerta", 1), (940, 575, "h", 1.0, "puerta", 1), (1020, 547, "v", 1.2, "arco", 1),
+    (790, 430, "v", 1.0, "puerta", 1), (790, 340, "v", 1.6, "arco", 1), (765, 260, "h", 1.0, "puerta", -1),
+    (890, 450, "v", 1.2, "arco", 1), (950, 520, "h", 1.2, "puerta", 1), (855, 380, "h", 1.4, "arco", 1),
+    (897, 262, "h", 1.0, "puerta", -1), (920, 340, "v", 1.0, "puerta", 1),
+    (905, 225, "h", 1.0, "puerta", -1), (985, 225, "h", 1.0, "puerta", -1), (1035, 243, "v", 1.0, "puerta", 1),
+    (980, 262, "h", 1.0, "puerta", 1), (875, 242, "v", 1.0, "puerta", 1),
+    (1085, 420, "v", 1.2, "puerta", 1), (1115, 470, "h", 1.0, "puerta", 1), (980, 380, "h", 1.0, "puerta", 1),
+    (790, 150, "h", 1.0, "puerta", 1), (757, 92, "h", 1.2, "puerta", -1),
+
+    (1145, 435, "v", 1.6, "puerta_acero", 1),                                             # salida a la MINA
 ]
 CW = 5                                                  # celda de la grilla de habitaciones: 5 px = 0,2 m
 NX, NY = 1675 // CW, 945 // CW
@@ -265,11 +316,15 @@ def pared(horiz, fijo, a0, a1, t, huecos, mat="pared", h=H):
                 P("box", c, fijo, 0.9, L_ - 0.1, 1.2, 0.03, "vidrio", False, tag="vidrio")
                 P("box", c, fijo, 0.88, L_, 0.06, t * 0.6, "marco", False, tag="marco")
                 P("box", c, fijo, 2.1, L_, h - 2.1, t, mat, False, tag="dintel")
+                if random.random() < 0.4:
+                    for q in range(3): P("box", c, fijo + 0.05, 1.0 + q * 0.38, L_ + 0.25, 0.16, 0.035, "tabla", False, rot=random.uniform(-7, 7), tag="tapiado")
             else:
                 P("box", fijo, c, 0, t, 0.9, L_, mat, True, tag="antepecho")
                 P("box", fijo, c, 0.9, 0.03, 1.2, L_ - 0.1, "vidrio", False, tag="vidrio")
                 P("box", fijo, c, 0.88, t * 0.6, 0.06, L_, "marco", False, tag="marco")
                 P("box", fijo, c, 2.1, t, h - 2.1, L_, mat, False, tag="dintel")
+                if random.random() < 0.4:
+                    for q in range(3): P("box", fijo + 0.05, c, 1.0 + q * 0.38, 0.035, 0.16, L_ + 0.25, "tabla", False, rot=random.uniform(-7, 7), tag="tapiado")
         elif tipo in ("puerta", "puerta_acero", "puerta2"):
             dr = g[3]; mt = "acero_puerta" if tipo == "puerta_acero" else "puerta"
             hojas = [(g[0], L_)] if tipo != "puerta2" else [(g[0], L_ / 2), (g[1] - 0.04, -L_ / 2)]
@@ -346,7 +401,7 @@ for (horiz, fijo, a0, a1, ext, ids) in merged:
         else:     P("box", m(fijo), m((a0 + a1) / 2), -0.02, 0.44, 0.32, m(a1 - a0) + 0.44, "piedra_zocalo", False, tag="zocalo")
 
 # =========================================================================================== EXTERIOR
-pisos.insert(0, {"x": 0, "z": 0, "w": 68.0, "d": 40.0, "m": "tierra", "y": -0.05})
+pisos.insert(0, {"x": 0, "z": 0, "w": ANCHO, "d": FONDO, "m": "tierra", "y": -0.05})
 for (x0, y0, x1, y1, mt) in [(100, 30, 335, 150, "grava"),            # explanada de autos norte
                              (510, 62, 685, 185, "adoquin"),           # patio de la fuente
                              (345, 92, 480, 150, "deck"),              # terraza norte
@@ -372,101 +427,83 @@ partes[:] = [p for p in partes if not (p["tag"] == "dintel" and p["y0"] >= p["y0
 
 # =========================================================================================== MUEBLES (posiciones en px de la imagen)
 GRUPOS = []
-# Garaje
-pp(auto("pintura_gris"), 200, 240, 0); pp(estante(3.6, 0.5), 185, 158); pp(armero(2.4), 255, 290, 0)
-pp(cajon(0.8), 115, 300); pp(cajon(0.7), 140, 305); pp(barril("barril_azul"), 262, 165)
-# Vestuario / armería
-pp(locker(3), 296, 161, 0)
+# v2: menos muebles (el dueño: «muchas cosas en poco espacio») y la casa ABANDONADA: muebles volcados, escombros, papeles, manchas, colchones.
+# Las coberturas puestas a propósito (mesas volcadas, bolsas de arena) llevan "a_proposito": el acomodador no las mueve, pero el validador
+# igual exige que no cierren un paso. Nada de plantas adentro (sólo alguna maceta seca).
+# Garaje (con armería al fondo)
+pp(auto("pintura_gris"), 190, 235, 0); pp(locker(4), 295, 160, 0); pp(armero(2.4), 300, 290, 90); pp(neumatico(), 120, 300); pp(neumatico(), 135, 290)
+pp(cajon(0.8, "caja_militar"), 115, 175); pp(escombros(1.2, 8), 250, 220); pp(mancha(1.6, 1.0, "mancha_aceite"), 200, 280)
 # Estudio norte
-pp(escritorio(), 455, 175); pp(sofa(2.2, 0.9, "cuero"), 370, 200, 180); pp(mesa_ratona(), 370, 180)
-pp(biblioteca(1.4), 345, 160); pp(planta(), 470, 220)
+pp(escritorio(), 450, 170); pp(silla_caida(), 430, 200); pp(biblioteca(1.4), 345, 160); pp(papeles(1.4, 14), 400, 195); pp(cuadro_caido(), 370, 215)
 # Living
-pp(sofa(2.6, 1.0, "tela_gris"), 400, 260, 0); pp(sillon("tela_gris"), 340, 300, 90); pp(sillon("tela_gris"), 460, 300, 270)
-pp(mesa_ratona(), 400, 300); pp(alfombra(4.0, 2.8, "alfombra"), 400, 300); pp(mesa(3.0, 1.1, 0.76, "madera_oscura"), 400, 368)
-pp(lampara_pie(), 330, 245); pp(planta(), 330, 395); pp(planta(), 475, 395); pp(tv_mueble(1.8), 400, 237, 180)
+pp(sofa(2.6, 1.0, "tela_gris"), 395, 255, 0); pp(mesa_volcada(1.6), 400, 330, 0); pp(sillon("tela_gris"), 340, 300, 70)
+pp(alfombra(4.0, 2.8, "alfombra"), 400, 300); pp(escombros(1.6, 12), 450, 380); pp(mancha(1.4, 0.9), 360, 365); pp(papeles(1.0, 6), 420, 300)
 # Dormitorios oeste
-pp(cama(1.6, 2.0, "tela_gris"), 150, 335, 180); pp(mesita(), 117, 327); pp(mesita(), 183, 327); pp(placard(1.8), 150, 403, 0)
-pp(cama(1.4, 2.0, "tela_azul"), 135, 465, 90); pp(mesita(), 105, 437); pp(placard(1.6, 0.55), 195, 470, 90); pp(alfombra(1.8, 1.2), 160, 495)
+pp(cama(1.6, 2.0, "sabana_sucia"), 150, 340, 180); pp(placard(1.8), 150, 403, 0); pp(cuadro_caido(), 120, 380)
+pp(colchon(), 140, 470); pp(placard(1.6, 0.55), 195, 470, 90); pp(escombros(0.8, 6), 120, 500)
 # Baños
-pp(inodoro(), 330, 470, 0); pp(lavabo(), 368, 415, 180); pp(ducha(), 330, 420)
-pp(inodoro(), 400, 470, 0); pp(lavabo(), 435, 415, 180); pp(banera(), 418, 445, 90)
-pp(estante(1.2, 0.45), 467, 420, 90)
-# Pasillo oeste
-pp(planta(), 215, 330); pp(banco(1.2), 300, 395, 90)
+pp(inodoro(), 330, 460, 0); pp(lavabo(), 365, 412, 180); pp(banera(), 435, 420, 0); pp(inodoro(), 470, 460, 0); pp(mancha(0.9, 0.6, "mancha_agua"), 420, 450)
+# Pasillo oeste y corredor
+pp(escombros(1.0, 8), 260, 420); pp(papeles(1.2, 8), 400, 492); pp(mancha(2.2, 0.7), 260, 480)
 # Sala de TV
-pp(sofa(2.6, 1.0, "cuero"), 165, 690, 180); pp(sillon("cuero"), 110, 640, 270); pp(sofa(2.2, 0.95, "tela_gris"), 155, 560, 0)
-pp(mesa_ratona(), 165, 640); pp(alfombra(3.2, 2.2, "alfombra_roja"), 165, 640); pp(tv_mueble(1.8), 228, 640, 270); pp(lampara_pie(), 105, 525)
-pp(planta(), 105, 690)
+pp(sofa(2.6, 1.0, "cuero"), 165, 690, 180); pp(tv_mueble(1.8), 228, 640, 270); pp(alfombra(3.2, 2.2, "alfombra_roja"), 160, 625)
+pp(colchon(), 130, 575); pp(escombros(1.2, 10), 180, 560); pp(silla_caida("cuero"), 115, 640)
 # Billar
-pp(billar(), 300, 640, 90); pp(barra_bar(2.0), 290, 528); pp(sillon("cuero"), 330, 690, 180)
-pp(mesa(0.9, 0.9, 0.75, "madera_oscura"), 255, 690)
+pp(billar(), 290, 625, 90); pp(barra_bar(2.0), 290, 528); pp(silla_caida(), 255, 690); pp(papeles(0.8, 5), 320, 560)
 # Antesala y dormitorio S1
-pp(banco(1.4), 420, 525); pp(planta(), 475, 525); pp(planta(), 355, 525)
-pp(cama(1.8, 2.1, "tela_roja"), 415, 660, 180); pp(mesita(), 385, 692); pp(mesita(), 445, 692); pp(placard(2.0), 360, 620, 90)
-pp(alfombra(2.6, 1.6), 415, 615); pp(escritorio(), 465, 600, 270)
-# Servicio y comedor
-pp(estante(1.6, 0.45), 498, 250, 90); pp(heladera(), 497, 200)
-pp(alfombra(6.0, 3.6, "alfombra_roja"), 597, 262); pp(mesa_comedor(3.4, 1.2, 10), 597, 258); pp(barra_bar(2.2), 530, 300, 90)
-pp(planta(), 520, 195); pp(planta(), 675, 195); pp(placard(1.8, 0.5), 675, 260, 270)
-pp(heladera(), 700, 200); pp(estante(2.2, 0.5), 728, 270, 90); pp(cajon(0.6), 700, 315)
-# Gran salón: escaleras (bajan al sótano, bloqueadas), medallones, plantas
-pp(escalera(3.6, 1.4, -1.2), 610, 405, 0); pp(escalera(3.6, 1.4, -1.2), 610, 478, 180)
+pp(escombros(0.9, 6), 415, 545); pp(cama(1.8, 2.1, "sabana_sucia"), 415, 660, 180); pp(placard(2.0), 360, 620, 90); pp(mancha(1.2, 1.0), 450, 610)
+# Comedor: la mesa larga con sillas tiradas
+pp(alfombra(6.0, 3.6, "alfombra_roja"), 597, 262); pp(mesa(3.4, 1.2, 0.76, "madera_oscura"), 597, 258)
+for (xm, ym) in [(560, 225), (600, 222), (640, 290), (530, 300), (665, 230)]: pp(silla_caida(), xm, ym, random.uniform(0, 360))
+pp(placard(1.8, 0.5), 675, 260, 270); pp(escombros(1.0, 6), 510, 200)
+pp(heladera(), 700, 200); pp(estante(2.0, 0.5), 728, 280, 90); pp(cajon(0.6), 700, 315); pp(papeles(0.8, 6), 710, 240)
+# Gran salón: la araña caída en el centro, bancos volcados y un parapeto de bolsas de arena (posición de combate puesta a propósito)
 for (xm, ym) in [(525, 445), (697, 445)]:
     pp([L("cyl", 0, 0, 0.0, 2.2, 0.006, 2.2, "marmol_oscuro"), L("cyl", 0, 0, 0.0, 1.5, 0.009, 1.5, "marmol")], xm, ym)
-for (xm, ym) in [(500, 345), (725, 345), (500, 535), (725, 535), (580, 440), (640, 440)]:
-    pp(maceta_grande(), xm, ym)
-pp(banco(1.8, "madera_oscura"), 610, 365); pp(banco(1.8, "madera_oscura"), 610, 520)
-# Baño central, escalera de servicio, cocina, entrada, lavadero
-pp(inodoro(), 512, 700, 0); pp(lavabo(), 512, 565, 180); pp(ducha(), 500, 630)
-pp(escalera(0.95, 2.6, -1.4, "hormigon"), 557, 620, 0); pp(estante(1.2, 0.4), 557, 700)
-pp(cocina_l(4.0), 585, 645, 90); pp(isla(2.0), 625, 635, 90); pp(heladera(), 645, 565)
-pp(banco(1.0), 685, 600, 90); pp(planta(), 662, 705)
-pp(lavarropas(), 705, 560); pp(lavarropas(), 725, 560); pp(cocina_l(2.4, 0.55), 732, 640, 90); pp(estante(1.4, 0.45), 705, 705)
+pp(araña_caida(), 612, 440); pp(bolsas_arena(2.8, 0.9), 612, 375, 0); pp(mesa_volcada(1.8), 612, 512, 180)
+pp(escombros(2.4, 18, ("yeso_caido", "yeso_caido", "madera_oscura")), 560, 470); pp(papeles(2.0, 14), 660, 400); pp(mancha(2.0, 1.4), 700, 510)
+# Baño central, cocina, entrada, lavadero
+pp(inodoro(), 512, 700, 0); pp(lavabo(), 512, 565, 180)
+pp(cocina_l(4.0), 552, 645, 90); pp(isla(2.0), 600, 640, 90); pp(heladera(), 630, 565); pp(escombros(0.8, 6), 615, 700); pp(mancha(1.0, 0.8, "mancha_aceite"), 585, 600)
+pp(papeles(0.8, 6), 670, 640); pp(lavarropas(), 710, 565); pp(lavarropas(), 728, 565); pp(estante(1.4, 0.45), 715, 705)
 # Pasillo este
-pp(planta(), 750, 270); pp(planta(), 1010, 530); pp(banco(1.4), 900, 565)
+pp(escombros(1.4, 10), 765, 420); pp(papeles(1.4, 10), 880, 548); pp(mancha(1.8, 0.7), 960, 548); pp(cuadro_caido(), 765, 300)
 # Dormitorios sur-este
-pp(cama(1.8, 2.1, "tela_gris"), 805, 640, 180); pp(alfombra(3.0, 2.4, "alfombra"), 805, 640); pp(mesita(), 770, 680); pp(mesita(), 840, 680)
-pp(sillon("tela_gris"), 755, 600, 90); pp(placard(2.0), 862, 620, 270)
-pp(cama(1.6, 2.0, "tela_azul"), 975, 665, 270); pp(alfombra(2.6, 2.0, "alfombra"), 960, 660); pp(mesita(), 1010, 630); pp(placard(1.8), 880, 650, 90)
-pp(escritorio(), 960, 595)
-# Oficina norte y baño
-pp(escritorio(), 760, 110); pp(silla(1), 760, 125, 180); pp(sofa(2.0, 0.9, "cuero"), 760, 165, 0); pp(biblioteca(1.4), 715, 125, 90)
-pp(inodoro(), 865, 130, 90); pp(lavabo(), 825, 117, 180)
-# Dormitorio E1, baño este, dormitorio NE
-pp(cama(1.6, 2.0, "tela_gris"), 820, 215, 90); pp(mesita(), 850, 190); pp(mesita(), 850, 240); pp(sillon("tela_gris"), 760, 175, 90); pp(placard(2.0), 760, 235, 90)
-pp(inodoro(), 925, 160, 270); pp(lavabo(), 890, 160, 180); pp(ducha(), 910, 205)
-pp(cama(1.8, 2.1, "tela_roja"), 1030, 165, 270); pp(mesita(), 1060, 140); pp(mesita(), 1060, 190); pp(alfombra(2.6, 2.0), 1010, 170)
-pp(sillon("cuero"), 955, 145, 90); pp(placard(1.6), 1097, 207, 90)
-# Corredor NE, depósito este, estar este, spa
-pp(planta(), 885, 290); pp(estante(1.2, 0.45), 850, 268)
-pp(sofa(2.0, 0.9, "tela_gris"), 835, 314, 0); pp(mesa_ratona(), 855, 345); pp(sillon("tela_gris"), 805, 350, 90); pp(alfombra(3.0, 2.0), 855, 345)
-pp(banera(), 975, 320); pp(inodoro(), 1025, 360, 270); pp(lavabo(), 940, 370, 0); pp(ducha(), 1015, 315)
-# Sala de radio, biblioteca, reuniones, antecámara, control
-pp(consola(2.4), 1090, 240); pp(rack(), 1135, 290, 270); pp(rack(), 1135, 265, 270); pp(mesa(1.4, 0.9, 0.76, "metal_pintado"), 1085, 280)
-pp(alfombra(3.2, 3.0, "alfombra_roja"), 840, 432); pp(mesa(1.4, 1.0, 0.76, "madera_oscura"), 840, 432)
-for (dx, dz) in [(-28, 0), (28, 0), (0, -22), (0, 22)]: pp(sillon("cuero"), 840 + dx, 432 + dz, {(-28, 0): 90, (28, 0): 270, (0, -22): 0, (0, 22): 180}[(dx, dz)])
-pp(biblioteca(1.4), 820, 392); pp(biblioteca(1.8), 797, 455, 90)
-pp(mesa_comedor(3.0, 1.1, 8), 950, 432, 90); pp(sofa(2.4, 0.95, "cuero"), 1040, 500, 180); pp(planta(), 900, 390); pp(estante(2.0, 0.45), 1075, 430, 270)
-pp(armero(1.8), 1135, 400, 270); pp(cajon(0.8, "caja_militar"), 1100, 455); pp(cajon(0.8, "caja_militar"), 1100, 380)
-pp(consola(3.0), 1115, 525, 270); pp(rack(), 1035, 530, 0); pp(mesa(1.2, 0.8, 0.76, "metal_pintado"), 1060, 535)
-# Terraza norte, galería oeste, patio de la fuente
-pp(mesa_comedor(1.8, 0.9, 4), 410, 120)
-pp(planta(), 355, 100); pp(planta(), 470, 100)
-pp(mesa_comedor(1.0, 0.8, 2), 68, 470, 90); pp(planta(), 52, 415)
+pp(cama(1.8, 2.1, "sabana_sucia"), 805, 650, 180); pp(alfombra(3.0, 2.4, "alfombra"), 805, 640); pp(placard(2.0), 860, 620, 270); pp(silla_caida(), 760, 600)
+pp(colchon(), 975, 665); pp(placard(1.8), 880, 650, 90); pp(escritorio(), 960, 595); pp(escombros(1.0, 8), 1000, 690)
+# Oficina norte, dormitorio E1, baño este, dormitorio NE
+pp(escritorio(), 760, 115); pp(biblioteca(1.4), 850, 105); pp(papeles(1.4, 16), 800, 125); pp(silla_caida(), 735, 130)
+pp(cama(1.6, 2.0, "sabana_sucia"), 820, 215, 90); pp(placard(2.0), 760, 235, 90); pp(mancha(1.0, 0.8), 790, 180)
+pp(inodoro(), 925, 160, 270); pp(lavabo(), 890, 160, 180)
+pp(cama(1.8, 2.1, "sabana_sucia"), 1040, 170, 270); pp(sillon("cuero"), 960, 150, 90); pp(escombros(0.9, 6), 990, 200)
+# Corredor NE, estar este, spa, sala de radio
+pp(papeles(1.2, 8), 950, 243); pp(sofa(2.0, 0.9, "tela_gris"), 835, 280, 0); pp(mesa_volcada(1.2), 860, 352, 0); pp(escombros(1.0, 8), 820, 280)
+pp(banera(), 975, 320); pp(inodoro(), 1025, 360, 270); pp(mancha(1.0, 0.7, "mancha_agua"), 960, 355)
+pp(consola(2.4), 1090, 240); pp(rack(), 1135, 290, 270); pp(silla_caida(), 1070, 285); pp(papeles(1.0, 10), 1080, 270)
+# Biblioteca, reuniones, antecámara, control
+pp(biblioteca(1.4), 820, 392); pp(biblioteca(1.4), 800, 470, 90); pp(papeles(1.6, 20), 840, 450); pp(mesa(1.4, 1.0, 0.76, "madera_oscura"), 850, 430)
+pp(mesa(3.0, 1.1, 0.76, "madera_oscura"), 960, 450, 90); pp(silla_caida(), 920, 420); pp(silla_caida(), 1000, 480); pp(bolsas_arena(2.4, 0.9), 1040, 420, 90)
+pp(armero(1.8), 1135, 400, 270); pp(cajon(0.8, "caja_militar"), 1100, 450); pp(escombros(0.8, 6), 1110, 380)
+pp(consola(3.0), 1130, 500, 270); pp(rack(), 1040, 535, 0); pp(papeles(1.0, 8), 1080, 550)
+# Terraza norte, galería oeste, patio de la fuente (fuente seca, macetas muertas)
+pp(mesa_comedor(1.8, 0.9, 4), 410, 120); pp(planta_seca(), 355, 100)
+pp(mesa_comedor(1.0, 0.8, 2), 68, 470, 90)
 pp(fuente(), 597, 128)
-for (xm, ym) in [(525, 78), (670, 78), (525, 170), (670, 170), (525, 125), (670, 125)]: pp(maceta_grande(), xm, ym)
-# Jardín de entrada sur: cantero con arbustos y árboles
-for (xm, ym, r) in [(430, 778, 1.0), (470, 770, 1.2), (520, 785, 1.1), (565, 772, 1.0), (590, 790, 0.9)]: pp(arbusto(r), xm, ym)
+for (xm, ym) in [(525, 78), (670, 78), (525, 170), (670, 170)]: pp(planta_seca(), xm, ym)
+# Jardín de entrada sur: arbustos secos en el cantero y dos árboles afuera
+for (xm, ym, r) in [(430, 778, 1.0), (520, 785, 1.1), (590, 790, 0.9)]: pp(arbusto(r), xm, ym)
 pp(arbol(2.0, 4.6), 455, 840); pp(arbol(1.8, 4.2), 560, 840)
-# Autos, cajas y árboles exteriores
-pp(auto("pintura_negra"), 215, 95, 35); pp(auto("pintura_gris", 4.9, 1.9), 205, 825, -30); pp(camioneta("pintura_verde"), 305, 860, 100)
-for (xm, ym, s) in [(245, 800, 0.8), (262, 810, 0.6), (330, 798, 0.7), (345, 815, 0.6), (290, 880, 0.7), (230, 870, 0.6)]: pp(cajon(s, "caja_militar"), xm, ym, random.random() * 40)
+# Afuera: autos quemados, camioneta, cajas, tambores con fuego, neumáticos
+pp(auto_quemado(), 215, 95, 35); pp(auto_quemado(4.9, 1.9), 205, 825, -30); pp(camioneta("pintura_verde"), 305, 860, 100)
+for (xm, ym, s_) in [(245, 800, 0.8), (262, 810, 0.6), (330, 798, 0.7), (290, 880, 0.7)]: pp(cajon(s_, "caja_militar"), xm, ym, random.random() * 40)
+for (xm, ym) in [(250, 760), (700, 860), (1100, 600), (160, 120)]: pp(tacho_fuego(), xm, ym)
+for (xm, ym) in [(230, 860), (245, 870), (720, 870)]: pp(neumatico(), xm, ym)
 for (xm, ym, r, h) in [(30, 55, 2.4, 6.0), (95, 30, 2.0, 5.5), (60, 120, 1.8, 5.0), (455, 45, 2.0, 5.2), (735, 40, 2.2, 5.5), (20, 820, 2.4, 6.0),
-                       (70, 900, 2.0, 5.2), (880, 800, 2.2, 5.8), (960, 770, 2.0, 5.0), (1010, 790, 1.8, 4.6), (720, 880, 1.6, 4.4),
-                       (1190, 230, 2.0, 5.0), (1080, 720, 1.8, 4.8), (900, 905, 2.0, 5.0)]:
+                       (70, 900, 2.0, 5.2), (880, 800, 2.2, 5.8), (960, 770, 2.0, 5.0), (1010, 790, 1.8, 4.6), (720, 900, 1.6, 4.4),
+                       (1225, 175, 2.0, 5.0), (1060, 880, 1.8, 4.8), (900, 905, 2.0, 5.0)]:
     pp(arbol(r, h), xm, ym)
-for y in range(520, 700, 30): pp(arbusto(0.6), 78, y)                  # seto del lado oeste
-for (xm, ym) in [(1095, 640), (1160, 900), (980, 900), (20, 700)]: pp(roca_suelta(1.3), xm, ym)
+for y in range(560, 700, 45): pp(arbusto(0.6), 70, y)                  # seto del lado oeste
+for (xm, ym) in [(1095, 650), (1160, 900), (980, 900), (20, 700)]: pp(roca_suelta(1.3), xm, ym)
 
 # =========================================================================================== MINA en la roca
 # Galerías: líneas centrales en px con su ancho. La roca (macizo de ~3–4 m) cubre la zona de la mina salvo las galerías.
@@ -488,7 +525,7 @@ for g in GAL:
     g["pm"] = [[m(x), m(y)] for (x, y) in g["p"]]
     g["wm"] = m(g["w"])
 # zona de roca: rectángulos (m) donde hay macizo (fuera de las galerías)
-ROCA_ZONAS = [[m(1150), 0.0, 68.0, 40.0], [m(880), 0.0, m(1150), m(85)], [m(1100), m(590), m(1150), 40.0]]
+ROCA_ZONAS = [[m(1150), 0.0, ANCHO, FONDO], [m(880), 0.0, m(1150), m(85)], [m(1100), m(590), m(1150), FONDO]]
 MINA = {"galerias": [{"n": g["n"], "p": g["pm"], "w": g["wm"], "piso": g["piso"]} for g in GAL], "zonas": ROCA_ZONAS,
         "alto": 3.4, "variacion": 0.9, "semilla": 7}
 
@@ -518,17 +555,17 @@ def en_roca(x, z):
     return any(a <= x < c and b <= z < d for (a, b, c, d) in ROCA_ZONAS) and dist_gal(x, z) > 0.0
 
 # trozos de roca de 4 × 4 m (los arma escena.py con la función de altura) + colisión en cajas de 0,5 m
-for cx in range(0, 68, 4):
-    for cz in range(0, 40, 4):
+for cx in range(0, int(ANCHO), 4):
+    for cz in range(0, int(FONDO), 4):
         hay = any(en_roca(cx + 0.25 + 0.5 * i, cz + 0.25 + 0.5 * j) for i in range(8) for j in range(8))
         if hay:
             P("roca", cx + 2.0, cz + 2.0, 0.0, 4.0, MINA["alto"], 4.0, "roca", False, tag="roca")
 RES = 0.5
-for j in range(int(40 / RES)):
+for j in range(int(FONDO / RES)):
     z = (j + 0.5) * RES; run = None
-    for i in range(int(68 / RES) + 1):
+    for i in range(int(ANCHO / RES) + 1):
         x = (i + 0.5) * RES
-        r = i < int(68 / RES) and en_roca(x, z)
+        r = i < int(ANCHO / RES) and en_roca(x, z)
         if r and run is None: run = i
         if not r and run is not None:
             x0 = run * RES; x1 = i * RES
@@ -601,7 +638,7 @@ for sd in (-1, 1): P("box", m(1205), m(435) + sd * (m(60) / 2 - 0.1), 0, m(120),
 # ambiente; si no entra en ningún lado, se saca. Las piezas con "a_proposito": true (coberturas puestas adrede) no se tocan.
 sys.path.insert(0, os.path.dirname(__file__))
 from rejilla import Rejilla
-R = Rejilla([0.0, 0.0, 68.0, 40.0], 0.1)
+R = Rejilla([0.0, 0.0, ANCHO, FONDO], 0.1)
 en_grupo = set()
 for (a, b, _) in GRUPOS: en_grupo.update(range(a, b))
 fijo = R.vacia(); zona = R.vacia()
@@ -611,9 +648,11 @@ for p in partes:
     if p.get("tag") == "puerta": R.marcar(p, zona, pad=0.12)
 for a in ACCESOS:
     x, z = a["c"]; w = max(1.1, a["w"] + 0.2)
+    # la hoja viva gira para los DOS lados: la zona libre es al menos el radio de la hoja (ancho / hojas) + 15 cm
+    fondo = max(1.3, a["w"] / (2 if a["tipo"] == "puerta2" else 1) + 0.15) if a["tipo"].startswith("puerta") else 1.3
     for lado in (-1, 1):
-        R.marcar({"s": "box", "c": [x, z + lado * 0.8] if a["ori"] == "h" else [x + lado * 0.8, z],
-                  "t": [w, 1, 1.3] if a["ori"] == "h" else [1.3, 1, w], "rot": 0}, zona)
+        R.marcar({"s": "box", "c": [x, z + lado * (0.15 + fondo / 2)] if a["ori"] == "h" else [x + lado * (0.15 + fondo / 2), z],
+                  "t": [w, 1, fondo] if a["ori"] == "h" else [fondo, 1, w], "rot": 0}, zona)
 def amb(x, z):
     i, j = int(x * PX / CW), int(z * PX / CW)
     return room_of(i, j)
@@ -651,6 +690,8 @@ for (a, b, (gx, gz)) in GRUPOS:
             bueno = (ox, oz, ang, c2); break
         if bueno: break
     if bueno is None:
+        if os.environ.get("DEPURAR"):
+            c0 = formas[0]; print("   fijo", fijo[c0].sum(), "zona", zona[c0].sum(), "ocup", ocupado[erosion(c0)].sum(), "casa", casa, "celdas", len(c0[0]))
         borrar.update(range(a, b))
         print(f"  sacado {partes[a]['m']:14s} en px=({gx*PX:.0f},{gz*PX:.0f}) · {ROOMS[casa-1][0] if casa else 'afuera'}")
         continue
@@ -700,13 +741,50 @@ print("acomodador: muebles corridos", movidos, "· sacados", SACADOS)
 
 # luces (sólo Blender): lámparas de habitaciones y faroles de la mina
 luces = []
+# Cada luz dice su TIPO; el estilo de render (Cinema3DSHR/prerender/hacienda/escena.py, variable ESTILO) decide cuáles prende, con qué color y fuerza:
+#   lampara  = lámpara de techo de cada ambiente (casi todas rotas en la casa abandonada)   emergencia = baliza roja de pasillo
+#   vela     = velas en el piso / mesas (sobrevivientes)                                    fuego      = tambores con fuego
+#   farol    = faroles de la mina
+rnd = random.Random(77)
+CORRED = ("Pasillo", "Corredor", "Entrada", "Antesala", "Antecámara")
 for (n, fm, rects) in ROOMS:
     for (x0, y0, x1, y1) in rects:
         wm_, dm_ = m(x1 - x0), m(y1 - y0)
-        if wm_ * dm_ < 3.0: continue
-        luces.append({"c": [round(m((x0 + x1) / 2), 2), round(m((y0 + y1) / 2), 2)], "y": 2.35, "e": round(min(60 * wm_ * dm_, 900), 1), "col": [1.0, 0.82, 0.6]})
+        cx_, cz_ = m((x0 + x1) / 2), m((y0 + y1) / 2)
+        if wm_ * dm_ >= 3.0:
+            luces.append({"tipo": "lampara", "c": [round(cx_, 2), round(cz_, 2)], "y": 2.35, "e": round(min(60 * wm_ * dm_, 900), 1), "n": n, "azar": round(rnd.random(), 3)})
+        if n.startswith(CORRED):                               # balizas cada ~6 m a lo largo del pasillo, pegadas a la pared
+            largo = max(wm_, dm_); k = max(1, int(largo / 6))
+            for q in range(k):
+                t = (q + 0.5) / k
+                if wm_ >= dm_: lx, lz = m(x0) + wm_ * t, m(y0) + 0.25
+                else:          lx, lz = m(x0) + 0.25, m(y0) + dm_ * t
+                luces.append({"tipo": "emergencia", "c": [round(lx, 2), round(lz, 2)], "y": 2.3, "e": 60.0, "n": n, "azar": round(rnd.random(), 3)})
+                P("box", lx, lz, 2.22, 0.14, 0.1, 0.14, "baliza", False, tag="baliza")
+        if not n.startswith(CORRED) and rnd.random() < 0.45:   # velas de sobrevivientes en algunos ambientes
+            vx, vz = m(x0) + 0.6 + rnd.random() * (wm_ - 1.2), m(y0) + 0.6 + rnd.random() * (dm_ - 1.2)
+            for q in range(3):
+                P("cyl", vx + 0.08 * q, vz + 0.05 * (q % 2), 0.0, 0.05, 0.08 + 0.05 * q, 0.05, "vela", False, tag="vela")
+            luces.append({"tipo": "vela", "c": [round(vx, 2), round(vz, 2)], "y": 0.3, "e": 12.0, "n": n, "azar": round(rnd.random(), 3)})
+for p in partes:
+    if p.get("tag") == "fogata" and p["s"] == "cyl" and p["t"][1] > 0.5:
+        luces.append({"tipo": "fuego", "c": [p["c"][0], p["c"][1]], "y": 1.25, "e": 350.0, "azar": round(rnd.random(), 3)})
 for (x, z, y) in lamps:
-    luces.append({"c": [x, z], "y": y, "e": 900.0, "col": [1.0, 0.68, 0.36]})
+    luces.append({"tipo": "farol", "c": [x, z], "y": y, "e": 900.0, "azar": round(rnd.random(), 3)})
+
+# PUERTAS VIVAS (las maneja Godot: systems/interaction/hacienda_door.gd). En el render NO se dibujan las hojas: el vano queda libre y la puerta
+# se pinta en el juego con la luz de la «red de luz». Estado inicial al azar: cerrada, entreabierta, abierta o arrancada (casa abandonada).
+puertas = []
+for a in ACCESOS:
+    if a["tipo"] not in ("puerta", "puerta2", "puerta_acero"):
+        continue
+    r_ = rnd.random()
+    est = "cerrada" if r_ < 0.5 else ("entreabierta" if r_ < 0.78 else ("abierta" if r_ < 0.93 else "arrancada"))
+    if a["tipo"] == "puerta_acero" or a["ext"]: est = "cerrada"
+    hojas = 2 if a["tipo"] == "puerta2" else 1
+    puertas.append({"c": a["c"], "rumbo": 0 if a["ori"] == "h" else 90, "ancho": a["w"], "hojas": hojas, "lado": a["lado"], "estado": est,
+                    "angulo": {"cerrada": 0, "entreabierta": round(rnd.uniform(25, 60), 1), "abierta": 95, "arrancada": 0}[est],
+                    "material": "acero" if a["tipo"] == "puerta_acero" else "madera", "ext": a["ext"]})
 
 # =========================================================================================== NPC y arranque (hasta 4 operadores)
 npc = [{"c": [m(x), m(y)], "yaw": yaw, "n": n} for (x, y, yaw, n) in [
@@ -718,9 +796,9 @@ inicios = [[m(625 + 12 * k), m(905)] for k in range(4)]
 # combate por equipos (hasta 6 por lado): A en el patio sur (frente a la entrada), B en el camino de la cantera (entra por la mina o por el norte)
 equipos = {"A": {"yaw": 0, "puntos": [[round(m(600 + 25 * (k % 3)), 2), round(m(890 + 25 * (k // 3)), 2)] for k in range(6)]},
            "B": {"yaw": 135, "puntos": [[round(m(1185 + 22 * k), 2), round(m(70 + 20 * k), 2)] for k in range(6)]}}
-spec = {"nombre": "HACIENDA LA ROCA", "alto_pared": H, "rect": [0.0, 0.0, 68.0, 40.0], "px_por_m": PX,
+spec = {"nombre": "HACIENDA LA ROCA", "alto_pared": H, "rect": [0.0, 0.0, ANCHO, FONDO], "px_por_m": PX,
         "inicio": inicios[0], "inicios": inicios, "equipos": equipos, "inicio_yaw": 0, "habitaciones": [r[0] for r in ROOMS],
-        "pisos": pisos, "partes": partes, "accesos": ACCESOS, "npc": npc, "luces": luces, "mina": MINA}
+        "pisos": pisos, "partes": partes, "accesos": ACCESOS, "puertas": puertas, "npc": npc, "luces": luces, "mina": MINA}
 out = os.path.join(os.path.dirname(__file__), "..", "..", "data", "maps", "hacienda.json")
 json.dump(spec, open(out, "w"), separators=(",", ":"))
 print("partes", len(partes), "pisos", len(pisos), "paredes ext/int", n_ext, n_int, "luces", len(luces), "npc", len(npc), "->", os.path.abspath(out))
