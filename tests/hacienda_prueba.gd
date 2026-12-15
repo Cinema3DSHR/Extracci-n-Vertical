@@ -57,6 +57,17 @@ func _ready() -> void:
 		op.velocity = Vector3.ZERO
 		var f := -n
 		op.aim_dir = Vector2(f.x, -f.z)
+	g._restyle()                                    # red de luz ya (c90_game la repasa cada 1 s)
+	var con := 0
+	var mats := {}
+	for mi in g.player.find_children("*", "MeshInstance3D", true, false):
+		if mi.has_meta("hacienda_luz"):
+			con += 1
+		elif mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				var sm = mi.get_active_material(i)
+				mats[str(sm.shader.resource_path) if sm is ShaderMaterial and sm.shader else str(sm)] = true
+	print("RED DE LUZ en el operador: ", con, " mallas · otros materiales: ", mats.keys().slice(0, 6))
 	g.camera.target = squad[0]
 	g.camera._p = mid + Vector3(0, Opt.altura, 0)
 	await _w(25)

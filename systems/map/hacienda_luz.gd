@@ -95,35 +95,53 @@ static func _bind(sm: ShaderMaterial) -> void:
 	sm.set_shader_parameter("luz", tex)
 	sm.set_shader_parameter("luz_rect", rect)
 
-## Igual que c90_style.apply (misma firma, para que c90_game lo use en su lugar): surface override sobre los materiales tech_color.
+## Igual que c90_style.apply (misma firma, para que c90_game lo use en su lugar). Reemplaza cada material tech_color del actor (el del
+## mesh, el «surface override» o el material_override, que manda sobre los otros) por la red de luz y guarda los originales para volver.
+## Las pieles de línea vienen marcadas no_tech (TechView no las toca); acá sí se tiñen. Láser, domo y similares no son tech_color: quedan igual.
 static func apply(actor: Node, on: bool) -> void:
 	for mi in actor.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
-		if m.mesh == null or m.mesh is BoxMesh or m.mesh is SphereMesh or m.has_meta("no_tech"):
+		if m.mesh == null:
 			continue
-		if on and m.has_meta("hacienda_luz"):
+		if on == m.has_meta("hacienda_luz"):
 			continue
-		for i in m.mesh.get_surface_count():
-			if not on:
-				if m.has_meta("hacienda_luz"):
-					m.set_surface_override_material(i, null)
-				continue
-			var src := m.mesh.surface_get_material(i) as ShaderMaterial
-			if src == null or src.shader == null:
-				continue
-			var path := src.shader.resource_path
-			var vc := path.ends_with("tech_color_vc.gdshader")
-			if not vc and not path.ends_with("tech_color.gdshader"):
-				continue
-			var sm := ShaderMaterial.new()
-			sm.shader = shader()
-			sm.set_shader_parameter("use_vc", vc)
-			if not vc:
-				var bc = src.get_shader_parameter("base")
-				sm.set_shader_parameter("base", bc if bc != null else Color(0.8, 0.8, 0.8))
-			_bind(sm)
-			sm.next_pass = src.next_pass
-			m.set_surface_override_material(i, sm)
-			m.set_meta("hacienda_luz", true)
 		if not on:
+			var orig: Array = m.get_meta("hacienda_luz")
+			m.material_override = orig[0]
+			for i in mini(orig.size() - 1, m.mesh.get_surface_count()):
+				m.set_surface_override_material(i, orig[i + 1])
 			m.remove_meta("hacienda_luz")
+			continue
+		var orig: Array = [m.material_override]
+		var any := false
+		var mo := _convert(m.material_override)
+		if mo:
+			m.material_override = mo
+			any = true
+		for i in m.mesh.get_surface_count():
+			var ov := m.get_surface_override_material(i)
+			orig.append(ov)
+			var sm := _convert(ov if ov != null else m.mesh.surface_get_material(i))
+			if sm:
+				m.set_surface_override_material(i, sm)
+				any = true
+		if any:
+			m.set_meta("hacienda_luz", orig)
+
+static func _convert(src_m: Material) -> ShaderMaterial:
+	var src := src_m as ShaderMaterial
+	if src == null or src.shader == null:
+		return null
+	var path := src.shader.resource_path
+	var vc := path.ends_with("tech_color_vc.gdshader")
+	if not vc and not path.ends_with("tech_color.gdshader"):
+		return null
+	var sm := ShaderMaterial.new()
+	sm.shader = shader()
+	sm.set_shader_parameter("use_vc", vc)
+	if not vc:
+		var bc = src.get_shader_parameter("base")
+		sm.set_shader_parameter("base", bc if bc != null else Color(0.8, 0.8, 0.8))
+	_bind(sm)
+	sm.next_pass = src.next_pass
+	return sm
