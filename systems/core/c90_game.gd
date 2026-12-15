@@ -12,6 +12,7 @@ const CamS := preload("res://systems/camera/c90_camera.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
+const LuzS := preload("res://systems/map/hacienda_luz.gd")
 
 var map
 var map_script: Script = MapS          ## otro mapa con la misma interfaz (p. ej. systems/map/hacienda_map.gd); se fija antes de agregar el nodo
@@ -53,6 +54,9 @@ func _ready() -> void:
 		map.estilo = map_estilo
 	add_child(map)
 	map.build()
+	if map.get("luz_ok"):                       # emergencia roja: los personajes toman la luz de la red de luz del render
+		style_script = LuzS
+		style_always = true
 	map.radius = Opt.radio
 	_apply_clean()
 	_spawn_player()
@@ -398,6 +402,11 @@ func _toggle_panel() -> void:
 	sc.button_pressed = Opt.estilo == 1
 	sc.toggled.connect(func(on): Opt.estilo = 1 if on else 0; Opt.save(); _restyle())
 	v.add_child(sc)
+	var amb := CheckButton.new()
+	amb.text = "Ambiente: EMERGENCIA ROJA (puertas vivas; se aplica al reiniciar el mapa)"
+	amb.button_pressed = Opt.ambiente == 1
+	amb.toggled.connect(func(on): Opt.ambiente = 1 if on else 0; Opt.save())
+	v.add_child(amb)
 	var kc := CheckButton.new()
 	kc.text = "Cámara de muerte (acerca y cámara lenta)"
 	kc.button_pressed = Opt.killcam

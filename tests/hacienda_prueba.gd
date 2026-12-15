@@ -21,17 +21,21 @@ func _ready() -> void:
 	Opt.load_opts()
 	Opt.altura = 11.0
 	g = GameS.new()
-	g.map_script = HMap
-	g.map_estilo = estilo
-	g.style_script = Luz
-	g.style_always = true
+	if estilo != "c90":                      # «c90» = el mapa C90 en emergencia roja (c90_game lo arma solo si están los assets)
+		g.map_script = HMap
+		g.map_estilo = estilo
+		g.style_script = Luz
+		g.style_always = true
+	else:
+		Opt.ambiente = 1
 	add_child(g)
 	await _w(30)
 	g.controller.set_physics_process(false)
 	var m = g.map
-	print("HACIENDA estilo=", estilo, " colisiones=", m.solids, " franjas=", m.strips, " puertas=", m.doors.size(),
-		" red_de_luz=", ResourceLoader.exists(HMap.DIR + estilo + "/luz.webp"))
-	_check(m.doors.size() > 30, "hay puertas vivas")
+	print("HACIENDA estilo=", estilo, " colisiones=", m.solids, " puertas=", m.doors.size(), " luz_ok=", m.get("luz_ok"))
+	_check(m.doors.size() > (30 if estilo != "c90" else 8), "hay puertas vivas")
+	if estilo == "c90":
+		_check(m.luz_ok and m.dir_h == m.DIR_R, "C90 cargó la emergencia roja con su red de luz")
 	await _shot("1_base_A")
 
 	# --- 4 operadores apilados contra una puerta cerrada interior; el primero la empuja caminando
@@ -127,14 +131,28 @@ func _ready() -> void:
 	if img and img.get_width() > 4:
 		var best := [-1.0, Vector3.ZERO]
 		var worst := [9.0, Vector3.ZERO]
-		for l in m.d.luces:
+		for l in m.d.get("luces", []):
 			var c: Array = l.c
 			var p := Vector3(float(c[0]), 0, float(c[1]))
 			var v := _lum(img, m.rect, p)
 			if v > best[0]:
 				best = [v, p]
+		if m.d.get("luces", []).is_empty():                      # C90: no trae luces[]; el más claro es el píxel máximo dentro de un ambiente
+			for f in m.d.pisos:
+				if not f.has("n"):
+					continue
+				var xx := float(f.x) + 0.6
+				while xx < float(f.x) + float(f.w) - 0.6:
+					var zz := float(f.z) + 0.6
+					while zz < float(f.z) + float(f.d) - 0.6:
+						var pp := Vector3(xx, 0, zz)
+						var vv := _lum(img, m.rect, pp)
+						if vv > best[0]:
+							best = [vv, pp]
+						zz += 0.5
+					xx += 0.5
 		for f in m.d.pisos:
-			if float(f.w) < 2.0 or float(f.d) < 2.0:
+			if float(f.w) < 2.0 or float(f.d) < 2.0 or (estilo == "c90" and not f.has("n")):
 				continue
 			var p := Vector3(float(f.x) + float(f.w) * 0.5, 0, float(f.z) + float(f.d) * 0.5)
 			var v := _lum(img, m.rect, p)

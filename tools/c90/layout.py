@@ -32,6 +32,7 @@ def L(s, cx, cz, y0, w, h, d, m, solid=False, rot=0.0, b=0.0, tag=""):
 
 # ------------------------------------------------------------------ paredes con huecos
 _n = [0]
+puertas = []            ## puertas vivas del juego (systems/interaction/hacienda_door.gd): la hoja cerrada va a lo largo del vano, bisagra en el extremo bajo
 def pared(x0, z0, x1, z1, t, huecos=(), mat="pared", h=H):
     _n[0] += 1
     h = h + 0.003 * _n[0]                          # cada pared 3 mm distinta: nunca dos tapas coplanares en las uniones
@@ -64,6 +65,12 @@ def pared(x0, z0, x1, z1, t, huecos=(), mat="pared", h=H):
                 P("box", fijo, c, 0.88, t * 0.55, 0.06, L_, "marco", False, tag="marco")
         elif g[2] == "puerta":                      # hoja abierta 90°, articulada en g[0], hacia el lado g[3] (se ve desde arriba)
             dr = g[3] if len(g) > 3 else 1
+            k = len(puertas)
+            ext = (fijo in (0, Z1, X1)) if horiz else (fijo in (0, X1))
+            # rumbo: 0 = hoja hacia +X (pared horizontal) · −90 = hoja hacia +Z (pared vertical). Abre 90° hacia el lado dr (−90·dr en horizontal, +90·dr en vertical)
+            puertas.append({"c": [round(c, 3), fijo] if horiz else [fijo, round(c, 3)], "rumbo": 0 if horiz else -90, "ancho": round(L_, 3), "hojas": 1,
+                            "lado": (-dr if horiz else dr), "estado": "cerrada" if (ext or k % 3) else "entreabierta", "angulo": 0 if (ext or k % 3) else 55.0,
+                            "material": "madera", "ext": bool(ext)})
             if horiz: P("box", g[0] + 0.02, fijo + dr * L_ / 2, 0, 0.04, 2.05, L_ * 0.96, "puerta", False, tag="puerta")
             else:     P("box", fijo + dr * L_ / 2, g[0] + 0.02, 0, L_ * 0.96, 2.05, 0.04, "puerta", False, tag="puerta")
 
@@ -241,7 +248,7 @@ npc = [
     {"c": [17.9, 9.6], "yaw": 180, "n": "Cocina"}, {"c": [9.6, 9.7], "yaw": 0, "n": "Recibidor"},
 ]
 spec = {"nombre": "C90", "alto_pared": H, "rect": [-4.0, -3.0, 28.0, 20.0], "casa": [0, 0, X1, Z1], "inicio": [10.0, 16.2], "inicio_yaw": 0,
-        "pisos": pisos, "partes": partes, "npc": npc}
+        "pisos": pisos, "partes": partes, "puertas": puertas, "npc": npc}
 out = os.path.join(os.path.dirname(__file__), "..", "..", "data", "maps", "c90.json")
 json.dump(spec, open(out, "w"), separators=(",", ":"))
 print("partes", len(partes), "pisos", len(pisos), "npc", len(npc), "->", os.path.abspath(out))

@@ -8,6 +8,10 @@ extends Node3D
 const DATA := "res://data/maps/c90.json"
 const DIR := "res://assets/c90/bake/"
 const DIR_H := "res://assets/c90/horneado/"           ## versión HORNEADA: cajas con la luz de Cycles (la cámara se puede inclinar)
+const DIR_R := "res://assets/c90/horneado_roja/"      ## la misma, en EMERGENCIA ROJA: sin hojas de puerta pintadas + luz.webp (red de luz)
+const Opt := preload("res://systems/map/c90_options.gd")
+const Luz := preload("res://systems/map/hacienda_luz.gd")
+const Door := preload("res://systems/interaction/hacienda_door.gd")
 const KEEP_EXTRA := 5.0          ## histéresis: se liberan los mosaicos a `radio + KEEP_EXTRA` del operador
 const WORLD_LAYER := 1
 ## color plano por material (sólo para la VISTA DE PRUEBA cuando todavía no existen los mosaicos; nunca con el mapa prerenderizado)
@@ -30,6 +34,9 @@ var has_bake := false
 var baked := false               ## true = mapa horneado en cajas (piso + caras de objetos), con cámara inclinable
 var radius := 15.0
 var solids := 0
+var dir_h := DIR_H                ## carpeta del horneado en uso (de día o en emergencia roja)
+var luz_ok := false              ## true = hay red de luz: los personajes y las puertas toman la luz del render (hacienda_luz.gd)
+var doors: Array = []            ## puertas vivas (sólo en emergencia roja)
 
 static func data() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(DATA))
@@ -40,11 +47,17 @@ func build() -> void:
 	rect = Rect2(r[0], r[1], r[2], r[3])
 	start = Vector3(float(d.inicio[0]), 0.0, float(d.inicio[1]))
 	npcs = d.npc
+	Opt.load_opts()
+	if Opt.ambiente == 1 and (FileAccess.file_exists(DIR_R + "manifiesto.json") or ResourceLoader.exists(DIR_R + "manifiesto.json")):
+		dir_h = DIR_R
+		luz_ok = Luz.load_style(DIR_R + "luz.webp", rect)
 	_build_collisions()
-	baked = FileAccess.file_exists(DIR_H + "manifiesto.json") or ResourceLoader.exists(DIR_H + "manifiesto.json")
+	baked = FileAccess.file_exists(dir_h + "manifiesto.json") or ResourceLoader.exists(dir_h + "manifiesto.json")
 	has_bake = baked or FileAccess.file_exists(DIR + "manifiesto.json") or ResourceLoader.exists(DIR + "manifiesto.json")
+	if dir_h == DIR_R:
+		_build_doors()
 	if has_bake:
-		_m = JSON.parse_string(FileAccess.get_file_as_string((DIR_H if baked else DIR) + "manifiesto.json"))
+		_m = JSON.parse_string(FileAccess.get_file_as_string((dir_h if baked else DIR) + "manifiesto.json"))
 		_mat_proto = _material()
 		if baked:
 			_mat_proto.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
@@ -63,7 +76,7 @@ func _build_collisions() -> void:
 	# piso: una losa grande bajo el plano y = 0
 	_shape(sb, BoxShape3D.new(), Transform3D(Basis.IDENTITY, Vector3(rect.get_center().x, -0.5, rect.get_center().y)), Vector3(rect.size.x + 8, 1.0, rect.size.y + 8))
 	for p in d.partes:
-		var is_door := str(p.get("tag", "")) == "puerta"
+		var is_door := str(p.get("tag", "")) == "puerta" and dir_h == DIR_H        # con puertas vivas la hoja es otra cosa (hacienda_door)
 		if not bool(p.solid) and not is_door:             # las hojas de las puertas (abiertas) también frenan: no se atraviesan
 			continue
 		var t: Array = p.t
@@ -86,6 +99,16 @@ func _build_collisions() -> void:
 				solids += 1
 			_:
 				pass
+
+## Puertas vivas (emergencia roja): de puertas[] del JSON; hojas con inercia que leen la red de luz.
+func _build_doors() -> void:
+	for p in d.get("puertas", []):
+		var c: Array = p.c
+		var dr = Door.new()
+		dr.name = "Puerta_%d" % doors.size()
+		add_child(dr)
+		dr.setup_from(p, Vector3(float(c[0]), 0.0, float(c[1])), float(p.ancho) - 0.04, float(p.rumbo))
+		doors.append(dr)
 
 func _shape(parent: Node, box: BoxShape3D, xf: Transform3D, size: Vector3) -> void:
 	box.size = size
@@ -158,9 +181,9 @@ func _update(c: Vector2, sync: bool) -> void:
 					continue
 				var paths: Array = []
 				if baked:
-					paths = [DIR_H + "c90b_%d_%d_piso.webp" % [col, f]]
-					if ResourceLoader.exists(DIR_H + "c90b_%d_%d_obj.webp" % [col, f]):          # hay regiones sin objetos (patio vacío)
-						paths.append(DIR_H + "c90b_%d_%d_obj.webp" % [col, f])
+					paths = [dir_h + "c90b_%d_%d_piso.webp" % [col, f]]
+					if ResourceLoader.exists(dir_h + "c90b_%d_%d_obj.webp" % [col, f]):          # hay regiones sin objetos (patio vacío)
+						paths.append(dir_h + "c90b_%d_%d_obj.webp" % [col, f])
 				else:
 					paths = [DIR + "%s_%d_%d.webp" % [_m.prefijo, col, f]]
 				var okp := true
@@ -226,7 +249,7 @@ func _finish(key: String, wait: bool) -> void:
 func _build_region(key: String, tex_floor: Texture2D, tex_obj: Texture2D) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Region_" + key
-	var d = JSON.parse_string(FileAccess.get_file_as_string(DIR_H + "c90b_%s.json" % key))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(dir_h + "c90b_%s.json" % key))
 	for part in [["piso", tex_floor], ["obj", tex_obj]]:
 		var m: Dictionary = d.get(part[0], {})
 		var vf: Array = m.get("v", [])

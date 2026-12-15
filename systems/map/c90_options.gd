@@ -14,6 +14,7 @@ static var radio := 15.0
 static var killcam := true
 static var tilt := 75.0         ## inclinación de la cámara (grados sobre el piso; 90 = recta hacia abajo). Sólo con el mapa horneado
 static var estilo := 1         ## 0 = color de siempre · 1 = color con la luz del render
+static var ambiente := 1       ## 0 = C90 de día (el render de siempre, hojas de puerta pintadas) · 1 = EMERGENCIA ROJA (puertas vivas + red de luz); cambia al reiniciar el mapa
 static var vel := 1.7          ## velocidad máxima de marcha (m/s): paso táctico
 static var vision := true      ## el operador sólo ve lo que está dentro de su cono y con línea de visión
 static var cono := 130.0       ## ancho del cono de visión (grados)
@@ -33,6 +34,7 @@ static func load_opts() -> void:
 		killcam = bool(cf.get_value("c90", "killcam", killcam))
 		tilt = clampf(float(cf.get_value("c90", "tilt", tilt)), 55.0, 90.0)
 		estilo = int(cf.get_value("c90", "estilo", estilo))
+		ambiente = int(cf.get_value("c90", "ambiente", ambiente))
 		vel = clampf(float(cf.get_value("c90", "vel", vel)), 0.8, 4.0)
 		vision = bool(cf.get_value("c90", "vision", vision))
 		cono = clampf(float(cf.get_value("c90", "cono", cono)), 60.0, 220.0)
@@ -47,6 +49,7 @@ static func save() -> void:
 	cf.set_value("c90", "killcam", killcam)
 	cf.set_value("c90", "tilt", tilt)
 	cf.set_value("c90", "estilo", estilo)
+	cf.set_value("c90", "ambiente", ambiente)
 	cf.set_value("c90", "vel", vel)
 	cf.set_value("c90", "vision", vision)
 	cf.set_value("c90", "cono", cono)

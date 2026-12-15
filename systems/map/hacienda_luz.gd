@@ -114,7 +114,7 @@ static func apply(actor: Node, on: bool) -> void:
 			continue
 		var orig: Array = [m.material_override]
 		var any := false
-		var floor_v := 0.35 if actor.get("is_player") or actor.get("team") == 0 else 0.06     # el jugador y su equipo siempre se ven; el rival se pierde en lo negro
+		var floor_v := 0.35 if actor.get("is_player") or actor.get("team") == 0 else 0.1     # el jugador y su equipo siempre se ven; el rival se pierde en lo oscuro
 		var mo := _convert(m.material_override, floor_v)
 		if mo:
 			m.material_override = mo
