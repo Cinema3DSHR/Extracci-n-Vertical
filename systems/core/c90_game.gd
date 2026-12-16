@@ -13,6 +13,7 @@ const Opt := preload("res://systems/map/c90_options.gd")
 const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
 const ShotsS := preload("res://systems/map/c90_shots.gd")
+const HacesS := preload("res://systems/map/c90_haces.gd")
 const LuzS := preload("res://systems/map/hacienda_luz.gd")
 
 var map
@@ -32,6 +33,7 @@ var _panel: PanelContainer
 var _shade0 := 1.0
 var _respawn := {}
 var _slow_kill := false
+var haces_node: Node3D
 var _lean_hold := 0             ## -1 / +1 mientras se mantiene apretado un botón (o Q / E)
 var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mientras se mantiene y SE QUEDA donde la dejás
 var _vis_t := 0.0
@@ -68,6 +70,11 @@ func _ready() -> void:
 	camera.area = map.rect
 	camera.tilt_enabled = map.baked
 	ShotsS.baked = map.baked
+	if map.get("luz_ok") and map.d.has("haces"):
+		haces_node = HacesS.new()
+		add_child(haces_node)
+		haces_node.setup(map.d.haces, player)
+		haces_node.activo = Opt.haces == 1
 	add_child(camera)
 	camera.make_current()
 	hud_layer = CanvasLayer.new()
@@ -209,6 +216,8 @@ func _restyle() -> void:
 			style_script.apply(a, Opt.estilo == 1 or style_always)
 
 func _process(dt: float) -> void:
+	if haces_node:
+		haces_node.actores = npcs + [player]
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
 		var h := _lean_hold
@@ -404,6 +413,11 @@ func _toggle_panel() -> void:
 	sc.button_pressed = Opt.estilo == 1
 	sc.toggled.connect(func(on): Opt.estilo = 1 if on else 0; Opt.save(); _restyle())
 	v.add_child(sc)
+	var hz := CheckButton.new()
+	hz.text = "Haces de luz en el aire (con sombra de lo que se interpone)"
+	hz.button_pressed = Opt.haces == 1
+	hz.toggled.connect(func(on): Opt.haces = 1 if on else 0; Opt.save(); if haces_node: haces_node.activo = on)
+	v.add_child(hz)
 	var amb := CheckButton.new()
 	amb.text = "Ambiente: EMERGENCIA ROJA (puertas vivas; se aplica al reiniciar el mapa)"
 	amb.button_pressed = Opt.ambiente == 1

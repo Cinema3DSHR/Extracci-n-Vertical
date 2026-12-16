@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.56 C90: haces de luz en el aire con sombra (prueba pedida por el dueño)
+- Nuevo `systems/map/c90_haces.gd` (sin class_name, paquete de código): abanicos planos con degradé, sin luces/sombras/niebla del motor (suma de luz, sin iluminación). Los vértices salen de rayos de colisión (paredes, hojas de puerta, personajes), así el haz se corta donde algo se interpone y queda la silueta («sombra en el aire»), y sale por las puertas que se abren.
+- Datos en `haces[]` de `data/maps/c90.json` (generado por `tools/c90/layout.py`): 7 radiales rojos (uno por baliza) + 4 paralelos azules (luna por ventanas). Rayos: 96 por radial + 5 por personaje cercano, 20 Hz, sólo los haces a menos de radio+14 m del operador.
+- Opción «Haces de luz en el aire» en el panel (`Opt.haces`, activa por defecto, sólo con emergencia roja). Prueba: `tests/hacienda_prueba.gd` c90 → `9_haces` / `9b_sin_haces`.
+- Ojo: el render horneado ya trae la luz roja en el piso, así que el haz se suma encima (posible luz doble). Costo en el Z2356: SIN medir. Si gusta, el próximo mapa se hornea ya preparado (sin luz en el aire horneada).
+
 ## 0.55 C90 roja v3 (con contraste) + impactos y sangre en paredes + cámara de muerte inclinada
 - **Look** (Release `c90r-v2`): focos rojos tipo baliza por ambiente (charco de luz con zonas oscuras entre focos) + relleno frío suave para que ningún ambiente quede ilegible; baño y estudio con la baliza apagada. Reemplaza al `c90r-v1` (rojo parejo, sin oscuros) en `assets/c90/horneado_roja/`.
 - **Impactos en paredes** (`c90_shots.gd`): con mapa horneado y cámara inclinada (< 88°) la marca y el polvo van en el punto REAL del impacto sobre la cara de la pared; antes se forzaban al pie (y = 0,02). Con cámara cenital 90° queda como antes.

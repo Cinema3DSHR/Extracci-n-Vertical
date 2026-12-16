@@ -174,6 +174,20 @@ func _ready() -> void:
 		g.camera._p = worst[1] + Vector3(0, Opt.altura * 0.8, 0)
 		await _w(20)
 		await _shot("7_en_lo_oscuro_" + estilo)
+	if estilo == "c90":
+		# --- haces de luz: abro una puerta del Salón y paro un operador en el haz
+		var hn = g.haces_node
+		_check(hn != null and hn.haces.size() >= 10, "hay haces de luz")
+		var op = squad[2]
+		op.global_position = Vector3(10.0, 0, 6.0)
+		g.camera.target = op
+		g.camera._p = Vector3(10.0, Opt.altura * 0.7, 6.0 + 7.0)
+		await _w(25)
+		await _shot("9_haces_c90")
+		hn.activo = false
+		await _w(10)
+		await _shot("9b_sin_haces_c90")
+		hn.activo = true
 	# --- impactos en pared + sangre: un rival frente a una pared recibe disparos; las marcas deben quedar en la cara real de la pared (no al pie)
 	if estilo == "c90":
 		var ShotsS = load("res://systems/map/c90_shots.gd")
