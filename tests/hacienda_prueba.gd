@@ -188,6 +188,31 @@ func _ready() -> void:
 		await _w(10)
 		await _shot("9b_sin_haces_c90")
 		hn.activo = true
+	if estilo == "c90":
+		# --- prueba de haces: abrir una puerta hacia un cuarto SIN baliza (Estudio) y una puerta exterior; con y sin haces
+		var marca := Node3D.new()
+		add_child(marca)
+		for esc in [["A_estudio", Vector2(5.75, 5.0), 100.0], ["B_exterior", Vector2(10.0, 14.0), 100.0], ["C_estudio_cerrada", Vector2(5.75, 5.0), 0.0], ["D_exterior_cerrada", Vector2(10.0, 14.0), 0.0]]:
+			var best = null
+			for dd in m.doors:
+				if best == null or Vector2(dd.hinge.global_position.x, dd.hinge.global_position.z).distance_to(esc[1]) < Vector2(best.hinge.global_position.x, best.hinge.global_position.z).distance_to(esc[1]):
+					best = dd
+			best.vel = 0.0
+			best._set_angle(esc[2])
+			for o in squad:
+				o.global_position = Vector3(-20, 0, -20)
+			squad[0].global_position = Vector3(esc[1].x + 6.5, 0, esc[1].y - 1.0)       # el jugador (foco de carga del mapa) queda a un costado, fuera de cuadro
+			g.player.visible = false
+			marca.global_position = Vector3(esc[1].x, 0, esc[1].y)
+			g.camera.set_process(false)
+			var hh: float = Opt.altura * 0.62
+			var cp := Vector3(esc[1].x, hh, esc[1].y + hh / tan(deg_to_rad(Opt.tilt)))
+			g.camera.global_transform = Transform3D(Basis.looking_at(Vector3(esc[1].x, 0, esc[1].y) - cp, Vector3.UP), cp)
+			for hcon in [true, false]:
+				g.haces_node.activo = hcon
+				await _w(25)
+				await _shot("H_%s_%s" % [esc[0], "con" if hcon else "sin"])
+		g.haces_node.activo = true
 	# --- impactos en pared + sangre: un rival frente a una pared recibe disparos; las marcas deben quedar en la cara real de la pared (no al pie)
 	if estilo == "c90":
 		var ShotsS = load("res://systems/map/c90_shots.gd")

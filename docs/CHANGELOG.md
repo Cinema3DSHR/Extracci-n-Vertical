@@ -3,6 +3,7 @@
 ## 0.56 C90: haces de luz en el aire con sombra (prueba pedida por el dueño)
 - Nuevo `systems/map/c90_haces.gd` (sin class_name, paquete de código): abanicos planos con degradé, sin luces/sombras/niebla del motor (suma de luz, sin iluminación). Los vértices salen de rayos de colisión (paredes, hojas de puerta, personajes), así el haz se corta donde algo se interpone y queda la silueta («sombra en el aire»), y sale por las puertas que se abren.
 - Datos en `haces[]` de `data/maps/c90.json` (generado por `tools/c90/layout.py`): 7 radiales rojos (uno por baliza) + 4 paralelos azules (luna por ventanas). Rayos: 96 por radial + 5 por personaje cercano, 20 Hz, sólo los haces a menos de radio+14 m del operador.
+- v2 (misma ronda): radiales radio 7 m, a 0,36 (con 0,22 el haz por la puerta casi no se veía; con 0,5 saturaba el cuarto). Prueba con puerta abierta: `H_A_estudio`, `H_B_exterior` (con/sin).
 - Opción «Haces de luz en el aire» en el panel (`Opt.haces`, activa por defecto, sólo con emergencia roja). Prueba: `tests/hacienda_prueba.gd` c90 → `9_haces` / `9b_sin_haces`.
 - Ojo: el render horneado ya trae la luz roja en el piso, así que el haz se suma encima (posible luz doble). Costo en el Z2356: SIN medir. Si gusta, el próximo mapa se hornea ya preparado (sin luz en el aire horneada).
 

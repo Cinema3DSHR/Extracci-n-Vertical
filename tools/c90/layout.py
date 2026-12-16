@@ -248,7 +248,7 @@ npc = [
     {"c": [17.9, 9.6], "yaw": 180, "n": "Cocina"}, {"c": [9.6, 9.7], "yaw": 0, "n": "Recibidor"},
 ]
 # haces de luz «en el aire» (systems/map/c90_haces.gd): radiales = luz de cada baliza que sale por las puertas abiertas; paralelos = luna por las ventanas
-haces = [{"t": "radial", "c": c, "radio": 6.0, "color": [1.0, 0.12, 0.06], "a": 0.22} for c in
+haces = [{"t": "radial", "c": c, "radio": 7.0, "color": [1.0, 0.1, 0.05], "a": 0.36} for c in
          ([3.5, 2.5], [3.5, 11.5], [10.0, 4.0], [10.0, 11.0], [16.5, 2.5], [18.25, 6.5], [16.5, 11.0])]
 haces += [{"t": "paralelo", "c": c, "dir": d_, "ancho": 1.1, "largo": 5.0, "abre": 1.4, "color": [0.4, 0.55, 1.0], "a": 0.24}
           for (c, d_) in (([3.1, 0.05], [0, 1]), ([9.5, 0.05], [0, 1]), ([15.5, 0.05], [0, 1]), ([15.9, 13.95], [0, -1]))]

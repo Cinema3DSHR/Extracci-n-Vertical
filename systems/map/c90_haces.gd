@@ -96,7 +96,7 @@ func _radial(space: PhysicsDirectSpaceState3D, h: Dictionary, c: Vector3) -> Arr
 	for p in pts:
 		vs.append(p)
 		var f := clampf(1.0 - c.distance_to(p) / R, 0.0, 1.0)
-		cs.append(_col(h, a0 * f * f * 0.6))
+		cs.append(_col(h, a0 * pow(f, 1.1) * 0.85))
 	var idx := PackedInt32Array()
 	var n := pts.size()
 	for k in n:
