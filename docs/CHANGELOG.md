@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.57 C90: estilos de visión elegibles (`c90_niebla.gd`) + memoria de lo explorado
+- Panel → «Visión limitada» + selector de estilo (`Opt.vmodo`, por defecto «rivales» = lo de siempre): negro duro · penumbra suave · sombra fría · linterna · 360° solo línea de visión · **adrenalina** (línea central nítida, degradé lateral hasta oscuro total, se apaga a lo lejos) · **visión humana** (centro nítido, borde desenfocado y oscurecido).
+- Las variantes con capa usan un abanico de 180 rayos (paredes, hojas de puerta, personajes) y una malla plana oscura; el cono de cada estilo también manda sobre qué rivales se ocultan.
+- «Recordar lo explorado» (`Opt.memoria`): un SubViewport cenital (16 px/m) acumula el abanico visible sin borrar y la capa se aclara donde ya se pasó.
+- «Visión humana» NO es oclusión: es desenfoque con mipmaps de la pantalla (shader de canvas, capa 0 bajo el HUD). Es la más pesada para el Mali-G57: SIN medir.
+- Verificado en el contenedor (capturas `V_*` de `tests/hacienda_prueba.gd` c90). Nada medido en el Z2356.
+
 ## 0.56 C90: haces de luz en el aire con sombra (prueba pedida por el dueño)
 - Nuevo `systems/map/c90_haces.gd` (sin class_name, paquete de código): abanicos planos con degradé, sin luces/sombras/niebla del motor (suma de luz, sin iluminación). Los vértices salen de rayos de colisión (paredes, hojas de puerta, personajes), así el haz se corta donde algo se interpone y queda la silueta («sombra en el aire»), y sale por las puertas que se abren.
 - Datos en `haces[]` de `data/maps/c90.json` (generado por `tools/c90/layout.py`): 7 radiales rojos (uno por baliza) + 4 paralelos azules (luna por ventanas). Rayos: 96 por radial + 5 por personaje cercano, 20 Hz, sólo los haces a menos de radio+14 m del operador.

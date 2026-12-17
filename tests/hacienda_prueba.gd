@@ -215,11 +215,8 @@ func _ready() -> void:
 				await _shot("H_%s_%s" % [esc[0], "con" if hcon else "sin"])
 		g.haces_node.activo = true
 	if estilo == "c90":
-		# --- opciones de visión: el mismo cuadro con cada variante de oclusión
-		var NieblaS = load("res://systems/map/c90_niebla.gd")
-		var nb = NieblaS.new()
-		g.add_child(nb)
-		nb.setup(g.player)
+		# --- opciones de visión: el mismo cuadro con cada variante (nodo del juego, c90_niebla.gd)
+		var nb = g.niebla
 		g.haces_node.activo = false
 		g.player.visible = true
 		g.camera.set_process(true)
@@ -236,12 +233,27 @@ func _ready() -> void:
 		var spots := [Vector3(3.4, 0, 7.6), Vector3(5.5, 0, 12.4), Vector3(9.6, 0, 9.7), Vector3(3.6, 0, 3.0), Vector3(2.0, 0, 7.0)]
 		for i in rivales.size():
 			rivales[i].global_position = spots[i % spots.size()] if i < spots.size() else Vector3(-20, 0, -20)
-		for mo in ["ninguno", "solo_enemigos", "negro", "penumbra", "frio", "linterna", "periferica"]:
-			nb.activo = MODOS_OK.has(mo)
-			nb.modo = mo
+		for mo in ["ninguno", "rivales", "negro", "penumbra", "frio", "linterna", "periferica", "adrenalina", "humana"]:
+			nb.activo = mo != "ninguno"
 			Opt.vision = mo != "ninguno"
+			if mo != "ninguno":
+				nb.modo = mo
 			await _w(30)
 			await _shot("V_" + mo)
+		# memoria: recorro el living hacia el estudio y vuelvo; con y sin memoria
+		nb.modo = "penumbra"
+		nb.memoria = true
+		for z in [12.2, 11.0, 9.8, 8.6, 7.4]:
+			g.player.global_position = Vector3(3.5, 0, z)
+			await _w(8)
+		g.player.global_position = Vector3(3.5, 0, 12.2)
+		g.player.aim_dir = Vector2(1.0, 0.0)
+		await _w(30)
+		await _shot("V_memoria_con")
+		nb.memoria = false
+		await _w(10)
+		await _shot("V_memoria_sin")
+		nb.modo = "rivales"
 	# --- impactos en pared + sangre: un rival frente a una pared recibe disparos; las marcas deben quedar en la cara real de la pared (no al pie)
 	if estilo == "c90":
 		var ShotsS = load("res://systems/map/c90_shots.gd")

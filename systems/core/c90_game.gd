@@ -14,6 +14,7 @@ const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
 const ShotsS := preload("res://systems/map/c90_shots.gd")
 const HacesS := preload("res://systems/map/c90_haces.gd")
+const NieblaS := preload("res://systems/map/c90_niebla.gd")
 const LuzS := preload("res://systems/map/hacienda_luz.gd")
 
 var map
@@ -34,6 +35,7 @@ var _shade0 := 1.0
 var _respawn := {}
 var _slow_kill := false
 var haces_node: Node3D
+var niebla: Node3D
 var _lean_hold := 0             ## -1 / +1 mientras se mantiene apretado un botón (o Q / E)
 var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mientras se mantiene y SE QUEDA donde la dejás
 var _vis_t := 0.0
@@ -77,6 +79,12 @@ func _ready() -> void:
 		haces_node.activo = Opt.haces == 1
 	add_child(camera)
 	camera.make_current()
+	niebla = NieblaS.new()
+	add_child(niebla)
+	niebla.setup(player, camera, map.rect)
+	niebla.modo = Opt.vmodo if NieblaS.MODOS.has(Opt.vmodo) else "rivales"
+	niebla.memoria = Opt.memoria
+	niebla.activo = Opt.vision
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
 	hud = Hud.new()
@@ -248,7 +256,8 @@ func _update_vision() -> void:
 		return
 	var eye: Vector3 = player.global_position + Vector3(0, 1.45, 0) + player._lean_vec()
 	var fwd: Vector3 = player.aim_world()
-	var half := deg_to_rad(Opt.cono) * 0.5
+	var half: float = deg_to_rad(Opt.cono if (niebla == null or niebla.modo == "rivales") else niebla.cono_deg()) * 0.5
+	var near_r: float = 1.3 if (niebla == null or niebla.modo == "rivales") else niebla.cerca_m()
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	for a in get_tree().get_nodes_in_group("enemies"):
 		var n := a as Node3D
@@ -260,7 +269,7 @@ func _update_vision() -> void:
 		var to: Vector3 = n.global_position + Vector3(0, 1.2, 0)
 		var flat := Vector3(to.x - eye.x, 0.0, to.z - eye.z)
 		var dist := flat.length()
-		var ok := dist < 1.3
+		var ok: bool = dist < near_r
 		if not ok and dist > 0.01 and acos(clampf(flat.normalized().dot(fwd), -1.0, 1.0)) <= half:
 			var q := PhysicsRayQueryParameters3D.create(eye, to, 1)
 			ok = space.intersect_ray(q).is_empty()
@@ -406,8 +415,19 @@ func _toggle_panel() -> void:
 	var vc := CheckButton.new()
 	vc.text = "Visión limitada (oculta lo que no ve)"
 	vc.button_pressed = Opt.vision
-	vc.toggled.connect(func(on): Opt.vision = on; Opt.save())
+	vc.toggled.connect(func(on): Opt.vision = on; Opt.save(); if niebla: niebla.activo = on)
 	v.add_child(vc)
+	var vo := OptionButton.new()
+	for k in NieblaS.ORDEN:
+		vo.add_item(NieblaS.MODOS[k].nombre)
+	vo.select(maxi(NieblaS.ORDEN.find(Opt.vmodo), 0))
+	vo.item_selected.connect(func(i): Opt.vmodo = NieblaS.ORDEN[i]; Opt.save(); niebla.modo = Opt.vmodo)
+	v.add_child(vo)
+	var mc := CheckButton.new()
+	mc.text = "Recordar lo explorado (queda menos oscuro)"
+	mc.button_pressed = Opt.memoria
+	mc.toggled.connect(func(on): Opt.memoria = on; Opt.save(); niebla.memoria = on)
+	v.add_child(mc)
 	var sc := CheckButton.new()
 	sc.text = "Personajes: color con la luz del render"
 	sc.button_pressed = Opt.estilo == 1

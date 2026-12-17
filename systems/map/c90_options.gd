@@ -18,6 +18,8 @@ static var haces := 1          ## 1 = haces de luz en el aire (c90_haces.gd), s�
 static var ambiente := 1       ## 0 = C90 de día (el render de siempre, hojas de puerta pintadas) · 1 = EMERGENCIA ROJA (puertas vivas + red de luz); cambia al reiniciar el mapa
 static var vel := 1.7          ## velocidad máxima de marcha (m/s): paso táctico
 static var vision := true      ## el operador sólo ve lo que está dentro de su cono y con línea de visión
+static var vmodo := "rivales"   ## estilo de visión (c90_niebla.gd): rivales · negro · penumbra · frio · linterna · periferica · adrenalina · humana
+static var memoria := false    ## lo ya explorado queda menos oscuro
 static var cono := 130.0       ## ancho del cono de visión (grados)
 static var inclina := 0.03     ## cuánto se asoma al inclinarse (m)
 static var _loaded := false
@@ -37,6 +39,8 @@ static func load_opts() -> void:
 		estilo = int(cf.get_value("c90", "estilo", estilo))
 		ambiente = int(cf.get_value("c90", "ambiente", ambiente))
 		haces = int(cf.get_value("c90", "haces", haces))
+		vmodo = str(cf.get_value("c90", "vmodo", vmodo))
+		memoria = bool(cf.get_value("c90", "memoria", memoria))
 		vel = clampf(float(cf.get_value("c90", "vel", vel)), 0.8, 4.0)
 		vision = bool(cf.get_value("c90", "vision", vision))
 		cono = clampf(float(cf.get_value("c90", "cono", cono)), 60.0, 220.0)
@@ -53,6 +57,8 @@ static func save() -> void:
 	cf.set_value("c90", "estilo", estilo)
 	cf.set_value("c90", "ambiente", ambiente)
 	cf.set_value("c90", "haces", haces)
+	cf.set_value("c90", "vmodo", vmodo)
+	cf.set_value("c90", "memoria", memoria)
 	cf.set_value("c90", "vel", vel)
 	cf.set_value("c90", "vision", vision)
 	cf.set_value("c90", "cono", cono)
