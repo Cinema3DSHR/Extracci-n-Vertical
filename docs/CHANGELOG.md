@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.65 Hacienda NOCTURNA horneada en cajas 3D + patio relleno (17/12/2026)
+- **Patio relleno** (`tools/hacienda/layout.py`): sendas de adoquín, losa de balanza, huellas de grava de los camiones, pastos, murallitas de piedra, pilas de bloques y tablones, rocas sueltas, fogatas en tachos y faroles (con luz en el render). Validador: 0 fallas · 69 accesos · 39 ambientes.
+- **Estilo `nocturno`** (Blender, Cinema3DSHR `prerender/hacienda/escena.py`): luna fuerte de costado (lados claros y oscuros), lámparas cálidas, fogatas y faroles; la baliza roja queda sólo como acento. Sin niebla.
+- **Horneado** (Cinema3DSHR `hornear_hacienda.yml`, `prerender/hacienda/hornear.py`): 378 regiones de 4 m (piso 96 px/m + caras de objetos 96 px/m, WebP con pérdida q90) + red de luz `luz.webp`, hecho en la nube (190 trabajos). Release `hb-nocturno-v1`, 32,7 MB. Se importa con `tools/hacienda/importar_horneado.py` a `assets/hacienda/horneado/` (36 MB con los `.import`).
+- **Juego:** `c90_map.gd` ahora es parametrizable (`data_path`, `pref`, `fixed_dir`); `hacienda_map.gd` es una subclase delgada (ya no usa las 4 franjas ortogonales, que se borraron). Menú: «HACIENDA · NOCTURNA (mapa de prueba)» + C90 como ejemplo; `--hacienda` entra directo. Paquete nuevo `hacienda_prerender` en `build.yml` y `export_presets.cfg` (preset 7).
+- Verificado en el contenedor: `run_tests.sh` 18 pruebas, 0 fallas; `tests/hacienda_prueba nocturno` fallas=0 con imagen (se ven las cajas, la luz y las puertas vivas). **No medido en el Z2356** (FPS, carga y tamaño de memoria sin probar en el teléfono). Sin NPC ni puntos todavía (orden del dueño: después).
+- Costuras: hay un leve corte de nitidez en algún borde de región (visible en el patio); a revisar en el teléfono.
+
 ## 0.64 Se retiran los mapas y modos de COSTADO (orden del dueño, 17/12/2026)
 - Todo el juego pasa a mapas **cenitales prerenderizados** (como C90). C90 queda sólo como ejemplo/prueba; cuando la Hacienda esté lista se borra y la Hacienda entra en PARTIDA RÁPIDA y EXTRACCIÓN. Por ahora **no hay partidas**.
 - **Borrado (sigue en el historial de git):** Torre Alfa, Abismo Vertical, Alfa Full (`assets/alfa_full` 57 MB, `tools/alfa_full`), `Game`, `PracticeGame`, `TowerBuilder`, `MapGraph`, la Historia/campaña del francotirador (`CampaignGame`, `Chapter1`, `Sniper*`, `Trap`, `BulletFx`…), el ascensor, `OperatorBots`, `MatchmakingScreen`, la portada con la torre, el captador de rendimiento de la torre, `data/modes.json` y 24 pruebas/escenas que dependían de eso.

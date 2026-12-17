@@ -37,24 +37,31 @@ var solids := 0
 var dir_h := DIR_H                ## carpeta del horneado en uso (de día o en emergencia roja)
 var luz_ok := false              ## true = hay red de luz: los personajes y las puertas toman la luz del render (hacienda_luz.gd)
 var doors: Array = []            ## puertas vivas (sólo en emergencia roja)
+var data_path := DATA            ## descripción del mapa (la Hacienda usa otra: ver hacienda_map.gd)
+var pref := "c90b_"              ## prefijo de los archivos horneados de cada región
+var fixed_dir := ""              ## si no está vacío: ese horneado se usa siempre, con red de luz, puertas vivas y borde negro (Hacienda)
+var estilo := ""
 
 static func data() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(DATA))
 
 func build() -> void:
-	d = data()
+	d = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	var r: Array = d.rect
 	rect = Rect2(r[0], r[1], r[2], r[3])
 	start = Vector3(float(d.inicio[0]), 0.0, float(d.inicio[1]))
 	npcs = d.npc
 	Opt.load_opts()
-	if Opt.ambiente == 1 and (FileAccess.file_exists(DIR_R + "manifiesto.json") or ResourceLoader.exists(DIR_R + "manifiesto.json")):
+	if fixed_dir != "":
+		dir_h = fixed_dir
+		luz_ok = Luz.load_style(fixed_dir + "luz.webp", rect)
+	elif Opt.ambiente == 1 and (FileAccess.file_exists(DIR_R + "manifiesto.json") or ResourceLoader.exists(DIR_R + "manifiesto.json")):
 		dir_h = DIR_R
 		luz_ok = Luz.load_style(DIR_R + "luz.webp", rect)
 	_build_collisions()
 	baked = FileAccess.file_exists(dir_h + "manifiesto.json") or ResourceLoader.exists(dir_h + "manifiesto.json")
 	has_bake = baked or FileAccess.file_exists(DIR + "manifiesto.json") or ResourceLoader.exists(DIR + "manifiesto.json")
-	if dir_h == DIR_R:
+	if dir_h == DIR_R or fixed_dir != "":
 		_build_doors()
 		_build_border()
 	if has_bake:
@@ -77,7 +84,7 @@ func _build_collisions() -> void:
 	# piso: una losa grande bajo el plano y = 0
 	_shape(sb, BoxShape3D.new(), Transform3D(Basis.IDENTITY, Vector3(rect.get_center().x, -0.5, rect.get_center().y)), Vector3(rect.size.x + 8, 1.0, rect.size.y + 8))
 	for p in d.partes:
-		var is_door := str(p.get("tag", "")) == "puerta" and dir_h == DIR_H        # con puertas vivas la hoja es otra cosa (hacienda_door)
+		var is_door := str(p.get("tag", "")) == "puerta" and dir_h == DIR_H and fixed_dir == ""        # con puertas vivas la hoja es otra cosa (hacienda_door)
 		if not bool(p.solid) and not is_door:             # las hojas de las puertas (abiertas) también frenan: no se atraviesan
 			continue
 		var t: Array = p.t
@@ -200,9 +207,9 @@ func _update(c: Vector2, sync: bool) -> void:
 					continue
 				var paths: Array = []
 				if baked:
-					paths = [dir_h + "c90b_%d_%d_piso.webp" % [col, f]]
-					if ResourceLoader.exists(dir_h + "c90b_%d_%d_obj.webp" % [col, f]):          # hay regiones sin objetos (patio vacío)
-						paths.append(dir_h + "c90b_%d_%d_obj.webp" % [col, f])
+					paths = [dir_h + pref + "%d_%d_piso.webp" % [col, f]]
+					if ResourceLoader.exists(dir_h + pref + "%d_%d_obj.webp" % [col, f]):          # hay regiones sin objetos (patio vacío)
+						paths.append(dir_h + pref + "%d_%d_obj.webp" % [col, f])
 				else:
 					paths = [DIR + "%s_%d_%d.webp" % [_m.prefijo, col, f]]
 				var okp := true
@@ -268,7 +275,7 @@ func _finish(key: String, wait: bool) -> void:
 func _build_region(key: String, tex_floor: Texture2D, tex_obj: Texture2D) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Region_" + key
-	var d = JSON.parse_string(FileAccess.get_file_as_string(dir_h + "c90b_%s.json" % key))
+	var d = JSON.parse_string(FileAccess.get_file_as_string(dir_h + pref + "%s.json" % key))
 	for part in [["piso", tex_floor], ["obj", tex_obj]]:
 		var m: Dictionary = d.get(part[0], {})
 		var vf: Array = m.get("v", [])

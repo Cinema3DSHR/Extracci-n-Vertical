@@ -19,7 +19,10 @@ func _ready() -> void:
 	for lv in ["baja", "media", "alta"]:
 		if "--" + lv in args:
 			Settings.preset(["baja", "media", "alta"].find(lv))
-	if "--c90" in args:
+	if "--hacienda" in args:
+		start_c90(true)
+		return
+	elif "--c90" in args:
 		start_c90()
 		return
 	show_menu()
@@ -87,7 +90,8 @@ func show_menu(notice := "") -> void:
 	v.add_child(_online_lbl)
 	_refresh_online_label()
 	v.add_child(_mk("PARTIDAS EN LÍNEA · próximamente con la Hacienda", func(): show_menu("Las partidas vuelven cuando esté lista la Hacienda."), "", Vector2(380, 42), 16, false))
-	v.add_child(_mk("C90 · CQB CENITAL (mapa de prueba)", start_c90, "accent", Vector2(380, 38), 15))
+	v.add_child(_mk("HACIENDA · NOCTURNA (mapa de prueba)", func(): start_c90(true), "accent", Vector2(380, 40), 16))
+	v.add_child(_mk("C90 · CQB CENITAL (ejemplo)", start_c90, "accent", Vector2(380, 38), 15))
 	v.add_child(_mk("LABORATORIO DE ANIMACIONES", start_anim_lab, "", Vector2(380, 34), 14))
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 8)
@@ -239,7 +243,7 @@ func _free_stage() -> void:
 		stage.queue_free()
 		stage = null
 
-func start_c90() -> void:
+func start_c90(hacienda: bool = false) -> void:
 	_free_stage()
 	if menu:
 		menu.queue_free()
@@ -247,6 +251,9 @@ func start_c90() -> void:
 	if c90:
 		c90.queue_free()
 	c90 = load("res://systems/core/c90_game.gd").new()
+	if hacienda:
+		c90.map_script = load("res://systems/map/hacienda_map.gd")
+		c90.map_estilo = "nocturno"
 	add_child(c90)
 	c90.match_over.connect(func(_r: Dictionary):
 		get_tree().paused = false

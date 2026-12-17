@@ -130,6 +130,9 @@ jobs:
           if compgen -G "assets/c90/bake/*.webp" >/dev/null || compgen -G "assets/c90/horneado/*.webp" >/dev/null; then
             add_pack c90_prerender "Paquete C90 prerender" "mapa C90 prerenderizado (mosaicos y/o cajas horneadas de Blender)" assets/c90
           fi
+          if compgen -G "assets/hacienda/horneado/*.webp" >/dev/null; then
+            add_pack hacienda_prerender "Paquete Hacienda prerender" "mapa Hacienda nocturno prerenderizado (cajas horneadas de Blender)" assets/hacienda
+          fi
           add_pack codigo "Paquete código" "código y datos del juego (actualizaciones sin reinstalar)" systems scenes data
           jq -n --argjson apk "$N" --argjson min "$MIN" --arg sig "$SIG" --argjson packs "$packs" --arg notes "$(git log -1 --pretty=%s | head -c 200)" \
             '{apk:$apk, min_apk:$min, apk_sig:$sig, notes:$notes, packs:$packs}' > out/manifest.json

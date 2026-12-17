@@ -715,6 +715,28 @@ cubierta(bolsas_arena(3.0, 0.9), 30.0, 52.0, 0); cubierta(bolsas_arena(2.4, 0.9)
 for (x_, z_) in [(40.5, 50.8), (41.2, 51.6), (36.0, 66.0), (24.0, 47.0)]: cubierta(barril(), x_, z_)
 for (x_, z_) in [(14.0, 52.0), (10.0, 62.0), (30.0, 69.0)]: place(arbusto(1.0), x_, z_)
 for (x_, z_) in [(6.0, 56.0), (16.0, 66.0)]: place(arbol(2.4, 5.0), x_, z_)
+# --- RELLENO del patio (17/12/2026): senderos, maleza, murallas bajas, pilas de cantera, fogatas y faroles. Todo a propósito, sin tapar la ruta casa → portón.
+for (x_, z_, w_, d_, m_) in [(30.0, 46.0, 3.0, 6.0, "adoquin"), (30.0, 52.0, 12.0, 3.2, "adoquin"),       # sendero de la casa al portón
+                             (35.0, 55.0, 9.0, 4.0, "hormigon"),                                       # losa de balanza frente al portón
+                             (14.0, 48.0, 18.0, 2.4, "grava"), (14.0, 60.0, 20.0, 2.6, "grava"),        # huellas de camiones
+                             (2.0, 50.0, 11.0, 8.0, "follaje"), (8.0, 62.0, 14.0, 6.0, "follaje"), (24.0, 64.0, 9.0, 6.0, "follaje"), (2.0, 44.0, 8.0, 5.0, "follaje")]:
+    pisos.append({"x": x_, "z": z_, "w": w_, "d": d_, "m": m_, "y": -0.02})
+pared(True, 51.0, 22.0, 29.0, 0.35, [], "piedra_muro", 1.0)                                              # muros bajos de cantera (parapeto)
+pared(False, 33.5, 59.5, 66.0, 0.35, [], "piedra_muro", 1.0)
+pared(True, 67.0, 14.0, 20.0, 0.35, [], "piedra_muro", 1.0)
+def pila_bloques(n=6):
+    s = []
+    for k in range(n): s.append(L("box", (k % 3 - 1) * 1.25, (k // 3 - 0.5) * 0.9, 0.0, 1.2, 0.9, 0.8, "piedra_muro", True, rot=(k * 7) % 13 - 6, b=0.03))
+    return s
+def pila_tablones():
+    return [L("box", 0, 0, 0.18 * k, 2.6, 0.16, 1.0, "madera_mina", True, rot=(k * 5) % 9 - 4, b=0.01) for k in range(5)]
+for (x_, z_, r_) in [(16.0, 55.5, 0), (9.0, 50.5, 10), (36.0, 70.3, 0)]: cubierta(pila_bloques(), x_, z_, r_)
+for (x_, z_, r_) in [(24.0, 57.0, 0), (12.0, 66.0, 90)]: cubierta(pila_tablones(), x_, z_, r_)
+for (x_, z_) in [(22.0, 67.5), (5.5, 64.0), (28.0, 70.0), (43.0, 47.0)]: cubierta(roca_suelta(1.5), x_, z_)
+for (x_, z_) in [(40.0, 53.0), (27.0, 55.5), (14.0, 50.6)]: cubierta(tacho_fuego(), x_, z_)
+for (x_, z_) in [(32.0, 49.5), (41.5, 62.0), (26.0, 62.5), (18.0, 47.2)]: cubierta(farol(), x_, z_)
+for (x_, z_) in [(22.0, 70.0), (23.2, 70.6)]: cubierta(neumatico(), x_, z_)
+GAL_FAROLES = [(32.0, 49.5), (41.5, 62.0), (26.0, 62.5), (18.0, 47.2)]
 # NPC
 GAL_NPC = [{"c": [72.0, 61.0], "yaw": 90, "n": "Nave este"}, {"c": [54.0, 53.0], "yaw": 180, "n": "Nave oeste"}, {"c": [46.5, 66.0], "yaw": 0, "n": "Depósito del galpón"}]
 random.setstate(_est)
@@ -863,9 +885,11 @@ for (x, z, y) in lamps:
 rg = random.Random(78)
 for (x_, z_, e_, n_) in [(66.0, 52.0, 700, "Nave este"), (66.0, 65.0, 700, "Nave este"), (78.0, 52.0, 700, "Nave este"), (78.0, 65.0, 700, "Nave este"), (72.0, 58.5, 500, "Nave este"),
                          (55.0, 52.0, 600, "Nave oeste"), (55.0, 65.0, 600, "Nave oeste"), (47.0, 58.0, 400, "Nave oeste"), (47.0, 51.0, 250, "Oficina del galpón"), (47.0, 66.0, 250, "Depósito del galpón")]:
-    luces.append({"tipo": "lampara", "c": [x_, z_], "y": 3.0, "e": float(e_), "n": n_, "azar": round(rg.random(), 3)})
+    luces.append({"tipo": "lampara", "c": [x_, z_], "y": 2.45, "e": float(e_), "n": n_, "azar": round(rg.random(), 3)})
+for (x_, z_) in GAL_FAROLES:
+    luces.append({"tipo": "farol", "c": [x_ + 0.0, z_ + 0.0], "y": 2.1, "e": 900.0, "azar": round(rg.random() * 0.5, 3)})
 for (x_, z_) in [(61.0, 49.0), (82.8, 49.0), (61.0, 68.2), (82.8, 68.2), (45.0, 56.0), (59.0, 56.0)]:
-    luces.append({"tipo": "emergencia", "c": [x_, z_], "y": 2.6, "e": 60.0, "n": "Galpón", "azar": round(rg.random(), 3)})
+    luces.append({"tipo": "emergencia", "c": [x_, z_], "y": 2.45, "e": 60.0, "n": "Galpón", "azar": round(rg.random(), 3)})
     P("box", x_, z_, 2.52, 0.14, 0.1, 0.14, "baliza", False, tag="baliza")
 
 # PUERTAS VIVAS (las maneja Godot: systems/interaction/hacienda_door.gd). En el render NO se dibujan las hojas: el vano queda libre y la puerta
