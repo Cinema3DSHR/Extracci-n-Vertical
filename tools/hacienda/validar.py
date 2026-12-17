@@ -79,6 +79,14 @@ for t, e in eq.items():
 llegaA = flood(eq["A"]["puntos"]); llegaB = flood(eq["B"]["puntos"])
 if not (llegaA & llegaB).any(): fallas.append("las bases A y B no están conectadas caminando")
 
+# --- objetivo (v3): carga y extracciones en suelo caminable y alcanzables desde las dos bases
+ob = S.get("objetivo")
+if ob:
+    for nom, (x, z) in [("carga", ob["carga"][:2])] + [(f"extracción {k}", v[:2]) for k, v in ob["extraccion"].items()]:
+        j, i = celda(x, z)
+        if not camin[j, i]: fallas.append(f"objetivo: {nom} ({x:.1f},{z:.1f}) está sobre un obstáculo")
+        elif not (llegaA[j, i] and llegaB[j, i]): fallas.append(f"objetivo: {nom} ({x:.1f},{z:.1f}) no se alcanza desde las dos bases")
+
 # --- 1 y 2. puertas
 for a in S["accesos"]:
     x, z = a["c"]; w = a["w"]; ori = a["ori"]

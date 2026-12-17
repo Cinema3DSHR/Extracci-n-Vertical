@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 0.63 Hacienda v3: galpón de cantera + circuito cerrado + objetivo «Carga de cantera» (PLANO; falta hornear)
+- Pedido del dueño: ampliar el mapa con el galpón y que sea un **loop** para partidas online. Todo en `tools/hacienda/layout.py` (mismo generador, la casa NO cambió: se comparó contra la versión anterior, sólo difiere el extremo sur de la mina).
+- **Mapa 84 × 72 m** (antes 84 × 48; `FONDO`, `Z_MINA = 48` es el borde sur de casa y roca). Galpón en una sola planta, x 44–83,7 · z 48–69: **nave oeste** (taller con camioneta), **nave este** (dos filas de contenedores, vía de rieles en U con tren de vagonetas, puente grúa decorativo), **oficina** con ventana a la nave, **depósito**, playa de carga con grava, autos y parapetos en el patio. Coberturas con `a_proposito`; pasos ≥ 2 m; medianera con 3 pasos.
+- **Circuito:** patio sur (base A) → puerta norte o portón oeste → galpón → Galería oeste o **Rampa de carga** (reemplaza «Salida este», que moría en el borde) → mina → túnel de acero → casa → patio. Sin el túnel de la casa, A llega a B por el galpón (88 m); sin los accesos mina↔galpón, por la casa (81 m).
+- **Objetivo** (`objetivo` en `hacienda.json`; el modo de juego todavía NO existe): carga en la nave este, a ≈ 50 m caminando de cada base (A 50,4 / B 52,1); extracción A en el portón del galpón, B en el cargadero del Anillo norte (≈ 40 m desde la carga y ≈ 15 m desde su base). Portador más lento, arma baja, la carga cae al morir; ciclo: gana el primero a 3, la carga vuelve a su lugar.
+- `tools/hacienda/circuito.py` (nuevo): comprueba el anillo con bloqueos y mide distancias caminando (Dijkstra sobre la grilla del validador); `validar.py` ahora controla que carga y extracciones estén en suelo libre y alcanzables desde las dos bases. Resultado: **0 fallas · 69 accesos · 39 ambientes**.
+- `vista3d`: marcadores de carga/extracción/bases y vistas del galpón. Sin hornear: el fondo visual del galpón se produce con Cinema3DSHR (Blender) después de que el dueño apruebe el plano; hasta entonces el sector nuevo no tiene imagen en el juego y **no se publica**.
+- Verificado en el contenedor (`tools/run_tests.sh`: 41 pruebas, 0 fallas; firma de cierre sin cambios). No medido en el Z2356.
+
 ## 0.62 Hacienda: vista 3D de inspección sin render
 - `tools/hacienda/vista3d.gd/.tscn`: arma cajas simples desde `data/maps/hacienda.json` (pisos, paredes, muebles, follaje, galerías con rocas de colisión, durmientes y rieles) y saca capturas oblicuas y cenitales (finca, casa, mina). Es una herramienta de revisión del plano, no el mapa del juego; usa luz del motor porque no es un mapa prerenderizado. Las rocas 4 × 4 m del macizo (`roca`) no se dibujan: las galerías se ven por las cajas de colisión.
 

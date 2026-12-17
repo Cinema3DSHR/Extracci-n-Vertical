@@ -97,3 +97,9 @@ Elección del dueño entre los estilos → horneado por caras (cámara inclinabl
 El dueño eligió «emergencia roja» y pidió probarla primero en C90 (el mapa chico). Detalle y archivos en `docs/CHANGELOG.md` 0.54. Para llevarla a la
 Hacienda grande: subir la luz mínima de los ambientes (en C90 cada ambiente lleva su baliza + relleno; en la Hacienda `roja` sólo había balizas en
 pasillos y salían habitaciones negras), usar `puertas[]` ya existente y la misma red de luz. Pendiente hasta que el dueño pruebe C90 en el teléfono.
+
+## v3 · Galpón de cantera y circuito (17/12/2026)
+Mapa 84 × 72 m. Sector nuevo al sur (galpón + playa de carga) que cierra el circuito para partidas online y trae el objetivo «Carga de cantera».
+Detalle, distancias y archivos: `docs/CHANGELOG.md` 0.63. Comandos: `python3 tools/hacienda/layout.py` (regenera `hacienda.json`),
+`python3 tools/hacienda/validar.py` (reglas del dueño, 0 fallas), `python3 tools/hacienda/circuito.py` (anillo y equilibrio de distancias),
+`tools/hacienda/vista3d.tscn` (revisión 3D sin render). Pendiente: aprobación del plano → hornear el sector con Cinema3DSHR → modo de juego de la carga.

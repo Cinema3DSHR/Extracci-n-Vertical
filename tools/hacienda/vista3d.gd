@@ -8,6 +8,8 @@ const COLORES := {
 	"follaje": Color(0.18, 0.42, 0.16), "madera_mina": Color(0.5, 0.33, 0.16), "puerta": Color(0.45, 0.3, 0.18), "riel": Color(0.7, 0.7, 0.72),
 	"durmiente": Color(0.35, 0.24, 0.14), "tablon": Color(0.45, 0.32, 0.2), "farol": Color(1.0, 0.8, 0.3), "vela": Color(1.0, 0.85, 0.5), "baliza": Color(1.0, 0.2, 0.15),
 	"vidrio": Color(0.6, 0.8, 0.9), "tapiado": Color(0.4, 0.28, 0.18),
+	"metal_pintado": Color(0.36, 0.42, 0.38), "oxido": Color(0.6, 0.3, 0.15), "caja_militar": Color(0.35, 0.42, 0.25), "pintura_verde": Color(0.2, 0.4, 0.25),
+	"grava": Color(0.55, 0.52, 0.47), "vereda": Color(0.6, 0.6, 0.58),
 }
 var out := "/tmp/vista3d"
 
@@ -50,6 +52,16 @@ func _ready() -> void:
 			mi.material_override = _mat(col)
 			mi.position = pos
 			add_child(mi)
+	if d.has("objetivo"):                                      # carga y puntos de extracción (marcadores de inspección)
+		var o: Dictionary = d.objetivo
+		_marca(Vector3(float(o.carga[0]), 0.0, float(o.carga[1])), 1.2, Color(1.0, 0.85, 0.1))
+		var cols := {"A": Color(0.2, 0.9, 0.3), "B": Color(0.2, 0.5, 1.0)}
+		for k in o.extraccion:
+			var e: Array = o.extraccion[k]
+			_marca(Vector3(float(e[0]), 0.0, float(e[1])), float(e[2]), cols[k])
+		for k in d.equipos:
+			var pts: Array = d.equipos[k].puntos
+			_marca(Vector3(float(pts[0][0]), 0.0, float(pts[0][1])), 1.0, cols[k] * 0.6)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -35, 0)
 	sun.light_energy = 1.1
@@ -69,11 +81,13 @@ func _ready() -> void:
 	add_child(cam)
 	cam.make_current()
 	var views := {
-		"todo_oblicua": [Vector3(42, 78, 78), Vector3(42, 0, 22)],
-		"todo_cenital": [Vector3(42, 100, 24.1), Vector3(42, 0, 24)],
+		"todo_oblicua": [Vector3(42, 95, 110), Vector3(42, 0, 30)],
+		"todo_cenital": [Vector3(42, 125, 36.1), Vector3(42, 0, 36)],
 		"mina_oblicua": [Vector3(70, 55, 70), Vector3(70, 0, 25)],
 		"mina_cenital": [Vector3(70, 62, 24.1), Vector3(70, 0, 24)],
 		"casa_oblicua": [Vector3(26, 52, 62), Vector3(28, 0, 20)],
+		"galpon_cenital": [Vector3(60, 52, 58.1), Vector3(60, 0, 58)],
+		"galpon_oblicua": [Vector3(62, 38, 92), Vector3(62, 0, 56)],
 	}
 	for k in views:
 		cam.global_position = views[k][0]
@@ -97,4 +111,18 @@ func _box(pos: Vector3, size: Vector3, rot_deg: float, c: Color) -> void:
 	mi.material_override = _mat(c)
 	mi.position = pos
 	mi.rotation.y = -deg_to_rad(rot_deg)
+	add_child(mi)
+
+func _marca(pos: Vector3, r: float, c: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = r
+	cm.bottom_radius = r
+	cm.height = 0.12
+	mi.mesh = cm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mi.material_override = m
+	mi.position = pos + Vector3(0, 0.1, 0)
 	add_child(mi)

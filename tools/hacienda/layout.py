@@ -11,7 +11,8 @@ import json, math, os, random, sys
 import numpy as np
 
 random.seed(1672)
-ANCHO, FONDO = 84.0, 48.0                          # rectángulo del mapa (m)
+ANCHO, FONDO = 84.0, 72.0                          # rectángulo del mapa (m). v3 (17/12/2026): +24 m al sur para el GALPÓN DE CANTERA (la casa y la mina siguen en z < 48)
+Z_MINA = 48.0                                      # borde sur de la roca / de la casa: de ahí para abajo está el galpón y la playa
 PX = 20.0                                          # píxeles de la imagen por metro (v2: 20 px = 1 m, la casa 25 % más grande que el plano medido)
 def m(v): return v / PX
 H = 2.6
@@ -516,16 +517,16 @@ GAL = [
     {"n": "Camino de la cantera", "p": [(1120, 0), (1250, 120), (1380, 250), (1440, 330)], "w": 70, "piso": "tierra", "rieles": False},
     {"n": "Galería sur", "p": [(1600, 560), (1450, 575), (1310, 580), (1290, 470)], "w": 80, "piso": "tierra_mina", "rieles": True},
     {"n": "Rampa diagonal", "p": [(1560, 570), (1400, 605), (1255, 625)], "w": 80, "piso": "tierra_mina", "rieles": True},
-    {"n": "Galería oeste", "p": [(1255, 625), (1260, 790), (1270, 941)], "w": 80, "piso": "tierra_mina", "rieles": True},
+    {"n": "Galería oeste", "p": [(1255, 625), (1260, 790), (1270, 920)], "w": 80, "piso": "tierra_mina", "rieles": True},
     {"n": "Galería del fondo", "p": [(1260, 790), (1450, 800), (1640, 805)], "w": 80, "piso": "tierra_mina", "rieles": True},
     {"n": "Galería este", "p": [(1640, 805), (1640, 640), (1600, 560)], "w": 80, "piso": "tierra_mina", "rieles": True},
-    {"n": "Salida este", "p": [(1640, 805), (1672, 860)], "w": 80, "piso": "tierra_mina", "rieles": False},
+    {"n": "Rampa de carga", "p": [(1640, 805), (1610, 880), (1610, 920)], "w": 80, "piso": "tierra_mina", "rieles": True},      # v3: baja al galpón (antes «Salida este», que moría en el borde)
 ]
 for g in GAL:
     g["pm"] = [[m(x), m(y)] for (x, y) in g["p"]]
     g["wm"] = m(g["w"])
 # zona de roca: rectángulos (m) donde hay macizo (fuera de las galerías)
-ROCA_ZONAS = [[m(1150), 0.0, ANCHO, FONDO], [m(880), 0.0, m(1150), m(85)], [m(1100), m(590), m(1150), FONDO]]
+ROCA_ZONAS = [[m(1150), 0.0, ANCHO, Z_MINA], [m(880), 0.0, m(1150), m(85)], [m(1100), m(590), m(1150), Z_MINA]]
 MINA = {"galerias": [{"n": g["n"], "p": g["pm"], "w": g["wm"], "piso": g["piso"]} for g in GAL], "zonas": ROCA_ZONAS,
         "alto": 3.4, "variacion": 0.9, "semilla": 7}
 
@@ -631,6 +632,92 @@ for (xm, ym) in [(1315, 450), (1280, 440)]:
 pp([L("box", 0, 0, 0, 1.2, 0.9, 0.6, "metal_pintado", True)], 1240, 420)       # tablero eléctrico del túnel
 # barandas del túnel de acceso (pasarela de hormigón)
 for sd in (-1, 1): P("box", m(1205), m(435) + sd * (m(60) / 2 - 0.1), 0, m(120), 1.0, 0.06, "baranda", True, tag="baranda")
+
+# =========================================================================================== GALPÓN DE CANTERA (v3, 17/12/2026)
+# Sector nuevo al SUR: cierra el CIRCUITO del mapa para partidas online (no hay callejones sin salida):
+#   patio sur (base A) ─ portón / puerta norte ─► nave oeste ─ 3 pasos ─► nave este ◄─ Galería oeste y Rampa de carga ─ mina ─ túnel ─ casa ─ patio sur
+# Una sola planta (la cámara cenital no muestra sótanos ni pisos superpuestos). Coberturas puestas A PROPÓSITO (a_proposito), pasos ≥ 2 m.
+_est = random.getstate()                                   # el azar del galpón no puede mover lo ya generado de la casa
+SH = 3.2                                                   # alto de las paredes del galpón
+GX0, GX1, GZ0, GZ1 = 44.0, 83.7, 48.0, 69.0                # ejes de las paredes exteriores (m)
+DIV = 60.0                                                 # pared medianera entre nave oeste y nave este
+def _acceso(x, z, ori, w, tipo, lado, ext):
+    ACCESOS.append({"c": [round(x, 3), round(z, 3)], "ori": ori, "w": w, "tipo": tipo, "lado": lado, "ext": ext})
+def hueco(c, w, tipo, lado, ori, fijo, ext=False):
+    _acceso(c if ori == "h" else fijo, fijo if ori == "h" else c, ori, w, tipo, lado, ext)
+    return (c - w / 2, c + w / 2, tipo, lado)
+def cubierta(items, x, z, rot=0.0):
+    """Mueble del galpón puesto a propósito (cobertura): el acomodador no lo toca y el validador no lo cuenta como estorbo."""
+    a = len(partes); place(items, x, z, rot)
+    for p in partes[a:]: p["a_proposito"] = True
+def contenedor(mat="metal_pintado", largo=6.0, ancho=2.4, alto=2.6):
+    return [L("box", 0, 0, 0.0, ancho, alto, largo, mat, True, b=0.03)] + \
+           [L("box", sx * (ancho / 2 + 0.01), 0, 0.2 + 0.55 * k, 0.04, 0.12, largo - 0.3, "oxido", False) for sx in (-1, 1) for k in range(4)]
+def pallet_cajas(n=3):
+    s = [L("box", 0, 0, 0, 1.2, 0.14, 1.0, "madera_oscura", True, b=0.01)]
+    for k in range(n): s.append(L("box", (k % 2 - 0.5) * 0.55, (k // 2 - 0.3) * 0.5, 0.14, 0.52, 0.55, 0.52, ["caja_militar", "caja_madera"][k % 2], True, b=0.015))
+    return s
+def tramo_riel(x0, z0, x1, z1):
+    Lg = math.hypot(x1 - x0, z1 - z0); ang = math.degrees(math.atan2(z1 - z0, x1 - x0)); ux, uz = (x1 - x0) / Lg, (z1 - z0) / Lg; nx_, nz_ = -uz, ux
+    cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+    for sd in (-0.36, 0.36): P("box", cx + nx_ * sd, cz + nz_ * sd, 0.10, Lg + 0.4, 0.07, 0.07, "riel", False, rot=ang, tag="riel")
+    nd = int(Lg / 0.65)
+    for q in range(nd):
+        t = (q + 0.5) / nd * Lg
+        P("box", x0 + ux * t, z0 + uz * t, 0.0, 0.2, 0.1, 1.15, "durmiente", False, rot=ang, tag="durmiente")
+
+# --- pisos con nombre (el validador los cuenta: cupo y alcance)
+GAL_PISOS = [("Oficina del galpón", "madera_laminada", [(44.0, 48.0, 6.0, 6.0)]),
+             ("Nave oeste", "hormigon", [(50.0, 48.0, 10.0, 21.0), (44.0, 54.0, 6.0, 9.0)]),
+             ("Depósito del galpón", "hormigon", [(44.0, 63.0, 6.0, 6.0)]),
+             ("Nave este", "hormigon", [(60.0, 48.0, 23.7, 21.0)])]
+for (n_, fm_, rs_) in GAL_PISOS:
+    for (x_, z_, w_, d_) in rs_:
+        pisos.append({"x": x_, "z": z_, "w": w_, "d": d_, "m": fm_, "n": n_, "y": 0.0})
+# playa de carga afuera (grava) frente al portón oeste y franja sur
+pisos.append({"x": 34.0, "z": 50.0, "w": 10.0, "d": 16.0, "m": "grava", "y": -0.025})
+pisos.append({"x": 44.0, "z": 69.15, "w": 40.0, "d": 2.85, "m": "vereda", "y": -0.025})
+
+# --- paredes exteriores
+pared(True, GZ0, GX0, GX1, TE, [hueco(54.0, 1.2, "puerta", 1, "h", GZ0, True), hueco(63.5, 4.0, "arco", 1, "h", GZ0), hueco(80.5, 3.6, "arco", 1, "h", GZ0)], "metal_pintado", SH)   # norte: puerta al patio, Galería oeste, Rampa de carga
+pared(True, GZ1, GX0, GX1, TE, [hueco(52.0, 1.2, "puerta", -1, "h", GZ1, True), hueco(72.0, 3.6, "arco", -1, "h", GZ1, True)], "metal_pintado", SH)                                # sur: puerta y portón trasero a la franja sur
+pared(False, GX0, GZ0, GZ1, TE, [hueco(57.0, 4.0, "arco", 1, "v", GX0, True), hueco(66.0, 1.2, "puerta", 1, "v", GX0, True)], "metal_pintado", SH)                                 # oeste: PORTÓN (extracción A) y puerta al depósito
+pared(False, GX1, GZ0, GZ1, TE, [], "metal_pintado", SH)                                                                                                                              # este: ciega (borde del mapa)
+# --- interiores: medianera con TRES pasos, oficina con ventana a la nave, depósito
+pared(False, DIV, GZ0, GZ1, 0.25, [hueco(52.5, 2.4, "arco", 1, "v", DIV), hueco(58.5, 3.0, "arco", 1, "v", DIV), hueco(65.0, 2.4, "arco", 1, "v", DIV)], "pared", SH)
+pared(False, 50.0, GZ0, 54.0, 0.15, [hueco(50.5, 1.0, "puerta", 1, "v", 50.0), (52.4, 53.6, "ventana", 1)], "pared", SH)             # oficina (puerta + ventana a la nave)
+pared(True, 54.0, GX0, 50.0, 0.15, [], "pared", SH)
+pared(True, 63.0, GX0, 50.0, 0.15, [], "pared", SH)                                                                                      # depósito
+pared(False, 50.0, 63.0, GZ1, 0.15, [hueco(66.0, 1.2, "puerta", 1, "v", 50.0)], "pared", SH)
+
+# --- mina → galpón: rieles que cruzan la nave este en U (entran por la Galería oeste, salen por la Rampa de carga)
+tramo_riel(63.5, 48.3, 63.5, 58.5); tramo_riel(63.5, 58.5, 80.5, 58.5); tramo_riel(80.5, 58.5, 80.5, 48.3)
+# --- puente grúa (decorativo, arriba): dos vías largas y el puente
+for zr in (51.0, 66.0): P("box", 71.9, zr, 2.85, 23.2, 0.3, 0.4, "metal_pintado", False, tag="viga")
+P("box", 72.0, 58.5, 3.05, 0.5, 0.3, 15.8, "oxido", False, tag="viga"); P("cyl", 72.0, 58.5, 1.9, 0.06, 1.15, 0.06, "metal", False, tag="viga"); P("box", 72.0, 58.5, 1.75, 0.4, 0.2, 0.4, "oxido", False, tag="viga")
+# --- NAVE ESTE: dos filas de contenedores + el tren de vagonetas en la vía central (todo cobertura a propósito, pasos ≥ 2 m)
+cubierta(contenedor("metal_pintado"), 67.0, 53.8, 90); cubierta(contenedor("oxido"), 75.0, 53.8, 90)
+cubierta(contenedor("caja_militar", 6.0, 2.4, 2.6), 68.0, 63.4, 90); cubierta(contenedor("metal_pintado"), 77.5, 63.4, 90)
+cubierta(vagoneta(), 70.5, 58.5, 90); cubierta(vagoneta(), 72.2, 58.5, 90); cubierta(vagoneta("oxido"), 63.5, 54.0, 0)
+for (x_, z_, r_) in [(61.4, 50.2, 0), (82.4, 66.6, 0), (82.4, 51.2, 20), (61.6, 67.4, 15)]: cubierta(pallet_cajas(3), x_, z_, r_)
+for (x_, z_) in [(81.6, 55.4), (82.2, 56.4), (82.2, 61.6)]: cubierta(barril(), x_, z_)
+# --- NAVE OESTE: taller (camioneta en reparación, banco, estantes, neumáticos)
+cubierta(camioneta("pintura_verde"), 55.0, 58.5, 90)
+cubierta(mesa(2.6, 0.9, 0.9, "metal_pintado"), 52.6, 49.9, 0); cubierta(estante(2.4, 0.5), 58.0, 49.2, 0); cubierta(estante(2.4, 0.5), 58.6, 68.2, 180)
+for (x_, z_) in [(51.4, 67.6), (52.2, 68.2), (51.8, 66.8)]: cubierta(neumatico(), x_, z_)
+cubierta(cajon(0.9, "caja_militar"), 47.0, 60.8, 8); cubierta(cajon(0.9, "caja_madera"), 47.8, 61.9, -10)
+# --- oficina y depósito (muebles normales: el validador sí controla que no tapen puertas)
+place(escritorio(), 46.0, 49.6, 0); place(silla(1), 46.0, 50.6, 0); place(estante(1.8, 0.45), 49.3, 52.8, 90); place(sillon(), 46.2, 52.8, 0)
+place(estante(1.8, 0.5), 46.0, 63.5, 0); place(estante(1.8, 0.5), 48.4, 63.5, 0); place(cajon(0.8), 44.8, 68.2); place(cajon(0.8), 45.8, 68.3)
+# --- patio y playa (afuera): coberturas a propósito para que el cruce del patio no sea un campo vacío
+cubierta(auto_quemado(4.6, 1.8), 38.5, 54.5, 100); cubierta(camioneta("pintura_negra"), 38.0, 62.5, 80)
+cubierta(bolsas_arena(3.0, 0.9), 30.0, 52.0, 0); cubierta(bolsas_arena(2.4, 0.9), 26.0, 61.0, 90); cubierta(contenedor("oxido", 4.0, 2.4, 2.6), 20.5, 54.0, 0)
+for (x_, z_) in [(40.5, 50.8), (41.2, 51.6), (36.0, 66.0), (24.0, 47.0)]: cubierta(barril(), x_, z_)
+for (x_, z_) in [(14.0, 52.0), (10.0, 62.0), (30.0, 69.0)]: place(arbusto(1.0), x_, z_)
+for (x_, z_) in [(6.0, 56.0), (16.0, 66.0)]: place(arbol(2.4, 5.0), x_, z_)
+# NPC
+GAL_NPC = [{"c": [72.0, 61.0], "yaw": 90, "n": "Nave este"}, {"c": [54.0, 53.0], "yaw": 180, "n": "Nave oeste"}, {"c": [46.5, 66.0], "yaw": 0, "n": "Depósito del galpón"}]
+random.setstate(_est)
 
 # =========================================================================================== ACOMODADOR (reglas del dueño, 14/12/2026)
 # «Nada debe interrumpir una puerta o acceso a menos que sea a propósito»: cada mueble se prueba en su lugar y, si pisa la zona libre
@@ -772,6 +859,15 @@ for p in partes:
 for (x, z, y) in lamps:
     luces.append({"tipo": "farol", "c": [x, z], "y": y, "e": 900.0, "azar": round(rnd.random(), 3)})
 
+# luces del galpón (azar propio: no mueve lo de la casa)
+rg = random.Random(78)
+for (x_, z_, e_, n_) in [(66.0, 52.0, 700, "Nave este"), (66.0, 65.0, 700, "Nave este"), (78.0, 52.0, 700, "Nave este"), (78.0, 65.0, 700, "Nave este"), (72.0, 58.5, 500, "Nave este"),
+                         (55.0, 52.0, 600, "Nave oeste"), (55.0, 65.0, 600, "Nave oeste"), (47.0, 58.0, 400, "Nave oeste"), (47.0, 51.0, 250, "Oficina del galpón"), (47.0, 66.0, 250, "Depósito del galpón")]:
+    luces.append({"tipo": "lampara", "c": [x_, z_], "y": 3.0, "e": float(e_), "n": n_, "azar": round(rg.random(), 3)})
+for (x_, z_) in [(61.0, 49.0), (82.8, 49.0), (61.0, 68.2), (82.8, 68.2), (45.0, 56.0), (59.0, 56.0)]:
+    luces.append({"tipo": "emergencia", "c": [x_, z_], "y": 2.6, "e": 60.0, "n": "Galpón", "azar": round(rg.random(), 3)})
+    P("box", x_, z_, 2.52, 0.14, 0.1, 0.14, "baliza", False, tag="baliza")
+
 # PUERTAS VIVAS (las maneja Godot: systems/interaction/hacienda_door.gd). En el render NO se dibujan las hojas: el vano queda libre y la puerta
 # se pinta en el juego con la luz de la «red de luz». Estado inicial al azar: cerrada, entreabierta, abierta o arrancada (casa abandonada).
 puertas = []
@@ -796,9 +892,15 @@ inicios = [[m(625 + 12 * k), m(905)] for k in range(4)]
 # combate por equipos (hasta 6 por lado): A en el patio sur (frente a la entrada), B en el camino de la cantera (entra por la mina o por el norte)
 equipos = {"A": {"yaw": 0, "puntos": [[round(m(600 + 25 * (k % 3)), 2), round(m(890 + 25 * (k // 3)), 2)] for k in range(6)]},
            "B": {"yaw": 135, "puntos": [[round(m(1185 + 22 * k), 2), round(m(70 + 20 * k), 2)] for k in range(6)]}}
+# OBJETIVO «CARGA DE CANTERA» (v3): la carga aparece en la nave este (a ~50 m caminando de cada base: tools/hacienda/circuito.py); cada equipo la lleva a SU punto
+# (~40 m desde la carga y ~15 m desde su base). Quien la lleva va más lento y con el arma baja; si lo abaten, la carga cae donde murió. Los datos los lee el modo de juego.
+OBJETIVO = {"nombre": "Carga de cantera", "carga": [80.0, 52.5],
+            "extraccion": {"A": [41.5, 57.0, 2.5, "Portón del galpón"], "B": [72.0, 19.6, 2.5, "Cargadero del Anillo norte"]},
+            "lento": 0.78, "arma_baja": True, "cae_al_morir": True,
+            "ciclo": {"puntos_para_ganar": 3, "carga_reaparece_s": 12, "reaparicion_s": 8, "ronda_max_s": 420}}   # partida en bucle: al extraer suma punto, la carga vuelve a su lugar y sigue hasta 3
 spec = {"nombre": "HACIENDA LA ROCA", "alto_pared": H, "rect": [0.0, 0.0, ANCHO, FONDO], "px_por_m": PX,
         "inicio": inicios[0], "inicios": inicios, "equipos": equipos, "inicio_yaw": 0, "habitaciones": [r[0] for r in ROOMS],
-        "pisos": pisos, "partes": partes, "accesos": ACCESOS, "puertas": puertas, "npc": npc, "luces": luces, "mina": MINA}
+        "objetivo": OBJETIVO, "pisos": pisos, "partes": partes, "accesos": ACCESOS, "puertas": puertas, "npc": npc, "luces": luces, "mina": MINA}
 out = os.path.join(os.path.dirname(__file__), "..", "..", "data", "maps", "hacienda.json")
 json.dump(spec, open(out, "w"), separators=(",", ":"))
 print("partes", len(partes), "pisos", len(pisos), "paredes ext/int", n_ext, n_int, "luces", len(luces), "npc", len(npc), "->", os.path.abspath(out))
