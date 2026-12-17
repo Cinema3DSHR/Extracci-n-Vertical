@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.59 C90: haces de luz APAGADOS por defecto, visión humana en cono, linterna sin capa negra (pedido del dueño tras probar v284)
+- **Haces de luz en el aire** (`c90_haces.gd`): apagados por defecto y, si están apagados, ni siquiera se crea el nodo (costo cero). Clave guardada nueva (`haces2`) para pisar el «activo» que quedó guardado en el celu. Se pueden prender en el panel (aviso de que baja los FPS). Motivo: el dueño midió caída fuerte de FPS con la v284; se separa para confirmar si era eso.
+- **Visión humana**: ya no es un círculo borroso alrededor del operador. Ahora hay un cono NÍTIDO hacia donde apunta (±15° = 30° totales) y el desenfoque + oscurecido crece hacia los costados (nítido del todo sólo dentro del cono y de un radio chico alrededor del operador). La dirección sale de proyectar el apuntado a pantalla.
+- **Linterna y demás estilos con capa**: los personajes ya no proyectan «sombra de visión» (los rayos sólo chocan con paredes y hojas de puerta, máscara 1). Antes el rayo frenaba en la cápsula del rival y la franja oscura le caía encima. Prueba: `V_linterna_rival`.
+- La red de luz que tiñe a los personajes según donde estén (la primera, ligera) NO se toca.
+- Verificado en el contenedor. Nada medido en el Z2356.
+
 ## 0.58 C90: marcos de paredes en lo oculto + corrección de fogonazos
 - **Marcos de paredes** (`Opt.marcos`, panel «Ver marcos de paredes en lo oculto», activo por defecto): en los estilos con capa oscura se dibuja el borde superior de cada pared (azul tenue, sin profundidad) sobre lo oculto, para saber qué habitaciones hay sin mostrar a nadie. No aplica a «sombra fría» (el mapa ya se ve) ni a «visión humana».
 - **Fogonazos fuera de la boca del arma** (captura del dueño en el Z2356): causa probable = interpolación de física (`physics_interpolation=true`) sobre los emisores reutilizados de `Fx` (fogonazos, polvo, chispas, marcas) que se colocan a mano: al reusarse el mismo emisor lejos de donde estuvo, se dibuja «viajando» desde el punto anterior. `c90_game._fx_sin_interpolacion()` les apaga la interpolación (sin tocar `fx.gd`, congelado) y las manchas de `c90_blood.gd` también. NO se pudo reproducir en el contenedor (60 Hz estable): arreglo por diagnóstico, a confirmar en el celu; si persiste, mandar captura/video.

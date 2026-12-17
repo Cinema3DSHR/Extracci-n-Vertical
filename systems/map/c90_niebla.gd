@@ -3,7 +3,7 @@ extends Node3D
 ## Capa de oclusión: un abanico de rayos desde los ojos contra paredes, hojas de puerta y personajes; lo que queda fuera se oscurece con una malla plana (alfa por vértice).
 ## «Memoria»: un SubViewport cenital acumula lo que ya se vio (la GPU dibuja el abanico visible sin borrar) y la capa oscura se aclara donde ya se exploró.
 ## «Visión humana»: no es oclusión, es desenfoque + viñeta en pantalla alrededor del operador (lee la imagen con mipmaps; es la opción más pesada: medir en el celu).
-const MASK := 1 | 2
+const MASK := 1                          ## sólo paredes y hojas de puerta: los personajes NO proyectan sombra de visión (siempre se ven limpios)
 ## cono/cerca/lejos en grados y metros · suave = difuso hacia adentro (m) · a = oscuridad · nucleo/rampa (°) = línea nítida central y degradé lateral (adrenalina)
 const MODOS := {
 	"rivales": {"nombre": "Solo oculta rivales (lo de antes)", "cono": 130.0, "cerca": 1.3, "overlay": false},
@@ -39,14 +39,21 @@ const SHADER_BORROSO := """
 shader_type canvas_item;
 uniform sampler2D scr : hint_screen_texture, filter_linear_mipmap;
 uniform vec2 centro = vec2(0.5, 0.5);
+uniform vec2 dir = vec2(0.0, -1.0);
 uniform float aspecto = 1.78;
-uniform float r0 = 0.16;
-uniform float r1 = 0.62;
+uniform float cono_a = 0.2618;
+uniform float cono_b = 0.95;
+uniform float r0 = 0.07;
+uniform float r1 = 0.2;
 uniform float lodmax = 4.0;
-uniform float oscuro = 0.55;
+uniform float oscuro = 0.5;
 void fragment() {
 	vec2 d = (SCREEN_UV - centro) * vec2(aspecto, 1.0);
-	float k = smoothstep(r0, r1, length(d));
+	float L = length(d);
+	float ang = acos(clamp(dot(d / max(L, 0.0001), dir), -1.0, 1.0));
+	float kc = smoothstep(cono_a, cono_b, ang);
+	float kr = smoothstep(r0, r1, L);
+	float k = kc * kr;
 	float lod = k * lodmax;
 	vec2 px = SCREEN_PIXEL_SIZE * (1.0 + lod * 2.5);
 	vec3 c = textureLod(scr, SCREEN_UV, lod).rgb * 0.28;
@@ -201,6 +208,11 @@ func _process(dt: float) -> void:
 		var vs := get_viewport().get_visible_rect().size
 		_blur_mat.set_shader_parameter("centro", Vector2(sp.x / vs.x, sp.y / vs.y))
 		_blur_mat.set_shader_parameter("aspecto", vs.x / vs.y)
+		var aim: Vector3 = jugador.aim_world() if jugador.has_method("aim_world") else Vector3(0, 0, -1)
+		var sp2 := camara.unproject_position(jugador.global_position + Vector3(0, 1.0, 0) + aim * 3.0)
+		var dd := Vector2((sp2.x - sp.x) / vs.x * (vs.x / vs.y), (sp2.y - sp.y) / vs.y)           # mismo espacio (corregido por aspecto) que usa el shader
+		if dd.length() > 0.0001:
+			_blur_mat.set_shader_parameter("dir", dd.normalized())
 	if _mi.visible:
 		_build(m)
 

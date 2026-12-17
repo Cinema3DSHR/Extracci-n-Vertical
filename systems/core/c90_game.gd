@@ -72,7 +72,7 @@ func _ready() -> void:
 	camera.area = map.rect
 	camera.tilt_enabled = map.baked
 	ShotsS.baked = map.baked
-	if map.get("luz_ok") and map.d.has("haces"):
+	if map.get("luz_ok") and map.d.has("haces") and Opt.haces == 1:
 		haces_node = HacesS.new()
 		add_child(haces_node)
 		haces_node.setup(map.d.haces, player)
@@ -229,6 +229,15 @@ func _fx_sin_interpolacion() -> void:
 		for n in lst:
 			if is_instance_valid(n):
 				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
+func _haces_conmutar(on: bool) -> void:
+	if on and haces_node == null and map.get("luz_ok") and map.d.has("haces"):
+		haces_node = HacesS.new()
+		add_child(haces_node)
+		haces_node.setup(map.d.haces, player)
+	if haces_node:
+		haces_node.activo = on
+		haces_node.visible = on
 
 func _restyle() -> void:
 	if player and is_instance_valid(player):
@@ -454,9 +463,9 @@ func _toggle_panel() -> void:
 	sc.toggled.connect(func(on): Opt.estilo = 1 if on else 0; Opt.save(); _restyle())
 	v.add_child(sc)
 	var hz := CheckButton.new()
-	hz.text = "Haces de luz en el aire (con sombra de lo que se interpone)"
+	hz.text = "Haces de luz en el aire (pesado: baja los FPS; apagado por defecto)"
 	hz.button_pressed = Opt.haces == 1
-	hz.toggled.connect(func(on): Opt.haces = 1 if on else 0; Opt.save(); if haces_node: haces_node.activo = on)
+	hz.toggled.connect(func(on): Opt.haces = 1 if on else 0; Opt.save(); _haces_conmutar(on))
 	v.add_child(hz)
 	var amb := CheckButton.new()
 	amb.text = "Ambiente: EMERGENCIA ROJA (puertas vivas; se aplica al reiniciar el mapa)"

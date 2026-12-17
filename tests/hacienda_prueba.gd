@@ -21,6 +21,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	Opt.load_opts()
 	Opt.altura = 11.0
+	Opt.haces = 1                              # los haces están apagados por defecto: la prueba los enciende
 	g = GameS.new()
 	if estilo != "c90":                      # «c90» = el mapa C90 en emergencia roja (c90_game lo arma solo si están los assets)
 		g.map_script = HMap
@@ -241,6 +242,19 @@ func _ready() -> void:
 				nb.modo = "negro" if mo == "negro_sin_marcos" else mo
 			await _w(30)
 			await _shot("V_" + mo)
+		# linterna con un rival DENTRO del haz: debe verse limpio (sin capa negra encima)
+		var rv = rivales[0]
+		rv.global_position = Vector3(3.5, 0, 10.0)
+		g.player.global_position = Vector3(3.5, 0, 12.6)
+		g.player.aim_dir = Vector2(0.0, 1.0)
+		nb.modo = "linterna"
+		await _w(30)
+		await _shot("V_linterna_rival")
+		nb.modo = "humana"
+		rv.global_position = Vector3(5.8, 0, 12.0)
+		g.player.aim_dir = Vector2(0.0, 1.0)
+		await _w(30)
+		await _shot("V_humana_rival_costado")
 		# memoria: recorro el living hacia el estudio y vuelvo; con y sin memoria
 		nb.modo = "penumbra"
 		nb.memoria = true
