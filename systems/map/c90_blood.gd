@@ -29,6 +29,7 @@ static func stain(parent: Node, pos: Vector3, size: float) -> void:
 		mi.material_override = _material()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.set_meta("no_tech", true)
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		parent.add_child(mi)
 		_ring.append(mi)
 	else:
@@ -66,6 +67,7 @@ static func wall(parent: Node, point: Vector3, normal: Vector3, size: float) -> 
 		mi.material_override = _material()
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.set_meta("no_tech", true)
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		parent.add_child(mi)
 		_wring.append(mi)
 	else:

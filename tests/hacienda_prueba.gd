@@ -233,11 +233,12 @@ func _ready() -> void:
 		var spots := [Vector3(3.4, 0, 7.6), Vector3(5.5, 0, 12.4), Vector3(9.6, 0, 9.7), Vector3(3.6, 0, 3.0), Vector3(2.0, 0, 7.0)]
 		for i in rivales.size():
 			rivales[i].global_position = spots[i % spots.size()] if i < spots.size() else Vector3(-20, 0, -20)
-		for mo in ["ninguno", "rivales", "negro", "penumbra", "frio", "linterna", "periferica", "adrenalina", "humana"]:
+		for mo in ["ninguno", "rivales", "negro", "penumbra", "frio", "linterna", "periferica", "adrenalina", "humana", "negro_sin_marcos"]:
 			nb.activo = mo != "ninguno"
 			Opt.vision = mo != "ninguno"
+			nb.marcos = mo != "negro_sin_marcos"
 			if mo != "ninguno":
-				nb.modo = mo
+				nb.modo = "negro" if mo == "negro_sin_marcos" else mo
 			await _w(30)
 			await _shot("V_" + mo)
 		# memoria: recorro el living hacia el estudio y vuelvo; con y sin memoria
@@ -254,6 +255,27 @@ func _ready() -> void:
 		await _w(10)
 		await _shot("V_memoria_sin")
 		nb.modo = "rivales"
+		nb.marcos = true
+	if estilo == "c90":
+		# --- fogonazo: ¿sale en la boca del arma? (queja del dueño: las ráfagas salían en otro lado)
+		g.niebla.modo = "rivales"
+		g.player.global_position = Vector3(3.5, 0, 12.2)
+		g.camera.set_process(true)
+		g.camera.target = g.player
+		await _w(20)
+		var w = g.player.weapon()
+		for yaw_dir in [Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]:
+			g.player.aim_dir = yaw_dir
+			await _w(12)
+			var mz0: Vector3 = w.muzzle_world()
+			g.player._shoot(w)
+			await _w(2)
+			var mz1: Vector3 = w.muzzle_world()
+			print("FOGONAZO dir=", yaw_dir, " boca al disparar=", mz0, " boca 2 cuadros después=", mz1, " dist=", mz0.distance_to(mz1))
+			for pp in Fx._pools["muzzle"]:
+				if pp.emitting:
+					print("   emisor muzzle en ", pp.global_position, " a ", pp.global_position.distance_to(mz0), " m de la boca")
+			await _shot("F_%d_%d" % [int(yaw_dir.x), int(yaw_dir.y)])
 	# --- impactos en pared + sangre: un rival frente a una pared recibe disparos; las marcas deben quedar en la cara real de la pared (no al pie)
 	if estilo == "c90":
 		var ShotsS = load("res://systems/map/c90_shots.gd")

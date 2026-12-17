@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.58 C90: marcos de paredes en lo oculto + corrección de fogonazos
+- **Marcos de paredes** (`Opt.marcos`, panel «Ver marcos de paredes en lo oculto», activo por defecto): en los estilos con capa oscura se dibuja el borde superior de cada pared (azul tenue, sin profundidad) sobre lo oculto, para saber qué habitaciones hay sin mostrar a nadie. No aplica a «sombra fría» (el mapa ya se ve) ni a «visión humana».
+- **Fogonazos fuera de la boca del arma** (captura del dueño en el Z2356): causa probable = interpolación de física (`physics_interpolation=true`) sobre los emisores reutilizados de `Fx` (fogonazos, polvo, chispas, marcas) que se colocan a mano: al reusarse el mismo emisor lejos de donde estuvo, se dibuja «viajando» desde el punto anterior. `c90_game._fx_sin_interpolacion()` les apaga la interpolación (sin tocar `fx.gd`, congelado) y las manchas de `c90_blood.gd` también. NO se pudo reproducir en el contenedor (60 Hz estable): arreglo por diagnóstico, a confirmar en el celu; si persiste, mandar captura/video.
+
 ## 0.57 C90: estilos de visión elegibles (`c90_niebla.gd`) + memoria de lo explorado
 - Panel → «Visión limitada» + selector de estilo (`Opt.vmodo`, por defecto «rivales» = lo de siempre): negro duro · penumbra suave · sombra fría · linterna · 360° solo línea de visión · **adrenalina** (línea central nítida, degradé lateral hasta oscuro total, se apaga a lo lejos) · **visión humana** (centro nítido, borde desenfocado y oscurecido).
 - Las variantes con capa usan un abanico de 180 rayos (paredes, hojas de puerta, personajes) y una malla plana oscura; el cono de cada estilo también manda sobre qué rivales se ocultan.

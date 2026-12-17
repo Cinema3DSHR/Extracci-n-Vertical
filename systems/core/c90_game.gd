@@ -79,9 +79,11 @@ func _ready() -> void:
 		haces_node.activo = Opt.haces == 1
 	add_child(camera)
 	camera.make_current()
+	_fx_sin_interpolacion()
 	niebla = NieblaS.new()
 	add_child(niebla)
-	niebla.setup(player, camera, map.rect)
+	niebla.setup(player, camera, map.rect, map.d.partes)
+	niebla.marcos = Opt.marcos
 	niebla.modo = Opt.vmodo if NieblaS.MODOS.has(Opt.vmodo) else "rivales"
 	niebla.memoria = Opt.memoria
 	niebla.activo = Opt.vision
@@ -216,6 +218,18 @@ func _restyle_new() -> void:
 		return
 	_restyle()
 
+## Con la interpolación de física activa, los emisores reutilizados (fogonazos, polvo, chispas, marcas) se veían «viajar» desde donde estuvieron la vez anterior:
+## la ráfaga salía lejos de la boca del arma. Los efectos de Fx se colocan a mano en el punto exacto, así que se les apaga la interpolación (sin tocar fx.gd, que está congelado).
+func _fx_sin_interpolacion() -> void:
+	for arr in Fx._pools.values():
+		for n in arr:
+			if is_instance_valid(n):
+				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	for lst in [Fx._marks, Fx._lights, Fx._debris]:
+		for n in lst:
+			if is_instance_valid(n):
+				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+
 func _restyle() -> void:
 	if player and is_instance_valid(player):
 		style_script.apply(player, Opt.estilo == 1 or style_always)
@@ -245,6 +259,7 @@ func _process(dt: float) -> void:
 		if _style_t <= 0.0:
 			_style_t = 1.0
 			_restyle_new()
+			_fx_sin_interpolacion()
 	RenderingServer.global_shader_parameter_set("flash_c", Vector4(0, 0, 0, 1))      # sin destello global del motor
 
 # ---------------------------------------------------------------------------------------------- visión
@@ -423,6 +438,11 @@ func _toggle_panel() -> void:
 	vo.select(maxi(NieblaS.ORDEN.find(Opt.vmodo), 0))
 	vo.item_selected.connect(func(i): Opt.vmodo = NieblaS.ORDEN[i]; Opt.save(); niebla.modo = Opt.vmodo)
 	v.add_child(vo)
+	var mk := CheckButton.new()
+	mk.text = "Ver marcos de paredes en lo oculto (saber qué habitaciones hay)"
+	mk.button_pressed = Opt.marcos
+	mk.toggled.connect(func(on): Opt.marcos = on; Opt.save(); niebla.marcos = on)
+	v.add_child(mk)
 	var mc := CheckButton.new()
 	mc.text = "Recordar lo explorado (queda menos oscuro)"
 	mc.button_pressed = Opt.memoria

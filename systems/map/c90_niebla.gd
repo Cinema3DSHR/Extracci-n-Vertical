@@ -58,6 +58,8 @@ void fragment() {
 }
 """
 var modo := "rivales"
+var marcos := true                       ## dibuja los marcos de las paredes (borde superior) sobre lo oculto, para saber qué habitaciones hay (sin mostrar a nadie)
+var _marcos_mi: MeshInstance3D
 var memoria := false
 var activo := true
 var jugador: Node3D
@@ -74,7 +76,7 @@ var _blur_layer: CanvasLayer
 var _blur_rect: ColorRect
 var _blur_mat: ShaderMaterial
 
-func setup(p: Node3D, cam: Camera3D, r: Rect2) -> void:
+func setup(p: Node3D, cam: Camera3D, r: Rect2, partes: Array = []) -> void:
 	jugador = p
 	camara = cam
 	rect = r
@@ -91,6 +93,46 @@ func setup(p: Node3D, cam: Camera3D, r: Rect2) -> void:
 	add_child(_mi)
 	_build_memory()
 	_build_blur()
+	_build_marcos(partes)
+
+func _build_marcos(partes: Array) -> void:
+	var vs := PackedVector3Array()
+	var idx := PackedInt32Array()
+	for p in partes:
+		if str(p.get("tag", "")) != "pared":
+			continue
+		var t: Array = p.t
+		var c: Array = p.c
+		var b := Basis(Vector3.UP, -deg_to_rad(float(p.rot)))
+		var hx := float(t[0]) * 0.5
+		var hz := float(t[2]) * 0.5
+		var y := float(p.y0) + float(t[1])
+		var o := Vector3(float(c[0]), y, float(c[1]))
+		var base := vs.size()
+		for q in [Vector3(-hx, 0, -hz), Vector3(hx, 0, -hz), Vector3(hx, 0, hz), Vector3(-hx, 0, hz)]:
+			vs.append(o + b * q)
+		idx.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_INDEX] = idx
+	var mesh := ArrayMesh.new()
+	if vs.size() > 0:
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(0.55, 0.68, 0.9, 0.55)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true
+	mat.render_priority = 25
+	_marcos_mi = MeshInstance3D.new()
+	_marcos_mi.mesh = mesh
+	_marcos_mi.material_override = mat
+	_marcos_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_marcos_mi.set_meta("no_tech", true)
+	_marcos_mi.visible = false
+	add_child(_marcos_mi)
 
 func cono_deg() -> float:
 	return float(MODOS[modo].cono)
@@ -147,6 +189,8 @@ func _process(dt: float) -> void:
 	var m: Dictionary = MODOS[modo] if MODOS.has(modo) else {}
 	_mi.visible = ok and bool(m.get("overlay", false))
 	_blur_rect.visible = ok and bool(m.get("blur", false))
+	if _marcos_mi:
+		_marcos_mi.visible = _mi.visible and marcos and modo != "frio"
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if (ok and memoria and _mi.visible) else SubViewport.UPDATE_DISABLED
 	if _vp_first < 3:                                  # los primeros cuadros se limpia (negro = nada explorado); después se acumula sin borrar
 		_vp_first += 1
