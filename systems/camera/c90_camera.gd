@@ -22,7 +22,8 @@ func _ready() -> void:
 	Opt.load_opts()
 	base_fov = Opt.fov
 	fov = Opt.fov
-	far = 120.0
+	near = 1.0                     # profundidad más precisa (antes 0,1 → 120): sin titileo entre caras casi coplanares en el Mali
+	far = 64.0
 	_p = _want()
 	global_position = _p
 	_q = Basis.looking_at(Vector3.DOWN, DOWN_UP).get_rotation_quaternion()

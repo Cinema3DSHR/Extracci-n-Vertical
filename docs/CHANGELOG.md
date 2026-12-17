@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.67 Hacienda v2: manchas negras, titileo y FPS (fotos del dueño en el Z2356: 18–36 FPS)
+- **Medido por el dueño en el teléfono (v295):** 35–36 FPS al aire libre, 29 en la mina, 25 en el patio de adoquín, 18–20 dentro de la casa (≈ 310 dibujos). Los FPS caen más en el centro (casa) que en los bordes.
+- **Manchas negras en la roca** (reproducidas en el contenedor): eran triángulos del horneado (la roca irregular se sombreaba a sí misma con su propia copia inflada 2 mm, y la base a ras de suelo quedaba negra). `hornear.py` (Cinema3DSHR): la copia de cada trozo de roca reemplaza al original y se descartan las caras a ras de suelo o bajo tierra; los negros por región pasaron de 29 a 5 (región 14,6). Además las sombras profundas se levantan unos 10/255 (negro → azul oscuro) para que no se lean como agujeros. Release `hb-nocturno-v2` (mismo tamaño).
+- **Titileo:** la cámara tenía near 0,1 / far 120 (buffer de profundidad poco preciso en el Mali, caras casi coplanares que se disputan). Ahora near 1,0 / far 64 (`c90_camera.gd`); afecta también a C90. **No verificado en el teléfono** (no hay forma de reproducir el titileo en el contenedor).
+- **FPS:** las puertas vivas lejanas (> 30 m) también se duermen, junto a los NPC lejanos. La causa de los 18 FPS dentro de la casa no está identificada (los dibujos casi no cambian; sospecha: GPU / profundidad de escena); hace falta BVDiag en el Z2356.
+
 ## 0.65 Hacienda NOCTURNA horneada en cajas 3D + patio relleno (17/12/2026)
 - **Patio relleno** (`tools/hacienda/layout.py`): sendas de adoquín, losa de balanza, huellas de grava de los camiones, pastos, murallitas de piedra, pilas de bloques y tablones, rocas sueltas, fogatas en tachos y faroles (con luz en el render). Validador: 0 fallas · 69 accesos · 39 ambientes.
 - **Estilo `nocturno`** (Blender, Cinema3DSHR `prerender/hacienda/escena.py`): luna fuerte de costado (lados claros y oscuros), lámparas cálidas, fogatas y faroles; la baliza roja queda sólo como acento. Sin niebla.

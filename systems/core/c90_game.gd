@@ -280,6 +280,10 @@ func _dormir_lejanos(dt: float) -> void:
 			continue
 		var lejos: bool = a.global_position.distance_to(pp) > NPC_DESPIERTA_M + (4.0 if a.process_mode == Node.PROCESS_MODE_DISABLED else 0.0)
 		a.process_mode = Node.PROCESS_MODE_DISABLED if lejos else Node.PROCESS_MODE_INHERIT
+	for dr in map.get("doors") if map.get("doors") != null else []:        # puertas vivas lejanas: sin física hasta que alguien se acerque
+		if is_instance_valid(dr):
+			var dl: bool = (dr as Node3D).global_position.distance_to(pp) > NPC_DESPIERTA_M + 6.0
+			dr.process_mode = Node.PROCESS_MODE_DISABLED if dl else Node.PROCESS_MODE_INHERIT
 
 func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
