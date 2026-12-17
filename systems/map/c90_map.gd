@@ -326,6 +326,7 @@ func _material() -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_repeat = false                  # sin «vuelta» de la textura: en el borde de cada mosaico no se mezcla con el lado opuesto (rayitas blancas entre mosaicos)
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	m.render_priority = -128
 	m.disable_fog = true

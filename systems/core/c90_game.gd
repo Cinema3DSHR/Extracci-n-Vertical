@@ -266,8 +266,8 @@ func _restyle() -> void:
 			style_script.apply(a, Opt.estilo == 1 or style_always)
 
 ## Mapas grandes (Hacienda): los NPC lejos del jugador se duermen (sin animación, física ni IA) y se despiertan al acercarse.
-## Medido en el contenedor: 16 NPC activos cuestan ≈ 7 ms de script y ≈ 3 ms de física por cuadro.
-const NPC_DESPIERTA_M := 24.0
+## Medido en el contenedor: 16 NPC activos cuestan ≈ 7 ms de script y ≈ 3 ms de física por cuadro (cada NPC: 73 nodos, 18 hitbox en huesos, 2 modificadores de esqueleto).
+const NPC_DESPIERTA_M := 15.0
 var _dormir_t := 0.0
 func _dormir_lejanos(dt: float) -> void:
 	_dormir_t -= dt

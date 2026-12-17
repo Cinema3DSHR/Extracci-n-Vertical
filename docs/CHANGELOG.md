@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.68 Hacienda: FPS en el centro de la casa y rayitas entre mosaicos (fotos del dueño, v297)
+- **Dato del dueño:** 56 FPS afuera (228 dibujos) y 21 FPS en el Gran salón (327 dibujos); «¿es luz real?». **No hay luz real:** toda luz de los dos mapas está en la textura horneada y el motor apaga cualquier `Light3D`. Medido en el contenedor (software, sólo cuenta de dibujos): casa 121 contra patio 90; sacar los NPC del salón baja sólo 12 dibujos, así que el mapa de la casa pesa más en dibujos pero no por la luz.
+- Lo que sí cambia en esa zona: ahí viven los NPC (Gran salón, Living, Comedor, Billar…): 8 despiertos a menos de 20 m contra 1 en el patio. Cada NPC son 73 nodos con 18 hitbox en huesos y 2 modificadores de esqueleto. Antes: costo de script ≈ 7 ms por cuadro con 16 NPC (contenedor, ≈ 4–6 veces más en el Z2356). Ahora los NPC se duermen a más de 15 m (antes 24). **No medido en el Z2356.**
+- **Rayitas blancas entre mosaicos:** el material tenía `texture_repeat` activo, así que en el borde de cada región la textura se mezclaba con el lado opuesto. Ahora es `false` (`c90_map._material`; afecta también a C90). Sin verificar en el teléfono.
+- Pendiente: manchitas negras sueltas en esquinas de pared (no identificadas) y los 18–21 FPS si persisten: medir con BVDiag.
+
 ## 0.67 Hacienda v2: manchas negras, titileo y FPS (fotos del dueño en el Z2356: 18–36 FPS)
 - **Medido por el dueño en el teléfono (v295):** 35–36 FPS al aire libre, 29 en la mina, 25 en el patio de adoquín, 18–20 dentro de la casa (≈ 310 dibujos). Los FPS caen más en el centro (casa) que en los bordes.
 - **Manchas negras en la roca** (reproducidas en el contenedor): eran triángulos del horneado (la roca irregular se sombreaba a sí misma con su propia copia inflada 2 mm, y la base a ras de suelo quedaba negra). `hornear.py` (Cinema3DSHR): la copia de cada trozo de roca reemplaza al original y se descartan las caras a ras de suelo o bajo tierra; los negros por región pasaron de 29 a 5 (región 14,6). Además las sombras profundas se levantan unos 10/255 (negro → azul oscuro) para que no se lean como agujeros. Release `hb-nocturno-v2` (mismo tamaño).
