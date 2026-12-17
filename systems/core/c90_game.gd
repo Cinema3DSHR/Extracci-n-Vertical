@@ -15,6 +15,7 @@ const BakeOpt := preload("res://systems/map/bake_options.gd")
 const ShotsS := preload("res://systems/map/c90_shots.gd")
 const HacesS := preload("res://systems/map/c90_haces.gd")
 const NieblaS := preload("res://systems/map/c90_niebla.gd")
+const CamRotS := preload("res://systems/core/c90_camrot.gd")
 const LuzS := preload("res://systems/map/hacienda_luz.gd")
 
 var map
@@ -80,6 +81,10 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	_fx_sin_interpolacion()
+	camera.rotar = Opt.camrot == 1
+	var cr := CamRotS.new()
+	cr.juego = self
+	add_child(cr)
 	niebla = NieblaS.new()
 	add_child(niebla)
 	niebla.setup(player, camera, map.rect, map.d.partes)
@@ -238,6 +243,7 @@ func _restaurar_opciones() -> void:
 		niebla.memoria = Opt.memoria
 		niebla.marcos = Opt.marcos
 		niebla.activo = Opt.vision
+	camera.rotar = false
 	_haces_conmutar(false)
 	_restyle()
 	_toggle_panel()                                         # se cierra y se vuelve a abrir con los valores nuevos
@@ -469,6 +475,11 @@ func _toggle_panel() -> void:
 	vo.select(maxi(NieblaS.ORDEN.find(Opt.vmodo), 0))
 	vo.item_selected.connect(func(i): Opt.vmodo = NieblaS.ORDEN[i]; Opt.save(); niebla.modo = Opt.vmodo)
 	v.add_child(vo)
+	var cg := CheckButton.new()
+	cg.text = "Cámara que GIRA con el apuntado (prueba; sticks relativos a la pantalla)"
+	cg.button_pressed = Opt.camrot == 1
+	cg.toggled.connect(func(on): Opt.camrot = 1 if on else 0; Opt.save(); camera.rotar = on)
+	v.add_child(cg)
 	var mk := CheckButton.new()
 	mk.text = "Ver marcos de paredes en lo oculto (saber qué habitaciones hay)"
 	mk.button_pressed = Opt.marcos

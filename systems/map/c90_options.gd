@@ -20,6 +20,7 @@ static var vel := 1.7          ## velocidad máxima de marcha (m/s): paso tácti
 static var vision := true      ## el operador sólo ve lo que está dentro de su cono y con línea de visión
 static var vmodo := "rivales"   ## estilo de visión (c90_niebla.gd): rivales · negro · penumbra · frio · linterna · periferica · adrenalina · humana
 static var marcos := true      ## marcos de paredes visibles sobre lo oculto (c90_niebla.gd)
+static var camrot := 0         ## 1 = la cámara gira para que lo que apuntás quede siempre arriba (prueba) · 0 = fija, norte arriba
 static var memoria := false    ## lo ya explorado queda menos oscuro
 static var cono := 130.0       ## ancho del cono de visión (grados)
 static var inclina := 0.03     ## cuánto se asoma al inclinarse (m)
@@ -41,6 +42,7 @@ static func reset() -> void:
 	vmodo = "rivales"
 	marcos = true
 	memoria = false
+	camrot = 0
 	cono = 130.0
 	inclina = 0.03
 	save()
@@ -63,6 +65,7 @@ static func load_opts() -> void:
 		vmodo = str(cf.get_value("c90", "vmodo", vmodo))
 		memoria = bool(cf.get_value("c90", "memoria", memoria))
 		marcos = bool(cf.get_value("c90", "marcos", marcos))
+		camrot = int(cf.get_value("c90", "camrot", camrot))
 		vel = clampf(float(cf.get_value("c90", "vel", vel)), 0.8, 4.0)
 		vision = bool(cf.get_value("c90", "vision", vision))
 		cono = clampf(float(cf.get_value("c90", "cono", cono)), 60.0, 220.0)
@@ -82,6 +85,7 @@ static func save() -> void:
 	cf.set_value("c90", "vmodo", vmodo)
 	cf.set_value("c90", "memoria", memoria)
 	cf.set_value("c90", "marcos", marcos)
+	cf.set_value("c90", "camrot", camrot)
 	cf.set_value("c90", "vel", vel)
 	cf.set_value("c90", "vision", vision)
 	cf.set_value("c90", "cono", cono)

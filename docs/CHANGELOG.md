@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.61 C90: cámara que gira con el apuntado (prueba, opción del panel; por defecto FIJA)
+- El mapa horneado son cajas 3D reales con la luz de Cycles en sus texturas (`hornear.py`), no fotos desde un ángulo: la cámara puede girar sin romper paredes ni sombras.
+- `c90_camera.gd`: rumbo `_yaw` que sigue (suave, 2,4 /s) hacia donde apunta el operador; la posición orbita (`−f·retroceso`) y el «arriba» de la cámara es `f`; la cámara de muerte también respeta el rumbo. Al apagar la opción vuelve suave al norte.
+- Sticks relativos a la pantalla: `c90_actor._stick()` rota `inp.move` e `inp.aim` por `cam_yaw` (lo pone `c90_camrot.gd`); con la cámara fija no hay cambio. Se aplica en el actor y no en el PlayerController (congelado) para no depender del orden de procesamiento.
+- Efecto de diseño a evaluar: mantener el stick de apuntado a un lado hace girar al operador y a la cámara de forma continua (como un «giro»).
+- Panel: «Cámara que GIRA con el apuntado (prueba…)» (`Opt.camrot`), incluida en «restaurar valores por defecto». Prueba: `R_rotada_este` / `R_fija`, y «stick arriba camina hacia donde mira la cámara». Verificado en el contenedor; sin probar con el dedo en el Z2356.
+
 ## 0.60 C90: panel de opciones usable en el celu
 - El panel ahora se desplaza (ScrollContainer con la altura de la pantalla, barra a la derecha); antes crecía con las opciones y se salía de la pantalla.
 - Los deslizadores se reemplazaron por botones − / + (paso fijo): tocar o desplazar ya no mueve la altura de la cámara, la inclinación, etc.

@@ -303,6 +303,28 @@ func _ready() -> void:
 		await _w(5)
 		g._toggle_panel()
 		Opt.altura = 11.0
+	if estilo == "c90":
+		# --- cámara que gira: apuntando al ESTE el este queda arriba de la pantalla y «stick arriba» camina hacia el este
+		g.niebla.activo = false
+		g.camera.set_process(true)
+		g.camera.target = g.player
+		g.player.global_position = Vector3(8.4, 0, 11.6)
+		g.player.aim_dir = Vector2(1.0, 0.0)
+		g.player._yaw = 0.0
+		g.camera.rotar = true
+		await _w(90)
+		await _shot("R_rotada_este")
+		var p0: Vector3 = g.player.global_position
+		for t in 45:
+			await get_tree().physics_frame
+			g.player.inp.move = Vector2(0.0, 0.6)
+		var dp: Vector3 = g.player.global_position - p0
+		print("CAMROT yaw=", rad_to_deg(g.camera.yaw_actual()), " desplazamiento con stick arriba=", dp)
+		_check(dp.x > 0.2 and absf(dp.z) < 0.25, "stick arriba camina hacia donde mira la cámara (este)")
+		g.player.inp.move = Vector2.ZERO
+		g.camera.rotar = false
+		await _w(90)
+		await _shot("R_fija")
 	# --- impactos en pared + sangre: un rival frente a una pared recibe disparos; las marcas deben quedar en la cara real de la pared (no al pie)
 	if estilo == "c90":
 		var ShotsS = load("res://systems/map/c90_shots.gd")

@@ -124,11 +124,22 @@ func _physics_process(delta: float) -> void:
 
 # ---------------------------------------------------------------- apuntado (sin el «espejo» del 2.5D)
 
+var cam_yaw := 0.0                       ## rumbo de la cámara (0 = norte arriba); con la cámara que gira los sticks se leen respecto de la pantalla (lo pone c90_camrot.gd)
+
+## Vector de stick (este, norte) respecto de la pantalla → respecto del mundo.
+func _stick(v: Vector2) -> Vector2:
+	if cam_yaw == 0.0:
+		return v
+	var c := cos(cam_yaw)
+	var sn := sin(cam_yaw)
+	return Vector2(v.x * c + v.y * sn, -v.x * sn + v.y * c)
+
 func _update_aim(delta := 1.0 / 60.0) -> void:
-	var mag := inp.aim.length()
+	var in_aim := _stick(inp.aim)
+	var mag := in_aim.length()
 	var dz := Settings.aim_deadzone if is_player else 0.2
 	if mag > dz and stunned <= 0.0:
-		var tgt := inp.aim.normalized()
+		var tgt := in_aim.normalized()
 		if inp.aim_snap:
 			aim_dir = tgt
 		else:
@@ -163,7 +174,8 @@ func aim_pitch() -> float:
 # ---------------------------------------------------------------- movimiento en el plano del piso
 
 func _move_top(delta: float) -> void:
-	var raw := inp.move if stunned <= 0.0 and _action_anim == "" else inp.move * 0.3
+	var mv_w := _stick(inp.move)
+	var raw := mv_w if stunned <= 0.0 and _action_anim == "" else mv_w * 0.3
 	if _action_anim in ["punch_jab", "punch_cross", "punch_hook", "kick_front", "kick_side", "stab", "stab_reverse", "throw_grenade"]:
 		raw *= 0.25
 	if not _proc.is_empty() and bool(_proc.get("lock", true)):
