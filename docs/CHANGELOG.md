@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.60 C90: panel de opciones usable en el celu
+- El panel ahora se desplaza (ScrollContainer con la altura de la pantalla, barra a la derecha); antes crecía con las opciones y se salía de la pantalla.
+- Los deslizadores se reemplazaron por botones − / + (paso fijo): tocar o desplazar ya no mueve la altura de la cámara, la inclinación, etc.
+- Botón «RESTAURAR VALORES POR DEFECTO» arriba del panel (`Opt.reset()`): vuelve cámara, velocidad, cono, estilo de visión, haces, etc. a su valor de fábrica y guarda.
+- Prueba: `tests/hacienda_prueba.gd` c90 (`P_panel`, restaurar). Verificado en el contenedor; no probado con el dedo en el Z2356.
+
 ## 0.59 C90: haces de luz APAGADOS por defecto, visión humana en cono, linterna sin capa negra (pedido del dueño tras probar v284)
 - **Haces de luz en el aire** (`c90_haces.gd`): apagados por defecto y, si están apagados, ni siquiera se crea el nodo (costo cero). Clave guardada nueva (`haces2`) para pisar el «activo» que quedó guardado en el celu. Se pueden prender en el panel (aviso de que baja los FPS). Motivo: el dueño midió caída fuerte de FPS con la v284; se separa para confirmar si era eso.
 - **Visión humana**: ya no es un círculo borroso alrededor del operador. Ahora hay un cono NÍTIDO hacia donde apunta (±15° = 30° totales) y el desenfoque + oscurecido crece hacia los costados (nítido del todo sólo dentro del cono y de un radio chico alrededor del operador). La dirección sale de proyectar el apuntado a pantalla.

@@ -290,6 +290,19 @@ func _ready() -> void:
 				if pp.emitting:
 					print("   emisor muzzle en ", pp.global_position, " a ", pp.global_position.distance_to(mz0), " m de la boca")
 			await _shot("F_%d_%d" % [int(yaw_dir.x), int(yaw_dir.y)])
+	if estilo == "c90":
+		# --- panel de opciones: con scroll, botones −/+ y «restaurar»
+		var alt0: float = Opt.altura
+		g._toggle_panel()
+		await _w(10)
+		await _shot("P_panel")
+		Opt.altura = 5.0
+		Opt.vmodo = "adrenalina"
+		g._restaurar_opciones()
+		_check(is_equal_approx(Opt.altura, 13.0) and Opt.vmodo == "rivales" and g.niebla.modo == "rivales", "restaurar valores por defecto")
+		await _w(5)
+		g._toggle_panel()
+		Opt.altura = 11.0
 	# --- impactos en pared + sangre: un rival frente a una pared recibe disparos; las marcas deben quedar en la cara real de la pared (no al pie)
 	if estilo == "c90":
 		var ShotsS = load("res://systems/map/c90_shots.gd")

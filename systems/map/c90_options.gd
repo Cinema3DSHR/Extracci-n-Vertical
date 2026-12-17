@@ -25,6 +25,26 @@ static var cono := 130.0       ## ancho del cono de visión (grados)
 static var inclina := 0.03     ## cuánto se asoma al inclinarse (m)
 static var _loaded := false
 
+## Vuelve todas las opciones a su valor de fábrica (y guarda). Los valores son los iniciales de arriba.
+static func reset() -> void:
+	altura = 13.0
+	fov = 40.0
+	lead = 0.18
+	radio = 15.0
+	killcam = true
+	tilt = 75.0
+	estilo = 1
+	haces = 0
+	ambiente = 1
+	vel = 1.7
+	vision = true
+	vmodo = "rivales"
+	marcos = true
+	memoria = false
+	cono = 130.0
+	inclina = 0.03
+	save()
+
 static func load_opts() -> void:
 	if _loaded:
 		return

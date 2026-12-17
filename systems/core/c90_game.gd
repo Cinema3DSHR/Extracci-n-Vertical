@@ -230,6 +230,19 @@ func _fx_sin_interpolacion() -> void:
 			if is_instance_valid(n):
 				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
+func _restaurar_opciones() -> void:
+	Opt.reset()
+	map.radius = Opt.radio
+	if niebla:
+		niebla.modo = Opt.vmodo
+		niebla.memoria = Opt.memoria
+		niebla.marcos = Opt.marcos
+		niebla.activo = Opt.vision
+	_haces_conmutar(false)
+	_restyle()
+	_toggle_panel()                                         # se cierra y se vuelve a abrir con los valores nuevos
+	_toggle_panel()
+
 func _haces_conmutar(on: bool) -> void:
 	if on and haces_node == null and map.get("luz_ok") and map.d.has("haces"):
 		haces_node = HacesS.new()
@@ -418,11 +431,20 @@ func _toggle_panel() -> void:
 		return
 	_panel = PanelContainer.new()
 	_panel.position = Vector2(60, 50)
-	_panel.custom_minimum_size = Vector2(520, 0)
 	hud_layer.add_child(_panel)
+	var scr := ScrollContainer.new()                       # el panel crece con las opciones: se desplaza con el dedo (o la barra de la derecha)
+	scr.custom_minimum_size = Vector2(620, maxf(get_viewport().get_visible_rect().size.y - 110.0, 240.0))
+	scr.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_panel.add_child(scr)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
-	_panel.add_child(v)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scr.add_child(v)
+	var rst := Button.new()
+	rst.text = "RESTAURAR VALORES POR DEFECTO"
+	rst.custom_minimum_size = Vector2(0, 60)
+	rst.pressed.connect(_restaurar_opciones)
+	v.add_child(rst)
 	var t := Label.new()
 	t.text = "C90 · CÁMARA CENITAL"
 	t.add_theme_font_size_override("font_size", 20)
@@ -509,18 +531,28 @@ func _toggle_panel() -> void:
 		match_over.emit({"result": "c90"}))
 	row.add_child(b2)
 
+## Ajuste por botones − / + (nada de deslizadores: en el celu se movían solos al tocar o al hacer scroll). Cada toque cambia un paso fijo.
 func _slider(parent: Node, text: String, lo: float, hi: float, step: float, val: float, on_change: Callable) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	parent.add_child(row)
 	var l := Label.new()
-	parent.add_child(l)
-	var s := HSlider.new()
-	s.min_value = lo
-	s.max_value = hi
-	s.step = step
-	s.value = val
-	s.custom_minimum_size = Vector2(480, 30)
-	l.text = "%s: %s" % [text, str(snappedf(val, 0.01))]
-	s.value_changed.connect(func(x: float):
-		on_change.call(x)
-		l.text = "%s: %s" % [text, str(snappedf(x, 0.01))]
-		Opt.save())
-	parent.add_child(s)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(300, 0)
+	row.add_child(l)
+	var st := maxf(step, (hi - lo) / 20.0)
+	var cur := [val]
+	var show := func(): l.text = "%s: %s" % [text, str(snappedf(cur[0], 0.01))]
+	show.call()
+	for sgn in [-1, 1]:
+		var b := Button.new()
+		b.text = "−" if sgn < 0 else "+"
+		b.custom_minimum_size = Vector2(72, 56)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func():
+			cur[0] = clampf(snappedf(cur[0] + sgn * st, step), lo, hi)
+			on_change.call(cur[0])
+			show.call()
+			Opt.save())
+		row.add_child(b)
