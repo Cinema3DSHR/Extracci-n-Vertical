@@ -1,5 +1,8 @@
 # Guía para un chat nuevo (estado al 05/12/2026)
 
+> **17/12/2026 — mapas de costado retirados.** Torre Alfa, Abismo Vertical, Alfa Full, Historia (francotirador), Práctica y los modos «sin red» se eliminaron: el juego pasa a mapas cenitales prerenderizados (C90 como ejemplo, Hacienda como mapa definitivo). Lo que sigue describe el estado anterior en esos puntos; ver `docs/CHANGELOG.md` 0.64.
+
+
 Leer en este orden: **esta guía** → `README.md` (estado) → `docs/ARQUITECTURA.md` (sistemas y números fijos) → `docs/PENDIENTES.md` (lo que falta) → `docs/CHANGELOG.md` (lo último). Hablar con el dueño en **español rioplatense**, claro y sin tecnicismos de más.
 
 ## 1. Qué es el juego hoy

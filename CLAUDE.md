@@ -1,12 +1,14 @@
 # Extracción Vertical — instrucciones para Claude Code
 
+**Desde el 17/12/2026 todos los mapas son CENITALES prerenderizados (estilo C90).** Los mapas y modos de costado (Torre Alfa, Abismo, Alfa Full, Historia, Práctica, «sin red») se eliminaron. C90 queda sólo como ejemplo/prueba hasta que esté lista la Hacienda; entonces se borra y la Hacienda pasa a PARTIDA RÁPIDA y EXTRACCIÓN.
+
 Shooter táctico de extracción 2.5D para Android: Godot 4.7.2, GDScript, GL Compatibility, Jolt a 60 Hz.
 
 0. **Chat nuevo: empezar por `docs/GUIA_PARA_OTRO_CHAT.md`** (estado, método, reglas, pendientes). Hablar con el dueño en español rioplatense.
 1. Leer `README.md` (estado) y `docs/ARQUITECTURA.md` (sistemas, dependencias, números fijos) antes de tocar código.
 2. Cambio mínimo en el sistema que corresponde; datos de balance en `data/*.json` o en las constantes de cada clase.
 3. Correr `tools/run_tests.sh` (debe terminar con 0 fallas y sin `SCRIPT ERROR`). Para revisar la imagen:
-   `xvfb-run -a godot --path . --rendering-driver opengl3 tests/shots.tscn -- <carpeta> [escenario]`.
+   `xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 tests/hacienda_prueba.tscn -- <carpeta> c90` (o `tests/c90_shots.tscn`).
 4. Actualizar la documentación del sistema tocado y `docs/CHANGELOG.md`.
 
 Reglas: no inventar resultados de pruebas; plano de juego z = 0 (X horizontal, Y arriba); el apuntado (`Actor.aim_dir`)

@@ -1,15 +1,12 @@
 extends Node
-## Pantalla principal: JUGAR (Torre Alfa), CONFIGURACIÓN, ANALIZAR RENDIMIENTO, SALIR; y el resumen al terminar.
-## Argumentos (para pruebas y capturas): -- --play  (entra directo a la partida) · --probe [--quick] (corre el captador y sale) · --practica (modo práctica)
-## · --baja / --media / --alta (fuerza ese preset de calidad)
+## Pantalla principal. Desde el 17/12/2026 TODOS los mapas son cenitales (estilo C90): se sacaron la Torre, el Abismo, Alfa Full, la Historia y la Práctica de costado.
+## Mientras no haya partidas, el menú entra a C90 (mapa de prueba) y al laboratorio; BUSCAR PARTIDA y PARTIDA RÁPIDA vuelven cuando esté lista la Hacienda.
+## Argumentos (pruebas y capturas): --c90 (entra directo a C90) · --baja / --media / --alta (fuerza ese preset de calidad)
 
-var game: Game
-var practice: PracticeGame
 var c90: Node3D
 var anim_lab: Node3D
-var campaign: CampaignGame
 var menu: Control
-var stage: Node3D                 ## fondo 3D del menú (la Torre dibujada en línea y el operador)
+var stage: Node3D                 ## (sin uso: la portada ya no dibuja la Torre; queda por compatibilidad con _free_stage)
 var ui: CanvasLayer
 
 func _ready() -> void:
@@ -22,17 +19,8 @@ func _ready() -> void:
 	for lv in ["baja", "media", "alta"]:
 		if "--" + lv in args:
 			Settings.preset(["baja", "media", "alta"].find(lv))
-	if "--practica" in args:
-		start_practice()
-		return
-	if "--play" in args or "--probe" in args:
-		start_game()
-		if "--probe" in args:
-			await get_tree().create_timer(1.0).timeout
-			game.probe.quick = "--quick" in args
-			await game.probe.run()
-			print(game.probe.report_text)
-			get_tree().quit()
+	if "--c90" in args:
+		start_c90()
 		return
 	show_menu()
 
@@ -44,9 +32,11 @@ func show_menu(notice := "") -> void:
 	menu.theme = UiTheme.make()
 	menu.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(menu)
-	if stage == null:
-		stage = MenuTower.new()
-		add_child(stage)
+	var fondo := ColorRect.new()
+	fondo.color = Color(0.93, 0.93, 0.91)
+	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fondo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu.add_child(fondo)
 	# columna izquierda: título, nivel y créditos, y los botones (todo entra en 720 px de alto)
 	var shade := ColorRect.new()
 	shade.color = Color(1, 1, 1, 0.86)
@@ -96,14 +86,7 @@ func show_menu(notice := "") -> void:
 	_online_lbl.text = _online_text()
 	v.add_child(_online_lbl)
 	_refresh_online_label()
-	v.add_child(_mk("BUSCAR PARTIDA · EXTRACCIÓN", _search, "primary", Vector2(380, 50), 22))
-	v.add_child(_mk("PARTIDA RÁPIDA · 5 min · sin riesgo", func(): start_game(["torre", "abismo"][randi() % 2], {}, "rapida"), "", Vector2(380, 42), 17))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	v.add_child(row)
-	row.add_child(_mk("SIN RED · Torre", func(): _go_raid("torre"), "", Vector2(122, 38), 13))
-	row.add_child(_mk("ALFA FULL", func(): _go_raid("alfa_full_bake"), "accent", Vector2(122, 38), 14))
-	row.add_child(_mk("SIN RED · Abismo", func(): _go_raid("abismo"), "", Vector2(122, 38), 13))
+	v.add_child(_mk("PARTIDAS EN LÍNEA · próximamente con la Hacienda", func(): show_menu("Las partidas vuelven cuando esté lista la Hacienda."), "", Vector2(380, 42), 16, false))
 	v.add_child(_mk("C90 · CQB CENITAL (mapa de prueba)", start_c90, "accent", Vector2(380, 38), 15))
 	v.add_child(_mk("LABORATORIO DE ANIMACIONES", start_anim_lab, "", Vector2(380, 34), 14))
 	var row2 := HBoxContainer.new()
@@ -111,14 +94,13 @@ func show_menu(notice := "") -> void:
 	v.add_child(row2)
 	row2.add_child(_mk("DEPÓSITO / EQUIPO", _loadout, "", Vector2(186, 46), 16))
 	row2.add_child(_mk("TIENDA  ★ OFERTAS", _market, "accent", Vector2(186, 46), 17))
-	v.add_child(_mk("HISTORIA · capítulo 1 jugable · 3 gratis", _story, "", Vector2(380, 36), 15))
 	var g := GridContainer.new()
 	g.columns = 3
 	g.add_theme_constant_override("h_separation", 6)
 	g.add_theme_constant_override("v_separation", 6)
 	v.add_child(g)
-	for d in [["ARMERÍA", _armory], ["RANKING", _ranking], ["CUENTA", _account], ["PRÁCTICA", start_practice],
-			["ESP. · " + Specialty.name_of(Profile.specialty).to_upper(), _cycle_spec], ["AJUSTES", _settings], ["RENDIMIENTO", _probe], ["SALIR", func(): get_tree().quit()]]:
+	for d in [["ARMERÍA", _armory], ["RANKING", _ranking], ["CUENTA", _account],
+			["ESP. · " + Specialty.name_of(Profile.specialty).to_upper(), _cycle_spec], ["AJUSTES", _settings], ["SALIR", func(): get_tree().quit()]]:
 		g.add_child(_mk(d[0], d[1], "", Vector2(122, 34), 13))
 	menu.add_child(_contracts_card())
 	var credits := Label.new()
@@ -225,42 +207,6 @@ func _contracts_card() -> Control:
 		row.add_child(r)
 	return p
 
-## Antes de salir a una extracción: si los contenedores están vacíos se sale sólo con el cargador puesto. Se avisa y se ofrece cargar.
-func _go_raid(map: String, info := {}) -> void:
-	if not Profile.carry_empty():
-		start_game(map, info)
-		return
-	var dim := ColorRect.new()                                 # tapa el menú de atrás mientras se decide
-	dim.color = Color(0, 0, 0, 0.45)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	ui.add_child(dim)
-	var dlg := PanelContainer.new()
-	dlg.theme = UiTheme.make()
-	dlg.set_anchors_preset(Control.PRESET_CENTER)
-	dlg.add_theme_stylebox_override("panel", UiTheme.box(Color.WHITE, 14, UiTheme.TEXT, 3))
-	ui.add_child(dlg)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	dlg.add_child(v)
-	var l := Label.new()
-	l.text = "Tu chaleco, cinturón y mochila están vacíos.\nSalís sólo con el cargador puesto: sin munición de repuesto ni curas."
-	l.add_theme_font_size_override("font_size", 20)
-	v.add_child(l)
-	var close := func():
-		dim.queue_free()
-		dlg.queue_free()
-	v.add_child(_mk("CARGAR AUTOMÁTICO Y SALIR", func():
-		close.call()
-		Profile.auto_fill()
-		start_game(map, info), "primary", Vector2(560, 48), 20))
-	v.add_child(_mk("SALIR ASÍ (sólo arriesgo lo que encuentre)", func():
-		close.call()
-		start_game(map, info), "", Vector2(560, 44), 18))
-	v.add_child(_mk("IR AL DEPÓSITO", func():
-		close.call()
-		_loadout(), "", Vector2(560, 44), 18))
-	dlg.position = (get_viewport().get_visible_rect().size - Vector2(600, 260)) * 0.5
-
 var _online_lbl: Label
 
 func _online_text() -> String:
@@ -280,118 +226,18 @@ func _refresh_online_label() -> void:
 	if _online_lbl and is_instance_valid(_online_lbl):
 		_online_lbl.text = _online_text()
 
-## BUSCAR PARTIDA: pide cuenta si falta; si no, elige el modo y busca sala.
-func _search() -> void:
-	_free_stage()
-	if not Online.signed:
-		_account(true)
-		return
-	var m := MatchmakingScreen.new()
-	ui.add_child(m)
-	m.closed.connect(func():
-		m.queue_free()
-		show_menu())
-	m.found.connect(func(info: Dictionary):
-		m.queue_free()
-		_go_raid(str(info.map), info))
-
-func _account(then_search := false) -> void:
+func _account() -> void:
 	_free_stage()
 	var a := AccountScreen.new()
 	ui.add_child(a)
 	a.closed.connect(func():
 		a.queue_free()
-		if then_search and Online.signed:
-			_search()
-		else:
-			show_menu())
+		show_menu())
 
 func _free_stage() -> void:
 	if stage:
 		stage.queue_free()
 		stage = null
-
-func start_game(map := "torre", info := {}, mode := "extraccion") -> void:
-	_free_stage()
-	if menu:
-		menu.queue_free()
-		menu = null
-	if game:
-		game.queue_free()
-	game = Game.new()
-	game.map_id = map
-	game.mode = mode
-	game.match_info = info if mode != "rapida" else {}
-	add_child(game)
-	game.match_over.connect(func(r: Dictionary):
-		get_tree().paused = false
-		Engine.time_scale = 1.0
-		Sfx.stop_ambient()
-		game.queue_free()
-		game = null
-		if r.has("progress"):
-			show_result(r, map, info, mode)
-		else:
-			show_menu())
-
-## Resumen de la partida con JUGAR OTRA (mismo modo y mapa; la extracción en línea vuelve a buscar sala).
-func show_result(r: Dictionary, map: String, info: Dictionary, mode: String) -> void:
-	_free_stage()
-	if menu:
-		menu.queue_free()
-		menu = null
-	var rs := ResultScreen.new()
-	rs.result = r
-	ui.add_child(rs)
-	rs.again.connect(func():
-		rs.queue_free()
-		if mode == "rapida":
-			start_game(["torre", "abismo"][randi() % 2], {}, "rapida")
-		elif not info.is_empty():
-			_search()
-		else:
-			_go_raid(map))
-	rs.go.connect(func(w: String):
-		rs.queue_free()
-		if w == "deposito":
-			_loadout()
-		elif w == "tienda":
-			_market()
-		else:
-			show_menu())
-
-func _story() -> void:
-	_free_stage()
-	var c := CampaignScreen.new()
-	ui.add_child(c)
-	c.closed.connect(func():
-		c.queue_free()
-		show_menu())
-	c.play.connect(func(_n: int, dif: String):
-		c.queue_free()
-		start_campaign(dif))
-
-## HISTORIA capítulo 1: la mira del francotirador (CampaignGame). Al terminar: REINTENTAR o volver a la lista de capítulos.
-func start_campaign(difficulty := "normal") -> void:
-	_free_stage()
-	if menu:
-		menu.queue_free()
-		menu = null
-	if campaign:
-		campaign.queue_free()
-	campaign = CampaignGame.new()
-	campaign.difficulty = difficulty
-	add_child(campaign)
-	campaign.match_over.connect(func(r: Dictionary):
-		get_tree().paused = false
-		Engine.time_scale = 1.0
-		Sfx.stop_ambient()
-		campaign.queue_free()
-		campaign = null
-		if r.get("again", false):
-			start_campaign(difficulty)
-		else:
-			_story())
 
 func start_c90() -> void:
 	_free_stage()
@@ -422,23 +268,6 @@ func start_anim_lab() -> void:
 	anim_lab.match_over.connect(func(_r: Dictionary):
 		anim_lab.queue_free()
 		anim_lab = null
-		show_menu())
-
-func start_practice() -> void:
-	_free_stage()
-	if menu:
-		menu.queue_free()
-		menu = null
-	if practice:
-		practice.queue_free()
-	practice = PracticeGame.new()
-	add_child(practice)
-	practice.match_over.connect(func(_r: Dictionary):
-		get_tree().paused = false
-		Engine.time_scale = 1.0
-		Sfx.stop_ambient()
-		practice.queue_free()
-		practice = null
 		show_menu())
 
 ## Movimiento parejo: la física corre a 120 Hz (90 si la pantalla es de 90 Hz) y se apaga la interpolación de la física. La interpolación
@@ -495,11 +324,3 @@ func _settings() -> void:
 	var sm := SettingsMenu.new()
 	ui.add_child(sm)
 	sm.closed.connect(sm.queue_free)
-	sm.probe_requested.connect(func():
-		sm.queue_free()
-		_probe())
-
-func _probe() -> void:
-	start_game()
-	await get_tree().create_timer(1.0).timeout
-	game.run_probe()

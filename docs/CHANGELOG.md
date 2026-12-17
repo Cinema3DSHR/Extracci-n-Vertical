@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 0.64 Se retiran los mapas y modos de COSTADO (orden del dueño, 17/12/2026)
+- Todo el juego pasa a mapas **cenitales prerenderizados** (como C90). C90 queda sólo como ejemplo/prueba; cuando la Hacienda esté lista se borra y la Hacienda entra en PARTIDA RÁPIDA y EXTRACCIÓN. Por ahora **no hay partidas**.
+- **Borrado (sigue en el historial de git):** Torre Alfa, Abismo Vertical, Alfa Full (`assets/alfa_full` 57 MB, `tools/alfa_full`), `Game`, `PracticeGame`, `TowerBuilder`, `MapGraph`, la Historia/campaña del francotirador (`CampaignGame`, `Chapter1`, `Sniper*`, `Trap`, `BulletFx`…), el ascensor, `OperatorBots`, `MatchmakingScreen`, la portada con la torre, el captador de rendimiento de la torre, `data/modes.json` y 24 pruebas/escenas que dependían de eso.
+- **Menú:** sólo C90 (mapa de prueba), laboratorio de animaciones, depósito, tienda, armería, ranking, cuenta, ajustes. «PARTIDAS EN LÍNEA» aparece apagado hasta que esté la Hacienda.
+- **Se conservó** lo compartido: `SideCamera` (es la clase base de la cámara de C90), `Ballistics`, `Ladder`, `Radio`, `NetMesh`/`RemoteGhost`/`InterestGrid` (librería de tiempo real, sin uso hasta que haya partidas), `ResultScreen`, la economía y el perfil.
+- **Pruebas:** `tools/run_tests.sh` pasa de 41 a **18** pruebas, 0 fallas y sin `SCRIPT ERROR`; el mundo de pruebas ahora es C90. **Sacadas por depender del plano z = 0 de la torre y a rehacer sobre la Hacienda:** apuntado fino, mochila, curación, destrucción de cajas, lesiones por caída, bots/saqueo, cuerpo muerto e impactos de anatomía. `tests/hacienda_prueba` (C90) pasa con 0 fallas.
+- **APK nueva obligatoria:** borrar clases con `class_name` cambia la firma de cierre (`tools/closure.py --sig`: de `901f5e9f60278d9f` a `6310e8cac8b95aea`). El próximo Release exige reinstalar el APK. `.github/workflows/build.yml` ya no arma los paquetes de Alfa Full; los presets «Paquete mapa Alfa Full» y «Paquete Alfa Full prerender» de `export_presets.cfg` quedaron sin uso (pendiente sacarlos).
+- Sin publicar: sólo en la rama.
+
 ## 0.63 Hacienda v3: galpón de cantera + circuito cerrado + objetivo «Carga de cantera» (PLANO; falta hornear)
 - Pedido del dueño: ampliar el mapa con el galpón y que sea un **loop** para partidas online. Todo en `tools/hacienda/layout.py` (mismo generador, la casa NO cambió: se comparó contra la versión anterior, sólo difiere el extremo sur de la mina).
 - **Mapa 84 × 72 m** (antes 84 × 48; `FONDO`, `Z_MINA = 48` es el borde sur de casa y roca). Galpón en una sola planta, x 44–83,7 · z 48–69: **nave oeste** (taller con camioneta), **nave este** (dos filas de contenedores, vía de rieles en U con tren de vagonetas, puente grúa decorativo), **oficina** con ventana a la nave, **depósito**, playa de carga con grava, autos y parapetos en el patio. Coberturas con `a_proposito`; pasos ≥ 2 m; medianera con 3 pasos.

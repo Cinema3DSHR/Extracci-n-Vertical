@@ -1,5 +1,8 @@
 # EXTRACCIÓN VERTICAL
 
+> **17/12/2026 — mapas de costado retirados.** Torre Alfa, Abismo Vertical, Alfa Full, Historia (francotirador), Práctica y los modos «sin red» se eliminaron: el juego pasa a mapas cenitales prerenderizados (C90 como ejemplo, Hacienda como mapa definitivo). Lo que sigue describe el estado anterior en esos puntos; ver `docs/CHANGELOG.md` 0.64.
+
+
 **Explora · Saquea · Sobrevive · Extrae.** Shooter táctico de extracción en 2.5D para Android: personajes 3D en un
 edificio industrial visto de costado, apuntado libre e independiente, parkour, escaleras, ascensor, destrucción,
 granadas, saqueo con cuchillo, cámara lenta con **rayos X** (huesos que se fracturan, órganos perforados) y lesiones

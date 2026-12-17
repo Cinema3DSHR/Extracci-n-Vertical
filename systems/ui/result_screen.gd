@@ -8,7 +8,7 @@ signal go(where: String)          ## "deposito" · "tienda" · "menu"
 
 var result := {}
 
-const MAP_NAME := {"torre": "Torre Alfa", "alfa_full": "Alfa Full", "alfa_full_bake": "Alfa Full · prerender", "abismo": "Abismo Vertical"}
+const MAP_NAME := {"hacienda": "Hacienda La Roca", "c90": "C90"}
 
 func _ready() -> void:
 	theme = UiTheme.make()
@@ -47,7 +47,7 @@ func _ready() -> void:
 	root.add_child(h)
 	var sub := Label.new()
 	var t := int(result.get("time", 0.0))
-	var bits: Array[String] = [str(MAP_NAME.get(str(result.get("map", "torre")), "")), "%d:%02d" % [t / 60, t % 60], "%d bajas" % int(result.get("kills", 0)),
+	var bits: Array[String] = [str(MAP_NAME.get(str(result.get("map", "hacienda")), "")), "%d:%02d" % [t / 60, t % 60], "%d bajas" % int(result.get("kills", 0)),
 		"rivales nivel %d" % int(result.get("bot_level", 1))]
 	if result.has("why"):
 		bits.push_front(str(result.why))

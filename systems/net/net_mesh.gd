@@ -11,7 +11,7 @@ var online: OnlineClient
 var sock: PhoenixSocket
 var actor: Actor
 var ghost_parent: Node
-var map_id := "torre"
+var map_id := "hacienda"
 var floor_h := 4.5
 var cols := 5
 var floors := 5

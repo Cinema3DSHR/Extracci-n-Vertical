@@ -127,8 +127,6 @@ jobs:
           NEW_FILES=""
           add_pack personajes "Paquete personajes" "personajes, armas, anatomía y sonidos" assets/lined assets/anatomy assets/anims assets/weapons assets/ammo assets/sounds assets/icons
           add_pack mapa_torre_alfa "Paquete mapa Torre Alfa" "mapa Torre Alfa (decorado y texturas)" assets/props assets/textures
-          add_pack mapa_alfa_full "Paquete mapa Alfa Full" "mapa Alfa Full (texturas PBR, modelos y carteles)" assets/alfa_full/tex assets/alfa_full/props
-          add_pack alfa_full_prerender "Paquete Alfa Full prerender" "mapa Alfa Full prerenderizado (mosaicos de Blender)" assets/alfa_full/bake
           if compgen -G "assets/c90/bake/*.webp" >/dev/null || compgen -G "assets/c90/horneado/*.webp" >/dev/null; then
             add_pack c90_prerender "Paquete C90 prerender" "mapa C90 prerenderizado (mosaicos y/o cajas horneadas de Blender)" assets/c90
           fi

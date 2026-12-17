@@ -11,7 +11,7 @@ signal inventory_pressed
 
 var game: Node
 var player: Actor
-var tower: TowerBuilder
+var tower = null                     ## (heredado de la torre de costado; en los mapas cenitales queda en null)
 var camera: SideCamera
 var touch_mode := false
 var left_stick: TouchStick
@@ -237,7 +237,7 @@ func show_injuries(victim: Actor, lines: Array) -> void:
 	_injuries = []                       # sin textos de daños en pantalla
 	_injury_t = 0.0
 
-func show_elevator_menu(e: Elevator) -> void:
+func show_elevator_menu(e: Node) -> void:
 	if _elev_panel:
 		_elev_panel.queue_free()
 	_elev_panel = PanelContainer.new()
@@ -292,13 +292,9 @@ func _process(delta: float) -> void:
 		_lbl.ammo.text = "—"
 		_lbl.weapon.text = ""
 	_lbl.weapon.text += "\n● %d × %s" % [int(player.grenades.get(player.grenade_kind, 0)), str(Explosion.defs().get(player.grenade_kind, {}).get("name", "")).replace("Granada de ", "").replace("Granada ", "")]
-	if game is Game and (game as Game).mode == "rapida":
-		var q := Progression.cfg("quick")
-		_lbl.loot.text = "Premio: %d CR" % (int(q.cr_play) + int(q.cr_kill) * (game as Game)._kills)      # en la partida rápida el botín no se cobra
-	else:
-		_lbl.loot.text = "Botín: $%d" % player.inventory.total_value()
+	_lbl.loot.text = "Botín: $%d" % player.inventory.total_value()
 	if tower:
-		var fi := tower.floor_at(player.global_position.y)
+		var fi: int = tower.floor_at(player.global_position.y)
 		_lbl.floor.text = ("PISO %s" % str((tower.data.floors[fi] as Dictionary).get("tag", fi)).trim_prefix("B")) if fi < tower.data.floors.size() else ("SUPERFICIE" if tower.data.get("name", "") == "Abismo Vertical" else "AZOTEA")
 	var it := player.interact_target
 	_lbl.prompt.text = ("[E] " if not touch_mode else "") + (it as Interactable).prompt_for(player) if it else ""

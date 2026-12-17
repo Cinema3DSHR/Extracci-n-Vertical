@@ -169,14 +169,13 @@ func _ready() -> void:
 	var r: VBoxContainer = add_page.call("📈  Rendimiento")
 	_head(r, "Captador de rendimiento")
 	var info := Label.new()
-	info.text = "El captador recorre la torre y hace DESAPARECER una cosa por vez (luces, sombras, decorado, fondo, cajas, personajes, partículas…) y después los objetos más pesados, midiendo cuánto se gana con cada uno. Al final muestra qué pesa más y lo guarda en informe_rendimiento.txt."
+	info.text = "(El captador de la torre se retiró con los mapas de costado: queda el último informe guardado.) Antes recorría la torre y hacía DESAPARECER una cosa por vez (luces, sombras, decorado, fondo, cajas, personajes, partículas…) y después los objetos más pesados, midiendo cuánto se gana con cada uno. Al final muestra qué pesa más y lo guarda en informe_rendimiento.txt."
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_theme_color_override("font_color", UiTheme.MUTED)
 	r.add_child(info)
 	var rb := HBoxContainer.new()
 	rb.add_theme_constant_override("separation", 10)
 	r.add_child(rb)
-	rb.add_child(_btn("▶  ANALIZAR RENDIMIENTO", func(): probe_requested.emit()))
 	rb.add_child(_btn("Copiar informe", func():
 		if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
 			DisplayServer.clipboard_set(_report.text)))
