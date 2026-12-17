@@ -1,5 +1,8 @@
 # Registro de cambios
 
+## 0.62 Hacienda: vista 3D de inspección sin render
+- `tools/hacienda/vista3d.gd/.tscn`: arma cajas simples desde `data/maps/hacienda.json` (pisos, paredes, muebles, follaje, galerías con rocas de colisión, durmientes y rieles) y saca capturas oblicuas y cenitales (finca, casa, mina). Es una herramienta de revisión del plano, no el mapa del juego; usa luz del motor porque no es un mapa prerenderizado. Las rocas 4 × 4 m del macizo (`roca`) no se dibujan: las galerías se ven por las cajas de colisión.
+
 ## 0.61 C90: cámara que gira con el apuntado (prueba, opción del panel; por defecto FIJA)
 - El mapa horneado son cajas 3D reales con la luz de Cycles en sus texturas (`hornear.py`), no fotos desde un ángulo: la cámara puede girar sin romper paredes ni sombras.
 - `c90_camera.gd`: rumbo `_yaw` que sigue (suave, 2,4 /s) hacia donde apunta el operador; la posición orbita (`−f·retroceso`) y el «arriba» de la cámara es `f`; la cámara de muerte también respeta el rumbo. Al apagar la opción vuelve suave al norte.
