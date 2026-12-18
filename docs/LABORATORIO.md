@@ -35,6 +35,10 @@ python3 tools/laboratorio/validar.py
 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 tools/laboratorio/vista.tscn -- fotos_hacienda/lab [toma ...]
 ```
 
+## En el juego (0.82): todo en alta
+Por defecto (`todo_alta`, opción del panel) las 89 zonas quedan en alta: atlas importados con `compress/mode=2` (VRAM: ETC2 en Android, S3TC en PC),
+188 MB en total. Se cargan 14 al entrar y el resto de a una por cuadro; no se sueltan. El vidrio grande es opaco espejado.
+
 ## En el juego (0.81)
 **Dibujo:** las 89 zonas quedan en memoria desde el arranque con un atlas chico (1/8, `lab_<id>_b.webp`); se dibuja todo lo que está a ≤ 7 saltos
 del grafo (o a 6 m), así el fondo nunca queda negro. Las zonas que se ven de cerca o dentro del cono de la cámara cambian a la textura de 70 px/m

@@ -10,6 +10,9 @@ extends "res://systems/map/c90_map.gd"
 ##  · ALTA calidad (70 px/m) donde importa: zonas del mismo nivel a `radius` m (de otro nivel, sólo lo pegado) y las que caen en el cono de la
 ##    cámara (fov/2 + margen, hasta VER_MAX m) a ≤ SALTOS puertas. El atlas en alta se pide al hilo de carga y se cambia en el material
 ##    (uno por cuadro, para no trabar); al alejarse vuelve el de baja. Histéresis + vida mínima: sin parpadeo al girar. Tope MAX_ALTA.
+##  · MODO TODO EN ALTA (por defecto desde 18/12, `todo_alta`): los atlas en alta están importados comprimidos para la placa (ETC2 en Android,
+##    ~190 MB las 89 zonas en vez de ~1500 MB descomprimidas). Al armar el mapa se cargan las ARRANQUE_ALTA más urgentes y el resto llega de a
+##    una por cuadro por el hilo de carga; nunca se suelta ninguna: no hay más cambios de calidad mientras se juega (sin tirones).
 ##  · Al armar el mapa los mallados se leen en paralelo (WorkerThreadPool) con bytes_to_var: no se recorre JSON en el teléfono.
 ## Sin class_name (paquete de código).
 
@@ -23,7 +26,9 @@ const CONO_SUELTA := 32.0       ## grados extra para SOLTAR (histéresis)
 const VIDA_MIN := 2.0
 const MAX_PEND := 2             ## pedidos al hilo de carga a la vez
 const OTRO_NIVEL := 7.0         ## de otro nivel sólo se pide alta a esta distancia horizontal o menos
-static var max_alta := 14       ## zonas en alta a la vez (opción «Calidad del mapa» del panel)
+static var max_alta := 14       ## zonas en alta a la vez cuando NO está todo en alta (modo «por cercanía», opción del panel)
+static var todo_alta := true    ## dueño 18/12: TODO el mapa en alta, comprimido para la placa (ETC2, ~190 MB): se carga de a poco y nunca se suelta
+const ARRANQUE_ALTA := 14       ## con todo_alta, cuántas zonas (las de más prioridad) se cargan ya al armar el mapa; el resto llega por el hilo
 
 var zonas: Dictionary = {}      ## id → {rect, y, nivel, centro, vecinos, mi, mat, baja, alta, pedido, t, amb}
 var zona_actual := ""
@@ -57,6 +62,7 @@ func build() -> void:
 	_mat_proto.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 	_mat_proto.render_priority = 0
 	max_alta = Opt.zonas_alta
+	todo_alta = Opt.mapa_todo_alta
 	_load_zones()
 	baked = not zonas.is_empty()
 	has_bake = baked
@@ -110,13 +116,15 @@ func _build_glass() -> void:
 		var basis := Basis(Vector3.UP, -deg_to_rad(float(p.rot)))
 		var o := Vector3(float(c[0]), float(p.y0) + float(t[1]) * 0.5, float(c[1]))
 		var hs := Vector3(float(t[0]), float(t[1]), float(t[2])) * 0.5
-		var col := Color(0.55, 0.72, 0.8, 0.16) if m == "vidrio_lab" else Color(0.35, 0.5, 0.6, 0.22)
+		# dueño 18/12: por el vidrio no se ve el fondo (se veían NPC y el mapa «en rayos X»): vidrio espejado OPACO, más claro arriba
+		var arriba := Color(0.46, 0.56, 0.62) if m == "vidrio_lab" else Color(0.40, 0.50, 0.58)
+		var abajo := Color(0.17, 0.22, 0.27) if m == "vidrio_lab" else Color(0.14, 0.19, 0.24)
 		var b := pv.size()
 		for sx in [-1.0, 1.0]:
 			for sy in [-1.0, 1.0]:
 				for sz in [-1.0, 1.0]:
 					pv.append(o + basis * Vector3(hs.x * sx, hs.y * sy, hs.z * sz))
-					pc.append(col)
+					pc.append(arriba if sy > 0.0 else abajo)
 		for q in [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]]:
 			idx.append_array(PackedInt32Array([b + q[0], b + q[1], b + q[2], b + q[0], b + q[2], b + q[3]]))
 	if pv.is_empty():
@@ -131,10 +139,7 @@ func _build_glass() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.render_priority = 10
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED            # opaco y con profundidad: tapa lo de atrás (y no es una capa transparente)
 	mat.disable_fog = true
 	vidrio_nodo = MeshInstance3D.new()
 	vidrio_nodo.name = "Vidrio"
@@ -363,6 +368,10 @@ func _actualizar(sync: bool) -> void:
 			if ver:
 				dibujadas += 1
 		var pr := prioridad(id, _focus, saltos, z.alta or z.pedido, _cam_fwd, _cam_fov)
+		if todo_alta:
+			if not z.alta:                       # todo se carga; primero lo que se ve, después por distancia
+				quiere.append([pr if pr >= 0.0 else 1000.0 + _dist_to_rect(Vector2(_focus.x, _focus.z), z.rect), id])
+			continue
 		if pr >= 0.0:
 			quiere.append([pr, id])
 		elif z.alta and ahora - float(z.t) > VIDA_MIN:
@@ -373,6 +382,10 @@ func _actualizar(sync: bool) -> void:
 		var id: String = q[1]
 		var z: Dictionary = zonas[id]
 		n += 1
+		if todo_alta:
+			if not z.pedido and ((sync and n <= ARRANQUE_ALTA) or (not sync and _pend_n < MAX_PEND)):
+				_pedir(id)
+			continue
 		if n > max_alta:
 			if z.alta and ahora - float(z.t) > VIDA_MIN:
 				_soltar(id)

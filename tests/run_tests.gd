@@ -93,6 +93,7 @@ func t_laboratorio() -> String:
 	M.build()
 	print("  LAB-02: mapa armado en %d ms (89 mallados + atlas en baja)" % (Time.get_ticks_msec() - t0))
 	M.set_process(false)                 # la prueba maneja foco y cámara a mano
+	M.todo_alta = false                  # primero el modo «alta sólo cerca y delante»; el modo «todo en alta» se prueba al final
 	var err := ""
 	if M.zonas.size() != 89:
 		err = "zonas: %d (se esperaban 89)" % M.zonas.size()
@@ -163,6 +164,27 @@ func t_laboratorio() -> String:
 				for id in M.zonas:
 					if M.zonas[id].alta and (M.zonas[id].centro as Vector2).x < 8.0:
 						err = "campo visual: no soltó la zona %s al girar (pr %.1f, edad %.1f, foco %s)" % [id, M.prioridad(id, M._focus, M.saltos_desde(M.zona_actual), true, M._cam_fwd, 70.0), Time.get_ticks_msec() * 0.001 - float(M.zonas[id].t), str(M._focus)]
+	if err == "":
+		# TODO EN ALTA: al armar se cargan ya las más urgentes; el resto llega por el hilo y no se suelta ninguna al girar
+		M.todo_alta = true
+		M._actualizar(true)
+		if M.cargadas < M.ARRANQUE_ALTA:
+			err = "todo en alta: al armar sólo %d zonas en alta (se esperaban ≥ %d)" % [M.cargadas, M.ARRANQUE_ALTA]
+		var t1 := Time.get_ticks_msec()
+		while err == "" and M.cargadas < M.zonas.size() and Time.get_ticks_msec() - t1 < 60000:
+			M._actualizar(false)
+			M._un_pedido_listo()
+			OS.delay_msec(5)
+		if err == "" and M.cargadas < M.zonas.size():
+			err = "todo en alta: a los 60 s sólo %d de %d zonas en alta" % [M.cargadas, M.zonas.size()]
+		if err == "":
+			print("  LAB-02 todo en alta: 89 zonas en %d ms (contenedor)" % (Time.get_ticks_msec() - t1))
+			OS.delay_msec(int((M.VIDA_MIN + 0.3) * 1000.0))
+			M._cam_fwd = Vector3(-1, 0, 0)
+			M.set_focus(Vector3(5, 0, 15))
+			M._actualizar(false)
+			if M.cargadas != M.zonas.size():
+				err = "todo en alta: soltó zonas al moverse/girar (%d de %d)" % [M.cargadas, M.zonas.size()]
 	if err == "":
 		var P = load("res://systems/audio/c90_pasos.gd")
 		P.set_mapa(M.d)
@@ -325,7 +347,7 @@ func t_c90() -> String:
 			err = "PARARSE no lo levantó (postura %s)" % g.player.posture
 	if err == "":
 		g._toggle_shoulder()
-		if not g.player.shoulder_left or g._btn_sh.text != "HOMBRO I":
+		if not g.player.shoulder_left or g._btn_sh.text != "HOMBRO\nI":
 			err = "HOMBRO no cambió la preferencia"
 		g._toggle_shoulder()
 	if err == "":

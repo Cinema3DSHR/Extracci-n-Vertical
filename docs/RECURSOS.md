@@ -162,3 +162,9 @@ originales ni intermedios (`fuentes_privadas/` ignorada). Completado con corazó
 - Referencia de diseño: `LAB02_Complejo_Tactico_3_Rutas_CORREGIDO.html`, que pasó el dueño por el chat (no se sube al repo). La geometría se genera entera con `tools/laboratorio/layout.py` (formas simples propias, sin modelos externos).
 - Animaciones de escalera (mixamo-respaldo, sólo lectura): `animaciones/caminar_correr/Walking_Up_The_Stairs.fbx`, `Descending_Stairs.fbx` y `Running_Up_Stairs_inplace.fbx` → `stairs_up`, `stairs_down` y `stairs_run_up` (tools/anim_builder/anims.json).
 - Pasos: `assets/sounds/step_*.wav`, idénticos a los de Black Veil (`Operaci-n-Nexus-1/game/assets/sounds`, que los tomó de Extraction Tactical). Ya estaban en el repositorio; ahora los usan los mapas cenitales.
+
+### Tripo3D · prueba de texturas del M4 (18/12/2026, autorizada por el dueño)
+Retexturizado (`POST openapi.tripo3d.ai/v3/models/texture`, entrada = `_orig/assets/weapons/m4a1.glb` subido, texto «M4A1 negro anodizado…», PBR, delight):
+estándar 0,10 USD (texturas 2048/1024 px) y HD 0,20 USD (4096/2048 px). Resultado: oscurece y da brillo de metal pero no agrega detalle; el
+límite es la forma del modelo. Archivos sólo en `fotos_hacienda/tripo_m4/` (no entran al juego). Saldo después: 205 créditos. Las armas originales
+(71 GLB) no traen texturas de imagen: sólo colores por material.

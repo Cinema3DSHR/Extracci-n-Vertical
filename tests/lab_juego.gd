@@ -42,6 +42,24 @@ func _ready() -> void:
 			g.player.pitch = deg_to_rad(pdeg)
 			await _shot(out, "%s_pitch_%d" % ["tp" if v == 1 else "pp", int(pdeg)], g)
 		g.player.pitch = 0.0
+	# puertas que tapaban la pizarra y los trajes amarillos (P1), subsuelo y escalera de abajo, inclinarse con la cámara
+	g._aplicar_vista(2)
+	_poner(g, Vector3(20, 4.6, 14.5), 0)
+	await _shot(out, "pp_puerta_genetica", g)
+	_poner(g, Vector3(3, 4.6, 15.0), 0)
+	await _shot(out, "pp_puerta_escalera", g)
+	_poner(g, Vector3(10, -4.6, 18), 90)
+	await _shot(out, "pp_subsuelo", g)
+	_poner(g, Vector3(1.3, -4.6, 17.5), 180)
+	await _shot(out, "pp_escalera_abajo", g)
+	for v in [2, 1]:
+		g._aplicar_vista(v)
+		_poner(g, Vector3(37, 0, 15), 270)
+		g._inclinar(-1)
+		g.player.lean_in = -1.0
+		await _shot(out, "%s_inclinado_izq" % ("pp" if v == 2 else "tp"), g)
+		g._inclinar(0)
+		g.player.lean_in = 0.0
 	g._aplicar_vista(1)
 	_poner(g, Vector3(1.3, -4.6, 15.6), 0)
 	g.player.inp.move = Vector2(0, 1)

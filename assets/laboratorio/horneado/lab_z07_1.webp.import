@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://c8e5h63t4ryn5"
-path="res://.godot/imported/lab_z07_1.webp-bd05e12e187bcf703a25e6df267c7098.ctex"
+path.s3tc="res://.godot/imported/lab_z07_1.webp-bd05e12e187bcf703a25e6df267c7098.s3tc.ctex"
+path.etc2="res://.godot/imported/lab_z07_1.webp-bd05e12e187bcf703a25e6df267c7098.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/laboratorio/horneado/lab_z07_1.webp"
-dest_files=["res://.godot/imported/lab_z07_1.webp-bd05e12e187bcf703a25e6df267c7098.ctex"]
+dest_files=["res://.godot/imported/lab_z07_1.webp-bd05e12e187bcf703a25e6df267c7098.s3tc.ctex", "res://.godot/imported/lab_z07_1.webp-bd05e12e187bcf703a25e6df267c7098.etc2.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.92
 compress/uastc_level=0

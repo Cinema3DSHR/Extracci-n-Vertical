@@ -401,7 +401,7 @@ func _update_visual(delta: float) -> void:
 	var target_yaw := atan2(look.x, look.z)
 	_yaw = lerp_angle(_yaw, target_yaw, clampf(delta * 14.0, 0.0, 1.0))
 	var can_lean := state == State.GROUND and posture != "prone" and _proc.is_empty() and _drag == null
-	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if can_lean else 0.0, delta * 2.0)
+	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if can_lean else 0.0, delta * 7.0)      # inclinarse del todo en ~0,15 s
 	_lean_ray_cd -= delta
 	if _lean_ray_cd <= 0.0:                      # fusil contra una pared: el cuerpo se echa hacia atrás para que el cañón no la atraviese
 		_lean_ray_cd = 0.05
@@ -641,6 +641,9 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		laser_dot.mesh = sm
 		var dm := m.duplicate() as StandardMaterial3D
 		dm.albedo_color.a = 1.0
+		dm.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED      # punto opaco: con suma (ADD) no se veía sobre las paredes blancas del laboratorio
+		dm.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX                 # el haz también en mezcla: se ve sobre fondo claro
 		laser_dot.material_override = dm
 		laser_dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		laser_dot.top_level = true
@@ -665,10 +668,17 @@ func _update_laser(w: Firearm, on: bool) -> void:
 	to = vis * to
 	var seg := to - from
 	var l := maxf(seg.length(), 0.01)
-	laser.global_transform = Transform3D(Basis.looking_at(seg / l, Vector3.UP).scaled_local(Vector3(1, 1, l)), from + seg * 0.5)
+	if vista_1p and l > 0.6:
+		# 1.ª persona: el haz arranca 35 cm adelante de la boca y más fino (si no, tapa la mira); el punto se agranda con la distancia
+		from += seg / l * 0.35
+		seg = to - from
+		l = seg.length()
+	var grosor := 0.45 if vista_1p else 1.0
+	laser.global_transform = Transform3D(Basis.looking_at(seg / l, Vector3.UP).scaled_local(Vector3(grosor, grosor, l)), from + seg * 0.5)
 	laser_dot.global_position = to
-	if vista_1p:
-		laser.visible = false
+	var cam := get_viewport().get_camera_3d()
+	var dcam := cam.global_position.distance_to(to) if cam else 5.0
+	laser_dot.scale = Vector3.ONE * clampf(dcam * 0.06, 0.35, 2.2)         # tamaño en pantalla parejo: de lejos no desaparece
 	laser_dot.visible = not hit.is_empty()
 
 

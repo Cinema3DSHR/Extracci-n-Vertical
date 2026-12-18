@@ -187,8 +187,8 @@ func _respawn_player() -> void:
 	controller.actor = player
 	if mirar:
 		mirar.player = player
-	_btn_prone.text = "TENDERSE"
-	_btn_sh.text = "HOMBRO D"
+	_btn_prone.text = "TENDER"
+	_btn_sh.text = "HOMBRO\nD"
 
 func _spawn_npc(n: Dictionary) -> void:
 	var a = ActorS.new()
@@ -361,12 +361,11 @@ func _process(dt: float) -> void:
 		haces_node.actores = npcs + [player]
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
-		var h := _lean_hold
-		if Input.is_key_pressed(KEY_Q):
-			h -= 1
-		if Input.is_key_pressed(KEY_E):
-			h += 1
-		_lean_val = clampf(_lean_val + float(clampi(h, -1, 1)) * dt * 0.8, -1.0, 1.0)
+		for k in [KEY_Q, KEY_E]:                 # Q / E: igual que los botones (un toque = inclinarse del todo; otro toque = recto)
+			var on := Input.is_key_pressed(k)
+			if on and not _keys_prev.get(k, false):
+				_inclinar(-1 if k == KEY_Q else 1)
+			_keys_prev[k] = on
 		player.lean_in = _lean_val
 		_operator_keys()
 		_update_ctx()
@@ -409,63 +408,74 @@ func _update_vision() -> void:
 			ok = space.intersect_ray(q).is_empty()
 		n.visible = ok
 
-## Asomarse / inclinarse: se mantiene el botón y el tronco se va inclinando DE A POCO hacia ese lado (para «cortar la torta» en una puerta o esquina); al soltar queda
-## donde está. Para volver, se mantiene el botón del lado contrario o se toca RECTO.
+## Asomarse / inclinarse (dueño 18/12: «de a poco es lento»): un toque en ◀ o ▶ inclina DEL TODO hacia ese lado (rápido, ~0,15 s) y la cámara
+## acompaña (se corre al costado y rota un poco, c90_camera). Otro toque en el mismo lado, o RECTO, vuelve al centro.
 
 func _build_lean_buttons() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	for side in [-1, 0, 1]:
-		var b := Button.new()
-		b.text = "◀ INCLINAR" if side < 0 else ("RECTO" if side == 0 else "INCLINAR ▶")
-		b.focus_mode = Control.FOCUS_NONE
-		b.size = Vector2(150 if side != 0 else 100, 70)
-		b.position = Vector2(vp.x * 0.09 + (0 if side < 0 else (160 if side == 0 else 270)), vp.y * 0.50)
-		b.modulate = Color(1, 1, 1, 0.75)
-		if side == 0:
-			b.pressed.connect(func(): _lean_val = 0.0)
-		else:
-			b.button_down.connect(func(): _lean_hold = side)
-			b.button_up.connect(func(): _lean_hold = 0)
-		hud_layer.add_child(b)
+	var y := vp.y * 0.21
+	var x0 := vp.x * 0.035 + BTN_D * 0.5
+	var col := Color(0.35, 0.75, 1.0)
+	_boton_redondo("◀\nINCL.", Vector2(x0, y), col, func(): _inclinar(-1))
+	_boton_redondo("RECTO", Vector2(x0 + BTN_D + 12.0, y), col, func(): _inclinar(0))
+	_boton_redondo("▶\nINCL.", Vector2(x0 + (BTN_D + 12.0) * 2.0, y), col, func(): _inclinar(1))
 
 ## Botones del operador (debajo de los de inclinarse). Teclado: Z tenderse · X hombro · B mochila · V volar puerta / arrastrar.
 ## ABRIR una puerta es el botón USAR de siempre; PATEARLA es GOLPE cerca de la puerta (c90_actor._melee).
 func _build_operator_buttons() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	var x0 := vp.x * 0.09
-	var y0 := vp.y * 0.50 + 80.0
-	_btn_prone = _op_button("TENDERSE", Vector2(x0, y0), func(): _toggle_prone())
-	_btn_sh = _op_button("HOMBRO D", Vector2(x0 + 140, y0), func(): _toggle_shoulder())
-	_op_button("MOCHILA", Vector2(x0 + 280, y0), func(): if player and is_instance_valid(player): player.backpack())
-	_btn_ctx = _op_button("VOLAR", Vector2(x0 + 420, y0), func(): _ctx_action())
+	var x0 := vp.x * 0.035 + BTN_D * 0.5
+	var y0 := vp.y * 0.21 + BTN_D + 14.0
+	var paso := BTN_D + 12.0
+	_btn_prone = _boton_redondo("TENDER", Vector2(x0, y0), Color(0.55, 0.9, 0.45), func(): _toggle_prone())
+	_btn_sh = _boton_redondo("HOMBRO\nD", Vector2(x0 + paso, y0), Color(0.55, 0.9, 0.45), func(): _toggle_shoulder())
+	_boton_redondo("MOCHI-\nLA", Vector2(x0 + paso * 2.0, y0), Color(0.95, 0.75, 0.3), func(): if player and is_instance_valid(player): player.backpack())
+	_btn_ctx = _boton_redondo("VOLAR", Vector2(x0 + paso * 3.0, y0), Color(1.0, 0.45, 0.3), func(): _ctx_action())
 	_btn_ctx.visible = false
-	_btn_ctx2 = _op_button("REANIMAR", Vector2(x0 + 560, y0), func():
+	_btn_ctx2 = _boton_redondo("REANI-\nMAR", Vector2(x0 + paso * 4.0, y0), Color(1.0, 0.45, 0.3), func():
 		var c: Array = _ctx_target()
 		if c[0] == "ARRASTRAR":
 			player.revive(c[1]))
 	_btn_ctx2.visible = false
 
-func _op_button(text: String, pos: Vector2, cb: Callable) -> Button:
+## Botón redondo con aro de color (mismo estilo que los botones circulares del Hud): fondo oscuro translúcido, aro de 3 px, se ilumina al tocar.
+const BTN_D := 70.0
+func _boton_redondo(text: String, centro: Vector2, aro: Color, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	b.size = Vector2(130, 60)
-	b.position = pos
-	b.modulate = Color(1, 1, 1, 0.75)
+	b.size = Vector2(BTN_D, BTN_D)
+	b.position = centro - b.size * 0.5
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
+	b.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
+	for estado in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.06, 0.08, 0.1, 0.55) if estado != "pressed" else Color(aro.r * 0.5, aro.g * 0.5, aro.b * 0.5, 0.8)
+		sb.border_color = Color(aro.r, aro.g, aro.b, 0.9)
+		sb.set_border_width_all(3)
+		sb.set_corner_radius_all(int(BTN_D * 0.5))
+		sb.anti_aliasing = true
+		sb.shadow_color = Color(0, 0, 0, 0.35)
+		sb.shadow_size = 3
+		b.add_theme_stylebox_override(estado, sb)
 	b.pressed.connect(cb)
 	hud_layer.add_child(b)
 	return b
 
+func _inclinar(side: int) -> void:
+	_lean_val = 0.0 if side == 0 or is_equal_approx(_lean_val, float(side)) else float(side)
+
 func _toggle_prone() -> void:
 	if player and is_instance_valid(player):
 		player.prone_in = not player.prone_in
-		_btn_prone.text = "PARARSE" if player.prone_in else "TENDERSE"
+		_btn_prone.text = "PARAR" if player.prone_in else "TENDER"
 
 ## HOMBRO: elige el hombro de tiro cuando el tronco está recto (con la inclinación automática, asomarse a la izquierda lo pasa solo al izquierdo).
 func _toggle_shoulder() -> void:
 	if player and is_instance_valid(player):
 		player.shoulder_left = not player.shoulder_left
-		_btn_sh.text = "HOMBRO I" if player.shoulder_left else "HOMBRO D"
+		_btn_sh.text = "HOMBRO\nI" if player.shoulder_left else "HOMBRO\nD"
 
 func _operator_keys() -> void:
 	for k in [KEY_Z, KEY_X, KEY_B, KEY_V]:
@@ -592,14 +602,11 @@ func _toggle_panel() -> void:
 	t1.text = "CÁMARA Y MIRA · 1.ª / 3.ª PERSONA"
 	t1.add_theme_font_size_override("font_size", 20)
 	v.add_child(t1)
-	var vs := OptionButton.new()
-	var solo_persona: bool = map.get("zonas") != null
-	for i in VISTAS.size():
-		vs.add_item("Cámara: " + VISTAS[i])
-		if solo_persona and i == 0:
-			vs.set_item_disabled(0, true)
-	vs.select(Opt.vista)
-	vs.item_selected.connect(func(i): _aplicar_vista(i); vs.select(Opt.vista))
+	var vs := OptionButton.new()                           # sólo 1.ª y 3.ª persona (dueño 18/12: el juego ya no es cenital)
+	vs.add_item("Cámara: " + VISTAS[1])
+	vs.add_item("Cámara: " + VISTAS[2])
+	vs.select(1 if Opt.vista == 2 else 0)
+	vs.item_selected.connect(func(i): _aplicar_vista(i + 1); vs.select(1 if Opt.vista == 2 else 0))
 	v.add_child(vs)
 	_slider(v, "Sensibilidad horizontal (girar)", 0.2, 2.5, 0.05, Settings.aim_sens_h, func(x): Settings.aim_sens_h = x; Settings.save_settings())
 	_slider(v, "Sensibilidad vertical (subir / bajar)", 0.2, 2.5, 0.05, Settings.aim_sens_v, func(x): Settings.aim_sens_v = x; Settings.save_settings())
@@ -634,61 +641,18 @@ func _toggle_panel() -> void:
 	t3.text = "MAPA Y RENDIMIENTO"
 	t3.add_theme_font_size_override("font_size", 20)
 	v.add_child(t3)
-	if solo_persona:
-		_slider(v, "Zonas del mapa en alta calidad (más = más memoria)", 6.0, 24.0, 1.0, float(Opt.zonas_alta), func(x): Opt.zonas_alta = int(x); map.max_alta = int(x); Opt.save())
-	_slider(v, "Radio de alta calidad alrededor tuyo (m)", 8.0, 30.0, 1.0, Opt.radio, func(x): Opt.radio = x; map.radius = x)
+	if map.get("zonas") != null:
+		var ta := CheckButton.new()
+		ta.text = "Todo el mapa en alta calidad (recomendado: sin tirones; se aplica al reiniciar el mapa)"
+		ta.button_pressed = Opt.mapa_todo_alta
+		ta.toggled.connect(func(on): Opt.mapa_todo_alta = on; Opt.save())
+		v.add_child(ta)
+		_slider(v, "Si no está todo en alta: zonas en alta a la vez", 6.0, 24.0, 1.0, float(Opt.zonas_alta), func(x): Opt.zonas_alta = int(x); map.max_alta = int(x); Opt.save())
 	var sc := CheckButton.new()
 	sc.text = "Personajes: color con la luz del render"
 	sc.button_pressed = Opt.estilo == 1
 	sc.toggled.connect(func(on): Opt.estilo = 1 if on else 0; Opt.save(); _restyle())
 	v.add_child(sc)
-	if map.get("zonas") == null:
-		var t := Label.new()
-		t.text = "VISTA CENITAL (sólo mapas de ejemplo C90 / Hacienda)"
-		t.add_theme_font_size_override("font_size", 20)
-		v.add_child(t)
-		_slider(v, "Altura de la cámara (m)", Opt.ALT_MIN, Opt.ALT_MAX, 0.5, Opt.altura, func(x): Opt.altura = x)
-		if map.baked:
-			_slider(v, "Inclinación de la cámara (90 = recta)", 55.0, 90.0, 1.0, Opt.tilt, func(x): Opt.tilt = x)
-		_slider(v, "Campo visual (°)", 20.0, 70.0, 1.0, Opt.fov, func(x): Opt.fov = x)
-		_slider(v, "Adelanto hacia donde apunta", 0.0, 0.5, 0.02, Opt.lead, func(x): Opt.lead = x)
-		_slider(v, "Cono de visión (°)", 60.0, 220.0, 5.0, Opt.cono, func(x): Opt.cono = x)
-		var vc := CheckButton.new()
-		vc.text = "Visión limitada (oculta lo que no ve)"
-		vc.button_pressed = Opt.vision
-		vc.toggled.connect(func(on): Opt.vision = on; Opt.save(); if niebla: niebla.activo = on and Opt.vista == 0)
-		v.add_child(vc)
-		var vo := OptionButton.new()
-		for k in NieblaS.ORDEN:
-			vo.add_item(NieblaS.MODOS[k].nombre)
-		vo.select(maxi(NieblaS.ORDEN.find(Opt.vmodo), 0))
-		vo.item_selected.connect(func(i): Opt.vmodo = NieblaS.ORDEN[i]; Opt.save(); niebla.modo = Opt.vmodo)
-		v.add_child(vo)
-		var cg := CheckButton.new()
-		cg.text = "Cámara que GIRA con el apuntado (prueba; sticks relativos a la pantalla)"
-		cg.button_pressed = Opt.camrot == 1
-		cg.toggled.connect(func(on): Opt.camrot = 1 if on else 0; Opt.save(); camera.rotar = on)
-		v.add_child(cg)
-		var mk := CheckButton.new()
-		mk.text = "Ver marcos de paredes en lo oculto (saber qué habitaciones hay)"
-		mk.button_pressed = Opt.marcos
-		mk.toggled.connect(func(on): Opt.marcos = on; Opt.save(); niebla.marcos = on)
-		v.add_child(mk)
-		var mc := CheckButton.new()
-		mc.text = "Recordar lo explorado (queda menos oscuro)"
-		mc.button_pressed = Opt.memoria
-		mc.toggled.connect(func(on): Opt.memoria = on; Opt.save(); niebla.memoria = on)
-		v.add_child(mc)
-		var hz := CheckButton.new()
-		hz.text = "Haces de luz en el aire (pesado: baja los FPS; apagado por defecto)"
-		hz.button_pressed = Opt.haces == 1
-		hz.toggled.connect(func(on): Opt.haces = 1 if on else 0; Opt.save(); _haces_conmutar(on))
-		v.add_child(hz)
-		var amb := CheckButton.new()
-		amb.text = "Ambiente: EMERGENCIA ROJA (puertas vivas; se aplica al reiniciar el mapa)"
-		amb.button_pressed = Opt.ambiente == 1
-		amb.toggled.connect(func(on): Opt.ambiente = 1 if on else 0; Opt.save())
-		v.add_child(amb)
 	var kc := CheckButton.new()
 	kc.text = "Cámara de muerte (acerca y cámara lenta)"
 	kc.button_pressed = Opt.killcam

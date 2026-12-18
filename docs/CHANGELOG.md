@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.82 LAB-02 todo en alta (sin tirones) + controles redondos + inclinarse de verdad
+- Mapa: las 89 zonas en ALTA (70 px/m) importadas comprimidas para la placa (ETC2 en Android, 188 MB en vez de ~1500 MB descomprimidas). Al entrar se cargan las 14 más urgentes y el resto llega de a una por cuadro; nunca se suelta ninguna: no hay más cambios de calidad mientras se juega. Opción «Todo el mapa en alta» (desactivable: vuelve al modo cercanía/campo visual). Paquete del mapa ≈ 195 MB. Teléfono: ZTE Blade V60 (Z2356), Unisoc T616, Mali-G57, 8 GB de RAM. **No medido en el teléfono.**
+- Vidrio grande opaco espejado (por el vidrio no se ve el fondo; antes se veían NPC y mapa «en rayos X»). Además deja de ser una capa transparente.
+- Botones de inclinarse / tenderse / hombro / mochila / volar / reanimar: redondos con aro de color, arriba a la izquierda (no pisan el botón de disparo).
+- Inclinarse: un toque = del todo hacia ese lado (~0,15 s); otro toque o RECTO = vuelve. La cámara acompaña (se corre 38 cm y rota 9°) en 1.ª y 3.ª persona.
+- Láser en 1.ª persona: se ve el haz (arranca 35 cm adelante de la boca, más fino) y el punto es opaco (con suma no se veía sobre las paredes blancas).
+- Menú de opciones sin nada de cámara cenital: cámara 1.ª/3.ª, sensibilidades, invertir Y, campo visual, distancia/hombro 3.ª, láser, controles, mapa.
+- Prueba de texturas Tripo3D en el M4 (fuera del juego, no integrada): estándar 0,10 USD y HD 0,20 USD; ver docs/RECURSOS.md. Escalera con abertura lateral: pendiente (pedido del dueño: después del fusil).
+- Pruebas: 20, 0 fallas (la de laboratorio suma «todo en alta»: 89 zonas cargadas y ninguna soltada al moverse).
+
 ## 0.81 LAB-02: puertas libres, más luz abajo, todo dibujado y menú de 1.ª/3.ª persona
 - Puertas: ningún objeto delante (pizarra, trajes amarillos, coberturas, macetas): `despejar_puertas()` en `tools/laboratorio/layout.py` quita el mueble entero si pisa 1,4 m delante/detrás de una puerta. El validador ahora revisa también coberturas y objetos no sólidos, y suma la regla «pasos angostos» (no quedar trabado entre dos objetos). 0 fallas.
 - Luz: la escalera tiene panel y aplique en todos los tramos (subsuelo incluido); `luz_minima()` agrega plafones en los ambientes oscuros (34). Horneado v4 parcial (71 zonas nuevas, 18 reutilizadas).

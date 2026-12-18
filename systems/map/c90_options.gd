@@ -33,6 +33,7 @@ static var fov_3p := 62.0        ## campo visual en 3.ª persona (°)
 static var dist_3p := 2.4        ## distancia de la cámara detrás del operador en 3.ª persona (m)
 static var lado_3p := 0.45        ## corrimiento de la cámara hacia el hombro en 3.ª persona (m)
 static var invertir_y := false        ## mirar libre: arrastrar hacia arriba baja la mira
+static var mapa_todo_alta := true   ## LAB-02: todo el mapa en alta (comprimido para la placa); false = alta sólo cerca y delante
 static var zonas_alta := 14        ## zonas del mapa en alta calidad a la vez (más = más memoria)
 static var _loaded := false
 
@@ -63,6 +64,7 @@ static func reset() -> void:
 	lado_3p = 0.45
 	invertir_y = false
 	zonas_alta = 14
+	mapa_todo_alta = true
 	fire2_x = 0.88
 	fire2_y = 0.62
 	save()
@@ -96,6 +98,7 @@ static func load_opts() -> void:
 		dist_3p = clampf(float(cf.get_value("c90", "dist_3p", dist_3p)), 1.4, 4.5)
 		lado_3p = clampf(float(cf.get_value("c90", "lado_3p", lado_3p)), 0.0, 0.9)
 		invertir_y = bool(cf.get_value("c90", "invertir_y", invertir_y))
+		mapa_todo_alta = bool(cf.get_value("c90", "mapa_todo_alta", mapa_todo_alta))
 		zonas_alta = clampi(int(cf.get_value("c90", "zonas_alta", zonas_alta)), 6, 24)
 		fire2 = bool(cf.get_value("c90", "fire2", fire2))
 		fire2_x = clampf(float(cf.get_value("c90", "fire2_x", fire2_x)), 0.5, 0.97)
@@ -128,6 +131,7 @@ static func save() -> void:
 	cf.set_value("c90", "lado_3p", lado_3p)
 	cf.set_value("c90", "invertir_y", invertir_y)
 	cf.set_value("c90", "zonas_alta", zonas_alta)
+	cf.set_value("c90", "mapa_todo_alta", mapa_todo_alta)
 	cf.set_value("c90", "fire2_x", fire2_x)
 	cf.set_value("c90", "fire2_y", fire2_y)
 	cf.save(PATH)

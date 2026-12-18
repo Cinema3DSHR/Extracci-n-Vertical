@@ -10,6 +10,8 @@ var tilt_enabled := false                 ## true con el mapa horneado: la cáma
 var rotar := false                        ## true = la cámara gira (suave) para que lo que apunta el operador quede siempre hacia ARRIBA de la pantalla (prueba; Opt.camrot)
 var _yaw := 0.0                           ## rumbo actual de la cámara (0 = mira al norte, −z); f = (sin, 0, −cos)
 var vista := 0                            ## 0 = cenital · 1 = tercera persona · 2 = primera persona (Opt.vista)
+const LEAN_CAM := 0.38                       ## m que se corre la cámara al inclinarse del todo (la cabeza sale de la cobertura)
+const LEAN_ROLL := 9.0                       ## grados que rota la vista al inclinarse del todo
 var _eye := 1.62                          ## altura de los ojos suavizada (de pie / agachado / tendido): no sigue el vaivén de la animación
 var _pitch := 0.0                         ## apuntado vertical suavizado (rad)
 var _tp_d := 2.4                          ## distancia de la cámara de tercera persona (se acorta si hay una pared detrás)
@@ -142,6 +144,8 @@ func _persona(rd: float) -> void:
 	var pt := float(target.get("pitch")) if target.get("pitch") != null else 0.0
 	_pitch = lerpf(_pitch, pt, clampf(rd * (30.0 if vista == 2 else 18.0), 0.0, 1.0))
 	var dv := f * cos(_pitch) + Vector3.UP * sin(_pitch)          # mirada con el apuntado vertical
+	var ln := float(target.get("_lean")) if target.get("_lean") != null else 0.0      # inclinación del operador (−1 izq … +1 der)
+	var lado := r * (ln * LEAN_CAM)                                # la cámara se asoma con la cabeza: ve lo que el cuerpo deja ver
 	var pos: Vector3
 	var look: Vector3
 	if vista == 2:
@@ -151,7 +155,7 @@ func _persona(rd: float) -> void:
 		# el fusil, al hombro, queda abajo a la derecha y se dispara sin apuntar
 		# el ojo gira con el apuntado vertical alrededor del hombro (como cabeza y fusil juntos): el arma queda en el mismo lugar de la pantalla
 		var hombro := base + Vector3.UP * (_eye - 0.24)
-		pos = hombro + (Vector3.UP * 0.27 + f * 0.1).rotated(r, _pitch) - r * 0.07
+		pos = hombro + (Vector3.UP * 0.27 + f * 0.1).rotated(r, _pitch) - r * 0.07 + lado - Vector3.UP * (absf(ln) * 0.06)
 		look = pos + dv * 10.0 + (Vector3.DOWN * 0.35).rotated(r, _pitch)
 		var mira := _mira()
 		var on := bool(target.get("ads")) and bool(target.get("apunta_ok")) and mira != Transform3D.IDENTITY
@@ -169,7 +173,7 @@ func _persona(rd: float) -> void:
 	else:
 		near = 0.25
 		far = 95.0                 # el laboratorio mide 74 m: a 40 m el fondo de la galería se cortaba en negro
-		var pivot := base + Vector3.UP * (_eye * 0.95) + r * Opt.lado_3p
+		var pivot := base + Vector3.UP * (_eye * 0.95) + r * Opt.lado_3p + lado
 		var want_pos := pivot - dv * Opt.dist_3p + Vector3.UP * 0.35          # la cámara orbita detrás: baja al mirar arriba, sube al mirar abajo
 		var d := Opt.dist_3p + 0.05
 		var q := PhysicsRayQueryParameters3D.create(pivot, want_pos, 1)
@@ -188,7 +192,10 @@ func _persona(rd: float) -> void:
 	if vista != 2:
 		_ads_t = 0.0
 	_p = pos
-	global_transform = Transform3D(Basis.looking_at((look - pos).normalized(), Vector3.UP), pos + off)
+	var bas := Basis.looking_at((look - pos).normalized(), Vector3.UP)
+	if absf(ln) > 0.001:
+		bas = bas.rotated((look - pos).normalized(), -ln * deg_to_rad(LEAN_ROLL))       # la cabeza rota un poco hacia el lado
+	global_transform = Transform3D(bas, pos + off)
 
 ## Cámara en los APARATOS DE PUNTERÍA del arma en mano: el ojo 9 cm (pistola 12 cm) detrás del marcador «Sight» del modelo (alza / mira óptica, en
 ## assets/weapons/models.json), mirando por el eje del cañón (−Z del arma). Como sale de la posición real del arma (la que sostienen
