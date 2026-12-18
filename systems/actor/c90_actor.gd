@@ -136,6 +136,8 @@ func _stick(v: Vector2) -> Vector2:
 
 var vista_1p := false                    ## primera persona: del láser sólo se ve el punto (el rayo pasaría pegado a la cámara)
 var vista_persona := false               ## primera/tercera persona: el stick derecho GIRA la vista (izquierda/derecha) en vez de señalar una dirección
+var ads := false                         ## primera persona: APUNTAR apretado (la cámara pasa a los aparatos de puntería del arma)
+var apunta_ok := false                   ## el arma está arriba, apuntando (clip «apunta» y el IK sosteniéndola): recién ahí la cámara va a la mira
 
 func _update_aim(delta := 1.0 / 60.0) -> void:
 	if vista_persona and is_player and not inp.aim_snap:
@@ -397,6 +399,8 @@ func _update_visual(delta: float) -> void:
 	var shoulder_hold := w != null and not lab_free and not menu_pose and state != State.DEAD and pose.is_empty() \
 		and SET.weapon_mode(proc_anim if proc_anim != "" else _anim) == "al_hombro"
 	_ik_w = move_toward(_ik_w, 1.0 if (aiming or shoulder_hold or not pose.is_empty()) else 0.0, delta * 6.0)
+	apunta_ok = aiming and _ik_w > 0.6
+	_cabeza_1p()
 	_update_laser(w, aiming and _ik_w > 0.6)
 	if state == State.DEAD:
 		_ik_w = 0.0
@@ -1244,3 +1248,22 @@ func _drag_pose(_w: Firearm) -> Dictionary:
 		neck = _drag.skel.global_transform * _drag.skel.get_bone_global_pose(_drag.skel.find_bone(P + "Neck")).origin
 	var handle := neck + Vector3.UP * 0.3 - f * 0.04
 	return {"r": MV.hand(handle + r * 0.07, Vector3.DOWN, f), "rw": 1.0, "l": MV.hand(handle - r * 0.07, Vector3.DOWN, f), "lw": 1.0}
+
+## Primera persona: la cabeza propia (y el casco, que está en la misma malla) se achica para no tapar la cámara ni la mira. La zona de
+## impacto de la cabeza (Area3D en el hueso) se agranda en la misma proporción: a los rivales les sigue dando el mismo tamaño.
+var _head_area: Node3D = null
+func _cabeza_1p() -> void:
+	if xclear == null:
+		return
+	var k := 0.001 if vista_1p and state != State.DEAD else 1.0
+	if is_equal_approx(float(xclear.escala_cabeza), k):
+		return
+	xclear.escala_cabeza = k
+	if _head_area == null:
+		for att in skel.get_children():
+			if att is BoneAttachment3D and (att as BoneAttachment3D).bone_name == "mixamorig_Head":
+				for c in att.get_children():
+					if c is Area3D and str(c.get_meta("zone", "")) == "head":
+						_head_area = c
+	if _head_area:
+		_head_area.scale = Vector3.ONE / k

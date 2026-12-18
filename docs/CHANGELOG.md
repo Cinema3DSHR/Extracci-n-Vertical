@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.73 Primera persona: APUNTAR por los aparatos de puntería; armería con los colores nuevos
+- **Primera persona sin apuntar:** el ojo a la altura de la cabeza mirando derecho; el fusil al hombro queda abajo a la derecha y se dispara igual (fuego desde la cadera).
+- **APUNTAR** (botón en pantalla que se fija con un toque, o botón derecho del mouse; sólo en 1.ª persona): la cámara pasa en 0,2 s a los aparatos de puntería del arma que sostienen las manos: el ojo detrás del marcador «Sight» de cada arma (`assets/weapons/models.json`; 9 cm, pistolas 12 cm), mirando por el eje del cañón. Alza, guion y punto rojo quedan en el centro. Campo visual 52° (francotiradores y tiradores selectos 24°). Sólo entra cuando el arma está arriba apuntando (`apunta_ok`): corriendo o en una acción, vuelve a la vista normal.
+- La cabeza propia se achica en 1.ª persona (no tapa la cámara ni la mira); su zona de impacto conserva el tamaño real (verificado: escala neta 1,0).
+- Verificado en el contenedor (`tests/mira_shots`): M4A1 punto rojo centrado, AK alza y guion alineados al centro, M1911 alineada (se ve grande). **No probado en el Z2356**; el francotirador no se revisó en imagen.
+- **Armería:** ya usa las mismas armas y el mismo operador que la partida (piel nueva con colores reales): `tests/armeria_shots`.
+
 ## 0.72 Armas y personajes con sus COLORES REALES y armas con mejor forma (en todo el juego)
 - **Armas (las 71):** la «piel» de cada arma se rehízo con `tools/weapon_skin/color_real.gd` + `decimar_real.py` (Blender sólo para geometría, sin render):
   * **Color:** cada pieza toma el color del material del modelo original (en el historial de git, antes de `4f3fc99`; se extrae a `_orig/`, que no se sube). El metal se oscurece según su «metallic» (sin reflejos se veía plateado) y el negro puro pasa a gris carbón para que se vea el volumen. Desgaste leve en los colores de vértice: aristas vivas más claras (metal gastado) y mugre desparejo. Shader nuevo `systems/render/arma_color.gdshader` (sin luces ni texturas, tono suave por cara).

@@ -12,6 +12,8 @@ var _yaw := 0.0                           ## rumbo actual de la cámara (0 = mir
 var vista := 0                            ## 0 = cenital · 1 = tercera persona · 2 = primera persona (Opt.vista)
 var _eye := 1.62                          ## altura de los ojos suavizada (de pie / agachado / tendido): no sigue el vaivén de la animación
 var _tp_d := 2.4                          ## distancia de la cámara de tercera persona (se acorta si hay una pared detrás)
+var _ads_t := 0.0                         ## 0 = primera persona normal (el arma abajo a la derecha, se dispara igual) · 1 = mirando por la mira
+var _ads_xf := Transform3D.IDENTITY       ## transformación suavizada de la cámara en la mira
 var kill_on := false
 var kill_pos := Vector3.ZERO
 var kill_look := Vector3.ZERO
@@ -139,10 +141,25 @@ func _persona(rd: float) -> void:
 	var pos: Vector3
 	var look: Vector3
 	if vista == 2:
-		near = 0.1
+		near = 0.05
 		far = 40.0
-		pos = base + Vector3.UP * _eye + f * 0.22
-		look = pos + f * 10.0 + Vector3.DOWN * 0.55
+		# normal: a la altura de los ojos, adentro del frente de la cabeza (las caras de adentro no se dibujan), mirando derecho:
+		# el fusil, al hombro, queda abajo a la derecha y se dispara sin apuntar
+		pos = base + Vector3.UP * (_eye + 0.03) + f * 0.1 - r * 0.07
+		look = pos + f * 10.0 + Vector3.DOWN * 0.35
+		var mira := _mira()
+		var on := bool(target.get("ads")) and bool(target.get("apunta_ok")) and mira != Transform3D.IDENTITY
+		_ads_t = move_toward(_ads_t, 1.0 if on else 0.0, rd * 6.0)
+		if mira != Transform3D.IDENTITY:
+			_ads_xf = mira if _ads_xf == Transform3D.IDENTITY else _ads_xf.interpolate_with(mira, clampf(rd * 30.0, 0.0, 1.0))
+		if _ads_t > 0.001 and _ads_xf != Transform3D.IDENTITY:
+			var k := _ads_t * _ads_t * (3.0 - 2.0 * _ads_t)
+			var hip := Transform3D(Basis.looking_at((look - pos).normalized(), Vector3.UP), pos)
+			var xf := hip.interpolate_with(_ads_xf, k)
+			fov = lerpf(fov, lerpf(70.0, _fov_mira(), k), clampf(rd * 8.0, 0.0, 1.0))
+			_p = xf.origin
+			global_transform = xf
+			return
 	else:
 		near = 0.25
 		far = 40.0
@@ -162,5 +179,31 @@ func _persona(rd: float) -> void:
 		off = (r * sin(_shake_t * 1.3) + Vector3.UP * sin(_shake_t * 1.7 + 1.0)) * _shake * 0.03
 		_shake = move_toward(_shake, 0.0, rd * 1.6)
 	fov = lerpf(fov, 70.0 if vista == 2 else 62.0, clampf(rd * 4.0, 0.0, 1.0))
+	if vista != 2:
+		_ads_t = 0.0
 	_p = pos
 	global_transform = Transform3D(Basis.looking_at((look - pos).normalized(), Vector3.UP), pos + off)
+
+## Cámara en los APARATOS DE PUNTERÍA del arma en mano: el ojo 9 cm (pistola 12 cm) detrás del marcador «Sight» del modelo (alza / mira óptica, en
+## assets/weapons/models.json), mirando por el eje del cañón (−Z del arma). Como sale de la posición real del arma (la que sostienen
+## las manos), alza, guion y punto rojo quedan alineados en el centro de la pantalla. IDENTITY = no hay arma o no tiene marcador.
+func _mira() -> Transform3D:
+	var w = target.call("weapon") if target.has_method("weapon") else null
+	if w == null or w.model == null or not is_instance_valid(w.model):
+		return Transform3D.IDENTITY
+	var mk: Dictionary = Firearm.models().get(str(w.stats.model), {}).get("markers", {})
+	if not mk.has("Sight"):
+		return Transform3D.IDENTITY
+	var s: Array = mk.Sight
+	var m: Transform3D = w.model.get_global_transform_interpolated() if w.model.is_inside_tree() else w.model.global_transform
+	var b := m.basis.orthonormalized()
+	var atras := 0.12 if str(w.stats.get("class", "")) == "pistol" else 0.09      # pistola: un poco más atrás (más lejos, la cámara queda dentro de los brazos)
+	var eye: Vector3 = m * Vector3(float(s[0]), float(s[1]) - 0.008, float(s[2]) + atras)
+	return Transform3D(Basis.looking_at(-b.z, b.y), eye)
+
+## Campo visual al apuntar: 52° con alza y guion; los fusiles de precisión (mira telescópica) acercan a 24°.
+func _fov_mira() -> float:
+	var w = target.call("weapon") if target.has_method("weapon") else null
+	if w and str(w.stats.get("class", "")) in ["sniper", "dmr"]:
+		return 24.0
+	return 52.0

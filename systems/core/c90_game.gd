@@ -294,6 +294,8 @@ func _dormir_lejanos(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
+	if player and is_instance_valid(player):
+		player.ads = Opt.vista == 2 and ((_btn_ads != null and _btn_ads.button_pressed) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 	if haces_node:
 		haces_node.actores = npcs + [player]
 	if player and is_instance_valid(player):
@@ -462,6 +464,7 @@ func _update_label() -> void:
 ## (niebla vista desde arriba) se apaga: la propia cámara ya limita lo que se ve.
 const VISTAS := ["CENITAL", "3.ª PERSONA", "1.ª PERSONA"]
 var _btn_vista: Button
+var _btn_ads: Button              ## APUNTAR (sólo en primera persona): mantener apretado o tocar para fijar; también el botón derecho del mouse
 func _aplicar_vista(v: int) -> void:
 	Opt.vista = clampi(v, 0, 2)
 	Opt.save()
@@ -471,6 +474,10 @@ func _aplicar_vista(v: int) -> void:
 		niebla.activo = Opt.vision and Opt.vista == 0
 	if _btn_vista:
 		_btn_vista.text = "VISTA: " + VISTAS[Opt.vista]
+	if _btn_ads:
+		_btn_ads.visible = Opt.vista == 2
+		if Opt.vista != 2:
+			_btn_ads.button_pressed = false
 
 func _build_vista_button() -> void:
 	var vp := get_viewport().get_visible_rect().size
@@ -481,6 +488,14 @@ func _build_vista_button() -> void:
 	_btn_vista.modulate = Color(1, 1, 1, 0.8)
 	_btn_vista.pressed.connect(func(): _aplicar_vista((Opt.vista + 1) % 3))
 	hud_layer.add_child(_btn_vista)
+	_btn_ads = Button.new()
+	_btn_ads.text = "APUNTAR"
+	_btn_ads.toggle_mode = true                       # un toque fija la mira, otro la suelta (el pulgar sigue en el stick)
+	_btn_ads.focus_mode = Control.FOCUS_NONE
+	_btn_ads.size = Vector2(170, 78)
+	_btn_ads.position = Vector2(vp.x - 190.0, vp.y * 0.36)
+	_btn_ads.modulate = Color(1, 1, 1, 0.85)
+	hud_layer.add_child(_btn_ads)
 	_aplicar_vista(Opt.vista)
 
 func _toggle_panel() -> void:
