@@ -276,6 +276,12 @@ func _dormir_lejanos(dt: float) -> void:
 		return
 	_dormir_t = 0.3
 	var pp: Vector3 = player.global_position
+	for a in npcs + [player]:                                  # armas guardadas (espalda/funda) creadas después de aplicar el estilo: mismo color que la empuñada
+		if is_instance_valid(a) and a.get("_stowed") is Dictionary:
+			for n in a._stowed.values():
+				if is_instance_valid(n) and not n.has_meta("estilo_ok"):
+					style_script.apply(n, Opt.estilo == 1 or style_always)
+					n.set_meta("estilo_ok", true)
 	for a in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(a) or a == player:
 			continue

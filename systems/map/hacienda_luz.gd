@@ -16,9 +16,11 @@ uniform sampler2D luz : source_color, filter_linear, repeat_disable;
 uniform vec4 luz_rect = vec4(0.0, 0.0, 84.0, 48.0);   // x0, z0, ancho, fondo (m)
 uniform float ganancia = 1.25;                         // la lámina es gris 0,8: 1/0,8
 uniform float piso = 0.05;                             // mínimo para que el propio operador no desaparezca del todo
+uniform float arma = 0.0;                              // 1 = arma: color original completo + tono por cara (volumen) y la luz del render sólo tiñe
 varying vec3 vc;
 varying vec3 lz;
 varying float top;
+varying float tono;
 void vertex() {
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -27,11 +29,18 @@ void vertex() {
 	float br = max(t.r, max(t.g, t.b));                    // cuánta luz hay (el rojo de emergencia no cuenta como «poca luz»)
 	lz = mix(vec3(br), t, 0.6);                            // el tono se tiñe pero el uniforme no se pierde en el rojo
 	top = clamp(wn.y * 0.5 + 0.5, 0.0, 1.0);
+	float d = dot(wn, normalize(vec3(-0.45, 0.75, 0.6)));  // mismo tono por cara que tech_color (lo que le da volumen al arma)
+	tono = d > 0.55 ? 1.0 : (d > 0.15 ? 0.87 : (d > -0.25 ? 0.75 : 0.62));
 	vc = COLOR.rgb;
 }
 void fragment() {
-	vec3 a = use_vc ? floor(vc * levels + 0.5) / levels : base.rgb;
-	ALBEDO = a * lz * mix(0.72, 1.0, top);
+	vec3 q = use_vc ? floor(vc * levels + 0.5) / levels : base.rgb;
+	vec3 body = q * lz * mix(0.72, 1.0, top);
+	vec3 c = use_vc ? vc : base.rgb;                       // arma: sin aplanar
+	c = pow(c, vec3(2.0)) * 1.35;                          // la piel es pálida (gris 0,4–0,7): más contraste entre piezas, metal más oscuro
+	c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.15); // algo más de saturación (madera, arena, bronce) sin azular el acero
+	vec3 gun = c * tono * min(mix(vec3(1.0), lz, 0.2), vec3(1.2));
+	ALBEDO = mix(body, gun, arma);
 }"""
 
 const SHADOW_CODE := """shader_type spatial;
@@ -105,6 +114,14 @@ static func apply(actor: Node, on: bool) -> void:
 		var m := mi as MeshInstance3D
 		if m.mesh == null:
 			continue
+		if m.name == "Lineas" and _es_arma(m, actor):        # aristas negras de la «piel» del arma: el dibujo «lineal». Con la red de luz no van
+			if on and m.visible:                               # (una llamada de dibujo menos por arma); se vuelven a mostrar al quitar el estilo
+				m.visible = false
+				m.set_meta("hacienda_luz_lineas", true)
+			elif not on and m.has_meta("hacienda_luz_lineas"):
+				m.visible = true
+				m.remove_meta("hacienda_luz_lineas")
+			continue
 		if on == m.has_meta("hacienda_luz"):
 			continue
 		if not on:
@@ -117,21 +134,33 @@ static func apply(actor: Node, on: bool) -> void:
 		var orig: Array = [m.material_override]
 		var any := false
 		var floor_v := 0.35 if actor.get("is_player") or actor.get("team") == 0 else 0.1     # el jugador y su equipo siempre se ven; el rival se pierde en lo oscuro
-		var mo := _convert(m.material_override, floor_v)
+		var gun := _es_arma(m, actor)
+		var mo := _convert(m.material_override, floor_v, gun)
 		if mo:
 			m.material_override = mo
 			any = true
 		for i in m.mesh.get_surface_count():
 			var ov := m.get_surface_override_material(i)
 			orig.append(ov)
-			var sm := _convert(ov if ov != null else m.mesh.surface_get_material(i), floor_v)
+			var sm := _convert(ov if ov != null else m.mesh.surface_get_material(i), floor_v, gun)
 			if sm:
 				m.set_surface_override_material(i, sm)
 				any = true
 		if any:
 			m.set_meta("hacienda_luz", orig)
 
-static func _convert(src_m: Material, floor_v := 0.06) -> ShaderMaterial:
+## ¿La malla es parte de un arma (la empuñada, un Firearm, o la copia guardada en la espalda/funda, que lleva meta «wid»)?
+static func _es_arma(m: Node, actor: Node) -> bool:
+	if actor.has_meta("wid"):
+		return true
+	var n := m.get_parent()
+	while n != null and n != actor:
+		if n is Firearm or n.has_meta("wid"):
+			return true
+		n = n.get_parent()
+	return false
+
+static func _convert(src_m: Material, floor_v := 0.06, gun := false) -> ShaderMaterial:
 	var src := src_m as ShaderMaterial
 	if src == null or src.shader == null:
 		return null
@@ -143,6 +172,7 @@ static func _convert(src_m: Material, floor_v := 0.06) -> ShaderMaterial:
 	sm.shader = shader()
 	sm.set_shader_parameter("use_vc", vc)
 	sm.set_shader_parameter("piso", floor_v)
+	sm.set_shader_parameter("arma", 1.0 if gun else 0.0)
 	if not vc:
 		var bc = src.get_shader_parameter("base")
 		sm.set_shader_parameter("base", bc if bc != null else Color(0.8, 0.8, 0.8))

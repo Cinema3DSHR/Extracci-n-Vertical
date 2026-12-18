@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.71 Armas en la Hacienda: color con volumen, sin rayas (dueño: «se ven lineales y colores tenues»)
+- **Causa:** las armas son la «piel» simplificada (`assets/lined/weapons_skin`, paleta gris pálida por pieza + malla «Lineas» de aristas negras + contorno), y en la Hacienda la red de luz les quitaba además el tono por cara (quedaban planas) y las oscurecía/azulaba con la luz de noche. El modelo original con color (M4 negro con piezas arena/bronce) no está en el repo: sólo existen la piel y la versión de líneas.
+- **Cambio (sólo con la red de luz):** `hacienda_luz.gd` detecta las mallas del arma (dentro de un `Firearm` o la copia guardada con meta `wid`) y les pone `arma = 1`: color sin aplanar, más contraste (metal oscuro, `pow(c,2)·1,35`) y algo más de saturación, tono por cara de 4 niveles (1 / 0,87 / 0,75 / 0,62) y la luz del render sólo tiñe un 20 %. Se oculta la malla «Lineas» del arma. El fusil/pistola guardados (espalda/funda) toman el mismo estilo. Cuerpo y NPC: igual que antes.
+- **Costo (verificado en el contenedor, `tests/arma_luz`, render por software):** mismo shader para todos (no se compila ninguno nuevo), mismos materiales; llamadas de dibujo 227→225 (1.ª persona) y 239→236 (3.ª) por ocultar las aristas; el shader suma ≈ 12 operaciones por píxel de personaje y ninguna lectura de textura. Tiempo de cuadro: diferencias de −13 % a +7 % según la ronda, dentro del ruido del contenedor (el mismo modo varía 120–150 ms entre corridas). **No medido en el Z2356.**
+
 ## 0.70 Cámaras de PRIMERA y TERCERA PERSONA (prueba; referencia: Black Veil)
 - Opción en partida: botón «VISTA» arriba al centro (cenital → 3.ª persona → 1.ª persona) y «Cámara: …» en el panel ☰ (`Opt.vista`, se guarda).
 - **3.ª persona:** sobre el hombro derecho (0,45 m al costado, 2,4 m atrás, ojos de la postura), se acerca sola si hay una pared detrás (rayo contra el mundo). **1.ª persona:** a la altura de los ojos (de pie 1,62 / agachado 1,12 / tendido 0,42 m, con transición suave), 0,22 m adelante de la cabeza para no ver adentro de ella; del láser sólo queda el punto.
