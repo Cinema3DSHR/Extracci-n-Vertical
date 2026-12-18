@@ -802,7 +802,7 @@ func _update_props(pose: Dictionary) -> void:
 		n.visible = true
 	# mochila
 	var pk: MeshInstance3D = _props.get("pack")
-	if with_pack or pose.has("pack_xf"):
+	if pose.has("pack_xf"):                # la mochila (cuadrada) sólo se ve mientras dura la acción MOCHILA; en reposo no se dibuja
 		if pk == null:
 			pk = _prop_mesh("pack")
 			_props["pack"] = pk

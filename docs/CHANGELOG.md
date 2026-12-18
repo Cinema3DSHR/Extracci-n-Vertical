@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.69 Hacienda v3: titileo en cruces de paredes y papeles; sin mochila cuadrada (fotos del dueño, v299: 45–57 FPS)
+- **FPS (v299, medido por el dueño en el Z2356):** 57 en el patio, 45–47 en la casa, 30 en el Gran salón con 436 dibujos (antes 18–21). Mejoró con los NPC lejanos dormidos.
+- **Titileo:** donde dos paredes se cruzan en T (una pasa un poco de más) y entre papeles apilados hay caras coplanares de objetos distintos que se pelean en el buffer de profundidad. Horneado v3 (`hb-nocturno-v3`): cada objeto se infla hacia afuera un escalón distinto (3, 9, 15, 21 o 27 mm según su índice) en vez de 2 mm para todos. Sin verificar en el teléfono.
+- **Mochila cuadrada fuera:** en reposo ya no se dibuja (sólo durante la acción MOCHILA) y el fusil guardado va pegado a la espalda (se quitó el corrimiento de 0,2 m que existía por la mochila).
+
 ## 0.68 Hacienda: FPS en el centro de la casa y rayitas entre mosaicos (fotos del dueño, v297)
 - **Dato del dueño:** 56 FPS afuera (228 dibujos) y 21 FPS en el Gran salón (327 dibujos); «¿es luz real?». **No hay luz real:** toda luz de los dos mapas está en la textura horneada y el motor apaga cualquier `Light3D`. Medido en el contenedor (software, sólo cuenta de dibujos): casa 121 contra patio 90; sacar los NPC del salón baja sólo 12 dibujos, así que el mapa de la casa pesa más en dibujos pero no por la luz.
 - Lo que sí cambia en esa zona: ahí viven los NPC (Gran salón, Living, Comedor, Billar…): 8 despiertos a menos de 20 m contra 1 en el patio. Cada NPC son 73 nodos con 18 hitbox en huesos y 2 modificadores de esqueleto. Antes: costo de script ≈ 7 ms por cuadro con 16 NPC (contenedor, ≈ 4–6 veces más en el Z2356). Ahora los NPC se duermen a más de 15 m (antes 24). **No medido en el Z2356.**

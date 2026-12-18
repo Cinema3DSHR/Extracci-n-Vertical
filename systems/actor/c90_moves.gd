@@ -250,7 +250,7 @@ static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	var dir := (cu * 0.85 + cr * 0.5).normalized()
 	var b := Basis.looking_at(dir, cf.cross(dir).normalized())
 	var mid := (w.muzzle + w.butt) * 0.5
-	var center := sp - cf * (0.19 + (0.2 if bool(a.get("with_pack")) else 0.0)) - cu * 0.06   # con mochila, por encima de ella
+	var center := sp - cf * 0.19 - cu * 0.06   # el fusil va pegado a la espalda (la mochila ya no se ve en reposo: sólo durante la acción MOCHILA)
 	return Transform3D(b, center - b * mid)
 
 ## Fusil colgado de la correa sobre el pecho (cañón abajo, cruzado): manos libres para otra tarea.
