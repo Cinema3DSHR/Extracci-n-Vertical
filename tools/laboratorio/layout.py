@@ -927,17 +927,19 @@ def techos():
 # Rutas entre torres, distribuidores, pasillos y los pasos que cruzan las salas de transición: no queda ningún mueble ni cobertura
 # a la altura del cuerpo. Lo que va pegado a la pared (dentro de 0,55 m del borde) se respeta; los rieles y las marcas del piso también.
 def caminos():
+    """CARRILES LIBRES (no todo el pasillo): una franja central de 2–3,6 m por donde se corre sin tropezar. A los costados quedan las
+    COBERTURAS (ver cubiertas_de_pasillos): el equipo se puede cubrir sin que nada tape el paso ni las puertas."""
     c = []
     for esp in (False, True):
         X = (lambda x: XB + ANCHO_T - x) if esp else (lambda x: x)
         def r(x0, z0, x1, z1, n):
             a, b = sorted((X(x0), X(x1))); c.append((a, z0, b, z1, n))
         for n in ("S", "PB", "P1"):
-            r(6, 10, 16, 18, n); r(0, 16, 6, 18, n)                 # distribuidor / pasillo técnico y llegada de la escalera
-        r(16, 12, 24, 18, "PB")                                   # esclusa: paso distribuidor → galería
-        r(18, 3, 24, 10, "P1"); r(16, 3, 24, 8, "P1")             # antesala: paso reuniones → puente
-        r(10, 22, 24, 27.5, "S"); r(12, 18, 22, 22, "S")          # andén: paso a los vagones del túnel
-    c += [(ANCHO_T, 12, XB, 18, "PB"), (ANCHO_T, 3, XB, 8, "P1"), (ANCHO_T, 22, XB, 27.5, "S")]
+            r(6, 12.6, 16, 15.4, n); r(0, 16, 6, 18, n)                # distribuidor / pasillo técnico (carril) y llegada de la escalera
+        r(16, 13.2, 24, 16.8, "PB")                                  # esclusa: carril distribuidor → galería
+        r(16, 4.5, 24, 6.5, "P1"); r(18.8, 6.5, 21.2, 10.5, "P1")    # antesala: carril al puente y paso desde reuniones
+        r(10, 23.4, 24, 26.1, "S"); r(11.8, 18, 14.2, 23.4, "S"); r(18.8, 18, 21.2, 23.4, "S")   # andén: carril al túnel y pasos de las puertas
+    c += [(ANCHO_T, 13.8, XB, 16.2, "PB"), (ANCHO_T, 4.5, XB, 6.5, "P1"), (ANCHO_T, 23.45, XB, 26.05, "S")]
     return c
 NO_MUEBLE = {"pared", "dintel", "vidrio", "losa", "techo_losa", "cielorraso", "luminaria", "escalon", "zanca", "baranda", "descanso",
              "cartel", "marco", "marco_mina", "parante", "techo", "rociador", "detector", "camara", "franja", "puerta", "hoja"}
@@ -953,12 +955,41 @@ def limpiar_caminos():
         tapa = False
         for (a, b, c_, d, n) in C:
             if n != p["nivel"]: continue
-            if x0 < c_ - 0.55 and x1 > a + 0.55 and z0 < d - 0.55 and z1 > b + 0.55: tapa = True; break
+            if x0 < c_ and x1 > a and z0 < d and z1 > b: tapa = True; break
         if tapa: fuera += 1
         else: keep.append(p)
     partes[:] = keep
     print("caminos limpios: se sacaron", fuera, "piezas")
 limpiar_caminos()
+
+# COBERTURAS A LOS COSTADOS (pedido del dueño: «libre el camino, no sin cubiertas»): pegadas a las paredes, alternadas, con huecos; el carril del medio queda limpio.
+def cubiertas_de_pasillos():
+    def en(item, x, z, rot, niv, y, esp=False):
+        place(item, (XB + ANCHO_T - x) if esp else x, z, y, (-rot if esp else rot), niv, True)
+    J = barrera_jersey
+    # galería de planta media (carril z 13,8–16,2): barreras alternadas contra cada pared
+    for (x, z) in ((26.2, 12.75), (28.9, 17.25)): place(J(2.2), x, z, NIV["PB"], 0, "PB", True)
+    for (x, z) in ((74 - 26.2 - 0.0, 12.75), (74 - 28.9, 17.25)): place(J(2.2), x, z, NIV["PB"], 0, "PB", True)
+    # puente (carril z 4,5–6,5): cajas y barreras alternadas
+    for k, x in enumerate((28.5, 32.0, 35.5, 39.0, 42.5, 46.0)):
+        z = 3.6 if k % 2 == 0 else 7.4
+        place(J(2.0) if k % 2 == 0 else caja_militar(1.4, 0.9, 0.8), x, z, NIV["P1"], 0, "P1", True)
+    # túnel (carril z 23,45–26,05): cajones, palets y vagonetas a los costados
+    place(caja_madera(0.9), 28.0, 22.7, NIV["S"], 0, "S", True); place(caja_madera(0.9), 31.5, 26.8, NIV["S"], 12, "S", True)
+    place(palet_cajas(), 35.0, 22.65, NIV["S"], 0, "S", True); place(vagoneta(), 39.0, 26.75, NIV["S"], 90, "S", True)
+    place(caja_madera(0.9), 43.0, 22.7, NIV["S"], -10, "S", True); place(barril_bio(), 46.5, 26.8, NIV["S"], 0, "S", True)
+    for esp in (False, True):
+        # distribuidores y pasillo técnico (carril z 12,6–15,4)
+        en(J(2.2), 9.5, 11.0, 0, "PB", NIV["PB"], esp); en(J(2.2), 12.0, 17.0, 0, "PB", NIV["PB"], esp)
+        en(J(2.2), 9.5, 11.0, 0, "P1", NIV["P1"], esp); en(J(2.2), 12.0, 17.0, 0, "P1", NIV["P1"], esp)
+        en(caja_militar(1.4, 0.9, 0.8), 9.5, 11.0, 0, "S", NIV["S"], esp); en(caja_militar(1.4, 0.9, 0.8), 9.5, 17.0, 0, "S", NIV["S"], esp)
+        # esclusa de la galería (carril z 13,2–16,8)
+        en(J(2.2), 18.5, 12.7, 0, "PB", NIV["PB"], esp); en(J(2.2), 21.5, 17.3, 0, "PB", NIV["PB"], esp)
+        # antesala del puente (carril z 4,5–6,5)
+        en(caja_militar(1.4, 0.9, 0.8), 22.2, 3.8, 0, "P1", NIV["P1"], esp); en(J(2.2), 18.0, 8.2, 90, "P1", NIV["P1"], esp)
+        # andén del túnel (carril z 23,4–26,1)
+        en(palet_cajas(), 16.0, 22.7, 0, "S", NIV["S"], esp); en(caja_madera(1.0), 18.0, 27.0, 8, "S", NIV["S"], esp); en(palet_cajas(), 22.0, 27.2, 0, "S", NIV["S"], esp)
+cubiertas_de_pasillos()
 _ocupacion()
 vestir_paredes()
 carteles_de_puertas()

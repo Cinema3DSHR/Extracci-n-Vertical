@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.77 LAB-02: carril libre + coberturas a los costados de los pasillos
+- Corrección del pedido del dueño: «liberar los caminos, no quitar las cubiertas». Ahora cada pasillo tiene un **carril central libre** (2–3,6 m) y las **coberturas pegadas a las paredes**, alternadas y con huecos: galería (barreras), puente (barreras y cajas), túnel (cajones, palets, vagonetas), distribuidores, esclusa, antesala y andén. Código: `limpiar_caminos()` + `cubiertas_de_pasillos()` en `tools/laboratorio/layout.py`. El validador sigue en 0 fallas (ninguna puerta tapada, todo se alcanza desde las dos bases).
+- Horneado v3 lanzado en Cinema3DSHR con el mapa corregido.
+
 ## 0.76 LAB-02: caminos limpios y horneado en marcha; pasos por superficie; animaciones de escalera
 - **Caminos limpios** (pedido del dueño): las rutas, los distribuidores, los pasillos y los pasos que cruzan las salas de transición quedan sin muebles ni coberturas a la altura del cuerpo; las coberturas quedan sólo dentro de las salas. Esto se hace en `tools/laboratorio/layout.py` → `limpiar_caminos()`. Se sacaron 89 piezas; los rieles y las marcas del piso se conservan. El validador da 0 fallas, y la escalera de planta baja y planta 1 ya tienen ambiente propio (49 ambientes).
 - **Horneado LAB-02** lanzado en Cinema3DSHR (`hornear_laboratorio.yml`): 89 zonas en hasta 60 máquinas, 70 px/m, luces ×8, con techo, texturas Poly Haven, líneas en las aristas, salida WebP. Resultado en la Release `lab02-horneado-v2`: 89 zonas que pesan 15 MB en WebP, a 70 px/m o más, con 237 mil triángulos. Se revisan en Godot con `tools/laboratorio/horneado.tscn`, sin luces del motor.
