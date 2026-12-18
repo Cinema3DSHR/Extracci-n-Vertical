@@ -134,7 +134,25 @@ func _stick(v: Vector2) -> Vector2:
 	var sn := sin(cam_yaw)
 	return Vector2(v.x * c + v.y * sn, -v.x * sn + v.y * c)
 
+var vista_1p := false                    ## primera persona: del láser sólo se ve el punto (el rayo pasaría pegado a la cámara)
+var vista_persona := false               ## primera/tercera persona: el stick derecho GIRA la vista (izquierda/derecha) en vez de señalar una dirección
+
 func _update_aim(delta := 1.0 / 60.0) -> void:
+	if vista_persona and is_player and not inp.aim_snap:
+		var x := inp.aim.x
+		var dzp := Settings.aim_deadzone
+		if absf(x) > dzp and stunned <= 0.0:
+			var tp := pow(clampf((absf(x) - dzp) / maxf(1.0 - dzp, 0.05), 0.0, 1.0), Settings.aim_curve)
+			var stp := -signf(x) * deg_to_rad(165.0) * Settings.aim_sens_h * (0.12 + 0.88 * tp) * delta
+			stp = lerpf(stp, _aim_step_prev, Settings.aim_smooth)
+			_aim_step_prev = stp
+			aim_dir = Vector2.from_angle(aim_dir.angle() + stp)
+		else:
+			_aim_step_prev = lerpf(_aim_step_prev, 0.0, 0.5)
+			if absf(_aim_step_prev) > 1e-5:
+				aim_dir = Vector2.from_angle(aim_dir.angle() + _aim_step_prev)
+		facing = 1.0
+		return
 	var in_aim := _stick(inp.aim)
 	var mag := in_aim.length()
 	var dz := Settings.aim_deadzone if is_player else 0.2
@@ -577,6 +595,7 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		laser.material_override = m
 		laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		laser.top_level = true
+		laser.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		laser.set_meta("no_tech", true)
 		add_child(laser)
 		laser_dot = MeshInstance3D.new()
@@ -592,6 +611,7 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		laser_dot.material_override = dm
 		laser_dot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		laser_dot.top_level = true
+		laser_dot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(laser_dot)
 	var show := on and w != null and Settings.laser and state != State.DEAD and (is_player or Settings.laser_enemies) and not TimeFx.active
 	laser.visible = show
@@ -607,10 +627,15 @@ func _update_laser(w: Firearm, on: bool) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		to = hit.position
+	var vis := get_global_transform_interpolated() * global_transform.affine_inverse()      # lo que se dibuja: el cuerpo interpolado (sin vibración a 60 Hz)
+	from = vis * from
+	to = vis * to
 	var seg := to - from
 	var l := maxf(seg.length(), 0.01)
 	laser.global_transform = Transform3D(Basis.looking_at(seg / l, Vector3.UP).scaled_local(Vector3(1, 1, l)), from + seg * 0.5)
 	laser_dot.global_position = to
+	if vista_1p:
+		laser.visible = false
 	laser_dot.visible = not hit.is_empty()
 
 
@@ -741,12 +766,13 @@ func _update_stowed() -> void:
 			tmp.free()
 			n = Node3D.new()
 			n.top_level = true
+			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 			n.set_meta("wid", (w as Firearm).id)
 			add_child(n)
 			n.add_child(m)
 			_stowed[sl] = n
 		n.visible = true
-		n.global_transform = MV.stowed_xf(self, w, MV.body(self))
+		n.global_transform = get_global_transform_interpolated() * global_transform.affine_inverse() * MV.stowed_xf(self, w, MV.body(self))
 
 # ---------------------------------------------------------------- utilería (cargador, cartucho, mochila)
 

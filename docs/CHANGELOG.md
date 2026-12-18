@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.70 Cámaras de PRIMERA y TERCERA PERSONA (prueba; referencia: Black Veil)
+- Opción en partida: botón «VISTA» arriba al centro (cenital → 3.ª persona → 1.ª persona) y «Cámara: …» en el panel ☰ (`Opt.vista`, se guarda).
+- **3.ª persona:** sobre el hombro derecho (0,45 m al costado, 2,4 m atrás, ojos de la postura), se acerca sola si hay una pared detrás (rayo contra el mundo). **1.ª persona:** a la altura de los ojos (de pie 1,62 / agachado 1,12 / tendido 0,42 m, con transición suave), 0,22 m adelante de la cabeza para no ver adentro de ella; del láser sólo queda el punto.
+- **Controles:** el stick izquierdo camina respecto de hacia dónde mira la cámara; el stick derecho GIRA la vista (izquierda/derecha, con la misma curva, sensibilidad y suavizado del apuntado) en vez de señalar una dirección.
+- **Sin saltos ni vibración:** la cámara toma la posición INTERPOLADA del operador (la que se dibuja) y se suaviza en tiempo real; la cámara, el láser y el fusil guardado ya no usan la interpolación de física (se mueven en `_process` desde la posición interpolada). Antes el láser y el fusil en la espalda se dibujaban con la posición del último tick de física (hasta ~5 cm de desfase al caminar). Afecta también a la vista cenital.
+- En 1.ª/3.ª persona se apaga la visión limitada vista desde arriba (la propia cámara ya limita lo que se ve). La Hacienda tiene cielo de noche (antes gris).
+- Verificado en el contenedor: capturas de las dos cámaras (`tests/vista_shots`), 18 pruebas con 0 fallas. **No medido en el Z2356**: la suavidad del arma al caminar hay que verla en el teléfono (el contenedor renderiza por software y no sirve para juzgar vibración).
+
 ## 0.69 Hacienda v3: titileo en cruces de paredes y papeles; sin mochila cuadrada (fotos del dueño, v299: 45–57 FPS)
 - **FPS (v299, medido por el dueño en el Z2356):** 57 en el patio, 45–47 en la casa, 30 en el Gran salón con 436 dibujos (antes 18–21). Mejoró con los NPC lejanos dormidos.
 - **Titileo:** donde dos paredes se cruzan en T (una pasa un poco de más) y entre papeles apilados hay caras coplanares de objetos distintos que se pelean en el buffer de profundidad. Horneado v3 (`hb-nocturno-v3`): cada objeto se infla hacia afuera un escalón distinto (3, 9, 15, 21 o 27 mm según su índice) en vez de 2 mm para todos. Sin verificar en el teléfono.

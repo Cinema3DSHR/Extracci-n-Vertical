@@ -7,4 +7,7 @@ func _process(_d: float) -> void:
 		return
 	var a = juego.player
 	if a != null and is_instance_valid(a):
-		a.cam_yaw = juego.camera.yaw_actual() if juego.camera.rotar else 0.0
+		var persona: bool = juego.camera.vista != 0
+		a.vista_persona = persona
+		a.vista_1p = juego.camera.vista == 2
+		a.cam_yaw = juego.camera.yaw_actual() if (juego.camera.rotar or persona) else 0.0

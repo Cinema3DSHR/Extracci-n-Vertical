@@ -111,6 +111,7 @@ func _ready() -> void:
 	_build_ui()
 	_build_lean_buttons()
 	_build_operator_buttons()
+	_build_vista_button()
 	map.set_focus(player.global_position)
 	Sfx.ambient("amb_wind", -30.0)
 
@@ -122,7 +123,7 @@ func _environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.64, 0.66, 0.66)
+	e.background_color = Color(0.64, 0.66, 0.66) if map_estilo == "" else Color(0.02, 0.026, 0.05)     # Hacienda nocturna: cielo de noche (se ve en 1.ª/3.ª persona)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color.WHITE
 	e.ambient_light_energy = 1.0
@@ -242,7 +243,7 @@ func _restaurar_opciones() -> void:
 		niebla.modo = Opt.vmodo
 		niebla.memoria = Opt.memoria
 		niebla.marcos = Opt.marcos
-		niebla.activo = Opt.vision
+		niebla.activo = Opt.vision and Opt.vista == 0
 	camera.rotar = false
 	_haces_conmutar(false)
 	_restyle()
@@ -451,6 +452,31 @@ func _build_ui() -> void:
 func _update_label() -> void:
 	_lbl.text = "C90 · CQB · ABATIDOS %d    (☰ = cámara y opciones)" % kills
 
+## CÁMARA: cenital (la de siempre) / tercera persona / primera persona (prueba). En primera y tercera persona la visión limitada
+## (niebla vista desde arriba) se apaga: la propia cámara ya limita lo que se ve.
+const VISTAS := ["CENITAL", "3.ª PERSONA", "1.ª PERSONA"]
+var _btn_vista: Button
+func _aplicar_vista(v: int) -> void:
+	Opt.vista = clampi(v, 0, 2)
+	Opt.save()
+	if camera:
+		camera.vista = Opt.vista
+	if niebla:
+		niebla.activo = Opt.vision and Opt.vista == 0
+	if _btn_vista:
+		_btn_vista.text = "VISTA: " + VISTAS[Opt.vista]
+
+func _build_vista_button() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	_btn_vista = Button.new()
+	_btn_vista.focus_mode = Control.FOCUS_NONE
+	_btn_vista.size = Vector2(190, 52)
+	_btn_vista.position = Vector2(vp.x * 0.5 - 95.0, 8.0)
+	_btn_vista.modulate = Color(1, 1, 1, 0.8)
+	_btn_vista.pressed.connect(func(): _aplicar_vista((Opt.vista + 1) % 3))
+	hud_layer.add_child(_btn_vista)
+	_aplicar_vista(Opt.vista)
+
 func _toggle_panel() -> void:
 	if _panel and is_instance_valid(_panel):
 		_panel.queue_free()
@@ -488,7 +514,7 @@ func _toggle_panel() -> void:
 	var vc := CheckButton.new()
 	vc.text = "Visión limitada (oculta lo que no ve)"
 	vc.button_pressed = Opt.vision
-	vc.toggled.connect(func(on): Opt.vision = on; Opt.save(); if niebla: niebla.activo = on)
+	vc.toggled.connect(func(on): Opt.vision = on; Opt.save(); if niebla: niebla.activo = on and Opt.vista == 0)
 	v.add_child(vc)
 	var vo := OptionButton.new()
 	for k in NieblaS.ORDEN:
@@ -496,6 +522,12 @@ func _toggle_panel() -> void:
 	vo.select(maxi(NieblaS.ORDEN.find(Opt.vmodo), 0))
 	vo.item_selected.connect(func(i): Opt.vmodo = NieblaS.ORDEN[i]; Opt.save(); niebla.modo = Opt.vmodo)
 	v.add_child(vo)
+	var vs := OptionButton.new()
+	for k in VISTAS:
+		vs.add_item("Cámara: " + k)
+	vs.select(Opt.vista)
+	vs.item_selected.connect(func(i): _aplicar_vista(i))
+	v.add_child(vs)
 	var cg := CheckButton.new()
 	cg.text = "Cámara que GIRA con el apuntado (prueba; sticks relativos a la pantalla)"
 	cg.button_pressed = Opt.camrot == 1

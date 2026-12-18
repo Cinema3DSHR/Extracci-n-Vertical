@@ -9,6 +9,9 @@ var area := Rect2(-4, -3, 28, 20)         ## el centro de la cámara no sale de 
 var tilt_enabled := false                 ## true con el mapa horneado: la cámara puede inclinarse (Opt.tilt); si no, recta hacia abajo
 var rotar := false                        ## true = la cámara gira (suave) para que lo que apunta el operador quede siempre hacia ARRIBA de la pantalla (prueba; Opt.camrot)
 var _yaw := 0.0                           ## rumbo actual de la cámara (0 = mira al norte, −z); f = (sin, 0, −cos)
+var vista := 0                            ## 0 = cenital · 1 = tercera persona · 2 = primera persona (Opt.vista)
+var _eye := 1.62                          ## altura de los ojos suavizada (de pie / agachado / tendido): no sigue el vaivén de la animación
+var _tp_d := 2.4                          ## distancia de la cámara de tercera persona (se acorta si hay una pared detrás)
 var kill_on := false
 var kill_pos := Vector3.ZERO
 var kill_look := Vector3.ZERO
@@ -29,6 +32,7 @@ func _ready() -> void:
 	_q = Basis.looking_at(Vector3.DOWN, DOWN_UP).get_rotation_quaternion()
 	global_transform = Transform3D(Basis(_q), _p)
 	_ready_done = true
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # la cámara se mueve en _process: sin interpolación propia (si no, tiembla)
 
 var _tl := -1.0
 ## Cámara de muerte con mapa horneado: BAJA y se inclina (≈55°) para ver caer el cuerpo, la sangre y los huesos de costado; sin horneado sigue recta.
@@ -93,6 +97,12 @@ func _process(delta: float) -> void:
 	if target == null or not is_instance_valid(target) or not _ready_done:
 		return
 	var rd := minf(delta / maxf(Engine.time_scale, 0.05), 0.05)           # tiempo real: la cámara es fluida en cámara lenta
+	if vista != 0:
+		_persona(rd)
+		return
+	if near < 0.9:
+		near = 1.0
+		far = 64.0
 	_seguir_apuntado(rd)
 	var want := kill_pos if kill_on else _want()
 	var k := clampf(rd * (3.5 if kill_on else maxf(Settings.cam_follow, 3.0)), 0.0, 1.0)
@@ -112,3 +122,45 @@ func _process(delta: float) -> void:
 		off = Vector3(sin(_shake_t * 1.3), 0, sin(_shake_t * 1.7 + 1.0)) * _shake * 0.12
 		_shake = move_toward(_shake, 0.0, rd * 1.6)
 	global_transform = Transform3D(Basis(_q), _p + off)
+
+## PRIMERA y TERCERA PERSONA (prueba; referencia: cámaras de Black Veil). Todo se toma de la posición INTERPOLADA del operador
+## (la que se dibuja) y se suaviza en tiempo real: ni la cámara ni el arma dan saltos aunque la física corra a 60 Hz.
+## El rumbo sigue al apuntado (el stick derecho gira la vista, ver c90_actor._update_aim); la altura de los ojos depende de la postura.
+func _persona(rd: float) -> void:
+	var base: Vector3 = target.get_global_transform_interpolated().origin
+	var a: Vector3 = target.aim_world() if target.has_method("aim_world") else Vector3.FORWARD
+	if a.length() > 0.1:
+		_yaw = lerp_angle(_yaw, atan2(a.x, -a.z), clampf(rd * (22.0 if vista == 2 else 12.0), 0.0, 1.0))
+	var post := str(target.get("posture"))
+	var eye_want := 0.42 if post == "prone" else (1.12 if post == "crouch" else 1.62)
+	_eye = lerpf(_eye, eye_want, clampf(rd * 6.0, 0.0, 1.0))
+	var f := _fwd()
+	var r := f.cross(Vector3.UP).normalized()
+	var pos: Vector3
+	var look: Vector3
+	if vista == 2:
+		near = 0.1
+		far = 40.0
+		pos = base + Vector3.UP * _eye + f * 0.22
+		look = pos + f * 10.0 + Vector3.DOWN * 0.55
+	else:
+		near = 0.25
+		far = 40.0
+		var pivot := base + Vector3.UP * (_eye * 0.95) + r * 0.45
+		var want_pos := pivot - f * 2.4 + Vector3.UP * 0.35
+		var d := 2.45
+		var q := PhysicsRayQueryParameters3D.create(pivot, want_pos, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			d = maxf((hit.position as Vector3).distance_to(pivot) - 0.25, 0.35)
+		_tp_d = minf(d, lerpf(_tp_d, d, clampf(rd * 3.0, 0.0, 1.0)))       # se acerca enseguida (pared), se aleja despacio
+		pos = pivot + (want_pos - pivot).normalized() * _tp_d
+		look = pivot + f * 9.0 + Vector3.DOWN * 0.9
+	var off := Vector3.ZERO
+	if _shake > 0.001:
+		_shake_t += rd * 40.0
+		off = (r * sin(_shake_t * 1.3) + Vector3.UP * sin(_shake_t * 1.7 + 1.0)) * _shake * 0.03
+		_shake = move_toward(_shake, 0.0, rd * 1.6)
+	fov = lerpf(fov, 70.0 if vista == 2 else 62.0, clampf(rd * 4.0, 0.0, 1.0))
+	_p = pos
+	global_transform = Transform3D(Basis.looking_at((look - pos).normalized(), Vector3.UP), pos + off)
