@@ -25,6 +25,9 @@ static var camrot := 0         ## 1 = la cámara gira para que lo que apuntás q
 static var memoria := false    ## lo ya explorado queda menos oscuro
 static var cono := 130.0       ## ancho del cono de visión (grados)
 static var inclina := 0.03     ## cuánto se asoma al inclinarse (m)
+static var fire2 := false        ## segundo botón de disparo (mirar libre, 1.ª/3.ª persona)
+static var fire2_x := 0.88
+static var fire2_y := 0.62
 static var _loaded := false
 
 ## Vuelve todas las opciones a su valor de fábrica (y guarda). Los valores son los iniciales de arriba.
@@ -47,6 +50,9 @@ static func reset() -> void:
 	vista = 0
 	cono = 130.0
 	inclina = 0.03
+	fire2 = false
+	fire2_x = 0.88
+	fire2_y = 0.62
 	save()
 
 static func load_opts() -> void:
@@ -73,6 +79,9 @@ static func load_opts() -> void:
 		vision = bool(cf.get_value("c90", "vision", vision))
 		cono = clampf(float(cf.get_value("c90", "cono", cono)), 60.0, 220.0)
 		inclina = clampf(float(cf.get_value("c90", "inclina", inclina)), 0.05, 0.5)
+		fire2 = bool(cf.get_value("c90", "fire2", fire2))
+		fire2_x = clampf(float(cf.get_value("c90", "fire2_x", fire2_x)), 0.5, 0.97)
+		fire2_y = clampf(float(cf.get_value("c90", "fire2_y", fire2_y)), 0.1, 0.95)
 
 static func save() -> void:
 	var cf := ConfigFile.new()
@@ -94,4 +103,7 @@ static func save() -> void:
 	cf.set_value("c90", "vision", vision)
 	cf.set_value("c90", "cono", cono)
 	cf.set_value("c90", "inclina", inclina)
+	cf.set_value("c90", "fire2", fire2)
+	cf.set_value("c90", "fire2_x", fire2_x)
+	cf.set_value("c90", "fire2_y", fire2_y)
 	cf.save(PATH)

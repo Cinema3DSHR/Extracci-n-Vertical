@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.79 Mirar libre táctil (1.ª/3.ª persona) + segundo botón de disparo + animaciones de escalera
+- `systems/core/c90_mirar.gd` (paquete de código, sin tocar Hud ni PlayerController): se quita el joystick derecho; arrastrar en cualquier parte libre de la mitad derecha gira la vista.
+  El botón de disparo de fábrica pasa a la izquierda, arriba del joystick de movimiento (movible en el editor de controles). Quien aprieta disparo y arrastra el mismo dedo dispara y gira a la vez.
+- Segundo botón de disparo opcional (panel de opciones: casilla + posición X/Y; `Opt.fire2*`), también dispara y gira al arrastrar. En la cenital vuelve el joystick derecho.
+- Escaleras: `stairs_up` / `stairs_run_up` / `stairs_down` (mixamo-respaldo) al pisar una rampa del laboratorio (`c90_pasos.escalera`).
+- Sólo gira en horizontal: el apuntado vertical no existe en el juego (los disparos son horizontales).
+- Pruebas: `mirar` (toques simulados) y detección de escalera. 20 pruebas, 0 fallas.
+
 ## 0.78 LAB-02 jugable: carga de zonas por cercanía y por campo visual (1.ª / 3.ª persona)
 - `systems/map/laboratorio_map.gd` (paquete de código, sin class_name): 89 zonas horneadas (`assets/laboratorio/horneado/`, paquete propio `laboratorio_prerender`, ~29 MB importadas como WebP con pérdida).
   **Cercanía:** mismo nivel a `radius` m; otro nivel sólo lo pegado (7 m). **Campo visual:** cono de la cámara (fov/2 + 14°, hasta 34 m) pero sólo zonas a ≤ 3 saltos del grafo

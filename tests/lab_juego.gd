@@ -13,7 +13,7 @@ func _shot(out: String, name: String, g) -> void:
 func _poner(g, p: Vector3, yaw_deg: float) -> void:
 	g.player.global_position = p
 	var y := deg_to_rad(yaw_deg)
-	g.player.aim_dir = Vector2(sin(y), -cos(y))
+	g.player.aim_dir = Vector2(sin(y), cos(y))
 func _ready() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(out)
@@ -35,6 +35,13 @@ func _ready() -> void:
 		await _shot(out, n + "_puente", g)
 		_poner(g, Vector3(37, -4.6, 24.7), 270) # túnel
 		await _shot(out, n + "_tunel", g)
+	g._aplicar_vista(1)
+	_poner(g, Vector3(1.3, -4.6, 15.6), 0)
+	g.player.inp.move = Vector2(0, 1)
+	for k in 100:
+		await get_tree().physics_frame
+	g.player.inp.move = Vector2(0, 1)
+	await _shot(out, "escalera_subiendo", g)
 	Opt.vista = 0                      # no dejar la vista guardada en 1.ª persona (afectaría a las otras pruebas)
 	Opt.save()
 	get_tree().quit()

@@ -12,7 +12,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "c90", "velocidad", "settings", "inventario", "municion", "laboratorio", "juego"]
+	var tests := ["scripts", "c90", "velocidad", "settings", "inventario", "municion", "laboratorio", "mirar", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -168,8 +168,87 @@ func t_laboratorio() -> String:
 			err = "altura en mitad de escalera: %.2f" % ym
 		elif absf(P.altura(37.0, 15.0, 0.0)) > 0.01 or absf(P.altura(37.0, 5.5, 4.6) - 4.6) > 0.01 or absf(P.altura(30.0, 25.0, -4.6) + 4.6) > 0.01:
 			err = "alturas de PB / puente / túnel"
+		if err == "" and (P.escalera(1.3, 14.0, -3.45, -2.0) != 1 or P.escalera(1.3, 14.0, -3.45, 2.0) != -1 or P.escalera(37.0, 15.0, 0.0, -2.0) != 0):
+			err = "detección de escalera (subiendo / bajando / fuera)"
 		P.set_mapa({})
 	M.queue_free()
+	return err
+
+## Mirar libre táctil (1.ª/3.ª persona): arrastrar en la mitad derecha gira la vista; el botón de disparo (mismo dedo) dispara y gira.
+## Entrega el evento como el motor: primero lo ve el nodo de mirar libre y, si no lo tomó, el Hud (el orden real depende del árbol; los dos son independientes).
+func _toque(g, ev: InputEvent) -> void:
+	g.mirar._input(ev)
+	g.hud._input(ev)
+
+func t_mirar() -> String:
+	var g = load("res://systems/core/c90_game.gd").new()
+	add_child(g)
+	for i in 6:
+		await get_tree().physics_frame
+	g.hud.touch_mode = true
+	g._aplicar_vista(1)
+	for i in 6:
+		await get_tree().physics_frame
+	var err := ""
+	var s: Vector2 = g.hud.get_viewport_rect().size
+	if g.hud.right_stick.size != Vector2.ZERO:
+		err = "el joystick derecho sigue activo en 3.ª persona"
+	var a0: float = g.player.aim_dir.angle()
+	# 1) dedo libre en la derecha: gira
+	var t := InputEventScreenTouch.new()
+	t.index = 3
+	t.pressed = true
+	t.position = Vector2(s.x * 0.75, s.y * 0.35)
+	_toque(g, t)
+	await get_tree().physics_frame
+	var a_mid: float = g.player.aim_dir.angle()
+	var dr := InputEventScreenDrag.new()
+	dr.index = 3
+	dr.position = t.position + Vector2(100, 0)
+	dr.relative = Vector2(100, 0)
+	_toque(g, dr)
+	await get_tree().physics_frame
+	var a1: float = g.player.aim_dir.angle()
+	if err == "" and absf(angle_difference(a0, a1)) < 0.05:
+		err = "arrastrar a la derecha no giró la vista"
+	if err == "" and angle_difference(a0, a1) > 0.0:
+		err = "arrastrar a la derecha giró hacia la izquierda (%.3f → %.3f → %.3f, sens %.2f)" % [a0, a_mid, a1, Settings.aim_sens_h]
+	t.pressed = false
+	_toque(g, t)
+	await get_tree().physics_frame
+	# 2) botón de disparo + arrastre del mismo dedo: dispara y gira
+	if err == "":
+		var fp: Vector2 = g.hud.ctl_pos("fire") * s
+		var t2 := InputEventScreenTouch.new()
+		t2.index = 4
+		t2.pressed = true
+		t2.position = fp
+		_toque(g, t2)
+		await get_tree().physics_frame
+		if not g.hud.hold.fire:
+			err = "el botón de disparo no disparó"
+		var dr2 := InputEventScreenDrag.new()
+		dr2.index = 4
+		dr2.position = fp + Vector2(-80, 0)
+		dr2.relative = Vector2(-80, 0)
+		_toque(g, dr2)
+		await get_tree().physics_frame
+		if err == "" and absf(angle_difference(a1, g.player.aim_dir.angle())) < 0.05:
+			err = "disparando y arrastrando no giró la vista"
+		if err == "" and not g.hud.hold.fire:
+			err = "al arrastrar dejó de disparar"
+		t2.pressed = false
+		_toque(g, t2)
+		await get_tree().physics_frame
+		if err == "" and g.hud.hold.fire:
+			err = "soltar el botón no dejó de disparar"
+	# 3) en la cenital vuelve el joystick derecho
+	g._aplicar_vista(0)
+	for i in 6:
+		await get_tree().physics_frame
+	if err == "" and g.hud.right_stick.size == Vector2.ZERO:
+		err = "en la cenital no volvió el joystick derecho"
+	g.queue_free()
 	return err
 
 func t_c90() -> String:

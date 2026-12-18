@@ -70,3 +70,15 @@ static func altura(x: float, z: float, y_ref: float) -> float:
 		if x >= f[0] and x <= f[2] and z >= f[1] and z <= f[3] and f[4] <= y_ref + 0.6 and f[4] > best:
 			best = f[4]
 	return best if best > -1e8 else y_ref
+
+## +1 = subiendo una escalera, −1 = bajándola, 0 = no está en una (según la rampa que pisa y hacia dónde va en z).
+static func escalera(x: float, z: float, y_ref: float, vz: float) -> int:
+	if not multinivel:
+		return 0
+	for r in rampas:
+		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3] and r[6] != r[4]:
+			var t := clampf((z - r[4]) / (r[6] - r[4]), 0.0, 1.0)
+			if absf(lerpf(r[5], r[7], t) - y_ref) < 0.5:
+				var dy: float = (r[7] - r[5]) / (r[6] - r[4]) * vz
+				return 1 if dy > 0.1 else (-1 if dy < -0.1 else 0)
+	return 0

@@ -343,6 +343,12 @@ func _loco_anim() -> Array:
 		if w:
 			return ["pistol_idle" if pistol else "idle_aim", 1.0]
 		return ["knife_idle" if current == "knife" else "idle", 1.0]
+	if PASOS.multinivel:                                     # escaleras del laboratorio: clips de subir / bajar escaleras (mixamo-respaldo)
+		var esc := PASOS.escalera(global_position.x, global_position.z, global_position.y, velocity.z)
+		if esc != 0:
+			if esc > 0:
+				return ["stairs_run_up" if gait == "run" else "stairs_up", clampf(aspeed / (3.0 if gait == "run" else 1.3), 0.6, 1.5)]
+			return ["stairs_down", clampf(aspeed / 2.6, 0.3, 1.0)]
 	var sec := _sector()
 	var n: String
 	if pistol:

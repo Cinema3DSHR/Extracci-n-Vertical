@@ -26,6 +26,7 @@ var style_always := false              ## true = el estilo de personajes va siem
 var player
 var camera
 var hud: Hud
+var mirar                       ## mirar libre táctil en 1.ª/3.ª persona (c90_mirar.gd)
 var hud_layer: CanvasLayer
 var controller: PlayerController
 var npcs: Array = []
@@ -105,6 +106,9 @@ func _ready() -> void:
 		(hud._lbl[k] as Label).visible = false
 		(hud._lbl[k] as Label).text = ""
 	hud.pause_pressed.connect(_toggle_panel)
+	mirar = preload("res://systems/core/c90_mirar.gd").new()
+	add_child(mirar)
+	mirar.setup(hud, camera, player)
 	controller = PlayerController.new()
 	controller.actor = player
 	controller.hud = hud
@@ -181,6 +185,8 @@ func _respawn_player() -> void:
 	camera.target = player
 	hud.player = player
 	controller.actor = player
+	if mirar:
+		mirar.player = player
 	_btn_prone.text = "TENDERSE"
 	_btn_sh.text = "HOMBRO D"
 
@@ -592,6 +598,13 @@ func _toggle_panel() -> void:
 	_slider(v, "Campo visual (°)", 20.0, 70.0, 1.0, Opt.fov, func(x): Opt.fov = x)
 	_slider(v, "Adelanto hacia donde apunta", 0.0, 0.5, 0.02, Opt.lead, func(x): Opt.lead = x)
 	_slider(v, "Radio de carga del mapa (m)", 8.0, 30.0, 1.0, Opt.radio, func(x): Opt.radio = x; map.radius = x)
+	var f2 := CheckButton.new()
+	f2.text = "Segundo botón de disparo (1.ª/3.ª persona)"
+	f2.button_pressed = Opt.fire2
+	f2.toggled.connect(func(on): Opt.fire2 = on; Opt.save())
+	v.add_child(f2)
+	_slider(v, "Botón de disparo 2 · posición horizontal", 0.5, 0.97, 0.01, Opt.fire2_x, func(x): Opt.fire2_x = x; Opt.save())
+	_slider(v, "Botón de disparo 2 · posición vertical", 0.1, 0.95, 0.01, Opt.fire2_y, func(x): Opt.fire2_y = x; Opt.save())
 	_slider(v, "Velocidad de marcha (m/s)", 0.8, 4.0, 0.1, Opt.vel, func(x): Opt.vel = x)
 	_slider(v, "Cono de visión (°)", 60.0, 220.0, 5.0, Opt.cono, func(x): Opt.cono = x)
 	_slider(v, "Inclinación al asomarse (m)", 0.05, 0.5, 0.01, Opt.inclina, func(x): Opt.inclina = x)
