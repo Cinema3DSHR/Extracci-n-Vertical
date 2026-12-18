@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.74 Cámara de muerte con anatomía; miembros cortados con los colores del personaje
+- **Cámara de muerte (C90 y Hacienda):** además de la cámara lenta, ahora se encienden los rayos X de la anatomía (lo mismo que la toma de Black Veil: `AnatomyBody.show_killcam`): la ropa se abre alrededor de la herida principal (y hasta 3 más) y se ven huesos, órganos y vasos rotos; al terminar la toma (2 s) se apagan. La ropa que queda alrededor del corte conserva los colores del personaje (el material de rayos X leía una textura que los personajes ya no tienen) y no usa luces del motor.
+- **Miembros cortados:** salían blancos porque la piel del personaje guarda debajo el material «papel» del dibujo técnico y el corte copiaba ése. Ahora el miembro suelto usa el color real de los vértices, con el mismo estilo que el resto del cuerpo (red de luz de la Hacienda).
+- Todo en el código del paquete (`systems/core/c90_game.gd`); no cambia ningún script congelado en la APK.
+- Verificado en el contenedor (`tests/killcam_shots`): toma con costillas, órganos y columna visibles; brazo cortado verde oliva con la mano en color piel. **No probado en el Z2356.**
+
 ## 0.73 Primera persona: APUNTAR por los aparatos de puntería; armería con los colores nuevos
 - **Primera persona sin apuntar:** el ojo a la altura de la cabeza mirando derecho; el fusil al hombro queda abajo a la derecha y se dispara igual (fuego desde la cadera).
 - **APUNTAR** (botón en pantalla que se fija con un toque, o botón derecho del mouse; sólo en 1.ª persona): la cámara pasa en 0,2 s a los aparatos de puntería del arma que sostienen las manos: el ojo detrás del marcador «Sight» de cada arma (`assets/weapons/models.json`; 9 cm, pistolas 12 cm), mirando por el eje del cañón. Alza, guion y punto rojo quedan en el centro. Campo visual 52° (francotiradores y tiradores selectos 24°). Sólo entra cuando el arma está arriba apuntando (`apunta_ok`): corriendo o en una acción, vuelve a la vista normal.

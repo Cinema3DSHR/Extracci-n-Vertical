@@ -53,6 +53,7 @@ func _ready() -> void:
 	Opt.load_opts()
 	BakeOpt.load_opts()
 	Fx.attach(self)
+	child_entered_tree.connect(_hijo_nuevo)
 	_environment()
 	map = map_script.new()
 	map.name = "C90" if map_script == MapS else "Mapa"
@@ -209,14 +210,67 @@ func _on_npc_died(a: Node3D, n: Dictionary, info: Dictionary) -> void:
 			_slow_kill = true
 			camera.start_kill(a.global_position)
 			TimeFx.slowmo(0.2, 2.0, "c90_kill")
+			var anat := _anatomia_kill(a, info)
 			get_tree().create_timer(2.0, true, false, true).timeout.connect(func():
 				camera.end_kill()
+				if anat != null and is_instance_valid(anat):
+					anat.hide_all()
 				_slow_kill = false)
 	get_tree().create_timer(6.0, true, false, true).timeout.connect(func():
 		if is_instance_valid(a):
 			a.queue_free()
 		npcs.erase(a)
 		_spawn_npc(n))
+
+## Cámara de muerte: rayos X de la anatomía (como la toma de Black Veil, BulletTime._killcam): la ropa se abre alrededor de la herida
+## principal (y hasta 3 más) y se ven huesos, órganos y vasos rotos durante la cámara lenta. La ropa que queda conserva los colores del
+## personaje: el material de rayos X de AnatomyBody lee una textura (los personajes ya no tienen: el color va en los vértices), así que
+## se le cambia el sombreador por una copia que usa el color de los vértices, sin luces del motor (regla de mapas prerenderizados).
+static var _zvc: Shader
+func _anatomia_kill(a: Actor, info: Dictionary) -> AnatomyBody:
+	if a == null or not is_instance_valid(a) or a.skel == null:
+		return null
+	var anat := AnatomyBody.for_actor(a)
+	if anat.wounds.is_empty():
+		return null
+	anat.show_killcam(str(info.get("anatomy_main", "")), 0.3)
+	if _zvc == null:
+		_zvc = Shader.new()
+		_zvc.code = AnatomyBody._zshader().code.replace("render_mode cull_disabled;", "render_mode cull_disabled, unshaded;") \
+			.replace("if (tech_on > 0.5) {", "if (false) {") \
+			.replace("vec4 t = texture(albedo_tex, UV) * albedo_color;", "vec4 t = vec4(vcol * (0.68 + 0.32 * smoothstep(-0.7, 0.9, dot(NORMAL, VIEW))), 1.0);")
+	for m in anat._skin_saved:
+		if is_instance_valid(m) and (m as MeshInstance3D).material_override is ShaderMaterial:
+			((m as MeshInstance3D).material_override as ShaderMaterial).shader = _zvc
+	return anat
+
+## Miembro cortado (Limb, lo crea Dismember junto al actor): la piel del personaje guarda debajo un material «papel» del dibujo técnico
+## (tech_surface_vc) y Dismember copia ése, por eso los miembros salían blancos. Se lo reemplaza por el color real de los vértices
+## (tech_color_vc), con el mismo estilo que el resto del cuerpo (red de luz de la Hacienda o estilo C90).
+static var _vc_shader: Shader
+func _hijo_nuevo(n: Node) -> void:
+	if n is Limb:
+		_colorear_miembro.call_deferred(n)
+
+func _colorear_miembro(l: Limb) -> void:
+	if not is_instance_valid(l) or l.suit == null or not (l.suit.mesh is ArrayMesh):
+		return
+	if _vc_shader == null:
+		_vc_shader = load("res://systems/render/tech_color_vc.gdshader")
+	var am := l.suit.mesh as ArrayMesh
+	var on: bool = Opt.estilo == 1 or style_always
+	for i in am.get_surface_count():
+		var src := am.surface_get_material(i) as ShaderMaterial
+		if src == null or src.shader == null or not src.shader.resource_path.ends_with("tech_surface_vc.gdshader"):
+			continue
+		var vm := ShaderMaterial.new()
+		vm.shader = _vc_shader
+		var mat: Material = vm
+		if on and style_script == LuzS:
+			var cm = LuzS._convert(vm, 0.1, false)
+			if cm != null:
+				mat = cm
+		am.surface_set_material(i, mat)
 
 ## Aplica el estilo a los actores nuevos (reaparecen NPC, cambia el equipo del jugador, se equipa otra arma).
 func _restyle_new() -> void:
