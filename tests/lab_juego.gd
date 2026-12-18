@@ -35,4 +35,6 @@ func _ready() -> void:
 		await _shot(out, n + "_puente", g)
 		_poner(g, Vector3(37, -4.6, 24.7), 270) # túnel
 		await _shot(out, n + "_tunel", g)
+	Opt.vista = 0                      # no dejar la vista guardada en 1.ª persona (afectaría a las otras pruebas)
+	Opt.save()
 	get_tree().quit()
