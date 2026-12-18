@@ -12,6 +12,7 @@ const IKS := preload("res://systems/actor/c90_arm_ik.gd")
 const CLEAR := preload("res://systems/actor/c90_arm_clear.gd")
 const SET := preload("res://systems/actor/c90_anim_set.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
+const PASOS := preload("res://systems/audio/c90_pasos.gd")
 const WEAPON_LEN := 1.0                 ## cuánto sobresale el fusil por delante del pecho (m): si hay pared más cerca, el cuerpo «retrocede» visualmente
 const STRAFE_SPEED := 1.25              ## m/s a los que corresponde el ciclo de las animaciones de caminar de costado
 
@@ -109,6 +110,7 @@ func _physics_process(delta: float) -> void:
 	if state == State.GROUND or state == State.AIR:
 		state = State.GROUND
 		_move_top(delta)
+		_pasos(delta)
 	else:
 		_move_stopped(delta)
 	global_position.y = 0.0
@@ -121,6 +123,21 @@ func _physics_process(delta: float) -> void:
 		if inp.jump and state == State.GROUND and _proc.is_empty():
 			vault_window()
 	inp.clear_edges()
+
+## Pasos según el piso (sonidos de Black Veil; ver c90_pasos.gd). Correr se oye lejos (la IA lo escucha por NoiseBus); sigilo casi nada.
+func _pasos(delta: float) -> void:
+	var sp := Vector2(velocity.x, velocity.z).length()
+	if sp < 0.3 or posture == "prone":
+		noise_level = move_toward(noise_level, 0.0, delta * 10.0)
+		return
+	noise_level = lerpf(0.8, 16.0, clampf((sp - 0.5) / 4.7, 0.0, 1.0)) * (0.5 if crouching else 1.0)
+	_step_t -= delta * sp
+	if _step_t > 0.0:
+		return
+	_step_t = 0.72 if gait != "run" else 0.95
+	var vol := lerpf(-24.0, -5.0, clampf(sp / 5.0, 0.0, 1.0)) + (0.0 if is_player else -2.0)
+	Sfx.play(PASOS.sonido(global_position, crouching or gait == "sneak"), global_position, vol, randf_range(0.94, 1.06), noise_level, self)
+	noise_made.emit(noise_level)
 
 # ---------------------------------------------------------------- apuntado (sin el «espejo» del 2.5D)
 

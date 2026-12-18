@@ -160,3 +160,5 @@ originales ni intermedios (`fuentes_privadas/` ignorada). Completado con corazó
 
 ## LAB-02 · Complejo táctico (18/12/2026)
 - Referencia de diseño: `LAB02_Complejo_Tactico_3_Rutas_CORREGIDO.html`, que pasó el dueño por el chat (no se sube al repo). La geometría se genera entera con `tools/laboratorio/layout.py` (formas simples propias, sin modelos externos).
+- Animaciones de escalera (mixamo-respaldo, sólo lectura): `animaciones/caminar_correr/Walking_Up_The_Stairs.fbx`, `Descending_Stairs.fbx` y `Running_Up_Stairs_inplace.fbx` → `stairs_up`, `stairs_down` y `stairs_run_up` (tools/anim_builder/anims.json).
+- Pasos: `assets/sounds/step_*.wav`, idénticos a los de Black Veil (`Operaci-n-Nexus-1/game/assets/sounds`, que los tomó de Extraction Tactical). Ya estaban en el repositorio; ahora los usan los mapas cenitales.

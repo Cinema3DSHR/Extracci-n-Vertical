@@ -329,9 +329,10 @@ def construir_planta(pl, espejo):
                                 "alto": alto, "tipo": tipo, "nivel": niv})
     for k, r in enumerate(pl.rooms):
         nombre, x0, z0, x1, z1, mpiso = r[:6]
-        if r[0].startswith("Escalera") and niv != "S":
-            continue                                       # el piso del núcleo lo dan los descansos (hay hueco)
         xa, xb = sorted((X(x0), X(x1)))
+        if r[0].startswith("Escalera") and niv != "S":    # el piso del núcleo lo dan los descansos (hay hueco); el ambiente sí existe (horneado)
+            ambientes.append({"n": nombre.replace("{T}", T), "nivel": niv, "y": y, "rect": [xa, z0, xb, z1], "torre": T})
+            continue
         pisos.append({"x": xa, "z": z0, "w": xb - xa, "d": z1 - z0, "y": y, "m": mpiso, "nivel": niv, "n": nombre.replace("{T}", T)})
         P("box", (xa + xb) / 2, (z0 + z1) / 2, y - LOSA, xb - xa, LOSA, z1 - z0, "losa", False, 0, niv, "losa")
         ambientes.append({"n": nombre.replace("{T}", T), "nivel": niv, "y": y, "rect": [xa, z0, xb, z1], "torre": T})
@@ -922,6 +923,42 @@ def techos():
                 P("box", cx, cz, top - 0.45, 0.16, 0.12, 0.28, "equipo_blanco", False, 45 if cx < (x0 + x1) / 2 else 225, niv, "camara")
                 P("box", cx, cz, top - 0.42, 0.02, 0.02, 0.02, "led_rojo", False, 0, niv, "camara")
 
+# CAMINOS LIMPIOS (pedido del dueño, 18/12/2026: «no quiero obstáculos en los caminos, eso debe ser limpio, así es más fluido»).
+# Rutas entre torres, distribuidores, pasillos y los pasos que cruzan las salas de transición: no queda ningún mueble ni cobertura
+# a la altura del cuerpo. Lo que va pegado a la pared (dentro de 0,55 m del borde) se respeta; los rieles y las marcas del piso también.
+def caminos():
+    c = []
+    for esp in (False, True):
+        X = (lambda x: XB + ANCHO_T - x) if esp else (lambda x: x)
+        def r(x0, z0, x1, z1, n):
+            a, b = sorted((X(x0), X(x1))); c.append((a, z0, b, z1, n))
+        for n in ("S", "PB", "P1"):
+            r(6, 10, 16, 18, n); r(0, 16, 6, 18, n)                 # distribuidor / pasillo técnico y llegada de la escalera
+        r(16, 12, 24, 18, "PB")                                   # esclusa: paso distribuidor → galería
+        r(18, 3, 24, 10, "P1"); r(16, 3, 24, 8, "P1")             # antesala: paso reuniones → puente
+        r(10, 22, 24, 27.5, "S"); r(12, 18, 22, 22, "S")          # andén: paso a los vagones del túnel
+    c += [(ANCHO_T, 12, XB, 18, "PB"), (ANCHO_T, 3, XB, 8, "P1"), (ANCHO_T, 22, XB, 27.5, "S")]
+    return c
+NO_MUEBLE = {"pared", "dintel", "vidrio", "losa", "techo_losa", "cielorraso", "luminaria", "escalon", "zanca", "baranda", "descanso",
+             "cartel", "marco", "marco_mina", "parante", "techo", "rociador", "detector", "camara", "franja", "puerta", "hoja"}
+def limpiar_caminos():
+    C = caminos(); fuera = 0; keep = []
+    for p in partes:
+        if p.get("tag") in NO_MUEBLE or p["s"] == "cartel":
+            keep.append(p); continue
+        y = NIV.get(p.get("nivel"), None)
+        if y is None or p["y0"] > y + 2.0 or p["y0"] + p["t"][1] < y + 0.25:      # lo del piso (rieles, durmientes, marcas) queda
+            keep.append(p); continue
+        x0, x1, _, _, z0, z1 = _aabb(p)
+        tapa = False
+        for (a, b, c_, d, n) in C:
+            if n != p["nivel"]: continue
+            if x0 < c_ - 0.55 and x1 > a + 0.55 and z0 < d - 0.55 and z1 > b + 0.55: tapa = True; break
+        if tapa: fuera += 1
+        else: keep.append(p)
+    partes[:] = keep
+    print("caminos limpios: se sacaron", fuera, "piezas")
+limpiar_caminos()
 _ocupacion()
 vestir_paredes()
 carteles_de_puertas()

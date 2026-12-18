@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.76 LAB-02: caminos limpios y horneado en marcha; pasos por superficie; animaciones de escalera
+- **Caminos limpios** (pedido del dueño): las rutas, los distribuidores, los pasillos y los pasos que cruzan las salas de transición quedan sin muebles ni coberturas a la altura del cuerpo; las coberturas quedan sólo dentro de las salas. Esto se hace en `tools/laboratorio/layout.py` → `limpiar_caminos()`. Se sacaron 89 piezas; los rieles y las marcas del piso se conservan. El validador da 0 fallas, y la escalera de planta baja y planta 1 ya tienen ambiente propio (49 ambientes).
+- **Horneado LAB-02** lanzado en Cinema3DSHR (`hornear_laboratorio.yml`): 89 zonas en hasta 60 máquinas, 70 px/m, luces ×8, con techo, texturas Poly Haven, líneas en las aristas, salida WebP. Release `lab02-horneado-v1`.
+- **Pasos** en los mapas cenitales (C90, Hacienda, LAB-02): el operador y los NPC ahora suenan según el piso que pisan (`systems/audio/c90_pasos.gd`), con los sonidos de Black Veil que vienen de Extraction Tactical (`step_concrete/tile/dirt/wood/grass/asphalt`; el metal usa `fs_metal`; agachado o en sigilo, `fs_sneak`). Cada paso avisa su ruido a la IA. Antes, en estos mapas no sonaban pasos.
+- **Animaciones de escalera** desde mixamo-respaldo: `stairs_up`, `stairs_down` y `stairs_run_up`, en la biblioteca `player_anims.res` (232 clips; los otros 229 no cambiaron). Se conectan al integrar el LAB-02, cuando el operador siga la altura del piso.
+- Verificado en el contenedor: 18 pruebas sin fallas, y el piso correcto según la zona (vestíbulo → baldosa, puente → metal, túnel → tierra). **No probado en el Z2356.**
+
 ## 0.75 LAB-02: laboratorio de dos torres (vista previa sin render)
 - Mapa nuevo **interior** a escala real según el HTML del dueño: dos torres de tres niveles unidas por **puente elevado**, **galería de planta media** y **túnel de servicio**, con escaleras, 45 ambientes temáticos, coberturas y luz baja (`docs/LABORATORIO.md`).
 - `tools/laboratorio/layout.py` genera `data/maps/laboratorio.json`; `tools/laboratorio/validar.py` es el validador nuevo de **varios niveles**: 0 fallas. El validador encontró dos puertas que daban al hueco de la escalera (servidores y control), y ya se movieron.

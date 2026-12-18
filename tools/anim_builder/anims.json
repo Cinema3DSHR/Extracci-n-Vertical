@@ -1395,6 +1395,24 @@
    "loop": false,
    "inplace": true,
    "inplace_y": false
+  },
+  "stairs_up": {
+   "src": "animaciones/caminar_correr/Walking_Up_The_Stairs.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": true
+  },
+  "stairs_down": {
+   "src": "animaciones/caminar_correr/Descending_Stairs.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": true
+  },
+  "stairs_run_up": {
+   "src": "animaciones/caminar_correr/Running_Up_Stairs_inplace.fbx",
+   "loop": true,
+   "inplace": true,
+   "inplace_y": true
   }
  }
 }

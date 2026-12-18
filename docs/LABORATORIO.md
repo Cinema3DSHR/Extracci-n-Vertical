@@ -4,7 +4,9 @@ Mapa **interior** para modos por equipos, que se juega sólo en 1.ª y 3.ª pers
 Sólo se armaron las instalaciones; el patio exterior no se hizo.
 
 ## Estado
-- **Vista previa SIN render** (Godot, luces de vista previa) entregada al dueño. **No se horneó nada.** El horneado en Cinema3DSHR se hace recién cuando el dueño dé el OK.
+- **Caminos limpios** (18/12): ningún mueble ni cobertura en rutas, distribuidores, pasillos ni pasos de las salas de transición.
+- **Horneado** (18/12, con el OK del dueño): Cinema3DSHR `prerender/laboratorio/hornear.py` + `hornear_laboratorio.yml`, 89 zonas a 70 px/m, luces ×8 y techo. Sale en WebP en la Release `lab02-horneado-v1`.
+- **Modos que va a tener el mapa** (pedido del dueño): Duelo por equipos, Conquista de zonas, Bomba, Deathmatch, y «Localiza y destruye»: a un jugador le aparece una estrella sobre la cabeza que todos ven; quien lo mata pasa a llevarla, y gana más experiencia quien aguante más tiempo con la estrella. Todavía no está programado.
 - Todavía no está integrado al juego. Falta un script del paquete que levante colisiones, pisos y rampas y haga que el operador siga la altura del piso: `c90_actor` hoy fija y = 0.
 
 ## Planta (a escala real)

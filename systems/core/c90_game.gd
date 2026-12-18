@@ -61,6 +61,7 @@ func _ready() -> void:
 		map.estilo = map_estilo
 	add_child(map)
 	map.build()
+	preload("res://systems/audio/c90_pasos.gd").set_mapa(map.d)
 	if map.get("luz_ok"):                       # emergencia roja: los personajes toman la luz de la red de luz del render
 		style_script = LuzS
 		style_always = true
