@@ -23,6 +23,11 @@ Problemas encontrados: los GLB de Tripo3D miran a +X y tienen otra rotación de 
 calcula una corrección por personaje (una vez, en memoria). La referencia de reposo se guardó en
 `assets/anims/ref_skeleton.json` para no cargar el FBX del operador (13 MB) en el teléfono.
 
+### Colores reales de armas y personajes (0.72)
+Los colores de las 71 armas salen de los materiales de los modelos originales (GLB que vivían en `assets/weapons/`, borrados en `4f3fc99`;
+se recuperan del historial con `git archive 4f3fc99^ assets/weapons assets/characters | tar -x -C _orig`). Los personajes usan los colores de
+su textura original ya guardados en los vértices. Herramientas: `tools/weapon_skin/color_real.gd` (export/build) y `tools/weapon_skin/decimar_real.py`.
+
 ### Armas (de Nexus, «de a poco»)
 
 | id | nombre | tipo | cómo aparece |

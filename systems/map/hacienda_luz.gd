@@ -16,7 +16,8 @@ uniform sampler2D luz : source_color, filter_linear, repeat_disable;
 uniform vec4 luz_rect = vec4(0.0, 0.0, 84.0, 48.0);   // x0, z0, ancho, fondo (m)
 uniform float ganancia = 1.25;                         // la lámina es gris 0,8: 1/0,8
 uniform float piso = 0.05;                             // mínimo para que el propio operador no desaparezca del todo
-uniform float arma = 0.0;                              // 1 = arma: color original completo + tono por cara (volumen) y la luz del render sólo tiñe
+uniform float arma = 0.0;                              // 1 = arma: color real + tono por cara (volumen) y la luz del render sólo tiñe
+uniform float tinte_arma = 0.2;                        // cuánto la tiñe la luz: poco en el equipo propio, mucho en el rival (que no brille en lo oscuro)
 varying vec3 vc;
 varying vec3 lz;
 varying float top;
@@ -34,12 +35,9 @@ void vertex() {
 	vc = COLOR.rgb;
 }
 void fragment() {
-	vec3 q = use_vc ? floor(vc * levels + 0.5) / levels : base.rgb;
-	vec3 body = q * lz * mix(0.72, 1.0, top);
-	vec3 c = use_vc ? vc : base.rgb;                       // arma: sin aplanar
-	c = pow(c, vec3(2.0)) * 1.35;                          // la piel es pálida (gris 0,4–0,7): más contraste entre piezas, metal más oscuro
-	c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.15); // algo más de saturación (madera, arena, bronce) sin azular el acero
-	vec3 gun = c * tono * min(mix(vec3(1.0), lz, 0.2), vec3(1.2));
+	vec3 c = use_vc ? vc : base.rgb;                       // colores reales (sin aplanar en niveles)
+	vec3 body = c * lz * mix(0.72, 1.0, top);
+	vec3 gun = c * tono * min(mix(vec3(1.0), lz, tinte_arma), vec3(1.2));
 	ALBEDO = mix(body, gun, arma);
 }"""
 
@@ -165,14 +163,18 @@ static func _convert(src_m: Material, floor_v := 0.06, gun := false) -> ShaderMa
 	if src == null or src.shader == null:
 		return null
 	var path := src.shader.resource_path
-	var vc := path.ends_with("tech_color_vc.gdshader")
+	var real := path.ends_with("arma_color.gdshader")      # armas con sus colores reales (tools/weapon_skin/color_real.gd)
+	var vc := real or path.ends_with("tech_color_vc.gdshader")
 	if not vc and not path.ends_with("tech_color.gdshader"):
 		return null
+	if real:
+		gun = true
 	var sm := ShaderMaterial.new()
 	sm.shader = shader()
 	sm.set_shader_parameter("use_vc", vc)
 	sm.set_shader_parameter("piso", floor_v)
 	sm.set_shader_parameter("arma", 1.0 if gun else 0.0)
+	sm.set_shader_parameter("tinte_arma", 0.2 if floor_v > 0.2 else 0.75)
 	if not vc:
 		var bc = src.get_shader_parameter("base")
 		sm.set_shader_parameter("base", bc if bc != null else Color(0.8, 0.8, 0.8))

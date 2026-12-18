@@ -18,7 +18,7 @@ void vertex() {
 }
 void fragment() {
 	vec3 n = normalize(wn);
-	vec3 a = use_vc ? floor(vc * levels + 0.5) / levels : base.rgb;
+	vec3 a = use_vc ? vc : base.rgb;                       // colores reales (sin aplanar en niveles)
 	float d = clamp(dot(n, normalize(SUN)) * 0.5 + 0.5, 0.0, 1.0);
 	d = smoothstep(0.2, 0.85, d);
 	float top = clamp(n.y * 0.5 + 0.5, 0.0, 1.0);
