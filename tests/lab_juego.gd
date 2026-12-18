@@ -35,6 +35,13 @@ func _ready() -> void:
 		await _shot(out, n + "_puente", g)
 		_poner(g, Vector3(37, -4.6, 24.7), 270) # túnel
 		await _shot(out, n + "_tunel", g)
+	for v in [1, 2]:
+		g._aplicar_vista(v)
+		for pdeg in [35.0, -30.0]:
+			_poner(g, Vector3(37, 0, 15), 270)
+			g.player.pitch = deg_to_rad(pdeg)
+			await _shot(out, "%s_pitch_%d" % ["tp" if v == 1 else "pp", int(pdeg)], g)
+		g.player.pitch = 0.0
 	g._aplicar_vista(1)
 	_poner(g, Vector3(1.3, -4.6, 15.6), 0)
 	g.player.inp.move = Vector2(0, 1)

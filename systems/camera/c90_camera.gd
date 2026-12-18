@@ -11,6 +11,7 @@ var rotar := false                        ## true = la cámara gira (suave) para
 var _yaw := 0.0                           ## rumbo actual de la cámara (0 = mira al norte, −z); f = (sin, 0, −cos)
 var vista := 0                            ## 0 = cenital · 1 = tercera persona · 2 = primera persona (Opt.vista)
 var _eye := 1.62                          ## altura de los ojos suavizada (de pie / agachado / tendido): no sigue el vaivén de la animación
+var _pitch := 0.0                         ## apuntado vertical suavizado (rad)
 var _tp_d := 2.4                          ## distancia de la cámara de tercera persona (se acorta si hay una pared detrás)
 var _ads_t := 0.0                         ## 0 = primera persona normal (el arma abajo a la derecha, se dispara igual) · 1 = mirando por la mira
 var _ads_xf := Transform3D.IDENTITY       ## transformación suavizada de la cámara en la mira
@@ -138,6 +139,9 @@ func _persona(rd: float) -> void:
 	_eye = lerpf(_eye, eye_want, clampf(rd * 6.0, 0.0, 1.0))
 	var f := _fwd()
 	var r := f.cross(Vector3.UP).normalized()
+	var pt := float(target.get("pitch")) if target.get("pitch") != null else 0.0
+	_pitch = lerpf(_pitch, pt, clampf(rd * (30.0 if vista == 2 else 18.0), 0.0, 1.0))
+	var dv := f * cos(_pitch) + Vector3.UP * sin(_pitch)          # mirada con el apuntado vertical
 	var pos: Vector3
 	var look: Vector3
 	if vista == 2:
@@ -145,8 +149,10 @@ func _persona(rd: float) -> void:
 		far = 40.0
 		# normal: a la altura de los ojos, adentro del frente de la cabeza (las caras de adentro no se dibujan), mirando derecho:
 		# el fusil, al hombro, queda abajo a la derecha y se dispara sin apuntar
-		pos = base + Vector3.UP * (_eye + 0.03) + f * 0.1 - r * 0.07
-		look = pos + f * 10.0 + Vector3.DOWN * 0.35
+		# el ojo gira con el apuntado vertical alrededor del hombro (como cabeza y fusil juntos): el arma queda en el mismo lugar de la pantalla
+		var hombro := base + Vector3.UP * (_eye - 0.24)
+		pos = hombro + (Vector3.UP * 0.27 + f * 0.1).rotated(r, _pitch) - r * 0.07
+		look = pos + dv * 10.0 + (Vector3.DOWN * 0.35).rotated(r, _pitch)
 		var mira := _mira()
 		var on := bool(target.get("ads")) and bool(target.get("apunta_ok")) and mira != Transform3D.IDENTITY
 		_ads_t = move_toward(_ads_t, 1.0 if on else 0.0, rd * 6.0)
@@ -164,7 +170,7 @@ func _persona(rd: float) -> void:
 		near = 0.25
 		far = 40.0
 		var pivot := base + Vector3.UP * (_eye * 0.95) + r * 0.45
-		var want_pos := pivot - f * 2.4 + Vector3.UP * 0.35
+		var want_pos := pivot - dv * 2.4 + Vector3.UP * 0.35          # la cámara orbita detrás: baja al mirar arriba, sube al mirar abajo
 		var d := 2.45
 		var q := PhysicsRayQueryParameters3D.create(pivot, want_pos, 1)
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -172,7 +178,7 @@ func _persona(rd: float) -> void:
 			d = maxf((hit.position as Vector3).distance_to(pivot) - 0.25, 0.35)
 		_tp_d = minf(d, lerpf(_tp_d, d, clampf(rd * 3.0, 0.0, 1.0)))       # se acerca enseguida (pared), se aleja despacio
 		pos = pivot + (want_pos - pivot).normalized() * _tp_d
-		look = pivot + f * 9.0 + Vector3.DOWN * 0.9
+		look = pivot + dv * 9.0 + Vector3.DOWN * 0.9
 	var off := Vector3.ZERO
 	if _shake > 0.001:
 		_shake_t += rd * 40.0

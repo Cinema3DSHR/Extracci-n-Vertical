@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.80 Mirar libre en todas las direcciones (apuntado vertical)
+- Arrastrar arriba / abajo en la mitad derecha levanta o baja la mira (−60° a +70°; sensibilidad vertical de los ajustes). Vale también con el dedo del botón de disparo.
+- `c90_actor.pitch`: el disparo, el láser y el arma (IK) siguen el apuntado vertical; el tronco y la cabeza acompañan. Sólo en 1.ª/3.ª persona; en la cenital queda en 0 (disparo horizontal).
+- Cámara: 3.ª persona orbita detrás (baja al mirar arriba); 1.ª persona gira el ojo alrededor del hombro para que el fusil quede en su lugar de la pantalla.
+- Prueba `mirar` amplía: arrastrar arriba levanta mira, disparo y cámara; en la cenital el disparo vuelve a ser horizontal. 20 pruebas, 0 fallas.
+
 ## 0.79 Mirar libre táctil (1.ª/3.ª persona) + segundo botón de disparo + animaciones de escalera
 - `systems/core/c90_mirar.gd` (paquete de código, sin tocar Hud ni PlayerController): se quita el joystick derecho; arrastrar en cualquier parte libre de la mitad derecha gira la vista.
   El botón de disparo de fábrica pasa a la izquierda, arriba del joystick de movimiento (movible en el editor de controles). Quien aprieta disparo y arrastra el mismo dedo dispara y gira a la vez.

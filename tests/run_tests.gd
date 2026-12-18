@@ -213,6 +213,20 @@ func t_mirar() -> String:
 		err = "arrastrar a la derecha no giró la vista"
 	if err == "" and angle_difference(a0, a1) > 0.0:
 		err = "arrastrar a la derecha giró hacia la izquierda (%.3f → %.3f → %.3f, sens %.2f)" % [a0, a_mid, a1, Settings.aim_sens_h]
+	# arrastrar hacia ARRIBA: apunta arriba (cámara y disparo)
+	var dr3 := InputEventScreenDrag.new()
+	dr3.index = 3
+	dr3.position = t.position + Vector2(0, -120)
+	dr3.relative = Vector2(0, -120)
+	_toque(g, dr3)
+	for i in 30:
+		await get_tree().process_frame
+	if err == "" and g.player.pitch < deg_to_rad(10.0):
+		err = "arrastrar hacia arriba no levantó la mira (pitch %.2f)" % g.player.pitch
+	if err == "" and g.player.fire_dir().y < 0.15:
+		err = "el disparo no sale hacia arriba: %s" % str(g.player.fire_dir())
+	if err == "" and (-g.camera.global_basis.z).y < 0.05:
+		err = "la cámara no mira hacia arriba: %s" % str(-g.camera.global_basis.z)
 	t.pressed = false
 	_toque(g, t)
 	await get_tree().physics_frame
@@ -246,6 +260,8 @@ func t_mirar() -> String:
 	g._aplicar_vista(0)
 	for i in 6:
 		await get_tree().physics_frame
+	if err == "" and absf(g.player.fire_dir().y) > 0.001:
+		err = "en la cenital el disparo no es horizontal"
 	if err == "" and g.hud.right_stick.size == Vector2.ZERO:
 		err = "en la cenital no volvió el joystick derecho"
 	g.queue_free()

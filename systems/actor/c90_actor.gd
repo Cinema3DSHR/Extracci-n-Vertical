@@ -152,6 +152,7 @@ func _stick(v: Vector2) -> Vector2:
 	return Vector2(v.x * c + v.y * sn, -v.x * sn + v.y * c)
 
 var vista_1p := false                    ## primera persona: del láser sólo se ve el punto (el rayo pasaría pegado a la cámara)
+var pitch := 0.0                         ## apuntado VERTICAL (rad, + = arriba). Sólo en 1.ª/3.ª persona (mirar libre); en la cenital queda en 0
 var vista_persona := false               ## primera/tercera persona: el stick derecho GIRA la vista (izquierda/derecha) en vez de señalar una dirección
 var ads := false                         ## primera persona: APUNTAR apretado (la cámara pasa a los aparatos de puntería del arma)
 var apunta_ok := false                   ## el arma está arriba, apuntando (clip «apunta» y el IK sosteniéndola): recién ahí la cámara va a la mira
@@ -203,10 +204,11 @@ func fire_dir() -> Vector3:
 	var sway := 0.0
 	if injuries.arm > 0.0 or injuries.head > 0.0 or injuries.hand > 0.0:
 		sway = (sin(_time * 2.1) * 0.6 + sin(_time * 5.3) * 0.4) * deg_to_rad(2.5) * (injuries.aim_penalty() - 1.0)
-	return aim_world().rotated(Vector3.UP, sway)
+	var p := pitch if vista_persona else 0.0
+	return (aim_world() * cos(p) + Vector3.UP * sin(p)).rotated(Vector3.UP, sway)
 
 func aim_pitch() -> float:
-	return 0.0
+	return pitch if vista_persona else 0.0
 
 # ---------------------------------------------------------------- movimiento en el plano del piso
 
@@ -458,6 +460,10 @@ func _update_visual(delta: float) -> void:
 		ik.left_grip_weight = 0.0 if (_melee_keep or proc_anim != "") else 1.0
 	ik.spine_pitch = _flinch.x + (drag_bend * MV.smooth((_back - 0.6) / 0.4) if _drag != null else 0.0) + float(pose.get("bend", 0.0))   # arrastrando: se inclina sobre el herido para tomarlo del chaleco, recién con el fusil ya en la espalda
 	ik.head_pitch = 0.0
+	if _ik_w > 0.001 and not xik.puppet:          # apuntar arriba / abajo: el tronco acompaña (la cabeza un poco menos), como en el Actor base
+		var ap := clampf(aim_pitch(), deg_to_rad(-70), deg_to_rad(80))
+		ik.spine_pitch += ap * (0.5 + 0.2 * absf(ap) / deg_to_rad(80.0)) * _ik_w
+		ik.head_pitch = ap * 0.25 * _ik_w
 	ik.spine_roll = _lean * deg_to_rad(30.0) + _flinch.z
 	ik.head_roll = _lean * deg_to_rad(6.0) - _sh * deg_to_rad(10.0)
 	xik.shoulder_l = _sh if (aiming and pose.is_empty()) else 0.0
