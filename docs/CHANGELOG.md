@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.75 LAB-02: laboratorio de dos torres (vista previa sin render)
+- Mapa nuevo **interior** a escala real según el HTML del dueño: dos torres de tres niveles unidas por **puente elevado**, **galería de planta media** y **túnel de servicio**, con escaleras, 45 ambientes temáticos, coberturas y luz baja (`docs/LABORATORIO.md`).
+- `tools/laboratorio/layout.py` genera `data/maps/laboratorio.json`; `tools/laboratorio/validar.py` es el validador nuevo de **varios niveles**: 0 fallas. El validador encontró dos puertas que daban al hueco de la escalera (servidores y control), y ya se movieron.
+- Vista previa en Godot (`tools/laboratorio/vista.tscn`) con luces sólo de vista previa. **No se horneó** y todavía no está en el juego. Verificado en el contenedor; no probado en el Z2356.
+
 ## 0.74 Cámara de muerte con anatomía; miembros cortados con los colores del personaje
 - **Cámara de muerte (C90 y Hacienda):** además de la cámara lenta, ahora se encienden los rayos X de la anatomía (lo mismo que la toma de Black Veil: `AnatomyBody.show_killcam`): la ropa se abre alrededor de la herida principal (y hasta 3 más) y se ven huesos, órganos y vasos rotos; al terminar la toma (2 s) se apagan. La ropa que queda alrededor del corte conserva los colores del personaje (el material de rayos X leía una textura que los personajes ya no tienen) y no usa luces del motor.
 - **Miembros cortados:** salían blancos porque la piel del personaje guarda debajo el material «papel» del dibujo técnico y el corte copiaba ése. Ahora el miembro suelto usa el color real de los vértices, con el mismo estilo que el resto del cuerpo (red de luz de la Hacienda).

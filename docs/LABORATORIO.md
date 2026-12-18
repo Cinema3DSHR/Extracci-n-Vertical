@@ -1,0 +1,34 @@
+# LAB-02 · Complejo táctico (laboratorio de dos torres)
+
+Mapa **interior** para modos por equipos, que se juega sólo en 1.ª y 3.ª persona. La referencia es el HTML que pasó el dueño el 18/12/2026 (`LAB02_Complejo_Tactico_3_Rutas_CORREGIDO.html`).
+Sólo se armaron las instalaciones; el patio exterior no se hizo.
+
+## Estado
+- **Vista previa SIN render** (Godot, luces de vista previa) entregada al dueño. **No se horneó nada.** El horneado en Cinema3DSHR se hace recién cuando el dueño dé el OK.
+- Todavía no está integrado al juego. Falta un script del paquete que levante colisiones, pisos y rampas y haga que el operador siga la altura del piso: `c90_actor` hoy fija y = 0.
+
+## Planta (a escala real)
+- **Dos torres de 24 × 30 m** (A al oeste, B al este, espejo de A), con tres niveles cada una: subsuelo −4,6 m, planta baja 0 y planta 1 +4,6 m (4,3 m de pared y losa de 0,3 m).
+- **Tres rutas entre las torres** (26 m de separación):
+  1. **Puente elevado vidriado** (P1, al norte).
+  2. **Galería de planta media** (PB), con el núcleo de descontaminación en el medio.
+  3. **Túnel de servicio minero** (S, al sur), con rieles y vagonetas.
+- **Núcleo de escalera** en cada torre (x 0–6, z 10–18): dos tramos por nivel, cada uno es una «rampa» en el JSON.
+- **Bases:** equipo A en el Vestíbulo de seguridad A y equipo B en el de la torre B.
+- **Ambientes:** 45 en total. Planta baja: vestíbulo, análisis, servidores, seguridad, esclusa y distribuidor. Planta 1: vestuario/descontaminación, genética, control, criogenia, reuniones y antesala del puente. Subsuelo: residuos, andén del túnel, tablero eléctrico, máquinas, bombas y pasillo técnico.
+- **Coberturas** marcadas `"a_proposito": true`: bancos, cajas militares, barreras, palets, vagonetas y tanques.
+- **Ambientación:** carteles temáticos (riesgo biológico, nombres de sala sobre cada puerta con lector de tarjeta, carteles de nivel y de ruta) y afiches. En paredes: lavaojos, gabinetes de incendio, tableros y caños. En techo: ductos, rociadores y cámaras de seguridad.
+- **Luz:** pocas luces encendidas, así que el ambiente queda oscuro.
+
+## Herramientas
+| Archivo | Qué hace |
+|---|---|
+| `tools/laboratorio/layout.py` | Genera `data/maps/laboratorio.json` (una sola descripción: partes, pisos, rampas, accesos, ambientes, luces, equipos). |
+| `tools/laboratorio/validar.py` | Valida las reglas del dueño en los tres niveles: puertas de 1,0 × 2,05 m o más, nada tapa un paso, se llega a todo desde las dos bases (las escaleras incluidas) y el cupo de cada ambiente. **Debe dar 0 fallas.** Con `--imagen <carpeta>` deja una imagen por nivel. |
+| `tools/laboratorio/vista.tscn` | Vista previa sin render: cortes por nivel y tomas interiores. Las OmniLight son sólo de vista previa; en el juego la luz viene horneada. |
+
+```
+python3 tools/laboratorio/layout.py
+python3 tools/laboratorio/validar.py
+xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 tools/laboratorio/vista.tscn -- fotos_hacienda/lab [toma ...]
+```

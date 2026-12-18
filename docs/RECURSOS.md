@@ -157,3 +157,6 @@ originales ni intermedios (`fuentes_privadas/` ignorada). Completado con corazó
   rusty_metal_02, aerial_rocks_02, forrest_ground_01, brick_wall_10). Modelos: piezas simples generadas por código (sin recursos externos).
 * v2 (15/12/2026): `assets/hacienda/<estilo>/` (orto_k.webp, luz.webp) = render propio de Cinema3DSHR (Release `hacienda-estilos-v1`,
   flujo `fotos_hacienda.yml`) con las mismas texturas CC0. Las referencias de ambiente que mandó el dueño se usaron sólo como ejemplo, sin copiarlas.
+
+## LAB-02 · Complejo táctico (18/12/2026)
+- Referencia de diseño: `LAB02_Complejo_Tactico_3_Rutas_CORREGIDO.html`, que pasó el dueño por el chat (no se sube al repo). La geometría se genera entera con `tools/laboratorio/layout.py` (formas simples propias, sin modelos externos).
