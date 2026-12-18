@@ -89,11 +89,16 @@ func t_scripts() -> String:
 func t_laboratorio() -> String:
 	var M = load("res://systems/map/laboratorio_map.gd").new()
 	add_child(M)
+	var t0 := Time.get_ticks_msec()
 	M.build()
+	print("  LAB-02: mapa armado en %d ms (89 mallados + atlas en baja)" % (Time.get_ticks_msec() - t0))
 	M.set_process(false)                 # la prueba maneja foco y cámara a mano
 	var err := ""
 	if M.zonas.size() != 89:
 		err = "zonas: %d (se esperaban 89)" % M.zonas.size()
+	for id in M.zonas:
+		if err == "" and (M.zonas[id].mi == null or M.zonas[id].baja == null):
+			err = "la zona %s no quedó armada en baja" % id
 	# conectividad: todas las zonas se alcanzan desde la del inicio, sin tope de saltos
 	var z0: String = M.zona_de_punto(M.start)
 	if err == "" and z0 == "":
@@ -122,9 +127,11 @@ func t_laboratorio() -> String:
 		var a_n: int = M.cargadas
 		var otro := false
 		for id in M.zonas:
-			if M.zonas[id].nodo != null and M.zonas[id].nivel == "S":
+			if M.zonas[id].alta and M.zonas[id].nivel == "S":
 				otro = true
-		if a_n < 2 or a_n > M.MAX_ZONAS:
+		if M.dibujadas <= a_n:
+			err = "no se dibuja nada en baja más allá de lo cargado en alta (%d dibujadas, %d en alta)" % [M.dibujadas, a_n]
+		elif a_n < 2 or a_n > M.max_alta:
 			err = "cercanía: %d zonas cargadas" % a_n
 		elif otro:
 			err = "cercanía: cargó zonas del subsuelo estando en el puente"
@@ -137,7 +144,7 @@ func t_laboratorio() -> String:
 			var oeste := 0
 			var este := 0
 			for id in M.zonas:
-				if M.zonas[id].nodo != null:
+				if M.zonas[id].alta:
 					if (M.zonas[id].centro as Vector2).x < 20.0:
 						oeste += 1
 					if (M.zonas[id].centro as Vector2).x > 54.0:
@@ -146,15 +153,15 @@ func t_laboratorio() -> String:
 				err = "campo visual: no cargó nada nuevo al mirar al oeste (%d → %d)" % [a_n, b_n]
 			elif este > 0:
 				err = "campo visual: cargó %d zonas detrás de la cámara" % este
-			elif b_n > M.MAX_ZONAS:
-				err = "campo visual: %d zonas (tope %d)" % [b_n, M.MAX_ZONAS]
+			elif b_n > M.max_alta:
+				err = "campo visual: %d zonas (tope %d)" % [b_n, M.max_alta]
 			if err == "":
 				# al girar 180° las del oeste se sueltan (pasada la vida mínima) y aparecen las del este
 				OS.delay_msec(int((M.VIDA_MIN + 0.3) * 1000.0))        # reloj real (con --fixed-fps los temporizadores del motor no sirven)
 				M._cam_fwd = Vector3(1, 0, 0)
 				M._actualizar(true)
 				for id in M.zonas:
-					if M.zonas[id].nodo != null and (M.zonas[id].centro as Vector2).x < 8.0:
+					if M.zonas[id].alta and (M.zonas[id].centro as Vector2).x < 8.0:
 						err = "campo visual: no soltó la zona %s al girar (pr %.1f, edad %.1f, foco %s)" % [id, M.prioridad(id, M._focus, M.saltos_desde(M.zona_actual), true, M._cam_fwd, 70.0), Time.get_ticks_msec() * 0.001 - float(M.zonas[id].t), str(M._focus)]
 	if err == "":
 		var P = load("res://systems/audio/c90_pasos.gd")

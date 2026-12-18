@@ -105,7 +105,12 @@ llA, llB = flood(semi["A"]), flood(semi["B"])
 ambas = [a & b for a, b in zip(llA, llB)]
 
 # --- 1 y 2. puertas y pasos
-muebles = [(k, p) for k, p in solidos if p.get("tag") not in PAREDES and not p.get("a_proposito")]
+# delante de una puerta no vale NADA a la altura del cuerpo: ni coberturas «a propósito» ni cosas colgadas sin colisión (trajes, pizarras)
+ESTRUCTURA = {"pared", "dintel", "vidrio", "losa", "techo_losa", "cielorraso", "luminaria", "escalon", "zanca", "baranda", "descanso",
+              "marco", "marco_mina", "parante", "techo", "rociador", "detector", "camara", "franja", "puerta", "hoja", "lector", "piso_pintado",
+              "linea", "riel", "durmiente", "zocalo", "franja_equipo", "poste", "farol"}
+muebles = [(k, p) for k, p in enumerate(S["partes"]) if p.get("tag") not in ESTRUCTURA and p["s"] != "cartel"
+           and p["y0"] + p["t"][1] > S["niveles"].get(p.get("nivel"), -99) + 0.25]
 for a in S["accesos"]:
     x, z = a["c"]; w = a["w"]; ori = a["ori"]; y = S["niveles"][a["nivel"]]
     if w < 1.0: fallas.append(f"{a['nivel']} puerta ({x:.1f},{z:.1f}): ancho {w} m (mínimo 1,0)")
@@ -135,6 +140,33 @@ def cupo(region):
         if j % 2 or i % 2: continue
         if all((j - a) ** 2 + (i - b) ** 2 >= paso * paso for (a, b) in puestos): puestos.append((j, i))
     return len(puestos)
+# --- 6. PASOS ANGOSTOS (dueño 18/12: «que no me quede trabado entre 2 objetos»): entre muebles, o mueble y pared, o hay paso cómodo
+# (≥ 0,9 m libres) o no entra el cuerpo. Una franja por la que el centro del operador pasa pero con menos de 0,9 m es una trampa.
+def _erosion(m):
+    r = m.copy()
+    r[1:, :] &= m[:-1, :]; r[:-1, :] &= m[1:, :]; r[:, 1:] &= m[:, :-1]; r[:, :-1] &= m[:, 1:]
+    return r
+def _dilatar(m):
+    r = m.copy()
+    r[1:, :] |= m[:-1, :]; r[:-1, :] |= m[1:, :]; r[:, 1:] |= m[:, :-1]; r[:, :-1] |= m[:, 1:]
+    return r
+angostos = []
+for n, c in enumerate(capas):
+    if c.get("rampa"): continue
+    L = c["libre"] & (llA[n] | llB[n])
+    ancho = _dilatar(_dilatar(_erosion(_erosion(L))))       # lo que tiene ≥ 0,5 m de centro libre (≈ 1,1 m de paso)
+    fino = L & ~ancho
+    # sólo cuenta si es un pasaje entre dos zonas anchas (no el borde de una sala): celdas finas con ancho a los dos lados opuestos
+    pas = fino & ((np.roll(ancho, 3, 0) & np.roll(ancho, -3, 0)) | (np.roll(ancho, 3, 1) & np.roll(ancho, -3, 1)))
+    for (j, i) in zip(*np.nonzero(pas)):
+        angostos.append((c["n"], XS[i], ZS[j]))
+if angostos:
+    vistos = []
+    for (cn, x, z) in angostos:
+        if all(abs(x - a) > 1.0 or abs(z - b) > 1.0 or cn != q for (q, a, b) in vistos): vistos.append((cn, x, z))
+    for (cn, x, z) in vistos:
+        fallas.append(f"{cn}: paso angosto (menos de ~1 m entre obstáculos) en ({x:.1f}, {z:.1f})")
+
 informe = []
 for amb in S["ambientes"]:
     x0, z0, x1, z1 = amb["rect"]; y = amb["y"]; g = rect_mask(x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.05)

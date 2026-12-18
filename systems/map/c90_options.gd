@@ -28,6 +28,12 @@ static var inclina := 0.03     ## cuánto se asoma al inclinarse (m)
 static var fire2 := false        ## segundo botón de disparo (mirar libre, 1.ª/3.ª persona)
 static var fire2_x := 0.88
 static var fire2_y := 0.62
+static var fov_1p := 70.0        ## campo visual en 1.ª persona (°)
+static var fov_3p := 62.0        ## campo visual en 3.ª persona (°)
+static var dist_3p := 2.4        ## distancia de la cámara detrás del operador en 3.ª persona (m)
+static var lado_3p := 0.45        ## corrimiento de la cámara hacia el hombro en 3.ª persona (m)
+static var invertir_y := false        ## mirar libre: arrastrar hacia arriba baja la mira
+static var zonas_alta := 14        ## zonas del mapa en alta calidad a la vez (más = más memoria)
 static var _loaded := false
 
 ## Vuelve todas las opciones a su valor de fábrica (y guarda). Los valores son los iniciales de arriba.
@@ -51,6 +57,12 @@ static func reset() -> void:
 	cono = 130.0
 	inclina = 0.03
 	fire2 = false
+	fov_1p = 70.0
+	fov_3p = 62.0
+	dist_3p = 2.4
+	lado_3p = 0.45
+	invertir_y = false
+	zonas_alta = 14
 	fire2_x = 0.88
 	fire2_y = 0.62
 	save()
@@ -79,6 +91,12 @@ static func load_opts() -> void:
 		vision = bool(cf.get_value("c90", "vision", vision))
 		cono = clampf(float(cf.get_value("c90", "cono", cono)), 60.0, 220.0)
 		inclina = clampf(float(cf.get_value("c90", "inclina", inclina)), 0.05, 0.5)
+		fov_1p = clampf(float(cf.get_value("c90", "fov_1p", fov_1p)), 55.0, 95.0)
+		fov_3p = clampf(float(cf.get_value("c90", "fov_3p", fov_3p)), 50.0, 90.0)
+		dist_3p = clampf(float(cf.get_value("c90", "dist_3p", dist_3p)), 1.4, 4.5)
+		lado_3p = clampf(float(cf.get_value("c90", "lado_3p", lado_3p)), 0.0, 0.9)
+		invertir_y = bool(cf.get_value("c90", "invertir_y", invertir_y))
+		zonas_alta = clampi(int(cf.get_value("c90", "zonas_alta", zonas_alta)), 6, 24)
 		fire2 = bool(cf.get_value("c90", "fire2", fire2))
 		fire2_x = clampf(float(cf.get_value("c90", "fire2_x", fire2_x)), 0.5, 0.97)
 		fire2_y = clampf(float(cf.get_value("c90", "fire2_y", fire2_y)), 0.1, 0.95)
@@ -104,6 +122,12 @@ static func save() -> void:
 	cf.set_value("c90", "cono", cono)
 	cf.set_value("c90", "inclina", inclina)
 	cf.set_value("c90", "fire2", fire2)
+	cf.set_value("c90", "fov_1p", fov_1p)
+	cf.set_value("c90", "fov_3p", fov_3p)
+	cf.set_value("c90", "dist_3p", dist_3p)
+	cf.set_value("c90", "lado_3p", lado_3p)
+	cf.set_value("c90", "invertir_y", invertir_y)
+	cf.set_value("c90", "zonas_alta", zonas_alta)
 	cf.set_value("c90", "fire2_x", fire2_x)
 	cf.set_value("c90", "fire2_y", fire2_y)
 	cf.save(PATH)

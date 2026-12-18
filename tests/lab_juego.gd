@@ -49,6 +49,9 @@ func _ready() -> void:
 		await get_tree().physics_frame
 	g.player.inp.move = Vector2(0, 1)
 	await _shot(out, "escalera_subiendo", g)
+	g._toggle_panel()
+	await _shot(out, "panel_opciones", g)
+	g._toggle_panel()
 	Opt.vista = 0                      # no dejar la vista guardada en 1.ª persona (afectaría a las otras pruebas)
 	Opt.save()
 	get_tree().quit()

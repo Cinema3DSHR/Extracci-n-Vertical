@@ -4,34 +4,38 @@ extends "res://systems/map/c90_map.gd"
 ## mallado en coordenadas de Godot; indice.json trae los encabezados). Godot sólo dibuja esas zonas, el vidrio grande, las colisiones y lo vivo:
 ## nada de luces ni sombras del motor.
 ##
-## CARGA DE ZONAS (se juega en 1.ª y 3.ª persona, así que no alcanza con un círculo):
-##  1. CERCANÍA: zonas del MISMO nivel a `radius` m (en horizontal); de otro nivel sólo las pegadas (cajas de escalera, vidrio del puente).
-##  2. CAMPO VISUAL: zonas dentro del cono de la cámara (fov + margen) hasta VER_MAX m, pero sólo si se llega a ellas pasando por a lo sumo
-##     SALTOS puertas/escaleras desde la zona del operador (grafo de zonas unidas por `accesos` y escaleras): lo que queda detrás de una pared
-##     gruesa no se carga aunque caiga en el cono.
-##  3. Histéresis: se sueltan a radius + KEEP_EXTRA / con el cono ensanchado, y no antes de VIDA_MIN s de cargadas (sin parpadeo al girar).
-##  4. Tope de memoria: MAX_ZONAS cargadas a la vez (se sueltan primero las menos urgentes).
+## DIBUJADO (dueño 18/12: «que se dibuje lo que veo; lo que no veo, precargado; lejos nunca negro»):
+##  · TODAS las zonas están siempre en memoria con su atlas en BAJA (1/8, ~9 px/m) y su mallado binario: nada aparece tarde ni se ve negro.
+##    Se dibujan las que están a ≤ SALTOS_DIBUJO puertas/escaleras de la zona del operador (y Godot descarta solo lo que queda fuera de cámara).
+##  · ALTA calidad (70 px/m) donde importa: zonas del mismo nivel a `radius` m (de otro nivel, sólo lo pegado) y las que caen en el cono de la
+##    cámara (fov/2 + margen, hasta VER_MAX m) a ≤ SALTOS puertas. El atlas en alta se pide al hilo de carga y se cambia en el material
+##    (uno por cuadro, para no trabar); al alejarse vuelve el de baja. Histéresis + vida mínima: sin parpadeo al girar. Tope MAX_ALTA.
+##  · Al armar el mapa los mallados se leen en paralelo (WorkerThreadPool) con bytes_to_var: no se recorre JSON en el teléfono.
 ## Sin class_name (paquete de código).
 
 const DIR_Z := "res://assets/laboratorio/horneado/"
 const ALTO_N := 4.6
-const VER_MAX := 34.0
-const SALTOS := 3
-const CONO_EXTRA := 14.0        ## grados que se suman al medio campo visual (cargar antes de que entre en pantalla)
-const CONO_SUELTA := 30.0       ## grados extra para SOLTAR (histéresis)
+const VER_MAX := 40.0
+const SALTOS := 3               ## puertas/escaleras para pedir ALTA por el cono de la cámara
+const SALTOS_DIBUJO := 7        ## puertas/escaleras hasta donde se dibuja (en baja o alta)
+const CONO_EXTRA := 16.0        ## grados que se suman al medio campo visual (pedir antes de que entre en pantalla)
+const CONO_SUELTA := 32.0       ## grados extra para SOLTAR (histéresis)
 const VIDA_MIN := 2.0
-const MAX_ZONAS := 18
 const MAX_PEND := 2             ## pedidos al hilo de carga a la vez
-const OTRO_NIVEL := 7.0         ## de otro nivel sólo se cargan zonas a esta distancia horizontal o menos
+const OTRO_NIVEL := 7.0         ## de otro nivel sólo se pide alta a esta distancia horizontal o menos
+static var max_alta := 14       ## zonas en alta a la vez (opción «Calidad del mapa» del panel)
 
-var zonas: Dictionary = {}      ## id → {rect, y, nivel, centro, vecinos, nodo, pedido, t, amb}
+var zonas: Dictionary = {}      ## id → {rect, y, nivel, centro, vecinos, mi, mat, baja, alta, pedido, t, amb}
 var zona_actual := ""
-var cargadas := 0
+var cargadas := 0               ## zonas en ALTA
+var dibujadas := 0
 var vidrio_nodo: MeshInstance3D
 var _niveles: Dictionary = {}
 var _cam_fwd := Vector3.ZERO
 var _cam_fov := 70.0
 var _pend_n := 0
+var _mallas := {}               ## id → [PackedVector3Array, PackedVector2Array] (lo arman los hilos al empezar)
+var _mutex := Mutex.new()
 
 func _init() -> void:
 	data_path = "res://data/maps/laboratorio.json"
@@ -49,12 +53,13 @@ func build() -> void:
 	_build_collisions()
 	_build_border()
 	_build_glass()
-	_load_zones()
-	baked = not zonas.is_empty()
-	has_bake = baked
 	_mat_proto = _material()
 	_mat_proto.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 	_mat_proto.render_priority = 0
+	max_alta = Opt.zonas_alta
+	_load_zones()
+	baked = not zonas.is_empty()
+	has_bake = baked
 	process_priority = 1000
 
 # ------------------------------------------------------------------------------------------------ colisiones y vidrio
@@ -152,8 +157,56 @@ func _load_zones() -> void:
 		var z: Dictionary = idx[id]
 		var rc: Array = z.rect
 		var rr := Rect2(float(rc[0]), float(rc[1]), float(rc[2]) - float(rc[0]), float(rc[3]) - float(rc[1]))
-		zonas[id] = {"rect": rr, "y": float(z.y), "nivel": str(z.nivel), "centro": rr.get_center(), "vecinos": [], "nodo": null, "pedido": false, "t": 0.0, "amb": str(z.ambiente)}
+		zonas[id] = {"rect": rr, "y": float(z.y), "nivel": str(z.nivel), "centro": rr.get_center(), "vecinos": [], "mi": null, "mat": null,
+			"baja": null, "alta": false, "pedido": false, "t": 0.0, "amb": str(z.ambiente), "bytes": int(z.get("bytes", 0))}
 	_armar_grafo()
+	# mallados en paralelo (cada hilo lee y descomprime uno) y atlas en baja; las mallas se crean acá, en el hilo principal
+	var ids: Array = zonas.keys()
+	var tarea := WorkerThreadPool.add_group_task(func(i: int): _leer_malla(ids[i]), ids.size())
+	for id in ids:
+		zonas[id].baja = load(DIR_Z + pref + id + "_b.webp") as Texture2D
+	WorkerThreadPool.wait_for_group_task_completion(tarea)
+	for id in ids:
+		_crear_zona(id)
+
+## (hilo) mallado binario: gzip con dos Variant seguidos (vértices y UV), ver tools/laboratorio/preparar_horneado.py
+func _leer_malla(id: String) -> void:
+	var fa := FileAccess.open(DIR_Z + pref + id + ".bin", FileAccess.READ)
+	if fa == null:
+		return
+	var raw := fa.get_buffer(fa.get_length()).decompress(int(zonas[id].bytes), FileAccess.COMPRESSION_GZIP)
+	if raw.size() < 8:
+		return
+	var n := raw.decode_u32(4)
+	var v = bytes_to_var(raw.slice(0, 8 + n * 12))
+	var uv = bytes_to_var(raw.slice(8 + n * 12))
+	_mutex.lock()
+	_mallas[id] = [v, uv]
+	_mutex.unlock()
+
+func _crear_zona(id: String) -> void:
+	var mm = _mallas.get(id)
+	if mm == null or not (mm[0] is PackedVector3Array) or (mm[0] as PackedVector3Array).is_empty():
+		return
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = mm[0]
+	arr[Mesh.ARRAY_TEX_UV] = mm[1]
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var mi := MeshInstance3D.new()
+	mi.name = "Zona_" + id
+	mi.mesh = mesh
+	var mat := _mat_proto.duplicate() as StandardMaterial3D
+	mat.albedo_texture = zonas[id].baja
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("no_tech", true)
+	mi.visible = false
+	add_child(mi)
+	zonas[id].mi = mi
+	zonas[id].mat = mat
+	_mallas.erase(id)
 
 ## Zonas vecinas: del mismo nivel que se tocan, las que comparte una puerta y las que une una escalera.
 func _armar_grafo() -> void:
@@ -221,7 +274,7 @@ func zona_de_punto(p: Vector3) -> String:
 	return best
 
 ## Saltos de grafo desde `desde` hasta cada zona (BFS con tope SALTOS).
-func saltos_desde(desde: String) -> Dictionary:
+func saltos_desde(desde: String, tope := SALTOS) -> Dictionary:
 	var dist := {}
 	if desde == "":
 		return dist
@@ -231,7 +284,7 @@ func saltos_desde(desde: String) -> Dictionary:
 	while i < cola.size():
 		var a: String = cola[i]
 		i += 1
-		if int(dist[a]) >= SALTOS:
+		if int(dist[a]) >= tope:
 			continue
 		for b in zonas[a].vecinos:
 			if not dist.has(b):
@@ -280,9 +333,7 @@ func _process(dt: float) -> void:
 	if not has_bake:
 		return
 	_t += dt
-	for id in zonas:
-		if zonas[id].pedido:
-			_terminar(id, false)
+	_un_pedido_listo()
 	if _t < 0.1 and not _first:
 		return
 	_t = 0.0
@@ -295,15 +346,26 @@ func _process(dt: float) -> void:
 
 func _actualizar(sync: bool) -> void:
 	zona_actual = zona_de_punto(_focus)
-	var saltos := saltos_desde(zona_actual)
+	var dib := saltos_desde(zona_actual, SALTOS_DIBUJO)
+	var saltos := {}
+	for id in dib:
+		if int(dib[id]) <= SALTOS:
+			saltos[id] = dib[id]
 	var ahora := Time.get_ticks_msec() * 0.001
 	var quiere: Array = []
+	dibujadas = 0
 	for id in zonas:
 		var z: Dictionary = zonas[id]
-		var pr := prioridad(id, _focus, saltos, z.nodo != null or z.pedido, _cam_fwd, _cam_fov)
+		var cerca := _dist_to_rect(Vector2(_focus.x, _focus.z), z.rect) <= 6.0 and absf(_focus.y - float(z.y)) < ALTO_N + 0.5
+		var ver: bool = dib.has(id) or cerca or zona_actual == ""
+		if z.mi != null:
+			(z.mi as MeshInstance3D).visible = ver
+			if ver:
+				dibujadas += 1
+		var pr := prioridad(id, _focus, saltos, z.alta or z.pedido, _cam_fwd, _cam_fov)
 		if pr >= 0.0:
 			quiere.append([pr, id])
-		elif z.nodo != null and ahora - float(z.t) > VIDA_MIN:
+		elif z.alta and ahora - float(z.t) > VIDA_MIN:
 			_soltar(id)
 	quiere.sort()
 	var n := 0
@@ -311,11 +373,11 @@ func _actualizar(sync: bool) -> void:
 		var id: String = q[1]
 		var z: Dictionary = zonas[id]
 		n += 1
-		if n > MAX_ZONAS:
-			if z.nodo != null and ahora - float(z.t) > VIDA_MIN:
+		if n > max_alta:
+			if z.alta and ahora - float(z.t) > VIDA_MIN:
 				_soltar(id)
 			continue
-		if z.nodo == null and not z.pedido and (sync or _pend_n < MAX_PEND):
+		if not z.alta and not z.pedido and (sync or _pend_n < MAX_PEND):
 			_pedir(id)
 	if sync:
 		for id in zonas:
@@ -330,67 +392,36 @@ func _pedir(id: String) -> void:
 	zonas[id].pedido = true
 	_pend_n += 1
 
-func _terminar(id: String, wait: bool) -> void:
+## Un solo atlas en alta por cuadro: el cambio de textura no traba (antes se armaban mallas desde JSON en el hilo principal).
+func _un_pedido_listo() -> void:
+	for id in zonas:
+		if zonas[id].pedido and _terminar(id, false):
+			return
+
+func _terminar(id: String, wait: bool) -> bool:
 	var path := DIR_Z + pref + id + ".webp"
 	if not wait:
 		var st := ResourceLoader.load_threaded_get_status(path)
-		if st == ResourceLoader.THREAD_LOAD_FAILED:
+		if st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 			zonas[id].pedido = false
 			_pend_n = maxi(_pend_n - 1, 0)
-			return
+			return false
 		if st != ResourceLoader.THREAD_LOAD_LOADED:
-			return
+			return false
 	var tex := ResourceLoader.load_threaded_get(path) as Texture2D
 	zonas[id].pedido = false
 	_pend_n = maxi(_pend_n - 1, 0)
-	if tex == null:
-		return
-	zonas[id].nodo = _build_zone(id, tex)
+	if tex == null or zonas[id].mat == null:
+		return false
+	(zonas[id].mat as StandardMaterial3D).albedo_texture = tex
+	zonas[id].alta = true
 	zonas[id].t = Time.get_ticks_msec() * 0.001
 	cargadas += 1
+	return true
 
 func _soltar(id: String) -> void:
 	var z: Dictionary = zonas[id]
-	if z.nodo != null:
-		(z.nodo as Node).queue_free()
-		z.nodo = null
+	if z.alta:
+		(z.mat as StandardMaterial3D).albedo_texture = z.baja
+		z.alta = false
 		cargadas -= 1
-
-## Zona horneada: una malla con su UV de atlas y su textura, sin luz (toda la luz ya está pintada).
-func _build_zone(id: String, tex: Texture2D) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Zona_" + id
-	var j = null
-	var fa := FileAccess.open(DIR_Z + pref + id + ".json.gz", FileAccess.READ)       # gzip estándar (no el formato comprimido propio de Godot)
-	if fa:
-		j = JSON.parse_string(fa.get_buffer(fa.get_length()).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
-	var m: Dictionary = j.get("malla", {}) if j is Dictionary else {}
-	var vf: Array = m.get("v", [])
-	if vf.is_empty():
-		add_child(root)
-		return root
-	var n: int = vf.size() / 3
-	var pv := PackedVector3Array()
-	var pu := PackedVector2Array()
-	pv.resize(n)
-	pu.resize(n)
-	var uf: Array = m.uv
-	for i in n:
-		pv[i] = Vector3(vf[i * 3], vf[i * 3 + 1], vf[i * 3 + 2])
-		pu[i] = Vector2(uf[i * 2], uf[i * 2 + 1])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = pv
-	arr[Mesh.ARRAY_TEX_UV] = pu
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	var mat := _mat_proto.duplicate() as StandardMaterial3D
-	mat.albedo_texture = tex
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("no_tech", true)
-	root.add_child(mi)
-	add_child(root)
-	return root

@@ -146,7 +146,7 @@ func _persona(rd: float) -> void:
 	var look: Vector3
 	if vista == 2:
 		near = 0.05
-		far = 40.0
+		far = 95.0                 # el laboratorio mide 74 m: a 40 m el fondo de la galería se cortaba en negro
 		# normal: a la altura de los ojos, adentro del frente de la cabeza (las caras de adentro no se dibujan), mirando derecho:
 		# el fusil, al hombro, queda abajo a la derecha y se dispara sin apuntar
 		# el ojo gira con el apuntado vertical alrededor del hombro (como cabeza y fusil juntos): el arma queda en el mismo lugar de la pantalla
@@ -162,16 +162,16 @@ func _persona(rd: float) -> void:
 			var k := _ads_t * _ads_t * (3.0 - 2.0 * _ads_t)
 			var hip := Transform3D(Basis.looking_at((look - pos).normalized(), Vector3.UP), pos)
 			var xf := hip.interpolate_with(_ads_xf, k)
-			fov = lerpf(fov, lerpf(70.0, _fov_mira(), k), clampf(rd * 8.0, 0.0, 1.0))
+			fov = lerpf(fov, lerpf(Opt.fov_1p, _fov_mira(), k), clampf(rd * 8.0, 0.0, 1.0))
 			_p = xf.origin
 			global_transform = xf
 			return
 	else:
 		near = 0.25
-		far = 40.0
-		var pivot := base + Vector3.UP * (_eye * 0.95) + r * 0.45
-		var want_pos := pivot - dv * 2.4 + Vector3.UP * 0.35          # la cámara orbita detrás: baja al mirar arriba, sube al mirar abajo
-		var d := 2.45
+		far = 95.0                 # el laboratorio mide 74 m: a 40 m el fondo de la galería se cortaba en negro
+		var pivot := base + Vector3.UP * (_eye * 0.95) + r * Opt.lado_3p
+		var want_pos := pivot - dv * Opt.dist_3p + Vector3.UP * 0.35          # la cámara orbita detrás: baja al mirar arriba, sube al mirar abajo
+		var d := Opt.dist_3p + 0.05
 		var q := PhysicsRayQueryParameters3D.create(pivot, want_pos, 1)
 		var hit := get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
@@ -184,7 +184,7 @@ func _persona(rd: float) -> void:
 		_shake_t += rd * 40.0
 		off = (r * sin(_shake_t * 1.3) + Vector3.UP * sin(_shake_t * 1.7 + 1.0)) * _shake * 0.03
 		_shake = move_toward(_shake, 0.0, rd * 1.6)
-	fov = lerpf(fov, 70.0 if vista == 2 else 62.0, clampf(rd * 4.0, 0.0, 1.0))
+	fov = lerpf(fov, Opt.fov_1p if vista == 2 else Opt.fov_3p, clampf(rd * 4.0, 0.0, 1.0))
 	if vista != 2:
 		_ads_t = 0.0
 	_p = pos

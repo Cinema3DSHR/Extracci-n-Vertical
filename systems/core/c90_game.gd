@@ -588,73 +588,107 @@ func _toggle_panel() -> void:
 	rst.custom_minimum_size = Vector2(0, 60)
 	rst.pressed.connect(_restaurar_opciones)
 	v.add_child(rst)
-	var t := Label.new()
-	t.text = "C90 · CÁMARA CENITAL"
-	t.add_theme_font_size_override("font_size", 20)
-	v.add_child(t)
-	_slider(v, "Altura de la cámara (m)", Opt.ALT_MIN, Opt.ALT_MAX, 0.5, Opt.altura, func(x): Opt.altura = x)
-	if map.baked:
-		_slider(v, "Inclinación de la cámara (90 = recta)", 55.0, 90.0, 1.0, Opt.tilt, func(x): Opt.tilt = x)
-	_slider(v, "Campo visual (°)", 20.0, 70.0, 1.0, Opt.fov, func(x): Opt.fov = x)
-	_slider(v, "Adelanto hacia donde apunta", 0.0, 0.5, 0.02, Opt.lead, func(x): Opt.lead = x)
-	_slider(v, "Radio de carga del mapa (m)", 8.0, 30.0, 1.0, Opt.radio, func(x): Opt.radio = x; map.radius = x)
+	var t1 := Label.new()
+	t1.text = "CÁMARA Y MIRA · 1.ª / 3.ª PERSONA"
+	t1.add_theme_font_size_override("font_size", 20)
+	v.add_child(t1)
+	var vs := OptionButton.new()
+	var solo_persona: bool = map.get("zonas") != null
+	for i in VISTAS.size():
+		vs.add_item("Cámara: " + VISTAS[i])
+		if solo_persona and i == 0:
+			vs.set_item_disabled(0, true)
+	vs.select(Opt.vista)
+	vs.item_selected.connect(func(i): _aplicar_vista(i); vs.select(Opt.vista))
+	v.add_child(vs)
+	_slider(v, "Sensibilidad horizontal (girar)", 0.2, 2.5, 0.05, Settings.aim_sens_h, func(x): Settings.aim_sens_h = x; Settings.save_settings())
+	_slider(v, "Sensibilidad vertical (subir / bajar)", 0.2, 2.5, 0.05, Settings.aim_sens_v, func(x): Settings.aim_sens_v = x; Settings.save_settings())
+	var iy := CheckButton.new()
+	iy.text = "Invertir el eje vertical"
+	iy.button_pressed = Opt.invertir_y
+	iy.toggled.connect(func(on): Opt.invertir_y = on; Opt.save())
+	v.add_child(iy)
+	_slider(v, "Campo visual 1.ª persona (°)", 55.0, 95.0, 1.0, Opt.fov_1p, func(x): Opt.fov_1p = x; Opt.save())
+	_slider(v, "Campo visual 3.ª persona (°)", 50.0, 90.0, 1.0, Opt.fov_3p, func(x): Opt.fov_3p = x; Opt.save())
+	_slider(v, "Distancia de la cámara en 3.ª persona (m)", 1.4, 4.5, 0.1, Opt.dist_3p, func(x): Opt.dist_3p = x; Opt.save())
+	_slider(v, "Cámara corrida al hombro en 3.ª persona (m)", 0.0, 0.9, 0.05, Opt.lado_3p, func(x): Opt.lado_3p = x; Opt.save())
+	var lz := CheckButton.new()
+	lz.text = "Láser del arma"
+	lz.button_pressed = Settings.laser
+	lz.toggled.connect(func(on): Settings.laser = on; Settings.save_settings())
+	v.add_child(lz)
+	var t2 := Label.new()
+	t2.text = "CONTROLES"
+	t2.add_theme_font_size_override("font_size", 20)
+	v.add_child(t2)
 	var f2 := CheckButton.new()
-	f2.text = "Segundo botón de disparo (1.ª/3.ª persona)"
+	f2.text = "Segundo botón de disparo"
 	f2.button_pressed = Opt.fire2
 	f2.toggled.connect(func(on): Opt.fire2 = on; Opt.save())
 	v.add_child(f2)
 	_slider(v, "Botón de disparo 2 · posición horizontal", 0.5, 0.97, 0.01, Opt.fire2_x, func(x): Opt.fire2_x = x; Opt.save())
 	_slider(v, "Botón de disparo 2 · posición vertical", 0.1, 0.95, 0.01, Opt.fire2_y, func(x): Opt.fire2_y = x; Opt.save())
 	_slider(v, "Velocidad de marcha (m/s)", 0.8, 4.0, 0.1, Opt.vel, func(x): Opt.vel = x)
-	_slider(v, "Cono de visión (°)", 60.0, 220.0, 5.0, Opt.cono, func(x): Opt.cono = x)
 	_slider(v, "Inclinación al asomarse (m)", 0.05, 0.5, 0.01, Opt.inclina, func(x): Opt.inclina = x)
-	var vc := CheckButton.new()
-	vc.text = "Visión limitada (oculta lo que no ve)"
-	vc.button_pressed = Opt.vision
-	vc.toggled.connect(func(on): Opt.vision = on; Opt.save(); if niebla: niebla.activo = on and Opt.vista == 0)
-	v.add_child(vc)
-	var vo := OptionButton.new()
-	for k in NieblaS.ORDEN:
-		vo.add_item(NieblaS.MODOS[k].nombre)
-	vo.select(maxi(NieblaS.ORDEN.find(Opt.vmodo), 0))
-	vo.item_selected.connect(func(i): Opt.vmodo = NieblaS.ORDEN[i]; Opt.save(); niebla.modo = Opt.vmodo)
-	v.add_child(vo)
-	var vs := OptionButton.new()
-	for k in VISTAS:
-		vs.add_item("Cámara: " + k)
-	vs.select(Opt.vista)
-	vs.item_selected.connect(func(i): _aplicar_vista(i))
-	v.add_child(vs)
-	var cg := CheckButton.new()
-	cg.text = "Cámara que GIRA con el apuntado (prueba; sticks relativos a la pantalla)"
-	cg.button_pressed = Opt.camrot == 1
-	cg.toggled.connect(func(on): Opt.camrot = 1 if on else 0; Opt.save(); camera.rotar = on)
-	v.add_child(cg)
-	var mk := CheckButton.new()
-	mk.text = "Ver marcos de paredes en lo oculto (saber qué habitaciones hay)"
-	mk.button_pressed = Opt.marcos
-	mk.toggled.connect(func(on): Opt.marcos = on; Opt.save(); niebla.marcos = on)
-	v.add_child(mk)
-	var mc := CheckButton.new()
-	mc.text = "Recordar lo explorado (queda menos oscuro)"
-	mc.button_pressed = Opt.memoria
-	mc.toggled.connect(func(on): Opt.memoria = on; Opt.save(); niebla.memoria = on)
-	v.add_child(mc)
+	var t3 := Label.new()
+	t3.text = "MAPA Y RENDIMIENTO"
+	t3.add_theme_font_size_override("font_size", 20)
+	v.add_child(t3)
+	if solo_persona:
+		_slider(v, "Zonas del mapa en alta calidad (más = más memoria)", 6.0, 24.0, 1.0, float(Opt.zonas_alta), func(x): Opt.zonas_alta = int(x); map.max_alta = int(x); Opt.save())
+	_slider(v, "Radio de alta calidad alrededor tuyo (m)", 8.0, 30.0, 1.0, Opt.radio, func(x): Opt.radio = x; map.radius = x)
 	var sc := CheckButton.new()
 	sc.text = "Personajes: color con la luz del render"
 	sc.button_pressed = Opt.estilo == 1
 	sc.toggled.connect(func(on): Opt.estilo = 1 if on else 0; Opt.save(); _restyle())
 	v.add_child(sc)
-	var hz := CheckButton.new()
-	hz.text = "Haces de luz en el aire (pesado: baja los FPS; apagado por defecto)"
-	hz.button_pressed = Opt.haces == 1
-	hz.toggled.connect(func(on): Opt.haces = 1 if on else 0; Opt.save(); _haces_conmutar(on))
-	v.add_child(hz)
-	var amb := CheckButton.new()
-	amb.text = "Ambiente: EMERGENCIA ROJA (puertas vivas; se aplica al reiniciar el mapa)"
-	amb.button_pressed = Opt.ambiente == 1
-	amb.toggled.connect(func(on): Opt.ambiente = 1 if on else 0; Opt.save())
-	v.add_child(amb)
+	if map.get("zonas") == null:
+		var t := Label.new()
+		t.text = "VISTA CENITAL (sólo mapas de ejemplo C90 / Hacienda)"
+		t.add_theme_font_size_override("font_size", 20)
+		v.add_child(t)
+		_slider(v, "Altura de la cámara (m)", Opt.ALT_MIN, Opt.ALT_MAX, 0.5, Opt.altura, func(x): Opt.altura = x)
+		if map.baked:
+			_slider(v, "Inclinación de la cámara (90 = recta)", 55.0, 90.0, 1.0, Opt.tilt, func(x): Opt.tilt = x)
+		_slider(v, "Campo visual (°)", 20.0, 70.0, 1.0, Opt.fov, func(x): Opt.fov = x)
+		_slider(v, "Adelanto hacia donde apunta", 0.0, 0.5, 0.02, Opt.lead, func(x): Opt.lead = x)
+		_slider(v, "Cono de visión (°)", 60.0, 220.0, 5.0, Opt.cono, func(x): Opt.cono = x)
+		var vc := CheckButton.new()
+		vc.text = "Visión limitada (oculta lo que no ve)"
+		vc.button_pressed = Opt.vision
+		vc.toggled.connect(func(on): Opt.vision = on; Opt.save(); if niebla: niebla.activo = on and Opt.vista == 0)
+		v.add_child(vc)
+		var vo := OptionButton.new()
+		for k in NieblaS.ORDEN:
+			vo.add_item(NieblaS.MODOS[k].nombre)
+		vo.select(maxi(NieblaS.ORDEN.find(Opt.vmodo), 0))
+		vo.item_selected.connect(func(i): Opt.vmodo = NieblaS.ORDEN[i]; Opt.save(); niebla.modo = Opt.vmodo)
+		v.add_child(vo)
+		var cg := CheckButton.new()
+		cg.text = "Cámara que GIRA con el apuntado (prueba; sticks relativos a la pantalla)"
+		cg.button_pressed = Opt.camrot == 1
+		cg.toggled.connect(func(on): Opt.camrot = 1 if on else 0; Opt.save(); camera.rotar = on)
+		v.add_child(cg)
+		var mk := CheckButton.new()
+		mk.text = "Ver marcos de paredes en lo oculto (saber qué habitaciones hay)"
+		mk.button_pressed = Opt.marcos
+		mk.toggled.connect(func(on): Opt.marcos = on; Opt.save(); niebla.marcos = on)
+		v.add_child(mk)
+		var mc := CheckButton.new()
+		mc.text = "Recordar lo explorado (queda menos oscuro)"
+		mc.button_pressed = Opt.memoria
+		mc.toggled.connect(func(on): Opt.memoria = on; Opt.save(); niebla.memoria = on)
+		v.add_child(mc)
+		var hz := CheckButton.new()
+		hz.text = "Haces de luz en el aire (pesado: baja los FPS; apagado por defecto)"
+		hz.button_pressed = Opt.haces == 1
+		hz.toggled.connect(func(on): Opt.haces = 1 if on else 0; Opt.save(); _haces_conmutar(on))
+		v.add_child(hz)
+		var amb := CheckButton.new()
+		amb.text = "Ambiente: EMERGENCIA ROJA (puertas vivas; se aplica al reiniciar el mapa)"
+		amb.button_pressed = Opt.ambiente == 1
+		amb.toggled.connect(func(on): Opt.ambiente = 1 if on else 0; Opt.save())
+		v.add_child(amb)
 	var kc := CheckButton.new()
 	kc.text = "Cámara de muerte (acerca y cámara lenta)"
 	kc.button_pressed = Opt.killcam

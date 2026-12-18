@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.81 LAB-02: puertas libres, más luz abajo, todo dibujado y menú de 1.ª/3.ª persona
+- Puertas: ningún objeto delante (pizarra, trajes amarillos, coberturas, macetas): `despejar_puertas()` en `tools/laboratorio/layout.py` quita el mueble entero si pisa 1,4 m delante/detrás de una puerta. El validador ahora revisa también coberturas y objetos no sólidos, y suma la regla «pasos angostos» (no quedar trabado entre dos objetos). 0 fallas.
+- Luz: la escalera tiene panel y aplique en todos los tramos (subsuelo incluido); `luz_minima()` agrega plafones en los ambientes oscuros (34). Horneado v4 parcial (71 zonas nuevas, 18 reutilizadas).
+- Dibujo: todas las zonas en memoria con textura chica; se dibuja lo visible por el grafo hasta 7 saltos (nada negro al fondo) y se pasa a 70 px/m lo cercano y lo del cono de la cámara, una textura por cuadro (menos tirones). Mallas binarias leídas en paralelo (`preparar_horneado.py`). Cámara persona: lejano 95 m.
+- Menú de opciones reordenado para 1.ª/3.ª persona: sensibilidad H/V, invertir Y, campo de visión 1.ª y 3.ª, distancia y hombro de 3.ª, láser, segundo disparo, zonas en alta. Lo cenital queda aparte, sólo en los mapas de ejemplo.
+
 ## 0.80 Mirar libre en todas las direcciones (apuntado vertical)
 - Arrastrar arriba / abajo en la mitad derecha levanta o baja la mira (−60° a +70°; sensibilidad vertical de los ajustes). Vale también con el dedo del botón de disparo.
 - `c90_actor.pitch`: el disparo, el láser y el arma (IK) siguen el apuntado vertical; el tronco y la cabeza acompañan. Sólo en 1.ª/3.ª persona; en la cenital queda en 0 (disparo horizontal).

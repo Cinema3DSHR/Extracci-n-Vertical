@@ -35,6 +35,14 @@ python3 tools/laboratorio/validar.py
 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 tools/laboratorio/vista.tscn -- fotos_hacienda/lab [toma ...]
 ```
 
+## En el juego (0.81)
+**Dibujo:** las 89 zonas quedan en memoria desde el arranque con un atlas chico (1/8, `lab_<id>_b.webp`); se dibuja todo lo que está a ≤ 7 saltos
+del grafo (o a 6 m), así el fondo nunca queda negro. Las zonas que se ven de cerca o dentro del cono de la cámara cambian a la textura de 70 px/m
+(`lab_<id>.webp`), una por cuadro, con tope `Opt.zonas_alta` (14). Las mallas van en binario (`lab_<id>.bin`, Variants de Godot) y se leen en paralelo.
+Preparación: `python3 tools/laboratorio/preparar_horneado.py <carpeta del tar>`. Cámara persona: lejano 95 m.
+**Mapa (validador, 0 fallas):** `despejar_puertas()` saca el mueble entero (grupo `g`) que pise 1,4 m delante o detrás de cada puerta; `luz_minima()` agrega
+plafones en los ambientes oscuros (más en el subsuelo); escaleras con aplique por tramo; regla nueva «pasos angostos» (no quedar trabado entre dos muebles).
+
 ## En el juego (0.78)
 Menú → «LABORATORIO LAB-02». Código: `systems/map/laboratorio_map.gd`. Las 89 zonas se cargan por **cercanía** (mismo nivel, `radius`) y por **campo visual**
 (cono de la cámara, hasta 34 m, a ≤ 3 saltos de puerta/escalera); ver la cabecera del script. Foto en juego: `tests/lab_juego.tscn`.

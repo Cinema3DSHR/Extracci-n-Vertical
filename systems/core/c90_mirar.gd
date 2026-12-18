@@ -79,7 +79,7 @@ func _giro(rel: Vector2) -> void:
 		return
 	var k := deg_to_rad(GRADOS_PX)
 	player.aim_dir = Vector2.from_angle(player.aim_dir.angle() - rel.x * k * Settings.aim_sens_h)
-	player.pitch = clampf(player.pitch - rel.y * k * Settings.aim_sens_v, deg_to_rad(PITCH_MIN), deg_to_rad(PITCH_MAX))
+	player.pitch = clampf(player.pitch - rel.y * k * Settings.aim_sens_v * (-1.0 if Opt.invertir_y else 1.0), deg_to_rad(PITCH_MIN), deg_to_rad(PITCH_MAX))
 
 func _input(event: InputEvent) -> void:
 	if not _on or hud.inventory_open:

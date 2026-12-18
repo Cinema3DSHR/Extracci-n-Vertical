@@ -38,9 +38,12 @@ def L(s, cx, cz, y0, w, h, d, m, solid=False, rot=0.0, tag="", **kw):
     q.update(kw)
     return q
 
+_GRUPO = [0]
 def place(items, x, z, y, rot=0.0, nivel="", cubierta=False):
-    """Coloca piezas locales (pivote = centro, y relativo al piso) en el mundo girando `rot` grados (sentido de C90)."""
+    """Coloca piezas locales (pivote = centro, y relativo al piso) en el mundo girando `rot` grados (sentido de C90).
+    Todas las piezas de una colocación comparten "g" (un mueble entero): así se puede sacar completo si tapa una puerta."""
     r = math.radians(rot); cs, sn = math.cos(r), math.sin(r)
+    _GRUPO[0] += 1
     for it in items:
         q = dict(it)
         lx, lz = it["c"]
@@ -48,6 +51,7 @@ def place(items, x, z, y, rot=0.0, nivel="", cubierta=False):
         q["rot"] = round(it.get("rot", 0.0) + rot, 2)
         q["y0"] = round(y + it["y0"], 3)
         q["nivel"] = nivel
+        q["g"] = _GRUPO[0]
         if cubierta and q.get("solid"):
             q["a_proposito"] = True
         partes.append(q)
@@ -465,8 +469,12 @@ def escalera_nucleo(espejo):
         y = NIV[n]
         cartel({"S": "SUBSUELO · TÚNEL ▼", "PB": "PLANTA BAJA · GALERÍA", "P1": "PLANTA 1 · PUENTE"}[n], X(3.0), 17.9, y + 2.4, 180, 2.2, 0.45, "cartel_nivel", n,
                f"TORRE {T}")
-        luz("panel", X(3.0), 14.0, y + 3.6, 180.0, [0.9, 0.95, 1.0], n != "S", n, 7.0)
-        P("box", X(3.0), 14.0, y + H_PARED - 0.08, 1.2, 0.05, 0.3, "panel_luz" if n != "S" else "panel_apagado", False, 0, n, "luminaria")
+        luz("panel", X(3.0), 14.0, y + 3.6, 180.0, [0.9, 0.95, 1.0], True, n, 7.0)      # (dueño 18/12: la escalera de abajo estaba muy oscura)
+        P("box", X(3.0), 14.0, y + H_PARED - 0.08, 1.2, 0.05, 0.3, "panel_luz", False, 0, n, "luminaria")
+    for n0 in ("S", "PB"):                                   # aplique en cada descanso: se ve dónde se pisa al subir y al bajar
+        ym = NIV[n0] + ALTO_N / 2
+        luz("aplique", X(2.6), 10.45, ym + 2.0, 90.0, [1.0, 0.85, 0.6], True, n0, 5.0)
+        P("box", X(2.6), 10.3, ym + 2.0, 0.5, 0.12, 0.08, "panel_luz", False, 0, n0, "luminaria")
 
 # =========================================================================================== AMBIENTACIÓN DE CADA TORRE
 def amueblar(espejo):
@@ -479,7 +487,7 @@ def amueblar(espejo):
     acento = [0.2, 0.78, 0.9] if T == "A" else [0.95, 0.55, 0.25]
     # ---------------- PB · Vestíbulo de seguridad (BASE del equipo): mostrador, molinetes, lockers, banco, planta
     pl(mostrador(3.6), 5.0, 21.0, "PB", 0, True)
-    for k in range(3): pl(molinete(), 2.6 + k * 2.2, 24.5, "PB", 90)
+    for k in range(3): pl(molinete(), 1.9 + k * 2.6, 24.5, "PB", 90)      # carriles de 1,4 m entre molinetes (no trabarse)
     pl(locker(5), 1.6, 29.4, "PB", 180); pl(locker(5), 8.2, 29.4, "PB", 180)
     pl(planta_lab(), 0.8, 18.8, "PB"); pl(planta_lab(), 9.2, 18.8, "PB"); pl(extintor(), 9.75, 27.0, "PB", -90)
     pl(caja_militar(), 6.5, 27.3, "PB", 15, True)
@@ -994,6 +1002,66 @@ _ocupacion()
 vestir_paredes()
 carteles_de_puertas()
 techos()
+
+# LUZ MÍNIMA (dueño, 18/12/2026: «abajo muy oscuro, tiene que haber una pequeña luz para ver»): oscuro y con clima, pero ningún ambiente a ciegas.
+# Si la suma de luces encendidas de un ambiente queda por debajo del mínimo, se agregan plafones tenues (con su artefacto en el techo).
+def luz_minima():
+    sumadas = 0
+    for a in ambientes:
+        x0, z0, x1, z1 = a["rect"]; niv = a["nivel"]; area = (x1 - x0) * (z1 - z0)
+        if a["n"].startswith("Escalera"): continue
+        on = sum(l["e"] for l in luces if l["on"] and l["nivel"] == niv and x0 <= l["c"][0] <= x1 and z0 <= l["c"][1] <= z1)
+        meta = max(140.0, area * (2.4 if niv == "S" else 1.8))
+        if on >= meta: continue
+        n = max(1, int(math.ceil(area / 60.0)))
+        e = min(170.0, (meta - on) / n)
+        top = a["y"] + (H_PARED if a["torre"] != "-" else 3.6)
+        largo_x = (x1 - x0) >= (z1 - z0)
+        for k in range(n):
+            u = (k + 0.5) / n
+            x = x0 + (x1 - x0) * (u if largo_x else 0.5); z = z0 + (z1 - z0) * (0.5 if largo_x else u)
+            col = [1.0, 0.78, 0.5] if niv == "S" else [0.85, 0.92, 1.0]
+            luz("plafon", x, z, top - 0.3, round(e, 1), col, True, niv, 6.0)
+            P("cyl", x, z, top - 0.12, 0.5, 0.1, 0.5, "panel_luz", False, 0, niv, "luminaria")
+            sumadas += 1
+    print("luz mínima: se agregaron", sumadas, "plafones")
+luz_minima()
+
+# PUERTAS DESPEJADAS (dueño, 18/12/2026: «¿por qué tapás las puertas?»): delante y detrás de cada puerta o paso queda libre una franja del
+# ancho de la puerta + 0,3 m y 1,4 m de fondo, del piso a 2,05 m. Si un mueble (aunque sea una cobertura o algo colgado como trajes o una
+# pizarra) toca esa franja, se saca el mueble ENTERO. Lo del piso (rieles, marcas), las paredes, marcos, carteles sobre la puerta y lectores quedan.
+ESTRUCTURA = {"pared", "dintel", "vidrio", "losa", "techo_losa", "cielorraso", "luminaria", "escalon", "zanca", "baranda", "descanso",
+              "marco", "marco_mina", "parante", "techo", "rociador", "detector", "camara", "franja", "puerta", "hoja", "lector", "piso_pintado",
+              "linea", "riel", "durmiente", "zocalo", "franja_equipo", "poste", "farol"}
+def despejar_puertas():
+    zonas = []
+    for a in accesos:
+        x, z = a["c"]; y = NIV[a["nivel"]]; w = a["w"] + 0.3; f = 1.4
+        if a["ori"] == "v": zonas.append((a["nivel"], y, x - f, x + f, z - w / 2, z + w / 2))
+        else: zonas.append((a["nivel"], y, x - w / 2, x + w / 2, z - f, z + f))
+    fuera_g = set(); sueltas = set()
+    for k, p in enumerate(partes):
+        if p.get("tag") in ESTRUCTURA or p["s"] == "cartel": continue
+        x0, x1, y0, y1, z0, z1 = _aabb(p)
+        for (n, y, a0, a1, b0, b1) in zonas:
+            if p.get("nivel") != n or y0 >= y + 2.05 or y1 <= y + 0.25: continue
+            if x0 < a1 and x1 > a0 and z0 < b1 and z1 > b0:
+                if "g" in p: fuera_g.add(p["g"])
+                else: sueltas.add(k)
+                break
+    antes = len(partes)
+    partes[:] = [p for k, p in enumerate(partes) if k not in sueltas and p.get("g") not in fuera_g]
+    print("puertas despejadas: se sacaron", len(fuera_g), "muebles y", len(sueltas), "piezas sueltas (", antes - len(partes), "piezas en total )")
+despejar_puertas()
+
+# PASOS ANGOSTOS (validar.py, regla 6): muebles chicos que dejaban menos de ~1 m contra otro mueble o una pared se sacan enteros.
+def sacar_mueble(nivel, x, z, mat):
+    gs = {p["g"] for p in partes if p.get("nivel") == nivel and p["m"] == mat and "g" in p and abs(p["c"][0] - x) < 0.6 and abs(p["c"][1] - z) < 0.6}
+    partes[:] = [p for p in partes if p.get("g") not in gs]
+    return len(gs)
+n_ang = sacar_mueble("P1", 51.2, 24.4, "acero_brillo") + sacar_mueble("P1", 22.8, 24.4, "acero_brillo")
+n_ang += sacar_mueble("P1", 9.77, 25.9, "gas_verde") + sacar_mueble("P1", 9.77, 25.9, "gas_gris") + sacar_mueble("P1", 64.23, 25.9, "gas_verde")
+print("pasos angostos: se sacaron", n_ang, "muebles")
 
 # bases (6 por equipo, en el vestíbulo de su torre) y NPC de prueba
 equipos = {"A": {"yaw": 90, "nivel": "PB", "puntos": [[round(1.6 + 1.3 * (k % 3), 2), round(26.0 + 1.2 * (k // 3), 2)] for k in range(6)]},
