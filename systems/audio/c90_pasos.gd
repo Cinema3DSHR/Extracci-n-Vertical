@@ -5,10 +5,17 @@ extends RefCounted
 ## Sin class_name: viaja en el paquete de código.
 
 static var pisos: Array = []
+static var rampas: Array = []       ## [x0, z0, x1, z1, eje(0=z,1=x), a_coord, a_y, b_coord, b_y]
+static var multinivel := false
 
 ## Lo llama el juego al armar el mapa.
 static func set_mapa(spec: Dictionary) -> void:
 	pisos = []
+	rampas = []
+	multinivel = spec.has("niveles")
+	for r in spec.get("rampas", []):
+		var q: Array = r.rect
+		rampas.append([float(q[0]), float(q[1]), float(q[2]), float(q[3]), float(r.desde[0]), float(r.desde[1]), float(r.hasta[0]), float(r.hasta[1])])
 	for f in spec.get("pisos", []):
 		if str(f.get("nivel", "")) == "exterior" and spec.has("niveles"):
 			continue
@@ -44,3 +51,22 @@ static func sonido(pos: Vector3, agachado: bool) -> String:
 		return "fs_sneak"
 	var s := superficie(pos)
 	return "fs_metal" if s == "metal" else "step_" + s
+
+## Altura del piso bajo (x, z) para quien está a la altura y_ref: la rampa (escalera) si pisa una, si no el piso más alto que no queda
+## más de 0,6 m por encima. Sin mapa multinivel (C90, Hacienda) siempre 0.
+static func altura(x: float, z: float, y_ref: float) -> float:
+	if not multinivel:
+		return 0.0
+	var best := -1e9
+	for r in rampas:
+		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3] and absf(z - r[4]) + absf(z - r[6]) > 0.0:
+			var t := clampf((z - r[4]) / (r[6] - r[4]), 0.0, 1.0)
+			var y: float = lerpf(r[5], r[7], t)
+			if absf(y - y_ref) < 0.9 and absf(y - y_ref) < absf(best - y_ref):
+				best = y
+	if best > -1e8:
+		return best
+	for f in pisos:
+		if x >= f[0] and x <= f[2] and z >= f[1] and z <= f[3] and f[4] <= y_ref + 0.6 and f[4] > best:
+			best = f[4]
+	return best if best > -1e8 else y_ref

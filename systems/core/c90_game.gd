@@ -192,7 +192,7 @@ func _spawn_npc(n: Dictionary) -> void:
 	a.max_health = 100.0
 	add_child(a)
 	var c: Array = n.c
-	a.global_position = Vector3(float(c[0]), 0.0, float(c[1]))
+	a.global_position = Vector3(float(c[0]), float(n.get("y", 0.0)), float(c[1]))
 	var yaw := deg_to_rad(float(n.get("yaw", 0.0)))              # brújula: 0 = norte, 90 = este
 	a.aim_dir = Vector2(sin(yaw), cos(yaw))
 	a._yaw = atan2(sin(yaw), -cos(yaw))
@@ -522,6 +522,8 @@ var _btn_vista: Button
 var _btn_ads: Button              ## APUNTAR (sólo en primera persona): mantener apretado o tocar para fijar; también el botón derecho del mouse
 func _aplicar_vista(v: int) -> void:
 	Opt.vista = clampi(v, 0, 2)
+	if Opt.vista == 0 and map and map.get("zonas") != null:
+		Opt.vista = 1                                  # laboratorio: sólo 1.ª y 3.ª persona
 	Opt.save()
 	if camera:
 		camera.vista = Opt.vista
@@ -541,7 +543,7 @@ func _build_vista_button() -> void:
 	_btn_vista.size = Vector2(190, 52)
 	_btn_vista.position = Vector2(vp.x * 0.5 - 95.0, 8.0)
 	_btn_vista.modulate = Color(1, 1, 1, 0.8)
-	_btn_vista.pressed.connect(func(): _aplicar_vista((Opt.vista + 1) % 3))
+	_btn_vista.pressed.connect(func(): _aplicar_vista(_vista_sig()))
 	hud_layer.add_child(_btn_vista)
 	_btn_ads = Button.new()
 	_btn_ads.text = "APUNTAR"
@@ -552,6 +554,12 @@ func _build_vista_button() -> void:
 	_btn_ads.modulate = Color(1, 1, 1, 0.85)
 	hud_layer.add_child(_btn_ads)
 	_aplicar_vista(Opt.vista)
+
+## Siguiente vista. El laboratorio se juega sólo en 1.ª y 3.ª persona (sin la cenital).
+func _vista_sig() -> int:
+	if map.get("zonas") != null:
+		return 2 if Opt.vista == 1 else 1
+	return (Opt.vista + 1) % 3
 
 func _toggle_panel() -> void:
 	if _panel and is_instance_valid(_panel):

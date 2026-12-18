@@ -113,7 +113,7 @@ func _physics_process(delta: float) -> void:
 		_pasos(delta)
 	else:
 		_move_stopped(delta)
-	global_position.y = 0.0
+	global_position.y = PASOS.altura(global_position.x, global_position.z, global_position.y) if PASOS.multinivel else 0.0     # mapa de varios pisos: sigue el piso y las escaleras
 	velocity.y = 0.0
 	_update_action(delta)
 	_update_proc(delta)

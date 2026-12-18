@@ -133,6 +133,9 @@ jobs:
           if compgen -G "assets/hacienda/horneado/*.webp" >/dev/null; then
             add_pack hacienda_prerender "Paquete Hacienda prerender" "mapa Hacienda nocturno prerenderizado (cajas horneadas de Blender)" assets/hacienda
           fi
+          if compgen -G "assets/laboratorio/horneado/*.webp" >/dev/null; then
+            add_pack laboratorio_prerender "Paquete Laboratorio prerender" "mapa LAB-02 prerenderizado (zonas horneadas de Blender)" assets/laboratorio
+          fi
           add_pack codigo "Paquete código" "código y datos del juego (actualizaciones sin reinstalar)" systems scenes data
           jq -n --argjson apk "$N" --argjson min "$MIN" --arg sig "$SIG" --argjson packs "$packs" --arg notes "$(git log -1 --pretty=%s | head -c 200)" \
             '{apk:$apk, min_apk:$min, apk_sig:$sig, notes:$notes, packs:$packs}' > out/manifest.json

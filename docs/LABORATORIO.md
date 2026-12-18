@@ -34,3 +34,8 @@ python3 tools/laboratorio/layout.py
 python3 tools/laboratorio/validar.py
 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 --resolution 1600x900 tools/laboratorio/vista.tscn -- fotos_hacienda/lab [toma ...]
 ```
+
+## En el juego (0.78)
+Menú → «LABORATORIO LAB-02». Código: `systems/map/laboratorio_map.gd`. Las 89 zonas se cargan por **cercanía** (mismo nivel, `radius`) y por **campo visual**
+(cono de la cámara, hasta 34 m, a ≤ 3 saltos de puerta/escalera); ver la cabecera del script. Foto en juego: `tests/lab_juego.tscn`.
+Verificado en el contenedor (render por software); **no medido en el Z2356**: memoria (cada zona ≈ 2k² RGBA con mips) y FPS están por medir con BVDiag.

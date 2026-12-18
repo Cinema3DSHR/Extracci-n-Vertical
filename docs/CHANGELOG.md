@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.78 LAB-02 jugable: carga de zonas por cercanía y por campo visual (1.ª / 3.ª persona)
+- `systems/map/laboratorio_map.gd` (paquete de código, sin class_name): 89 zonas horneadas (`assets/laboratorio/horneado/`, paquete propio `laboratorio_prerender`, ~29 MB importadas como WebP con pérdida).
+  **Cercanía:** mismo nivel a `radius` m; otro nivel sólo lo pegado (7 m). **Campo visual:** cono de la cámara (fov/2 + 14°, hasta 34 m) pero sólo zonas a ≤ 3 saltos del grafo
+  de zonas (puertas + cajas de escalera): lo que queda tras una pared no se carga. Histéresis (cono +30°, radio +5 m, vida mínima 2 s), tope de 18 zonas, 2 pedidos al hilo a la vez.
+- Altura de piso multinivel: `c90_pasos.altura()` (pisos + rampas de escalera); `c90_actor` ya no fuerza y = 0 en mapas con `niveles`. NPC con `y`.
+- Vidrio grande (`vidrio_lab`, `vidrio_ext`) dibujado aparte en una sola malla translúcida; colisiones en su altura real.
+- Menú: «LABORATORIO LAB-02 · 1.ª / 3.ª PERSONA (prueba)»; el botón de vista alterna sólo 1.ª/3.ª (sin cenital). Arranque directo: `-- --laboratorio`.
+- Prueba `laboratorio` en `tests/run_tests.gd` (89 zonas, grafo conexo, cercanía, campo visual, alturas) y `tests/lab_juego.tscn` (fotos en juego). 19 pruebas, 0 fallas.
+- Pendiente: animaciones de escalera en el actor, bases/NPC por equipo, modos de juego, medir en el Z2356.
+
 ## 0.77 LAB-02: carril libre + coberturas a los costados de los pasillos
 - Corrección del pedido del dueño: «liberar los caminos, no quitar las cubiertas». Ahora cada pasillo tiene un **carril central libre** (2–3,6 m) y las **coberturas pegadas a las paredes**, alternadas y con huecos: galería (barreras), puente (barreras y cajas), túnel (cajones, palets, vagonetas), distribuidores, esclusa, antesala y andén. Código: `limpiar_caminos()` + `cubiertas_de_pasillos()` en `tools/laboratorio/layout.py`. El validador sigue en 0 fallas (ninguna puerta tapada, todo se alcanza desde las dos bases).
 - Horneado v3 lanzado en Cinema3DSHR con el mapa corregido.

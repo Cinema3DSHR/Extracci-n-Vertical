@@ -1,0 +1,38 @@
+extends Node
+## LAB-02 jugado de verdad (1.ª y 3.ª persona): fotos y conteo de zonas cargadas en cada toma, para revisar la carga por cercanía y campo visual.
+##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/lab_juego.tscn -- <carpeta>
+const GameS := preload("res://systems/core/c90_game.gd")
+const LabMap := preload("res://systems/map/laboratorio_map.gd")
+const Opt := preload("res://systems/map/c90_options.gd")
+func _shot(out: String, name: String, g) -> void:
+	for k in 45:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, name])
+	print("%s: zonas=%d actual=%s y=%.2f" % [name, g.map.cargadas, g.map.zona_actual, g.player.global_position.y])
+func _poner(g, p: Vector3, yaw_deg: float) -> void:
+	g.player.global_position = p
+	var y := deg_to_rad(yaw_deg)
+	g.player.aim_dir = Vector2(sin(y), -cos(y))
+func _ready() -> void:
+	var out: String = OS.get_cmdline_user_args()[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	Opt.load_opts()
+	var g = GameS.new()
+	g.map_script = LabMap
+	g.map_estilo = "laboratorio"
+	add_child(g)
+	await get_tree().create_timer(1.0).timeout
+	g.controller.set_physics_process(false)
+	for v in [1, 2]:
+		g._aplicar_vista(v)
+		var n := "tp" if v == 1 else "pp"
+		_poner(g, Vector3(37, 0, 15), 270)      # galería mirando al oeste (−x)
+		await _shot(out, n + "_galeria_oeste", g)
+		_poner(g, Vector3(37, 0, 15), 90)
+		await _shot(out, n + "_galeria_este", g)
+		_poner(g, Vector3(37, 4.6, 5.5), 270)   # puente
+		await _shot(out, n + "_puente", g)
+		_poner(g, Vector3(37, -4.6, 24.7), 270) # túnel
+		await _shot(out, n + "_tunel", g)
+	get_tree().quit()

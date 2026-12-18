@@ -12,7 +12,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "c90", "velocidad", "settings", "inventario", "municion", "juego"]
+	var tests := ["scripts", "c90", "velocidad", "settings", "inventario", "municion", "laboratorio", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -85,6 +85,93 @@ func t_scripts() -> String:
 	return "" if bad.is_empty() else "no compilan: " + ", ".join(bad)
 
 ## C90 (casa CQB cenital): el mapa levanta colisiones de su descripción, un operador cenital dispara y mata a un NPC, la cámara mira recto hacia abajo.
+## LAB-02: zonas, grafo, carga por cercanía y por campo visual, altura de piso en escaleras.
+func t_laboratorio() -> String:
+	var M = load("res://systems/map/laboratorio_map.gd").new()
+	add_child(M)
+	M.build()
+	M.set_process(false)                 # la prueba maneja foco y cámara a mano
+	var err := ""
+	if M.zonas.size() != 89:
+		err = "zonas: %d (se esperaban 89)" % M.zonas.size()
+	# conectividad: todas las zonas se alcanzan desde la del inicio, sin tope de saltos
+	var z0: String = M.zona_de_punto(M.start)
+	if err == "" and z0 == "":
+		err = "el inicio no cae en ninguna zona"
+	if err == "":
+		var vis := {z0: true}
+		var cola := [z0]
+		while not cola.is_empty():
+			var a: String = cola.pop_back()
+			for b in M.zonas[a].vecinos:
+				if not vis.has(b):
+					vis[b] = true
+					cola.append(b)
+		if vis.size() != M.zonas.size():
+			var falta := []
+			for id in M.zonas:
+				if not vis.has(id):
+					falta.append(id + ":" + str(M.zonas[id].amb))
+			err = "zonas sin camino desde el inicio (%d): %s" % [falta.size(), str(falta.slice(0, 6))]
+	if err == "":
+		# cercanía: radio 14, mismo nivel; sin cámara sólo cercanía
+		M.radius = 14.0
+		M.set_focus(Vector3(37, 4.6, 5.5))                     # puente (P1)
+		M._cam_fwd = Vector3.ZERO
+		M._actualizar(true)
+		var a_n: int = M.cargadas
+		var otro := false
+		for id in M.zonas:
+			if M.zonas[id].nodo != null and M.zonas[id].nivel == "S":
+				otro = true
+		if a_n < 2 or a_n > M.MAX_ZONAS:
+			err = "cercanía: %d zonas cargadas" % a_n
+		elif otro:
+			err = "cercanía: cargó zonas del subsuelo estando en el puente"
+		else:
+			# campo visual: mirando al oeste (−x) se suman zonas lejanas en esa dirección y no las de atrás
+			M._cam_fwd = Vector3(-1, 0, 0)
+			M._cam_fov = 70.0
+			M._actualizar(true)
+			var b_n: int = M.cargadas
+			var oeste := 0
+			var este := 0
+			for id in M.zonas:
+				if M.zonas[id].nodo != null:
+					if (M.zonas[id].centro as Vector2).x < 20.0:
+						oeste += 1
+					if (M.zonas[id].centro as Vector2).x > 54.0:
+						este += 1
+			if b_n <= a_n or oeste == 0:
+				err = "campo visual: no cargó nada nuevo al mirar al oeste (%d → %d)" % [a_n, b_n]
+			elif este > 0:
+				err = "campo visual: cargó %d zonas detrás de la cámara" % este
+			elif b_n > M.MAX_ZONAS:
+				err = "campo visual: %d zonas (tope %d)" % [b_n, M.MAX_ZONAS]
+			if err == "":
+				# al girar 180° las del oeste se sueltan (pasada la vida mínima) y aparecen las del este
+				OS.delay_msec(int((M.VIDA_MIN + 0.3) * 1000.0))        # reloj real (con --fixed-fps los temporizadores del motor no sirven)
+				M._cam_fwd = Vector3(1, 0, 0)
+				M._actualizar(true)
+				for id in M.zonas:
+					if M.zonas[id].nodo != null and (M.zonas[id].centro as Vector2).x < 8.0:
+						err = "campo visual: no soltó la zona %s al girar (pr %.1f, edad %.1f, foco %s)" % [id, M.prioridad(id, M._focus, M.saltos_desde(M.zona_actual), true, M._cam_fwd, 70.0), Time.get_ticks_msec() * 0.001 - float(M.zonas[id].t), str(M._focus)]
+	if err == "":
+		var P = load("res://systems/audio/c90_pasos.gd")
+		P.set_mapa(M.d)
+		var r: Dictionary = M.d.rampas[0]
+		var q: Array = r.rect
+		var xm: float = (float(q[0]) + float(q[2])) * 0.5
+		var zm: float = (float(r.desde[0]) + float(r.hasta[0])) * 0.5
+		var ym: float = P.altura(xm, zm, (float(r.desde[1]) + float(r.hasta[1])) * 0.5)
+		if absf(ym - (float(r.desde[1]) + float(r.hasta[1])) * 0.5) > 0.15:
+			err = "altura en mitad de escalera: %.2f" % ym
+		elif absf(P.altura(37.0, 15.0, 0.0)) > 0.01 or absf(P.altura(37.0, 5.5, 4.6) - 4.6) > 0.01 or absf(P.altura(30.0, 25.0, -4.6) + 4.6) > 0.01:
+			err = "alturas de PB / puente / túnel"
+		P.set_mapa({})
+	M.queue_free()
+	return err
+
 func t_c90() -> String:
 	var g = load("res://systems/core/c90_game.gd").new()
 	add_child(g)
