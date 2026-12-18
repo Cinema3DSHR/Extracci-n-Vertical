@@ -87,6 +87,10 @@ func _ready() -> void:
 		"maquinas_A": [Vector3(23.4, -Y + 1.9, 9.4), Vector3(11.0, -Y + 0.8, 1.0)],
 		"anden_A": [Vector3(10.6, -Y + 1.7, 29.4), Vector3(23.5, -Y + 1.0, 23.0)],
 		"escalera_A": [Vector3(5.6, 1.9, 17.7), Vector3(1.6, -0.6, 12.2)],
+		"galeria_oeste": [Vector3(24.4, 1.7, 15.0), Vector3(31.0, 1.2, 15.0)],
+		"puente_costado": [Vector3(26.0, Y + 1.7, 5.5), Vector3(40.0, Y + 1.0, 4.0)],
+		"tunel_costado": [Vector3(26.0, -Y + 1.7, 24.75), Vector3(38.0, -Y + 0.8, 26.5)],
+		"distribuidor_P1": [Vector3(7.0, Y + 1.7, 14.0), Vector3(15.0, Y + 1.0, 14.0)],
 		"criogenia_B": [Vector3(59.0, Y + 1.7, 9.4), Vector3(63.0, Y + 0.8, 0.8)],
 		"deposito_B": [Vector3(65.0, -Y + 1.7, 18.6), Vector3(72.0, -Y + 0.8, 29.0)],
 	}
