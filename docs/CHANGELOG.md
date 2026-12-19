@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.84 M4 con versión liviana para la distancia y texturas comprimidas
+- Versiones livianas (LOD) generadas con el simplificador de Godot sobre los mismos vértices y UV: M4 9279 → ~4600 → ~630 triángulos; el motor elige sola según el tamaño en pantalla (en 1.ª persona, la completa).
+- Texturas achicadas por tamaño de arma (largas: color 1536, normales 1024, ORM 512; cortas: 1024/512/256) y comprimidas ETC2: el M4 pasa de ~6 MB a ~2,4 MB, en 1.ª persona prácticamente igual.
+- `tools/weapon_skin/importar_texturas.py`: mete las 71 armas del horneado `armas-texturas-v3` (en curso en Cinema3DSHR). Verificado en el contenedor (20 pruebas, 0 fallas). **No medido en el teléfono.**
+
 ## 0.83 M4 con texturas propias (horneadas en 64 máquinas)
 - El M4A1 usa la malla y las texturas horneadas en Cinema3DSHR (flujo `texturizar_armas.yml`, Release `armas-texturas-v2`, 8×8 mosaicos en 64 máquinas): color con desgaste en aristas, rayones y polvo, mapa de normales (aristas redondeadas, grano) y ORM. Misma forma y mismo marco que antes (caja 0,081 × 0,316 × 0,84 m igual a la piel anterior), mismos marcadores; 9279 triángulos.
 - Shader `systems/render/arma_textura.gdshader`: sin luces del motor (luz fija dentro del shader, como `arma_color`) más un brillo leve en el metal gastado; contorno de siempre. Texturas en `assets/weapons_tex/` importadas comprimidas para la placa (ETC2 en Android): color y normales 2048, ORM 1024 (≈ 7 MB de memoria de video con mipmaps).
