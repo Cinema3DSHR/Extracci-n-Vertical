@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.83 M4 con texturas propias (horneadas en 64 máquinas)
+- El M4A1 usa la malla y las texturas horneadas en Cinema3DSHR (flujo `texturizar_armas.yml`, Release `armas-texturas-v2`, 8×8 mosaicos en 64 máquinas): color con desgaste en aristas, rayones y polvo, mapa de normales (aristas redondeadas, grano) y ORM. Misma forma y mismo marco que antes (caja 0,081 × 0,316 × 0,84 m igual a la piel anterior), mismos marcadores; 9279 triángulos.
+- Shader `systems/render/arma_textura.gdshader`: sin luces del motor (luz fija dentro del shader, como `arma_color`) más un brillo leve en el metal gastado; contorno de siempre. Texturas en `assets/weapons_tex/` importadas comprimidas para la placa (ETC2 en Android): color y normales 2048, ORM 1024 (≈ 7 MB de memoria de video con mipmaps).
+- Herramienta: `tools/weapon_skin/textura_real.gd -- <id> <arma_real.glb>` (reemplaza la piel conservando marcadores y metadatos). Las demás armas siguen con la piel de colores.
+- Fusil a la espalda (con la pistola en la mano) más vertical: ~20° en vez de ~30°, la culata asoma menos al costado.
+- Verificado en el contenedor (fotos 1.ª/3.ª persona, 20 pruebas, 0 fallas). **No medido en el teléfono.**
+
 ## 0.82 LAB-02 todo en alta (sin tirones) + controles redondos + inclinarse de verdad
 - Mapa: las 89 zonas en ALTA (70 px/m) importadas comprimidas para la placa (ETC2 en Android, 188 MB en vez de ~1500 MB descomprimidas). Al entrar se cargan las 14 más urgentes y el resto llega de a una por cuadro; nunca se suelta ninguna: no hay más cambios de calidad mientras se juega. Opción «Todo el mapa en alta» (desactivable: vuelve al modo cercanía/campo visual). Paquete del mapa ≈ 195 MB. Teléfono: ZTE Blade V60 (Z2356), Unisoc T616, Mali-G57, 8 GB de RAM. **No medido en el teléfono.**
 - Vidrio grande opaco espejado (por el vidrio no se ve el fondo; antes se veían NPC y mapa «en rayos X»). Además deja de ser una capa transparente.

@@ -247,7 +247,7 @@ static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	var cr := (B.sr as Vector3) - (B.sl as Vector3)
 	cr = (cr - cu * cr.dot(cu)).normalized()
 	var cf := cu.cross(cr).normalized()
-	var dir := (cu * 0.85 + cr * 0.5).normalized()
+	var dir := (cu * 0.93 + cr * 0.34).normalized()   # más vertical (~20°): la culata ya no asoma junto al brazo izquierdo con la pistola en la mano
 	var b := Basis.looking_at(dir, cf.cross(dir).normalized())
 	var mid := (w.muzzle + w.butt) * 0.5
 	var center := sp - cf * 0.19 - cu * 0.06   # el fusil va pegado a la espalda (la mochila ya no se ve en reposo: sólo durante la acción MOCHILA)

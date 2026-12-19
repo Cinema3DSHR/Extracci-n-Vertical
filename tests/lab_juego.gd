@@ -24,6 +24,10 @@ func _ready() -> void:
 	add_child(g)
 	await get_tree().create_timer(1.0).timeout
 	g.controller.set_physics_process(false)
+	if OS.get_cmdline_user_args().size() > 1 and OS.get_cmdline_user_args()[1] == "arma":
+		await _fotos_arma(out, g)
+		get_tree().quit()
+		return
 	for v in [1, 2]:
 		g._aplicar_vista(v)
 		var n := "tp" if v == 1 else "pp"
@@ -73,3 +77,23 @@ func _ready() -> void:
 	Opt.vista = 0                      # no dejar la vista guardada en 1.ª persona (afectaría a las otras pruebas)
 	Opt.save()
 	get_tree().quit()
+
+## Sólo el arma (textura propia del M4): 1.ª persona, 3.ª persona con el fusil y 3.ª con la pistola (el fusil va a la espalda).
+func _fotos_arma(out: String, g) -> void:
+	g._aplicar_vista(2)
+	_poner(g, Vector3(37, 0, 15), 270)
+	await _shot(out, "arma_pp", g)
+	g.player.pitch = deg_to_rad(-20)
+	await _shot(out, "arma_pp_abajo", g)
+	g.player.pitch = 0.0
+	g._aplicar_vista(1)
+	await _shot(out, "arma_tp", g)
+	_poner(g, Vector3(37, 0, 15), 0)
+	await _shot(out, "arma_tp_costado", g)
+	g.player.equip_now("secondary")
+	await _shot(out, "arma_tp_pistola", g)
+	_poner(g, Vector3(37, 0, 15), 270)
+	await _shot(out, "arma_tp_pistola_atras", g)
+	g.player.equip_now("primary")
+	Opt.vista = 0
+	Opt.save()

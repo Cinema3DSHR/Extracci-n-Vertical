@@ -168,3 +168,8 @@ Retexturizado (`POST openapi.tripo3d.ai/v3/models/texture`, entrada = `_orig/ass
 estándar 0,10 USD (texturas 2048/1024 px) y HD 0,20 USD (4096/2048 px). Resultado: oscurece y da brillo de metal pero no agrega detalle; el
 límite es la forma del modelo. Archivos sólo en `fotos_hacienda/tripo_m4/` (no entran al juego). Saldo después: 205 créditos. Las armas originales
 (71 GLB) no traen texturas de imagen: sólo colores por material.
+
+## M4A1 · texturas propias (0.83)
+- `assets/weapons_tex/m4a1_{color,normal,orm}.webp` y la malla de `assets/lined/weapons_skin/m4a1.scn`: horneadas por nosotros en
+  Cinema3DSHR (`prerender/armas/texturizar_arma.py`, materiales procedurales de Blender, sin texturas de terceros) a partir del GLB
+  original del juego (commit `af6443c`, `assets/weapons/m4a1.glb`). Release `armas-texturas-v2` de Cinema3DSHR. Costo: 0 (Actions).
