@@ -173,3 +173,8 @@ límite es la forma del modelo. Archivos sólo en `fotos_hacienda/tripo_m4/` (no
 - `assets/weapons_tex/m4a1_{color,normal,orm}.webp` y la malla de `assets/lined/weapons_skin/m4a1.scn`: horneadas por nosotros en
   Cinema3DSHR (`prerender/armas/texturizar_arma.py`, materiales procedurales de Blender, sin texturas de terceros) a partir del GLB
   original del juego (commit `af6443c`, `assets/weapons/m4a1.glb`). Release `armas-texturas-v2` de Cinema3DSHR. Costo: 0 (Actions).
+
+## Las 71 armas · texturas propias (0.85)
+- `assets/weapons_tex/<id>_{color,normal,orm}.webp` y las pieles `assets/lined/weapons_skin/<id>.scn`: horneadas por nosotros en Cinema3DSHR
+  (`prerender/armas/texturizar_arma.py`, materiales procedurales, sin texturas de terceros) a partir de los GLB originales del juego
+  (commit `af6443c`). Release `armas-texturas-v3` de Cinema3DSHR. Costo: 0 (Actions).

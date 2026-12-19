@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.85 Las 71 armas con texturas propias + versión liviana
+- Horneado en Cinema3DSHR (Release `armas-texturas-v3`, corrida 50424031677: una máquina por arma, 60 a la vez, 71/71 OK). Cada material del original se clasifica en metal, polímero, madera (con vetas), vidrio, FDE, anodizado o punto rojo y conserva su color; desgaste en aristas, rayones, polvo, bordes redondeados en el relieve. El M4 entra con los ajustes v3 (FDE más oscuro, punto más brillante, desgaste más en los bordes).
+- Cada arma: forma completa de cerca + versiones livianas para la distancia (LOD automático) y texturas comprimidas ETC2 por tamaño (largas 1536/1024/512, cortas 1024/512/256). Texturas de las 71: **127 MB** medidos en el contenedor (archivos importados); en memoria de video sólo las armas en uso (~1–2,5 MB cada una).
+- Misma forma y marcadores que antes (cajas iguales; mp5_2 y revolver_1 difieren 3–4 mm). Importador: `tools/weapon_skin/importar_texturas.py`. 20 pruebas, 0 fallas. **No medido en el teléfono.**
+
 ## 0.84 M4 con versión liviana para la distancia y texturas comprimidas
 - Versiones livianas (LOD) generadas con el simplificador de Godot sobre los mismos vértices y UV: M4 9279 → ~4600 → ~630 triángulos; el motor elige sola según el tamaño en pantalla (en 1.ª persona, la completa).
 - Texturas achicadas por tamaño de arma (largas: color 1536, normales 1024, ORM 512; cortas: 1024/512/256) y comprimidas ETC2: el M4 pasa de ~6 MB a ~2,4 MB, en 1.ª persona prácticamente igual.
