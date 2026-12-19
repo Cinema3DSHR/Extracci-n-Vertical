@@ -33,7 +33,7 @@ func _hacer(id: String, glb: String) -> void:
 	mat.next_pass = om
 	var punto := ShaderMaterial.new()
 	punto.shader = load("res://systems/render/arma_color.gdshader")
-	var mesh := ArrayMesh.new()
+	var imesh := ImporterMesh.new()          # (las versiones livianas para la distancia se generan al final)
 	var tris := 0
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):
 		var m: Mesh = (mi as MeshInstance3D).mesh
@@ -68,11 +68,22 @@ func _hacer(id: String, glb: String) -> void:
 					t2.create_from_arrays(a2)
 					t2.generate_tangents()
 					a2 = t2.commit_to_arrays()
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a2, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, punto if es_punto else mat)
+			imesh.add_surface(Mesh.PRIMITIVE_TRIANGLES, a2, [], {}, punto if es_punto else mat, "", Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 			tris += (a2[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
 			print("  superficie ", mname, " punto=", es_punto, " vert=", v.size())
 	scene.free()
+	# VERSIÓN LIVIANA PARA LA DISTANCIA (pedido del dueño: «no cargar todos los polígonos»): el simplificador de Godot (meshoptimizer)
+	# arma varias versiones con menos triángulos sobre los mismos vértices (mismas UV: la textura sirve igual) y el motor elige sola
+	# según el tamaño del arma en pantalla (mesh_lod_threshold). En 1.ª persona se ve la completa.
+	imesh.generate_lods(60.0, 25.0, [])
+	var mesh := imesh.get_mesh()
+	var lods := []
+	for si in imesh.get_surface_count():
+		var l := []
+		for li in imesh.get_surface_lod_count(si):
+			l.append((imesh.get_surface_lod_indices(si, li) as PackedInt32Array).size() / 3)
+		lods.append(l)
+	print("  versiones livianas (triángulos por superficie): ", lods)
 	var root := Node3D.new()
 	root.name = old.name
 	var old_aabb := AABB()
