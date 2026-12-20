@@ -2,6 +2,7 @@
 
 ## 0.86 Arreglo: las armas nuevas no aparecían en el teléfono
 - Causa: el juego monta los paquetes en orden alfabético sin reemplazar archivos (`boot.gd`, `load_resource_pack(..., false)`): gana el primero. El paquete «mapa_torre_alfa» (v222) traía por error copias viejas de `assets/lined` (las pieles de las 71 armas) y, al montarse antes que «personajes», tapaba las nuevas (también el M4 de 0.83).
+- Un solo juego de armas: se borraron las copias que sobraban, `assets/lined/weapons/` (71 mallas viejas «en línea», 12 MB, sólo se usaban si faltaba la piel) y las herramientas viejas que rehacían las pieles de colores (`color_real.gd`, `build_skin.gd`, `decimar*.py`: habrían pisado las armas buenas). Quedan sólo las 71 texturizadas (`assets/lined/weapons_skin` + `assets/weapons_tex`); son las mismas que muestran la armería, el mercado y el inventario (todos usan `Firearm.create`). Los originales siguen en el historial (commit `af6443c`).
 - Arreglo: el preset de Torre Alfa excluye `assets/lined`, `assets/weapons_tex` y `assets/audio`; los mapas prerenderizados excluyen `assets/weapons_tex`; `build/paquete_torre_alfa.txt` obliga a rehacer ese paquete; la versión de «personajes» ahora incluye `assets/weapons_tex` (un cambio sólo de texturas también se publica). Verificado en el contenedor: el paquete nuevo de Torre Alfa no tiene ningún archivo de armas ni comparte archivos con «personajes». **No probado en el teléfono.**
 
 ## 0.85 Las 71 armas con texturas propias + versión liviana
