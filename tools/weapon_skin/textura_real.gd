@@ -24,7 +24,7 @@ func _hacer(id: String, glb: String) -> void:
 		return
 	var scene := doc.generate_scene(st)
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://systems/render/arma_textura.gdshader")
+	mat.shader = load("res://assets/lined/s/arma_textura.gdshader")
 	mat.set_shader_parameter("tex_color", load("res://assets/weapons_tex/%s_color.webp" % id))
 	mat.set_shader_parameter("tex_normal", load("res://assets/weapons_tex/%s_normal.webp" % id))
 	mat.set_shader_parameter("tex_orm", load("res://assets/weapons_tex/%s_orm.webp" % id))
@@ -32,7 +32,7 @@ func _hacer(id: String, glb: String) -> void:
 	om.shader = load("res://systems/render/tech_outline.gdshader")
 	mat.next_pass = om
 	var punto := ShaderMaterial.new()
-	punto.shader = load("res://systems/render/arma_color.gdshader")
+	punto.shader = load("res://assets/lined/s/arma_color.gdshader")
 	var imesh := ImporterMesh.new()          # (las versiones livianas para la distancia se generan al final)
 	var tris := 0
 	for mi in scene.find_children("*", "MeshInstance3D", true, false):

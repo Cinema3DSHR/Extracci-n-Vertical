@@ -178,3 +178,6 @@ límite es la forma del modelo. Archivos sólo en `fotos_hacienda/tripo_m4/` (no
 - `assets/weapons_tex/<id>_{color,normal,orm}.webp` y las pieles `assets/lined/weapons_skin/<id>.scn`: horneadas por nosotros en Cinema3DSHR
   (`prerender/armas/texturizar_arma.py`, materiales procedurales, sin texturas de terceros) a partir de los GLB originales del juego
   (commit `af6443c`). Release `armas-texturas-v3` de Cinema3DSHR. Costo: 0 (Actions).
+
+### Personajes retopologizados y texturizados (20/12/2026)
+Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `assets/characters/<id>/<id>.glb`). Manos: `game/assets/characters/operator.fbx` de Operación Nexus (Black Veil), personaje Mixamo «Ch18», tomado sólo para leer (no se modificó ese repositorio). Rehechos y horneados en Cinema3DSHR (`prerender/personajes/`, Release `personajes-tex-v2`). En el juego: `assets/lined/characters/<id>.scn` + `assets/characters_tex/`.

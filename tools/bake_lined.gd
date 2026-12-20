@@ -43,10 +43,7 @@ func _initialize() -> void:
 			var st := GLTFState.new()
 			doc.append_from_file(ProjectSettings.globalize_path("res://tools/menu_scene/%s.glb" % id), st)
 			n += _bake(doc.generate_scene(st), "props", "menu_" + id, true)        # tools/ no se importa: se lee el GLB directo
-	if what in ["characters", "all"]:
-		for c in CharacterModel.all():
-			var inst := (load(str(c.path)) as PackedScene).instantiate()
-			n += _bake(inst, "characters", str(c.id), false, true)
+	# (los personajes ya no se hornean «en línea»: llevan texturas propias, tools/character_skin/textura_real.gd)
 	print("BAKE: %d modelos en línea" % n)
 	quit()
 
