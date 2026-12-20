@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.86 Arreglo: las armas nuevas no aparecían en el teléfono
+- Causa: el juego monta los paquetes en orden alfabético sin reemplazar archivos (`boot.gd`, `load_resource_pack(..., false)`): gana el primero. El paquete «mapa_torre_alfa» (v222) traía por error copias viejas de `assets/lined` (las pieles de las 71 armas) y, al montarse antes que «personajes», tapaba las nuevas (también el M4 de 0.83).
+- Arreglo: el preset de Torre Alfa excluye `assets/lined`, `assets/weapons_tex` y `assets/audio`; los mapas prerenderizados excluyen `assets/weapons_tex`; `build/paquete_torre_alfa.txt` obliga a rehacer ese paquete; la versión de «personajes» ahora incluye `assets/weapons_tex` (un cambio sólo de texturas también se publica). Verificado en el contenedor: el paquete nuevo de Torre Alfa no tiene ningún archivo de armas ni comparte archivos con «personajes». **No probado en el teléfono.**
+
 ## 0.85 Las 71 armas con texturas propias + versión liviana
 - Horneado en Cinema3DSHR (Release `armas-texturas-v3`, corrida 50424031677: una máquina por arma, 60 a la vez, 71/71 OK). Cada material del original se clasifica en metal, polímero, madera (con vetas), vidrio, FDE, anodizado o punto rojo y conserva su color; desgaste en aristas, rayones, polvo, bordes redondeados en el relieve. El M4 entra con los ajustes v3 (FDE más oscuro, punto más brillante, desgaste más en los bordes).
 - Cada arma: forma completa de cerca + versiones livianas para la distancia (LOD automático) y texturas comprimidas ETC2 por tamaño (largas 1536/1024/512, cortas 1024/512/256). Texturas de las 71: **127 MB** medidos en el contenedor (archivos importados); en memoria de video sólo las armas en uso (~1–2,5 MB cada una).

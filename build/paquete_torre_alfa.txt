@@ -1,0 +1,4 @@
+Versión forzada del paquete «mapa_torre_alfa» (su versión sale del hash de assets/props, assets/textures y este archivo).
+20/12/2026: el paquete v222 traía copias VIEJAS de assets/lined (pieles de las 71 armas). El juego monta los paquetes en orden
+alfabético sin reemplazar (boot.gd: load_resource_pack(..., false)), así que «mapa_torre_alfa» tapaba las armas nuevas de
+«personajes». Ahora el preset excluye assets/lined, assets/weapons_tex y assets/audio, y este cambio obliga a rehacerlo.
