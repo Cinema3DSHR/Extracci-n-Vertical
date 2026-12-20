@@ -24,6 +24,17 @@ var puppet_lw := 1.0
 ## 0 = la mano de apoyo en el marcador Support del arma; >0 la corre hacia la empuñadura (tendido: el brazo izquierdo apoyado en el codo
 ## no llega al guardamanos largo; el tirador toma el arma más atrás, cerca del brocal del cargador).
 var support_slide := 0.0
+## PRIMERA PERSONA: el arma se ubica respecto de la CÁMARA (view_cam · view_local) en este mismo paso del IK, que corre después de mover la
+## cámara: arma, manos y vista quedan sincronizadas en cada cuadro (sin temblor) y al apuntar la mira cae justo en el centro.
+var view_cam: Node3D = null
+var view_local := Transform3D()
+## DEDOS POR ARMA (data/agarres.json, tools/agarre/ajustar_agarre.gd): cada dedo cerrado hasta tocar la malla real de ESA arma. perfil_r = mano
+## de tiro con el índice estirado sobre el cajón; perfil_gatillo = el índice en el gatillo; gatillo 0..1 lo lleva de uno a otro (lo anima
+## c90_actor: al apuntar o disparar). perfil_l = mano de apoyo ({} = el perfil fijo de ArmIK). Vacíos = los perfiles genéricos de siempre.
+var perfil_r := {}
+var perfil_l := {}
+var perfil_gatillo := []
+var gatillo := 0.0
 ## TRONCO ERGUIDO AL APUNTAR: algunos clips (agachado caminando, herido) encorvan el tronco 45–60° hacia adelante; con el arma al hombro
 ## por IK la cabeza termina por delante de la culata (pose rara). Si upright = true y se apunta, el exceso sobre LEAN_MAX se endereza.
 var upright := true
@@ -102,6 +113,9 @@ func _process_modification() -> void:
 			twist_now = clampf(-2.0 * th, -TWIST_MAX, TWIST_MAX) * k
 			spine_yaw = _yaw_base + twist_now
 			head_yaw = _head_base - twist_now
+	if not perfil_r.is_empty() and use_attached_weapon and not grip_r.is_empty():
+		grip_r = _perfil_tiro()
+		grip_l = perfil_l if not perfil_l.is_empty() else GRIP_HANDGUARD_L
 	super._process_modification()
 	spine_yaw = _yaw_base
 	head_yaw = _head_base
@@ -163,14 +177,28 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	var lt := Transform3D(WeaponGrip.frame_basis(finger_local_l, palm_local_l, inv.basis * lf.finger, inv.basis * lf.palm), inv * lf.wrist)
 	_solve_pole(sk, false, lt, maxf(w, left_grip_weight) if s > 0.5 else w * left_grip_weight)
 	# dedos: la mano que tiene la empuñadura cierra como empuñadura; la del guardamanos, como guardamanos
+	var tiro := _perfil_tiro() if not perfil_r.is_empty() else GRIP_RIFLE_R
+	var apoyo := perfil_l if not perfil_l.is_empty() else GRIP_HANDGUARD_L
 	if swap > 0.5:
-		grip_r = GRIP_HANDGUARD_L
-		grip_l = GRIP_RIFLE_R
+		grip_r = GRIP_HANDGUARD_L      # (la derecha en el guardamanos: el perfil de apoyo es de la mano izquierda, se usa el genérico)
+		grip_l = tiro
 	else:
-		grip_r = GRIP_RIFLE_R
-		grip_l = GRIP_HANDGUARD_L
+		grip_r = tiro
+		grip_l = apoyo
+
+## Perfil de la mano de tiro con el índice entre «estirado sobre el cajón» y «en el gatillo».
+func _perfil_tiro() -> Dictionary:
+	if perfil_gatillo.size() < 3 or gatillo <= 0.001:
+		return perfil_r
+	var out := perfil_r.duplicate()
+	var a: Array = perfil_r.get("Index", [0, 0, 0])
+	var k := clampf(gatillo, 0.0, 1.0)
+	out["Index"] = [lerpf(float(a[0]), float(perfil_gatillo[0]), k), lerpf(float(a[1]), float(perfil_gatillo[1]), k), lerpf(float(a[2]), float(perfil_gatillo[2]), k)]
+	return out
 
 func _process_puppet(sk: Skeleton3D, inv: Transform3D) -> void:
+	if view_cam != null and is_instance_valid(view_cam) and view_cam.is_inside_tree():
+		puppet_xf = view_cam.global_transform * view_local
 	last_weapon_skel = inv * puppet_xf
 	if weapon_node:
 		weapon_node.transform = last_weapon_skel

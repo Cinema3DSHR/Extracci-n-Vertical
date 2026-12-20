@@ -10,4 +10,5 @@ func _process(_d: float) -> void:
 		var persona: bool = juego.camera.vista != 0
 		a.vista_persona = persona
 		a.vista_1p = juego.camera.vista == 2
+		a.cam_juego = juego.camera
 		a.cam_yaw = juego.camera.yaw_actual() if (juego.camera.rotar or persona) else 0.0

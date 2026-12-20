@@ -59,6 +59,10 @@ static func lerp_about(x0: Transform3D, x1: Transform3D, t: float, pivot: Vector
 
 ## Arma apuntando (igual que la calcula ArmIK: culata en el frente del hombro derecho).
 static func aim_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
+	if a.get("_vm_on") and a.has_method("vm_world"):              # 1.ª persona: el arma está donde la pone la cámara
+		var vx: Transform3D = a.vm_world(w)
+		if vx != Transform3D():
+			return vx
 	var d: Vector3 = a.fire_dir()
 	var bb := Basis.looking_at(d, Vector3.UP)
 	var sr: Vector3 = B.sr
@@ -93,12 +97,23 @@ static func keys(list: Array, k: float) -> Dictionary:
 # ------------------------------------------------------------------------------------------------ puntos del arma (espacio del arma)
 
 static func magwell(w: Firearm) -> Vector3:
+	var g0: Vector3 = w.get_meta("grip0", w.grip)          # marcador original (el brocal se estimaba con ése)
 	if w.is_pistol:
-		return w.grip + Vector3(0, -0.055, 0.012)
-	return w.grip.lerp(w.support, 0.28)
+		return g0 + Vector3(0, -0.055, 0.012)
+	if w.has_meta("mag_box"):                                # caja del cargador medida en la malla (tools/agarre): el borde de arriba
+		var b: Dictionary = w.get_meta("mag_box")
+		return Vector3(0.0, float(b.get("top", b.c[1])), float(b.c[2]))
+	return g0.lerp(w.support, 0.28)
+
+## Largo del cargador (m): de la caja medida o, si no hay, el típico.
+static func largo_cargador(w: Firearm) -> float:
+	if w.has_meta("mag_box") and not w.is_pistol:
+		var b: Dictionary = w.get_meta("mag_box")
+		return clampf(float(b.h[1]) * 2.0, 0.06, 0.3)
+	return 0.11 if w.is_pistol else 0.17
 
 static func port(w: Firearm) -> Vector3:
-	return w.grip.lerp(w.support, 0.22) + Vector3(0, -0.035, 0)
+	return (w.get_meta("grip0", w.grip) as Vector3).lerp(w.support, 0.22) + Vector3(0, -0.035, 0)
 
 static func wclass(w: Firearm) -> String:
 	return str(w.stats.get("class", "pistol" if w.is_pistol else "rifle"))
@@ -107,6 +122,13 @@ static func wclass(w: Firearm) -> String:
 
 ## Posición de trabajo de la recarga: el arma se trae cerca del cuerpo, cañón un poco abajo, canteada para que el brocal mire a la mano izquierda.
 static func reload_work_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
+	# 1.ª persona: el «espacio de trabajo» es delante de la cámara, un poco abajo y girado (el brocal hacia la mano de apoyo): se ve el
+	# cambio de cargador entero sin que el arma tape la vista ni se meta en la cara.
+	if a.get("_vm_on") and a.get("_vm_cam") != null:
+		var g0: Vector3 = w.get_meta("grip0", w.grip)
+		var vb := Basis.from_euler(Vector3(deg_to_rad(10.0), deg_to_rad(14.0), deg_to_rad(-32.0)))
+		var at := Vector3(0.10, -0.25, -0.36) if not w.is_pistol else Vector3(0.06, -0.20, -0.34)
+		return (a._vm_cam as Camera3D).global_transform * Transform3D(vb, at - vb * g0)
 	var f: Vector3 = B.f
 	var u: Vector3 = B.u
 	var r: Vector3 = B.r
@@ -147,7 +169,7 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 	var wfw := -wb.z
 	var sup := WeaponGrip.hand_frame(xf, w.support, false, w.is_pistol, w.support_kind)
 	var cls := wclass(w)
-	var res := {"xf": xf, "r": {}, "rw": 1.0, "l": {}, "lw": 1.0, "prop": "", "drop": -1.0}
+	var res := {"xf": xf, "r": {}, "rw": 1.0, "l": {}, "lw": 1.0, "prop": "", "drop": -1.0, "mag_out": false}
 	if cls == "shotgun":
 		var src: Vector3 = (B.hips as Vector3) - r * 0.15 + f * 0.10 + u * 0.02          # porta-cartuchos del cinturón, lado izquierdo
 		var pt := xf * port(w)
@@ -173,7 +195,7 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 		return res
 	var mw := xf * magwell(w)
 	var pouch: Vector3
-	var mag_len := 0.11 if w.is_pistol else 0.17
+	var mag_len := largo_cargador(w)
 	if w.is_pistol:
 		pouch = (B.hips as Vector3) - r * 0.13 + f * 0.12 + u * 0.10          # portacargador del cinturón (izquierda adelante)
 	else:
@@ -189,11 +211,13 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 			res.prop = "mag_p" if w.is_pistol else "mag"
 		elif k >= 0.40 and k < 0.6:
 			res.prop = "mag_p" if w.is_pistol else "mag"
+		res.mag_out = k >= 0.33 and k < 0.40             # cambio táctico: saca el viejo y mete el nuevo en el mismo movimiento
 	else:
 		list2 = [[0.0, sup], [0.22, at_pouch], [0.44, under], [0.54, seated]]
 		if k > 0.22 and k < 0.52:
 			res.prop = "mag_p" if w.is_pistol else "mag"
 		res.drop = 0.06
+		res.mag_out = k >= 0.06 and k < 0.52             # de emergencia: el vacío cae y el arma queda sin cargador hasta meter el nuevo
 		if empty:
 			if w.is_pistol:
 				var rear := xf * (w.grip + Vector3(0, 0.09, 0.03))                  # corredera: la izquierda la toma por arriba y tira

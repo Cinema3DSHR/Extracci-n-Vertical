@@ -156,20 +156,24 @@ func _persona(rd: float) -> void:
 		# el ojo gira con el apuntado vertical alrededor del hombro (como cabeza y fusil juntos): el arma queda en el mismo lugar de la pantalla
 		var hombro := base + Vector3.UP * (_eye - 0.24)
 		pos = hombro + (Vector3.UP * 0.27 + f * 0.1).rotated(r, _pitch) - r * 0.07 + lado - Vector3.UP * (absf(ln) * 0.06)
-		look = pos + dv * 10.0 + (Vector3.DOWN * 0.35).rotated(r, _pitch)
-		var mira := _mira()
-		var on := bool(target.get("ads")) and bool(target.get("apunta_ok")) and mira != Transform3D.IDENTITY
-		_ads_t = move_toward(_ads_t, 1.0 if on else 0.0, rd * 6.0)
-		if mira != Transform3D.IDENTITY:
-			_ads_xf = mira if _ads_xf == Transform3D.IDENTITY else _ads_xf.interpolate_with(mira, clampf(rd * 30.0, 0.0, 1.0))
-		if _ads_t > 0.001 and _ads_xf != Transform3D.IDENTITY:
-			var k := _ads_t * _ads_t * (3.0 - 2.0 * _ads_t)
-			var hip := Transform3D(Basis.looking_at((look - pos).normalized(), Vector3.UP), pos)
-			var xf := hip.interpolate_with(_ads_xf, k)
-			fov = lerpf(fov, lerpf(Opt.fov_1p, _fov_mira(), k), clampf(rd * 8.0, 0.0, 1.0))
-			_p = xf.origin
-			global_transform = xf
-			return
+		look = pos + dv * 10.0                   # el eje de la vista es el del disparo: el arma (ubicada respecto de la cámara) apunta ahí
+		# APUNTAR: la cámara NO se mueve; el operador sube el arma hasta el ojo (c90_actor: arma respecto de la cámara) y la mira queda en el
+		# centro. El «enfoque» es el del ojo real: el campo visual se cierra un poco (alza y guion / punto rojo) o mucho (mira telescópica).
+		var k := float(target.get("vm_ads")) if target.get("vm_ads") != null else 0.0
+		_ads_t = k
+		k = k * k * (3.0 - 2.0 * k)
+		fov = lerpf(fov, lerpf(Opt.fov_1p, _fov_mira(), k), clampf(rd * 10.0, 0.0, 1.0))
+		_p = pos
+		var bas1 := Basis.looking_at((look - pos).normalized(), Vector3.UP)
+		if absf(ln) > 0.001:
+			bas1 = bas1.rotated((look - pos).normalized(), -ln * deg_to_rad(LEAN_ROLL))
+		var off1 := Vector3.ZERO
+		if _shake > 0.001:
+			_shake_t += rd * 40.0
+			off1 = (r * sin(_shake_t * 1.3) + Vector3.UP * sin(_shake_t * 1.7 + 1.0)) * _shake * 0.015
+			_shake = move_toward(_shake, 0.0, rd * 1.6)
+		global_transform = Transform3D(bas1, pos + off1)
+		return
 	else:
 		near = 0.25
 		far = 95.0                 # el laboratorio mide 74 m: a 40 m el fondo de la galería se cortaba en negro
@@ -214,9 +218,15 @@ func _mira() -> Transform3D:
 	var eye: Vector3 = m * Vector3(float(s[0]), float(s[1]) - 0.008, float(s[2]) + atras)
 	return Transform3D(Basis.looking_at(-b.z, b.y), eye)
 
-## Campo visual al apuntar: 52° con alza y guion; los fusiles de precisión (mira telescópica) acercan a 24°.
+## Campo visual al apuntar (relativo al de 1.ª persona elegido): alza y guion / punto rojo ≈ 1,25 aumentos (el ojo enfoca la mira y el
+## blanco, como en la realidad); pistola casi sin cambio; mira telescópica de precisión ≈ 4 aumentos.
 func _fov_mira() -> float:
 	var w = target.call("weapon") if target.has_method("weapon") else null
-	if w and str(w.stats.get("class", "")) in ["sniper", "dmr"]:
-		return 24.0
-	return 52.0
+	var cls := str(w.stats.get("class", "")) if w else ""
+	var mult := 1.25
+	if cls in ["sniper", "dmr"]:
+		mult = 4.0
+	elif w and w.is_pistol:
+		mult = 1.12
+	var t := tan(deg_to_rad(Opt.fov_1p) * 0.5) / mult
+	return rad_to_deg(atan(t) * 2.0)

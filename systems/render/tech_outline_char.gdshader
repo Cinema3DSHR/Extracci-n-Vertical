@@ -14,5 +14,7 @@ void vertex() {
 }
 void fragment() {
 	if (tech_line_k < 0.02) { discard; }
+	// primera persona: el casco invertido pegado al ojo (arma, brazos) se veía como un relleno oscuro, «el interior»
+	if (-VERTEX.z < 0.3) { discard; }
 	ALBEDO = mix(vec3(0.94), vec3(0.13, 0.13, 0.14), tech_line_k);
 }

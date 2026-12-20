@@ -181,3 +181,6 @@ límite es la forma del modelo. Archivos sólo en `fotos_hacienda/tripo_m4/` (no
 
 ### Personajes retopologizados y texturizados (20/12/2026)
 Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `assets/characters/<id>/<id>.glb`). Manos: `game/assets/characters/operator.fbx` de Operación Nexus (Black Veil), personaje Mixamo «Ch18», tomado sólo para leer (no se modificó ese repositorio). Rehechos y horneados en Cinema3DSHR (`prerender/personajes/`, Release `personajes-tex-v2`). En el juego: `assets/lined/characters/<id>.scn` + `assets/characters_tex/`.
+
+### Agarre y cargadores por arma (20/12/2026)
+`data/agarres.json`: datos derivados, calculados en el contenedor con `tools/agarre/ajustar_agarre.gd` a partir de las mallas de armas y personajes que ya están en el juego. Sin recursos externos nuevos, costo 0.
