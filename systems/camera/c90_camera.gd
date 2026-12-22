@@ -12,6 +12,11 @@ var _yaw := 0.0                           ## rumbo actual de la cámara (0 = mir
 var vista := 0                            ## 0 = cenital · 1 = tercera persona · 2 = primera persona (Opt.vista)
 const LEAN_CAM := 0.38                       ## m que se corre la cámara al inclinarse del todo (la cabeza sale de la cobertura)
 const LEAN_ROLL := 9.0                       ## grados que rota la vista al inclinarse del todo
+## PASO LATERAL TÁCTICO: al desplazarse de costado despacio (paso táctico o caminando, no corriendo) la vista se corre hacia ese lado para
+## ver más allá de la esquina o del marco. El apuntado no cambia (el láser sigue marcando dónde pega); se suaviza para no marear.
+const COSTADO_1P := 0.13                     ## m en 1.ª persona (queda dentro de la cápsula del operador: no atraviesa paredes)
+const COSTADO_3P := 0.42                     ## m en 3.ª persona (con rayo contra paredes)
+var _costado := 0.0                       ## −1 izquierda … +1 derecha, suavizado
 var _eye := 1.62                          ## altura de los ojos suavizada (de pie / agachado / tendido): no sigue el vaivén de la animación
 var _pitch := 0.0                         ## apuntado vertical suavizado (rad)
 var _tp_d := 2.4                          ## distancia de la cámara de tercera persona (se acorta si hay una pared detrás)
@@ -146,6 +151,7 @@ func _persona(rd: float) -> void:
 	var dv := f * cos(_pitch) + Vector3.UP * sin(_pitch)          # mirada con el apuntado vertical
 	var ln := float(target.get("_lean")) if target.get("_lean") != null else 0.0      # inclinación del operador (−1 izq … +1 der)
 	var lado := r * (ln * LEAN_CAM)                                # la cámara se asoma con la cabeza: ve lo que el cuerpo deja ver
+	lado += r * (_paso_lateral(r, rd) * (COSTADO_1P if vista == 2 else COSTADO_3P))
 	var pos: Vector3
 	var look: Vector3
 	if vista == 2:
@@ -200,6 +206,31 @@ func _persona(rd: float) -> void:
 	if absf(ln) > 0.001:
 		bas = bas.rotated((look - pos).normalized(), -ln * deg_to_rad(LEAN_ROLL))       # la cabeza rota un poco hacia el lado
 	global_transform = Transform3D(bas, pos + off)
+
+## Cuánto se corre la vista por el paso lateral (−1 … +1): velocidad de costado respecto de la vista, sólo yendo despacio (no corriendo ni
+## en el aire) y sin inclinarse (la inclinación ya asoma la cabeza). En 3.ª persona no se corre a través de una pared.
+func _paso_lateral(r: Vector3, rd: float) -> float:
+	var want := 0.0
+	var v = target.get("velocity")
+	var g := str(target.get("gait"))
+	var ln := float(target.get("_lean")) if target.get("_lean") != null else 0.0
+	if v is Vector3 and g in ["sneak", "walk"] and absf(ln) < 0.2 and absf((v as Vector3).y) < 0.5:
+		var vl := (v as Vector3).dot(r)
+		if absf(vl) > 0.35:
+			want = clampf(vl / 1.6, -1.0, 1.0)
+	if vista != 2 and absf(want) > 0.01:
+		var base: Vector3 = target.get_global_transform_interpolated().origin + Vector3.UP * (_eye * 0.95)
+		var t := Opt.lado_3p + COSTADO_3P * want                  # corrimiento total del pivote de la cámara
+		var qc := PhysicsRayQueryParameters3D.create(base, base + r * (t + signf(t) * 0.3), 1)
+		qc.exclude = [(target as CollisionObject3D).get_rid()]
+		var hit := get_world_3d().direct_space_state.intersect_ray(qc)
+		if not hit.is_empty():
+			var libre := maxf((hit.position as Vector3).distance_to(base) - 0.3, 0.0)
+			if absf(t) > libre:
+				want = clampf((signf(t) * libre - Opt.lado_3p) / COSTADO_3P, minf(want, 0.0), maxf(want, 0.0))
+	# entra en ~0,6 s y vuelve un poco más rápido al soltar
+	_costado = lerpf(_costado, want, clampf(rd * (2.2 if absf(want) > absf(_costado) else 3.5), 0.0, 1.0))
+	return _costado
 
 ## Cámara en los APARATOS DE PUNTERÍA del arma en mano: el ojo 9 cm (pistola 12 cm) detrás del marcador «Sight» del modelo (alza / mira óptica, en
 ## assets/weapons/models.json), mirando por el eje del cañón (−Z del arma). Como sale de la posición real del arma (la que sostienen

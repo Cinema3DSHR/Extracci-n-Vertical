@@ -459,6 +459,8 @@ func _update_visual(delta: float) -> void:
 	xik.view_cam = _vm_cam if (_vm_on and bool(pose.get("vm", false))) else null
 	if xik.view_cam:
 		xik.view_local = _vm_local(w)
+	_modelo_sin_interp(_vm_on or (is_player and state != State.DEAD))
+	xik.view_fix = (get_global_transform_interpolated() * global_transform.affine_inverse()).affine_inverse() if _vm_on else Transform3D()
 	_agarre(w, delta)
 	var mb := model.global_basis.orthonormalized()
 	ik.body_fwd = mb.z
@@ -682,36 +684,71 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		laser_dot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(laser_dot)
 	var show := on and w != null and Settings.laser and state != State.DEAD and (is_player or Settings.laser_enemies) and not TimeFx.active
-	laser.visible = show
-	laser_dot.visible = show
-	if not show:
+	_laser_w = w if show else null
+	if show and not _laser_hook and ik != null and ik.get_skeleton() != null:
+		ik.get_skeleton().skeleton_updated.connect(_laser_tarde)
+		_laser_hook = true
+	_dibujar_laser()
+
+## Jugador (1.ª y 3.ª persona): el modelo (cuerpo, manos y arma) sin interpolación propia; el operador sí se sigue interpolando. Su posición y
+## giro se ponen en cada cuadro (no en cada paso de física); interpolados se dibujaban atrasados respecto de la cámara: el arma «nadaba» unos cm
+## al girar o caminar y el láser se despegaba del cañón. Al morir vuelve a heredar la interpolación (ragdoll).
+var _modelo_off := false
+func _modelo_sin_interp(on: bool) -> void:
+	if on == _modelo_off or model == null:
 		return
-	var from := w.muzzle_world()
-	var d := fire_dir()
-	var to := from + d * 40.0
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | 4 | 8)
+	_modelo_off = on
+	model.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF if on else Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	model.reset_physics_interpolation()
+
+## Se vuelve a dibujar el láser cuando el esqueleto ya ubicó el arma en ESTE cuadro (el IK la mueve después de _process): sin esto el haz
+## salía de donde estaba el arma el cuadro anterior y, al girar o caminar, quedaba separado del cañón.
+var _laser_w: Firearm = null
+var _laser_hook := false
+func _laser_tarde() -> void:
+	if _laser_w != null and is_instance_valid(_laser_w):
+		_dibujar_laser()
+
+func _dibujar_laser() -> void:
+	var w := _laser_w
+	if w == null or not is_instance_valid(w) or not w.is_inside_tree():
+		laser.visible = false
+		laser_dot.visible = false
+		return
+	# destino: donde va el tiro (desde la boca, en la dirección del disparo); es lo que muestra el punto
+	var p0 := w.muzzle_world()
+	var to := p0 + fire_dir() * 40.0
+	var q := PhysicsRayQueryParameters3D.create(p0, to, 1 | 4 | 8)
 	q.collide_with_areas = true
 	q.exclude = hitbox_rids()
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		to = hit.position
-	var vis := get_global_transform_interpolated() * global_transform.affine_inverse()      # lo que se dibuja: el cuerpo interpolado (sin vibración a 60 Hz)
-	from = vis * from
-	to = vis * to
+	# origen: la boca del arma TAL COMO SE DIBUJA (el operador se dibuja interpolado; en 1.ª persona el IK ya compensa: queda exacto)
+	var vis := get_global_transform_interpolated() * global_transform.affine_inverse()
+	var from := vis * p0
+	var cano := (vis.basis * -w.global_basis.z).normalized()
+	to = vis * to if hit.is_empty() else to
 	var seg := to - from
 	var l := maxf(seg.length(), 0.01)
+	# el haz sólo se ve si el cañón apunta hacia el punto (arma baja al correr, recarga, transición: no hay láser «torcido» fuera del cañón)
+	var ang := rad_to_deg(cano.angle_to(seg / l))
+	var k := clampf((14.0 - ang) / 6.0, 0.0, 1.0)
 	if vista_1p and l > 0.6:
-		# 1.ª persona: el haz arranca 35 cm adelante de la boca y más fino (si no, tapa la mira); el punto se agranda con la distancia
-		from += seg / l * 0.35
+		# 1.ª persona: al apuntar el haz arranca 35 cm adelante (si no, tapa la mira); de cadera casi en la boca
+		var adelante := lerpf(0.04, 0.35, clampf(vm_ads, 0.0, 1.0))
+		from += cano * adelante
 		seg = to - from
-		l = seg.length()
-	var grosor := 0.45 if vista_1p else 1.0
-	laser.global_transform = Transform3D(Basis.looking_at(seg / l, Vector3.UP).scaled_local(Vector3(grosor, grosor, l)), from + seg * 0.5)
+		l = maxf(seg.length(), 0.01)
+	var grosor := (0.45 if vista_1p else 1.0) * k
+	laser.visible = k > 0.01
+	if laser.visible:
+		laser.global_transform = Transform3D(Basis.looking_at(seg / l, Vector3.UP).scaled_local(Vector3(grosor, grosor, l)), from + seg * 0.5)
 	laser_dot.global_position = to
 	var cam := get_viewport().get_camera_3d()
 	var dcam := cam.global_position.distance_to(to) if cam else 5.0
-	laser_dot.scale = Vector3.ONE * clampf(dcam * 0.06, 0.35, 2.2)         # tamaño en pantalla parejo: de lejos no desaparece
-	laser_dot.visible = not hit.is_empty()
+	laser_dot.scale = Vector3.ONE * clampf(dcam * 0.06, 0.35, 2.2) * maxf(k, 0.001)       # tamaño en pantalla parejo: de lejos no desaparece
+	laser_dot.visible = not hit.is_empty() and k > 0.01
 
 
 # ================================================================ OPERADOR TÁCTICO: posturas, acciones procedurales, muertes y reacciones
