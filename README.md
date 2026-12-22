@@ -1,5 +1,6 @@
 # EXTRACCIÓN VERTICAL
 
+> **22/12/2026 (0.91) — sólo 3.ª persona con cámara táctica, muerte pesada sin cámara lenta, sin anatomía ni rayos X.** Lo que se diga abajo de rayos X, anatomía, cámara lenta o 1.ª persona es historia.
 > **22/12/2026 — único mapa: el laboratorio LAB-02.** C90 y la Hacienda se borraron (código, datos, imágenes, herramientas y pruebas). Tamaños de cada parte y propuesta de limpieza: `docs/AUDITORIA_LIMPIEZA.md`. Lo que sigue puede describir estados anteriores.
 
 > **17/12/2026 — mapas de costado retirados.** Torre Alfa, Abismo Vertical, Alfa Full, Historia (francotirador), Práctica y los modos «sin red» se eliminaron: el juego pasa a mapas cenitales prerenderizados (C90 como ejemplo, Hacienda como mapa definitivo). Lo que sigue describe el estado anterior en esos puntos; ver `docs/CHANGELOG.md` 0.64.

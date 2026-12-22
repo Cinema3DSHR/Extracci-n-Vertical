@@ -1,6 +1,7 @@
 extends Node3D
 ## PARTIDA en un mapa PRERENDERIZADO (desde el 22/12/2026 el único mapa es el laboratorio LAB-02, systems/map/laboratorio_map.gd). Joystick izquierdo
-## mueve, derecho apunta (la mira queda fija donde se la deja); el operador lleva láser en el fusil. Cámara de muerte en cámara lenta.
+## mueve, a la derecha se mira y apunta; cámara TÁCTICA en 3.ª persona (c90_camera.gd). Al abatir no hay cámara lenta ni rayos X: el juego sigue a
+## velocidad normal y el abatido «tarda en caer» por su animación (c90_actor._caida_lenta).
 ## Lo estático lo dibujó Blender; aquí sólo hay colisiones y lo vivo, sin luces ni sombreado del motor. (El prefijo c90_ es histórico: el mapa C90
 ## y la Hacienda se borraron; el motor quedó.)
 ## Sin class_name (se carga con preload desde scenes/main.gd): viaja en el paquete de código.
@@ -14,7 +15,6 @@ const Opt := preload("res://systems/map/c90_options.gd")
 const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
 const ShotsS := preload("res://systems/map/c90_shots.gd")
-const NieblaS := preload("res://systems/map/c90_niebla.gd")
 const CamRotS := preload("res://systems/core/c90_camrot.gd")
 
 var map
@@ -25,7 +25,7 @@ var style_always := false              ## true = el estilo de personajes va siem
 var player
 var camera
 var hud: Hud
-var mirar                       ## mirar libre táctil en 1.ª/3.ª persona (c90_mirar.gd)
+var mirar                       ## mirar libre táctil (c90_mirar.gd)
 var hud_layer: CanvasLayer
 var controller: PlayerController
 var npcs: Array = []
@@ -34,8 +34,6 @@ var _lbl: Label
 var _panel: PanelContainer
 var _shade0 := 1.0
 var _respawn := {}
-var _slow_kill := false
-var niebla: Node3D
 var _lean_hold := 0             ## -1 / +1 mientras se mantiene apretado un botón (o Q / E)
 var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mientras se mantiene y SE QUEDA donde la dejás
 var _vis_t := 0.0
@@ -68,23 +66,15 @@ func _ready() -> void:
 		_spawn_npc(n)
 	camera = CamS.new()
 	camera.target = player
-	camera.area = map.rect
-	camera.tilt_enabled = map.baked
 	ShotsS.baked = map.baked
 	add_child(camera)
 	camera.make_current()
 	_fx_sin_interpolacion()
-	camera.rotar = Opt.camrot == 1
 	var cr := CamRotS.new()
 	cr.juego = self
 	add_child(cr)
-	niebla = NieblaS.new()
-	add_child(niebla)
-	niebla.setup(player, camera, map.rect, map.d.partes)
-	niebla.marcos = Opt.marcos
-	niebla.modo = Opt.vmodo if NieblaS.MODOS.has(Opt.vmodo) else "rivales"
-	niebla.memoria = Opt.memoria
-	niebla.activo = Opt.vision
+	Settings.xray = 0                                    # sin anatomía ni rayos X en este juego (dueño 22/12/2026)
+	Settings.xray_hits = 0
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
 	hud = Hud.new()
@@ -107,7 +97,7 @@ func _ready() -> void:
 	_build_ui()
 	_build_lean_buttons()
 	_build_operator_buttons()
-	_build_vista_button()
+	_build_apuntar_button()
 	map.set_focus(player.global_position)
 	Sfx.ambient("amb_wind", -30.0)
 
@@ -119,7 +109,7 @@ func _environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.64, 0.66, 0.66) if map_estilo == "" else Color(0.02, 0.026, 0.05)     # fuera del mapa: oscuro (se ve en 1.ª/3.ª persona)
+	e.background_color = Color(0.64, 0.66, 0.66) if map_estilo == "" else Color(0.02, 0.026, 0.05)     # fuera del mapa: oscuro
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color.WHITE
 	e.ambient_light_energy = 1.0
@@ -203,43 +193,12 @@ func _on_npc_died(a: Node3D, n: Dictionary, info: Dictionary) -> void:
 	if info.get("shooter") == player:
 		kills += 1
 		_update_label()
-		if Opt.killcam and not _slow_kill:
-			_slow_kill = true
-			camera.start_kill(a.global_position)
-			TimeFx.slowmo(0.2, 2.0, "c90_kill")
-			var anat := _anatomia_kill(a, info)
-			get_tree().create_timer(2.0, true, false, true).timeout.connect(func():
-				camera.end_kill()
-				if anat != null and is_instance_valid(anat):
-					anat.hide_all()
-				_slow_kill = false)
+		TimeFx.shake(0.12)                                 # sacudón corto al abatir; el juego NO se frena (sin cámara lenta ni pausa)
 	get_tree().create_timer(6.0, true, false, true).timeout.connect(func():
 		if is_instance_valid(a):
 			a.queue_free()
 		npcs.erase(a)
 		_spawn_npc(n))
-
-## Cámara de muerte: rayos X de la anatomía (como la toma de Black Veil, BulletTime._killcam): la ropa se abre alrededor de la herida
-## principal (y hasta 3 más) y se ven huesos, órganos y vasos rotos durante la cámara lenta. La ropa que queda conserva los colores del
-## personaje: el material de rayos X de AnatomyBody lee una textura (los personajes ya no tienen: el color va en los vértices), así que
-## se le cambia el sombreador por una copia que usa el color de los vértices, sin luces del motor (regla de mapas prerenderizados).
-static var _zvc: Shader
-func _anatomia_kill(a: Actor, info: Dictionary) -> AnatomyBody:
-	if a == null or not is_instance_valid(a) or a.skel == null:
-		return null
-	var anat := AnatomyBody.for_actor(a)
-	if anat.wounds.is_empty():
-		return null
-	anat.show_killcam(str(info.get("anatomy_main", "")), 0.3)
-	if _zvc == null:
-		_zvc = Shader.new()
-		_zvc.code = AnatomyBody._zshader().code.replace("render_mode cull_disabled;", "render_mode cull_disabled, unshaded;") \
-			.replace("if (tech_on > 0.5) {", "if (false) {") \
-			.replace("vec4 t = texture(albedo_tex, UV) * albedo_color;", "vec4 t = vec4(vcol * (0.68 + 0.32 * smoothstep(-0.7, 0.9, dot(NORMAL, VIEW))), 1.0);")
-	for m in anat._skin_saved:
-		if is_instance_valid(m) and (m as MeshInstance3D).material_override is ShaderMaterial:
-			((m as MeshInstance3D).material_override as ShaderMaterial).shader = _zvc
-	return anat
 
 ## Miembro cortado (Limb, lo crea Dismember junto al actor): la piel del personaje guarda debajo un material «papel» del dibujo técnico
 ## (tech_surface_vc) y Dismember copia ése, por eso los miembros salían blancos. Se lo reemplaza por el color real de los vértices
@@ -284,12 +243,6 @@ func _fx_sin_interpolacion() -> void:
 func _restaurar_opciones() -> void:
 	Opt.reset()
 	map.radius = Opt.radio
-	if niebla:
-		niebla.modo = Opt.vmodo
-		niebla.memoria = Opt.memoria
-		niebla.marcos = Opt.marcos
-		niebla.activo = Opt.vision and Opt.vista == 0
-	camera.rotar = false
 	_restyle()
 	_toggle_panel()                                         # se cierra y se vuelve a abrir con los valores nuevos
 	_toggle_panel()
@@ -330,7 +283,7 @@ func _dormir_lejanos(dt: float) -> void:
 func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
 	if player and is_instance_valid(player):
-		player.ads = Opt.vista == 2 and ((_btn_ads != null and _btn_ads.button_pressed) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+		camera.apuntar = (_btn_ads != null and _btn_ads.button_pressed) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
 		for k in [KEY_Q, KEY_E]:                 # Q / E: igual que los botones (un toque = inclinarse del todo; otro toque = recto)
@@ -361,8 +314,8 @@ func _update_vision() -> void:
 		return
 	var eye: Vector3 = player.global_position + Vector3(0, 1.45, 0) + player._lean_vec()
 	var fwd: Vector3 = player.aim_world()
-	var half: float = deg_to_rad(Opt.cono if (niebla == null or niebla.modo == "rivales") else niebla.cono_deg()) * 0.5
-	var near_r: float = 1.3 if (niebla == null or niebla.modo == "rivales") else niebla.cerca_m()
+	var half: float = deg_to_rad(Opt.cono) * 0.5
+	var near_r := 1.3
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	for a in get_tree().get_nodes_in_group("enemies"):
 		var n := a as Node3D
@@ -503,51 +456,19 @@ func _build_ui() -> void:
 func _update_label() -> void:
 	_lbl.text = "LAB-02 · ABATIDOS %d    (☰ = cámara y opciones)" % kills
 
-## CÁMARA: cenital (la de siempre) / tercera persona / primera persona (prueba). En primera y tercera persona la visión limitada
-## (niebla vista desde arriba) se apaga: la propia cámara ya limita lo que se ve.
-const VISTAS := ["CENITAL", "3.ª PERSONA", "1.ª PERSONA"]
-var _btn_vista: Button
-var _btn_ads: Button              ## APUNTAR (sólo en primera persona): mantener apretado o tocar para fijar; también el botón derecho del mouse
-func _aplicar_vista(v: int) -> void:
-	Opt.vista = clampi(v, 0, 2)
-	if Opt.vista == 0 and map and map.get("zonas") != null:
-		Opt.vista = 1                                  # laboratorio: sólo 1.ª y 3.ª persona
-	Opt.save()
-	if camera:
-		camera.vista = Opt.vista
-	if niebla:
-		niebla.activo = Opt.vision and Opt.vista == 0
-	if _btn_vista:
-		_btn_vista.text = "VISTA: " + VISTAS[Opt.vista]
-	if _btn_ads:
-		_btn_ads.visible = Opt.vista == 2
-		if Opt.vista != 2:
-			_btn_ads.button_pressed = false
-
-func _build_vista_button() -> void:
+## APUNTAR (botón derecho de la pantalla, o botón derecho del mouse): la cámara se acerca al hombro y cierra el campo visual
+## (c90_camera). Un toque fija, otro suelta (el pulgar sigue mirando).
+var _btn_ads: Button
+func _build_apuntar_button() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	_btn_vista = Button.new()
-	_btn_vista.focus_mode = Control.FOCUS_NONE
-	_btn_vista.size = Vector2(190, 52)
-	_btn_vista.position = Vector2(vp.x * 0.5 - 95.0, 8.0)
-	_btn_vista.modulate = Color(1, 1, 1, 0.8)
-	_btn_vista.pressed.connect(func(): _aplicar_vista(_vista_sig()))
-	hud_layer.add_child(_btn_vista)
 	_btn_ads = Button.new()
 	_btn_ads.text = "APUNTAR"
-	_btn_ads.toggle_mode = true                       # un toque fija la mira, otro la suelta (el pulgar sigue en el stick)
+	_btn_ads.toggle_mode = true
 	_btn_ads.focus_mode = Control.FOCUS_NONE
 	_btn_ads.size = Vector2(170, 78)
 	_btn_ads.position = Vector2(vp.x - 190.0, vp.y * 0.36)
 	_btn_ads.modulate = Color(1, 1, 1, 0.85)
 	hud_layer.add_child(_btn_ads)
-	_aplicar_vista(Opt.vista)
-
-## Siguiente vista. El laboratorio se juega sólo en 1.ª y 3.ª persona (sin la cenital).
-func _vista_sig() -> int:
-	if map.get("zonas") != null:
-		return 2 if Opt.vista == 1 else 1
-	return (Opt.vista + 1) % 3
 
 func _toggle_panel() -> void:
 	if _panel and is_instance_valid(_panel):
@@ -571,15 +492,9 @@ func _toggle_panel() -> void:
 	rst.pressed.connect(_restaurar_opciones)
 	v.add_child(rst)
 	var t1 := Label.new()
-	t1.text = "CÁMARA Y MIRA · 1.ª / 3.ª PERSONA"
+	t1.text = "CÁMARA Y MIRA"
 	t1.add_theme_font_size_override("font_size", 20)
 	v.add_child(t1)
-	var vs := OptionButton.new()                           # sólo 1.ª y 3.ª persona (dueño 18/12: el juego ya no es cenital)
-	vs.add_item("Cámara: " + VISTAS[1])
-	vs.add_item("Cámara: " + VISTAS[2])
-	vs.select(1 if Opt.vista == 2 else 0)
-	vs.item_selected.connect(func(i): _aplicar_vista(i + 1); vs.select(1 if Opt.vista == 2 else 0))
-	v.add_child(vs)
 	_slider(v, "Sensibilidad horizontal (girar)", 0.2, 2.5, 0.05, Settings.aim_sens_h, func(x): Settings.aim_sens_h = x; Settings.save_settings())
 	_slider(v, "Sensibilidad vertical (subir / bajar)", 0.2, 2.5, 0.05, Settings.aim_sens_v, func(x): Settings.aim_sens_v = x; Settings.save_settings())
 	var iy := CheckButton.new()
@@ -587,10 +502,9 @@ func _toggle_panel() -> void:
 	iy.button_pressed = Opt.invertir_y
 	iy.toggled.connect(func(on): Opt.invertir_y = on; Opt.save())
 	v.add_child(iy)
-	_slider(v, "Campo visual 1.ª persona (°)", 55.0, 95.0, 1.0, Opt.fov_1p, func(x): Opt.fov_1p = x; Opt.save())
-	_slider(v, "Campo visual 3.ª persona (°)", 50.0, 90.0, 1.0, Opt.fov_3p, func(x): Opt.fov_3p = x; Opt.save())
-	_slider(v, "Distancia de la cámara en 3.ª persona (m)", 1.4, 4.5, 0.1, Opt.dist_3p, func(x): Opt.dist_3p = x; Opt.save())
-	_slider(v, "Cámara corrida al hombro en 3.ª persona (m)", 0.0, 0.9, 0.05, Opt.lado_3p, func(x): Opt.lado_3p = x; Opt.save())
+	_slider(v, "Campo visual (°)", 50.0, 90.0, 1.0, Opt.fov_3p, func(x): Opt.fov_3p = x; Opt.save())
+	_slider(v, "Distancia de la cámara (m)", 1.4, 4.5, 0.1, Opt.dist_3p, func(x): Opt.dist_3p = x; Opt.save())
+	_slider(v, "Cámara corrida al hombro (m)", 0.0, 0.9, 0.05, Opt.lado_3p, func(x): Opt.lado_3p = x; Opt.save())
 	var lz := CheckButton.new()
 	lz.text = "Láser del arma"
 	lz.button_pressed = Settings.laser
@@ -625,11 +539,6 @@ func _toggle_panel() -> void:
 	sc.button_pressed = Opt.estilo == 1
 	sc.toggled.connect(func(on): Opt.estilo = 1 if on else 0; Opt.save(); _restyle())
 	v.add_child(sc)
-	var kc := CheckButton.new()
-	kc.text = "Cámara de muerte (acerca y cámara lenta)"
-	kc.button_pressed = Opt.killcam
-	kc.toggled.connect(func(on): Opt.killcam = on)
-	v.add_child(kc)
 	var ac := CheckButton.new()
 	ac.text = "Cambio de hombro automático al inclinarse"
 	ac.button_pressed = player.shoulder_auto

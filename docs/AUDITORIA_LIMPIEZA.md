@@ -51,7 +51,7 @@ Ordenada por lo que más ahorra. «Paquete» = lo que baja el teléfono.
 
 | # | Qué | Ahorro | Costo / riesgo |
 |---|---|---:|---|
-| P1 | **Anatomía compartida:** una sola anatomía v3 para los 6 personajes (hoy hay 6 copias de 19 MB), ajustada en el momento al esqueleto de cada uno | **≈ −95 MB** | Hay que comprobar con fotos de rayos X que órganos y huesos siguen dentro del cuerpo en los 6. Regla vigente del dueño: «la calidad de la anatomía nunca se baja»: esto no baja calidad, cambia cómo se ajusta. |
+| P1 | ~~**Anatomía compartida:**~~ **HECHO de otra forma (0.91): el dueño decidió sacar la anatomía del juego (−113,6 MB).** Antes: una sola anatomía v3 para los 6 personajes (hoy hay 6 copias de 19 MB), ajustada en el momento al esqueleto de cada uno | **≈ −95 MB** | Hay que comprobar con fotos de rayos X que órganos y huesos siguen dentro del cuerpo en los 6. Regla vigente del dueño: «la calidad de la anatomía nunca se baja»: esto no baja calidad, cambia cómo se ajusta. |
 | P2 | **Normales de las armas largas a 512 px** (hoy 1024; el color queda igual) | ≈ −22 MB | En 1.ª persona el relieve fino se suaviza un poco; con fotos lado a lado se decide. |
 | P3 | Color de las armas largas a 1024 px (hoy 1536) | ≈ −38 MB | Se nota de cerca en 1.ª persona. **No lo recomiendo** salvo que haga falta espacio. |
 | P4 | Laboratorio a ~50 px/m (hoy 70) | ≈ −90 a −100 MB | Paredes un poco menos nítidas. **No lo recomiendo** ahora; primero medir memoria y FPS en el Z2356. |
@@ -68,3 +68,8 @@ Ordenada por lo que más ahorra. «Paquete» = lo que baja el teléfono.
 ## 4. Fuera del juego (sólo el repositorio / contenedor)
 * Historial de git: 1,4 GB (binarios viejos de mapas y modelos). Achicarlo exige reescribir el historial: **no se propone** (rompe copias y Releases).
 * `fotos_hacienda/` (1,1 GB) y `_orig/` (25 MB) existen sólo en el contenedor (ignorados por git): no se publican.
+
+## 5. Segunda ronda (0.91, mismo día)
+* **Anatomía fuera del juego** (pedido del dueño): −113,6 MB del paquete «personajes» (292 → ~178 MB). Instalación nueva ≈ 412 MB.
+* **1.ª persona y cámara cenital fuera:** `c90_niebla.gd`, `c90_personaje_1p.gdshader`, el arma de 1.ª persona de `c90_actor` (~170 líneas), `view_cam/view_fix` del IK, pruebas `fp_arma` y `mira_shots`, 11 opciones viejas de `c90_options`.
+* Sigue pendiente de OK: P2 (normales de armas), P5–P10.

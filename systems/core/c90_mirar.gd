@@ -1,8 +1,8 @@
 extends Node
-## MIRAR LIBRE (1.ª y 3.ª persona, táctil): se quita el joystick derecho. Con el dedo apoyado en CUALQUIER parte libre de la mitad derecha de la pantalla
+## MIRAR LIBRE (táctil): se quita el joystick derecho. Con el dedo apoyado en CUALQUIER parte libre de la mitad derecha de la pantalla
 ## la vista gira (a los costados y arriba / abajo: el arma apunta adonde mirás). El disparo es un BOTÓN: el de fábrica va a la izquierda, arriba del joystick de movimiento, y hay un segundo
 ## botón de disparo opcional (Opt.fire2) en la posición que se elija. Quien aprieta un botón de disparo y arrastra el mismo dedo dispara Y gira la vista a la vez.
-## Se apaga solo en la vista cenital (vuelve el joystick derecho de siempre). Sin class_name (paquete de código); no toca Hud ni PlayerController.
+## Con mouse y teclado (sin pantalla táctil) no se usa. Sin class_name (paquete de código); no toca Hud ni PlayerController.
 
 const Opt := preload("res://systems/map/c90_options.gd")
 const GRADOS_PX := 0.22                       ## grados de giro por píxel arrastrado (× sensibilidad horizontal de los ajustes)
@@ -30,7 +30,7 @@ func setup(h, cam, pl) -> void:
 	hud.add_child(fire2)
 
 func activo() -> bool:
-	return camera != null and camera.vista != 0 and hud.touch_mode
+	return camera != null and hud.touch_mode
 
 func _process(_dt: float) -> void:
 	if hud == null:
@@ -39,8 +39,6 @@ func _process(_dt: float) -> void:
 	if on != _on:
 		_on = on
 		_cambio(on)
-	if camera != null and camera.vista == 0 and player and is_instance_valid(player):
-		player.pitch = 0.0                             # cenital: sin apuntado vertical
 	if on:
 		hud.right_stick.size = Vector2.ZERO          # sin zona de apoyo: el Hud ya no le da dedos
 		hud.right_stick.visible = false

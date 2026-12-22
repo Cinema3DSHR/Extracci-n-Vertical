@@ -32,7 +32,6 @@ func _ready() -> void:
 	add_child(g)
 	await get_tree().create_timer(1.0).timeout
 	g.controller.set_physics_process(false)
-	g._aplicar_vista(1)
 	cam = Camera3D.new()
 	cam.near = 0.02
 	add_child(cam)
@@ -92,6 +91,4 @@ func _ready() -> void:
 			await _shot(out, "%s_recarga_%d" % [id, i], 2)
 			i += 1
 		await get_tree().create_timer(3.0).timeout
-	Opt.vista = 0
-	Opt.save()
 	get_tree().quit()

@@ -15,7 +15,6 @@ const P := "mixamorig_"
 
 var hold_r := 0.0                    ## 0 = brazo libre (se corrige), 1 = la mano sostiene el arma (no se toca)
 var hold_l := 0.0
-var escala_cabeza := 1.0             ## primera persona: la cabeza propia se achica (0,001) para que no tape la cámara ni la mira
 var last_fix := {"r": 0.0, "l": 0.0}   ## cuánto se corrigió en el último cuadro (m): para el auditor y las pruebas
 var _id := {}
 
@@ -90,9 +89,6 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
-	var hcab := _bi(sk, "Head")
-	if hcab >= 0:
-		sk.set_bone_pose_scale(hcab, Vector3.ONE * escala_cabeza)
 	for side in ["r", "l"]:
 		var hold := clampf(hold_r if side == "r" else hold_l, 0.0, 1.0)
 		last_fix[side] = 0.0

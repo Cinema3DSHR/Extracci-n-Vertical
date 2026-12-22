@@ -1,5 +1,5 @@
 extends Actor
-## Operador (o NPC) del mapa C90, visto DESDE ARRIBA (cámara cenital 90°). Hereda TODO de Actor (anatomía, lesiones, armas, animaciones,
+## Operador (o NPC) del laboratorio, con cámara en 3.ª persona (c90_camera). Hereda TODO de Actor (lesiones, armas, animaciones,
 ## cadena de IK de los brazos) pero se mueve en el plano del piso (x, z) en vez del plano vertical del 2.5D:
 ##  * aim_dir sigue siendo (x = este, y = NORTE = −z en el mundo): así los joysticks, el mouse y la IA no cambian.
 ##  * el cuerpo mira hacia donde apunta; el movimiento y el apuntado son independientes (joystick izquierdo / derecho).
@@ -51,6 +51,7 @@ var _cycle_len := 0.0
 
 func _ready() -> void:
 	super._ready()
+	damaged.connect(_tiro_cayendo)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_mask = 1 | 8 | 2
 	floor_snap_length = 0.0
@@ -151,19 +152,8 @@ func _stick(v: Vector2) -> Vector2:
 	var sn := sin(cam_yaw)
 	return Vector2(v.x * c + v.y * sn, -v.x * sn + v.y * c)
 
-var vista_1p := false                    ## primera persona: del láser sólo se ve el punto (el rayo pasaría pegado a la cámara)
-var pitch := 0.0                         ## apuntado VERTICAL (rad, + = arriba). Sólo en 1.ª/3.ª persona (mirar libre); en la cenital queda en 0
-var vista_persona := false               ## primera/tercera persona: el stick derecho GIRA la vista (izquierda/derecha) en vez de señalar una dirección
-var ads := false                         ## primera persona: APUNTAR apretado (la cámara pasa a los aparatos de puntería del arma)
-var vm_ads := 0.0                        ## 1.ª persona: 0 = arma abajo (cadera) … 1 = mira en el ojo (lo lee la cámara para el campo visual)
-var _vm_on := false                      ## 1.ª persona con el arma ubicada respecto de la cámara (ver _vm_local)
-var _vm_run := 0.0
-var _vm_ph := 0.0
-var _vm_amp := 0.0
-var _vm_sway := Vector3.ZERO
-var _vm_prev := Basis()
-var _vm_cam: Camera3D = null
-var cam_juego: Camera3D = null           ## cámara del juego (la pone c90_camrot): el arma de 1.ª persona se ubica respecto de ella
+var pitch := 0.0                         ## apuntado VERTICAL (rad, + = arriba): mirar libre
+var vista_persona := false               ## el stick derecho / el dedo GIRA la vista (izquierda/derecha) en vez de señalar una dirección
 var apunta_ok := false                   ## el arma está arriba, apuntando (clip «apunta» y el IK sosteniéndola): recién ahí la cámara va a la mira
 
 func _update_aim(delta := 1.0 / 60.0) -> void:
@@ -425,6 +415,8 @@ func _update_visual(delta: float) -> void:
 	var want_pos := -aim_world() * _push          # (sin corrimiento lateral al inclinarse: sólo el tronco)
 	want_pos = Vector3(want_pos.x, 0.0, want_pos.z)
 	model.position = model.position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
+	model.position.y = _sin_piernas_y(delta)      # sin las dos piernas: cae hasta apoyar la cadera
+	_caida_update(delta)
 	_flinch = _flinch * exp(-delta * 7.0)
 	# ---- pose procedural (títere): recarga, sacar/guardar, bombeo/cerrojo, puerta, mochila, tarea con las manos, arrastre
 	var pose := {}
@@ -438,29 +430,11 @@ func _update_visual(delta: float) -> void:
 		and SET.weapon_mode(proc_anim if proc_anim != "" else _anim) == "al_hombro"
 	_ik_w = move_toward(_ik_w, 1.0 if (aiming or shoulder_hold or not pose.is_empty()) else 0.0, delta * 6.0)
 	apunta_ok = aiming and _ik_w > 0.6
-	_cabeza_1p()
 	_update_laser(w, aiming and _ik_w > 0.6)
 	if state == State.DEAD:
 		_ik_w = 0.0
 	_update_shoulder(delta, w, aiming)
-	# ---- PRIMERA PERSONA: el arma respecto de la cámara (no del cuerpo animado): no se mete en la vista al caminar o correr, apunta adonde
-	# mira la cámara y al apuntar la mira cae en el centro. Las acciones (recarga, bombeo…) siguen siendo poses títere, con base en esta.
-	_vm_cam = cam_juego if (vista_1p and cam_juego != null and is_instance_valid(cam_juego)) else null
-	_vm_on = _vm_cam != null and w != null and state in [State.GROUND, State.AIR] and not lab_free and not menu_pose \
-		and _action_anim == "" and proc_anim == "" and _back < 0.001 and _drag == null
-	if _vm_on:
-		_vm_update(w, delta)
-		if pose.is_empty():
-			pose = {"xf": _vm_cam.global_transform * _vm_local(w), "r": {}, "rw": 1.0, "l": {}, "lw": 1.0, "vm": true}
-		apunta_ok = vm_ads > 0.9
-		_update_laser(w, true)
-	else:
-		vm_ads = 0.0
-	xik.view_cam = _vm_cam if (_vm_on and bool(pose.get("vm", false))) else null
-	if xik.view_cam:
-		xik.view_local = _vm_local(w)
-	_modelo_sin_interp(_vm_on or (is_player and state != State.DEAD))
-	xik.view_fix = (get_global_transform_interpolated() * global_transform.affine_inverse()).affine_inverse() if _vm_on else Transform3D()
+	_modelo_sin_interp(is_player and state != State.DEAD)
 	_agarre(w, delta)
 	var mb := model.global_basis.orthonormalized()
 	ik.body_fwd = mb.z
@@ -690,7 +664,7 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		_laser_hook = true
 	_dibujar_laser()
 
-## Jugador (1.ª y 3.ª persona): el modelo (cuerpo, manos y arma) sin interpolación propia; el operador sí se sigue interpolando. Su posición y
+## Jugador: el modelo (cuerpo, manos y arma) sin interpolación propia; el operador sí se sigue interpolando. Su posición y
 ## giro se ponen en cada cuadro (no en cada paso de física); interpolados se dibujaban atrasados respecto de la cámara: el arma «nadaba» unos cm
 ## al girar o caminar y el láser se despegaba del cañón. Al morir vuelve a heredar la interpolación (ragdoll).
 var _modelo_off := false
@@ -724,7 +698,7 @@ func _dibujar_laser() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		to = hit.position
-	# origen: la boca del arma TAL COMO SE DIBUJA (el operador se dibuja interpolado; en 1.ª persona el IK ya compensa: queda exacto)
+	# origen: la boca del arma TAL COMO SE DIBUJA (el operador se dibuja interpolado)
 	var vis := get_global_transform_interpolated() * global_transform.affine_inverse()
 	var from := vis * p0
 	var cano := (vis.basis * -w.global_basis.z).normalized()
@@ -734,13 +708,7 @@ func _dibujar_laser() -> void:
 	# el haz sólo se ve si el cañón apunta hacia el punto (arma baja al correr, recarga, transición: no hay láser «torcido» fuera del cañón)
 	var ang := rad_to_deg(cano.angle_to(seg / l))
 	var k := clampf((14.0 - ang) / 6.0, 0.0, 1.0)
-	if vista_1p and l > 0.6:
-		# 1.ª persona: al apuntar el haz arranca 35 cm adelante (si no, tapa la mira); de cadera casi en la boca
-		var adelante := lerpf(0.04, 0.35, clampf(vm_ads, 0.0, 1.0))
-		from += cano * adelante
-		seg = to - from
-		l = maxf(seg.length(), 0.01)
-	var grosor := (0.45 if vista_1p else 1.0) * k
+	var grosor := k
 	laser.visible = k > 0.01
 	if laser.visible:
 		laser.global_transform = Transform3D(Basis.looking_at(seg / l, Vector3.UP).scaled_local(Vector3(grosor, grosor, l)), from + seg * 0.5)
@@ -872,8 +840,7 @@ static func agarre_de(id: String) -> Dictionary:
 	return _agarres.get(id, {})
 
 ## Arma nueva en la mano: el marcador Grip medido sobre la malla (la mano en la empuñadura de verdad, no 3–9 cm más arriba y adelante) y la
-## caja del cargador. models.json queda igual (paquete de personajes sin tocar); el marcador original queda en la meta «grip0» (las poses
-## de 1.ª persona están medidas con ése).
+## caja del cargador. models.json queda igual (paquete de personajes sin tocar); el marcador original queda en la meta «grip0».
 func give_weapon(slot_name: String, weapon_id: String) -> Firearm:
 	if weapons.has(slot_name):
 		(weapons[slot_name] as Firearm).queue_free()
@@ -913,7 +880,7 @@ func _agarre(w: Firearm, delta: float) -> void:
 	if inp.fire:
 		_gatillo_t = 0.4
 	_gatillo_t -= delta
-	var on := _gatillo_t > 0.0 or vm_ads > 0.5
+	var on := _gatillo_t > 0.0
 	xik.gatillo = move_toward(float(xik.gatillo), 1.0 if on else 0.0, delta * 9.0)
 
 ## CAMBIO DE CARGADOR VISIBLE. El arma es UNA malla: el cargador se «saca» con un recorte por caja en el shader (systems/render/
@@ -1332,9 +1299,111 @@ func _die(info: Dictionary) -> void:
 	var post := "tendido" if posture == "prone" else ("agachado" if posture == "crouch" else ("corre" if Vector3(velocity.x, 0, velocity.z).length() > 2.4 else "pie"))
 	var clip := SET.pick_death(_push_deg(info) if t != "bleed" else 180.0, post, tags, randf())
 	if ap.get_animation(clip):
-		_play(clip, 0.1, 1.0, true)
+		_play(clip, 0.1, MUERTE_LENTA, true)
+		_caida_lenta()
 	if w:
 		_drop_weapon(w, wxf)
+
+## CAÍDA PESADA (dueño 22/12/2026: sin cámara lenta del juego, pero que el abatido tarde en caer, que los impactos se sientan pesados y el
+## que dispara tenga tiempo de seguir tirando). El juego sigue a velocidad normal; sólo el CLIP DE MUERTE va lento:
+##  1. el tiro que mata lo deja «colgado» (MUERTE_LENTA durante MUERTE_SOSTENER s),
+##  2. después sigue a una velocidad pensada para que toque el piso a los ~MUERTE_PISO s (los clips caen solos entre 0,5 y 4 s),
+##  3. ya en el piso vuelve a la velocidad normal para asentarse.
+## Cada tiro que entra mientras cae lo vuelve a frenar un instante (se ve que le seguís pegando); la sangre y el desmembramiento siguen
+## siendo los de siempre (Actor.take_damage). Sin las dos piernas cae al piso de verdad (_sin_piernas).
+const MUERTE_LENTA := 0.3           ## velocidad del clip al recibir el tiro que mata y con cada tiro que entra mientras cae
+const MUERTE_SOSTENER := 0.3        ## s que queda colgado
+const MUERTE_PISO := 2.2            ## s (tiempo real) hasta tocar el piso, si el clip cae antes
+const MUERTE_MIN := 0.4             ## velocidad mínima mientras cae
+const GOLPE_S := 0.12               ## s que lo frena cada tiro extra
+static var _piso_clip := {}         ## clip → s en que la cadera llega al piso (medido una vez sobre la pista de la cadera)
+var _caida := {}                    ## {t0, piso, crucero, golpe}
+var _muerte_t := -10.0
+
+func _caida_lenta() -> void:
+	_muerte_t = _time
+	var piso := _tiempo_al_piso(ap.current_animation)
+	var crucero := clampf((piso - MUERTE_LENTA * MUERTE_SOSTENER) / (MUERTE_PISO - MUERTE_SOSTENER), MUERTE_MIN, 1.0)
+	_caida = {"t0": _time, "piso": piso, "crucero": crucero, "golpe": -1.0}
+	ap.speed_scale = MUERTE_LENTA
+
+## Cuándo toca el piso la cadera en un clip de muerte (85 % de la bajada de la pista de posición de Hips).
+func _tiempo_al_piso(clip: String) -> float:
+	if _piso_clip.has(clip):
+		return _piso_clip[clip]
+	var a := ap.get_animation(clip)
+	var out := 1.0
+	if a:
+		out = a.length
+		for ti in a.get_track_count():
+			if a.track_get_type(ti) == Animation.TYPE_POSITION_3D and str(a.track_get_path(ti)).ends_with("Hips"):
+				var y0: float = a.position_track_interpolate(ti, 0.0).y
+				var y1: float = a.position_track_interpolate(ti, a.length).y
+				var t := 0.0
+				while t < a.length:
+					if a.position_track_interpolate(ti, t).y < y1 + (y0 - y1) * 0.15:
+						out = t
+						break
+					t += 1.0 / 30.0
+				break
+	_piso_clip[clip] = out
+	return out
+
+func _caida_update(delta: float) -> void:
+	if _caida.is_empty():
+		return
+	if state != State.DEAD or ap.current_animation == "":
+		_caida = {}
+		return
+	var want := float(_caida.crucero)
+	if ap.current_animation_position >= float(_caida.piso):
+		want = 1.0                                                  # ya en el piso: se asienta a velocidad normal
+	elif _time - float(_caida.t0) < MUERTE_SOSTENER or _time < float(_caida.golpe):
+		ap.speed_scale = MUERTE_LENTA
+		return
+	ap.speed_scale = move_toward(ap.speed_scale, want, delta * 2.5)
+	if want >= 1.0 and ap.speed_scale >= 1.0:
+		_caida = {}
+
+## Cada tiro que entra mientras todavía está cayendo lo frena un instante: se nota que le seguís pegando.
+func _tiro_cayendo(info: Dictionary) -> void:
+	if state != State.DEAD or _caida.is_empty() or not (str(info.get("type", "")) in ["bullet", "fragment"]):
+		return
+	if ap.current_animation_position < float(_caida.piso):
+		_caida.golpe = _time + GOLPE_S
+
+## SIN LAS DOS PIERNAS: el cuerpo no puede quedar «parado» en el aire. Cae con gravedad hasta que el muñón de la cadera apoya en el piso y
+## sigue apoyado mientras el clip termina de tumbarlo; el clip pasa a velocidad normal (cae de golpe, no despacio).
+const PIERNAS := [["LeftUpLeg", "LeftLeg"], ["RightUpLeg", "RightLeg"]]
+var _sp_off := 0.0
+var _sp_v := 0.0
+func _sin_piernas() -> bool:
+	for lado in PIERNAS:
+		var falta := false
+		for b in lado:
+			if severed.has(P + b) or severed.has(b):
+				falta = true
+		if not falta:
+			return false
+	return true
+
+func _sin_piernas_y(delta: float) -> float:
+	if state != State.DEAD or skel == null or not _sin_piernas():
+		return 0.0
+	if not _caida.is_empty():
+		_caida.crucero = 1.0
+		_caida.golpe = -1.0
+	var hb := skel.find_bone(P + "Hips")
+	if hb < 0:
+		return 0.0
+	var cadera: Vector3 = skel.global_transform * skel.get_bone_global_pose(hb).origin
+	var alto := cadera.y - model.global_position.y               # alto de la cadera según el clip (sin este corrimiento)
+	var meta := minf(0.0, -(alto - 0.14))
+	_sp_v += 9.8 * delta
+	_sp_off = maxf(meta, _sp_off - _sp_v * delta)
+	if _sp_off <= meta + 0.001:
+		_sp_v = 0.0
+	return _sp_off
 
 func _drop_weapon(w: Firearm, wxf: Transform3D) -> void:
 	var tmp := Firearm.create(w.id)
@@ -1539,119 +1608,3 @@ func _drag_pose(_w: Firearm) -> Dictionary:
 	var handle := neck + Vector3.UP * 0.3 - f * 0.04
 	return {"r": MV.hand(handle + r * 0.07, Vector3.DOWN, f), "rw": 1.0, "l": MV.hand(handle - r * 0.07, Vector3.DOWN, f), "lw": 1.0}
 
-## Primera persona: la cabeza propia (y el casco, que está en la misma malla) se achica para no tapar la cámara ni la mira. La zona de
-## impacto de la cabeza (Area3D en el hueso) se agranda en la misma proporción: a los rivales les sigue dando el mismo tamaño.
-var _head_area: Node3D = null
-## Estado del arma en 1.ª persona (cada cuadro): apuntar, correr, vaivén del paso y balanceo al girar la vista.
-func _vm_update(w: Firearm, delta: float) -> void:
-	var want_ads := ads and not w.reloading and _proc.is_empty() and w.cycle_left <= 0.0
-	vm_ads = move_toward(vm_ads, 1.0 if want_ads else 0.0, delta / (0.2 if w.is_pistol else 0.24))
-	var sp := Vector2(velocity.x, velocity.z).length()
-	var running := gait == "run" and sp > 1.6 and not want_ads and posture == "stand" and not w.reloading
-	_vm_run = move_toward(_vm_run, 1.0 if running else 0.0, delta / 0.22)
-	_vm_amp = lerpf(_vm_amp, clampf(sp / 3.2, 0.0, 1.25) if is_on_floor() else 0.0, clampf(delta * 6.0, 0.0, 1.0))
-	_vm_ph += delta * (3.2 + sp * 2.0)
-	var cb := _vm_cam.global_basis.orthonormalized()
-	var dq := (_vm_prev.inverse() * cb).get_euler()
-	_vm_prev = cb
-	var rate := Vector3(dq.y, dq.x, 0.0) / maxf(delta, 0.001)            # giro de la vista (rad/s): el arma se atrasa un poco
-	var sway_want := Vector3(clampf(-rate.x * 0.006, -0.035, 0.035), clampf(-rate.y * 0.006, -0.03, 0.03), 0.0) * (1.0 - 0.7 * vm_ads)
-	_vm_sway = _vm_sway.lerp(sway_want, clampf(delta * 9.0, 0.0, 1.0))
-
-## Dónde va el arma en el espacio de la CÁMARA (−Z adelante, +X derecha, +Y arriba).
-##  · cadera: abajo a la derecha (izquierda si el fusil está en el hombro izquierdo), cañón paralelo a la vista.
-##  · mira: el marcador «Sight» (alza / punto rojo / mira) sobre el eje de la vista, a la distancia del ojo de cada tipo de arma.
-##  · corriendo: arma baja y canteada hacia adentro (porte de carrera), lejos de la cara.
-func _vm_local(w: Firearm) -> Transform3D:
-	var side := lerpf(1.0, -1.0, MV.smooth(_sh))
-	var g0: Vector3 = w.get_meta("grip0", w.grip)       # las posiciones de cadera/carrera están medidas con el marcador original
-	var hip_g: Vector3
-	var run_g: Vector3
-	var relief := 0.21
-	var run_rot := Vector3(-14.0, 30.0 * side, 20.0 * side)
-	if w.is_pistol:
-		hip_g = Vector3(0.10 * side, -0.19, -0.40)
-		run_g = Vector3(0.09 * side, -0.20, -0.32)
-		relief = 0.46
-		run_rot = Vector3(-30.0, 15.0 * side, 10.0 * side)
-	elif w.extended:
-		hip_g = Vector3(0.12 * side, -0.20, -0.36)
-		run_g = Vector3(0.10 * side, -0.23, -0.28)
-		relief = 0.28
-	else:
-		hip_g = Vector3(0.155 * side, -0.215, -0.33)
-		run_g = Vector3(0.12 * side, -0.175, -0.31)
-		if MV.wclass(w) in ["sniper", "dmr"]:
-			relief = 0.095
-	var hb := Basis.from_euler(Vector3(deg_to_rad(1.5), deg_to_rad(3.5 * side), 0.0))
-	var hip := Transform3D(hb, hip_g - hb * g0)
-	var eye := _vm_sight(w) + Vector3(0, -0.008, 0)
-	var ads_xf := Transform3D(Basis(), Vector3(0, 0, -relief) - eye)
-	var rb := Basis.from_euler(Vector3(deg_to_rad(run_rot.x), deg_to_rad(run_rot.y), deg_to_rad(run_rot.z)))
-	var run := Transform3D(rb, run_g - rb * g0)
-	var xf := hip.interpolate_with(ads_xf, MV.smooth(vm_ads)).interpolate_with(run, MV.smooth(_vm_run))
-	# vaivén del paso (de cadera más; apuntando casi nada), balanceo al girar, patada del disparo y pared adelante (el arma se recoge)
-	var amp := _vm_amp * (1.0 - 0.85 * vm_ads) * (1.0 + 0.6 * _vm_run)
-	var bob := Vector3(sin(_vm_ph) * 0.011, -absf(cos(_vm_ph)) * 0.013, 0.0) * amp
-	var breath := Vector3(sin(_time * 1.1) * 0.0006, sin(_time * 1.7) * 0.0008, 0.0) * (1.0 - _vm_run)
-	var kick := recoil_angle * (1.0 - 0.45 * vm_ads)
-	xf.origin += bob + breath + _vm_sway + Vector3(0, -_push * 0.15, kick * 0.32 + _push * 0.5)
-	var piv := xf * g0
-	var rot := Basis(Vector3.RIGHT, kick * 0.55) * Basis(Vector3.FORWARD, sin(_vm_ph) * deg_to_rad(1.2) * amp - _vm_sway.x * 2.0)
-	xf = Transform3D(rot * xf.basis, piv + rot * (xf.origin - piv))
-	return xf
-
-## Marcador de la mira del arma (espacio del arma); si el modelo no lo tiene, sobre el cajón a la altura de la boca.
-func _vm_sight(w: Firearm) -> Vector3:
-	var mk: Dictionary = Firearm.models().get(str(w.stats.model), {}).get("markers", {})
-	if mk.has("Sight"):
-		var s: Array = mk.Sight
-		return Vector3(float(s[0]), float(s[1]), float(s[2]))
-	return Vector3(0.0, w.muzzle.y + 0.03, (w.get_meta("grip0", w.grip) as Vector3).z - 0.12)
-
-## Arma de 1.ª persona en el mundo (para que las acciones títere arranquen y terminen ahí). Transform3D() vacío si no aplica.
-func vm_world(w: Firearm) -> Transform3D:
-	if not _vm_on or _vm_cam == null:
-		return Transform3D()
-	return _vm_cam.global_transform * _vm_local(w)
-
-## 1.ª persona: el cuerpo del jugador con systems/render/c90_personaje_1p.gdshader (no dibuja lo pegado al ojo: cuello, hombros, chaleco
-## al correr). Copia de los parámetros del material del personaje; al salir de 1.ª persona vuelve el material de siempre.
-const SH_1P := preload("res://systems/render/c90_personaje_1p.gdshader")
-func _cuerpo_1p(on: bool) -> void:
-	if model == null:
-		return
-	for mi in model.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		if m.mesh == null or m.skeleton == NodePath():
-			continue
-		for si in m.mesh.get_surface_count():
-			if not on:
-				m.set_surface_override_material(si, null)
-				continue
-			var orig := m.mesh.surface_get_material(si) as ShaderMaterial
-			if orig == null or orig.shader == null or not orig.shader.resource_path.ends_with("personaje_textura.gdshader"):
-				continue
-			var nm := ShaderMaterial.new()
-			nm.shader = SH_1P
-			for u in orig.shader.get_shader_uniform_list():
-				nm.set_shader_parameter(u.name, orig.get_shader_parameter(u.name))
-			nm.next_pass = orig.next_pass
-			m.set_surface_override_material(si, nm)
-
-func _cabeza_1p() -> void:
-	if xclear == null:
-		return
-	var k := 0.001 if vista_1p and state != State.DEAD else 1.0
-	if is_equal_approx(float(xclear.escala_cabeza), k):
-		return
-	xclear.escala_cabeza = k
-	_cuerpo_1p(k < 0.5)
-	if _head_area == null:
-		for att in skel.get_children():
-			if att is BoneAttachment3D and (att as BoneAttachment3D).bone_name == "mixamorig_Head":
-				for c in att.get_children():
-					if c is Area3D and str(c.get_meta("zone", "")) == "head":
-						_head_area = c
-	if _head_area:
-		_head_area.scale = Vector3.ONE / k

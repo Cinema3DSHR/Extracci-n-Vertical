@@ -12,7 +12,7 @@ static var inclinado := false       ## cámara inclinada (mapa horneado): las pa
 
 static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, shooter: Node, exclude: Array, opts := {}) -> void:
 	dir = dir.normalized()
-	inclinado = baked and Opt.tilt < 88.0
+	inclinado = baked
 	var space := (shooter as Node3D).get_world_3d().direct_space_state
 	var ex := exclude.duplicate()
 	var pen := float(opts.get("penetration", 2.0))

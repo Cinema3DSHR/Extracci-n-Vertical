@@ -1,5 +1,5 @@
 extends Node
-## Láser pegado al cañón y vista corrida en el paso lateral (1.ª y 3.ª persona). Fotos + números:
+## Láser pegado al cañón y vista corrida en el paso lateral (3.ª persona). Fotos + números:
 ##   · distancia en pantalla entre el arranque del haz y la boca del arma DIBUJADA (debe ser ~0 cuando el haz se ve)
 ##   · corrimiento lateral de la cámara al caminar de costado despacio (no al correr)
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/laser_shots.tscn -- <carpeta> [arma]
@@ -60,14 +60,12 @@ func _ready() -> void:
 	p = g.player
 	p.give_weapon("primary", id)
 	p.equip_now("primary")
-	for vista in [2, 1]:
-		g._aplicar_vista(vista)
-		var v := "1p" if vista == 2 else "3p"
+	for vista in [1]:
+		var v := "3p"
 		p.global_position = Vector3(37, 0, 15)
 		p.aim_dir = Vector2(-1, 0)
 		p.pitch = 0.0
 		p.inp.move = Vector2.ZERO
-		g._btn_ads.button_pressed = vista == 1
 		await _shot(out, "%s_quieto" % v, 40)
 		peor = 0.0
 		await _shot(out, "%s_gira" % v, 25, 0.06)
@@ -94,6 +92,4 @@ func _ready() -> void:
 		print("%s camina girando: peor desfase %.1f px" % [v, peor])
 		p.inp.move = Vector2.ZERO
 		await _shot(out, "_", 30)
-	Opt.vista = 0
-	Opt.save()
 	get_tree().quit()

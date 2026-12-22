@@ -203,7 +203,7 @@ func t_laboratorio() -> String:
 	M.queue_free()
 	return err
 
-## Mirar libre táctil (1.ª/3.ª persona): arrastrar en la mitad derecha gira la vista; el botón de disparo (mismo dedo) dispara y gira.
+## Mirar libre táctil: arrastrar en la mitad derecha gira la vista; el botón de disparo (mismo dedo) dispara y gira.
 ## Entrega el evento como el motor: primero lo ve el nodo de mirar libre y, si no lo tomó, el Hud (el orden real depende del árbol; los dos son independientes).
 func _toque(g, ev: InputEvent) -> void:
 	g.mirar._input(ev)
@@ -215,7 +215,6 @@ func t_mirar() -> String:
 	for i in 6:
 		await get_tree().physics_frame
 	g.hud.touch_mode = true
-	g._aplicar_vista(1)
 	for i in 6:
 		await get_tree().physics_frame
 	var err := ""
@@ -285,10 +284,6 @@ func t_mirar() -> String:
 		await get_tree().physics_frame
 		if err == "" and g.hud.hold.fire:
 			err = "soltar el botón no dejó de disparar"
-	# 3) el laboratorio no tiene cenital: pedirla deja la 3.ª persona
-	g._aplicar_vista(0)
-	if err == "" and g.camera.vista == 0:
-		err = "el laboratorio quedó en vista cenital"
 	g.queue_free()
 	return err
 
@@ -302,7 +297,7 @@ func _linea_libre(g, largo := 7.0) -> Array:
 			return [g.map.start, d]
 	return []
 
-## La partida en el laboratorio (único mapa): colisiones, NPC, cámara de 1.ª/3.ª persona, un tiro que mata y los botones del operador.
+## La partida en el laboratorio (único mapa): colisiones, NPC, cámara táctica, un tiro que mata (sin cámara lenta) y los botones del operador.
 func t_mapa() -> String:
 	var g = load("res://systems/core/c90_game.gd").new()
 	add_child(g)
@@ -313,8 +308,6 @@ func t_mapa() -> String:
 		err = "pocas colisiones: %d" % g.map.solids
 	if err == "" and g.npcs.size() != g.map.npcs.size():
 		err = "NPC: %d de %d" % [g.npcs.size(), g.map.npcs.size()]
-	if err == "" and g.camera.vista == 0:
-		err = "el laboratorio arrancó en vista cenital (sólo 1.ª y 3.ª persona)"
 	var tramo := _linea_libre(g)
 	if err == "" and tramo.is_empty():
 		err = "no hay un tramo libre de 7 m desde el inicio"
@@ -334,8 +327,25 @@ func t_mapa() -> String:
 				break
 		if not npc.is_dead():
 			err = "el disparo no mató al NPC"
-	# botones del operador (TENDERSE / HOMBRO / MOCHILA): el estado cambia y vuelve (la cámara de muerte deja el tiempo lento un rato:
-	# se espera por cuadros con margen y se corta apenas cambia)
+		# muerte pesada SIN cámara lenta (dueño 22/12/2026): el juego sigue a velocidad normal y sólo el clip de muerte arranca lento
+		if err == "":
+			for i in 10:
+				await get_tree().physics_frame
+			if Engine.time_scale < 0.99:
+				err = "al abatir el juego entró en cámara lenta (time_scale %.2f)" % Engine.time_scale
+			elif npc.ap.speed_scale > 0.5:
+				err = "la animación de muerte no arranca lenta (velocidad %.2f)" % npc.ap.speed_scale
+	# cámara táctica: al apuntar se acerca al hombro y cierra el campo visual
+	if err == "":
+		g.player.inp.fire = false
+		var f0: float = g.camera.fov
+		g._btn_ads.button_pressed = true
+		for i in 40:
+			await get_tree().process_frame
+		if g.camera.aim_k < 0.95 or g.camera.fov > f0 - 8.0:
+			err = "APUNTAR no puso la cámara en modo apuntar (k %.2f, %.0f° → %.0f°)" % [g.camera.aim_k, f0, g.camera.fov]
+		g._btn_ads.button_pressed = false
+	# botones del operador (TENDERSE / HOMBRO / MOCHILA): el estado cambia y vuelve
 	if err == "":
 		g.player.inp.fire = false
 		if g._btn_prone == null or g._btn_sh == null or not g.player.with_pack:

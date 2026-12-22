@@ -1,6 +1,7 @@
 # Extracción Vertical — instrucciones para Claude Code
 
-**Desde el 22/12/2026 el ÚNICO mapa es el laboratorio LAB-02 (prerenderizado, 1.ª y 3.ª persona): es el punto de partida del juego.** C90 y la Hacienda se borraron (estado y tamaños: `docs/AUDITORIA_LIMPIEZA.md`). El prefijo `c90_` de los scripts del motor (`c90_game`, `c90_actor`, `c90_map`…) es histórico: es el motor del laboratorio, no un mapa.
+**Desde el 22/12/2026 el ÚNICO mapa es el laboratorio LAB-02 (prerenderizado, 3.ª persona): es el punto de partida del juego.** C90 y la Hacienda se borraron (estado y tamaños: `docs/AUDITORIA_LIMPIEZA.md`). El prefijo `c90_` de los scripts del motor (`c90_game`, `c90_actor`, `c90_map`…) es histórico: es el motor del laboratorio, no un mapa.
+**Desde el 22/12/2026: sólo 3.ª persona (cámara táctica), sin cámara lenta al abatir (la muerte pesada la da la animación) y sin anatomía ni rayos X** (`docs/CHANGELOG.md` 0.91).
 
 Shooter táctico de extracción 2.5D para Android: Godot 4.7.2, GDScript, GL Compatibility, Jolt a 60 Hz.
 
@@ -8,7 +9,7 @@ Shooter táctico de extracción 2.5D para Android: Godot 4.7.2, GDScript, GL Com
 1. Leer `README.md` (estado) y `docs/ARQUITECTURA.md` (sistemas, dependencias, números fijos) antes de tocar código.
 2. Cambio mínimo en el sistema que corresponde; datos de balance en `data/*.json` o en las constantes de cada clase.
 3. Correr `tools/run_tests.sh` (debe terminar con 0 fallas y sin `SCRIPT ERROR`). Para revisar la imagen:
-   `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/fp_arma.tscn -- <carpeta>` (o `tests/laser_shots.tscn`, `tests/cuerpo_shots.tscn`, `tests/lab_juego.tscn`).
+   `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/lab_juego.tscn -- <carpeta>` (o `tests/laser_shots.tscn`, `tests/cuerpo_shots.tscn`; la muerte: `godot --fixed-fps 60 … tests/muerte_shots.tscn`).
 4. Actualizar la documentación del sistema tocado y `docs/CHANGELOG.md`.
 
 Reglas: no inventar resultados de pruebas; plano de juego z = 0 (X horizontal, Y arriba); el apuntado (`Actor.aim_dir`)

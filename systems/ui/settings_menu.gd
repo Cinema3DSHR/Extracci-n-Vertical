@@ -1,7 +1,7 @@
 class_name SettingsMenu
 extends PanelContainer
 ## CONFIGURACIÓN: calidad gráfica (presets BAJA / MEDIA / ALTA para teléfonos de gama baja), calidad de render,
-## partículas, humo, explosiones, sombras, luces, decorado, fondo, FPS, rayos X y cámara lenta, audio y controles.
+## partículas, humo, explosiones, sombras, luces, decorado, fondo, FPS, audio y controles (sin rayos X ni cámara lenta desde el 22/12/2026).
 ## Pestaña RENDIMIENTO: botón del captador (PerfProbe) que hace desaparecer objetos del mapa uno por uno para encontrar
 ## lo que pone lento el juego, y muestra el informe.
 
@@ -94,7 +94,7 @@ func _ready() -> void:
 			Settings.preset(lv)
 			_refresh()))
 	var note := Label.new()
-	note.text = "La calidad sólo cambia la anatomía y el daño (rayos X, sangre y fragmentos). Resolución, sombras y luces son fijas: el estilo plano no las usa."
+	note.text = "La calidad cambia la sangre y los fragmentos. Resolución, sombras y luces son fijas: el mapa ya trae su luz."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_color_override("font_color", UiTheme.MUTED)
 	g.add_child(note)
@@ -111,11 +111,7 @@ func _ready() -> void:
 	var e: VBoxContainer = add_page.call("💥  Efectos")
 	_head(e, "Partículas")
 	_option(e, "particles", "Chispas, polvo y sangre", Settings.LEVELS)
-	_head(e, "Daño y cámara lenta")
-	_option(e, "xray", "Rayos X en cámara lenta", ["Apagado", "Sólo huesos", "Huesos, órganos y vasos"])
-	_option(e, "xray_shape", "Forma de los rayos X", ["Corte estilo Sniper Elite", "Círculo"])
-	_option(e, "xray_hits", "Cuándo se ven los rayos X", ["Sólo al morir", "En cada impacto grave y al morir"])
-	_option(e, "bullet_time", "Cámara lenta (bullet time)", ["Nunca", "Tiros decisivos", "Siempre que hiere"])
+	_head(e, "Impactos")
 	_slider(e, "camera_shake", "Vibración de cámara", 0.0, 1.0, 0.1, true)
 	_head(e, "Láser")
 	_check(e, "laser", "Láser del arma (jugador)")

@@ -24,13 +24,6 @@ var puppet_lw := 1.0
 ## 0 = la mano de apoyo en el marcador Support del arma; >0 la corre hacia la empuñadura (tendido: el brazo izquierdo apoyado en el codo
 ## no llega al guardamanos largo; el tirador toma el arma más atrás, cerca del brocal del cargador).
 var support_slide := 0.0
-## PRIMERA PERSONA: el arma se ubica respecto de la CÁMARA (view_cam · view_local) en este mismo paso del IK, que corre después de mover la
-## cámara: arma, manos y vista quedan sincronizadas en cada cuadro (sin temblor) y al apuntar la mira cae justo en el centro.
-var view_cam: Node3D = null
-var view_local := Transform3D()
-## Corrección de la interpolación de física (1.ª persona): el operador se DIBUJA en su posición interpolada y la cámara sale de ahí; el IK trabaja
-## con la de la física. view_fix = (interpolada · física⁻¹)⁻¹ hace que arma y manos se dibujen exactamente donde las pone la cámara.
-var view_fix := Transform3D()       ## (lo pone c90_actor sólo en 1.ª persona; identidad en las demás vistas)
 ## DEDOS POR ARMA (data/agarres.json, tools/agarre/ajustar_agarre.gd): cada dedo cerrado hasta tocar la malla real de ESA arma. perfil_r = mano
 ## de tiro con el índice estirado sobre el cajón; perfil_gatillo = el índice en el gatillo; gatillo 0..1 lo lleva de uno a otro (lo anima
 ## c90_actor: al apuntar o disparar). perfil_l = mano de apoyo ({} = el perfil fijo de ArmIK). Vacíos = los perfiles genéricos de siempre.
@@ -200,9 +193,6 @@ func _perfil_tiro() -> Dictionary:
 	return out
 
 func _process_puppet(sk: Skeleton3D, inv: Transform3D) -> void:
-	if view_cam != null and is_instance_valid(view_cam) and view_cam.is_inside_tree():
-		puppet_xf = view_cam.global_transform * view_local
-	inv = inv * view_fix                 # 1.ª persona: todo lo de la pose (arma y manos, en el espacio de la cámara) se corrige igual
 	last_weapon_skel = inv * puppet_xf
 	if weapon_node:
 		weapon_node.transform = last_weapon_skel

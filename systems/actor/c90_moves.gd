@@ -59,10 +59,6 @@ static func lerp_about(x0: Transform3D, x1: Transform3D, t: float, pivot: Vector
 
 ## Arma apuntando (igual que la calcula ArmIK: culata en el frente del hombro derecho).
 static func aim_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
-	if a.get("_vm_on") and a.has_method("vm_world"):              # 1.ª persona: el arma está donde la pone la cámara
-		var vx: Transform3D = a.vm_world(w)
-		if vx != Transform3D():
-			return vx
 	var d: Vector3 = a.fire_dir()
 	var bb := Basis.looking_at(d, Vector3.UP)
 	var sr: Vector3 = B.sr
