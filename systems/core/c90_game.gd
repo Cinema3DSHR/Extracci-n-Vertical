@@ -1,27 +1,26 @@
 extends Node3D
-## MAPA C90 — práctica CQB con cámara cenital 90°. Casa de 20 × 14 m con NPC de entrenamiento estáticos. Mismo manejo del juego: joystick izquierdo
-## mueve, derecho apunta (la mira queda fija donde se la deja); el operador lleva láser en el fusil. Cámara de muerte: baja sobre la víctima en cámara lenta.
-## Todo lo estático lo dibujó Blender (mosaicos en círculo alrededor del operador); aquí sólo hay colisiones y lo vivo, sin luces ni sombreado del motor.
+## PARTIDA en un mapa PRERENDERIZADO (desde el 22/12/2026 el único mapa es el laboratorio LAB-02, systems/map/laboratorio_map.gd). Joystick izquierdo
+## mueve, derecho apunta (la mira queda fija donde se la deja); el operador lleva láser en el fusil. Cámara de muerte en cámara lenta.
+## Lo estático lo dibujó Blender; aquí sólo hay colisiones y lo vivo, sin luces ni sombreado del motor. (El prefijo c90_ es histórico: el mapa C90
+## y la Hacienda se borraron; el motor quedó.)
 ## Sin class_name (se carga con preload desde scenes/main.gd): viaja en el paquete de código.
 
 signal match_over(result: Dictionary)
 
-const MapS := preload("res://systems/map/c90_map.gd")
+const MapS := preload("res://systems/map/laboratorio_map.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const CamS := preload("res://systems/camera/c90_camera.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
 const ShotsS := preload("res://systems/map/c90_shots.gd")
-const HacesS := preload("res://systems/map/c90_haces.gd")
 const NieblaS := preload("res://systems/map/c90_niebla.gd")
 const CamRotS := preload("res://systems/core/c90_camrot.gd")
-const LuzS := preload("res://systems/map/hacienda_luz.gd")
 
 var map
-var map_script: Script = MapS          ## otro mapa con la misma interfaz (p. ej. systems/map/hacienda_map.gd); se fija antes de agregar el nodo
-var map_estilo := ""                   ## estilo del render del mapa (hacienda: luna / roja / fuego / amanecer)
-var style_script = Style               ## estilo de personajes (hacienda: hacienda_luz.gd, la red de luz del render)
+var map_script: Script = MapS          ## otro mapa con la misma interfaz (hereda de systems/map/c90_map.gd); se fija antes de agregar el nodo
+var map_estilo := ""                   ## estilo del render del mapa (el laboratorio usa "laboratorio")
+var style_script = Style               ## estilo de personajes (c90_style.gd)
 var style_always := false              ## true = el estilo de personajes va siempre (no depende de la opción de C90)
 var player
 var camera
@@ -36,7 +35,6 @@ var _panel: PanelContainer
 var _shade0 := 1.0
 var _respawn := {}
 var _slow_kill := false
-var haces_node: Node3D
 var niebla: Node3D
 var _lean_hold := 0             ## -1 / +1 mientras se mantiene apretado un botón (o Q / E)
 var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mientras se mantiene y SE QUEDA donde la dejás
@@ -57,15 +55,12 @@ func _ready() -> void:
 	child_entered_tree.connect(_hijo_nuevo)
 	_environment()
 	map = map_script.new()
-	map.name = "C90" if map_script == MapS else "Mapa"
+	map.name = "Mapa"
 	if map_estilo != "":
 		map.estilo = map_estilo
 	add_child(map)
 	map.build()
 	preload("res://systems/audio/c90_pasos.gd").set_mapa(map.d)
-	if map.get("luz_ok"):                       # emergencia roja: los personajes toman la luz de la red de luz del render
-		style_script = LuzS
-		style_always = true
 	map.radius = Opt.radio
 	_apply_clean()
 	_spawn_player()
@@ -76,11 +71,6 @@ func _ready() -> void:
 	camera.area = map.rect
 	camera.tilt_enabled = map.baked
 	ShotsS.baked = map.baked
-	if map.get("luz_ok") and map.d.has("haces") and Opt.haces == 1:
-		haces_node = HacesS.new()
-		add_child(haces_node)
-		haces_node.setup(map.d.haces, player)
-		haces_node.activo = Opt.haces == 1
 	add_child(camera)
 	camera.make_current()
 	_fx_sin_interpolacion()
@@ -129,7 +119,7 @@ func _environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color(0.64, 0.66, 0.66) if map_estilo == "" else Color(0.02, 0.026, 0.05)     # Hacienda nocturna: cielo de noche (se ve en 1.ª/3.ª persona)
+	e.background_color = Color(0.64, 0.66, 0.66) if map_estilo == "" else Color(0.02, 0.026, 0.05)     # fuera del mapa: oscuro (se ve en 1.ª/3.ª persona)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color.WHITE
 	e.ambient_light_energy = 1.0
@@ -253,7 +243,7 @@ func _anatomia_kill(a: Actor, info: Dictionary) -> AnatomyBody:
 
 ## Miembro cortado (Limb, lo crea Dismember junto al actor): la piel del personaje guarda debajo un material «papel» del dibujo técnico
 ## (tech_surface_vc) y Dismember copia ése, por eso los miembros salían blancos. Se lo reemplaza por el color real de los vértices
-## (tech_color_vc), con el mismo estilo que el resto del cuerpo (red de luz de la Hacienda o estilo C90).
+## (tech_color_vc), con el mismo estilo que el resto del cuerpo.
 static var _vc_shader: Shader
 func _hijo_nuevo(n: Node) -> void:
 	if n is Limb:
@@ -265,19 +255,13 @@ func _colorear_miembro(l: Limb) -> void:
 	if _vc_shader == null:
 		_vc_shader = load("res://systems/render/tech_color_vc.gdshader")
 	var am := l.suit.mesh as ArrayMesh
-	var on: bool = Opt.estilo == 1 or style_always
 	for i in am.get_surface_count():
 		var src := am.surface_get_material(i) as ShaderMaterial
 		if src == null or src.shader == null or not src.shader.resource_path.ends_with("tech_surface_vc.gdshader"):
 			continue
 		var vm := ShaderMaterial.new()
 		vm.shader = _vc_shader
-		var mat: Material = vm
-		if on and style_script == LuzS:
-			var cm = LuzS._convert(vm, 0.1, false)
-			if cm != null:
-				mat = cm
-		am.surface_set_material(i, mat)
+		am.surface_set_material(i, vm)
 
 ## Aplica el estilo a los actores nuevos (reaparecen NPC, cambia el equipo del jugador, se equipa otra arma).
 func _restyle_new() -> void:
@@ -306,19 +290,9 @@ func _restaurar_opciones() -> void:
 		niebla.marcos = Opt.marcos
 		niebla.activo = Opt.vision and Opt.vista == 0
 	camera.rotar = false
-	_haces_conmutar(false)
 	_restyle()
 	_toggle_panel()                                         # se cierra y se vuelve a abrir con los valores nuevos
 	_toggle_panel()
-
-func _haces_conmutar(on: bool) -> void:
-	if on and haces_node == null and map.get("luz_ok") and map.d.has("haces"):
-		haces_node = HacesS.new()
-		add_child(haces_node)
-		haces_node.setup(map.d.haces, player)
-	if haces_node:
-		haces_node.activo = on
-		haces_node.visible = on
 
 func _restyle() -> void:
 	if player and is_instance_valid(player):
@@ -327,7 +301,7 @@ func _restyle() -> void:
 		if is_instance_valid(a):
 			style_script.apply(a, Opt.estilo == 1 or style_always)
 
-## Mapas grandes (Hacienda): los NPC lejos del jugador se duermen (sin animación, física ni IA) y se despiertan al acercarse.
+## Mapas grandes: los NPC lejos del jugador se duermen (sin animación, física ni IA) y se despiertan al acercarse.
 ## Medido en el contenedor: 16 NPC activos cuestan ≈ 7 ms de script y ≈ 3 ms de física por cuadro (cada NPC: 73 nodos, 18 hitbox en huesos, 2 modificadores de esqueleto).
 const NPC_DESPIERTA_M := 15.0
 var _dormir_t := 0.0
@@ -357,8 +331,6 @@ func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
 	if player and is_instance_valid(player):
 		player.ads = Opt.vista == 2 and ((_btn_ads != null and _btn_ads.button_pressed) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
-	if haces_node:
-		haces_node.actores = npcs + [player]
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
 		for k in [KEY_Q, KEY_E]:                 # Q / E: igual que los botones (un toque = inclinarse del todo; otro toque = recto)
@@ -529,7 +501,7 @@ func _build_ui() -> void:
 	_update_label()
 
 func _update_label() -> void:
-	_lbl.text = "C90 · CQB · ABATIDOS %d    (☰ = cámara y opciones)" % kills
+	_lbl.text = "LAB-02 · ABATIDOS %d    (☰ = cámara y opciones)" % kills
 
 ## CÁMARA: cenital (la de siempre) / tercera persona / primera persona (prueba). En primera y tercera persona la visión limitada
 ## (niebla vista desde arriba) se apaga: la propia cámara ya limita lo que se ve.

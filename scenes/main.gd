@@ -1,9 +1,8 @@
 extends Node
-## Pantalla principal. Desde el 17/12/2026 TODOS los mapas son cenitales (estilo C90): se sacaron la Torre, el Abismo, Alfa Full, la Historia y la Práctica de costado.
-## Mientras no haya partidas, el menú entra a C90 (mapa de prueba) y al laboratorio; BUSCAR PARTIDA y PARTIDA RÁPIDA vuelven cuando esté lista la Hacienda.
-## Argumentos (pruebas y capturas): --c90 (entra directo a C90) · --baja / --media / --alta (fuerza ese preset de calidad)
+## Pantalla principal. Desde el 22/12/2026 el ÚNICO mapa es el laboratorio LAB-02 (punto de partida del juego): se borraron C90 y la Hacienda.
+## Argumentos (pruebas y capturas): --laboratorio (entra directo al laboratorio) · --baja / --media / --alta (fuerza ese preset de calidad)
 
-var c90: Node3D
+var partida: Node3D
 var anim_lab: Node3D
 var menu: Control
 var stage: Node3D                 ## (sin uso: la portada ya no dibuja la Torre; queda por compatibilidad con _free_stage)
@@ -11,6 +10,7 @@ var ui: CanvasLayer
 
 func _ready() -> void:
 	_smooth_motion()
+	_borrar_paquetes_viejos()
 	Profile.recover_raid()                       # ¿quedó una partida abierta de la vez anterior? (se perdió lo que se llevaba)
 	ui = CanvasLayer.new()
 	ui.layer = 10
@@ -19,16 +19,31 @@ func _ready() -> void:
 	for lv in ["baja", "media", "alta"]:
 		if "--" + lv in args:
 			Settings.preset(["baja", "media", "alta"].find(lv))
-	if "--hacienda" in args:
-		start_c90(true)
-		return
-	elif "--laboratorio" in args:
-		start_c90("lab")
-		return
-	elif "--c90" in args:
-		start_c90()
+	if "--laboratorio" in args or "--c90" in args:
+		start_partida()
 		return
 	show_menu()
+
+## Paquetes de mapas que ya no existen (el cargador de la APK monta todo .pck que encuentre y nunca borra): se borran del teléfono para
+## liberar lugar (C90 ≈ 338 MB, Hacienda ≈ 295 MB, Alfa Full). Si están montados en esta sesión, el espacio se libera al cerrar el juego.
+const PAQUETES_VIEJOS := ["c90_prerender", "hacienda_prerender", "mapa_alfa_full", "alfa_full_prerender"]
+func _borrar_paquetes_viejos() -> void:
+	var dir := DirAccess.open("user://content")
+	if dir == null:
+		return
+	var inst = JSON.parse_string(FileAccess.get_file_as_string("user://content/instalado.json")) if FileAccess.file_exists("user://content/instalado.json") else null
+	var cambio := false
+	for f in dir.get_files():
+		for n in PAQUETES_VIEJOS:
+			if f == n + ".pck" or f.begins_with(n + ".pck.") or f.begins_with(n + ".seg") or f == n + ".ver":   # paquete y partes a medio bajar
+				dir.remove(f)
+		if f.ends_with(".pck") and inst is Dictionary and inst.has(f.get_basename()) and f.get_basename() in PAQUETES_VIEJOS:
+			inst.erase(f.get_basename())
+			cambio = true
+	if cambio:
+		var fl := FileAccess.open("user://content/instalado.json", FileAccess.WRITE)
+		if fl:
+			fl.store_string(JSON.stringify(inst))
 
 func show_menu(notice := "") -> void:
 	if menu:
@@ -92,10 +107,8 @@ func show_menu(notice := "") -> void:
 	_online_lbl.text = _online_text()
 	v.add_child(_online_lbl)
 	_refresh_online_label()
-	v.add_child(_mk("PARTIDAS EN LÍNEA · próximamente con la Hacienda", func(): show_menu("Las partidas vuelven cuando esté lista la Hacienda."), "", Vector2(380, 42), 16, false))
-	v.add_child(_mk("LABORATORIO LAB-02 · 1.ª / 3.ª PERSONA (prueba)", func(): start_c90("lab"), "accent", Vector2(380, 40), 16))
-	v.add_child(_mk("HACIENDA · NOCTURNA (mapa de prueba)", func(): start_c90(true), "accent", Vector2(380, 40), 16))
-	v.add_child(_mk("C90 · CQB CENITAL (ejemplo)", start_c90, "accent", Vector2(380, 38), 15))
+	v.add_child(_mk("JUGAR · LABORATORIO LAB-02", start_partida, "accent", Vector2(380, 50), 20))
+	v.add_child(_mk("PARTIDAS EN LÍNEA · próximamente", func(): show_menu("Las partidas en línea vuelven más adelante, en el laboratorio."), "", Vector2(380, 38), 15, false))
 	v.add_child(_mk("LABORATORIO DE ANIMACIONES", start_anim_lab, "", Vector2(380, 34), 14))
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 8)
@@ -247,27 +260,23 @@ func _free_stage() -> void:
 		stage.queue_free()
 		stage = null
 
-func start_c90(mapa = false) -> void:      ## false = C90 · true = Hacienda · "lab" = laboratorio LAB-02
+func start_partida() -> void:      ## laboratorio LAB-02
 	_free_stage()
 	if menu:
 		menu.queue_free()
 		menu = null
-	if c90:
-		c90.queue_free()
-	c90 = load("res://systems/core/c90_game.gd").new()
-	if str(mapa) == "lab":
-		c90.map_script = load("res://systems/map/laboratorio_map.gd")
-		c90.map_estilo = "laboratorio"
-	elif mapa == true:
-		c90.map_script = load("res://systems/map/hacienda_map.gd")
-		c90.map_estilo = "nocturno"
-	add_child(c90)
-	c90.match_over.connect(func(_r: Dictionary):
+	if partida:
+		partida.queue_free()
+	partida = load("res://systems/core/c90_game.gd").new()
+	partida.map_script = load("res://systems/map/laboratorio_map.gd")
+	partida.map_estilo = "laboratorio"
+	add_child(partida)
+	partida.match_over.connect(func(_r: Dictionary):
 		get_tree().paused = false
 		Engine.time_scale = 1.0
 		Sfx.stop_ambient()
-		c90.queue_free()
-		c90 = null
+		partida.queue_free()
+		partida = null
 		show_menu())
 
 func start_anim_lab() -> void:

@@ -1,9 +1,9 @@
 extends Node
-## Cámara de muerte en la Hacienda: un disparo mortal al pecho de un NPC (rayos X de la anatomía en la toma lenta) y un brazo cortado
+## Cámara de muerte en el laboratorio: un disparo mortal al pecho de un NPC (rayos X de la anatomía en la toma lenta) y un brazo cortado
 ## (el miembro suelto debe tener los colores del personaje, no blanco).
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 tests/killcam_shots.tscn -- <carpeta>
 const GameS := preload("res://systems/core/c90_game.gd")
-const HMap := preload("res://systems/map/hacienda_map.gd")
+const HMap := preload("res://systems/map/laboratorio_map.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 func _shot(out: String, name: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -15,7 +15,7 @@ func _ready() -> void:
 	Opt.load_opts()
 	var g = GameS.new()
 	g.map_script = HMap
-	g.map_estilo = "nocturno"
+	g.map_estilo = "laboratorio"
 	add_child(g)
 	await get_tree().create_timer(1.0).timeout
 	g._aplicar_vista(0)

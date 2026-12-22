@@ -1,5 +1,5 @@
 extends RefCounted
-## Opciones del mapa C90 (cámara cenital 90°). Se guardan aparte de Settings (que viaja en la APK) para poder agregarlas por paquete de código.
+## Opciones de la partida en mapa prerenderizado (cámaras, visión, laboratorio; el nombre c90 es histórico). Se guardan aparte de Settings (que viaja en la APK) para poder agregarlas por paquete de código.
 ##  * altura: distancia de la cámara sobre el operador (m). Menos = más cerca y más detalle; más = ve más casa.
 ##  * fov: campo visual de la cámara cenital (grados).
 ##  * lead: cuánto se adelanta la cámara hacia donde apunta (0..1 del radio visible).
@@ -14,8 +14,6 @@ static var radio := 15.0
 static var killcam := true
 static var tilt := 75.0         ## inclinación de la cámara (grados sobre el piso; 90 = recta hacia abajo). Sólo con el mapa horneado
 static var estilo := 1         ## 0 = color de siempre · 1 = color con la luz del render
-static var haces := 0          ## 1 = haces de luz en el aire (c90_haces.gd), sólo con emergencia roja
-static var ambiente := 1       ## 0 = C90 de día (el render de siempre, hojas de puerta pintadas) · 1 = EMERGENCIA ROJA (puertas vivas + red de luz); cambia al reiniciar el mapa
 static var vel := 1.7          ## velocidad máxima de marcha (m/s): paso táctico
 static var vision := true      ## el operador sólo ve lo que está dentro de su cono y con línea de visión
 static var vmodo := "rivales"   ## estilo de visión (c90_niebla.gd): rivales · negro · penumbra · frio · linterna · periferica · adrenalina · humana
@@ -46,8 +44,6 @@ static func reset() -> void:
 	killcam = true
 	tilt = 75.0
 	estilo = 1
-	haces = 0
-	ambiente = 1
 	vel = 1.7
 	vision = true
 	vmodo = "rivales"
@@ -82,8 +78,6 @@ static func load_opts() -> void:
 		killcam = bool(cf.get_value("c90", "killcam", killcam))
 		tilt = clampf(float(cf.get_value("c90", "tilt", tilt)), 55.0, 90.0)
 		estilo = int(cf.get_value("c90", "estilo", estilo))
-		ambiente = int(cf.get_value("c90", "ambiente", ambiente))
-		haces = int(cf.get_value("c90", "haces2", haces))
 		vmodo = str(cf.get_value("c90", "vmodo", vmodo))
 		memoria = bool(cf.get_value("c90", "memoria", memoria))
 		marcos = bool(cf.get_value("c90", "marcos", marcos))
@@ -113,8 +107,6 @@ static func save() -> void:
 	cf.set_value("c90", "killcam", killcam)
 	cf.set_value("c90", "tilt", tilt)
 	cf.set_value("c90", "estilo", estilo)
-	cf.set_value("c90", "ambiente", ambiente)
-	cf.set_value("c90", "haces2", haces)
 	cf.set_value("c90", "vmodo", vmodo)
 	cf.set_value("c90", "memoria", memoria)
 	cf.set_value("c90", "marcos", marcos)

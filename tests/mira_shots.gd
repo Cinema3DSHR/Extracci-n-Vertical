@@ -1,9 +1,9 @@
 extends Node
-## Primera persona en la Hacienda: captura normal (el arma abajo, se dispara sin apuntar) y APUNTANDO (la cámara en los aparatos de
+## Primera persona en el laboratorio: captura normal (el arma abajo, se dispara sin apuntar) y APUNTANDO (la cámara en los aparatos de
 ## puntería). Mide la alineación: dónde cae en pantalla la boca del cañón (marcador Muzzle) al apuntar; debe quedar en el centro.
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --rendering-driver opengl3 tests/mira_shots.tscn -- <carpeta> [arma ...]
 const GameS := preload("res://systems/core/c90_game.gd")
-const HMap := preload("res://systems/map/hacienda_map.gd")
+const HMap := preload("res://systems/map/laboratorio_map.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -12,7 +12,7 @@ func _ready() -> void:
 	Opt.load_opts()
 	var g = GameS.new()
 	g.map_script = HMap
-	g.map_estilo = "nocturno"
+	g.map_estilo = "laboratorio"
 	add_child(g)
 	await get_tree().create_timer(1.0).timeout
 	g.player.global_position = Vector3(31.0, 0.0, 46.0)

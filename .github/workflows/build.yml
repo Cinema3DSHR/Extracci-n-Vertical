@@ -127,12 +127,6 @@ jobs:
           NEW_FILES=""
           add_pack personajes "Paquete personajes" "personajes, armas, anatomía y sonidos" assets/lined assets/weapons_tex assets/characters_tex assets/anatomy assets/anims assets/weapons assets/ammo assets/sounds assets/icons
           add_pack mapa_torre_alfa "Paquete mapa Torre Alfa" "mapa Torre Alfa (decorado y texturas)" assets/props assets/textures build/paquete_torre_alfa.txt
-          if compgen -G "assets/c90/bake/*.webp" >/dev/null || compgen -G "assets/c90/horneado/*.webp" >/dev/null; then
-            add_pack c90_prerender "Paquete C90 prerender" "mapa C90 prerenderizado (mosaicos y/o cajas horneadas de Blender)" assets/c90
-          fi
-          if compgen -G "assets/hacienda/horneado/*.webp" >/dev/null; then
-            add_pack hacienda_prerender "Paquete Hacienda prerender" "mapa Hacienda nocturno prerenderizado (cajas horneadas de Blender)" assets/hacienda
-          fi
           if compgen -G "assets/laboratorio/horneado/*.webp" >/dev/null; then
             add_pack laboratorio_prerender "Paquete Laboratorio prerender" "mapa LAB-02 prerenderizado (zonas horneadas de Blender)" assets/laboratorio
           fi

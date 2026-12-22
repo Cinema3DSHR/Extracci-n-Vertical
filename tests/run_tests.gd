@@ -12,7 +12,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "c90", "velocidad", "settings", "inventario", "municion", "laboratorio", "mirar", "juego"]
+	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "laboratorio", "mirar", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -285,18 +285,25 @@ func t_mirar() -> String:
 		await get_tree().physics_frame
 		if err == "" and g.hud.hold.fire:
 			err = "soltar el botón no dejó de disparar"
-	# 3) en la cenital vuelve el joystick derecho
+	# 3) el laboratorio no tiene cenital: pedirla deja la 3.ª persona
 	g._aplicar_vista(0)
-	for i in 6:
-		await get_tree().physics_frame
-	if err == "" and absf(g.player.fire_dir().y) > 0.001:
-		err = "en la cenital el disparo no es horizontal"
-	if err == "" and g.hud.right_stick.size == Vector2.ZERO:
-		err = "en la cenital no volvió el joystick derecho"
+	if err == "" and g.camera.vista == 0:
+		err = "el laboratorio quedó en vista cenital"
 	g.queue_free()
 	return err
 
-func t_c90() -> String:
+## Tramo libre de `largo` m desde el inicio del mapa (16 rumbos): [origen en el piso, dirección horizontal] o [] si no hay.
+func _linea_libre(g, largo := 7.0) -> Array:
+	var o: Vector3 = g.map.start + Vector3(0, 1.3, 0)
+	for k in 16:
+		var d := Vector3(cos(k * TAU / 16.0), 0.0, sin(k * TAU / 16.0))
+		var q := PhysicsRayQueryParameters3D.create(o, o + d * largo, 1)
+		if g.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			return [g.map.start, d]
+	return []
+
+## La partida en el laboratorio (único mapa): colisiones, NPC, cámara de 1.ª/3.ª persona, un tiro que mata y los botones del operador.
+func t_mapa() -> String:
 	var g = load("res://systems/core/c90_game.gd").new()
 	add_child(g)
 	for i in 12:
@@ -306,23 +313,27 @@ func t_c90() -> String:
 		err = "pocas colisiones: %d" % g.map.solids
 	if err == "" and g.npcs.size() != g.map.npcs.size():
 		err = "NPC: %d de %d" % [g.npcs.size(), g.map.npcs.size()]
-	if err == "":
-		var fwd: Vector3 = -g.camera.global_basis.z
-		var want := sin(deg_to_rad(clampf(load("res://systems/map/c90_options.gd").tilt, 55.0, 90.0))) if g.map.baked else 1.0
-		if fwd.dot(Vector3.DOWN) < want - 0.01:
-			err = "la cámara no mira hacia abajo con la inclinación pedida: %s" % str(fwd)
+	if err == "" and g.camera.vista == 0:
+		err = "el laboratorio arrancó en vista cenital (sólo 1.ª y 3.ª persona)"
+	var tramo := _linea_libre(g)
+	if err == "" and tramo.is_empty():
+		err = "no hay un tramo libre de 7 m desde el inicio"
 	if err == "":
 		g.controller.set_physics_process(false)
 		var npc = g.npcs[0]
-		g.player.global_position = npc.global_position + Vector3(0, 0, 5.0)
-		g.player.aim_dir = Vector2(0, 1)
+		var dl: Vector3 = tramo[1]
+		g.player.global_position = tramo[0]
+		npc.global_position = tramo[0] + dl * 5.0
+		npc.velocity = Vector3.ZERO
+		g.player.aim_dir = Vector2(dl.x, -dl.z)
+		g.player.pitch = 0.0
 		for i in 240:
 			await get_tree().physics_frame
 			g.player.inp.fire = true
 			if npc.is_dead():
 				break
 		if not npc.is_dead():
-			err = "el disparo desde arriba no mató al NPC"
+			err = "el disparo no mató al NPC"
 	# botones del operador (TENDERSE / HOMBRO / MOCHILA): el estado cambia y vuelve (la cámara de muerte deja el tiempo lento un rato:
 	# se espera por cuadros con margen y se corta apenas cambia)
 	if err == "":
@@ -492,13 +503,16 @@ func g_balistica(p: Actor) -> String:
 		return "sin caída por gravedad"
 	var e: Actor = g.npcs[0]
 	var h0 := e.health
-	await _place(p, Vector3(50, 0.05, 0))
-	e.global_position = Vector3(56, 0.05, 0)
+	var tramo := _linea_libre(g)
+	if tramo.is_empty():
+		return "no hay un tramo libre de 7 m desde el inicio"
+	var dl: Vector3 = tramo[1]
+	await _place(p, tramo[0])
+	e.global_position = tramo[0] + dl * 6.0
 	e.velocity = Vector3.ZERO
 	await _wait_phys(6)
-	var chest := p.global_position + Vector3(0, 1.4, 0)
-	var tgt := e.global_position + Vector3(0, 1.3, 0)
-	p.aim_dir = Vector2(tgt.x - chest.x, tgt.y - chest.y).normalized()
+	p.aim_dir = Vector2(dl.x, -dl.z)
+	p.pitch = 0.0
 	Settings.bullet_time = 0
 	await _wait_phys(10)
 	for _try in 4:                      # la dispersión del arma puede hacer fallar un disparo suelto: hasta 4 intentos

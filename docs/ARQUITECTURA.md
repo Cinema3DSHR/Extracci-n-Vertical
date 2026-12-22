@@ -45,6 +45,7 @@
 | `BulletTime` | Cámara de muerte (lenta + acercamiento) y destellos de heridas graves | `AnatomyBody`, `Ballistics`, `TimeFx` |
 | `Sfx` / `Fx` | Sonido 3D con reverberación por lugar; partículas y fragmentos reutilizables escalados por calidad | `Settings` |
 | `Settings` / `SettingsMenu` / `PerfProbe` | Calidad gráfica y efectos; captador de rendimiento | — |
+| `c90_map` / `laboratorio_map` (paquete) | Base de mapa prerenderizado (colisiones, borde, material sin luz) y el ÚNICO mapa, LAB-02 (89 zonas horneadas, carga por cercanía y campo visual, multinivel). C90 y la Hacienda se borraron el 22/12/2026 (`docs/AUDITORIA_LIMPIEZA.md`) | `c90_game` |
 | `c90_actor` (paquete, sin class_name) | Operador de C90: hereda `Actor`; posturas de pie/agachado/tendido, paso táctico lento, cambio de hombro, acciones procedurales (`_start_proc`), puertas, ventana, mochila, arrastre/RCP, reacciones y muertes por dirección | `c90_arm_ik`, `c90_moves`, `c90_anim_set` |
 | `c90_arm_ik` (paquete) | Hereda `ArmIK` (congelado): cambio de hombro (fusil al hombro izquierdo, manos cruzadas, torso en espejo), modo títere (el código pone arma y manos en el mundo), `support_slide` (tendido); polo del codo en el marco del PECHO (`chest_pole`: el esqueleto del operador está girado 90°, su eje lateral es Z) y tronco más erguido al apuntar (`LEAN_MAX`) | `ArmIK`, `WeaponGrip` |
 | Agarre por arma (paquete) | `data/agarres.json` (de `tools/agarre/ajustar_agarre.gd`): marcador de empuñadura corregido (`c90_actor.ajustar_arma` → `grip`, original en meta `grip0`), curvas de dedos por mano (`c90_arm_ik.perfil_r/perfil_l/perfil_gatillo`, índice al gatillo con `gatillo`) y caja del cargador (`mag_box`: recorte en shader `c90_arma_*_clip` para sacar y traer el cargador real) | `c90_actor`, `c90_arm_ik`, `c90_moves` |
@@ -52,8 +53,6 @@
 | `c90_moves` (paquete) | Poses procedurales estáticas: recargas por clase, bombeo/cerrojo, guardar/sacar, fusil colgado, puerta a mano, mochila | `WeaponGrip`, `Firearm` |
 | `c90_anim_set` (paquete) | Registro único de papeles → clip/velocidad/qué/para qué/dónde, muertes con dirección medida, recarga por clase (genera `docs/ANIMACIONES_OPERADOR.md`) | — |
 | `c90_door` (paquete) | Puerta viva: bisagra y hoja con colisión; abrir, patear, escopetazo, C4 | `Interactable`, `Explosion` |
-| `hacienda_door` (paquete) | Puerta de la Hacienda: la de C90 con inercia (empuje del cuerpo, rebote en el tope, se traba al cerrar) y sombra que lee la red de luz | `c90_door`, `hacienda_luz` |
-| `hacienda_map` / `hacienda_luz` (paquete) | Mapa Hacienda (colisiones, fondo ortográfico por estilo, puertas vivas) y red de luz del render que tiñe actores por vértice | `c90_game` (`map_script`, `style_script`) |
 
 ## Números fijos importantes
 

@@ -1,5 +1,5 @@
 extends "res://systems/map/c90_map.gd"
-## MAPA LAB-02 (laboratorio de 2 torres, 3 niveles: S −4,6 · PB 0 · P1 +4,6). Misma técnica que C90/Hacienda: Blender (Cinema3DSHR/prerender/laboratorio)
+## MAPA LAB-02 (laboratorio de 2 torres, 3 niveles: S −4,6 · PB 0 · P1 +4,6). Blender (Cinema3DSHR/prerender/laboratorio)
 ## hornea CADA AMBIENTE (o un tercio de uno grande) en una ZONA con su atlas (assets/laboratorio/horneado/lab_zNN[_k].webp + .json.gz con el
 ## mallado en coordenadas de Godot; indice.json trae los encabezados). Godot sólo dibuja esas zonas, el vidrio grande, las colisiones y lo vivo:
 ## nada de luces ni sombras del motor.

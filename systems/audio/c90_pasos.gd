@@ -1,5 +1,5 @@
 extends RefCounted
-## PASOS de los mapas cenitales (C90, Hacienda, LAB-02): el operador y los NPC suenan según el piso que pisan.
+## PASOS de los mapas cenitales (LAB-02): el operador y los NPC suenan según el piso que pisan.
 ## Sonidos: los de Black Veil (que vienen de Extraction Tactical): assets/sounds/step_<superficie>_0..3.wav; el metal usa fs_metal.
 ## El piso sale de la descripción del mapa (lista «pisos» con su material «m»); el más alto que está debajo del pie gana.
 ## Sin class_name: viaja en el paquete de código.
@@ -53,7 +53,7 @@ static func sonido(pos: Vector3, agachado: bool) -> String:
 	return "fs_metal" if s == "metal" else "step_" + s
 
 ## Altura del piso bajo (x, z) para quien está a la altura y_ref: la rampa (escalera) si pisa una, si no el piso más alto que no queda
-## más de 0,6 m por encima. Sin mapa multinivel (C90, Hacienda) siempre 0.
+## más de 0,6 m por encima. Sin mapa multinivel, siempre 0.
 static func altura(x: float, z: float, y_ref: float) -> float:
 	if not multinivel:
 		return 0.0
