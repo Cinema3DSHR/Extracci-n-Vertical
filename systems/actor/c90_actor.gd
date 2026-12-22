@@ -52,6 +52,7 @@ var _cycle_len := 0.0
 func _ready() -> void:
 	super._ready()
 	damaged.connect(_tiro_cayendo)
+	damaged.connect(_impacto)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_mask = 1 | 8 | 2
 	floor_snap_length = 0.0
@@ -84,9 +85,46 @@ func _build_body() -> void:
 	xclear.name = "ArmClear"
 	skel.add_child(xclear)
 	skel.move_child(xclear, n.get_index() + 1)    # después del IK: corrige la pose ya resuelta
+	golpes = GOLPES.new()
+	golpes.name = "Golpes"
+	skel.add_child(golpes)                        # último: la reacción a los impactos se suma a la pose final
+
+## REACCIÓN A LOS IMPACTOS (vivo, cayendo o en el piso): el hueso golpeado se sacude con física (c90_golpes) y el cuerpo retrocede.
+const GOLPES := preload("res://systems/actor/c90_golpes.gd")
+var golpes
+var _empuje := Vector3.ZERO
+var _charco := false
+func _impacto(info: Dictionary) -> void:
+	var t := str(info.get("type", "bullet"))
+	if golpes == null or not (t in ["bullet", "fragment", "knife", "blast"]):
+		return
+	var dir: Vector3 = info.get("dir", -aim_world())
+	var k := clampf(float(info.get("damage", 30.0)) / 30.0, 0.5, 2.2)
+	golpes.golpe(str(info.get("bone", "")), info.get("point", global_position + Vector3.UP * 1.2), dir, k)
+	var plano := Vector3(dir.x, 0.0, dir.z).normalized()
+	if state == State.DEAD:
+		velocity.x = 0.0                             # (el empujón del 2.5D sólo corría en X)
+		var cayendo := not _caida.is_empty() and ap.current_animation_position < float(_caida.piso)
+		_empuje = (_empuje + plano * k * (0.9 if cayendo else 0.45)).limit_length(1.6)
+	elif not is_player:
+		_empuje = (_empuje + plano * k * 0.5).limit_length(1.0)
+
+func _fisica_golpes(delta: float) -> void:
+	if _empuje.length() > 0.02:
+		move_and_collide(_empuje * delta)            # respeta paredes y muebles
+		_empuje = _empuje.move_toward(Vector3.ZERO, 4.0 * delta)
+	if state == State.DEAD:
+		var en_piso := _caida.is_empty() or ap.current_animation_position >= float(_caida.piso)
+		if golpes:
+			golpes.tirado = move_toward(golpes.tirado, 1.0 if en_piso else 0.0, delta * 4.0)
+		if not _charco and _time - _muerte_t > MUERTE_PISO + 0.3 and Blood.instance and Blood.instance.has_method("charco"):
+			_charco = true
+			var hb := skel.find_bone(P + "Hips")
+			Blood.instance.call("charco", skel.global_transform * skel.get_bone_global_pose(hb).origin)
 
 func _physics_process(delta: float) -> void:
 	_time += delta
+	_fisica_golpes(delta)
 	if injuries.deaf > 0.0:
 		injuries.deaf = maxf(injuries.deaf - delta, 0.0)
 		if is_player:

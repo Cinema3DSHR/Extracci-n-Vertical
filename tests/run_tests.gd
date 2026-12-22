@@ -335,6 +335,14 @@ func t_mapa() -> String:
 				err = "al abatir el juego entró en cámara lenta (time_scale %.2f)" % Engine.time_scale
 			elif npc.ap.speed_scale > 0.5:
 				err = "la animación de muerte no arranca lenta (velocidad %.2f)" % npc.ap.speed_scale
+	# relevo (dueño 22/12/2026: «algunos vuelven»): el enemigo nuevo entra sólo lejos del jugador y fuera de su vista
+	if err == "":
+		var cuantos: int = g.npcs.size()
+		var sitio: Array = g.map.npcs[0].c
+		g.player.global_position = Vector3(float(sitio[0]), float(g.map.npcs[0].get("y", 0.0)), float(sitio[1]) + 2.0)
+		g._relevo(g.map.npcs[0])
+		if g.npcs.size() != cuantos:
+			err = "el relevo apareció al lado del jugador"
 	# cámara táctica: al apuntar se acerca al hombro y cierra el campo visual
 	if err == "":
 		g.player.inp.fire = false

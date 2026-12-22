@@ -16,6 +16,8 @@ const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
 const ShotsS := preload("res://systems/map/c90_shots.gd")
 const CamRotS := preload("res://systems/core/c90_camrot.gd")
+const SangreS := preload("res://systems/map/c90_sangre_lab.gd")
+const ManchasS := preload("res://systems/map/c90_blood.gd")
 
 var map
 var map_script: Script = MapS          ## otro mapa con la misma interfaz (hereda de systems/map/c90_map.gd); se fija antes de agregar el nodo
@@ -50,6 +52,7 @@ func _ready() -> void:
 	Opt.load_opts()
 	BakeOpt.load_opts()
 	Fx.attach(self)
+	_sangre_del_laboratorio()
 	child_entered_tree.connect(_hijo_nuevo)
 	_environment()
 	map = map_script.new()
@@ -58,6 +61,8 @@ func _ready() -> void:
 		map.estilo = map_estilo
 	add_child(map)
 	map.build()
+	ManchasS.clear()
+	ManchasS.set_mapa(map.d)
 	preload("res://systems/audio/c90_pasos.gd").set_mapa(map.d)
 	map.radius = Opt.radio
 	_apply_clean()
@@ -100,6 +105,16 @@ func _ready() -> void:
 	_build_apuntar_button()
 	map.set_focus(player.global_position)
 	Sfx.ambient("amb_wind", -30.0)
+
+## La sangre de siempre (Blood) asume un mapa de un solo piso y cajas visibles: en el laboratorio dejaba manchas en el aire.
+func _sangre_del_laboratorio() -> void:
+	var vieja := Blood.instance
+	if vieja == null:
+		return
+	var nueva = SangreS.new()
+	nueva.name = "SangreLab"
+	vieja.get_parent().add_child(nueva)             # su _ready la deja como Blood.instance
+	vieja.queue_free()
 
 func _exit_tree() -> void:
 	TechView.set_param("shade", _shade0)
@@ -194,11 +209,27 @@ func _on_npc_died(a: Node3D, n: Dictionary, info: Dictionary) -> void:
 		kills += 1
 		_update_label()
 		TimeFx.shake(0.12)                                 # sacudón corto al abatir; el juego NO se frena (sin cámara lenta ni pausa)
-	get_tree().create_timer(6.0, true, false, true).timeout.connect(func():
+	# el cuerpo QUEDA un buen rato; el reemplazo entra más tarde y sólo si no lo ves aparecer (antes «revivía» a los 6 s en tu cara)
+	get_tree().create_timer(CUERPO_S, true, false, true).timeout.connect(func():
 		if is_instance_valid(a):
 			a.queue_free()
-		npcs.erase(a)
-		_spawn_npc(n))
+		npcs.erase(a))
+	get_tree().create_timer(RELEVO_S, true, false, true).timeout.connect(func(): _relevo(n))
+
+const CUERPO_S := 40.0
+const RELEVO_S := 20.0
+func _relevo(n: Dictionary) -> void:
+	if player == null or not is_instance_valid(player) or not is_inside_tree():
+		return
+	var c: Array = n.c
+	var donde := Vector3(float(c[0]), float(n.get("y", 0.0)) + 1.2, float(c[1]))
+	var ojo: Vector3 = camera.global_position
+	var a_la_vista: bool = not camera.is_position_behind(donde) and get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(ojo, donde, 1)).is_empty()
+	if player.global_position.distance_to(donde) < 9.0 or a_la_vista:
+		get_tree().create_timer(3.0, true, false, true).timeout.connect(func(): _relevo(n))
+		return
+	_spawn_npc(n)
 
 ## Miembro cortado (Limb, lo crea Dismember junto al actor): la piel del personaje guarda debajo un material «papel» del dibujo técnico
 ## (tech_surface_vc) y Dismember copia ése, por eso los miembros salían blancos. Se lo reemplaza por el color real de los vértices
