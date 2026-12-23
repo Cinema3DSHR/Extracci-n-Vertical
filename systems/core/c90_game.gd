@@ -1,7 +1,7 @@
 extends Node3D
 ## PARTIDA en un mapa PRERENDERIZADO (desde el 22/12/2026 el único mapa es el laboratorio LAB-02, systems/map/laboratorio_map.gd). Joystick izquierdo
 ## mueve, a la derecha se mira y apunta; cámara TÁCTICA en 3.ª persona (c90_camera.gd). Al abatir no hay cámara lenta ni rayos X: el juego sigue a
-## velocidad normal y el abatido «tarda en caer» por su animación (c90_actor._caida_lenta).
+## velocidad normal y el abatido «tarda en caer» porque se tambalea (muerte de trapo, c90_trapo).
 ## Lo estático lo dibujó Blender; aquí sólo hay colisiones y lo vivo, sin luces ni sombreado del motor. (El prefijo c90_ es histórico: el mapa C90
 ## y la Hacienda se borraron; el motor quedó.)
 ## Sin class_name (se carga con preload desde scenes/main.gd): viaja en el paquete de código.
@@ -356,6 +356,9 @@ func _update_vision() -> void:
 			n.visible = true
 			continue
 		var to: Vector3 = n.global_position + Vector3(0, 1.2, 0)
+		var tr = n.get("trapo")
+		if tr != null and tr.activo:
+			to = tr.x[0] + Vector3(0, 0.35, 0)                  # el cuerpo puede haber caído lejos de donde estaba parado
 		var flat := Vector3(to.x - eye.x, 0.0, to.z - eye.z)
 		var dist := flat.length()
 		var ok: bool = dist < near_r

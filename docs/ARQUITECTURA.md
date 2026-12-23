@@ -52,6 +52,9 @@
 | Agarre por arma (paquete) | `data/agarres.json` (de `tools/agarre/ajustar_agarre.gd`): marcador de empuñadura corregido (`c90_actor.ajustar_arma` → `grip`, original en meta `grip0`), curvas de dedos por mano (`c90_arm_ik.perfil_r/perfil_l/perfil_gatillo`, índice al gatillo con `gatillo`) y caja del cargador (`mag_box`: recorte en shader `c90_arma_*_clip` para sacar y traer el cargador real) | `c90_actor`, `c90_arm_ik`, `c90_moves` |
 | `c90_arm_clear` (paquete) | Último paso de los brazos (después del IK): si el húmero o el antebrazo entran en el torso (elipses medidas sobre la malla con chaleco), gira el hombro hacia afuera (brazo libre) o gira el codo alrededor de la línea hombro–mano (mano en el arma, que no se mueve). Sólo acepta la corrección si mejora | — |
 | `c90_moves` (paquete) | Poses procedurales estáticas: recargas por clase, bombeo/cerrojo, guardar/sacar, fusil colgado, puerta a mano, mochila | `WeaponGrip`, `Firearm` |
+| `c90_trapo` (paquete) | Muerte de trapo: 16 puntos con física Verlet (pisos, escaleras, paredes y muebles), tono que se apaga, pasos al retroceder, reacciona a los tiros y se duerme. Modificador del esqueleto, antes de `c90_golpes` | `c90_blood` (superficies), `c90_pasos` |
+| `c90_golpes` (paquete) | Sacudón por hueso en cada impacto, encima de la animación o del trapo | — |
+| `c90_sangre_lab` (paquete) | `Blood` adaptada al laboratorio: gotas y charcos sólo sobre superficies reales; heridas que las paredes tapan | `c90_blood` |
 | `c90_anim_set` (paquete) | Registro único de papeles → clip/velocidad/qué/para qué/dónde, muertes con dirección medida, recarga por clase (genera `docs/ANIMACIONES_OPERADOR.md`) | — |
 | `c90_door` (paquete) | Puerta viva: bisagra y hoja con colisión; abrir, patear, escopetazo, C4 | `Interactable`, `Explosion` |
 

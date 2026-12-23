@@ -327,14 +327,22 @@ func t_mapa() -> String:
 				break
 		if not npc.is_dead():
 			err = "el disparo no mató al NPC"
-		# muerte pesada SIN cámara lenta (dueño 22/12/2026): el juego sigue a velocidad normal y sólo el clip de muerte arranca lento
+		# muerte de trapo SIN cámara lenta (dueño 22 y 23/12/2026): el juego sigue a velocidad normal, el cuerpo tarda en caer y termina en el piso
 		if err == "":
 			for i in 10:
 				await get_tree().physics_frame
 			if Engine.time_scale < 0.99:
 				err = "al abatir el juego entró en cámara lenta (time_scale %.2f)" % Engine.time_scale
-			elif npc.ap.speed_scale > 0.5:
-				err = "la animación de muerte no arranca lenta (velocidad %.2f)" % npc.ap.speed_scale
+			elif npc.trapo == null or not npc.trapo.activo:
+				err = "al morir no se activó la muerte de trapo"
+		if err == "":
+			for i in 300:
+				await get_tree().physics_frame
+				await get_tree().process_frame
+				if npc.trapo.en_piso_t > 0.5:
+					break
+			if npc.trapo.en_piso_t <= 0.5:
+				err = "el cuerpo no terminó en el piso (cadera a %.2f m)" % (npc.trapo.x[0].y - npc.global_position.y)
 	# relevo (dueño 22/12/2026: «algunos vuelven»): el enemigo nuevo entra sólo lejos del jugador y fuera de su vista
 	if err == "":
 		var cuantos: int = g.npcs.size()

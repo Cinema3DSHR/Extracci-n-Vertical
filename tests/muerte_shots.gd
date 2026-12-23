@@ -1,9 +1,10 @@
 extends Node
-## MUERTE PESADA en el laboratorio (sin cámara lenta): fotos cada 0,4 s de tres casos y cuánto tarda la cadera en llegar al piso.
-##   1. un tiro al pecho que mata;
-##   2. igual, y le siguen disparando mientras cae (cada tiro lo frena un instante);
-##   3. muere y se le vuelan las dos piernas: tiene que caer al piso, no quedar parado en el aire.
-## También comprueba que el juego no entra en cámara lenta (Engine.time_scale vuelve a 1 enseguida) y que el miembro cortado tiene color.
+## MUERTE DE TRAPO en el laboratorio (c90_trapo): fotos de costado cada 0,3 s de cuatro casos y cuánto tarda la cadera en llegar al piso.
+##   1. un tiro al pecho que mata (se tambalea y se desploma);
+##   2. igual, y le siguen disparando mientras cae (cada tiro lo empuja y lo sostiene un instante);
+##   3. tiro a la cabeza (se apaga de golpe);
+##   4. muere y se le vuelan las dos piernas.
+## Mide además: cuánto retrocede, si queda dormido (sin costo), largo de los huesos y si quedó metido en el piso o en un mueble. Comprueba que el juego no entra en cámara lenta (Engine.time_scale vuelve a 1 enseguida) y que el miembro cortado tiene color.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --fixed-fps 60 --path . --rendering-driver opengl3 tests/muerte_shots.tscn -- <carpeta>
 const GameS := preload("res://systems/core/c90_game.gd")
 const HMap := preload("res://systems/map/laboratorio_map.gd")
@@ -35,35 +36,74 @@ func _cadera(npc) -> float:
 	var b := sk.find_bone("mixamorig_Hips")
 	return (sk.global_transform * sk.get_bone_global_pose(b).origin).y - npc.global_position.y
 
-func _caso(out: String, nombre: String, npc, extra: Callable) -> void:
-	g.player.global_position = npc.global_position + Vector3(0, 0, 5.0)
+## Cámara de costado, mirando el cuerpo (el juego sigue con la suya para todo lo demás).
+func _camara_costado(npc) -> Camera3D:
+	var cam := Camera3D.new()
+	g.add_child(cam)
+	var p: Vector3 = npc.global_position
+	var lado := Vector3(1, 0, 0)
+	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0.7, 0, 0.7), Vector3(-0.7, 0, 0.7)]:
+		var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.2, p + Vector3.UP * 1.2 + d * 3.0, 1)
+		if g.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			lado = d
+			break
+	cam.global_position = p + lado * 2.8 + Vector3.UP * 1.7
+	cam.look_at(p + Vector3(0, 0.6, -0.4))
+	cam.fov = 55.0
+	return cam
+
+func _caso(out: String, nombre: String, npc, zona: String, extra: Callable) -> void:
+	g.player.global_position = npc.global_position + Vector3(0, 0, 4.0)
 	g.player.aim_dir = Vector2(0, 1)
 	for k in 40:
 		await get_tree().process_frame
+	var cam := _camara_costado(npc)
+	var de_juego: Camera3D = get_viewport().get_camera_3d()
+	cam.make_current()
 	var t0: float = npc._time
 	var piso := -1.0
 	var lento_max := 1.0
-	_tiro(npc, "torso")
+	var inicio: Vector3 = npc.global_position
+	_tiro(npc, zona)
 	var foto := 0.0
 	var n := 0
+	var trapo = npc.trapo
 	while true:
 		var t: float = npc._time - t0                     # tiempo de JUEGO (en el contenedor se dibuja a pocos cuadros por segundo)
-		if t >= foto:
-			print("  %s t=%.2f clip=%.2f vel=%.2f juego=%.2f cadera=%.2f" % [nombre, t, npc.ap.current_animation_position, npc.ap.speed_scale, Engine.time_scale, _cadera(npc)])
+		if t >= foto and n < 8:
+			cam.make_current()
+			if trapo.activo:
+				cam.look_at(trapo.x[0] + Vector3(0, 0.3, 0))
 			await _shot(out, "%s_%02d_%.1fs" % [nombre, n, t])
-			foto += 0.4
+			foto += 0.3
 			n += 1
 		extra.call(t)
-		var h := _cadera(npc)
-		if piso < 0.0 and h < 0.35:
+		if trapo.activo and piso < 0.0 and trapo.x[0].y - inicio.y < 0.3:
 			piso = t
 		if t > 0.15:
 			lento_max = minf(lento_max, Engine.time_scale)
-		if t > 4.0:
+		if t > 6.0:
 			break
 		await get_tree().process_frame
-	print("%s: cadera en el piso a los %.2f s · clip %s · velocidad del juego mínima después del golpe %.2f · cadera final %.2f m" % [
-		nombre, piso, npc.ap.current_animation, lento_max, _cadera(npc)])
+	var x: PackedVector3Array = trapo.x
+	var peor := 0.0
+	for u in trapo._uniones:
+		if float(u[3]) >= 1.0 and not trapo._sin[u[0]] and not trapo._sin[u[1]]:
+			peor = maxf(peor, absf(x[u[0]].distance_to(x[u[1]]) - float(u[2])))
+	var Manchas := preload("res://systems/map/c90_blood.gd")
+	var adentro := 0.0
+	for i in x.size():
+		if not trapo._sin[i]:
+			adentro = maxf(adentro, maxf(Manchas.empujar(x[i], 0.0).distance_to(x[i]), inicio.y - x[i].y))
+	print("%s: activo %s · cadera en el piso a los %.2f s · corrió %.2f m · cadera %.2f m, cabeza %.2f m · dormido %s · peor hueso %.3f m · metido %.2f m · juego %.2f" % [
+		nombre, trapo.activo, piso, Vector2(x[0].x - inicio.x, x[0].z - inicio.z).length(), x[0].y - inicio.y, x[3].y - inicio.y, trapo.dormido, peor, adentro, lento_max])
+	cam.fov = 45.0                                                   # primer plano desde arriba: nada deformado
+	cam.global_position = trapo.x[0] + Vector3(0.5, 2.3, 0.9)
+	cam.look_at(trapo.x[1])
+	cam.make_current()
+	await _shot(out, "z_cerca_%s" % nombre)
+	de_juego.make_current()
+	cam.queue_free()
 
 func _huesos(npc) -> Array:
 	var sk: Skeleton3D = npc.skel
@@ -88,7 +128,7 @@ func _tiro_medido(out: String, npc, hueso: String) -> void:
 		for i in antes.size():
 			mayor = maxf(mayor, (_pose[i] as Vector3).distance_to(antes[i]))
 		if k == 4:
-			await _shot(out, "d_en_piso_%s" % hueso.trim_prefix("mixamorig_"))
+			await _shot(out, "f_en_piso_%s" % hueso.trim_prefix("mixamorig_"))
 	npc.skel.skeleton_updated.disconnect(leer)
 	print("EN EL PISO, tiro a %s: la parte que más se movió: %.2f m" % [hueso.trim_prefix("mixamorig_"), mayor])
 
@@ -106,6 +146,18 @@ func _revisar_sangre() -> void:
 			if is_nan(y) or absf(p.y - y) > 0.05:
 				flotan += 1
 	print("SANGRE: %d manchas, %d de piso en el aire" % [total, flotan])
+	# ninguna marca de herida se puede ver a través de una pared o un mueble
+	var atraviesan := 0
+	var heridas := 0
+	for a in g.npcs + [g.player]:
+		if is_instance_valid(a):
+			for att in a.get_meta("wound_holes", []):
+				if is_instance_valid(att):
+					for mi in (att as Node).get_children():
+						heridas += 1
+						if (mi as MeshInstance3D).material_override is StandardMaterial3D:
+							atraviesan += 1
+	print("HERIDAS: %d marcas, %d se ven a través de las paredes" % [heridas, atraviesan])
 	# en el piso de arriba la mancha tiene que quedar arriba (antes iba siempre a altura 0)
 	var ok: bool = Manchas.stain(g, Vector3(37, 5.8, 5.5), 0.3)
 	print("SANGRE piso de arriba: ", "dibujada a y=%.2f" % (Manchas._ring[(Manchas._i - 1 + Manchas.MAX) % Manchas.MAX] if Manchas._ring.size() >= Manchas.MAX else Manchas._ring[-1]).global_position.y if ok else "no entró")
@@ -115,6 +167,7 @@ func _ready() -> void:
 	var out: String = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
 	Opt.load_opts()
+	Opt.vision = false                                           # las fotos son desde una cámara aparte: nadie oculto
 	g = GameS.new()
 	g.map_script = HMap
 	g.map_estilo = "laboratorio"
@@ -126,22 +179,50 @@ func _ready() -> void:
 		if is_instance_valid(a):
 			vivos.append(a)
 	# 1) tiro al pecho
-	await _caso(out, "a_pecho", vivos[0], func(_t): pass)
+	await _caso(out, "a_pecho", vivos[0], "torso", func(_t): pass)
 	# 2) le siguen disparando mientras cae (un tiro cada 0,25 s durante 1,5 s)
 	var prox := [0.25]
 	var n2 = vivos[1]
-	await _caso(out, "b_sigue_tirando", n2, func(t):
+	await _caso(out, "b_sigue_tirando", n2, "torso", func(t):
 		if t >= prox[0] and t < 1.5:
 			prox[0] += 0.25
 			_tiro(n2, "torso", "", 30.0))
-	# 3) sin las dos piernas: muslos volados apenas cae
-	var n3 = vivos[2]
+	# 3) a la cabeza
+	await _caso(out, "c_cabeza", vivos[2], "head", func(_t): pass)
+	# 4) sin las dos piernas: muslos volados apenas cae
+	var n3 = vivos[3 % vivos.size()]
 	var hecho := [false]
-	await _caso(out, "c_sin_piernas", n3, func(t):
+	await _caso(out, "d_sin_piernas", n3, "torso", func(t):
 		if t >= 0.2 and not hecho[0]:
 			hecho[0] = true
 			Dismember.sever(n3, "mixamorig_LeftUpLeg", {"dir": Vector3.LEFT, "damage": 120.0})
 			Dismember.sever(n3, "mixamorig_RightUpLeg", {"dir": Vector3.RIGHT, "damage": 120.0}))
+	# 5) en la escalera: a mitad de un tramo, empujado cuesta abajo
+	var r: Dictionary = g.map.d.rampas[0]
+	var PasosS := preload("res://systems/audio/c90_pasos.gd")
+	var rc: Array = r.rect
+	var n5 = null
+	for a in g.npcs:
+		if is_instance_valid(a) and a.state != Actor.State.DEAD:
+			n5 = a
+			break
+	if n5:
+		var z_m := (float(rc[1]) + float(rc[3])) * 0.5
+		var x_m := (float(rc[0]) + float(rc[2])) * 0.5
+		var y_m := 1e9
+		var ref: Array = PasosS.rampas[0]
+		y_m = lerpf(ref[5], ref[7], clampf((z_m - ref[4]) / (ref[6] - ref[4]), 0.0, 1.0))
+		n5.global_position = Vector3(x_m, y_m, z_m)
+		for k in 30:
+			await get_tree().physics_frame
+		print("ESCALERA rampa ", ref, " · operador en y=%.2f" % n5.global_position.y)
+		await _caso(out, "e_escalera", n5, "torso", func(_t): pass)
+		var x5: PackedVector3Array = n5.trapo.x
+		var peor := 0.0
+		for i in x5.size():
+			var alto := x5[i].y - PasosS.altura(x5[i].x, x5[i].z, x5[i].y - 0.2)
+			peor = maxf(peor, alto)
+		print("ESCALERA: punto más alto sobre su piso %.2f m · cadera y=%.2f" % [peor, x5[0].y])
 	# 4) tiros con el cuerpo YA en el piso: ¿se mueve con cada impacto?
 	var n4 = vivos[0]
 	g.player.global_position = n4.global_position + Vector3(0, 0, 3.0)
@@ -151,8 +232,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 	for hueso in ["mixamorig_Spine2", "mixamorig_Head", "mixamorig_LeftLeg", "mixamorig_RightArm"]:
 		await _tiro_medido(out, n4, hueso)
-	n4.ap.pause()                                                    # con la animación frenada también tiene que sacudirse
-	await _tiro_medido(out, n4, "mixamorig_Hips")
+	await _tiro_medido(out, n4, "mixamorig_Hips")                     # ya dormido: tiene que despertarse
 	var vivo = null
 	for a in g.npcs:
 		if is_instance_valid(a) and a.state != Actor.State.DEAD:
@@ -194,6 +274,17 @@ func _ready() -> void:
 			i += 1
 	antes.make_current()
 	cam.queue_free()
+	# 6) muere el jugador, y cuánto cuesta la física por cuadro (3 pasos) mientras el cuerpo está despierto
+	var j = g.player
+	j.health = 1.0
+	j.take_damage({"point": j.global_position + Vector3.UP * 1.3, "dir": Vector3(0, 0, 1), "normal": Vector3(0, 0, -1), "damage": 200.0, "type": "bullet",
+		"kind": "bullet", "zone": "torso", "bone": "mixamorig_Spine2", "speed": 900.0, "distance": 5.0, "penetration": 1.0, "ammo": "", "ammo_fx": {}, "index": 0})
+	var us := Time.get_ticks_usec()
+	for k in 180:
+		j.trapo._simular()
+	print("JUGADOR muerto=%s trapo=%s · física: %.2f ms por cuadro (en el contenedor)" % [j.state == Actor.State.DEAD, j.trapo.activo, (Time.get_ticks_usec() - us) / 60000.0])
+	for k in 90:
+		await get_tree().process_frame
 	for l in g.get_children():
 		if l is Limb:
 			var mi: MeshInstance3D = (l as Limb).suit

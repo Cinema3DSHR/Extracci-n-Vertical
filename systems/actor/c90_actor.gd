@@ -51,7 +51,6 @@ var _cycle_len := 0.0
 
 func _ready() -> void:
 	super._ready()
-	damaged.connect(_tiro_cayendo)
 	damaged.connect(_impacto)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_mask = 1 | 8 | 2
@@ -85,13 +84,19 @@ func _build_body() -> void:
 	xclear.name = "ArmClear"
 	skel.add_child(xclear)
 	skel.move_child(xclear, n.get_index() + 1)    # después del IK: corrige la pose ya resuelta
+	trapo = TRAPO.new()
+	trapo.name = "Trapo"
+	trapo.actor = self
+	skel.add_child(trapo)                         # muerte de trapo (c90_trapo)
 	golpes = GOLPES.new()
 	golpes.name = "Golpes"
 	skel.add_child(golpes)                        # último: la reacción a los impactos se suma a la pose final
 
 ## REACCIÓN A LOS IMPACTOS (vivo, cayendo o en el piso): el hueso golpeado se sacude con física (c90_golpes) y el cuerpo retrocede.
 const GOLPES := preload("res://systems/actor/c90_golpes.gd")
+const TRAPO := preload("res://systems/actor/c90_trapo.gd")
 var golpes
+var trapo
 var _empuje := Vector3.ZERO
 var _charco := false
 func _impacto(info: Dictionary) -> void:
@@ -100,27 +105,30 @@ func _impacto(info: Dictionary) -> void:
 		return
 	var dir: Vector3 = info.get("dir", -aim_world())
 	var k := clampf(float(info.get("damage", 30.0)) / 30.0, 0.5, 2.2)
-	golpes.golpe(str(info.get("bone", "")), info.get("point", global_position + Vector3.UP * 1.2), dir, k)
+	var hueso := str(info.get("bone", ""))
+	var punto: Vector3 = info.get("point", global_position + Vector3.UP * 1.2)
 	var plano := Vector3(dir.x, 0.0, dir.z).normalized()
 	if state == State.DEAD:
 		velocity.x = 0.0                             # (el empujón del 2.5D sólo corría en X)
-		var cayendo := not _caida.is_empty() and ap.current_animation_position < float(_caida.piso)
-		_empuje = (_empuje + plano * k * (0.9 if cayendo else 0.45)).limit_length(1.6)
-	elif not is_player:
+		if trapo and trapo.activo:
+			trapo.golpe(hueso, punto, dir, k)
+			golpes.golpe(hueso, punto, dir, k * 0.45)    # además, el espasmo del hueso
+			return
+	golpes.golpe(hueso, punto, dir, k)
+	if state != State.DEAD and not is_player:
 		_empuje = (_empuje + plano * k * 0.5).limit_length(1.0)
 
 func _fisica_golpes(delta: float) -> void:
-	if _empuje.length() > 0.02:
+	if state == State.DEAD:
+		_empuje = Vector3.ZERO
+		if trapo and trapo.activo:
+			golpes.tirado = 1.0 if trapo.tono <= 0.0 else 0.0
+			if not _charco and trapo.en_piso_t > 0.45 and Blood.instance and Blood.instance.has_method("charco"):
+				_charco = true
+				Blood.instance.call("charco", trapo.x[TRAPO.PEL])
+	elif _empuje.length() > 0.02:
 		move_and_collide(_empuje * delta)            # respeta paredes y muebles
 		_empuje = _empuje.move_toward(Vector3.ZERO, 4.0 * delta)
-	if state == State.DEAD:
-		var en_piso := _caida.is_empty() or ap.current_animation_position >= float(_caida.piso)
-		if golpes:
-			golpes.tirado = move_toward(golpes.tirado, 1.0 if en_piso else 0.0, delta * 4.0)
-		if not _charco and _time - _muerte_t > MUERTE_PISO + 0.3 and Blood.instance and Blood.instance.has_method("charco"):
-			_charco = true
-			var hb := skel.find_bone(P + "Hips")
-			Blood.instance.call("charco", skel.global_transform * skel.get_bone_global_pose(hb).origin)
 
 func _physics_process(delta: float) -> void:
 	_time += delta
@@ -449,12 +457,11 @@ func _update_visual(delta: float) -> void:
 		var o := global_position + Vector3(0, 1.2 if posture == "stand" else (0.8 if posture == "crouch" else 0.25), 0) + _lean_vec()
 		var hit := _ray(o, o + aim_world() * (WEAPON_LEN + 0.15), 1)
 		_push = 0.0 if hit.is_empty() else clampf(WEAPON_LEN + 0.1 - (hit.position as Vector3).distance_to(o), 0.0, 0.7)
-	model.basis = Basis(Vector3.UP, _yaw + _yaw_off)    # el cuerpo y los pies no se mueven: sólo se inclina el TRONCO (ik.spine_roll)
-	var want_pos := -aim_world() * _push          # (sin corrimiento lateral al inclinarse: sólo el tronco)
-	want_pos = Vector3(want_pos.x, 0.0, want_pos.z)
-	model.position = model.position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
-	model.position.y = _sin_piernas_y(delta)      # sin las dos piernas: cae hasta apoyar la cadera
-	_caida_update(delta)
+	if state != State.DEAD:                              # muerto, el modelo no se toca: manda la física
+		model.basis = Basis(Vector3.UP, _yaw + _yaw_off)    # el cuerpo y los pies no se mueven: sólo se inclina el TRONCO (ik.spine_roll)
+		var want_pos := -aim_world() * _push          # (sin corrimiento lateral al inclinarse: sólo el tronco)
+		want_pos = Vector3(want_pos.x, 0.0, want_pos.z)
+		model.position = model.position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
 	_flinch = _flinch * exp(-delta * 7.0)
 	# ---- pose procedural (títere): recarga, sacar/guardar, bombeo/cerrojo, puerta, mochila, tarea con las manos, arrastre
 	var pose := {}
@@ -1307,11 +1314,12 @@ func _react(info: Dictionary, amount: float) -> void:
 	if stunned <= 0.0 and amount > 20:
 		stunned = 0.25
 
-## Muerte según el contexto: postura (de pie / agachado / tendido / corriendo), cabeza, ráfaga (3+ impactos en 0,6 s), explosión;
-## entre las que sirven, la que cae hacia donde empuja el último disparo. El arma cae al piso.
+## MUERTE (dueño 23/12/2026): no hay clip de muerte. Se apagan los músculos y el cuerpo se desploma con física (c90_trapo) desde la pose
+## que tenía, empujado por el tiro; el arma cae al piso.
 func _die(info: Dictionary) -> void:
 	var w := weapon()
 	var wxf := w.global_transform if w else Transform3D()
+	var vel := Vector3(velocity.x, 0.0, velocity.z) + _empuje * 0.5
 	_proc = {}
 	_yaw_off = 0.0
 	if xik:
@@ -1319,129 +1327,19 @@ func _die(info: Dictionary) -> void:
 	drag_stop()
 	super._die(info)
 	_cap.disabled = false
-	var tags := []
-	var zone := str(info.get("zone", ""))
-	var t := str(info.get("type", ""))
-	if zone in ["head", "neck"]:
-		tags.append("cabeza")
-	if t == "blast":
-		tags.append("explosion")
-	var recent := 0
-	for h in _hits:
-		if _time - float(h[0]) < 0.6:
-			recent += 1
-	if recent >= 3 and not tags.has("explosion"):
-		tags.append("rafaga")
-	if t == "bleed":
-		tags.append("lento")
-	var post := "tendido" if posture == "prone" else ("agachado" if posture == "crouch" else ("corre" if Vector3(velocity.x, 0, velocity.z).length() > 2.4 else "pie"))
-	var clip := SET.pick_death(_push_deg(info) if t != "bleed" else 180.0, post, tags, randf())
-	if ap.get_animation(clip):
-		_play(clip, 0.1, MUERTE_LENTA, true)
-		_caida_lenta()
+	ap.pause()
+	velocity = Vector3.ZERO
+	_charco = false
+	var t := str(info.get("type", "bullet"))
+	var dir: Vector3 = info.get("dir", -aim_world())
+	var k := clampf(float(info.get("damage", 30.0)) / 30.0, 0.6, 1.8)
+	if trapo and trapo.activar(vel, dir, k, str(info.get("zone", "")), str(info.get("bone", "")), t):
+		for m in model.find_children("*", "GeometryInstance3D", true, false):
+			(m as GeometryInstance3D).extra_cull_margin = 3.0        # el cuerpo puede caer lejos de donde estaba parado
+	else:
+		ap.play()                                                    # sin pose guardada: queda el clip de siempre
 	if w:
 		_drop_weapon(w, wxf)
-
-## CAÍDA PESADA (dueño 22/12/2026: sin cámara lenta del juego, pero que el abatido tarde en caer, que los impactos se sientan pesados y el
-## que dispara tenga tiempo de seguir tirando). El juego sigue a velocidad normal; sólo el CLIP DE MUERTE va lento:
-##  1. el tiro que mata lo deja «colgado» (MUERTE_LENTA durante MUERTE_SOSTENER s),
-##  2. después sigue a una velocidad pensada para que toque el piso a los ~MUERTE_PISO s (los clips caen solos entre 0,5 y 4 s),
-##  3. ya en el piso vuelve a la velocidad normal para asentarse.
-## Cada tiro que entra mientras cae lo vuelve a frenar un instante (se ve que le seguís pegando); la sangre y el desmembramiento siguen
-## siendo los de siempre (Actor.take_damage). Sin las dos piernas cae al piso de verdad (_sin_piernas).
-const MUERTE_LENTA := 0.3           ## velocidad del clip al recibir el tiro que mata y con cada tiro que entra mientras cae
-const MUERTE_SOSTENER := 0.3        ## s que queda colgado
-const MUERTE_PISO := 2.2            ## s (tiempo real) hasta tocar el piso, si el clip cae antes
-const MUERTE_MIN := 0.4             ## velocidad mínima mientras cae
-const GOLPE_S := 0.12               ## s que lo frena cada tiro extra
-static var _piso_clip := {}         ## clip → s en que la cadera llega al piso (medido una vez sobre la pista de la cadera)
-var _caida := {}                    ## {t0, piso, crucero, golpe}
-var _muerte_t := -10.0
-
-func _caida_lenta() -> void:
-	_muerte_t = _time
-	var piso := _tiempo_al_piso(ap.current_animation)
-	var crucero := clampf((piso - MUERTE_LENTA * MUERTE_SOSTENER) / (MUERTE_PISO - MUERTE_SOSTENER), MUERTE_MIN, 1.0)
-	_caida = {"t0": _time, "piso": piso, "crucero": crucero, "golpe": -1.0}
-	ap.speed_scale = MUERTE_LENTA
-
-## Cuándo toca el piso la cadera en un clip de muerte (85 % de la bajada de la pista de posición de Hips).
-func _tiempo_al_piso(clip: String) -> float:
-	if _piso_clip.has(clip):
-		return _piso_clip[clip]
-	var a := ap.get_animation(clip)
-	var out := 1.0
-	if a:
-		out = a.length
-		for ti in a.get_track_count():
-			if a.track_get_type(ti) == Animation.TYPE_POSITION_3D and str(a.track_get_path(ti)).ends_with("Hips"):
-				var y0: float = a.position_track_interpolate(ti, 0.0).y
-				var y1: float = a.position_track_interpolate(ti, a.length).y
-				var t := 0.0
-				while t < a.length:
-					if a.position_track_interpolate(ti, t).y < y1 + (y0 - y1) * 0.15:
-						out = t
-						break
-					t += 1.0 / 30.0
-				break
-	_piso_clip[clip] = out
-	return out
-
-func _caida_update(delta: float) -> void:
-	if _caida.is_empty():
-		return
-	if state != State.DEAD or ap.current_animation == "":
-		_caida = {}
-		return
-	var want := float(_caida.crucero)
-	if ap.current_animation_position >= float(_caida.piso):
-		want = 1.0                                                  # ya en el piso: se asienta a velocidad normal
-	elif _time - float(_caida.t0) < MUERTE_SOSTENER or _time < float(_caida.golpe):
-		ap.speed_scale = MUERTE_LENTA
-		return
-	ap.speed_scale = move_toward(ap.speed_scale, want, delta * 2.5)
-	if want >= 1.0 and ap.speed_scale >= 1.0:
-		_caida = {}
-
-## Cada tiro que entra mientras todavía está cayendo lo frena un instante: se nota que le seguís pegando.
-func _tiro_cayendo(info: Dictionary) -> void:
-	if state != State.DEAD or _caida.is_empty() or not (str(info.get("type", "")) in ["bullet", "fragment"]):
-		return
-	if ap.current_animation_position < float(_caida.piso):
-		_caida.golpe = _time + GOLPE_S
-
-## SIN LAS DOS PIERNAS: el cuerpo no puede quedar «parado» en el aire. Cae con gravedad hasta que el muñón de la cadera apoya en el piso y
-## sigue apoyado mientras el clip termina de tumbarlo; el clip pasa a velocidad normal (cae de golpe, no despacio).
-const PIERNAS := [["LeftUpLeg", "LeftLeg"], ["RightUpLeg", "RightLeg"]]
-var _sp_off := 0.0
-var _sp_v := 0.0
-func _sin_piernas() -> bool:
-	for lado in PIERNAS:
-		var falta := false
-		for b in lado:
-			if severed.has(P + b) or severed.has(b):
-				falta = true
-		if not falta:
-			return false
-	return true
-
-func _sin_piernas_y(delta: float) -> float:
-	if state != State.DEAD or skel == null or not _sin_piernas():
-		return 0.0
-	if not _caida.is_empty():
-		_caida.crucero = 1.0
-		_caida.golpe = -1.0
-	var hb := skel.find_bone(P + "Hips")
-	if hb < 0:
-		return 0.0
-	var cadera: Vector3 = skel.global_transform * skel.get_bone_global_pose(hb).origin
-	var alto := cadera.y - model.global_position.y               # alto de la cadera según el clip (sin este corrimiento)
-	var meta := minf(0.0, -(alto - 0.14))
-	_sp_v += 9.8 * delta
-	_sp_off = maxf(meta, _sp_off - _sp_v * delta)
-	if _sp_off <= meta + 0.001:
-		_sp_v = 0.0
-	return _sp_off
 
 func _drop_weapon(w: Firearm, wxf: Transform3D) -> void:
 	var tmp := Firearm.create(w.id)

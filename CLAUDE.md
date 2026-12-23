@@ -1,7 +1,7 @@
 # Extracción Vertical — instrucciones para Claude Code
 
 **Desde el 22/12/2026 el ÚNICO mapa es el laboratorio LAB-02 (prerenderizado, 3.ª persona): es el punto de partida del juego.** C90 y la Hacienda se borraron (estado y tamaños: `docs/AUDITORIA_LIMPIEZA.md`). El prefijo `c90_` de los scripts del motor (`c90_game`, `c90_actor`, `c90_map`…) es histórico: es el motor del laboratorio, no un mapa.
-**Desde el 22/12/2026: sólo 3.ª persona (cámara táctica), sin cámara lenta al abatir (la muerte pesada la da la animación) y sin anatomía ni rayos X** (`docs/CHANGELOG.md` 0.91).
+**Desde el 22/12/2026: sólo 3.ª persona (cámara táctica), sin cámara lenta al abatir y sin anatomía ni rayos X** (`docs/CHANGELOG.md` 0.91). **Desde el 23/12/2026 la muerte es física de trapo (`systems/actor/c90_trapo.gd`), sin clips de muerte** (0.93).
 
 Shooter táctico de extracción 2.5D para Android: Godot 4.7.2, GDScript, GL Compatibility, Jolt a 60 Hz.
 

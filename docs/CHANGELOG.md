@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.93 Muerte de trapo · las heridas ya no se ven a través de las paredes
+Pedido del dueño (23/12/2026): «el cuerpo queda flácido, como que se desconecta del cerebro, y se desvanece».
+- **Sin clips de muerte.** Al morir se apagan los músculos y el cuerpo se desploma con física propia (`c90_trapo.gd`: 16 puntos, huesos de largo fijo, topes de rodillas, codos, cadera y cuello) desde la pose que tenía. Cabeza y brazos se aflojan al instante; las piernas aguantan ~1,15 s: se tambalea, **da pasos hacia atrás** con cada tiro y se le doblan las rodillas. **Tiro a la cabeza o explosión: cae de golpe.** Choca contra pisos, escaleras, paredes y muebles; en el piso los tiros lo siguen sacudiendo; quieto, se duerme (sin costo).
+- Se quitó la muerte por animación de 0.91/0.92 (clip lento, caída sin piernas aparte): ahora todo sale de la física.
+- **Heridas a través de las paredes:** las marcas rojas sobre el cuerpo se dibujaban por encima de todo, así que un cuerpo detrás de una mesada las dejaba flotando sobre ella (muy probablemente lo de la captura del 22/12; la 0.92 no lo había corregido). Ahora las paredes y los muebles las tapan.
+- El cono de visión usa dónde quedó tendido el cuerpo, no dónde estaba parado.
+- Medido en el contenedor (`tests/muerte_shots`): cadera en el piso a 1,1 s (un tiro), 2,0 s (disparándole), 0,4 s (cabeza); retrocede 1,8–2,2 m con tiro al pecho; 0 heridas visibles a través de paredes; la física cuesta 0,46 ms por cuadro por cada cuerpo en movimiento. 20 pruebas, 0 fallas; cliente liviano OK; 49 scripts congelados de 64, misma firma. **No probado en el teléfono.**
+
 ## 0.92 Los cuerpos reaccionan a cada impacto · la sangre ya no queda en el aire
 Pedido del dueño (con captura): manchas rojas flotando sobre las mesadas y cuerpos que se quedaban fijos al seguir disparándoles.
 - **Por qué se quedaban fijos:** la línea agregada en 0.91 que apoya en el piso al operador sin piernas pisaba en cada cuadro el único sacudón que tenía el cuerpo muerto.

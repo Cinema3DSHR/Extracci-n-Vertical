@@ -58,6 +58,32 @@ static func _dentro(p: Vector3, solo_muros := false) -> bool:
 			return true
 	return false
 
+## Saca un punto de radio `r` de adentro de paredes y muebles (lo usa el cuerpo muerto, c90_trapo): por arriba si apenas entró
+## (queda apoyado sobre la mesada), si no por el costado más cercano.
+static func empujar(p: Vector3, r: float) -> Vector3:
+	for b in _cajas.get(Vector2i(floori(p.x / CELDA), floori(p.z / CELDA)), []):
+		if p.y < b[4] - r or p.y > b[5] + r:
+			continue
+		var dx: float = p.x - b[0]
+		var dz: float = p.z - b[1]
+		var lx: float = dx * b[6] + dz * b[7]
+		var lz: float = -dx * b[7] + dz * b[6]
+		var ex: float = b[2] + r - absf(lx)
+		var ez: float = b[3] + r - absf(lz)
+		if ex <= 0.0 or ez <= 0.0:
+			continue
+		var arriba: float = b[5] + r - p.y
+		if arriba < 0.22 and arriba < maxf(ex, ez):
+			p.y = b[5] + r
+			continue
+		if ex < ez:
+			lx += ex * (1.0 if lx >= 0.0 else -1.0)
+		else:
+			lz += ez * (1.0 if lz >= 0.0 else -1.0)
+		p.x = b[0] + lx * b[6] - lz * b[7]
+		p.z = b[1] + lx * b[7] + lz * b[6]
+	return p
+
 ## Altura del piso que está debajo de `p` (el más alto que no quede por encima); NAN si no hay piso o es una escalera.
 static func piso_bajo(p: Vector3) -> float:
 	for r in _rampas:
