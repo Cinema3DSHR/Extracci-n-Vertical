@@ -54,7 +54,10 @@ var _paso := 0.0                           ## fase del paso (vueltas)
 var _anda := 0.0
 var _corre := 0.0
 var _baja := 1.0                           ## 1 = brazos abajo, fuera de la pantalla
-var _lado := 1.0                           ## +1 hombro derecho, −1 izquierdo (salta en el medio del cambio, con el arma abajo)
+var _lado := 1.0                           ## +1 hombro derecho, −1 izquierdo (en espejo): cambia en el medio del cambio de hombro
+const CAMBIO_T := 0.62                     ## s del cambio de hombro
+var _de_lado := 1.0                        ## hombro del que sale el cambio
+var _cambio := 0.0                         ## 0 = quieta en `_de_lado` … 1 = llegó al otro hombro
 var _cam_b := Basis()
 var _arr := Vector3.ZERO                   ## arrastre del arma al girar la vista (rad)
 var _arr_v := Vector3.ZERO
@@ -62,6 +65,11 @@ var _rp := Vector3.ZERO                    ## retroceso: corrimiento (m) y giro 
 var _rp_v := Vector3.ZERO
 var _rr := Vector3.ZERO
 var _rr_v := Vector3.ZERO
+var _empuje := 0.0                         ## 0 … 1: cuánto viene empujando la ráfaga (sube con cada tiro, baja sola)
+var _peso := 0.0                           ## lo mismo con la inercia del arma: se hunde en el hombro, aguanta ahí y al soltar vuelve pasándose un poco
+var _peso_v := 0.0
+var _golpe_k := 1.0
+var _lado_r := 1.0
 var _corr := 0.0                           ## corredera: 0 adelante … 1 atrás
 var _corr_t := 9.0
 var _fuego_t := 0.0
@@ -441,18 +449,20 @@ func al_mundo(p: Vector3) -> Vector3:
 func boca() -> Vector3:
 	return al_mundo(wx * (_a.boca as Vector3)) if not _a.is_empty() else camara.global_position
 func apunta_bien() -> bool:                 ## el cañón mira al centro (no corriendo, ni recargando, ni bajando el arma)
-	return activo and not _a.is_empty() and _baja < 0.05 and _corre < 0.15 and _rec.is_empty() and _golpe_t < 0.0
+	return activo and not _a.is_empty() and _baja < 0.05 and _corre < 0.15 and _rec.is_empty() and _golpe_t < 0.0 and _cambio <= 0.0
 
 # ================================================================ TIRO
 
 func _tiro(g: float) -> void:
 	if not activo or _a.is_empty():
 		return
-	var k := clampf(g / 4.0, 0.35, 2.0)
-	var m := lerpf(1.0, 0.55, apuntar)
 	var pist: bool = _a.pistola
-	_rp_v += Vector3(randf_range(-0.05, 0.05) * m, (0.10 if pist else 0.05) * m, 0.95 if pist else 1.15) * k
-	_rr_v += Vector3((3.6 if pist else 1.7) * m, randf_range(-0.8, 0.8) * m, randf_range(-1.3, 1.3)) * k
+	var k := (0.72 + 0.11 * minf(g, 7.0)) * (1.25 if jugador._sin_tiro_ant > 0.35 else 1.0)      # el primer tiro de la ráfaga se siente más
+	_golpe_k = k
+	_lado_r = -_lado_r if randf() < 0.72 else _lado_r                  # cabecea para un lado y para el otro, sin ser un péndulo
+	_rp_v += Vector3(0.10 * _lado_r + randf_range(-0.06, 0.06), 0.16 if pist else 0.10, 1.9 if pist else 2.5) * k
+	_rr_v += Vector3(4.6 if pist else 2.3, (0.7 + randf_range(-0.5, 0.5)) * _lado_r, (2.1 + randf_range(-0.8, 0.8)) * _lado_r) * k
+	_empuje += (1.0 - _empuje) * (0.20 if pist else 0.30)
 	_corr_t = 0.0
 	_fuego_t = 0.045
 	var w: Firearm = jugador.weapon()
@@ -547,11 +557,7 @@ func _process(dt: float) -> void:
 	if (w.id if w else "") != _wid:
 		_tomar_arma(w)
 	_ritmo(dt)
-	# ---- hombro: el arma baja, se pasa y sube del otro lado
-	var sh := float(jugador._sh)
-	_lado = -1.0 if sh > 0.5 else 1.0
-	_esp.scale = Vector3(_lado, 1, 1)
-	var paso_h := 1.0 - absf(sh * 2.0 - 1.0)                          # 0 en los extremos, 1 en el medio
+	_hombro(w, dt)
 	# ---- ¿brazos a la vista?
 	var pr := str(jugador._proc.get("id", ""))
 	var acc := str(jugador._action_anim)
@@ -561,7 +567,7 @@ func _process(dt: float) -> void:
 		or not jugador.state in [Actor.State.GROUND, Actor.State.AIR, Actor.State.ACTION]
 	var quiere := 1.0 if (ocupado or (lanza and w != null)) else 0.0
 	_baja = move_toward(_baja, quiere, dt / (0.26 if quiere > 0.5 else 0.30))
-	var bj := maxf(_suave(_baja), _suave(paso_h) * 0.8)
+	var bj := _suave(_baja)
 	_granada = move_toward(_granada, 1.0 if lanza else 0.0, dt / 0.22)
 	_piezas(w, dt)
 	if w:
@@ -576,6 +582,39 @@ func _process(dt: float) -> void:
 		_objs.granada.visible = false
 	_efectos(dt)
 
+## CAMBIO DE HOMBRO (dueño 24/12/2026: «las manos cambian de agarre: la izquierda pasa al agarre de la derecha y la derecha al revés»). El arma cruza por delante
+## del pecho y las manos se la pasan sin soltarla nunca las dos: la que disparaba deja la empuñadura y va al guardamano; recién ahí la de apoyo lo deja y toma la
+## empuñadura. A la mitad se da vuelta el espejo (_esp): desde ese momento el arma «de zurdo» es la misma de siempre reflejada y cada mano ya es la otra.
+## Con una recarga, el cerrojo o un culatazo en curso espera a que terminen.
+func _hombro(w: Firearm, dt: float) -> void:
+	var quiere := -1.0 if jugador._sh_left else 1.0
+	if w == null or _a.is_empty() or _a.pistola or _baja > 0.98:           # con el arma fuera de la vista (o pistola, a dos manos en el centro) no hay nada que mostrar
+		_de_lado = quiere if w != null and not _a.is_empty() and not _a.pistola else 1.0
+		_cambio = 0.0
+	else:
+		var ocup: bool = w.reloading or w.cycle_left > 0.0 or _golpe_t >= 0.0 or str(jugador._proc.get("id", "")) == "culatazo"
+		if not ocup or _cambio > 0.0:
+			_cambio = move_toward(_cambio, 0.0 if quiere == _de_lado else 1.0, dt / CAMBIO_T)
+		if _cambio >= 1.0:
+			_de_lado = -_de_lado
+			_cambio = 0.0
+	_lado = _de_lado if _cambio < 0.5 else -_de_lado
+	_esp.scale = Vector3(_lado, 1, 1)
+
+## Las dos manos durante el cambio, en el espacio del arma y como si fueran derechas: [la que disparaba, la de apoyo]. `s`, `l` = agarres de la empuñadura y del guardamano.
+func _manos_cambio(s: Array, l: Array) -> Array:
+	var k := _cambio
+	var lejos := func(m: Array, dx: float, dy: float, dz: float) -> Array:      # abierta y separada del arma, para no atravesarla en el camino
+		var f := PackedFloat32Array()
+		for j in 30:
+			f.append(float(m[1][j]) * (0.30 if j % 2 == 0 else 0.8))
+		return [(m[0] as Transform3D).translated(Vector3(dx, dy, dz)), f]
+	var de: Vector3 = (s[0] as Transform3D).origin
+	var ha: Vector3 = (l[0] as Transform3D).origin
+	var tira := _camino([[0.06, s], [0.17, lejos.call(s, 0.045, -0.035, 0.0)], [0.36, lejos.call(l, 0.055, -0.045, (de.z - ha.z) * 0.12)], [0.50, l]], k)
+	var apoya := _camino([[0.50, l], [0.62, lejos.call(l, 0.055, -0.050, 0.0)], [0.83, lejos.call(s, 0.045, -0.035, 0.0)], [0.96, s]], k)
+	return [tira, apoya]
+
 ## Paso, carrera, arrastre al girar y resortes del retroceso.
 func _ritmo(dt: float) -> void:
 	var v := Vector2(jugador.velocity.x, jugador.velocity.z).length()
@@ -588,13 +627,21 @@ func _ritmo(dt: float) -> void:
 	var g := (b.inverse() * _cam_b).get_euler() / maxf(dt, 0.001)          # cuánto giró la vista (rad/s, en su propio marco)
 	_cam_b = b
 	g = Vector3(clampf(g.x, -5, 5), clampf(g.y, -5, 5), clampf(g.z, -5, 5))
-	_arr_v += (g * 1.7 - _arr * 150.0 - _arr_v * 20.0) * dt
+	_arr_v += (g * 1.9 - _arr * 120.0 - _arr_v * 15.0) * dt             # al girar, el arma llega un poco después que la vista y se acomoda
 	_arr += _arr_v * dt
-	_rp_v += (-_rp * 340.0 - _rp_v * 26.0) * dt
-	_rp += _rp_v * dt
-	_rp.z = clampf(_rp.z, -0.02, 0.075)
-	_rr_v += (-_rr * 260.0 - _rr_v * 20.0) * dt
-	_rr += _rr_v * dt
+	# RETROCESO CON PESO (dueño 24/12/2026: «disparar es seco, el arma es muy rígida»). Dos resortes: el golpe de cada tiro (llega en 40 ms, vuelve en 120 y se
+	# pasa un poco) y, debajo, la masa del arma, que con la ráfaga se va hundiendo en el hombro y no alcanza a volver entre bala y bala.
+	_empuje = maxf(_empuje - dt * (1.1 if jugador._sin_tiro < 0.16 else 4.5), 0.0)
+	var n := ceili(dt / 0.007)
+	var h := dt / n
+	for i in n:
+		_rp_v += (-_rp * 900.0 - _rp_v * 30.0) * h
+		_rp += _rp_v * h
+		_rr_v += (-_rr * 780.0 - _rr_v * 25.0) * h
+		_rr += _rr_v * h
+		_peso_v += ((_empuje - _peso) * 95.0 - _peso_v * 13.0) * h
+		_peso += _peso_v * h
+	_rp.z = clampf(_rp.z, -0.022, 0.085)
 	_pared = lerpf(_pared, clampf(float(jugador._push) / 0.7, 0.0, 1.0), clampf(dt * 9.0, 0.0, 1.0))
 	_cae = lerpf(_cae, clampf(float(jugador._vcae) * 0.012, 0.0, 0.08), clampf(dt * 14.0, 0.0, 1.0))
 	_gat = move_toward(_gat, 1.0 if (jugador.inp.fire or jugador._gatillo_t > 0.0 or apuntar > 0.6) else 0.0, dt * 9.0)
@@ -643,11 +690,16 @@ func _con_arma(w: Firearm, bj: float, dt: float) -> void:
 	var quieto := 1.0 - clampf(_anda, 0.0, 1.0) * 0.6
 	o += Vector3(sin(_t * 0.9) * 0.0011, sin(_t * 1.75) * 0.0019, 0.0) * quieto * lerpf(1.0, 0.22, ka)
 	r += Vector3(sin(_t * 1.75 + 0.6) * 0.0035, sin(_t * 0.9) * 0.0028, 0.0) * quieto * lerpf(1.0, 0.12, ka)
-	var arr := _arr * lerpf(1.0, 0.16, ka)
+	var arr := _arr * lerpf(1.0, 0.20, ka)
 	r += Vector3(clampf(arr.x, -0.10, 0.10), clampf(arr.y, -0.13, 0.13), clampf(arr.y * 0.7, -0.10, 0.10))
 	o += Vector3(clampf(arr.y, -0.13, 0.13) * 0.10, -clampf(arr.x, -0.1, 0.1) * 0.08, 0.0)
-	o += Vector3(_rp.x, _rp.y, minf(_rp.z, lerpf(0.075, 0.028, ka))) * lerpf(1.0, 0.75, ka)      # apuntando, el arma nunca llega a la cara
-	r += _rr * lerpf(1.0, 0.34, ka)
+	var pe := _peso * _golpe_k
+	var tb := _t * 9.0                                                 # en la ráfaga el arma forcejea: se bambolea lento por encima del golpe de cada bala
+	var fz := Vector3(sin(tb * 1.13) * 0.4, sin(tb + 0.8), sin(tb * 0.83 + 2.0)) * pe
+	o += Vector3(_rp.x + fz.y * 0.0030, _rp.y + pe * 0.006, _rp.z + pe * 0.024) * Vector3(lerpf(1.0, 0.35, ka), lerpf(1.0, 0.30, ka), 1.0) * lerpf(1.0, 0.62, ka)
+	o.z = minf(o.z, lerpf(0.080, 0.028, minf(ka * 2.5, 1.0)))                          # apuntando, el arma nunca llega a la cara
+	r += _rr * Vector3(lerpf(1.0, 0.20, ka), lerpf(1.0, 0.20, ka), lerpf(1.0, 0.55, ka))
+	r += Vector3(pe * 0.026 + fz.x * 0.006, fz.y * 0.010, fz.z * 0.022) * Vector3(lerpf(1.0, 0.12, ka), lerpf(1.0, 0.22, ka), lerpf(1.0, 0.7, ka))
 	o.y -= _cae
 	var ln := float(jugador._lean)
 	r.z += -ln * _lado * 0.045 * (1.0 - ka)
@@ -669,6 +721,13 @@ func _con_arma(w: Firearm, bj: float, dt: float) -> void:
 	var c := x * piv
 	var br := Basis.from_euler(r) * Basis.from_euler(rt)
 	x = Transform3D(br * x.basis, c + br * (x.origin - c) + o + ot)
+	if _cambio > 0.0:                                                  # cruza por delante del pecho, algo recogida y con la boca apenas alta
+		var u := _tramo(_cambio, 0.14, 0.86)
+		var arco := sin(PI * u)
+		x = _mezcla(x, ESPEJO * x * ESPEJO, u if _cambio < 0.5 else 1.0 - u)
+		c = x * piv
+		var bg := Basis.from_euler(Vector3(0.10, 0.0, 0.0) * arco * (1.0 - ka * 0.8))
+		x = Transform3D(bg * x.basis, c + bg * (x.origin - c) + Vector3(0.0, -0.022, 0.035) * arco * (1.0 - ka * 0.7))
 	wx = x
 	_a.n.transform = x
 	_a.n.visible = _mira == null or not _mira.visible
@@ -676,6 +735,11 @@ func _con_arma(w: Firearm, bj: float, dt: float) -> void:
 	var esp_x := ESPEJO * x * ESPEJO
 	de = [x * (_ag.r[0] as Transform3D), _dedos_mezcla(_ag.r[1], _ag.gat, _gat)] if not _ag.r.is_empty() else _libre(x * g, -x.basis.z, -x.basis.x, 0.7)
 	iz = [esp_x * (_ag.l[0] as Transform3D), _ag.l[1]] if not _ag.l.is_empty() else _espejar(_libre(x * (_a.apoyo as Vector3), -x.basis.z, x.basis.y, 0.5))
+	if _cambio > 0.0 and not _ag.r.is_empty() and not _ag.l.is_empty():
+		var mc := _manos_cambio(_ag.r, _ag.l)
+		var ya := _cambio >= 0.5                                       # ya en el espejo: la mano de este lado es la otra
+		de = [x * (mc[1 if ya else 0][0] as Transform3D), mc[1 if ya else 0][1]]
+		iz = [esp_x * (mc[0 if ya else 1][0] as Transform3D), mc[0 if ya else 1][1]]
 	if tr.has("iz"):
 		iz = (tr.iz as Callable).call(iz, x, esp_x)
 	if tr.has("de"):
@@ -684,6 +748,12 @@ func _con_arma(w: Firearm, bj: float, dt: float) -> void:
 	_izq.nodo.visible = _a.n.visible
 	var hd := Vector3(0.185, lerpf(-0.255, -0.330, ka), 0.070)
 	var hi := Vector3(lerpf(0.175, 0.150, ka), lerpf(-0.265, -0.360, ka), lerpf(0.020, 0.070, ka))
+	if _cambio > 0.0:
+		var h := hd
+		var kh := _tramo(_cambio, 0.15, 0.85)
+		kh = kh if _cambio < 0.5 else 1.0 - kh
+		hd = hd.lerp(hi, kh)
+		hi = hi.lerp(h, kh)
 	_izq.tope_m = lerpf(0.88, 1.12, ka) if _a.pistola else 0.66
 	_der.poner(de[0], de[1], hd, Vector3(0.55, -1.0, 0.10))
 	_izq.poner(iz[0], iz[1], hi, Vector3(0.50, -1.0, 0.0))

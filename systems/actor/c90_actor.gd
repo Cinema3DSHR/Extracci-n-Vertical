@@ -189,6 +189,8 @@ var _retro_v := 0.0
 var _giro := 0.0                         ## rad/s con que se está girando la mira
 var _sube := 0.0                         ## rad que el retroceso levantó la mira y todavía no bajó
 var _sin_tiro := 9.0
+var _sin_tiro_ant := 9.0                 ## s entre este tiro y el anterior
+var _por_subir := Vector2.ZERO           ## retroceso que todavía no llegó a la mira (x = rumbo, y = altura; rad)
 signal pateo(k: float)                   ## salió un tiro del jugador (la cámara lo siente)
 
 func peso_arma() -> float:
@@ -200,8 +202,15 @@ func _peso_arma(delta: float) -> void:
 	protegido = maxf(protegido - delta, 0.0)
 	calor = maxf(calor - delta * (0.5 if _sin_tiro < 0.15 else 1.9), 0.0)
 	supresion = maxf(supresion - delta * 0.7, 0.0)
-	_retro_v += (-retro * 420.0 - _retro_v * 27.0) * delta      # hombro: resorte duro, casi sin rebote
+	_retro_v += (-retro * 330.0 - _retro_v * 20.0) * delta      # hombro: cede, aguanta y vuelve con un rebote chico
 	retro = clampf(retro + _retro_v * delta, -0.02, 0.12)
+	if _por_subir != Vector2.ZERO:                               # la mira sube en unos 50 ms, no de golpe en un cuadro (era lo que se sentía seco)
+		var q := _por_subir * (1.0 - exp(-delta * 38.0))
+		_por_subir -= q
+		if _por_subir.length() < 0.00002:
+			_por_subir = Vector2.ZERO
+		pitch = minf(pitch + q.y, deg_to_rad(75.0))
+		aim_dir = aim_dir.rotated(q.x)
 	if _sube > 0.0 and _sin_tiro > 0.12:                         # al soltar el gatillo la mira vuelve sola la mayor parte
 		var b := minf(_sube, delta * deg_to_rad(9.0))
 		_sube -= b
@@ -210,17 +219,19 @@ func _peso_arma(delta: float) -> void:
 func _patada(w: Firearm) -> void:
 	protegido = 0.0
 	var g := float(w.stats.recoil) * (0.42 if posture == "prone" else (0.68 if crouching else 1.0)) * lerpf(1.0, 0.82, apunta_mira)
+	_sin_tiro_ant = _sin_tiro
 	_sin_tiro = 0.0
-	_retro_v += 0.8 + 0.24 * minf(g, 7.0)
+	_retro_v += 1.15 + 0.30 * minf(g, 7.0)
 	calor = minf(calor + 0.055 + 0.03 * minf(g, 4.0), 1.0)
 	if not is_player:
 		return
 	if vista_persona:
 		var s := deg_to_rad(minf(g, 8.0) * 0.30) * (1.0 - 0.75 * clampf(_sube / deg_to_rad(6.0), 0.0, 1.0))
-		pitch = minf(pitch + s, deg_to_rad(75.0))
 		_sube += s
-		aim_dir = aim_dir.rotated(deg_to_rad(minf(g, 8.0)) * 0.13 * (sin(_time * 7.0) + randf_range(-0.7, 0.7)))
+		_por_subir += Vector2(deg_to_rad(minf(g, 8.0)) * 0.13 * (sin(_time * 7.0) + randf_range(-0.7, 0.7)), s)
 	pateo.emit(g)
+	if Settings.haptics and Opt.vibra_tiro and _sin_tiro_ant > 0.075:      # seco y corto en los automáticos, largo en los que patean de verdad
+		Input.vibrate_handheld(int(lerpf(16.0, 55.0, clampf((g - 1.0) / 5.0, 0.0, 1.0))), clampf(0.45 + g * 0.09, 0.0, 1.0))
 
 ## Una bala ajena pasó a `d` metros de la cabeza (c90_shots).
 func rozo(d: float) -> void:
@@ -620,6 +631,7 @@ func _update_visual(delta: float) -> void:
 		xik.puppet_rw = float(pose.get("rw", 1.0))
 		xik.puppet_l = pose.get("l", {})
 		xik.puppet_lw = float(pose.get("lw", 1.0))
+		xik.puppet_zurdo = bool(pose.get("zurdo", false))
 		ik.weapon_target_w = 0.0
 		ik.weapon_aim_dir = Vector3.ZERO
 	elif w and _ik_w > 0.001:
@@ -692,9 +704,12 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 	else:
 		_costado_t = move_toward(_costado_t, 0.0, delta * 2.0)
 	var libre: bool = not inp.fire and _sin_tiro > 0.5 and not apunta_mira
+	var trabaja := _manos_en_el_arma(w)
 	if not lado_andar:                       # 1.ª persona: al enderezarse el arma vuelve al hombro elegido (se quedaba en el izquierdo)
 		_hay_lado = false
-	if shoulder_auto and _lean < -0.35:
+	if trabaja:                              # recargando o ciclando: termina con las manos como están
+		pass
+	elif shoulder_auto and _lean < -0.35:
 		_izq = true
 	elif shoulder_auto and _lean > 0.35:
 		_izq = false
@@ -709,6 +724,8 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 			_izq = _lado_mov
 	_sh_left = _izq and ok
 	var tgt := 1.0 if (_sh_left and ok and aiming) else 0.0
+	if trabaja and ok:
+		tgt = roundf(_sh)
 	_sh = move_toward(_sh, tgt, delta / SHOULDER_T)
 	# los pies: con el arma apuntada, de pie o agachado. En las acciones con las manos (recarga, cerrojo) se quedan como están
 	var pies := _izq and w != null and state == State.GROUND and posture != "prone" and not injuries.leg_broken
@@ -748,6 +765,8 @@ func _puppet_pose(w: Firearm, delta: float) -> Dictionary:
 		SONS.recarga(self, w, float(_rl.get("k", 0.0)), k, bool(_rl.empty), int(_rl.shells))
 		_rl.k = k
 		var rp := MV.reload_pose(self, w, k, bool(_rl.tactical), bool(_rl.empty), int(_rl.shells))
+		if _zurdo(w):
+			rp = MV.zurda(self, w, rp)
 		if float(rp.get("drop", -1.0)) >= 0.0 and k >= float(rp.drop) and not bool(_rl.dropped):
 			_rl.dropped = true
 			_drop_mag(w, rp.xf)
@@ -761,12 +780,25 @@ func _puppet_pose(w: Firearm, delta: float) -> Dictionary:
 			var c := clampf(1.0 - w.cycle_left / _cycle_len, 0.0, 1.0)
 			var B2 := MV.body(self)
 			var ax := MV.aim_xf(self, w, B2)
-			if cls == "shotgun":
-				return {"xf": ax, "r": {}, "rw": 1.0, "l": MV.pump_frame(w, ax, c), "lw": 1.0}
-			return {"xf": ax, "r": MV.bolt_frame(w, ax, c), "rw": 1.0, "l": {}, "lw": 1.0}
+			var cp := {"xf": ax, "r": {}, "rw": 1.0, "l": MV.pump_frame(w, ax, c), "lw": 1.0} if cls == "shotgun" \
+				else {"xf": ax, "r": MV.bolt_frame(w, ax, c), "rw": 1.0, "l": {}, "lw": 1.0}
+			if not _zurdo(w):
+				return cp
+			cp = MV.zurda(self, w, cp)
+			if cls == "sniper":                    # el cerrojo está a la derecha del arma: el zurdo pasa la mano por arriba
+				var cb: Basis = (cp.xf as Transform3D).basis.orthonormalized()
+				cp.l.wrist = (cp.l.wrist as Vector3) + (cb.x * 0.07 + cb.y * 0.06) * MV.env(c, 0.0, 0.2, 0.8, 1.0)
+			return cp
 	else:
 		_cycle_len = 0.0
 	return {}
+
+## ¿Recarga o cicla como zurdo? Vale el hombro en el que estaba el fusil al empezar: hasta terminar no se cambia de lado (_update_shoulder).
+func _zurdo(w: Firearm) -> bool:
+	return _sh > 0.5 and not w.is_pistol and not w.extended
+
+func _manos_en_el_arma(w: Firearm) -> bool:
+	return w != null and (w.reloading or (w.cycle_left > 0.0 and posture != "prone" and MV.wclass(w) in ["shotgun", "sniper"]))
 
 const BACK_T := 0.6                     ## s que tarda el fusil en ir de las manos a la espalda (y volver)
 var _back := 0.0                           ## 0 = arma en las manos … 1 = en la espalda / funda
@@ -1284,12 +1316,13 @@ func _update_props(pose: Dictionary) -> void:
 	# lo que tiene la mano izquierda (cargador nuevo / cartucho): en la palma, a lo largo de la palma
 	var want := str(pose.get("prop", ""))
 	var w := weapon()
+	var lleva: Dictionary = pose.get("r" if bool(pose.get("zurdo", false)) else "l", {})
 	if w:
 		_cargador_oculto(w, bool(pose.get("mag_out", false)))
 	var real: Node3D = _props.get("mag_mano")
-	if want == "mag" and w and w.has_meta("mag_box") and pose.has("l") and not (pose.l as Dictionary).is_empty():
+	if want == "mag" and w and w.has_meta("mag_box") and not lleva.is_empty():
 		real = _cargador_suelto(w)
-		var fl: Dictionary = pose.l
+		var fl: Dictionary = lleva
 		var pd := (fl.palm as Vector3).normalized()
 		var fd := (fl.finger as Vector3).normalized()
 		# la mano toma el cargador por la base: la base apoyada en la palma y el cargador saliendo hacia afuera de la palma
@@ -1307,7 +1340,7 @@ func _update_props(pose: Dictionary) -> void:
 		if n == null:
 			n = _prop_mesh(k)
 			_props[k] = n
-		var f: Dictionary = pose.l
+		var f: Dictionary = lleva
 		var pd := (f.palm as Vector3).normalized()
 		var fd := (f.finger as Vector3).normalized()
 		var palm_pos: Vector3 = (f.wrist as Vector3) + fd * 0.07 + pd * 0.03

@@ -373,6 +373,28 @@ def medir(F, xf, d):
 def salida(xf, d, med):
     return {"xf": [round(float(x), 5) for x in xf[:3, :3].ravel()] + [round(float(x), 5) for x in xf[:3, 3]], "d": {k: [round(float(v[0]), 1), round(float(v[1]), 1)] for k, v in d.items()}, "palma": med[0], "mete": med[1], "toca": med[2]}
 
+GIRO_V = 52.0             # grados que se gira la mano alrededor de la empuñadura delantera para que el antebrazo venga del costado y de atrás (con 0 sale de abajo del arma y no se ve)
+def vertical(id, TE, B, s, aj):
+    """(espejado) mano de apoyo en la empuñadura vertical delantera: el mismo puño de la de pistola, con el arma girada alrededor de esa empuñadura."""
+    yy = aj.get("yl"); zl = aj.get("zl", s[2]); g = aj.get("giro", GIRO_V)
+    if yy is None:
+        fina = lambda y: (lambda c: c is not None and c[1] - c[0] < 0.062)(B.corte(y, zl)); yt = s[1]
+        while yt < s[1] + 0.05 and fina(yt + 0.003): yt += 0.003           # hasta donde se junta con el guardamano (el marcador suele estar más abajo)
+        ys = [y for y in np.arange(yt, yt - 0.13, -0.004) if fina(y)]
+        yy = (max(ys), min(ys)) if len(ys) > 4 else (yt, yt - 0.06)
+        if os.environ.get("TIEMPOS"): print("   empuñadura delantera", id, "marcador %.3f  alto %.3f … %.3f" % (s[1], *yy))
+    # la empuñadura en el origen: se gira ahí
+    q = B.P[(B.P[:, 1] < yy[0] - 0.01) & (B.P[:, 1] > yy[1]) & (np.abs(B.P[:, 2] - zl) < 0.035) & (np.abs(B.P[:, 0]) < 0.03)]
+    zc = float((q[:, 2].min() + q[:, 2].max()) / 2) if len(q) > 20 else zl
+    R = np.eye(4); c_, s_ = math.cos(rad(g)), math.sin(rad(g)); R[0, 0] = c_; R[0, 2] = -s_; R[2, 0] = s_; R[2, 2] = c_
+    X = R @ np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -zc], [0, 0, 0, 1.0]])
+    TG = TE @ X[:3, :3].T + X[:3, 3];
+    FL = Campo(TG, (-0.085, min(yy[1], yy[0] - 0.09) - 0.03, -0.13), (0.095, yy[0] + 0.08, 0.13), "%s_l%d" % (id, round(g)))
+    xf, d, _, _, c = puno(Arma(TG), FL, yy[0], yy[1], 0.0, aj.get("oblicua_l", 8.0), 0.0, [0.0, 0.05, -1], indice=True)
+    class Vuelta:                                    # el mismo campo, preguntado en el espacio del arma
+        def sd(q, p): return FL.sd(p @ X[:3, :3].T.astype(np.float32) + X[:3, 3].astype(np.float32))
+    return np.linalg.inv(X) @ xf, d, c, Vuelta()
+
 _t0 = [0.0]
 def hito(n):
     if os.environ.get("TIEMPOS"): print("   %-10s %5.1f s" % (n, time.time() - _t0[0]), flush=True)
@@ -400,12 +422,7 @@ def resolver(id, a):
         # espejo del campo ya hecho (el arma) + campo de la mano que dispara
         FL = Dos(Campo(TE, lo, hi, id + "_l"), Campo(tm, lo, hi)); x2, d2, c2 = envuelve(FL, geo)
     elif a["apoyo"] == "vgrip":
-        yy = aj.get("yl"); zl = aj.get("zl", s[2])
-        if yy is None:
-            yt = s[1]; ys = [y for y in np.arange(yt, yt - 0.13, -0.004) if (lambda c: c is not None and c[1] - c[0] < 0.062)(B.corte(y, zl))]
-            yy = (max(ys), min(ys)) if len(ys) > 4 else (yt, yt - 0.06)
-        FL = Campo(TE, (-0.075, min(yy[1], yy[0] - 0.09) - 0.03, zl - 0.13), (0.085, yy[0] + 0.08, zl + 0.13), id + "_l")
-        x2, d2, _, _, c2 = puno(B, FL, yy[0], yy[1], zl, 20.0, 0.0, [0.0, 0.05, -1], indice=True)
+        x2, d2, c2, FL = vertical(id, TE, B, s, aj)
     else:
         zl, yl = aj.get("zl", s[2]), aj.get("yl", s[1]); FL = Campo(TE, (-0.10, yl - 0.10, zl - 0.14), (0.10, yl + 0.09, zl + 0.14), id + "_l"); x2, d2, c2 = debajo(B, FL, zl, yl)
     hito("izquierda"); res["l"] = salida(x2, d2, medir(FL, x2, d2)); res["l"]["costo"] = round(float(c2), 1)

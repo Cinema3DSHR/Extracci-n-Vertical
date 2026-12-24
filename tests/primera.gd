@@ -1,7 +1,7 @@
 extends Node
 ## 1.ª PERSONA jugada de verdad: fotos por arma y por situación, y control de que la cámara nunca queda a menos de 3 cm de un triángulo del arma o de los brazos.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/primera.tscn -- <carpeta> <arma,arma,…|todas> [situaciones,…] [i/n]
-## Situaciones: cadera mira paso corre tiro recarga:<k> vacia:<k> hombro inclina alza:<cm> culatazo:<k> ciclo:<c> granada:<k> cuchillo punos medir
+## Situaciones: cadera mira paso corre tiro recarga:<k> vacia:<k> hombro cambio:<k> inclina alza:<cm> culatazo:<k> ciclo:<c> granada:<k> cuchillo punos medir
 const GameS := preload("res://systems/core/c90_game.gd")
 const LabMap := preload("res://systems/map/laboratorio_map.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -100,6 +100,16 @@ func _situacion(s: String, id: String, w: Firearm) -> void:
 			await _foto(nom)
 			p.inp.fire = false
 			await _cuadros(20)
+		"rafaga", "rafagamira":                          # rafaga:<cuadro>: tirando sin soltar, la foto a los <cuadro> cuadros (el retroceso)
+			g._ads = n[0] == "rafagamira"
+			await _cuadros(30)
+			p.inp.fire = true
+			await _cuadros(int(n[1]))
+			await _foto(nom)
+			p.inp.fire = false
+			g._ads = false
+			w.mag = w.mag_cap()
+			await _cuadros(60)
 		"recarga", "vacia":
 			w.mag = 0 if n[0] == "vacia" else 1
 			w.start_reload()
@@ -143,6 +153,16 @@ func _situacion(s: String, id: String, w: Firearm) -> void:
 			p.shoulder_left = true
 			await _cuadros(60)
 			await _foto(nom)
+			p.shoulder_left = false
+			await _cuadros(50)
+		"cambio":                                        # cambio:<k>: a mitad del cambio de hombro (0…1), del derecho al izquierdo
+			p.shoulder_left = true
+			var tope := 200
+			while tope > 0 and (b._cambio < k or b._cambio <= 0.0) and b._de_lado > 0.0:
+				tope -= 1
+				await _cuadros(1)
+			await _foto(nom)
+			await _cuadros(50)
 			p.shoulder_left = false
 			await _cuadros(50)
 		"inclina":

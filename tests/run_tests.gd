@@ -390,12 +390,37 @@ func t_mapa() -> String:
 		g._toggle_shoulder()
 		if not g.player.shoulder_left:
 			err = "HOMBRO no cambió la preferencia"
+		if err == "":
+			err = await _manos_cambiadas(g.player)
 		g._toggle_shoulder()
 	if err == "":
 		g.player.backpack()
 		if str(g.player._proc.get("id", "")) != "mochila":
 			err = "MOCHILA no empezó la acción"
 	g.queue_free()
+	return err
+
+## En el hombro izquierdo se tira de zurdo: la mano izquierda en la empuñadura y la derecha en el apoyo, también mientras recarga.
+func _manos_cambiadas(p) -> String:
+	var d := [0.0, 0.0]
+	var mide := func() -> void:
+		var e: Vector3 = p.xik.last_weapon_skel * p.xik.weapon_grip_local
+		for i in 2:
+			d[i] = p.skel.get_bone_global_pose(p.skel.find_bone("mixamorig_" + ["LeftHand", "RightHand"][i])).origin.distance_to(e)
+	p.skel.skeleton_updated.connect(mide)
+	var err := ""
+	for i in 150: await get_tree().physics_frame
+	if d[0] > 0.13 or d[1] < 0.16:
+		err = "en el hombro izquierdo las manos no cambiaron (a la empuñadura: izquierda %.0f cm, derecha %.0f cm)" % [d[0] * 100.0, d[1] * 100.0]
+	var w: Firearm = p.weapon()
+	w.mag = 1
+	w.reserve = 60
+	w.start_reload()
+	for i in 30: await get_tree().physics_frame
+	if err == "" and (not w.reloading or d[0] > 0.13):
+		err = "recargando en el hombro izquierdo, la izquierda soltó la empuñadura (%.0f cm)" % (d[0] * 100.0)
+	while w.reloading: await get_tree().physics_frame
+	p.skel.skeleton_updated.disconnect(mide)
 	return err
 
 func _collision_signature(root: Node) -> Array:

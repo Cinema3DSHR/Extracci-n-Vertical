@@ -80,6 +80,7 @@ func _abrir(s: String) -> void:
 			_paso("Sensibilidad al apuntar con la mira", 0.2, 2.5, 0.05, func(): return Opt.sens_mira, func(v): Opt.sens_mira = v)
 			_paso("Sensibilidad mientras disparás", 0.2, 2.5, 0.05, func(): return Opt.sens_tiro, func(v): Opt.sens_tiro = v)
 			_si("Invertir arriba y abajo", func(): return Opt.invertir_y, func(v): Opt.invertir_y = v)
+			_si("Vibrar con cada disparo", func(): return Opt.vibra_tiro, func(v): Opt.vibra_tiro = v)
 			_si("El botón de disparo también levanta la mira", func(): return Opt.fire_mira, func(v): Opt.fire_mira = v)
 			_si("Segundo botón de disparo (se mueve con EDITAR)", func(): return Opt.fire2, func(v): Opt.fire2 = v)
 			_si("Vibración del teléfono", func(): return Settings.haptics, func(v): Settings.haptics = v)

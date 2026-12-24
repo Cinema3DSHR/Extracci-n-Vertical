@@ -114,6 +114,33 @@ static func port(w: Firearm) -> Vector3:
 static func wclass(w: Firearm) -> String:
 	return str(w.stats.get("class", "pistol" if w.is_pistol else "rifle"))
 
+## TIRADOR ZURDO: la misma pose vista en el espejo del cuerpo (plano vertical que pasa por el operador y su línea de tiro). La izquierda hace lo que hacía la
+## derecha y al revés; el arma NO se espeja (se refleja su lugar y su canteo).
+static func zurda(a, w: Firearm, p: Dictionary) -> Dictionary:
+	var n: Vector3 = (a.aim_world() as Vector3).cross(Vector3.UP).normalized()
+	var o: Vector3 = a.model.global_position
+	var x0: Transform3D = p.xf
+	var res := p.duplicate()
+	res.xf = Transform3D(Basis(-_refl(x0.basis.x, n), _refl(x0.basis.y, n), _refl(x0.basis.z, n)), o + _refl(x0.origin - o, n))
+	var rf: Dictionary = p.get("r", {})
+	var lf: Dictionary = p.get("l", {})
+	if rf.is_empty():
+		rf = WeaponGrip.hand_frame(x0, w.grip, true, false)
+	if lf.is_empty():
+		lf = WeaponGrip.hand_frame(x0, w.support, false, false, w.support_kind)
+	res.l = _mano_refl(rf, o, n)
+	res.r = _mano_refl(lf, o, n)
+	res.lw = p.get("rw", 1.0)
+	res.rw = p.get("lw", 1.0)
+	res.zurdo = true
+	return res
+
+static func _refl(v: Vector3, n: Vector3) -> Vector3:
+	return v - n * (2.0 * v.dot(n))
+
+static func _mano_refl(f: Dictionary, o: Vector3, n: Vector3) -> Dictionary:
+	return {"wrist": o + _refl((f.wrist as Vector3) - o, n), "finger": _refl(f.finger, n), "palm": _refl(f.palm, n)}
+
 # ------------------------------------------------------------------------------------------------ RECARGA
 
 ## Posición de trabajo de la recarga: el arma se trae cerca del cuerpo, cañón un poco abajo, canteada para que el brocal mire a la mano izquierda.

@@ -50,8 +50,21 @@ var _pat := 0.0
 var _pat_v := 0.0
 var _gol := Vector2.ZERO                  ## x = de costado · y = para arriba (rad)
 var _gol_v := Vector2.ZERO
+var _cul := Vector3.ZERO                  ## culatazo en la vista: x = cabeceo (rad) · y = rolido (rad) · z = empujón (grados de campo visual)
+var _cul_v := Vector3.ZERO
+var _cul_l := 1.0
+var _fov_b := 75.0                        ## campo visual sin el empujón del tiro
 func patada(g: float) -> void:
-	_pat_v += 0.55 + 0.16 * minf(g, 8.0)
+	_pat_v += 0.75 + 0.20 * minf(g, 8.0)
+	var k: float = (0.7 + 0.13 * minf(g, 7.0)) * Settings.camera_shake
+	_cul_l = -_cul_l if randf() < 0.7 else _cul_l
+	_cul_v += Vector3(0.36, 0.30 * _cul_l, 62.0) * k * lerpf(1.0, 0.62, aim_k)
+## La cabeza acompaña el golpe: salta y vuelve en una décima. No toca hacia dónde apunta el arma.
+func _culatazo(rd: float) -> void:
+	var n := ceili(rd / 0.008)
+	for i in n:
+		_cul_v += (-_cul * 620.0 - _cul_v * 27.0) * (rd / n)
+		_cul += _cul_v * (rd / n)
 
 func golpe(dir: Vector3, k: float) -> void:
 	var f := _fwd()
@@ -116,10 +129,12 @@ func _process(delta: float) -> void:
 	_gol += _gol_v * rd
 	pos -= dv * _pat * lerpf(1.0, 0.7, k)
 	look += (r * _gol.x + Vector3.UP * _gol.y) * 9.0
-	fov = lerpf(fov, lerpf(Opt.fov_3p, _fov_apuntar(), k), clampf(rd * 10.0, 0.0, 1.0))
+	_culatazo(rd)
+	_fov_b = lerpf(_fov_b, lerpf(Opt.fov_3p, _fov_apuntar(), k), clampf(rd * 10.0, 0.0, 1.0))
+	fov = _fov_b * (1.0 + clampf(_cul.z, -2.0, 4.0) / 75.0)
 	var bas := Basis.looking_at((look - pos).normalized(), Vector3.UP)
-	if absf(_gol.x) > 0.0005:
-		bas = bas.rotated((look - pos).normalized(), _gol.x * 0.7)
+	if absf(_gol.x) + absf(_cul.y) > 0.0005:
+		bas = bas.rotated((look - pos).normalized(), _gol.x * 0.7 + _cul.y)
 	if absf(ln) > 0.001:
 		bas = bas.rotated((look - pos).normalized(), ln * deg_to_rad(LEAN_ROLL))       # la cabeza rota un poco hacia el lado
 	global_transform = Transform3D(bas, pos + off)
@@ -162,11 +177,13 @@ func _primera(rd: float, base: Vector3) -> void:
 	_pat_v = 0.0
 	_gol_v += (-_gol * 160.0 - _gol_v * 17.0) * rd
 	_gol += _gol_v * rd
+	_culatazo(rd)
 	var dv := f * cos(_pitch) + Vector3.UP * sin(_pitch)
 	var bas := Basis.looking_at(dv, Vector3.UP)
-	bas = Basis(dv, ln * deg_to_rad(LEAN_ROLL) + _gol.x * 0.7 + sin(_f1) * 0.0035 * am) * bas
-	bas = bas * Basis.from_euler(Vector3(_gol.y * 0.6, -_gol.x * 0.6, 0.0))
-	fov = lerpf(fov, lerpf(Opt.fov_1p, _fov_1p(), k), clampf(rd * 18.0, 0.0, 1.0))
+	bas = Basis(dv, ln * deg_to_rad(LEAN_ROLL) + _gol.x * 0.7 + _cul.y + sin(_f1) * 0.0035 * am) * bas
+	bas = bas * Basis.from_euler(Vector3(_gol.y * 0.6 + _cul.x, -_gol.x * 0.6, 0.0))
+	_fov_b = lerpf(_fov_b, lerpf(Opt.fov_1p, _fov_1p(), k), clampf(rd * 18.0, 0.0, 1.0))
+	fov = _fov_b * (1.0 + clampf(_cul.z, -2.0, 4.0) / 75.0)
 	global_transform = Transform3D(bas, pos)
 	_ajustar_cerca(pos)
 	_tp_d = 0.4                                          # si vuelve a 3.ª persona, la cámara sale del cuerpo hacia atrás

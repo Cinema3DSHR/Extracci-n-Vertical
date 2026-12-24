@@ -8,6 +8,7 @@ static var vel := 1.7        ## velocidad máxima de marcha (m/s): paso táctico
 static var inclina := 0.03        ## cuánto se asoma al inclinarse (m)
 static var fire2 := false        ## segundo botón de disparo
 static var fire2_antes := Vector2.ZERO        ## dónde lo había puesto con la versión anterior (el Hud lo pasa al editor de controles, una vez)
+static var vibra_tiro := true        ## el teléfono vibra corto con cada disparo propio
 static var fire_mira := false        ## el botón de disparo también levanta la mira mientras se aprieta
 static var sens_mira := 1.0        ## sensibilidad al apuntar con la mira (× la de siempre; el aumento de la mira ya se descuenta)
 static var sens_tiro := 1.0        ## sensibilidad al girar con el dedo que está disparando
@@ -31,6 +32,7 @@ static func reset() -> void:
 	vel = 1.7
 	inclina = 0.03
 	fire2 = false
+	vibra_tiro = true
 	fire_mira = false
 	sens_mira = 1.0
 	sens_tiro = 1.0
@@ -63,6 +65,7 @@ static func load_opts() -> void:
 			fire2_antes = Vector2(clampf(float(cf.get_value("c90", "fire2_x")), 0.5, 0.97), clampf(float(cf.get_value("c90", "fire2_y", 0.62)), 0.1, 0.95))
 			if fire2_antes.distance_to(Vector2(0.88, 0.62)) < 0.005:          # nunca lo movió: ese lugar quedaba encima de GRANADA
 				fire2_antes = Vector2.ZERO
+		vibra_tiro = bool(cf.get_value("c90", "vibra_tiro", vibra_tiro))
 		fire_mira = bool(cf.get_value("c90", "fire_mira", fire_mira))
 		sens_mira = clampf(float(cf.get_value("c90", "sens_mira", sens_mira)), 0.2, 2.5)
 		sens_tiro = clampf(float(cf.get_value("c90", "sens_tiro", sens_tiro)), 0.2, 2.5)
@@ -89,6 +92,7 @@ static func save() -> void:
 	cf.set_value("c90", "vel", vel)
 	cf.set_value("c90", "inclina", inclina)
 	cf.set_value("c90", "fire2", fire2)
+	cf.set_value("c90", "vibra_tiro", vibra_tiro)
 	cf.set_value("c90", "fire_mira", fire_mira)
 	cf.set_value("c90", "sens_mira", sens_mira)
 	cf.set_value("c90", "sens_tiro", sens_tiro)

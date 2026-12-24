@@ -21,6 +21,7 @@ var puppet_r := {}
 var puppet_rw := 1.0
 var puppet_l := {}
 var puppet_lw := 1.0
+var puppet_zurdo := false              ## la pose es de tirador zurdo: la izquierda cierra como mano de tiro
 ## 0 = la mano de apoyo en el marcador Support del arma; >0 la corre hacia la empuñadura (tendido: el brazo izquierdo apoyado en el codo
 ## no llega al guardamanos largo; el tirador toma el arma más atrás, cerca del brocal del cargador).
 var support_slide := 0.0
@@ -219,6 +220,9 @@ func _process_modification() -> void:
 	if not perfil_r.is_empty() and use_attached_weapon and not grip_r.is_empty():
 		grip_r = _perfil_tiro()
 		grip_l = perfil_l if not perfil_l.is_empty() else GRIP_HANDGUARD_L
+		if puppet and puppet_zurdo:
+			grip_l = grip_r
+			grip_r = GRIP_HANDGUARD_L
 	super._process_modification()
 	spine_yaw = _yaw_base
 	head_yaw = _head_base
