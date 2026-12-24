@@ -401,6 +401,7 @@ func _vista() -> void:
 	brazos.apuntar = camera.aim_k if on else 0.0
 	if player != null and is_instance_valid(player):
 		player.ocultar_cuerpo(on)
+		player.lado_andar = Opt.lado_andar and not on
 
 func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
@@ -496,7 +497,7 @@ func _toggle_prone() -> void:
 ## HOMBRO: elige el hombro de tiro cuando el tronco está recto (con la inclinación automática, asomarse a la izquierda lo pasa solo al izquierdo).
 func _toggle_shoulder() -> void:
 	if player and is_instance_valid(player):
-		player.shoulder_left = not player.shoulder_left
+		player.cambiar_hombro()
 
 func _operator_keys() -> void:
 	for k in [KEY_Z, KEY_X, KEY_B, KEY_V, KEY_T]:
@@ -528,7 +529,7 @@ func _update_ctx() -> void:
 	hud.contexto("ctx2", "reanimar" if c[0] == "ARRASTRAR" else "", "REANIMAR")
 	hud.marcar("ads", _ads)
 	hud.marcar("prone", player.prone_in)
-	hud.marcar("shoulder", player.shoulder_left)
+	hud.marcar("shoulder", player._izq)
 	hud.marcar("lean_l", _lean_val < -0.5)
 	hud.marcar("lean_r", _lean_val > 0.5)
 	hud.marcar("crouch", hud.crouch_toggle and not player.prone_in)

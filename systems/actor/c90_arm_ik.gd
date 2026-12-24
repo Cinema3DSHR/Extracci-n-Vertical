@@ -74,49 +74,90 @@ static func frame_of(weapon_xf: Transform3D, marker: Vector3, d: Array) -> Dicti
 func _rifle_switch() -> bool:
 	return shoulder_l > 0.001 and enabled_arms and use_attached_weapon and not weapon_is_pistol and not weapon_extended and weapon_target_w > 0.001
 
-## INCLINARSE A LA IZQUIERDA (dueño 24/12: «sólo arregla la cadera un poco»). El fusil pasa al hombro izquierdo y el pecho gira hacia ese lado, pero
-## los clips son de tirador derecho y dejan la cadera girada ~55° para el otro: la cintura quedaba retorcida 80° y parecía que se caía. Acá la
-## cadera acompaña al pecho una parte (GIRO) y compensa el peso (PESO_X); las piernas la siguen por IK con los PIES donde los pone el clip.
-## Fuera de esa inclinación no toca nada: caminar, correr y agacharse son los clips tal cual.
+## POSTURA EN ESPEJO (dueño 24/12: «si me inclino o me desplazo a la izquierda, que el pie que estaba adelante lo cambie por el que estaba atrás, como que lo
+## espeja, y ahí se puede inclinar bien»). Los clips son de tirador diestro: pie izquierdo adelante y pecho girado a la derecha. Para la izquierda, el cuerpo
+## ENTERO del mismo clip se refleja en el plano del medio: la caminata, la cadera, el tronco y la cabeza son los de siempre, vistos en un espejo (la inclinación
+## a la izquierda queda idéntica a la derecha). El cambio son dos pasos: primero un pie y después el otro, cada uno por el aire; caminando, sin levantar de más.
+## Los brazos y el arma los ubica después el IK de siempre.
 var retro := 0.0                       ## m: patada del arma (c90_actor)
-var peso := 0.0                        ## 0 … 1: inclinado a la izquierda
-const GIRO := 0.7                      ## rad que gira la cadera hacia la izquierda, como mucho (nunca pasa del frente)
-const PESO_X := -0.05                    ## m que se corre la cadera hacia la izquierda (negativo: a la derecha, compensa el torso)
-const PESO_Y := 0.02                   ## m que baja
+var espejo := 0.0                      ## 0 = tirador diestro (el clip tal cual) … 1 = en espejo (lo anima c90_actor)
+var quieto := 1.0                      ## 1 = parado (los pasos del cambio se levantan) … 0 = caminando
+const MEDIO := ["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head"]
+const PARES := ["Shoulder", "Arm", "ForeArm", "Hand", "UpLeg", "Leg", "Foot", "ToeBase"]
 const PIERNA := [["RightUpLeg", "RightLeg", "RightFoot"], ["LeftUpLeg", "LeftLeg", "LeftFoot"]]
+const ALTO_PASO := 0.055               ## m que se levanta cada pie en el cambio
 var _hu := {}                          ## huesos de las piernas
+var _esp: Array = []                   ## [hueso, su par, el padre, pierna (0 der, 1 izq, −1 no)] de padres a hijos
+var _resto := {}                       ## giro de descanso de cada hueso (esqueleto)
 
-func _cadera(sk: Skeleton3D) -> void:
-	if peso < 0.001:
-		return
-	if _hu.is_empty():
-		for l in PIERNA:
-			for n in l:
-				_hu[n] = sk.find_bone("mixamorig_" + n)
-	var inv := sk.global_transform.affine_inverse().basis
-	var u := (inv * body_up).normalized()
-	var f := inv * body_fwd
-	f = (f - u * f.dot(u)).normalized()
-	var pose := []
+func _armar_espejo(sk: Skeleton3D) -> void:
 	for l in PIERNA:
-		var t: Array[Transform3D] = [sk.get_bone_global_pose(_hu[l[0]]), sk.get_bone_global_pose(_hu[l[1]]), sk.get_bone_global_pose(_hu[l[2]])]
-		pose.append(t)
-	var hip := sk.get_bone_global_pose(_b.Hips)
-	var cr: Vector3 = (pose[1][0].origin - pose[0][0].origin).cross(u)               # adelante de la cadera
-	var ang := atan2(-f.cross(cr).dot(u), f.dot(cr))                                  # + = girada a la derecha
-	var g := Basis(u, clampf(ang, 0.0, GIRO) * peso)
-	hip.basis = g * hip.basis
-	hip.origin -= f.cross(u) * (peso * PESO_X) + u * (peso * PESO_Y)
-	sk.set_bone_global_pose(_b.Hips, hip)
-	for i in 2:
-		_pierna(sk, PIERNA[i], pose[i], g)
+		for n in l:
+			_hu[n] = sk.find_bone("mixamorig_" + n)
+	var par := {}
+	for n in MEDIO:
+		var h := sk.find_bone("mixamorig_" + str(n))
+		if h >= 0:
+			par[h] = [h, -1]
+	for n in PARES:
+		var r := sk.find_bone("mixamorig_Right" + str(n))
+		var l := sk.find_bone("mixamorig_Left" + str(n))
+		if r >= 0 and l >= 0:
+			var p: bool = str(n) in ["UpLeg", "Leg", "Foot", "ToeBase"]
+			par[r] = [l, 0 if p else -1]
+			par[l] = [r, 1 if p else -1]
+	for h in sk.get_bone_count():                       # (los padres siempre tienen un número menor)
+		if par.has(h):
+			_esp.append([h, par[h][0], sk.get_bone_parent(h), par[h][1]])
+			_resto[h] = sk.get_bone_global_rest(h).basis.orthonormalized()
 
-## Pierna de dos huesos: el pie se queda donde estaba, con su giro, y la rodilla dobla como en el clip.
-func _pierna(sk: Skeleton3D, l: Array, t: Array[Transform3D], g: Basis) -> void:
-	var a := sk.get_bone_global_pose(_hu[l[0]]).origin
-	var q := Basis(Quaternion.IDENTITY.slerp(g.get_rotation_quaternion(), 0.5))       # la rodilla acompaña la mitad del giro
-	var b0 := a + q * (t[1].origin - t[0].origin)
-	var c0 := b0 + q * (t[2].origin - t[1].origin)
+func _espejar(sk: Skeleton3D) -> void:
+	if espejo < 0.001:
+		return
+	if _esp.is_empty():
+		_armar_espejo(sk)
+	var inv := sk.global_transform.affine_inverse().basis
+	var n := (inv * body_right).normalized()
+	var u := (inv * body_up).normalized()
+	var ref := Basis(Vector3(1.0 - 2.0 * n.x * n.x, -2.0 * n.x * n.y, -2.0 * n.x * n.z), Vector3(-2.0 * n.x * n.y, 1.0 - 2.0 * n.y * n.y, -2.0 * n.y * n.z),
+		Vector3(-2.0 * n.x * n.z, -2.0 * n.y * n.z, 1.0 - 2.0 * n.z * n.z))
+	var k := smoothstep(0.0, 1.0, espejo)
+	# cada pierna en su tiempo: la derecha (que en el clip está atrás) pasa adelante primero al ir a la izquierda; al volver, al revés
+	var kp := [lerpf(k, smoothstep(0.0, 0.62, espejo), quieto), lerpf(k, smoothstep(0.38, 1.0, espejo), quieto)]
+	var pies: Array[Transform3D] = [sk.get_bone_global_pose(_hu.RightFoot), sk.get_bone_global_pose(_hu.LeftFoot)]
+	var giro := {}                                                     # giro global de cada hueso en el clip
+	for e in _esp:
+		giro[e[0]] = sk.get_bone_global_pose(e[0]).basis.orthonormalized()
+	var otro := {}                                                     # el mismo, reflejado: el de su par, visto en el espejo
+	for e in _esp:
+		otro[e[0]] = ref * (giro[e[1]] * (_resto[e[1]] as Basis).inverse()) * ref * (_resto[e[0]] as Basis)
+	var cad: int = _b.Hips
+	var p0 := sk.get_bone_pose_position(cad)
+	for e in _esp:
+		var h: int = e[0]
+		var loc: Basis
+		if e[2] >= 0 and otro.has(e[2]):
+			loc = (otro[e[2]] as Basis).inverse() * (otro[h] as Basis)
+		elif e[2] >= 0:
+			loc = sk.get_bone_global_pose(e[2]).basis.orthonormalized().inverse() * (otro[h] as Basis)
+		else:
+			loc = otro[h]
+		var f: float = k if e[3] < 0 else float(kp[e[3]])
+		sk.set_bone_pose_rotation(h, sk.get_bone_pose_rotation(h).slerp(loc.orthonormalized().get_rotation_quaternion(), f))
+	sk.set_bone_pose_position(cad, p0.lerp(ref * p0 if sk.get_bone_parent(cad) < 0 else p0, k))
+	# los pies pisan donde pisaría el espejo del otro (y en el camino van por el aire)
+	for i in 2:
+		var l: Array = PIERNA[i]
+		var t: Array[Transform3D] = [sk.get_bone_global_pose(_hu[l[0]]), sk.get_bone_global_pose(_hu[l[1]]), sk.get_bone_global_pose(_hu[l[2]])]
+		var fk := float(kp[i])
+		t[2].origin = pies[i].origin.lerp(ref * pies[1 - i].origin, fk) + u * (sin(PI * fk) * ALTO_PASO * quieto)
+		_pierna(sk, l, t)
+
+## Pierna de dos huesos: el pie va a t[2] (con su giro) y la rodilla dobla hacia donde ya doblaba.
+func _pierna(sk: Skeleton3D, l: Array, t: Array[Transform3D]) -> void:
+	var a := t[0].origin
+	var b0 := t[1].origin
+	var c0 := sk.get_bone_global_pose(_hu[l[2]]).origin
 	var l1 := a.distance_to(b0)
 	var l2 := b0.distance_to(c0)
 	var v := t[2].origin - a
@@ -128,15 +169,30 @@ func _pierna(sk: Skeleton3D, l: Array, t: Array[Transform3D], g: Basis) -> void:
 		pol = body_fwd - dir * body_fwd.dot(dir)
 	var rod := a + dir * (l1 * cs) + pol.normalized() * (l1 * sqrt(maxf(1.0 - cs * cs, 0.0)))
 	var fin := a + dir * d
-	sk.set_bone_global_pose(_hu[l[0]], Transform3D(Basis(Quaternion((b0 - a).normalized(), (rod - a).normalized())) * q * t[0].basis, a))
-	sk.set_bone_global_pose(_hu[l[1]], Transform3D(Basis(Quaternion((c0 - b0).normalized(), (fin - rod).normalized())) * q * t[1].basis, rod))
+	sk.set_bone_global_pose(_hu[l[0]], Transform3D(Basis(Quaternion((b0 - a).normalized(), (rod - a).normalized())) * t[0].basis, a))
+	sk.set_bone_global_pose(_hu[l[1]], Transform3D(Basis(Quaternion((c0 - b0).normalized(), (fin - rod).normalized())) * t[1].basis, rod))
 	sk.set_bone_global_pose(_hu[l[2]], Transform3D(t[2].basis, fin))
+
+## Cuánto está girado el pecho respecto de la mira (rad); 9 = no se puede medir.
+func _giro_pecho(sk: Skeleton3D) -> float:
+	var inv := sk.global_transform.affine_inverse()
+	var up := (inv.basis * body_up).normalized()
+	var d := inv.basis * weapon_aim_dir
+	d = (d - up * d.dot(up)).normalized()
+	var v := sk.get_bone_global_pose(_b.LeftArm).origin - sk.get_bone_global_pose(_b.RightArm).origin
+	v = v - up * v.dot(up)
+	if v.length() <= 0.05 or d.length() <= 0.5:
+		return 9.0
+	var f := v.normalized().cross(up)
+	return atan2(d.cross(f).dot(up), d.dot(f))
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null or _b.is_empty():
 		return
-	_cadera(sk)
+	var cruza := not puppet and _rifle_switch() and weapon_aim_dir.length_squared() > 0.1
+	var pecho := _giro_pecho(sk) if cruza else 9.0            # como lo trae el clip, antes del espejo
+	_espejar(sk)
 	_yaw_base = spine_yaw
 	_head_base = head_yaw
 	twist_now = 0.0
@@ -153,19 +209,11 @@ func _process_modification() -> void:
 		if lean > LEAN_MAX and lean < 1.3:
 			lean_fix = (lean - LEAN_MAX) * weapon_target_w
 			spine_pitch = pitch_base + lean_fix      # pitch + = hacia atrás (body_right = −x del modelo)
-	if not puppet and _rifle_switch() and weapon_aim_dir.length_squared() > 0.1:
-		# torso en espejo: se mide cuánto gira el pecho respecto de la mira EN ESTA animación (cada clip trae su giro) y se lo da vuelta
-		var inv := sk.global_transform.affine_inverse()
-		var up := (inv.basis * body_up).normalized()
-		var d := inv.basis * weapon_aim_dir
-		d = (d - up * d.dot(up)).normalized()
-		var v := sk.get_bone_global_pose(_b.LeftArm).origin - sk.get_bone_global_pose(_b.RightArm).origin
-		v = v - up * v.dot(up)
-		if v.length() > 0.05 and d.length() > 0.5:
-			var f := v.normalized().cross(up)
-			var th := atan2(d.cross(f).dot(up), d.dot(f))
-			var k := smoothstep(0.0, 1.0, shoulder_l)
-			twist_now = clampf(-2.0 * th, -TWIST_MAX, TWIST_MAX) * k
+	if cruza and pecho < 8.0:
+		# torso en espejo: el pecho termina girado para el otro lado lo mismo que en el clip. Con la postura en espejo ya está; acá va sólo lo que falte
+		var th := _giro_pecho(sk)
+		if th < 8.0:
+			twist_now = clampf(wrapf(pecho * (1.0 - 2.0 * smoothstep(0.0, 1.0, shoulder_l)) - th, -PI, PI), -TWIST_MAX, TWIST_MAX)
 			spine_yaw = _yaw_base + twist_now
 			head_yaw = _head_base - twist_now
 	if not perfil_r.is_empty() and use_attached_weapon and not grip_r.is_empty():

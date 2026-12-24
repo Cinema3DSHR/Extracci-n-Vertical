@@ -18,6 +18,8 @@ const SH_LISO := preload("res://systems/render/liso_1p.gdshader")
 const SH_FUEGO := preload("res://systems/render/fogonazo_1p.gdshader")
 const FOCO := 1.9210                       ## 1 / tan(55°/2): el mismo que vista_1p.gdshaderinc
 const TODO := AABB(Vector3(-60, -60, -60), Vector3(120, 120, 120))      ## nunca se descarta por estar fuera del campo de la cámara del mundo
+## Puño cerrado (15 falanges × [flexión, costado]): el pulgar cruza por delante del índice y el mayor.
+const PUNO := [-34.0, 50.0, 14.0, 0.0, 66.0, 0.0,  62.0, 2.0, 92.0, 0.0, 56.0, 0.0,  66.0, -6.0, 90.0, 0.0, 52.0, 0.0,  69.0, -12.0, 88.0, 0.0, 50.0, 0.0,  72.0, -20.0, 88.0, 0.0, 52.0, 0.0]
 const DEDOS := ["Pulgar", "Indice", "Mayor", "Anular", "Menique"]
 const ESPEJO := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3.ZERO)
 
@@ -546,6 +548,8 @@ func _process(dt: float) -> void:
 	_granada = move_toward(_granada, 1.0 if lanza else 0.0, dt / 0.22)
 	_piezas(w, dt)
 	if w:
+		if _objs.has("cuchillo"):
+			_objs.cuchillo.visible = false
 		_con_arma(w, bj, dt)
 	else:
 		_sin_arma(bj, cuerpo_a_cuerpo, acc)
@@ -600,7 +604,7 @@ func _posturas() -> Array:
 	var d: float = _a.ojo
 	var x_mir := Transform3D(Basis(), Vector3(0, 0, -d) - m)
 	var br := Basis.from_euler(Vector3(-24, 46, 16) * PI / 180.0)
-	var x_cor := Transform3D(br, Vector3(0.115, -0.190, -0.265) - br * g)
+	var x_cor := Transform3D(br, Vector3(0.125, -0.085 - ((_a.boca as Vector3).y - g.y), -0.330) - br * g)
 	if _a.pistola:
 		br = Basis.from_euler(Vector3(34, 14, 6) * PI / 180.0)
 		x_cor = Transform3D(br, Vector3(0.105, -0.185, -0.330) - br * g)
@@ -663,7 +667,7 @@ func _con_arma(w: Firearm, bj: float, dt: float) -> void:
 	_izq.nodo.visible = _a.n.visible
 	var hd := Vector3(0.185, lerpf(-0.255, -0.330, ka), 0.070)
 	var hi := Vector3(lerpf(0.175, 0.150, ka), lerpf(-0.265, -0.360, ka), lerpf(0.020, 0.070, ka))
-	_izq.tope_m = lerpf(0.72, 1.0, ka) if _a.pistola else 0.66
+	_izq.tope_m = lerpf(0.88, 1.12, ka) if _a.pistola else 0.66
 	_der.poner(de[0], de[1], hd, Vector3(0.55, -1.0, 0.10))
 	_izq.poner(iz[0], iz[1], hi, Vector3(0.50, -1.0, 0.0))
 
@@ -886,6 +890,9 @@ func _culatazo(k: float, res: Dictionary) -> void:
 	if _a.pistola:
 		res.o = Vector3(0.06, 0.07, 0.08) * car + Vector3(-0.10, 0.01, -0.10) * gol
 		res.r = Vector3(42, -18, -12) * G * car + Vector3(-24, 38, 30) * G * gol
+		var suelta := _tramo(k, 0.0, 0.12) * (1.0 - _tramo(k, 0.74, 1.0))
+		res.iz = func(sup: Array, _x: Transform3D, _ex: Transform3D) -> Array:
+			return _mano_mezcla(sup, [_libre(Vector3(0.150, -0.230, -0.300), Vector3(-0.25, 0.55, -0.80), Vector3(-0.9, 0.0, -0.3))[0], PackedFloat32Array(PUNO)], suelta)
 	else:
 		res.o = Vector3(0.05, 0.03, 0.10) * car + Vector3(-0.13, 0.075, -0.17) * gol
 		res.r = Vector3(16, -10, -8) * G * car + Vector3(24, 74, 26) * G * gol
@@ -910,16 +917,19 @@ func _sin_arma(bj: float, pega: bool, acc: String) -> void:
 	var h: Node3D = _mostrar_obj("cuchillo", filo) if filo or _objs.has("cuchillo") else null
 	if filo:
 		var t := _toma(datos().get("_cuchillo", {}), "m")
-		var b := Basis.from_euler(Vector3(-52, 24, 12) * G)
-		b = Basis.from_euler(Vector3(-34, 30, 0) * G * ida) * b
-		var kx := Transform3D(b, Vector3(0.135, -0.150, -0.330) + o + Vector3(-0.10, 0.07, -0.22) * ida + Vector3(0.03, 0.02, 0.07) * atras)
+		var b := Basis.from_euler(Vector3(-24, 26, 16) * G)
+		b = Basis.from_euler(Vector3(-46, 34, 0) * G * ida) * b
+		var kx := Transform3D(b, Vector3(0.140, -0.170, -0.360) + o + Vector3(-0.10, 0.07, -0.22) * ida + Vector3(0.03, 0.02, 0.07) * atras)
 		h.transform = kx
 		de = [kx * (t[0] as Transform3D), t[1]] if not t.is_empty() else _libre(kx.origin, Vector3(0, 0.3, -1), Vector3(-1, 0, 0), 1.0)
 	else:
 		de = _libre(Vector3(0.130, -0.165, -0.300) + o + Vector3(-0.10, 0.10, -0.26) * dd + Vector3(0.02, -0.02, 0.06) * atras * (0.0 if zurda else 1.0),
 			Vector3(-0.22, lerpf(0.62, 0.16, dd), -0.75), Vector3(lerpf(-0.95, -0.35, dd), lerpf(0.0, -0.9, dd), -0.25), 1.0)
+		de[1] = PackedFloat32Array(PUNO)
 	var oi := Vector3(-o.x, o.y, o.z)
 	var iz := _libre(Vector3(0.145, -0.150, -0.330) + oi + Vector3(-0.11, 0.09, -0.26) * di, Vector3(-0.24, lerpf(0.66, 0.16, di), -0.70), Vector3(lerpf(-0.92, -0.35, di), lerpf(0.0, -0.9, di), -0.30), 1.0 if not filo else 0.55)
+	if not filo:
+		iz[1] = PackedFloat32Array(PUNO)
 	_der.nodo.visible = true
 	_izq.nodo.visible = true
 	_der.poner(de[0], de[1], Vector3(0.20, -0.27, 0.05), Vector3(0.6, -1.0, 0.1))

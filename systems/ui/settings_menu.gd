@@ -84,6 +84,7 @@ func _abrir(s: String) -> void:
 			_si("Vibración del teléfono", func(): return Settings.haptics, func(v): Settings.haptics = v)
 			if juego:
 				_si("Cambiar de hombro solo al inclinarse", func(): return juego.player.shoulder_auto, func(v): juego.player.shoulder_auto = v)
+				_si("   y también al desplazarse de costado (3.ª persona)", func(): return Opt.lado_andar, func(v): Opt.lado_andar = v)
 		"CÁMARA":
 			_lista_op("Vista", ["1.ª PERSONA", "3.ª PERSONA"], func(): return 0 if Opt.vista == 1 else 1, func(i): Opt.vista = 1 if i == 0 else 3)
 			_paso("Campo visual en 1.ª persona", 50.0, 80.0, 2.0, func(): return Opt.fov_1p, func(v): Opt.fov_1p = v, "%d °")

@@ -481,7 +481,8 @@ func _sector() -> int:
 	var fwd := aim_world()
 	var right := fwd.cross(Vector3.UP)
 	var ang := atan2(v.dot(right), v.dot(fwd))
-	return posmod(roundi(ang / (PI * 0.25)), 8)
+	var sec := posmod(roundi(ang / (PI * 0.25)), 8)
+	return sec if _esp < 0.5 else (8 - sec) % 8                # en espejo se usa la caminata del otro costado: reflejada, va para donde corresponde
 
 const SUF := ["f", "fr", "r", "br", "b", "bl", "l", "fl"]
 
@@ -549,10 +550,9 @@ func _loco_anim() -> Array:
 
 ## Desplazamiento lateral (m) de la CABEZA al asomarse hacia un costado, en el mundo (ojo, origen de los tiros, rayo contra la pared).
 ## El cuerpo NO se corre (dueño 20/12: «que incline el torso, no que se incline el jugador completo»): los pies quedan donde están y el tronco
-## gira LEAN_DEG desde la cintura; la cabeza termina ~LEAN_HEAD m al costado. A la izquierda gira LEAN_IZQ y la cadera acompaña
-## girando hacia el frente (c90_arm_ik._cadera; dueño 24/12: «sólo arregla la cadera un poco en la inclinación a la izquierda»).
+## gira LEAN_DEG desde la cintura; la cabeza termina ~LEAN_HEAD m al costado. A la izquierda es lo mismo con el cuerpo en espejo
+## (c90_arm_ik._espejar): cambia el pie, pasa el fusil al otro hombro y se inclina.
 const LEAN_DEG := 32.0
-const LEAN_IZQ := 26.0
 const LEAN_HEAD := 0.3
 func _lean_vec() -> Vector3:
 	return aim_world().cross(Vector3.UP) * (_lean * LEAN_HEAD)
@@ -643,10 +643,12 @@ func _update_visual(delta: float) -> void:
 		var ap := clampf(aim_pitch(), deg_to_rad(-70), deg_to_rad(80))
 		ik.spine_pitch += ap * (0.5 + 0.2 * absf(ap) / deg_to_rad(80.0)) * _ik_w
 		ik.head_pitch = ap * 0.25 * _ik_w
-	# inclinarse: a la derecha dobla el tronco; a la izquierda dobla menos y la cadera gira con el pecho (xik.peso): si no, parece que se cae
-	ik.spine_roll = _lean * deg_to_rad(LEAN_DEG if _lean > 0.0 else LEAN_IZQ) + _flinch.z
-	ik.head_roll = _lean * deg_to_rad(6.0 if _lean > 0.0 else -8.0) - _sh * deg_to_rad(10.0)
-	xik.peso = clampf(-_lean, 0.0, 1.0)
+	# inclinarse dobla el tronco; a la izquierda, igual que a la derecha pero con el cuerpo en espejo (xik.espejo)
+	var ll := _lean if _lean > 0.0 else _lean * clampf(_esp * 1.6 - 0.6, 0.0, 1.0)      # a la izquierda: primero cambia el pie, después se inclina
+	ik.spine_roll = ll * deg_to_rad(LEAN_DEG) + _flinch.z
+	ik.head_roll = ll * deg_to_rad(6.0) - (_sh - _esp) * deg_to_rad(10.0)
+	xik.espejo = _esp
+	xik.quieto = 1.0 - clampf((Vector2(velocity.x, velocity.z).length() - 0.15) / 0.6, 0.0, 1.0)
 	xik.shoulder_l = _sh if (aiming and pose.is_empty()) else 0.0
 	xik.support_slide = move_toward(xik.support_slide, 0.4 if posture == "prone" else 0.0, delta * 2.0)
 	xik.upright = posture != "prone" and state != State.DEAD
@@ -666,23 +668,55 @@ func _update_visual(delta: float) -> void:
 	_update_stowed()
 	_update_props(pose)
 
-## Cambio de hombro: automático con la inclinación (◀ = izquierdo, ▶ = derecho; recto = el preferido) o con el botón HOMBRO.
-## Sólo con arma larga al hombro (la pistola se tira a dos manos al centro). Tarda SHOULDER_T (el fusil se recoge contra el pecho y cambia;
-## con 0,4 s se veía un salto: 0,5 s deja ver el cruce de manos sin que se sienta lento).
+## CAMBIO DE LADO: hombro, pies y postura en espejo (c90_arm_ik._espejar). Automático al inclinarse (◀ izquierdo, ▶ derecho; recto = como estaba) y al
+## desplazarse de costado (`lado_andar`: se queda en ese lado hasta que se vaya para el otro), o con el botón HOMBRO. Nunca a mitad de una ráfaga, apuntando
+## con la mira ni recargando. El fusil tarda SHOULDER_T (se recoge contra el pecho y cruza: con 0,4 s se veía un salto).
+## La pistola se tira a dos manos al centro: cambia los pies, no el hombro.
 const SHOULDER_T := 0.5
+const PIES_T := 0.42                   ## s del cambio de pies
+var lado_andar := true                 ## desplazarse a la izquierda también cambia de lado (en 1.ª persona no: marea; lo apaga c90_game)
+var _esp := 0.0                        ## 0 = diestro … 1 = en espejo (animado)
+var _izq := false                      ## el lado que corresponde ahora
+var _costado_t := 0.0                  ## s yendo de costado para el mismo lado (con signo: − izquierda)
 func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 	var ok := w != null and not w.is_pistol and not w.extended
-	if shoulder_auto and ok:
-		if _lean < -0.35:
-			_sh_left = true
-		elif _lean > 0.35:
-			_sh_left = false
-		elif absf(_lean) < 0.2:
-			_sh_left = shoulder_left
+	var v := Vector2(velocity.x, velocity.z)
+	var der := aim_world().cross(Vector3.UP)
+	var lat := v.dot(Vector2(der.x, der.z))
+	if lado_andar and shoulder_auto and v.length() > 0.5 and absf(lat) > v.length() * 0.8 and gait != "run":
+		_costado_t = clampf((_costado_t if signf(lat) == signf(_costado_t) else 0.0) + signf(lat) * delta, -1.0, 1.0)
 	else:
-		_sh_left = shoulder_left and ok
+		_costado_t = move_toward(_costado_t, 0.0, delta * 2.0)
+	var libre: bool = not inp.fire and _sin_tiro > 0.5 and not apunta_mira
+	if shoulder_auto and _lean < -0.35:
+		_izq = true
+	elif shoulder_auto and _lean > 0.35:
+		_izq = false
+	elif absf(_lean) < 0.2:
+		if absf(_costado_t) > 0.28 and libre:
+			_izq = _costado_t < 0.0
+			_lado_mov = _izq
+			_hay_lado = true
+		elif not _hay_lado:
+			_izq = shoulder_left
+		elif libre or not lado_andar:
+			_izq = _lado_mov
+	_sh_left = _izq and ok
 	var tgt := 1.0 if (_sh_left and ok and aiming) else 0.0
 	_sh = move_toward(_sh, tgt, delta / SHOULDER_T)
+	# los pies: con el arma apuntada, de pie o agachado. En las acciones con las manos (recarga, cerrojo) se quedan como están
+	var pies := _izq and w != null and state == State.GROUND and posture != "prone" and not injuries.leg_broken
+	if pies and not aiming:
+		pies = xik.puppet and _esp > 0.5
+		_esp = move_toward(_esp, 1.0 if pies else 0.0, delta / 0.22)
+	else:
+		_esp = move_toward(_esp, 1.0 if pies else 0.0, delta / PIES_T)
+var _lado_mov := false
+var _hay_lado := false                 ## eligió lado caminando (hasta que toque HOMBRO)
+## Botón HOMBRO: cambia al otro lado y se queda.
+func cambiar_hombro() -> void:
+	shoulder_left = not _izq
+	_hay_lado = false
 
 ## Qué pose procedural corresponde ahora (vacío = ninguna: apunta normal o manda la animación).
 func _puppet_pose(w: Firearm, delta: float) -> Dictionary:
@@ -1188,7 +1222,23 @@ func _update_stowed() -> void:
 			n.add_child(m)
 			_stowed[sl] = n
 		n.visible = true
-		n.global_transform = get_global_transform_interpolated() * global_transform.affine_inverse() * MV.stowed_xf(self, w, MV.body(self))
+		var sx: Transform3D = MV.stowed_xf(self, w, MV.body(self))
+		n.global_transform = get_global_transform_interpolated() * global_transform.affine_inverse() * sx
+		# respecto del hueso que la lleva, en el clip: cuando el esqueleto termina de acomodarse (inclinado, en espejo) se la vuelve a poner ahí
+		var h := skel.find_bone("mixamorig_RightUpLeg" if (w as Firearm).is_pistol else "mixamorig_Spine2")
+		n.set_meta("hueso", h)
+		n.set_meta("rel", (skel.global_transform * skel.get_bone_global_pose(h)).affine_inverse() * sx)
+	if not _funda_hook:
+		_funda_hook = true
+		skel.skeleton_updated.connect(_funda_tarde)
+
+var _funda_hook := false
+func _funda_tarde() -> void:
+	if state == State.DEAD or (_esp < 0.001 and absf(_lean) < 0.01):
+		return
+	for n in _stowed.values():
+		if is_instance_valid(n) and (n as Node3D).visible and n.has_meta("rel"):
+			n.global_transform = get_global_transform_interpolated() * global_transform.affine_inverse() * skel.global_transform * skel.get_bone_global_pose(int(n.get_meta("hueso"))) * (n.get_meta("rel") as Transform3D)
 
 # ---------------------------------------------------------------- utilería (cargador, cartucho, mochila)
 
