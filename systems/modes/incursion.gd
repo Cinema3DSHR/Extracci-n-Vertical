@@ -1,0 +1,837 @@
+extends "res://systems/modes/partida.gd"
+## INCURSIÓN en la torre NIGHTFALL: entrás por el estacionamiento con lo que elegiste del alijo, revisás el edificio, juntás dinero y oro, y para quedarte con
+## todo tenés que subir a la azotea, llamar al helicóptero y aguantar hasta que se pose. Si te bajan perdés lo que llevabas (lo del cinturón se salva).
+## Los rivales hacen lo mismo que vos (systems/ai/bot_humano.gd): entran, revisan, pelean, se van. Los que no tenés cerca siguen su incursión con cuentas.
+## Hereda del árbitro de los otros modos (cuerpos, avisos, quién bajó a quién). Sin class_name (paquete de código).
+
+signal abrir_botin(c: Dictionary)              ## el jugador terminó de revisar: mostrar lo que hay
+signal ruido(donde: Vector3, fuerza: float, tipo: String)       ## algo que el jugador alcanza a oír (indicador del HUD)
+signal descubierto(b)                          ## un rival te acaba de ver
+signal pista(texto: String)
+
+const ESPACIO := preload("res://systems/audio/espacio.gd")
+const HUMANO := preload("res://systems/ai/bot_humano.gd")
+const RIV := preload("res://systems/ai/rivales.gd")
+const BOTIN := preload("res://systems/torre/botin.gd")
+const HELI := preload("res://systems/torre/helicoptero.gd")
+const MANO := preload("res://systems/torre/mano.gd")
+const PLAN := preload("res://systems/torre/plan.gd")
+const BASICAS := ["m1911", "m4a1"]             ## siempre vuelven al alijo: nunca te quedás sin con qué salir
+const ULTIMO_S := 80.0                         ## s antes del final en que viene el último helicóptero
+
+var torre
+var botin
+var heli
+var mano
+var contrato: Array = []                       ## [nivel, plantas, bots, minutos, multiplicador, nombre]
+var mult := 1.0
+var dura := 720.0
+var bordo := {}                                ## quién → s al lado del helicóptero posado
+var extraidos: Array = []
+var conocidas := {}                            ## tarjetas que ya sabés dónde están: id → texto
+var revisados := 0
+var _corte_t := 0.0
+var _interes := {}
+var _escondites := {}
+var _armas_ini: Array = []                     ## con qué entró el jugador
+var equipado := false
+
+func preparar(j) -> void:
+	juego = j
+	mapa = j.map
+	torre = mapa
+	cfg = modos().modos.incursion
+	_rng.randomize()
+	contrato = PLAN.CONTRATOS[0]
+	for c in PLAN.CONTRATOS:
+		if int(c[1]) == torre.plantas:
+			contrato = c
+	mult = float(contrato[4])
+	tiempo = float(contrato[3]) * 60.0
+	dura = tiempo
+	nav = torre.nav
+	botin = BOTIN.new(torre, torre.semilla * 31 + 7, mult)
+	botin.esconder_tarjetas()
+	for slot in ["primary", "secondary"]:
+		var w := str(Profile.equipped.get(slot, ""))
+		if Firearm.all_stats().has(w):
+			var k: String = BOTIN.calibre(w)
+			botin.municion.append(k)
+	for k in ["9x19", "556", "762x39", "12ga"]:
+		if not k in botin.municion:
+			botin.municion.append(k)
+	torre.quien_tiene = _tiene
+	torre.cambio_piso.connect(_cambio_piso)
+	torre.abrio_llave.connect(_abrio_llave)
+	torre.corte.connect(func(on: bool): aviso.emit("SE CORTÓ LA LUZ" if on else "VOLVIÓ LA LUZ", Color(1.0, 0.75, 0.35)))
+	_corte_t = dura * _rng.randf_range(0.28, 0.6)
+	NoiseBus.heard.connect(_ruido)
+
+func equipos() -> bool:
+	return false
+
+func zonas_vivas() -> Array:
+	return []
+
+func tabla() -> Array:
+	return gente
+
+## ¿Lleva la tarjeta?
+func _tiene(a, llave: String) -> bool:
+	if yo != null and a == yo.a:
+		return a.inventory.count(llave) > 0
+	var b = _de(a)
+	return b != null and b.tiene(llave)
+
+# ------------------------------------------------------------------------------------------------ gente
+
+## El jugador sale con lo que hay en su alijo: armas, cargadores, vendas y equipo (se descuenta del depósito en ese momento).
+func equipar(p) -> void:
+	if sin_premio:
+		return
+	Profile.begin_raid("nightfall")
+	Profile.begin_batch()
+	Profile.deploy(p)
+	for slot in ["primary", "secondary"]:
+		var w = p.weapons.get(slot)
+		if w != null:
+			Profile.load_weapon(w, p)
+			if w.reserve <= 0:                                  # sin cajas compradas: dos cargadores de cortesía
+				w.reserve = w.mag_cap() * 2
+			_armas_ini.append(w.id)
+	Profile.end_batch()
+	equipado = true
+
+func armar(jugador) -> void:
+	yo = HUMANO.new()
+	yo.a = jugador
+	yo.m = self
+	yo.nav = nav
+	yo.torre = torre
+	yo.es_jugador = true
+	yo.nombre = "VOS"
+	yo.eq = 1
+	yo.q = RIV.rasgos("tactico", _rng)
+	jugador.team = 1
+	gente.append(yo)
+	heli = HELI.new()
+	heli.torre = torre
+	torre.add_child(heli)
+	heli.cambio.connect(_heli_cambio)
+	mano = MANO.new()
+	mano.inc = self
+	mano.torre = torre
+	torre.add_child(mano)
+	_medir_interes()
+	var n := int(contrato[2])
+	if por_equipo > 0 and sin_premio:
+		n = por_equipo
+	var personas: Array = RIV.elegir(n, torre.plantas, _rng)
+	var nombres: Array = RIV.nombres(n, _rng)
+	var niv := clampi(nivel + RIV.ajuste() + PLAN.CONTRATOS.find(contrato), 1, 10)
+	var i := 0
+	var eq := 10
+	while i < n:
+		eq += 1
+		var pareja: bool = i < n - 1 and _rng.randf() < 0.32
+		var lider = null
+		for k in (2 if pareja else 1):
+			var b = HUMANO.new()
+			b.m = self
+			b.nav = nav
+			b.torre = torre
+			b.nombre = nombres[i]
+			b.perso = personas[i]
+			b.eq = eq
+			b.q = RIV.rasgos(b.perso, _rng)
+			b.arma = _arma_de(b)
+			b.cuerpo = ["vigia", "fantasma", "mortero", "alfa", "doc"][_rng.randi() % 5]
+			if not _existe(b.cuerpo):
+				b.cuerpo = "vigia"
+			b.destreza(niv)
+			b.contra_jugador *= clampf(2.0 - RIV.temple(), 0.8, 1.5)
+			b.lugares = [6, 9, 9, 12, 16][_rng.randi() % 5]
+			b.meds = _rng.randi_range(1, 3)
+			b.gran = _rng.randi_range(0, 1) + (1 if b.q.granada > 0.6 else 0)
+			b.meta = int(_rng.randf_range(900.0, 2600.0) * mult * (0.6 + b.q.codicia))
+			if k == 0:
+				lider = b
+			else:
+				b.par = lider
+				lider.par = b
+				b.guia = false
+			gente.append(b)
+			_crear_cuerpo(b)
+			i += 1
+	_repartir()
+
+func _arma_de(b) -> String:
+	var l := []
+	var tope := 1800.0 + 700.0 * nivel + 900.0 * PLAN.CONTRATOS.find(contrato)
+	for id in Firearm.all_stats():
+		var s: Dictionary = Firearm.all_stats()[id]
+		if str(s.get("hold", "rifle")) != "pistol" and float(s.get("price", 0)) <= tope and int(s.get("price", 0)) > 0:
+			var cl := str(s.get("class", s.get("cls", "rifle")))
+			if cl == "sniper" and b.q.espera < 0.7:
+				continue
+			l.append(str(id))
+	return l[_rng.randi() % l.size()] if not l.is_empty() else "m4a1"
+
+## Cuándo entró cada uno: unos ya están adentro hace rato (y algo juntaron), otros entran con vos por otra puerta y otros llegan más tarde.
+func _repartir() -> void:
+	var grupos := {}
+	for b in gente:
+		if b != yo:
+			if not grupos.has(b.eq):
+				grupos[b.eq] = []
+			grupos[b.eq].append(b)
+	var i := 0
+	var tot := grupos.size()
+	for e in grupos:
+		var l: Array = grupos[e]
+		var f := float(i) / maxf(tot, 1.0)
+		if f < 0.5 or tot == 1:                                 # adelantados
+			var k := _rng.randi_range(1, maxi(int(torre.plantas * 0.6), 1))
+			var p: Vector3 = l[0]._lugar_en(k, false)
+			for b in l:
+				for _j in _rng.randi_range(0, 2 + k / 3):
+					var out := []
+					botin._sumar(out, ["cash", "reloj", "telefono", "electronics", "usb_drive", "documentos"][_rng.randi() % 6], 1, 0.3)
+					b.bolsa.append_array(out)
+				_poner(b, p if b == l[0] else nav.azar_cerca(p, 2.0))
+		elif f < 0.72 or i == tot - 1 and tot < 4:            # entran a la vez, por la otra punta
+			for b in l:
+				b.entra_t = _rng.randf_range(4.0, 14.0)
+				_afuera(b)
+		else:                                                  # los que llegan tarde
+			var t := _rng.randf_range(60.0, dura * 0.35)
+			for b in l:
+				b.entra_t = t
+				_afuera(b)
+		i += 1
+
+func _afuera(b) -> void:
+	b.afuera = true
+	b.vivo = false
+	b.activo = false
+	b.a.visible = false
+	b.a.process_mode = Node.PROCESS_MODE_DISABLED
+	b.a.global_position = Vector3(0, -400, 0)
+
+func _entradas() -> Array:
+	var s = torre.nucleo(0)
+	var r := []
+	for j in [8, 9, 10, 11]:
+		if j < s.mod.nav.q.size():
+			r.append(s.xf * s.mod.nav.p[s.mod.nav.q[j]])
+	return r
+
+func lugar_jugador() -> Array:
+	var l := _entradas()
+	var p: Vector3 = l[_rng.randi() % l.size()] if not l.is_empty() else torre.start
+	return [p, Vector3(-p.x, 0, -p.z * 0.4)]
+
+## Entra por la puerta más lejos del jugador (nunca a la vista).
+func _entrar(b) -> void:
+	var mejor := Vector3.ZERO
+	var mv := -1e9
+	if b.par != null and b.par.vivo and not b.guia:
+		mejor = nav.azar_cerca(b.par.pos(), 1.8)
+	else:
+		for p in _entradas():
+			var v: float = p.distance_to(yo.pos()) + _rng.randf() * 8.0
+			if v > mv:
+				mv = v
+				mejor = p
+		if mejor.distance_to(yo.pos()) < 16.0:
+			b.entra_t += 8.0
+			return
+	b.afuera = false
+	b.vivo = true
+	_poner(b, mejor)
+	b.entra_t = 0.0
+
+func _poner(b, donde: Vector3) -> void:
+	super._poner(b, donde)
+	b.afuera = false
+	b._oido = null
+
+func rivales(b) -> Array:
+	var r := []
+	for o in gente:
+		if o.vivo and not o.afuera and o.eq != b.eq:
+			r.append(o)
+	return r
+
+func avisar(b, quien) -> void:
+	if b.par != null and b.par.vivo and not b.par.afuera and not b.par.ve and b.par.pos().distance_to(b.pos()) < 14.0:
+		b.par.alerta = maxf(b.par.alerta, 4.0)
+		b.par._oido = quien.pos()
+
+func foco(b) -> Vector3:
+	if b.plan.has("mira"):
+		return b.plan.mira
+	if b.blanco != null and b.perdido_t < 8.0:
+		return b.ult
+	return b.pos() + b.a.aim_world().rotated(Vector3.UP, _rng.randf_range(-1.2, 1.2)) * 5.0
+
+func descubrio(b, quien) -> void:
+	if quien == yo:
+		descubierto.emit(b)
+
+## Un rival cayó cerca de otro: a veces va a revisarle los bolsillos.
+func cayo_cerca(b, quien) -> void:
+	if _rng.randf() < b.q.codicia * 0.8:
+		for c in botin.sueltos:
+			if c.t == "cuerpo" and c.n == quien.nombre and not c.hecho:
+				b.plan = {"t": "mueble", "c": c, "pos": c.inst.xf * Vector3.ZERO + Vector3(c.p.x - c.inst.xf.origin.x, 0, c.p.z - c.inst.xf.origin.z), "hasta": transcurrido + 25.0}
+
+# ------------------------------------------------------------------------------------------------ oír
+
+func _ruido(donde: Vector3, fuerza: float, quien) -> void:
+	var eq := (quien as Actor).team if quien is Actor else 0
+	for o in gente:
+		if o != yo and o.vivo and not o.afuera and o.a != quien and o.eq != eq:
+			o.oir_de(donde, fuerza, quien)
+	if yo != null and yo.a != quien:
+		_oye_el_jugador(donde, fuerza, "tiro" if fuerza > 28.0 else ("puerta" if fuerza >= 9.0 and not (quien is Actor and absf(quien.noise_level - fuerza) < 0.01) else "paso"))
+
+## Lo que el jugador alcanza a oír: el HUD marca de qué lado y si es arriba o abajo.
+func _oye_el_jugador(donde: Vector3, fuerza: float, tipo: String) -> void:
+	var p: Vector3 = yo.pos()
+	var ef := Vector2(donde.x - p.x, donde.z - p.z).length() + absi(torre.piso_de(donde.y) - torre.piso_de(p.y)) * 5.0
+	if ef < fuerza and ef > 1.0:
+		ruido.emit(donde, 1.0 - ef / fuerza, tipo)
+
+## Pasos de los que no están animados pero sí cerca (otro piso, detrás de una pared): se oyen igual.
+func paso_lejos(b, d: float, prisa: float) -> void:
+	b.set_meta("paso", float(b.get_meta("paso", 0.0)) + d)
+	if float(b.get_meta("paso")) < 0.85:
+		return
+	b.set_meta("paso", 0.0)
+	var f := lerpf(3.0, 14.0, clampf((prisa - 0.35) / 0.65, 0.0, 1.0))
+	var p: Vector3 = b.pos()
+	for o in gente:
+		if o != yo and o != b and o.vivo and not o.afuera and o.eq != b.eq and absf(o.pos().y - p.y) < 4.5:
+			o.oir_de(p, f, b.a)
+	if absf(p.y - yo.pos().y) < 4.5 and p.distance_to(yo.pos()) < 16.0:
+		b.a.sonar_paso(f, prisa)
+		_oye_el_jugador(p, f, "paso")
+
+func suena_mueble(c: Dictionary, a, b) -> void:
+	var s := str(botin.mueble(c.t).son)
+	NoiseBus.emit_noise(c.p, 7.5, a)
+	if (c.p as Vector3).distance_to(yo.pos()) < 18.0 and absf(c.p.y - yo.pos().y) < 5.0:
+		ESPACIO.sonar(s, c.p, -3.0 if b == yo else 0.0, _rng.randf_range(0.94, 1.06), 0.0, a)
+
+func abre_lejos(b, v: Dictionary) -> void:
+	if v.has("llave") and not v.abierta:
+		torre.abrio_llave.emit(str(v.llave), b.a)
+	var n = torre.nodo_puerta(v)
+	if n != null:
+		n.locked = false
+		n.swing(b.a, false)
+	v.abierta = true
+	if n == null:
+		NoiseBus.emit_noise(v.p + Vector3.UP, 10.0, b.a)
+
+func apagar_cerca(b) -> void:
+	var s = torre.inst_en(b.pos())
+	for l in s.llaves:
+		if Vector2(l.c.x - b.pos().x, l.c.z - b.pos().z).length() < 6.0 and s.on[l.amb] == 1 and torre.ambiente(b.pos())[1] == l.amb:
+			torre.llave_luz(s, l.amb, b.a)
+			if (l.c as Vector3).distance_to(yo.pos()) < 16.0:
+				ESPACIO.sonar("nf_llave_luz", l.c, -4.0, 1.0, 3.0, b.a)
+			return
+
+# ------------------------------------------------------------------------------------------------ botín
+
+func _medir_interes() -> void:
+	for t in BOTIN.tabla().muebles:
+		var mu: Dictionary = BOTIN.tabla().muebles[t]
+		var s := 0.0
+		var w := 0.0
+		for e in mu.l:
+			w += float(e[1])
+			var id := str(e[0])
+			var v := 0.0
+			match id:
+				"": v = 0.0
+				"ARMA": v = 700.0
+				"PISTOLA": v = 200.0
+				"MUN", "MUNP": v = 40.0
+				_: v = float(BOTIN.valor_de(id)) * (float(e[2]) + float(e[3])) * 0.5
+			s += float(e[1]) * v
+		_interes[t] = clampf(sqrt(s / maxf(w, 1.0) * (float(mu.r[0]) + float(mu.r[1])) * 0.5) * 0.45, 0.5, 16.0)
+
+func interes(t: String) -> float:
+	return float(_interes.get(t, 2.0))
+
+func mueble_con_llave(k: int, b) -> Variant:
+	var mejor = null
+	var md := 1e9
+	for s in torre.planta(k):
+		for c in s.botines:
+			if not c.hecho and botin.en_llave(c) and (c.get("quien") == null or c.quien == b):
+				var d: float = c.p.distance_to(b.pos()) + _rng.randf() * 3.0
+				if d < md:
+					md = d
+					mejor = c
+	return mejor
+
+## El jugador apretó USAR en un mueble o un cuerpo.
+func revisar(c: Dictionary) -> void:
+	if c == null or yo.a.busy():
+		return
+	if c.hecho:
+		abrir_botin.emit(c)
+		return
+	var mu: Dictionary = botin.mueble(c.t)
+	suena_mueble(c, yo.a, yo)
+	yo.a.loot(float(mu.s), func():
+		botin.llenar(c)
+		c.hecho = true
+		revisados += 1
+		_pista(c)
+		abrir_botin.emit(c)
+		, "tapa" if not mu.pie and c.t != "cuerpo" else ("piso" if c.t == "suelo" else ""))
+
+## Toma una cosa de lo revisado. Devuelve el texto para el aviso.
+func tomar(c: Dictionary, i: int, cambiar := false) -> String:
+	if i < 0 or i >= c.items.size():
+		return ""
+	var it: Array = c.items[i]
+	var id := str(it[0])
+	var p = yo.a
+	var df := Inventory.def(id)
+	if str(df.get("type", "")) == "arma":
+		var wid := str(df.weapon)
+		var pistola := str(Firearm.all_stats()[wid].get("hold", "rifle")) == "pistol"
+		if cambiar:                                              # deja la que tiene en la mano en el mueble
+			var slot: String = "secondary" if pistola else ("back" if p.current == "back" else "primary")
+			if p.weapons.has(slot):
+				var v: Firearm = p.weapons[slot]
+				p.weapons.erase(slot)
+				c.items.append(["w_" + v.id, 1])
+				v.queue_free()
+				if p.current == slot:
+					p.current = "fists"
+		var tx: String = Inventory.apply_pickup(p, id, 1)
+		if Inventory.last_left > 0:
+			return tx
+		c.items.remove_at(i)
+		for s in p.weapons:
+			var w: Firearm = p.weapons[s]
+			if w.id == wid and w.reserve <= 0:
+				w.reserve = w.mag_cap()                              # con el cargador que traía
+		juego.vestir(p)
+		botin.vaciar(c)
+		_despues_de_tomar()
+		return tx
+	var n := int(it[1])
+	var t: String = Inventory.apply_pickup(p, id, n)
+	var queda := Inventory.last_left
+	if queda <= 0:
+		c.items.remove_at(i)
+	else:
+		it[1] = queda
+	if str(df.get("type", "")) == "llave":
+		aviso.emit("TENÉS LA %s" % str(df.name).to_upper(), Color(1.0, 0.8, 0.3))
+		Sfx.play_ui("nf_tarjeta", -4.0)
+		conocidas[id] = "la tenés vos"
+	botin.vaciar(c)
+	_despues_de_tomar()
+	return t
+
+func _despues_de_tomar() -> void:
+	Carry.sync_layout(yo.a)
+
+## Deja en el piso lo de un espacio (desde la mochila).
+func tirar(id: String, n: int) -> void:
+	var p = yo.a
+	var df := Inventory.def(id)
+	if id.begins_with("ammo:"):
+		Carry._remove_ammo(p, id.substr(5), n)
+	elif str(df.get("type", "")) == "explosivo":
+		var g := str(df.grenade)
+		p.grenades[g] = maxi(int(p.grenades.get(g, 0)) - n, 0)
+		botin.soltar(p.global_position, [[id, n]])
+	elif id == "mine":
+		p.mines = maxi(p.mines - n, 0)
+		botin.soltar(p.global_position, [[id, n]])
+	else:
+		p.inventory.remove(id, n)
+		botin.soltar(p.global_position, [[id, n]])
+	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP * 0.4, -8.0, 1.0, 3.0, p)
+	Carry.sync_layout(p)
+
+## Lo que vale lo que juntaste (sin contar lo que trajiste para usar).
+func valor_llevado() -> int:
+	var v := 0
+	var p = yo.a
+	for id in p.inventory.items:
+		if str(Inventory.def(str(id)).get("type", "")) in ["componente", "especial", "moneda", "arma"]:
+			v += BOTIN.valor_de(str(id)) * int(p.inventory.items[id])
+	for s in p.weapons:
+		if not (p.weapons[s] as Firearm).id in _armas_ini:
+			v += BOTIN.valor_de("w_" + (p.weapons[s] as Firearm).id)
+	return v
+
+## Las computadoras y los archivadores a veces dicen dónde quedó una tarjeta.
+func _pista(c: Dictionary) -> void:
+	if not c.t in ["computadora", "archivador", "servidor", "escritorio"] or _rng.randf() > (0.30 if c.t == "computadora" else 0.10):
+		return
+	for id in botin.tarjetas:
+		if conocidas.has(id) or botin.tarjetas[id] == c:
+			continue
+		var d: Dictionary = botin.tarjetas[id]
+		if d.hecho:
+			continue
+		var a: int = d.inst.mod.ambiente(d.inst.inv * botin.frente(d))
+		var tx := "Piso %d · %s" % [d.inst.piso, str(d.inst.mod.ambientes[a][6]) if a >= 0 else str(d.inst.mod.d.nombre)]
+		conocidas[id] = tx
+		pista.emit("REGISTRO DE SEGURIDAD: %s → %s" % [str(Inventory.def(id).name), tx])
+		return
+
+func _abrio_llave(llave: String, quien) -> void:
+	var soy: bool = yo != null and quien == yo.a
+	if llave == "tarjeta_bunker":
+		aviso.emit("ABRISTE EL BÚNKER" if soy else "ALGUIEN ABRIÓ EL BÚNKER", Color(1.0, 0.8, 0.3))
+	elif soy:
+		aviso.emit("BÓVEDA ABIERTA", Color(1.0, 0.8, 0.3))
+
+# ------------------------------------------------------------------------------------------------ azotea
+
+func radio() -> Vector3:
+	return HELI.PISTA + Vector3(-7.6, (torre.plantas + 1) * torre.ALTO, 4.2)
+
+func llamar_heli(b) -> void:
+	if not heli.llamar():
+		return
+	ESPACIO.sonar("nf_radio", radio() + Vector3.UP, 0.0, 1.0, 26.0, b.a)
+	aviso.emit("HELICÓPTERO EN CAMINO" if b == yo else "ALGUIEN LLAMÓ AL HELICÓPTERO", Color(1.0, 0.8, 0.3))
+
+func quiere_heli(b) -> void:
+	if heli.estado == "lejos" and b.pos().distance_to(radio()) < 14.0 and b.piso() == torre.plantas + 1 and tiempo > 45.0:
+		b.set_meta("radio_t", float(b.get_meta("radio_t", _rng.randf_range(1.0, 6.0))) - 0.2)
+		if float(b.get_meta("radio_t")) <= 0.0:
+			llamar_heli(b)
+			b.remove_meta("radio_t")
+
+func punto_heli(b) -> Vector3:
+	if heli.estado == "posado":
+		var lado := -1.0 if (gente.find(b) % 2) == 0 else 1.0
+		return heli.base() + Vector3(-1.2 + 0.9 * (gente.find(b) % 3), 0, lado * 2.1)
+	return escondite_azotea(b)
+
+func escondite_azotea(b) -> Vector3:
+	if not _escondites.has(b):
+		var c: Vector3 = heli.base()
+		var mejor := radio()
+		var mv := -1e9
+		for _i in 14:
+			var p: Vector3 = nav.azar_cerca(c + Vector3(_rng.randf_range(-12, 6), 0, _rng.randf_range(-10, 10)), 3.0)
+			var d := p.distance_to(c)
+			if absf(p.y - c.y) > 0.5 or d < 4.5:
+				continue
+			var v: float = nav.cobertura(nav.cerca(p), torre.boca(torre.plantas + 1, 0) - p) * 2.0 + nav.cobertura(nav.cerca(p), torre.boca(torre.plantas + 1, 1) - p) * 2.0 - absf(d - 8.0) * 0.3 + _rng.randf() * 2.0
+			for o in _escondites.values():
+				if o.distance_to(p) < 2.0:
+					v -= 5.0
+			if v > mv:
+				mv = v
+				mejor = p
+		_escondites[b] = mejor
+	return _escondites[b]
+
+func _heli_cambio(e: String) -> void:
+	match e:
+		"posado":
+			aviso.emit("EL HELICÓPTERO ESTÁ EN LA AZOTEA" if not heli.ultimo else "ÚLTIMO HELICÓPTERO: YA", Color(0.5, 0.95, 0.6))
+		"se_va":
+			bordo.clear()
+			if tiempo > 60.0:
+				aviso.emit("EL HELICÓPTERO SE FUE", Color(0.85, 0.88, 0.9))
+
+func _subir(dt: float) -> void:
+	if heli.estado != "posado":
+		return
+	for b in gente:
+		if not b.vivo or b.afuera:
+			continue
+		if b.pos().distance_to(heli.base()) < HELI.RADIO and (b == yo or b.plan.get("t", "") == "bordo") and not b.a.is_dead():
+			bordo[b] = float(bordo.get(b, 0.0)) + dt
+			if bordo[b] >= 4.5:
+				_extraer(b)
+				return
+		else:
+			bordo.erase(b)
+
+func _extraer(b) -> void:
+	bordo.erase(b)
+	b.extrajo = true
+	extraidos.append(b)
+	if b == yo:
+		_fin_inc("extraido")
+		return
+	aviso.emit("%s SE EXTRAJO CON $ %s" % [b.nombre.to_upper(), _miles(b.valor())], Color(0.75, 0.8, 0.85))
+	_afuera(b)
+
+static func _miles(n: int) -> String:
+	var s := str(absi(n))
+	var r := ""
+	while s.length() > 3:
+		r = "." + s.right(3) + r
+		s = s.left(-3)
+	return ("-" if n < 0 else "") + s + r
+
+# ------------------------------------------------------------------------------------------------ bajas
+
+func _murio(b, info: Dictionary) -> void:
+	if not b.vivo:
+		return
+	b.vivo = false
+	b.muertes += 1
+	_dejar_cuerpo(b)
+	var por = _de(info.get("shooter"))
+	var cabeza := str(info.get("zone", "")) == "head"
+	if por != null and por != b:
+		por.bajas += 1
+		por.cabezas += 1 if cabeza else 0
+	baja.emit(por, b, cabeza)
+	b.set_meta("cuerpo_t", 45.0)
+
+func baja_lejos(b, por) -> void:
+	b.vivo = false
+	b.muertes += 1
+	por.bajas += 1
+	_dejar_cuerpo(b)
+	b.activo = false
+	b.a.visible = false
+	b.a.process_mode = Node.PROCESS_MODE_DISABLED
+	b.set_meta("tirado", b.pos())
+	b.a.global_position.y -= 400.0
+	if absf(b.get_meta("tirado").y - yo.pos().y) < 9.0:
+		baja.emit(por, b, false)
+
+## El caído deja todo: su arma, lo que juntó, vendas y granadas.
+func _dejar_cuerpo(b) -> void:
+	var it := [["w_" + b.arma, 1]]
+	it.append_array(b.bolsa)
+	if b.meds > 0:
+		it.append(["bandage", b.meds])
+	if b.gran > 0:
+		it.append(["g_frag", mini(b.gran, 2)])
+	var k: String = "ammo_%s_std" % BOTIN.calibre(b.arma)
+	if Inventory.defs().has(k):
+		it.append([k, _rng.randi_range(1, 2)])
+	b._soltar_mueble()
+	b.bolsa = []
+	botin.cuerpo(b.pos(), b.nombre, it)
+
+func murio_jugador(info: Dictionary) -> void:
+	if fin:
+		return
+	yo.vivo = false
+	yo.muertes += 1
+	var por = _de(info.get("shooter"))
+	if por != null:
+		por.bajas += 1
+	baja.emit(por, yo, str(info.get("zone", "")) == "head")
+	get_tree().create_timer(3.2, true, false, true).timeout.connect(func(): _fin_inc("muerto", por))
+
+# ------------------------------------------------------------------------------------------------ cuadro a cuadro
+
+func _process(dt: float) -> void:
+	if fin or yo == null:
+		return
+	transcurrido += dt
+	for b in gente:
+		if b == yo:
+			continue
+		if b.afuera:
+			if b.entra_t > 0.0 and not b.extrajo and transcurrido > b.entra_t and tiempo > 150.0:
+				_entrar(b)
+		elif b.vivo and not b.activo:
+			b.lejos(dt)
+	_lod(dt)
+	_subir(dt)
+	tiempo = maxf(tiempo - dt, 0.0)
+	if not heli.ultimo and tiempo < ULTIMO_S and heli.estado == "lejos":
+		heli.ultimo = true
+		heli.llamar()
+		aviso.emit("VIENE EL ÚLTIMO HELICÓPTERO", Color(1.0, 0.55, 0.35))
+	if _corte_t > 0.0 and transcurrido > _corte_t:
+		_corte_t = 0.0
+		torre.cortar_luz(_rng.randf_range(35.0, 60.0))
+		Sfx.play_ui("nf_corte", -2.0)
+	if tiempo <= 0.0 and yo.vivo:
+		yo.vivo = false
+		_fin_inc("perdido")
+	_seg += dt
+	if _seg >= 1.0:
+		_seg = 0.0
+		for b in gente:                                         # cuerpos que ya nadie mira: se retiran (lo que llevaban queda en el piso para revisar)
+			if b != yo and not b.vivo and not b.afuera and b.a.visible:
+				b.set_meta("cuerpo_t", float(b.get_meta("cuerpo_t", 0.0)) - 1.0)
+				if absf(b.pos().y - yo.pos().y) > 5.0 or (float(b.get_meta("cuerpo_t")) < 0.0 and not _a_la_vista(b.pos() + Vector3(0, 0.4, 0)) and b.pos().distance_to(yo.pos()) > 14.0):
+					b.a.visible = false
+					b.a.process_mode = Node.PROCESS_MODE_DISABLED
+
+func _cambio_piso(k: int) -> void:
+	botin.ver_piso(k)
+	for b in gente:                                            # los que quedaron en un piso que se desarmó siguen con cuentas
+		if b != yo and b.activo and b.vivo and not torre.listo(b.piso()):
+			_dormir(b)
+
+func _dormir(b) -> void:
+	b.activo = false
+	b.a.visible = false
+	b.a.process_mode = Node.PROCESS_MODE_DISABLED
+
+func _lod(dt: float) -> void:
+	_lod_t -= dt
+	if _lod_t > 0.0:
+		return
+	_lod_t = 0.2
+	var pj: Vector3 = yo.a.global_position
+	var mio: int = torre.piso_de(pj.y)
+	var l := []
+	for b in gente:
+		if b == yo or not b.vivo or b.afuera:
+			continue
+		if not b.activo and b.a.process_mode != Node.PROCESS_MODE_DISABLED:
+			_dormir(b)
+		var k: int = b.piso()
+		if absi(k - mio) > 1 or not torre.listo(k):
+			if b.activo:
+				_dormir(b)
+			continue
+		var p: Vector3 = b.pos()
+		var d := Vector2(p.x - pj.x, p.z - pj.z).length() + absi(k - mio) * 5.0
+		var ojos: bool = k == mio and (_a_la_vista(b.pecho()) or _a_la_vista(b.ojo()) or bool(b.a.get_meta("asoma", false)))
+		if d < ACTIVA_M or ojos or (b.blanco == yo and b.ve) or (b.activo and d < ACTIVA_M + 4.0):
+			l.append([d - (200.0 if ojos else 0.0), b])
+		elif b.activo:
+			_dormir(b)
+	l.sort_custom(func(x, y): return x[0] < y[0])
+	for i in l.size():
+		var b = l[i][1]
+		var on := i < MAX_ACTIVOS
+		if on and not b.activo:
+			b.activo = true
+			b.a.process_mode = Node.PROCESS_MODE_INHERIT
+			b.a.global_position.y = torre.altura(b.pos().x, b.pos().z, b.pos().y) + 0.02
+			b.desperto()
+		elif not on and b.activo:
+			_dormir(b)
+
+# ------------------------------------------------------------------------------------------------ interfaz del jugador
+
+signal pide_pisos(asc)
+func menu_pisos(asc) -> void:
+	pide_pisos.emit(asc)
+
+# ------------------------------------------------------------------------------------------------ cierre
+
+## result = extraido · muerto · perdido (se acabó el tiempo). Cobra o pierde, anota y avisa a la pantalla final.
+func _fin_inc(res: String, por = null) -> void:
+	if fin:
+		return
+	fin = true
+	var p = yo.a
+	var r := {"res": res, "gano": res == "extraido", "mapa": "nightfall", "modo": "incursion", "contrato": contrato, "bajas": yo.bajas, "cabezas": yo.cabezas, "revisados": revisados,
+		"segundos": int(transcurrido), "plantas": torre.plantas, "por": por.nombre if por != null else "", "arma": por.arma if por != null else "", "perso": por.perso if por != null else "",
+		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "extraidos": extraidos.map(func(b): return b.nombre),
+		"xp": 0, "cr": 0, "niveles": [], "contratos": []}
+	if sin_premio:
+		termino.emit(r)
+		return
+	Profile.begin_batch()
+	var antes := Profile.credits
+	if res == "extraido":
+		_cobrar(p, r)
+		RIV.extrajo(yo.bajas)
+	else:
+		_perder(p, r)
+		RIV.murio(por.perso if por != null else "")
+	Profile.end_raid(res)
+	var inf := Progression.record({"mode": "extraccion", "result": "extraido" if res == "extraido" else "muerto", "kills": yo.bajas, "loot": int(r.valor), "map": "nightfall"})
+	Profile.save()
+	Profile.end_batch()
+	Profile.changed.emit()
+	r.xp = int(inf.xp)
+	r.niveles = inf.levels
+	r.contratos = inf.contracts
+	r.cr = Profile.credits - antes
+	termino.emit(r)
+
+func _cobrar(p, r: Dictionary) -> void:
+	var llevo := []
+	for s in p.weapons:
+		llevo.append((p.weapons[s] as Firearm).id)
+		Profile.store_weapon(p.weapons[s])
+	for s in ["primary", "secondary"]:                          # el arma con la que entró y no volvió, se perdió
+		var e := str(Profile.equipped.get(s, ""))
+		if e != "" and not e in llevo:
+			if not e in BASICAS:
+				Profile.owned.erase(e)
+				r.perdido.append(str(Firearm.all_stats()[e].name))
+			Profile.equipped[s] = ""
+	for id in p.inventory.items.keys():                         # cajas de munición guardadas: al depósito
+		var d := Inventory.def(str(id))
+		if str(d.get("type", "")) == "municion":
+			var k := str(id).trim_prefix("ammo_")
+			Profile.ammo[k] = int(Profile.ammo.get(k, 0)) + int(p.inventory.items[id]) * int(d.get("amount", 10))
+			p.inventory.items.erase(id)
+	var rep: Dictionary = Profile.keep_found_weapons(p)
+	for w in rep.kept:
+		r.armas.append(str(Firearm.all_stats()[w].name))
+	for w in rep.sold:
+		r.vendidas.append(str(Firearm.all_stats()[w].name))
+	for s in ["primary", "secondary"]:
+		if str(Profile.equipped.get(s, "")) == "":
+			for w in llevo:
+				if Profile.owned.has(w) and Profile.slot_for(w) == s:
+					Profile.equipped[s] = w
+					break
+			if str(Profile.equipped.get(s, "")) == "":
+				Profile.equipped[s] = "m4a1" if s == "primary" else "m1911"
+	Profile.undeploy(p)
+	for id in p.inventory.items:
+		var v := int(Inventory.def(str(id)).get("value", 0)) * int(p.inventory.items[id])
+		if v > 0:
+			r.botin.append([str(id), int(p.inventory.items[id]), v])
+			r.valor += v
+	r.botin.sort_custom(func(x, y): return x[2] > y[2])
+	Profile.credits += int(r.valor)
+
+## Se pierde lo que llevaba puesto y encima. Lo del cinturón vuelve al alijo, y el equipo básico se repone: siempre se puede volver a entrar.
+func _perder(p, r: Dictionary) -> void:
+	Carry.sync_layout(p)
+	for e in p.layout.get("belt", []):
+		if e is Dictionary:
+			var id := str(e.id)
+			var d := Inventory.def(id)
+			if id.begins_with("ammo:") or str(d.get("type", "")) in ["medico", "explosivo"]:
+				Profile._stash_add(id, int(e.n))
+			else:
+				var v := int(d.get("value", 0)) * int(e.n)
+				Profile.credits += v
+				r.valor += v
+			r.salvado.append([id, int(e.n)])
+	for s in ["primary", "secondary"]:
+		var e := str(Profile.equipped.get(s, ""))
+		if e != "" and not e in BASICAS:
+			Profile.owned.erase(e)
+			r.perdido.append(str(Firearm.all_stats()[e].name))
+		Profile.equipped[s] = "m4a1" if s == "primary" else "m1911"
+	for k in ["helmet", "vest", "pack"]:
+		var q = Profile.worn.get(k)
+		if q is Dictionary and int(Gear.def(str(q.id)).lvl) > 1:
+			r.perdido.append(str(Gear.def(str(q.id)).name))
+		if k == "helmet":
+			Profile.worn.erase(k)
+		else:
+			Profile.worn[k] = Gear.piece(k + "_1")
+	Profile._fit_contents()

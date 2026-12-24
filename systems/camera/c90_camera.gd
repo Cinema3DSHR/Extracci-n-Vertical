@@ -6,11 +6,19 @@ extends SideCamera
 ##  * APUNTAR (botón APUNTAR o botón derecho del mouse): la cámara se acerca al hombro y cierra el campo visual (más con mira telescópica).
 ##  * INCLINARSE: la cámara se asoma con la cabeza y rota un poco. PASO LATERAL despacio: la vista se corre hacia ese lado para ver más allá
 ##    del marco o de la esquina (el láser sigue marcando dónde pega).
-##  * Nunca atraviesa paredes: se acerca enseguida si hay algo detrás y se aleja despacio.
+##  * Nunca atraviesa paredes: choca como una bolita de 14 cm, se anticipa a lo que viene, se acerca enseguida y se aleja despacio. En la torre va más cerca.
 ## Todo sale de la posición INTERPOLADA del operador (la que se dibuja) y se suaviza en tiempo real.
 ## Sin class_name (se carga con preload): viaja en el paquete de código.
 
 const Opt := preload("res://systems/map/c90_options.gd")
+var interior := false                     ## edificio de ambientes chicos (torre): la cámara va más cerca
+var excluye: Array[RID] = []              ## hojas de puerta abiertas: no la empujan
+var pegada := false                       ## quedó tan cerca que el cuerpo taparía la vista: el juego lo esconde
+const RADIO := 0.14                       ## la cámara choca como una bolita, no como un punto: no entra en las esquinas
+const ADELANTO := 0.15                    ## s: mira a dónde va a estar y se empieza a acercar antes de que la pared la obligue
+const INT_DIST := 1.45
+const INT_CORRE := 1.65
+const INT_APUNTA := 0.82
 var primera := false                      ## 1.ª persona (lo pone c90_game según Opt.vista)
 var en_ojos := false                      ## este cuadro se dibujó desde los ojos (vivo, en 1.ª persona)
 var ojo := Vector3.ZERO                   ## los ojos, sin temblores: de ahí salen los tiros en 1.ª persona
@@ -106,16 +114,24 @@ func _process(delta: float) -> void:
 	var hombro := lerpf(Opt.lado_3p, AIM_LADO, k) * _lado
 	var lado := r * (ln * LEAN_CAM + _paso_lateral(r, rd, hombro, base) * COSTADO)
 	var pivot := _pivote_libre(base + Vector3.UP * (_eye * 0.95), r * hombro + lado, rd)
-	var dist := lerpf(Opt.dist_3p, AIM_DIST, k)
+	var lejos: float = Opt.dist_3p
+	if interior:
+		var vq: Vector3 = target.velocity
+		lejos = minf(lejos, lerpf(INT_DIST, INT_CORRE, clampf((Vector2(vq.x, vq.z).length() - 2.0) / 2.5, 0.0, 1.0)))
+	var dist := lerpf(lejos, INT_APUNTA if interior else AIM_DIST, k)
 	var want_pos := pivot - dv * dist + Vector3.UP * lerpf(0.35, 0.12, k)     # orbita detrás: baja al mirar arriba, sube al mirar abajo
-	var d := dist + 0.05
-	var q := PhysicsRayQueryParameters3D.create(pivot, want_pos, 1 | 16)
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
-	if not hit.is_empty():
-		d = maxf((hit.position as Vector3).distance_to(pivot) - 0.25, 0.35)
-	else:
-		d = _sin_ventana(base, pivot, want_pos, d)
+	var total := pivot.distance_to(want_pos)
+	var d := _bolita(pivot, want_pos)
+	if d >= total - 0.01:
+		d = _sin_ventana(base, pivot, want_pos, total)
+	var va: Vector3 = target.velocity * ADELANTO
+	va.y = 0.0
+	if va.length() > 0.12 and d > 0.6:                                   # lo que viene: se acerca de a poco, sin tirón
+		var d2 := _bolita(pivot + va, want_pos + va)
+		if d2 < _tp_d:
+			d = minf(d, lerpf(_tp_d, maxf(d2, 0.35), clampf(rd * 9.0, 0.0, 1.0)))
 	_tp_d = minf(d, lerpf(_tp_d, d, clampf(rd * 3.0, 0.0, 1.0)))       # se acerca enseguida (pared), se aleja despacio
+	pegada = _tp_d < (0.62 if pegada else 0.52) and vivo
 	var pos := pivot + (want_pos - pivot).normalized() * _tp_d
 	var look := pivot + dv * 9.0 + Vector3.DOWN * lerpf(0.9, 0.3, k)
 	var off := Vector3.ZERO
@@ -139,6 +155,27 @@ func _process(delta: float) -> void:
 		bas = bas.rotated((look - pos).normalized(), ln * deg_to_rad(LEAN_ROLL))       # la cabeza rota un poco hacia el lado
 	global_transform = Transform3D(bas, pos + off)
 	_ajustar_cerca(pos + off)
+
+## Hasta dónde llega una bolita del tamaño de la cámara yendo de `de` a `a` (m).
+var _q_bola: PhysicsShapeQueryParameters3D
+func _bolita(de: Vector3, a: Vector3) -> float:
+	var esp := get_world_3d().direct_space_state
+	var l := de.distance_to(a)
+	if _q_bola == null:
+		_q_bola = PhysicsShapeQueryParameters3D.new()
+		var e := SphereShape3D.new()
+		e.radius = RADIO
+		_q_bola.shape = e
+		_q_bola.collision_mask = 1 | 16
+	_q_bola.exclude = excluye
+	_q_bola.transform = Transform3D(Basis.IDENTITY, de)
+	_q_bola.motion = a - de
+	var r := esp.cast_motion(_q_bola)
+	if r.size() == 2 and r[0] > 0.0:
+		return maxf(l * r[0], 0.35)
+	var q := PhysicsRayQueryParameters3D.create(de, a, 1 | 16, excluye)         # arranca tocando algo: con el rayo de siempre
+	var hit := esp.intersect_ray(q)
+	return l if hit.is_empty() else maxf((hit.position as Vector3).distance_to(de) - 0.25, 0.35)
 
 ## 1.ª PERSONA. Los ojos van en el eje del cuerpo (la cápsula mide 0,32 m de radio: nunca quedan adentro de una pared) y la vista sigue al apuntado sin
 ## demora. Al inclinarse, la cabeza sale de costado sólo hasta donde haya lugar. El campo visual del mundo se cierra al apuntar; el del arma no cambia.

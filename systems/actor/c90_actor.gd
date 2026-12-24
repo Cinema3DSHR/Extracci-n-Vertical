@@ -13,6 +13,7 @@ const CLEAR := preload("res://systems/actor/c90_arm_clear.gd")
 const SET := preload("res://systems/actor/c90_anim_set.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
 const PASOS := preload("res://systems/audio/c90_pasos.gd")
+const ESPACIO := preload("res://systems/audio/espacio.gd")
 const SONS := preload("res://systems/audio/c90_sonidos.gd")
 const WEAPON_LEN := 1.0                 ## cuánto sobresale el fusil por delante del pecho (m): si hay pared más cerca, el cuerpo «retrocede» visualmente
 const STRAFE_SPEED := 1.25              ## m/s a los que corresponde el ciclo de las animaciones de caminar de costado
@@ -276,9 +277,18 @@ func _pasos(delta: float) -> void:
 	if _step_t > 0.0:
 		return
 	_step_t = 0.72 if gait != "run" else 0.95
-	var vol := lerpf(-24.0, -5.0, clampf(sp / 5.0, 0.0, 1.0)) + (0.0 if is_player else -2.0)
-	Sfx.play(PASOS.sonido(global_position, crouching or gait == "sneak"), global_position, vol, randf_range(0.94, 1.06), noise_level, self)
+	sonar_paso(noise_level, clampf(sp / 5.0, 0.0, 1.0))
+	NoiseBus.emit_noise(global_position, noise_level, self)
 	noise_made.emit(noise_level)
+
+## El golpe del pie, con lugar (systems/audio/espacio.gd). Los de los demás se oyen más que los propios: son los que avisan (dueño 24/12: «escuchar toc, toc, toc»).
+## fuerza 0 (agazapado) … 1 (corriendo). También lo usan los bots simulados que andan cerca (systems/modes/incursion.gd).
+func sonar_paso(_ruido: float, fuerza: float) -> void:
+	var bajo: bool = is_player and (crouching or gait == "sneak")
+	var vol := lerpf(-22.0, -7.0, fuerza) if is_player else lerpf(-11.0, 1.5, fuerza)
+	ESPACIO.sonar(PASOS.sonido(global_position, bajo), global_position, vol, randf_range(0.94, 1.06), 0.0, self)
+	if not is_player and fuerza > 0.75:                      # corriendo se le mueve el equipo
+		ESPACIO.sonar("gear_rattle", global_position + Vector3.UP, vol - 9.0, randf_range(0.9, 1.1), 0.0, self)
 
 # ---------------------------------------------------------------- apuntado (sin el «espejo» del 2.5D)
 

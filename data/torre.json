@@ -1,0 +1,1573 @@
+{
+ "_doc": "Torre NIGHTFALL (systems/torre/botin.gd). muebles: n nombre · s segundos de revisar · pie 1 = se revisa parado · son sonido · r tiradas · l [id, peso, mín, máx, peso extra según la altura]. id especial: ARMA, PISTOLA, MUN (munición de lo que llevás o de lo que hay en el edificio), MUNP (perforante). premio: lo que hay fijo en los cuartos con tarjeta.",
+ "muebles": {
+  "cajon": {
+   "n": "CAJÓN DE MADERA",
+   "s": 2.4,
+   "pie": 0,
+   "son": "nf_madera",
+   "r": [
+    1,
+    3
+   ],
+   "l": [
+    [
+     "",
+     10,
+     0,
+     0
+    ],
+    [
+     "cash",
+     10,
+     1,
+     2
+    ],
+    [
+     "herramienta",
+     10,
+     1,
+     1
+    ],
+    [
+     "cobre",
+     10,
+     1,
+     2
+    ],
+    [
+     "bandage",
+     8,
+     1,
+     2
+    ],
+    [
+     "MUN",
+     16,
+     1,
+     2
+    ],
+    [
+     "g_frag",
+     5,
+     1,
+     1
+    ],
+    [
+     "g_smoke",
+     5,
+     1,
+     1
+    ],
+    [
+     "electronics",
+     8,
+     1,
+     2
+    ],
+    [
+     "ARMA",
+     2,
+     1,
+     1,
+     4
+    ]
+   ]
+  },
+  "baul": {
+   "n": "BAÚL",
+   "s": 2.4,
+   "pie": 0,
+   "son": "nf_baul",
+   "r": [
+    1,
+    3
+   ],
+   "l": [
+    [
+     "",
+     10,
+     0,
+     0
+    ],
+    [
+     "cash",
+     12,
+     1,
+     2
+    ],
+    [
+     "reloj",
+     4,
+     1,
+     1,
+     5
+    ],
+    [
+     "medkit",
+     6,
+     1,
+     1
+    ],
+    [
+     "MUN",
+     16,
+     1,
+     2
+    ],
+    [
+     "cuadro",
+     1,
+     1,
+     1,
+     2
+    ],
+    [
+     "whisky",
+     6,
+     1,
+     1
+    ],
+    [
+     "ARMA",
+     3,
+     1,
+     1,
+     5
+    ]
+   ]
+  },
+  "alacena": {
+   "n": "ALACENA",
+   "s": 1.4,
+   "pie": 1,
+   "son": "nf_armario",
+   "r": [
+    0,
+    2
+   ],
+   "l": [
+    [
+     "",
+     22,
+     0,
+     0
+    ],
+    [
+     "comida",
+     26,
+     1,
+     3
+    ],
+    [
+     "whisky",
+     6,
+     1,
+     1,
+     3
+    ],
+    [
+     "cigarros",
+     8,
+     1,
+     2
+    ],
+    [
+     "cash",
+     6,
+     1,
+     1
+    ],
+    [
+     "bandage",
+     8,
+     1,
+     1
+    ]
+   ]
+  },
+  "computadora": {
+   "n": "COMPUTADORA",
+   "s": 2.6,
+   "pie": 1,
+   "son": "nf_teclado",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     16,
+     0,
+     0
+    ],
+    [
+     "usb_drive",
+     9,
+     1,
+     1,
+     5
+    ],
+    [
+     "hard_drive",
+     4,
+     1,
+     1,
+     4
+    ],
+    [
+     "ram",
+     14,
+     1,
+     2
+    ],
+    [
+     "placa_video",
+     2,
+     1,
+     1,
+     4
+    ],
+    [
+     "documentos",
+     6,
+     1,
+     1,
+     5
+    ],
+    [
+     "electronics",
+     14,
+     1,
+     2
+    ]
+   ]
+  },
+  "escritorio": {
+   "n": "ESCRITORIO",
+   "s": 1.5,
+   "pie": 0,
+   "son": "nf_cajon",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     20,
+     0,
+     0
+    ],
+    [
+     "cash",
+     16,
+     1,
+     1,
+     6
+    ],
+    [
+     "telefono",
+     10,
+     1,
+     1
+    ],
+    [
+     "documentos",
+     4,
+     1,
+     1,
+     5
+    ],
+    [
+     "usb_drive",
+     4,
+     1,
+     1,
+     3
+    ],
+    [
+     "cigarros",
+     8,
+     1,
+     1
+    ],
+    [
+     "reloj",
+     2,
+     1,
+     1,
+     4
+    ],
+    [
+     "PISTOLA",
+     2,
+     1,
+     1,
+     2
+    ],
+    [
+     "screws",
+     8,
+     1,
+     2
+    ],
+    [
+     "bandage",
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "botiquin": {
+   "n": "BOTIQUÍN",
+   "s": 1.3,
+   "pie": 1,
+   "son": "nf_armario",
+   "r": [
+    2,
+    3
+   ],
+   "l": [
+    [
+     "bandage",
+     30,
+     1,
+     2
+    ],
+    [
+     "medkit",
+     15,
+     1,
+     1
+    ],
+    [
+     "inj_life",
+     14,
+     1,
+     1
+    ],
+    [
+     "inj_adrenaline",
+     10,
+     1,
+     1
+    ],
+    [
+     "surgical_kit",
+     4,
+     1,
+     1,
+     4
+    ]
+   ]
+  },
+  "comoda": {
+   "n": "CÓMODA",
+   "s": 1.5,
+   "pie": 0,
+   "son": "nf_cajon",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     24,
+     0,
+     0
+    ],
+    [
+     "cash",
+     14,
+     1,
+     1,
+     5
+    ],
+    [
+     "reloj",
+     4,
+     1,
+     1,
+     5
+    ],
+    [
+     "joyas",
+     1.5,
+     1,
+     1,
+     3
+    ],
+    [
+     "telefono",
+     9,
+     1,
+     1
+    ],
+    [
+     "bandage",
+     7,
+     1,
+     1
+    ],
+    [
+     "PISTOLA",
+     3,
+     1,
+     1,
+     2
+    ],
+    [
+     "MUN",
+     6,
+     1,
+     1
+    ]
+   ]
+  },
+  "estante": {
+   "n": "ESTANTE",
+   "s": 1.4,
+   "pie": 1,
+   "son": "nf_carton",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     24,
+     0,
+     0
+    ],
+    [
+     "herramienta",
+     12,
+     1,
+     1
+    ],
+    [
+     "screws",
+     14,
+     1,
+     3
+    ],
+    [
+     "battery",
+     10,
+     1,
+     2
+    ],
+    [
+     "cobre",
+     8,
+     1,
+     1
+    ],
+    [
+     "comida",
+     8,
+     1,
+     2
+    ],
+    [
+     "MUN",
+     8,
+     1,
+     1
+    ],
+    [
+     "bandage",
+     6,
+     1,
+     1
+    ]
+   ]
+  },
+  "caja_carton": {
+   "n": "CAJA DE CARTÓN",
+   "s": 1.2,
+   "pie": 0,
+   "son": "nf_carton",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     24,
+     0,
+     0
+    ],
+    [
+     "electronics",
+     12,
+     1,
+     1
+    ],
+    [
+     "battery",
+     12,
+     1,
+     2
+    ],
+    [
+     "comida",
+     10,
+     1,
+     2
+    ],
+    [
+     "screws",
+     12,
+     1,
+     3
+    ],
+    [
+     "cobre",
+     8,
+     1,
+     1
+    ],
+    [
+     "telefono",
+     5,
+     1,
+     2
+    ],
+    [
+     "MUN",
+     8,
+     1,
+     1
+    ]
+   ]
+  },
+  "archivador": {
+   "n": "ARCHIVADOR",
+   "s": 1.5,
+   "pie": 1,
+   "son": "nf_lata",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     30,
+     0,
+     0
+    ],
+    [
+     "documentos",
+     7,
+     1,
+     1,
+     6
+    ],
+    [
+     "cash",
+     9,
+     1,
+     1,
+     3
+    ],
+    [
+     "usb_drive",
+     5,
+     1,
+     1,
+     3
+    ],
+    [
+     "cigarros",
+     6,
+     1,
+     1
+    ],
+    [
+     "MUN",
+     4,
+     1,
+     1
+    ]
+   ]
+  },
+  "caja_fuerte": {
+   "n": "CAJA FUERTE",
+   "s": 4.5,
+   "pie": 0,
+   "son": "nf_caja_fuerte",
+   "r": [
+    3,
+    4
+   ],
+   "l": [
+    [
+     "cash",
+     26,
+     3,
+     7,
+     8
+    ],
+    [
+     "oro_monedas",
+     16,
+     1,
+     3,
+     8
+    ],
+    [
+     "oro_lingote",
+     4,
+     1,
+     1,
+     9
+    ],
+    [
+     "joyas",
+     10,
+     1,
+     1,
+     6
+    ],
+    [
+     "reloj",
+     12,
+     1,
+     2
+    ],
+    [
+     "documentos",
+     10,
+     1,
+     1
+    ],
+    [
+     "PISTOLA",
+     6,
+     1,
+     1
+    ],
+    [
+     "hard_drive",
+     6,
+     1,
+     1
+    ]
+   ]
+  },
+  "servidor": {
+   "n": "SERVIDOR",
+   "s": 2.6,
+   "pie": 1,
+   "son": "nf_lata",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     26,
+     0,
+     0
+    ],
+    [
+     "hard_drive",
+     8,
+     1,
+     1,
+     5
+    ],
+    [
+     "ram",
+     20,
+     1,
+     2
+    ],
+    [
+     "electronics",
+     14,
+     1,
+     2
+    ],
+    [
+     "placa_video",
+     3,
+     1,
+     1,
+     4
+    ]
+   ]
+  },
+  "ropero": {
+   "n": "ROPERO",
+   "s": 1.6,
+   "pie": 1,
+   "son": "nf_armario",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     24,
+     0,
+     0
+    ],
+    [
+     "cash",
+     12,
+     1,
+     1,
+     5
+    ],
+    [
+     "reloj",
+     4,
+     1,
+     1,
+     4
+    ],
+    [
+     "joyas",
+     1.5,
+     1,
+     1,
+     3
+    ],
+    [
+     "ARMA",
+     1.5,
+     1,
+     1,
+     3
+    ],
+    [
+     "MUN",
+     8,
+     1,
+     2
+    ],
+    [
+     "bandage",
+     6,
+     1,
+     1
+    ],
+    [
+     "telefono",
+     6,
+     1,
+     1
+    ]
+   ]
+  },
+  "herramientas": {
+   "n": "HERRAMIENTAS",
+   "s": 1.8,
+   "pie": 0,
+   "son": "nf_lata",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     12,
+     0,
+     0
+    ],
+    [
+     "herramienta",
+     26,
+     1,
+     1
+    ],
+    [
+     "screws",
+     18,
+     1,
+     3
+    ],
+    [
+     "cobre",
+     12,
+     1,
+     2
+    ],
+    [
+     "battery",
+     10,
+     1,
+     1
+    ],
+    [
+     "MUN",
+     5,
+     1,
+     1
+    ]
+   ]
+  },
+  "casillero": {
+   "n": "CASILLERO",
+   "s": 1.4,
+   "pie": 1,
+   "son": "nf_lata",
+   "r": [
+    0,
+    2
+   ],
+   "l": [
+    [
+     "",
+     22,
+     0,
+     0
+    ],
+    [
+     "cash",
+     12,
+     1,
+     1,
+     3
+    ],
+    [
+     "cigarros",
+     10,
+     1,
+     1
+    ],
+    [
+     "telefono",
+     8,
+     1,
+     1
+    ],
+    [
+     "bandage",
+     8,
+     1,
+     1
+    ],
+    [
+     "MUN",
+     12,
+     1,
+     1
+    ],
+    [
+     "g_smoke",
+     4,
+     1,
+     1
+    ],
+    [
+     "g_stun",
+     3,
+     1,
+     1
+    ],
+    [
+     "PISTOLA",
+     3,
+     1,
+     1
+    ],
+    [
+     "ARMA",
+     1,
+     1,
+     1,
+     2
+    ]
+   ]
+  },
+  "tacho": {
+   "n": "TACHO DE BASURA",
+   "s": 1.0,
+   "pie": 0,
+   "son": "nf_carton",
+   "r": [
+    0,
+    1
+   ],
+   "l": [
+    [
+     "",
+     40,
+     0,
+     0
+    ],
+    [
+     "comida",
+     12,
+     1,
+     1
+    ],
+    [
+     "telefono",
+     3,
+     1,
+     1
+    ],
+    [
+     "cigarros",
+     8,
+     1,
+     1
+    ],
+    [
+     "battery",
+     5,
+     1,
+     1
+    ],
+    [
+     "cash",
+     3,
+     1,
+     1
+    ]
+   ]
+  },
+  "heladera": {
+   "n": "HELADERA",
+   "s": 1.4,
+   "pie": 1,
+   "son": "nf_heladera",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     14,
+     0,
+     0
+    ],
+    [
+     "comida",
+     34,
+     1,
+     3
+    ],
+    [
+     "whisky",
+     7,
+     1,
+     1,
+     4
+    ],
+    [
+     "inj_life",
+     5,
+     1,
+     1
+    ],
+    [
+     "cash",
+     2,
+     1,
+     2
+    ]
+   ]
+  },
+  "biblioteca": {
+   "n": "BIBLIOTECA",
+   "s": 1.7,
+   "pie": 1,
+   "son": "nf_carton",
+   "r": [
+    0,
+    2
+   ],
+   "l": [
+    [
+     "",
+     34,
+     0,
+     0
+    ],
+    [
+     "documentos",
+     7,
+     1,
+     1,
+     6
+    ],
+    [
+     "cash",
+     8,
+     1,
+     1,
+     4
+    ],
+    [
+     "cuadro",
+     1,
+     1,
+     1,
+     2
+    ],
+    [
+     "cigarros",
+     8,
+     1,
+     1
+    ],
+    [
+     "reloj",
+     2,
+     1,
+     1,
+     3
+    ]
+   ]
+  },
+  "caja_seguridad": {
+   "n": "CAJAS DE SEGURIDAD",
+   "s": 3.0,
+   "pie": 1,
+   "son": "nf_caja_fuerte",
+   "r": [
+    2,
+    3
+   ],
+   "l": [
+    [
+     "cash",
+     20,
+     2,
+     5
+    ],
+    [
+     "joyas",
+     16,
+     1,
+     1
+    ],
+    [
+     "oro_monedas",
+     18,
+     1,
+     3
+    ],
+    [
+     "reloj",
+     14,
+     1,
+     2
+    ],
+    [
+     "oro_lingote",
+     6,
+     1,
+     1
+    ],
+    [
+     "documentos",
+     8,
+     1,
+     1
+    ]
+   ]
+  },
+  "dinero": {
+   "n": "BILLETES",
+   "s": 1.6,
+   "pie": 0,
+   "son": "nf_billetes",
+   "r": [
+    1,
+    1
+   ],
+   "l": [
+    [
+     "cash",
+     10,
+     8,
+     16
+    ]
+   ]
+  },
+  "expendedora": {
+   "n": "EXPENDEDORA",
+   "s": 1.8,
+   "pie": 1,
+   "son": "nf_lata",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     10,
+     0,
+     0
+    ],
+    [
+     "comida",
+     26,
+     1,
+     3
+    ],
+    [
+     "coins",
+     20,
+     20,
+     60
+    ],
+    [
+     "cigarros",
+     10,
+     1,
+     2
+    ]
+   ]
+  },
+  "caja_armas": {
+   "n": "CAJA DE ARMAS",
+   "s": 2.6,
+   "pie": 0,
+   "son": "nf_baul",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "ARMA",
+     22,
+     1,
+     1
+    ],
+    [
+     "MUN",
+     30,
+     2,
+     3
+    ],
+    [
+     "PISTOLA",
+     10,
+     1,
+     1
+    ],
+    [
+     "g_frag",
+     12,
+     1,
+     2
+    ]
+   ]
+  },
+  "caja_militar": {
+   "n": "CAJA MILITAR",
+   "s": 2.6,
+   "pie": 0,
+   "son": "nf_baul",
+   "r": [
+    2,
+    3
+   ],
+   "l": [
+    [
+     "MUN",
+     26,
+     1,
+     3
+    ],
+    [
+     "g_frag",
+     14,
+     1,
+     2
+    ],
+    [
+     "g_stun",
+     8,
+     1,
+     1
+    ],
+    [
+     "g_smoke",
+     10,
+     1,
+     1
+    ],
+    [
+     "medkit",
+     12,
+     1,
+     1
+    ],
+    [
+     "mine",
+     5,
+     1,
+     1
+    ],
+    [
+     "ARMA",
+     6,
+     1,
+     1,
+     8
+    ],
+    [
+     "inj_adrenaline",
+     8,
+     1,
+     1
+    ]
+   ]
+  },
+  "oro": {
+   "n": "ORO",
+   "s": 2.0,
+   "pie": 0,
+   "son": "nf_oro",
+   "r": [
+    1,
+    1
+   ],
+   "l": [
+    [
+     "oro_lingote",
+     10,
+     2,
+     3
+    ]
+   ]
+  },
+  "caja_municion": {
+   "n": "CAJA DE MUNICIÓN",
+   "s": 1.8,
+   "pie": 0,
+   "son": "nf_baul",
+   "r": [
+    2,
+    3
+   ],
+   "l": [
+    [
+     "MUN",
+     40,
+     2,
+     3
+    ],
+    [
+     "MUNP",
+     10,
+     1,
+     1,
+     8
+    ],
+    [
+     "g_frag",
+     8,
+     1,
+     1
+    ]
+   ]
+  },
+  "electronica": {
+   "n": "ELECTRÓNICA",
+   "s": 1.8,
+   "pie": 1,
+   "son": "nf_lata",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "",
+     12,
+     0,
+     0
+    ],
+    [
+     "electronics",
+     24,
+     1,
+     2
+    ],
+    [
+     "ram",
+     14,
+     1,
+     1
+    ],
+    [
+     "battery",
+     14,
+     1,
+     2
+    ],
+    [
+     "placa_video",
+     3,
+     1,
+     1,
+     3
+    ],
+    [
+     "telefono",
+     8,
+     1,
+     2
+    ],
+    [
+     "notebook",
+     4,
+     1,
+     1,
+     3
+    ]
+   ]
+  },
+  "registradora": {
+   "n": "CAJA REGISTRADORA",
+   "s": 1.6,
+   "pie": 1,
+   "son": "nf_registradora",
+   "r": [
+    1,
+    2
+   ],
+   "l": [
+    [
+     "coins",
+     20,
+     20,
+     90
+    ],
+    [
+     "cash",
+     24,
+     1,
+     3,
+     8
+    ]
+   ]
+  },
+  "arte": {
+   "n": "OBRA DE ARTE",
+   "s": 2.4,
+   "pie": 1,
+   "son": "nf_madera",
+   "r": [
+    1,
+    1
+   ],
+   "l": [
+    [
+     "cuadro",
+     10,
+     1,
+     1
+    ]
+   ]
+  },
+  "lavarropas": {
+   "n": "LAVARROPAS",
+   "s": 1.4,
+   "pie": 0,
+   "son": "nf_lata",
+   "r": [
+    0,
+    1
+   ],
+   "l": [
+    [
+     "",
+     36,
+     0,
+     0
+    ],
+    [
+     "cash",
+     6,
+     1,
+     3
+    ],
+    [
+     "telefono",
+     4,
+     1,
+     1
+    ],
+    [
+     "reloj",
+     1,
+     1,
+     1
+    ]
+   ]
+  },
+  "valija": {
+   "n": "VALIJA",
+   "s": 1.6,
+   "pie": 0,
+   "son": "nf_baul",
+   "r": [
+    1,
+    3
+   ],
+   "l": [
+    [
+     "",
+     10,
+     0,
+     0
+    ],
+    [
+     "cash",
+     22,
+     1,
+     3,
+     6
+    ],
+    [
+     "notebook",
+     7,
+     1,
+     1,
+     3
+    ],
+    [
+     "reloj",
+     6,
+     1,
+     1
+    ],
+    [
+     "joyas",
+     2,
+     1,
+     1,
+     3
+    ],
+    [
+     "documentos",
+     7,
+     1,
+     1
+    ],
+    [
+     "telefono",
+     10,
+     1,
+     1
+    ],
+    [
+     "PISTOLA",
+     3,
+     1,
+     1
+    ]
+   ]
+  },
+  "horno": {
+   "n": "HORNO",
+   "s": 1.2,
+   "pie": 1,
+   "son": "nf_lata",
+   "r": [
+    0,
+    1
+   ],
+   "l": [
+    [
+     "",
+     36,
+     0,
+     0
+    ],
+    [
+     "comida",
+     20,
+     1,
+     2
+    ],
+    [
+     "cash",
+     3,
+     1,
+     2
+    ]
+   ]
+  }
+ },
+ "premio": {
+  "bunker": [
+   [
+    "oro_lingote",
+    4
+   ],
+   [
+    "prototipo",
+    1
+   ],
+   [
+    "cash",
+    20
+   ]
+  ],
+  "boveda": [
+   [
+    "oro_lingote",
+    2
+   ],
+   [
+    "cash",
+    12
+   ],
+   [
+    "joyas",
+    1
+   ]
+  ]
+ },
+ "armas": [
+  [
+   "smg",
+   4,
+   0
+  ],
+  [
+   "rifle",
+   3,
+   5
+  ],
+  [
+   "shotgun",
+   3,
+   0
+  ],
+  [
+   "dmr",
+   0.5,
+   2.5
+  ],
+  [
+   "sniper",
+   0.2,
+   1.6
+  ]
+ ]
+}

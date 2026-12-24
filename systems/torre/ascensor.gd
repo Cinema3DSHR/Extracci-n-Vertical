@@ -3,6 +3,7 @@ extends Node3D
 ## y afuera, mientras tanto, se arma el piso de destino). Se llama desde el hall, avisa con una campana al llegar y la oyen todos: es rápido pero delata.
 ## Lo usan el jugador y los bots con la misma cola de pedidos. Sin class_name (paquete de código).
 
+const ESPACIO := preload("res://systems/audio/espacio.gd")
 const PUERTA := preload("res://systems/torre/puerta.gd")
 const ANCHO := 1.3
 const ABRE_S := 0.9
@@ -86,7 +87,7 @@ func go_to(i: int) -> void:
 	pedir(int(stops[i]))
 	if estado == "abierto":
 		_t = ESPERA_S                                    # eligió piso: no espera más
-	Sfx.play("nf_boton", torre.to_global(cabina_en(piso) + Vector3(1.2, 1.2, 0)), -4.0)
+	ESPACIO.sonar("nf_boton", torre.to_global(cabina_en(piso) + Vector3(1.2, 1.2, 0)), -4.0)
 
 ## Datos para el menú de pisos.
 func preparar_menu() -> void:
@@ -98,12 +99,12 @@ func preparar_menu() -> void:
 	current = piso
 
 func _gente() -> Array:
-	return get_tree().get_nodes_in_group("actors").filter(func(a): return a is Node3D and a.process_mode != Node.PROCESS_MODE_DISABLED and adentro(a.global_position))
+	return get_tree().get_nodes_in_group("actors").filter(func(a): return a is Node3D and adentro(a.global_position))
 
 func _en_el_vano() -> bool:
 	for a in get_tree().get_nodes_in_group("actors"):
 		var w: Vector3 = a.global_position
-		if a.process_mode != Node.PROCESS_MODE_DISABLED and absf(w.x) < 0.9 and absf(w.z * lado - 2.0) < 0.45 and absf(w.y - piso * torre.ALTO) < 1.2:
+		if absf(w.x) < 0.9 and absf(w.z * lado - 2.0) < 0.45 and absf(w.y - piso * torre.ALTO) < 1.2:
 			return true
 	return false
 
@@ -115,7 +116,7 @@ func _process(dt: float) -> void:
 				_salir()
 		"abre":
 			if abierto == 0.0:
-				Sfx.play("nf_asc_puerta", torre.to_global(puerta_en(piso) + Vector3.UP), -3.0, 1.0, 9.0)
+				ESPACIO.sonar("nf_asc_puerta", torre.to_global(puerta_en(piso) + Vector3.UP), -3.0, 1.0, 9.0)
 			abierto = minf(abierto + dt / ABRE_S, 1.0)
 			_mover()
 			if abierto >= 1.0:
@@ -124,7 +125,7 @@ func _process(dt: float) -> void:
 		"abierto":
 			if _t > (ESPERA_S if cola.is_empty() else 2.2) and not _en_el_vano():
 				estado = "cierra"
-				Sfx.play("nf_asc_puerta", torre.to_global(puerta_en(piso) + Vector3.UP), -5.0, 0.94, 7.0)
+				ESPACIO.sonar("nf_asc_puerta", torre.to_global(puerta_en(piso) + Vector3.UP), -5.0, 0.94, 7.0)
 		"cierra":
 			if _en_el_vano():
 				estado = "abre"
@@ -146,7 +147,7 @@ func _salir() -> void:
 		return
 	estado = "viaja"
 	_t = 0.0
-	Sfx.play("nf_asc_viaje", torre.to_global(cabina_en(piso) + Vector3.UP), -9.0, 1.0, 5.0)
+	ESPACIO.sonar("nf_asc_viaje", torre.to_global(cabina_en(piso) + Vector3.UP), -9.0, 1.0, 5.0)
 
 ## La cabina llegó: los que estaban adentro aparecen en el mismo lugar del piso nuevo.
 func _llegar() -> void:
@@ -158,8 +159,7 @@ func _llegar() -> void:
 		if a.get("is_player"):
 			torre.enfocar(piso, true)
 			torre._focus = a.global_position
-			a.get_tree().call_group("camara", "salto", Vector3(0, dy, 0))
 	_ubicar()
 	estado = "abre"
 	_t = 0.0
-	Sfx.play("nf_asc_campana", torre.to_global(puerta_en(piso) + Vector3.UP * 2.0), 0.0, 1.0, 14.0)
+	ESPACIO.sonar("nf_asc_campana", torre.to_global(puerta_en(piso) + Vector3.UP * 2.0), 0.0, 1.0, 14.0)

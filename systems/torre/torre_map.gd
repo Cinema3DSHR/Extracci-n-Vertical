@@ -10,6 +10,7 @@ extends "res://systems/map/c90_map.gd"
 signal abrio_llave(llave: String, quien)
 signal cambio_piso(k: int)
 signal cambio_luz(inst, amb: int, on: bool, quien)
+signal suelto_nuevo(nodo: Node3D)        ## apareció algo en el piso: hay que darle el estilo de dibujo
 
 const MOD := preload("res://systems/torre/modulo.gd")
 const PLAN := preload("res://systems/torre/plan.gd")
@@ -451,7 +452,8 @@ func loaded_count() -> int:
 func llave_luz(s: Inst, a: int, quien = null) -> void:
 	s.on[a] = 0 if s.on[a] == 1 else 1
 	s.falla.erase(a)
-	_cambian[[s.i, a]] = 0.0
+	if apagon <= 0.0:                                      # sin corriente la llave se mueve igual, pero no pasa nada hasta que vuelva
+		_cambian[[s.i, a]] = 0.0
 	cambio_luz.emit(s, a, s.on[a] == 1, quien)
 
 var _cambian := {}                       ## [instancia, ambiente] → segundos desde el cambio
@@ -471,6 +473,11 @@ func _luces(dt: float) -> void:
 		_poner_luz(s, k[1], w)
 		if t > 0.5:
 			_cambian.erase(k)
+	if apagon > 0.0:
+		apagon -= dt
+		if apagon <= 0.0:
+			_volvio_la_luz()
+		return
 	_t_falla += dt
 	if _t_falla < 0.05:
 		return
@@ -486,10 +493,7 @@ func _luces(dt: float) -> void:
 func _poner_luz(s: Inst, a: int, w: float) -> void:
 	var l: Vector4 = s.luz[a]
 	s.luz[a] = Vector4(l.x, l.y, l.z, w)
-	for q in s.mats:
-		q[0].set_shader_parameter("luz", s.luz)
-	for p in s.puertas:
-		p.tenir(_luz_puerta(p))
+	_repintar(s)
 
 ## Una puerta está entre dos ambientes: se tiñe con el más claro… del lado de quien mira no se distingue y así nunca queda una hoja negra contra una luz.
 func _luz_puerta(p) -> Color:
@@ -524,6 +528,79 @@ func _process(dt: float) -> void:
 				for s in _pisos[j]:
 					if s.mod.pedir(2) > 0:
 						return
+
+## ¿Está armado ese piso (con choques)? Sólo ahí pueden moverse cuerpos de verdad.
+func listo(k: int) -> bool:
+	if not _montados.has(k):
+		return false
+	for s in _pisos[k]:
+		if s.choques == null or s.paso_ < s.vivas.size() + 2:
+			return false
+	return true
+
+## ¿Hay línea de vista entre dos puntos? Con el piso armado, un rayo; si no hay nada cargado, alcanza con estar en el mismo ambiente.
+func linea(a: Vector3, b: Vector3) -> bool:
+	var ka := piso_de(a.y - 0.8)
+	var kb := piso_de(b.y - 0.8)
+	if absi(ka - kb) > 1:
+		return false
+	if listo(ka) and listo(kb):
+		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1 | 16)).is_empty()
+	if ka != kb:
+		return false
+	var x: Array = ambiente(a - Vector3(0, 0.8, 0))
+	var y: Array = ambiente(b - Vector3(0, 0.8, 0))
+	return x[0] == y[0] and x[1] == y[1] and x[1] >= 0
+
+## Puerta (registro del piso) cerrada a menos de `r` metros de w, o null. Sirve aunque el piso no esté armado.
+func puerta_cerrada(w: Vector3, r := 1.1) -> Variant:
+	var k := piso_de(w.y)
+	for s in _pisos[k]:
+		for v in s.vivas:
+			if not v.abierta and not v.rota and Vector2(v.p.x - w.x, v.p.z - w.z).length() < r:
+				return v
+	return null
+
+## El nodo de esa puerta, si su piso está armado.
+func nodo_puerta(reg: Dictionary) -> Node:
+	for p in doors:
+		if is_instance_valid(p) and is_same(p.reg, reg):
+			return p
+	return null
+
+## APAGÓN general: todo a luz de emergencia durante `seg` segundos.
+var apagon := 0.0
+signal corte(on: bool)
+func cortar_luz(seg: float) -> void:
+	apagon = seg
+	for s in insts:
+		for a in s.mod.ambientes.size():
+			if not s.mod.ambientes[a][7]:
+				var l: Vector4 = s.luz[a]
+				if not s.has_meta("antes"):
+					s.set_meta("antes", s.luz.duplicate())
+				var e := EMERGENCIA if s.mod.d.modulo != "ala" or (s.i + a) % 3 == 0 else APAGADO
+				s.luz[a] = Vector4(e.x, e.y, e.z, 0.0)
+		_repintar(s)
+	corte.emit(true)
+
+func _volvio_la_luz() -> void:
+	apagon = 0.0
+	for s in insts:
+		if s.has_meta("antes"):
+			s.luz = s.get_meta("antes")
+			s.remove_meta("antes")
+			for a in s.mod.ambientes.size():               # las llaves que se tocaron durante el corte valen
+				if s.luz[a].w != float(s.on[a]):
+					s.luz[a] = Vector4(s.luz[a].x, s.luz[a].y, s.luz[a].z, float(s.on[a]))
+			_repintar(s)
+	corte.emit(false)
+
+func _repintar(s: Inst) -> void:
+	for q in s.mats:
+		q[0].set_shader_parameter("luz", s.luz)
+	for p in s.puertas:
+		p.tenir(_luz_puerta(p))
 
 func transparentes() -> Array[RID]:
 	return []

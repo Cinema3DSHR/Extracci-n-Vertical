@@ -10,6 +10,7 @@
   "maletin": {"n": "EXTRACCIÓN DEL MALETÍN", "corto": "MALETÍN", "icono": "maletin", "meta": 3, "min": 10, "reaparece": 5.0, "equipos": true, "desc": "El maletín está en el centro. Agarralo y llevalo a tu base: con él no se puede correr a fondo."},
   "caza": {"n": "LOCALIZÁ Y DESTRUÍ", "corto": "CAZA", "icono": "mira", "meta": 90, "min": 8, "reaparece": 4.0, "equipos": false, "desc": "Uno es la presa y todos ven dónde está. La presa suma segundos vivo; quien la baja pasa a ser la presa."},
   "todos": {"n": "TODOS CONTRA TODOS", "corto": "TODOS", "icono": "calavera", "meta": 20, "min": 8, "reaparece": 3.0, "equipos": false, "desc": "Cada uno por su cuenta. El primero en llegar a 20 bajas gana."},
+  "incursion": {"n": "INCURSIÓN", "corto": "INCURSIÓN", "icono": "mochila", "meta": 0, "min": 12, "reaparece": 0, "equipos": false, "desc": "Entrá por el estacionamiento, revisá la torre, juntá dinero y oro y subí a la azotea: se sale en helicóptero.", "solo": ["nightfall"]},
   "practica": {"n": "PRÁCTICA LIBRE", "corto": "PRÁCTICA", "icono": "practica", "meta": 0, "min": 0, "reaparece": 3.0, "equipos": true, "desc": "Recorré el mapa sin reloj, contra pocos rivales tranquilos."}
  }
 }

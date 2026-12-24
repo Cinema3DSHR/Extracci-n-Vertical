@@ -59,6 +59,8 @@ var crouch_toggle := false
 var con_mochila := false           ## botón MOCHILA (sólo en el recorrido libre)
 var oculto := false                ## esconde los botones (final de partida, panel de pausa)
 var inventory_open := false
+var tapa: Control = null           ## panel abierto (botín, mochila, pisos): los toques que caen encima son suyos
+var tarea := "FORZANDO"            ## qué dice el cartel mientras dura una acción
 var _baja_t := 0.0                 ## destello de la barra de vida al recibir
 var _vida_ant := 100.0
 
@@ -195,6 +197,8 @@ func _input(event: InputEvent) -> void:
 			if not touch_mode:
 				touch_mode = true
 				_layout()
+			if tapa != null and is_instance_valid(tapa) and tapa.is_visible_in_tree() and tapa.get_global_rect().has_point(e.position):
+				return
 			var n := boton_en(e.position)
 			if n != "":
 				_touch_owner[e.index] = n
@@ -327,7 +331,7 @@ func _process(delta: float) -> void:
 	var it := player.interact_target
 	var tx := (it as Interactable).prompt_for(player) if it else ""
 	if player.action_progress >= 0.0:
-		tx = "FORZANDO"
+		tx = tarea
 	_lbl.prompt.text = tx
 	var lines := PackedStringArray()
 	for t in _toasts:

@@ -169,7 +169,7 @@ func _pensar(dt: float) -> void:
 	elif blanco != null and perdido_t < 2.0 and (sin_balas or (mal and randf() < 0.3)):
 		var c: Array = nav.buscar_cobertura(pos(), blanco.pos())
 		if c[0] >= 0:
-			_ir(nav.p[c[0]])
+			_ir(nav.punto(c[0]))
 			_agacha = c[1] == 1
 			_cubre_t = randf_range(1.6, 3.0)
 	if _cubre_t <= 0.0:
@@ -275,22 +275,26 @@ func _andar(dt: float, inp) -> void:
 				break
 	var d := ruta[ri] - pos()
 	var dir := Vector2(d.x, -d.z).normalized()
-	var prisa := 1.0 if (alerta <= 0.0 or bool(orden.get("urgente", false)) or _cubre_t > 0.0) else 0.72
-	if ruta.size() - ri <= 2 and orden.get("tipo", "") != "patrulla":
-		prisa = minf(prisa, 0.6)
-	inp.move = dir * prisa
+	inp.move = dir * _prisa()
 	# trabado (otro cuerpo, un borde): prueba de costado y rehace el camino
 	_trabado = _trabado + dt if a.velocity.length() < 0.35 else 0.0
 	if _trabado > 0.35 and _trabado <= 1.0:                    # vuelve al punto pisable más cercano (se enganchó en una esquina)
 		var i: int = nav.cerca(pos())
 		if i >= 0:
-			var q: Vector3 = nav.p[i] - pos()
+			var q: Vector3 = nav.punto(i) - pos()
 			inp.move = Vector2(q.x, -q.z).normalized() if Vector2(q.x, q.z).length() > 0.12 else Vector2(-dir.y, dir.x)
 	elif _trabado > 1.0:
 		inp.move = Vector2(-dir.y, dir.x) * (1.0 if randf() < 0.5 else -1.0)
 		_trabado = 0.0
 		_atajo_t = 0.8
 		_ir(_destino)
+
+## Con cuánta prisa camina (0,35 agazapado … 1 corriendo).
+func _prisa() -> float:
+	var prisa := 1.0 if (alerta <= 0.0 or bool(orden.get("urgente", false)) or _cubre_t > 0.0) else 0.72
+	if ruta.size() - ri <= 2 and orden.get("tipo", "") != "patrulla":
+		prisa = minf(prisa, 0.6)
+	return prisa
 
 ## ¿Pasa el cuerpo entero, derecho, hasta ahí? (dos rayos a la altura de las barandas, uno por cada hombro)
 var _atajo_t := 0.0
@@ -331,7 +335,7 @@ func _pelear(dt: float, dir: Vector3, dist: float, fw: Vector3, w) -> void:
 			if _mov != Vector3.ZERO:
 				var q := pos() + _mov.normalized() * 1.3
 				var i: int = nav.cerca(q)
-				if i < 0 or Vector2(nav.p[i].x - q.x, nav.p[i].z - q.z).length() > 0.7 or absf(nav.p[i].y - q.y) > 0.5:
+				if i < 0 or Vector2(nav.punto(i).x - q.x, nav.punto(i).z - q.z).length() > 0.7 or absf(nav.punto(i).y - q.y) > 0.5:
 					_mov = -_mov * 0.5
 		if _mov != Vector3.ZERO:
 			var mv := _mov.normalized()

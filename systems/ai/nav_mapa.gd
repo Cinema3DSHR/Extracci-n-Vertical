@@ -47,6 +47,10 @@ static func _celda(q: Vector3) -> Vector3i:
 	return Vector3i(floori(q.x / CELDA), roundi(q.y / 1.0), floori(q.z / CELDA))
 
 ## Punto pisable más cercano (−1 = ninguno a menos de unos 3 m).
+## Punto i del grafo (mismo nombre que en systems/torre/torre_nav.gd, donde no hay una lista única).
+func punto(i: int) -> Vector3:
+	return p[i]
+
 func cerca(q: Vector3) -> int:
 	var c := _celda(q)
 	var mejor := -1

@@ -1,0 +1,254 @@
+extends RefCounted
+## BOTÍN de la torre: qué hay en cada mueble (data/torre.json), dónde cayeron las tarjetas, qué deja un caído y lo que se suelta. Cada mueble se sortea
+## recién cuando alguien lo abre; lo que se deja, queda. Los pisos altos y los contratos grandes traen mejores cosas.
+## Lo usan igual el jugador y los bots. Sin class_name (paquete de código).
+
+static var _tabla := {}
+var torre
+var rng := RandomNumberGenerator.new()
+var mult := 1.0
+var sueltos: Array = []            ## cuerpos y cosas en el piso: mismas claves que un mueble {t, p, items, hecho, n, inst, nodo}
+var municion: Array = []           ## calibres que sirven (los de las armas en juego): "556", "9x19"…
+var tarjetas := {}                 ## id → mueble donde se escondió
+var armas_por := {}
+
+static func tabla() -> Dictionary:
+	if _tabla.is_empty():
+		_tabla = JSON.parse_string(FileAccess.get_file_as_string("res://data/torre.json"))
+	return _tabla
+
+static func mueble(t: String) -> Dictionary:
+	if t == "cuerpo":
+		return {"n": "CUERPO", "s": 1.6, "pie": 0, "son": "nf_mochila"}
+	if t == "suelo":
+		return {"n": "EN EL PISO", "s": 0.4, "pie": 0, "son": "nf_mochila"}
+	return tabla().muebles.get(t, tabla().muebles.cajon)
+
+static func valor_de(id: String) -> int:
+	var d := Inventory.def(id)
+	if str(d.get("type", "")) == "arma":
+		return int(float(Firearm.all_stats().get(str(d.weapon), {}).get("price", 0)) * 0.4) + 60
+	return int(d.get("value", 0))
+
+static func valor(items: Array) -> int:
+	var v := 0
+	for it in items:
+		v += valor_de(str(it[0])) * int(it[1])
+	return v
+
+func _init(t, semilla: int, k: float) -> void:
+	torre = t
+	mult = k
+	rng.seed = semilla
+	for id in Firearm.all_stats():
+		var s: Dictionary = Firearm.all_stats()[id]
+		if not Inventory.defs().has("w_" + str(id)):
+			continue
+		var c := str(s.get("class", s.get("cls", "rifle")))
+		if not armas_por.has(c):
+			armas_por[c] = []
+		armas_por[c].append(str(id))
+
+## 0 = planta baja … 1 = último piso.
+func altura(s) -> float:
+	return clampf(float(s.piso) / maxf(torre.plantas, 1.0), 0.0, 1.0)
+
+## Esconde las tarjetas lejos de lo que abren: la del búnker, bien arriba; la de una bóveda, en otro piso.
+func esconder_tarjetas() -> void:
+	_esconder("tarjeta_bunker", func(s): return s.piso > torre.plantas * 0.45 and s.piso <= torre.plantas)
+	for s in torre.insts:
+		if s.mod.id == "banco":
+			_esconder("tarjeta_boveda", func(o): return o.piso != s.piso and o.piso > 0 and o.piso <= torre.plantas and absi(o.piso - s.piso) <= 8)
+			break
+
+const ESCONDITES := ["escritorio", "comoda", "caja_fuerte", "archivador", "ropero", "casillero", "valija", "biblioteca", "computadora"]
+func _esconder(id: String, sirve: Callable) -> void:
+	var l := []
+	for s in torre.insts:
+		if sirve.call(s):
+			for c in s.botines:
+				if c.t in ESCONDITES and c.llave == "" and not en_llave(c):
+					l.append(c)
+	if l.is_empty():
+		return
+	var c = l[rng.randi() % l.size()]
+	llenar(c)
+	c.items.push_front([id, 1])
+	tarjetas[id] = c
+
+## ¿Está en un cuarto que sólo se abre con tarjeta?
+func en_llave(c: Dictionary) -> bool:
+	if not c.has("cerrado"):
+		var a: int = c.inst.mod.ambiente(c.inst.inv * (c.p as Vector3))
+		c.cerrado = c.llave != "" or (a >= 0 and str(c.inst.mod.ambientes[a][6]) in ["BÚNKER", "Bóveda"])
+	return c.cerrado
+
+func llenar(c: Dictionary) -> Array:
+	if c.items is Array:
+		return c.items
+	var m := mueble(c.t)
+	var out := []
+	var al: float = altura(c.inst)
+	if en_llave(c) and not c.inst.has_meta("premio"):            # primer mueble que se abre adentro: el premio gordo
+		c.inst.set_meta("premio", true)
+		for p in tabla().premio["bunker" if c.inst.piso == 0 else "boveda"]:
+			out.append([p[0], maxi(int(round(p[1] * mult * rng.randf_range(0.8, 1.2))), 1)])
+	var total := 0.0
+	for e in m.l:
+		total += float(e[1]) + (float(e[4]) * al if e.size() > 4 else 0.0) * mult
+	var n := rng.randi_range(int(m.r[0]), int(m.r[1])) + (1 if rng.randf() < (mult - 1.0) * 0.3 else 0)
+	for _i in n:
+		var x := rng.randf() * total
+		for e in m.l:
+			x -= float(e[1]) + (float(e[4]) * al if e.size() > 4 else 0.0) * mult
+			if x <= 0.0:
+				_sumar(out, str(e[0]), rng.randi_range(int(e[2]), int(e[3])), al)
+				break
+	c.items = out
+	return out
+
+func _sumar(out: Array, id: String, n: int, al: float) -> void:
+	match id:
+		"": return
+		"ARMA":
+			id = "w_" + arma(al)
+			n = 1
+		"PISTOLA":
+			id = "w_" + str(armas_por.pistol[rng.randi() % armas_por.pistol.size()])
+			n = 1
+		"MUN", "MUNP":
+			var cal: String = municion[rng.randi() % municion.size()] if not municion.is_empty() and rng.randf() < 0.8 else ["9x19", "556", "762x39", "12ga"][rng.randi() % 4]
+			var ap := id == "MUNP" or rng.randf() < 0.08 + 0.12 * al
+			id = "ammo_%s_%s" % [cal, "ap" if ap else "std"]
+			if not Inventory.defs().has(id):
+				id = "ammo_556_std"
+	for q in out:
+		if q[0] == id and not id.begins_with("w_"):
+			q[1] = int(q[1]) + n
+			return
+	out.append([id, n])
+
+## Un arma al azar: arriba aparecen las de tirador y las caras.
+func arma(al: float) -> String:
+	var t := 0.0
+	for q in tabla().armas:
+		t += float(q[1]) + float(q[2]) * al
+	var x := rng.randf() * t
+	var clase := "rifle"
+	for q in tabla().armas:
+		x -= float(q[1]) + float(q[2]) * al
+		if x <= 0.0:
+			clase = q[0]
+			break
+	var l: Array = armas_por.get(clase, armas_por.rifle)
+	var a: String = l[rng.randi() % l.size()]
+	var b: String = l[rng.randi() % l.size()]
+	var pa := int(Firearm.all_stats()[a].get("price", 0))
+	var pb := int(Firearm.all_stats()[b].get("price", 0))
+	return (a if pa > pb else b) if rng.randf() < al * 0.8 * mult * 0.7 else (a if pa < pb else b)
+
+static func calibre(arma_id: String) -> String:
+	return Ammo.item_id(arma_id, "std").trim_suffix("_std")
+
+# ------------------------------------------------------------------------------------------------ lo que queda en el piso
+
+func cuerpo(p: Vector3, nombre: String, items: Array) -> Dictionary:
+	var c := {"i": -1, "t": "cuerpo", "p": p + Vector3(0, 0.25, 0), "yaw": 0.0, "d": [0.9, 0.4, 0.9], "alto": false, "llave": "", "cerrado": false, "hecho": false,
+		"items": items, "inst": torre.inst_en(p), "n": nombre}
+	sueltos.append(c)
+	return c
+
+func soltar(p: Vector3, items: Array) -> Dictionary:
+	for c in sueltos:                                      # al lado de algo ya suelto: se junta
+		if c.t == "suelo" and (c.p as Vector3).distance_to(p) < 0.7:
+			c.items.append_array(items)
+			_mostrar(c)
+			return c
+	var c := cuerpo(p, "", items)
+	c.t = "suelo"
+	c.hecho = true                                         # está a la vista: no hay nada que revisar
+	c.p = p + Vector3(0, 0.12, 0)
+	_mostrar(c)
+	return c
+
+## Lo suelto se ve: las armas, tiradas de costado; lo demás, un bolso de lona.
+func _mostrar(c: Dictionary) -> void:
+	if c.get("nodo") != null and is_instance_valid(c.nodo):
+		c.nodo.queue_free()
+	c.nodo = null
+	if c.items.is_empty():
+		return
+	var n := Node3D.new()
+	torre.add_child(n)
+	n.global_position = c.p - Vector3(0, 0.10, 0)
+	n.rotation.y = fposmod(c.p.x * 7.3 + c.p.z * 3.1, TAU)
+	c.nodo = n
+	var j := 0
+	var otras := false
+	for it in c.items:
+		if str(it[0]).begins_with("w_"):
+			var f := Firearm.create(str(Inventory.def(str(it[0])).weapon))
+			f.rotation = Vector3(0, PI * 0.5 + j * 0.7, PI * 0.5)
+			f.position = Vector3(0.1 * j, 0.03, 0.16 * j)
+			n.add_child(f)
+			j += 1
+		else:
+			otras = true
+	if otras:
+		var g = load("res://assets/props/items/pack_1_lp.glb")
+		if g != null:
+			var b: Node3D = g.instantiate()
+			b.rotation.x = -PI * 0.5
+			b.position = Vector3(-0.35, 0.12, 0)
+			n.add_child(b)
+	torre.suelto_nuevo.emit(n)
+
+## Los sueltos sólo se dibujan en el piso donde está el jugador.
+func ver_piso(k: int) -> void:
+	for c in sueltos:
+		if c.get("nodo") != null and is_instance_valid(c.nodo):
+			c.nodo.visible = c.inst.piso == k
+
+func vaciar(c: Dictionary) -> void:
+	if c.t == "suelo":
+		if c.items.is_empty():
+			if c.get("nodo") != null and is_instance_valid(c.nodo):
+				c.nodo.queue_free()
+			sueltos.erase(c)
+		else:
+			_mostrar(c)
+
+# ------------------------------------------------------------------------------------------------ buscar
+
+## Lo que se puede revisar cerca de `w`, mirando hacia `fw`: el más a mano, o null. Se mide a la caja del mueble, no a su centro.
+func a_mano(w: Vector3, fw: Vector3, alcance := 0.95) -> Variant:
+	var s = torre.inst_en(w)
+	var am: int = torre.ambiente(w)[1]
+	var mejor = null
+	var mv := 1e9
+	for l in [s.botines, sueltos]:
+		for c in l:
+			if c.inst != s or absf(c.p.y - w.y) > 2.2 or (c.hecho and (not (c.items is Array) or c.items.is_empty())):
+				continue
+			var d: Vector3 = (c.p - w).rotated(Vector3.UP, -float(c.yaw))
+			var g := Vector2(maxf(absf(d.x) - float(c.d[0]) * 0.5, 0.0), maxf(absf(d.z) - float(c.d[2]) * 0.5, 0.0)).length()
+			if g > alcance + 0.25:
+				continue
+			var a := Vector3(c.p.x - w.x, 0, c.p.z - w.z)
+			var m := a.normalized().dot(fw) if a.length() > 0.45 else 1.0
+			if g > alcance or m < 0.25:
+				continue
+			if am >= 0 and c.t != "cuerpo" and c.t != "suelo" and torre.ambiente(frente(c))[1] != am:
+				continue
+			var v := g - m * 0.6
+			if v < mv:
+				mv = v
+				mejor = c
+	return mejor
+
+## Punto del piso delante del mueble.
+func frente(c: Dictionary) -> Vector3:
+	if not c.has("f"):
+		var o := Vector3(0, 0, float(c.d[2]) * 0.5 + 0.45).rotated(Vector3.UP, float(c.yaw)) if c.t != "cuerpo" and c.t != "suelo" else Vector3.ZERO
+		c.f = Vector3(c.p.x, c.inst.piso * torre.ALTO, c.p.z) + o
+	return c.f

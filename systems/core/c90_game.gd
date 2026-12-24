@@ -20,6 +20,7 @@ const CamRotS := preload("res://systems/core/c90_camrot.gd")
 const SangreS := preload("res://systems/map/c90_sangre_lab.gd")
 const ManchasS := preload("res://systems/map/c90_blood.gd")
 const PartidaS := preload("res://systems/modes/partida.gd")
+const EspacioS := preload("res://systems/audio/espacio.gd")
 
 var map
 var map_script: Script = MapS          ## otro mapa con la misma interfaz (hereda de systems/map/c90_map.gd); se fija antes de agregar el nodo
@@ -29,6 +30,8 @@ var map_variante := ""                 ## tren: "_5" / "_7" / "_9" / "_11"
 var map_tam := ""                      ## "" = completo · "chico" = con pasos cerrados
 var modo := ""                         ## modo de juego (data/modos.json); "" = recorrido libre del laboratorio
 var modo_n := 5                        ## jugadores por equipo
+var torre                              ## el mapa, si es un edificio por pisos (NIGHTFALL)
+var espacio_s                          ## sonido con lugar (systems/audio/espacio.gd)
 var partida                            ## árbitro (systems/modes/partida.gd) cuando hay modo
 var hud_p                              ## marcador de la partida (systems/ui/hud_partida.gd)
 var pide_uso := false                  ## el modo ofrece una acción con USAR (plantar / desactivar)
@@ -77,11 +80,20 @@ func _ready() -> void:
 	map.build()
 	ManchasS.clear()
 	ManchasS.set_mapa(map.d)
-	preload("res://systems/audio/c90_pasos.gd").set_mapa(map.d)
+	var pasos = preload("res://systems/audio/c90_pasos.gd")
+	pasos.set_mapa(map.d)
+	torre = map if map.has_method("planta") else null       # edificio por pisos (systems/torre/torre_map.gd): él responde qué hay bajo cada pie
+	if torre:
+		pasos.torre = map
+		pasos.multinivel = true
+		ManchasS.torre = map
+	espacio_s = EspacioS.new()
+	espacio_s.torre = torre
+	add_child(espacio_s)
 	map.radius = Opt.radio
 	_apply_clean()
 	if modo != "":
-		partida = PartidaS.new()
+		partida = (load("res://systems/modes/incursion.gd") if modo == "incursion" else PartidaS).new()
 		partida.name = "Partida"
 		partida.modo = modo
 		partida.por_equipo = modo_n
@@ -93,6 +105,8 @@ func _ready() -> void:
 			_spawn_npc(n)
 	camera = CamS.new()
 	camera.target = player
+	camera.interior = torre != null
+	espacio_s.oyente = player
 	ShotsS.baked = map.baked
 	add_child(camera)
 	if map.get("alcance") != null:
@@ -142,20 +156,22 @@ func _ready() -> void:
 		_poner_jugador(l[0], l[1])
 		for a in npcs:
 			vestir(a)
-		hud_p = preload("res://systems/ui/hud_partida.gd").new()
+		hud_p = (load("res://systems/ui/hud_incursion.gd") if modo == "incursion" else preload("res://systems/ui/hud_partida.gd")).new()
 		hud_p.juego = self
 		hud_p.p = partida
 		hud_layer.add_child(hud_p)
 		partida.termino.connect(func(_r: Dictionary): controller.set_physics_process(false))
 
+## Suave: el ambiente acompaña y deja oír los pasos (dueño 24/12/2026: «los ambientes saturan, mucho ruido de agua»).
 func _sonido_ambiente() -> void:
 	var s := str(map.d.get("sonido", "interior")) if modo != "" or map_id != "" else "interior"
 	match s:
-		"agua": Sfx.ambient("amb_agua", -17.0)
-		"mar": Sfx.ambient("amb_mar", -14.0)
-		"tren": Sfx.ambient("amb_tren", -14.0)
-		"amb_wind", "exterior": Sfx.ambient("amb_viento", -17.0)
-		_: Sfx.ambient("amb_sala", -20.0)
+		"agua": Sfx.ambient("amb_agua", -24.0)
+		"mar": Sfx.ambient("amb_mar", -22.0)
+		"tren": Sfx.ambient("amb_tren", -17.0)
+		"edificio": Sfx.ambient("nf_ambiente", -20.0)
+		"amb_wind", "exterior": Sfx.ambient("amb_viento", -22.0)
+		_: Sfx.ambient("amb_sala", -23.0)
 
 ## Pone al jugador en su lugar mirando hacia el mapa.
 func _poner_jugador(donde: Vector3, hacia: Vector3) -> void:
@@ -255,6 +271,8 @@ func _spawn_player() -> void:
 	BackGear.update(player)
 	player.with_pack = true                             # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
+	if partida and partida.has_method("equipar"):            # incursión: sale con lo que hay en el alijo
+		partida.equipar(player)
 	if partida:
 		player.team = 1
 		player.died.connect(func(info: Dictionary): partida.murio_jugador(info))
@@ -271,6 +289,7 @@ func _respawn_player() -> void:
 	player.brazos = brazos
 	player.pateo.connect(camera.patada)
 	hud.player = player
+	espacio_s.oyente = player
 	controller.actor = player
 	if mirar:
 		mirar.player = player
@@ -393,8 +412,11 @@ func _dormir_lejanos(dt: float) -> void:
 			continue
 		var lejos: bool = a.global_position.distance_to(pp) > NPC_DESPIERTA_M + (4.0 if a.process_mode == Node.PROCESS_MODE_DISABLED else 0.0)
 		a.process_mode = Node.PROCESS_MODE_DISABLED if lejos else Node.PROCESS_MODE_INHERIT
+	camera.excluye.clear()
 	for dr in map.get("doors") if map.get("doors") != null else []:        # puertas vivas lejanas: sin física hasta que alguien se acerque
 		if is_instance_valid(dr):
+			if dr.is_open() and dr.leaf != null and (dr as Node3D).global_position.distance_to(pp) < 3.5:
+				camera.excluye.append(dr.leaf.get_rid())       # la hoja abierta no empuja la cámara
 			var dl: bool = (dr as Node3D).global_position.distance_to(pp) > NPC_DESPIERTA_M + 6.0
 			dr.process_mode = Node.PROCESS_MODE_DISABLED if dl else Node.PROCESS_MODE_INHERIT
 
@@ -405,7 +427,7 @@ func _vista() -> void:
 	brazos.encender(on)
 	brazos.apuntar = camera.aim_k if on else 0.0
 	if player != null and is_instance_valid(player):
-		player.ocultar_cuerpo(on)
+		player.ocultar_cuerpo(on or (camera.pegada and not camera.primera))
 		player.lado_andar = Opt.lado_andar and not on
 
 func _process(dt: float) -> void:
@@ -422,7 +444,7 @@ func _process(dt: float) -> void:
 			if on and not _keys_prev.get(k, false):
 				_inclinar(-1 if k == KEY_Q else 1)
 			_keys_prev[k] = on
-		player.lean_in = _lean_val
+		player.lean_in = _lean_val if _lean_val != 0.0 else _asomarse_solo(dt)
 		_operator_keys()
 		_update_ctx()
 		_vis_t -= dt
@@ -533,15 +555,53 @@ func _boton(n: String) -> void:
 		"vista":
 			Opt.vista = 3 if Opt.vista == 1 else 1
 			Opt.save()
-		"pack": player.backpack()
+		"pack": _mochila()
 		"ctx": _ctx_action()
 		"ctx2":
 			var c: Array = _ctx_target()
 			if c[0] == "ARRASTRAR":
 				player.revive(c[1])
 
+func _mochila() -> void:
+	if hud_p != null and hud_p.has_method("mochila"):
+		hud_p.mochila()
+	else:
+		player.backpack()
+
 func _inclinar(side: int) -> void:
 	_lean_val = 0.0 if side == 0 or is_equal_approx(_lean_val, float(side)) else float(side)
+
+## ASOMARSE SOLO (dueño 24/12/2026): dos o tres pasos lentos de costado = estás por mirar por el borde de algo, así que se inclina hacia ese lado. Se queda asomado
+## mientras no te muevas y se endereza al caminar para otro lado, correr o a los pocos segundos. El botón de inclinarse manda siempre.
+const ASOMA_M := 1.05                  ## m de costado para que se incline
+var _asoma_d := 0.0                    ## m recorridos de costado (con signo: + derecha)
+var _asoma_s := 0.0
+var _asoma_t := 0.0
+func _asomarse_solo(dt: float) -> float:
+	var v: Vector3 = player.velocity
+	v.y = 0.0
+	var f: Vector3 = player.aim_world()
+	var lat := v.dot(f.cross(Vector3.UP).normalized())
+	var ade := v.dot(f)
+	if player.gait == "run" or player.posture == "prone" or absf(ade) > maxf(0.5, absf(lat) * 0.75) or v.length() > 2.6 or player.busy():
+		_asoma_d = 0.0
+		_asoma_s = 0.0
+	elif absf(lat) > 0.25:
+		if signf(lat) != signf(_asoma_d):
+			_asoma_d = 0.0
+			_asoma_s = 0.0
+		_asoma_d += lat * dt
+		_asoma_t = 2.8
+		if absf(_asoma_d) > ASOMA_M:
+			_asoma_s = signf(_asoma_d)
+	else:
+		_asoma_t -= dt
+		if _asoma_t < 2.3 and _asoma_s == 0.0:
+			_asoma_d = 0.0
+		if _asoma_t <= 0.0:
+			_asoma_d = 0.0
+			_asoma_s = 0.0
+	return _asoma_s
 
 func _toggle_prone() -> void:
 	if player and is_instance_valid(player):
@@ -561,7 +621,7 @@ func _operator_keys() -> void:
 			match k:
 				KEY_Z: _toggle_prone()
 				KEY_X: _toggle_shoulder()
-				KEY_B: player.backpack()
+				KEY_B: _mochila()
 				KEY_V: _ctx_action()
 				KEY_T: _boton("vista")
 		_keys_prev[k] = on

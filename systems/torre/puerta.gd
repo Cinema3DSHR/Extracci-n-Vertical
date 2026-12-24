@@ -3,6 +3,7 @@ extends "res://systems/interaction/c90_door.gd"
 ## sólo abre quien lleva la tarjeta. El estado (abierta, rota) vive en el registro del piso (`reg`): al irse y volver queda como estaba.
 ## Los sonidos de abrir y cerrar se oyen de lejos y avisan a los bots (NoiseBus). Sin class_name.
 
+const ESPACIO := preload("res://systems/audio/espacio.gd")
 const MOD := preload("res://systems/torre/modulo.gd")
 const HOJA := {"metal": 0, "madera": 1, "vidriada": 2, "vidrio": 2, "blindada": 3, "ascensor": 4, "reja": 0}
 const MEDIDA := {0: Vector2(1.1, 2.3), 1: Vector2(1.1, 2.3), 2: Vector2(1.1, 2.3), 3: Vector2(1.6, 2.4), 4: Vector2(0.66, 2.2)}
@@ -126,12 +127,12 @@ func can_kick() -> bool:
 func use(a: Actor) -> void:
 	if llave != "" and locked:
 		if not torre.tiene_llave(a, llave):
-			Sfx.play("nf_tarjeta_no", handle_world(), -6.0, 1.0, 5.0, a)
+			ESPACIO.sonar("nf_tarjeta_no", handle_world(), -6.0, 1.0, 5.0, a)
 			if a.get("is_player"):
 				a.get_tree().call_group("hud", "toast", "Está cerrada: hace falta la tarjeta")
 			return
 		locked = false
-		Sfx.play("nf_tarjeta", handle_world(), -2.0, 1.0, 12.0, a)
+		ESPACIO.sonar("nf_tarjeta", handle_world(), -2.0, 1.0, 12.0, a)
 		if torre.has_signal("abrio_llave"):
 			torre.abrio_llave.emit(llave, a)
 	if is_open():
@@ -156,7 +157,7 @@ func _sonar(abre: bool, quien, violento := false) -> void:
 	var n := {"madera": "nf_puerta_madera", "blindada": "nf_puerta_boveda"}.get(_tipo, "nf_puerta_metal") as String
 	if not abre:
 		n = "nf_puerta_cierra"
-	Sfx.play(n, handle_world(), 3.0 if violento else 0.0, randf_range(0.94, 1.06), 22.0 if violento else 11.0, quien)
+	ESPACIO.sonar(n, handle_world(), 3.0 if violento else 0.0, randf_range(0.94, 1.06), 22.0 if violento else 11.0, quien)
 
 func blow(actor: Node3D, explosive: bool) -> void:
 	if explosive and llave != "":

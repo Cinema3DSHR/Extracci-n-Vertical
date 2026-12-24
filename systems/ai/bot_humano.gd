@@ -1,0 +1,861 @@
+extends "res://systems/ai/bot_tactico.gd"
+## Un RIVAL de incursión que juega como una persona: entra, revisa muebles, se lleva lo que vale, sube, cambia de arma si encuentra una mejor, se cura, escucha
+## pasos y puertas de su piso y de los de al lado, decide si va a ver, si espera en lo oscuro o si se va, y cuando le alcanza lo que juntó sube a la azotea y
+## se extrae. Cada uno decide según sus rasgos (rivales.gd) y con azar propio: nunca dos partidas iguales. En pareja, uno revisa y el otro cuida.
+## Sigue la misma simulación aunque nadie lo mire: lejos del jugador se mueve con cuentas (lejos()); cerca, con el cuerpo de verdad (tick()).
+## Lo maneja systems/modes/incursion.gd. Sin class_name (paquete de código).
+
+const RIV := preload("res://systems/ai/rivales.gd")
+
+var torre
+var perso := "tactico"
+var q := {}                             ## rasgos 0 … 1
+var par = null                          ## compañero
+var guia := true                        ## en una pareja, el que decide
+var afuera := false                     ## todavía no entró, o ya se fue
+var extrajo := false
+var entra_t := 0.0
+# lo que lleva
+var bolsa: Array = []                   ## [[id, n], …]
+var lugares := 9                        ## espacios de su mochila
+var meds := 2
+var gran := 1
+var meta := 2500                        ## con esto en la mochila se da por satisfecho
+# en qué anda
+var plan := {}                          ## {t, pos, …}
+var _ocup := 0.0                        ## s que le faltan para terminar lo que hace con las manos
+var _ocup_fin := Callable()
+var _ocup_que := ""
+var _mira_a := Vector3.ZERO
+var _hechos := 0                        ## muebles revisados en este piso
+var _cupo := 3
+var _piso_v := -1
+var _vistos := {}                       ## muebles que ya descartó
+var _decide_t := 0.0                    ## hasta cuándo no vuelve a cambiar de idea por un ruido
+var _huye_t := 0.0
+var _reac_hecha := false                ## ya decidió qué hacer al perderlo de vista
+var _gran_t := 0.0
+var _gran_a := Vector3.ZERO
+var _viaje := {}                        ## ascensor: {asc, k, fase, t}
+var _quieto_t := 0.0
+var _asoma := {}                        ## tirar asomándose: {casa, afuera, lado, t, fuera}
+var _baja_t := 0.0                      ## agachado hasta
+var bajas_vistas := 0
+
+func piso() -> int:
+	return torre.piso_de(pos().y)
+
+func valor() -> int:
+	var v := 0
+	for it in bolsa:
+		v += m.botin.valor_de(it[0]) * int(it[1])
+	return v
+
+func ocupados() -> int:
+	var n := 0
+	for it in bolsa:
+		n += ceili(float(it[1]) / maxf(Carry.stack_of(it[0]), 1.0)) if Carry.stack_of(it[0]) > 0 else 0
+	return n
+
+func tiene(id: String) -> bool:
+	for it in bolsa:
+		if it[0] == id:
+			return true
+	return false
+
+func vida() -> float:
+	return a.health / maxf(a.max_health, 1.0)
+
+func reiniciar() -> void:
+	super.reiniciar()
+	plan = {}
+	_soltar_manos()
+	_viaje = {}
+	_huye_t = 0.0
+	_asoma = {}
+
+# ------------------------------------------------------------------------------------------------ ver y oír
+
+## Lo que se ve depende de la luz: a oscuras y quieto casi no te distinguen hasta tenerte encima.
+func se_nota(r, d: float) -> float:
+	var cl: float = torre.claridad(r.pos())
+	var k := lerpf(0.13, 1.0, clampf((cl - 0.18) / 0.82, 0.0, 1.0))
+	var vel: float = Vector2(r.a.velocity.x, r.a.velocity.z).length() if r.activo or r.es_jugador else 1.6
+	k += clampf(vel / 5.0, 0.0, 1.0) * 0.30
+	if r.a.calor > 0.05:                                     # el fogonazo lo delata
+		k = 1.0
+	if r.a.posture != "stand" and vel < 0.6:
+		k *= 0.72
+	return clampf(k, 0.1, 1.0) if d > 1.8 else 1.0
+
+func _ver(dt: float) -> void:
+	var o := ojo()
+	var fw: Vector3 = a.aim_world()
+	var mejor = null
+	var claro := 1.0
+	var cand := []
+	for r in m.rivales(self):
+		var rp: Vector3 = r.pos()
+		if absf(rp.y - o.y + OJO) > 3.9:
+			continue
+		var d := o.distance_to(rp)
+		var k := se_nota(r, d)
+		if d < vista * (maxf(k, 0.55) if r == blanco and perdido_t < 1.5 else k):
+			cand.append([d * (0.6 if r == blanco else 1.0), r, k])
+	cand.sort_custom(func(x, y): return x[0] < y[0])
+	for i in mini(cand.size(), 3):
+		var r = cand[i][1]
+		var c: Vector3 = r.pecho()
+		var dir := c - o
+		var plano := Vector3(dir.x, 0, dir.z).normalized()
+		if dir.length() > 2.2 and plano.dot(fw) < (-0.2 if alerta > 0.0 else 0.25):
+			continue
+		if torre.linea(o, c) or torre.linea(o, r.ojo()):      # el pecho o la cabeza asomada
+			mejor = r
+			claro = cand[i][2]
+			break
+	if mejor != null:
+		if mejor != blanco:
+			blanco = mejor
+			visto_t = 0.0
+			_reac_hecha = false
+			m.descubrio(self, mejor)
+		ve = true
+		visto_t += dt * lerpf(0.45, 1.0, claro)
+		perdido_t = 0.0
+		ult = blanco.pos()
+		alerta = 7.0
+		m.avisar(self, blanco)
+	else:
+		ve = false
+		visto_t = maxf(visto_t - dt * 1.5, 0.0)
+		perdido_t += dt
+		if perdido_t > 9.0 or (blanco != null and not blanco.vivo):
+			if blanco != null and not blanco.vivo and perdido_t < 9.0:
+				m.cayo_cerca(self, blanco)
+			blanco = null
+
+## Un ruido: `fuerza` = radio en metros. Cada piso de por medio tapa como cinco metros. Lo que decide depende de quién es.
+func oir_de(donde: Vector3, fuerza: float, quien) -> void:
+	if ve or not vivo or afuera:
+		return
+	var dh := Vector2(donde.x - pos().x, donde.z - pos().z).length()
+	var dp: int = absi(torre.piso_de(donde.y) - piso())
+	var ef := dh + dp * 5.0
+	if ef > fuerza:
+		return
+	var err := ef * 0.10
+	_oido = donde + Vector3(randf_range(-err, err), 0, randf_range(-err, err))
+	alerta = maxf(alerta, 3.5)
+	var ahora: float = m.transcurrido
+	if ahora < _decide_t or _huye_t > 0.0 or not _viaje.is_empty() or plan.get("t", "") == "bordo":
+		return
+	_decide_t = ahora + randf_range(6.0, 12.0)
+	var tiro := fuerza > 28.0
+	var w := {"ir": q.caza * (1.0 if dp == 0 else 0.75), "acecha": 0.12 + q.espera * (0.9 if dp == 0 else 0.5), "sale": q.huye * (0.8 if tiro or dp == 0 else 0.35),
+		"sigue": 0.30 + (0.5 if ef > fuerza * 0.7 else 0.0) + (0.6 if dp > 0 else 0.0) + q.codicia * 0.25}
+	if vida() < 0.45:
+		w.ir *= 0.25
+		w.sale += 0.4
+	if par != null and par.vivo and not par.afuera:
+		w.ir *= 1.25
+	var total := 0.0
+	for k in w:
+		total += w[k]
+	var x := randf() * total
+	for k in w:
+		x -= w[k]
+		if x <= 0.0:
+			match k:
+				"ir":
+					_soltar_manos()
+					plan = {"t": "ver", "pos": _oido, "hasta": ahora + 22.0}
+				"acecha":
+					_soltar_manos()
+					_acechar(_oido, randf_range(5.0, 9.0) + q.espera * 14.0)
+				"sale":
+					_soltar_manos()
+					_irse(_oido)
+			return
+
+func oir(donde: Vector3, fuerza: float) -> void:
+	oir_de(donde, fuerza, null)
+
+# ------------------------------------------------------------------------------------------------ decidir
+
+func _pensar(dt: float) -> void:
+	_ver(dt)
+	alerta = maxf(alerta - dt, 0.0)
+	_huye_t = maxf(_huye_t - dt, 0.0)
+	orden = {"tipo": "patrulla", "radio": 0.6, "urgente": _huye_t > 0.0}
+	if piso() != _piso_v:
+		_piso_v = piso()
+		_hechos = 0
+		_cupo = roundi(randf_range(1.0, 2.5) + q.codicia * 5.0)
+	if _ocup > 0.0:
+		if ve or (_ocup_que != "cura" and alerta > 6.5):
+			_soltar_manos()
+		else:
+			return
+	if not _viaje.is_empty():
+		_en_ascensor(dt)
+		return
+	var w = a.weapon()
+	var sin_balas: bool = w != null and (w.mag == 0 or w.reloading)
+	if _cubre_t > 0.0:
+		_cubre_t -= dt
+		if _cubre_t <= 0.0:
+			_agacha = false
+	if blanco != null and (ve or perdido_t < 9.0):
+		_peleando(sin_balas)
+		return
+	_asoma = {}
+	a.lean_in = 0.0
+	if _huye_t <= 0.0 and vida() < 0.62 and meds > 0 and alerta < 4.0:
+		_agacha = true
+		_ponerse(4.2, "cura", pos() + a.aim_world(), func():
+			meds -= 1
+			a.health = minf(a.health + 55.0, a.max_health)
+			a.injuries = a.HERIDAS.new()
+			a.limb_damage = {})
+		return
+	if par != null and par.vivo and not par.afuera and not guia:
+		_cuidar()
+		return
+	if plan.is_empty() or m.transcurrido > float(plan.get("hasta", 1e9)):
+		_soltar_mueble()
+		plan = _que_hago()
+	_hacer(dt)
+
+## Qué le conviene ahora. Es lo que haría una persona: ¿ya tengo bastante?, ¿me da el tiempo?, ¿qué hay acá para revisar?
+func _que_hago() -> Dictionary:
+	var k := piso()
+	var arriba: int = torre.plantas + 1
+	var falta: float = m.tiempo
+	var viaje := (arriba - k) * 7.5 + 45.0
+	var lleno := ocupados() >= lugares
+	if perso == "emboscador" and m.transcurrido > m.dura * 0.42 and falta > viaje + 60.0 and k < arriba and _hechos > 0:
+		return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
+	if k == arriba and perso == "emboscador" and falta > 75.0 and m.heli.estado == "lejos":
+		return {"t": "acecho", "pos": m.escondite_azotea(self), "hasta": m.transcurrido + randf_range(18.0, 40.0), "mira": torre.boca(arriba, randi() % 2)}
+	if valor() >= meta or falta < viaje * 1.3 + 15.0 or (lleno and valor() > meta * 0.5) or (vida() < 0.4 and meds <= 0 and valor() > 300):
+		if k == arriba:
+			return {"t": "bordo", "pos": m.punto_heli(self)}
+		return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
+	if tiene("tarjeta_bunker") and falta > viaje + k * 7.5 + 60.0:
+		var c = m.mueble_con_llave(0, self)
+		if c != null:
+			return {"t": "mueble", "c": c, "pos": m.botin.frente(c)}
+	if k < arriba and (_hechos < _cupo or lleno):
+		var c = _elegir_mueble(k)
+		if c != null:
+			c.quien = self
+			return {"t": "mueble", "c": c, "pos": m.botin.frente(c), "hasta": m.transcurrido + 45.0}
+	if q.espera > 0.7 and randf() < 0.4 and k > 0:                # se queda un rato en lo oscuro, a ver quién pasa
+		_hechos = 0
+		var e := _rincon(pos())
+		return {"t": "acecho", "pos": e, "hasta": m.transcurrido + randf_range(10.0, 30.0), "mira": torre.boca(k, randi() % 2)}
+	var sube := 1
+	if randf() < 0.35 + (0.4 if perso == "corredor" else 0.0):
+		sube = randi_range(1, 3)
+	if randf() < 0.10 and k > 1:                                   # de vez en cuando vuelve a bajar: algo le quedó pendiente
+		sube = -1
+	var d := clampi(k + sube, 0, torre.plantas)
+	if d == k:
+		if k >= torre.plantas:
+			meta = mini(meta, maxi(valor(), 200))                      # no queda más para arriba: se conforma
+			return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
+		d = k + 1
+	return {"t": "subir", "k": d, "pos": _lugar_en(d, false)}
+
+func _elegir_mueble(k: int) -> Variant:
+	var mejor = null
+	var mv := -1e9
+	var p := pos()
+	var mio = torre.inst_en(p)
+	var am: int = torre.ambiente(p)[1]
+	for s in torre.planta(k):
+		for c in s.botines:
+			if c.hecho or _vistos.has(c) or (c.get("quien") != null and c.quien != self and c.quien.vivo):
+				continue
+			if m.botin.en_llave(c) and not (tiene("tarjeta_bunker") if k == 0 else tiene("tarjeta_boveda")):
+				continue
+			var d: float = p.distance_to(c.p)
+			if s != mio:
+				d += 9.0
+			elif torre.ambiente(m.botin.frente(c))[1] != am:
+				d += 4.0
+			var v: float = m.interes(c.t) * (0.5 + q.codicia) - d * (0.9 - 0.35 * q.codicia) + randf() * 9.0
+			if v > mv:
+				mv = v
+				mejor = c
+	return mejor
+
+func _soltar_mueble() -> void:
+	if plan.has("c") and plan.c.get("quien") == self:
+		plan.c.quien = null
+
+## Un lugar cualquiera de ese piso para ir.
+func _lugar_en(k: int, techo: bool) -> Vector3:
+	if techo:
+		return m.punto_heli(self)
+	var l: Array = torre.planta(k)
+	var s = l[randi() % l.size()]
+	if s.botines.is_empty():
+		s = l[0]
+	if not s.botines.is_empty():
+		for _i in 6:
+			var c = s.botines[randi() % s.botines.size()]
+			if not m.botin.en_llave(c):
+				return m.botin.frente(c)
+	return torre.boca(k, randi() % 2)
+
+func _hacer(_dt: float) -> void:
+	var d: Vector3 = plan.pos
+	var cerca: bool = Vector2(d.x - pos().x, d.z - pos().z).length() < float(plan.get("radio", 0.75)) and absf(d.y - pos().y) < 0.9
+	match str(plan.t):
+		"subir":
+			if cerca or (piso() == int(plan.k) and int(plan.k) <= torre.plantas and randf() < 0.25):
+				plan = {}
+				return
+			if absi(int(plan.k) - piso()) >= 3 and not plan.has("a_pie"):
+				if randf() < (0.75 if absi(int(plan.k) - piso()) > 6 else 0.45) - q.sigilo * 0.35:
+					var asc = torre.ascensores[randi() % torre.ascensores.size()]
+					_viaje = {"asc": asc, "k": int(plan.k), "fase": "ir", "t": 0.0}
+					return
+				plan.a_pie = true
+		"mueble":
+			var c: Dictionary = plan.c
+			if c.hecho and (not (c.items is Array) or c.items.is_empty()):
+				_soltar_mueble()
+				plan = {}
+				return
+			if cerca or (llego() and pos().distance_to(d) < 1.4):
+				_revisar(c)
+				return
+		"ver":
+			if cerca or pos().distance_to(d) < 2.0:                  # no era nada… o ya se fue
+				_oido = null
+				plan = {}
+				if q.espera > 0.5 and randf() < 0.5:
+					_acechar(d, randf_range(4.0, 9.0))
+				return
+		"acecho":
+			if cerca:
+				_agacha = true
+				_oido = plan.get("mira", _oido)
+				return
+		"bordo":
+			m.quiere_heli(self)
+			var p: Vector3 = m.punto_heli(self)
+			if p.distance_to(d) > 0.5:
+				plan.pos = p
+				d = p
+			if cerca:
+				_agacha = m.heli.estado != "posado"
+				_oido = torre.boca(torre.plantas + 1, int(m.transcurrido / 4.0) % 2)
+				return
+	_caminar_a(d)
+
+func _caminar_a(d: Vector3) -> void:
+	if (d.distance_to(_destino) > 0.6 or ri >= ruta.size()) and Time.get_ticks_msec() > _ir_ms:
+		_ir(d)
+		if ruta.is_empty():                                      # no hay camino: otra idea
+			if plan.has("c"):
+				_vistos[plan.c] = true
+			_soltar_mueble()
+			plan = {}
+
+# ------------------------------------------------------------------------------------------------ con las manos
+
+func _ponerse(seg: float, que: String, mira: Vector3, fin: Callable) -> void:
+	_ocup = seg
+	_ocup_que = que
+	_ocup_fin = fin
+	_mira_a = mira
+	ruta = PackedVector3Array()
+	ri = 0
+	if activo:
+		_gesto()
+
+func _gesto() -> void:
+	if _ocup > 0.4 and a.state == Actor.State.GROUND and not a.busy():
+		a.loot(_ocup + 0.2, func(): pass, "tapa" if _ocup_que == "tapa" else "")
+
+func _soltar_manos() -> void:
+	if _ocup <= 0.0:
+		return
+	_ocup = 0.0
+	_ocup_fin = Callable()
+	if a != null and a.state == Actor.State.ACTION:
+		a.state = Actor.State.GROUND
+		a.action_progress = -1.0
+		a._anim = ""
+
+func _manos(dt: float) -> void:
+	_ocup -= dt
+	if _ocup <= 0.0:
+		_ocup = 0.0
+		var f := _ocup_fin
+		_ocup_fin = Callable()
+		if f.is_valid():
+			f.call()
+
+## Lo pasó de simulado a cuerpo de verdad: si estaba revisando algo, que se lo vea revisar.
+func desperto() -> void:
+	if _ocup > 0.0:
+		_gesto()
+	if a.weapons.has("primary") and (a.weapons.primary as Firearm).id != arma:
+		_armarse(arma)
+
+func _revisar(c: Dictionary) -> void:
+	var mu: Dictionary = m.botin.mueble(c.t)
+	m.suena_mueble(c, a, self)
+	_ponerse(float(mu.s) * randf_range(1.0, 1.5), "tapa" if not mu.pie and c.t != "cuerpo" else "revisa", c.p, func():
+		m.botin.llenar(c)
+		c.hecho = true
+		_hechos += 1
+		_vistos[c] = true
+		_guardar_de(c)
+		_soltar_mueble()
+		plan = {})
+
+## Se lleva lo que más vale por lugar, hasta llenar la mochila. Una tarjeta a veces la reconoce y a veces la deja.
+func _guardar_de(c: Dictionary) -> void:
+	var l: Array = c.items
+	l.sort_custom(func(x, y): return m.botin.valor_de(x[0]) > m.botin.valor_de(y[0]))
+	for it in l.duplicate():
+		var id: String = it[0]
+		var df := Inventory.def(id)
+		var t := str(df.get("type", ""))
+		if t == "llave":
+			if randf() < 0.45 and m.tiempo > 150.0:
+				bolsa.append(it)
+				l.erase(it)
+			continue
+		if t == "arma":
+			var nueva := str(df.weapon)
+			if str(Firearm.all_stats()[nueva].get("hold", "rifle")) != "pistol" and int(Firearm.all_stats()[nueva].price) > int(Firearm.all_stats()[arma].price) * 1.25:
+				l.erase(it)
+				l.append(["w_" + arma, 1])
+				arma = nueva
+				if activo:
+					_armarse(arma)
+			continue
+		if t == "medico":
+			if meds < 4:
+				meds += int(it[1])
+				l.erase(it)
+			continue
+		if t == "explosivo":
+			if gran < 3 and id == "g_frag":
+				gran += int(it[1])
+				l.erase(it)
+			continue
+		if m.botin.valor_de(id) < 20 or t == "municion":
+			continue
+		var st := maxi(Carry.stack_of(id), 1)
+		if ocupados() + ceili(float(it[1]) / st) <= lugares:
+			l.erase(it)
+			var puesto := false
+			for b in bolsa:
+				if b[0] == id:
+					b[1] = int(b[1]) + int(it[1])
+					puesto = true
+			if not puesto:
+				bolsa.append(it)
+	m.botin.vaciar(c)
+
+func _armarse(id: String) -> void:
+	var w: Firearm = a.give_weapon("primary", id)
+	w.mag = w.mag_cap()
+	a.equip_now("primary")
+	m.juego.vestir(a)
+
+## El que cuida: cerca del que revisa, mirando hacia afuera; si el otro camina, lo sigue a dos pasos.
+func _cuidar() -> void:
+	var g: Vector3 = par.pos()
+	plan = {"t": "cuida", "pos": g}
+	if not par._viaje.is_empty() and par._viaje.fase in ["espera", "entra", "adentro"] and _viaje.is_empty() and par.piso() == piso():
+		_viaje = {"asc": par._viaje.asc, "k": par._viaje.k, "fase": "ir", "t": 0.0}
+		return
+	var d := pos().distance_to(g)
+	if par._ocup > 0.0 and d < 5.0 and absf(g.y - pos().y) < 0.5:
+		if m.transcurrido > float(get_meta("cuida_t", 0.0)):
+			set_meta("cuida_t", m.transcurrido + randf_range(3.0, 6.0))
+			var p: Vector3 = nav.azar_cerca(g, 2.8)
+			if torre.ambiente(p)[1] == torre.ambiente(g)[1] and p.distance_to(g) > 1.2:
+				_ir(p)
+		_mira_a = pos() * 2.0 - g
+		_agacha = q.sigilo > 0.5
+		_oido = pos() + (pos() - g).normalized() * 6.0
+		return
+	if d > 2.6:
+		_caminar_a(nav.azar_cerca(g, 1.4))
+	elif ri < ruta.size():
+		ri = ruta.size()
+
+# ------------------------------------------------------------------------------------------------ esconderse e irse
+
+## Un rincón para esperar en este piso: a oscuras, cubierto y que no sea en medio del paso.
+func _rincon(de: Vector3) -> Vector3:
+	var mejor := pos()
+	var mv := -1e9
+	for _i in 9:
+		var p: Vector3 = nav.azar_cerca(pos(), 9.0)
+		if absf(p.y - pos().y) > 0.5:
+			continue
+		var i: int = nav.cerca(p)
+		var v: float = (1.0 - torre.claridad(p)) * 5.0 + nav.cobertura(i, de - p) * 1.6 - p.distance_to(pos()) * 0.25 + randf() * 1.5
+		if p.distance_to(de) < 3.5:
+			v -= 4.0
+		if v > mv:
+			mv = v
+			mejor = p
+	return mejor
+
+func _acechar(de: Vector3, seg: float) -> void:
+	_soltar_mueble()
+	plan = {"t": "acecho", "pos": _rincon(de), "hasta": m.transcurrido + seg, "mira": de}
+	if q.sigilo > 0.7 and randf() < 0.6:                       # si tiene la llave de la luz a mano, la apaga: a oscuras juega él
+		m.apagar_cerca(self)
+
+## Se va: lejos de `de`, a otra ala o a otro piso, sin frenar a pelear.
+func _irse(de: Vector3) -> void:
+	_soltar_mueble()
+	_huye_t = randf_range(4.0, 7.0)
+	_asoma = {}
+	var k := piso()
+	var d := pos()
+	if randf() < 0.5 and k > 0 and k <= torre.plantas:
+		d = _lugar_en(clampi(k + (1 if randf() < 0.65 else -1), 0, torre.plantas), false)
+	else:
+		var mv := -1e9
+		for _i in 7:
+			var p: Vector3 = nav.azar_cerca(pos() + (pos() - de).normalized() * 9.0, 9.0)
+			var v := p.distance_to(de) - p.distance_to(pos()) * 0.4
+			if absf(p.y - pos().y) < 0.5 and v > mv:
+				mv = v
+				d = p
+	plan = {"t": "sale", "pos": d, "hasta": m.transcurrido + 14.0}
+	_ir(d)
+
+# ------------------------------------------------------------------------------------------------ pelear
+
+func _peleando(sin_balas: bool) -> void:
+	var mal := vida() < 0.42
+	if _huye_t > 0.0:
+		if llego():
+			_huye_t = 0.0
+		return
+	if (mal and randf() < 0.10 + q.huye * 0.30) or (ve and randf() < q.huye * 0.012):       # le va mal: corta y se va
+		if gran > 0 and randf() < q.granada and ve:
+			_lanzar(ult)
+		_irse(ult)
+		return
+	if sin_balas and _cubre_t <= 0.0:
+		var c: Array = nav.buscar_cobertura(pos(), blanco.pos())
+		if c[0] >= 0:
+			_ir(nav.punto(c[0]))
+			_agacha = c[1] == 1
+			_cubre_t = randf_range(1.6, 3.0)
+		return
+	if ve:
+		if _asoma.is_empty() and _cubre_t <= 0.0 and activo and randf() < 0.05 + q.sigilo * 0.10 + (0.15 if mal else 0.0):
+			_buscar_esquina()
+		return
+	if perdido_t < 0.7 or _reac_hecha:
+		if plan.get("t", "") in ["caza", "acecho", "ver", "sale"]:
+			if plan.t == "caza" and pos().distance_to(plan.pos) < 1.6:
+				plan = {}
+				perdido_t = 9.0                                         # llegó y no hay nadie
+				blanco = null
+				return
+			_hacer(0.0)
+		return
+	# lo perdió de vista: una sola decisión, la suya
+	_reac_hecha = true
+	_asoma = {}
+	a.lean_in = 0.0
+	var d: float = pos().distance_to(ult)
+	if gran > 0 and activo and absf(ult.y - pos().y) < 1.0 and d > 4.5 and d < 15.0 and randf() < q.granada * 0.75:
+		_lanzar(ult)
+		if q.sigilo > 0.6:                                          # granada y desaparece
+			_irse(ult)
+			return
+	var x := randf()
+	if x < q.caza:
+		_soltar_mueble()
+		plan = {"t": "caza", "pos": ult, "hasta": m.transcurrido + 14.0}
+	elif x < q.caza + q.huye * 0.5 or mal:
+		_irse(ult)
+	else:
+		_acechar(ult, randf_range(3.0, 6.0) + q.espera * 9.0)
+
+func _lanzar(p: Vector3) -> void:
+	if not activo or a.busy() or _gran_t > 0.0:
+		return
+	_gran_t = 1.5
+	_gran_a = p
+	gran -= 1
+	a.grenades["frag"] = 1
+	a.grenade_kind = "frag"
+
+## Inclinación con que hay que tirarla para que caiga a `d` metros (la misma cuenta que c90_actor.grenade_velocity).
+static func _pitch_granada(d: float) -> float:
+	var mejor := 0.0
+	var md := 1e9
+	for i in 14:
+		var e := -0.55 + i * 0.1
+		var vy := 3.2 + 9.0 * sin(e)
+		var t := (vy + sqrt(vy * vy + 2.0 * 9.8 * 1.5)) / 9.8
+		var x := 9.0 * cos(e) * t + 1.2                          # rueda un poco
+		if absf(x - d) < md:
+			md = absf(x - d)
+			mejor = e
+	return mejor
+
+## Una esquina para tirar asomándose: un punto cubierto y, al lado, otro desde donde se lo ve.
+func _buscar_esquina() -> void:
+	var c: Array = nav.buscar_cobertura(pos(), ult, 5.0)
+	if c[0] < 0:
+		return
+	var casa: Vector3 = nav.punto(c[0])
+	var hacia := ult - casa
+	hacia.y = 0.0
+	hacia = hacia.normalized()
+	var der := hacia.cross(Vector3.UP)
+	if c[1] == 1:                                               # cobertura baja: se para a tirar y se agacha
+		_asoma = {"casa": casa, "afuera": casa, "lado": 0.0, "t": 0.0, "fuera": false, "hasta": 9.0}
+	else:
+		for s in ([1.0, -1.0] if randf() < 0.5 else [-1.0, 1.0]):
+			var p: Vector3 = casa + der * s * 0.75
+			if nav.recto(casa, p) and torre.linea(p + Vector3(0, OJO, 0), ult + Vector3(0, 1.2, 0)):
+				_asoma = {"casa": casa, "afuera": p, "lado": s, "t": 0.0, "fuera": false, "hasta": 9.0}
+				break
+	if not _asoma.is_empty():
+		_ir(casa)
+
+func _pelear(dt: float, dir: Vector3, dist: float, fw: Vector3, w) -> void:
+	var inp = a.inp
+	if _huye_t > 0.0:                                          # corre; si lo tiene enfrente y cerca, igual tira
+		_andar(dt, inp)
+		if ve and dist < 7.0:
+			_gatillo(dt, dir, dist, fw, w)
+		return
+	if _asoma.is_empty() or _cubre_t > 0.0:
+		super._pelear(dt, dir, dist, fw, w)
+		return
+	var e := _asoma
+	e.hasta -= dt
+	if e.hasta <= 0.0 or dist < 2.5:
+		_asoma = {}
+		a.lean_in = 0.0
+		return
+	if ri < ruta.size():                                       # todavía va hacia la esquina
+		_andar(dt, inp)
+		_gatillo(dt, dir, dist, fw, w)
+		return
+	e.t -= dt
+	if e.t <= 0.0:
+		e.fuera = not e.fuera
+		e.t = randf_range(0.9, 1.9) if e.fuera else randf_range(0.6, 1.5 + q.sigilo)
+	var p: Vector3 = e.afuera if e.fuera else e.casa
+	var d := p - pos()
+	if Vector2(d.x, d.z).length() > 0.12:
+		inp.move = Vector2(d.x, -d.z).normalized() * 0.5
+	a.lean_in = float(e.lado) if e.fuera else 0.0
+	inp.crouch = not e.fuera
+	if e.fuera:
+		_gatillo(dt, dir, dist, fw, w)
+
+## Sólo la parte del gatillo de la pelea de siempre.
+func _gatillo(dt: float, dir: Vector3, dist: float, fw: Vector3, w) -> void:
+	var mv: Vector2 = a.inp.move
+	var cr: bool = a.inp.crouch
+	var c0 := _cubre_t
+	var r0 := ri
+	var mt := _mov_t
+	_mov_t = 1.0
+	var mv0 := _mov
+	_mov = Vector3.ZERO
+	_cubre_t = 0.0
+	var o0 := orden
+	orden = {}
+	super._pelear(0.0 if dt <= 0.0 else dt, dir, dist, fw, w)
+	orden = o0
+	_cubre_t = c0
+	_mov = mv0
+	_mov_t = mt
+	ri = r0
+	a.inp.move = mv
+	a.inp.crouch = cr
+
+# ------------------------------------------------------------------------------------------------ cuerpo de verdad
+
+func _prisa() -> float:
+	if _huye_t > 0.0 or _cubre_t > 0.0:
+		return 1.0
+	if not _viaje.is_empty():
+		return 0.7
+	var p := lerpf(1.0, 0.62, q.sigilo)
+	match str(plan.get("t", "")):
+		"ver", "caza": p = lerpf(1.0, 0.45, q.sigilo)               # el agresivo corre al ruido; el sigiloso se acerca despacio
+		"acecho": p = 0.55
+		"cuida": p = 1.0 if par != null and pos().distance_to(par.pos()) > 5.0 else 0.65
+		"bordo": p = 0.95
+	if alerta > 0.0 and _oido != null and q.caza < 0.8:
+		p = minf(p, 0.55)
+	if m.tiempo < 100.0 and str(plan.get("t", "")) == "subir":
+		p = 1.0
+	return p
+
+func tick(dt: float) -> void:
+	var inp = a.inp
+	if _gran_t > 0.0:
+		_gran_t -= dt
+		inp.move = Vector2.ZERO
+		inp.fire = false
+		var d := _gran_a - pos()
+		var f := Vector2(d.x, -d.z)
+		if f.length() > 0.1:
+			inp.aim = f.normalized()
+		a.pitch = _pitch_granada(f.length())
+		inp.grenade = _gran_t > 1.1 and _gran_t < 1.42                # apretar, apuntar y soltar
+		return
+	inp.grenade = false
+	if _ocup > 0.0:
+		inp.move = Vector2.ZERO
+		inp.fire = false
+		var d := _mira_a - pos()
+		if Vector2(d.x, d.z).length() > 0.15:
+			inp.aim = Vector2(d.x, -d.z).normalized()
+		_manos(dt)
+		_piensa -= dt
+		if _piensa <= 0.0:
+			_piensa = 0.2
+			_pensar(0.2)
+		return
+	super.tick(dt)
+	_puertas()
+	_esquina(dt)
+
+## Las puertas cerradas del camino se abren (el agresivo, a las patadas si está peleando).
+var _puerta_t := 0.0
+func _puertas() -> void:
+	if m.transcurrido < _puerta_t or ri >= ruta.size():
+		return
+	var v = torre.puerta_cerrada(pos() + a.velocity.normalized() * 0.35, 1.0)
+	if v == null:
+		return
+	_puerta_t = m.transcurrido + 1.1
+	var n = torre.nodo_puerta(v)
+	if n == null:
+		return
+	if v.has("llave") and n.locked:
+		if not tiene(str(v.llave)):
+			if plan.has("c"):
+				_vistos[plan.c] = true
+			_soltar_mueble()
+			plan = {}
+			ruta = PackedVector3Array()
+			return
+		n.locked = false
+		torre.abrio_llave.emit(str(v.llave), a)
+	if alerta > 2.0 and q.sigilo < 0.35 and blanco != null and a.has_method("door_kick") and n.can_kick():
+		a.door_kick(n)
+	elif not a.busy():
+		a.door_open(n)
+
+## Dobla una esquina despacio y asomándose, no de cuerpo entero.
+func _esquina(dt: float) -> void:
+	if ve or not _asoma.is_empty() or _huye_t > 0.0:
+		return
+	var lado := 0.0
+	if (alerta > 0.0 or q.sigilo > 0.65) and ri < ruta.size() - 1 and str(plan.get("t", "")) in ["ver", "caza", "acecho", "mueble"]:
+		var u := ruta[ri] - pos()
+		var v := ruta[ri + 1] - ruta[ri]
+		u.y = 0.0
+		v.y = 0.0
+		if u.length() < 1.3 and u.length() > 0.05 and v.length() > 0.05:
+			var g := u.normalized().signed_angle_to(v.normalized(), Vector3.UP)
+			if absf(g) > 0.75:
+				lado = -signf(g)                                       # gira a la izquierda = se asoma a la izquierda
+	a.lean_in = move_toward(a.lean_in, lado, dt * 5.0)
+
+# ------------------------------------------------------------------------------------------------ simulado
+
+func lejos(dt: float) -> void:
+	if _ocup > 0.0:
+		_manos(dt)
+		_piensa -= dt
+		if _piensa <= 0.0:
+			_piensa = randf_range(0.3, 0.42)
+			_pensar(0.35)
+		return
+	var p0: Vector3 = a.global_position
+	super.lejos(dt)
+	var d := Vector2(a.global_position.x - p0.x, a.global_position.z - p0.z).length()
+	if d <= 0.0:
+		return
+	if _prisa() < 0.7 and _huye_t <= 0.0:                        # el sigiloso tarda más también cuando no se lo ve
+		a.global_position = p0.lerp(a.global_position, 0.62)
+		d *= 0.62
+	if m.transcurrido > _puerta_t:
+		var v = torre.puerta_cerrada(pos(), 0.75)
+		if v != null and (not v.has("llave") or tiene(str(v.llave))):
+			_puerta_t = m.transcurrido + 0.8
+			m.abre_lejos(self, v)
+	m.paso_lejos(self, d, _prisa())
+
+# ------------------------------------------------------------------------------------------------ ascensor
+
+func _en_ascensor(dt: float) -> void:
+	var v := _viaje
+	var asc = v.asc
+	v.t += dt
+	var k := piso()
+	var frente: Vector3 = asc.puerta_en(k) + Vector3(0, 0, asc.lado * 1.15)
+	if v.t > 60.0 or (ve and v.fase in ["ir", "espera"]):
+		_viaje = {}
+		plan.a_pie = true
+		return
+	match str(v.fase):
+		"ir":
+			if pos().distance_to(frente) < 0.9:
+				v.fase = "espera"
+				asc.pedir(k, a)
+			else:
+				_caminar_a(frente)
+		"espera":
+			_oido = asc.puerta_en(k)
+			if asc.piso == k and asc.estado == "abierto":
+				v.fase = "entra"
+				_ir(asc.cabina_en(k))
+			elif asc.estado == "quieto" and asc.piso != k:
+				asc.pedir(k, a)
+			elif asc.piso == k and asc.estado in ["quieto", "cierra"]:
+				asc.pedir(k, a)
+		"entra":
+			if asc.adentro(pos()) and absf(pos().z * asc.lado - 1.0) < 0.55:
+				v.fase = "adentro"
+				asc.pedir(int(v.k), a)
+				ruta = PackedVector3Array()
+			elif not (asc.piso == k and asc.estado == "abierto") and not asc.adentro(pos()):
+				v.fase = "espera"
+				_ir(frente)
+			else:
+				_caminar_a(asc.cabina_en(k))
+		"adentro":
+			_oido = asc.puerta_en(k)
+			if k == int(v.k) and asc.piso == k and asc.estado == "abierto":
+				v.fase = "sale"
+				_ir(asc.puerta_en(k) + Vector3(0, 0, asc.lado * 1.4))
+			elif asc.estado == "quieto" and asc.cola.is_empty():
+				asc.pedir(int(v.k), a)
+		"sale":
+			if not asc.adentro(pos()) and absf(pos().z) > 2.3:
+				_viaje = {}
+				plan = {}
+			elif ri >= ruta.size():
+				_ir(asc.puerta_en(k) + Vector3(0, 0, asc.lado * 1.4))

@@ -2310,5 +2310,113 @@
   "value": 140,
   "heal": 30,
   "icon": "surgical_kit"
+ },
+ "oro_lingote": {
+  "name": "Lingote de oro",
+  "type": "especial",
+  "value": 2400,
+  "icon": "it_lingote"
+ },
+ "oro_monedas": {
+  "name": "Monedas de oro",
+  "type": "componente",
+  "value": 260,
+  "icon": "it_monedas_oro"
+ },
+ "joyas": {
+  "name": "Estuche de joyas",
+  "type": "especial",
+  "value": 900,
+  "icon": "it_joyas"
+ },
+ "reloj": {
+  "name": "Reloj de lujo",
+  "type": "componente",
+  "value": 420,
+  "icon": "it_reloj"
+ },
+ "cuadro": {
+  "name": "Cuadro enrollado",
+  "type": "especial",
+  "value": 1600,
+  "icon": "it_cuadro"
+ },
+ "documentos": {
+  "name": "Documentos confidenciales",
+  "type": "especial",
+  "value": 520,
+  "icon": "it_documentos"
+ },
+ "placa_video": {
+  "name": "Placa de video",
+  "type": "especial",
+  "value": 780,
+  "icon": "it_placa"
+ },
+ "ram": {
+  "name": "Memorias RAM",
+  "type": "componente",
+  "value": 160,
+  "icon": "it_ram"
+ },
+ "telefono": {
+  "name": "Teléfono",
+  "type": "componente",
+  "value": 130,
+  "icon": "it_telefono"
+ },
+ "notebook": {
+  "name": "Notebook",
+  "type": "especial",
+  "value": 380,
+  "icon": "it_notebook"
+ },
+ "whisky": {
+  "name": "Whisky añejo",
+  "type": "especial",
+  "value": 240,
+  "icon": "it_whisky"
+ },
+ "comida": {
+  "name": "Comida enlatada",
+  "type": "componente",
+  "value": 18,
+  "icon": "it_comida"
+ },
+ "herramienta": {
+  "name": "Juego de herramientas",
+  "type": "componente",
+  "value": 110,
+  "icon": "it_herramienta"
+ },
+ "cobre": {
+  "name": "Rollo de cobre",
+  "type": "componente",
+  "value": 95,
+  "icon": "it_cobre"
+ },
+ "cigarros": {
+  "name": "Caja de cigarros",
+  "type": "componente",
+  "value": 55,
+  "icon": "it_cigarros"
+ },
+ "prototipo": {
+  "name": "Prototipo NIGHTFALL",
+  "type": "especial",
+  "value": 4200,
+  "icon": "it_prototipo"
+ },
+ "tarjeta_boveda": {
+  "name": "Tarjeta de la bóveda",
+  "type": "llave",
+  "value": 0,
+  "icon": "it_tarjeta"
+ },
+ "tarjeta_bunker": {
+  "name": "Tarjeta del BÚNKER",
+  "type": "llave",
+  "value": 0,
+  "icon": "it_tarjeta_roja"
  }
 }
