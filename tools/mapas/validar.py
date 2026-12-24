@@ -169,6 +169,10 @@ for n, c in enumerate(capas):
     for q in S.get("caidas", []):
         x0, z0, x1, z1 = q["rect"]
         if abs(q["y"] - np.nanmax(c["y"])) < 0.3: mal[rect_sl(x0, z0, x1, z1)] = False
+    for (px, py, pz) in S.get("portales", []):              # donde un módulo se engancha con otro sigue el piso del vecino
+        if abs(py - np.nanmax(c["y"])) < 0.3: mal[rect_sl(px - 1.0, pz - 1.0, px + 1.0, pz + 1.0)] = False
+    for q in S.get("enganches", []):                        # y donde arranca el tramo de escalera del módulo de arriba
+        if abs(q["y"] - np.nanmax(c["y"])) < 0.3: mal[rect_sl(*q["rect"])] = False
     if mal.any():
         lab, k = ndi.label(ndi.binary_dilation(mal, iterations=3))
         for (j, i) in ndi.center_of_mass(mal, lab, range(1, k + 1)): fallas.append(f"{c['n']}: borde sin baranda (se cae al vacío) cerca de ({rx + i * PASO:.1f}, {rz + j * PASO:.1f})")
@@ -285,6 +289,15 @@ for n, c in enumerate(capas):
             if q.size == 0 or q.max() < 1.0: continue
             a, b = np.unravel_index(q.argmax(), q.shape); j2, i2 = j + a, i + b
             pid[ids(n, j2, i2)] = len(puntos); puntos.append((XS[i2], float(c["y"][j2, i2]), ZS[j2], float(dist[j2, i2]) * PASO, n, j2, i2))
+portales = []                                    # módulos que se enganchan con otros: puntos fijos (x, y, z) que siempre están en la red
+for (x, y, z) in S.get("portales", []) + ([[a["c"][0], a["y"], a["c"][1]] for a in S["accesos"]] if S.get("modulo") else []):      # en los módulos, también cada puerta
+    for n, c in enumerate(capas):
+        j2, i2 = int((z - rz) / PASO), int((x - rx) / PASO)
+        if c["rampa"] or not (0 <= j2 < NZ and 0 <= i2 < NX) or not LL[n][j2, i2] or abs(float(c["y"][j2, i2]) - y) > 0.1: continue
+        k = pid.get(ids(n, j2, i2))
+        if k is None: k = len(puntos); pid[ids(n, j2, i2)] = k; puntos.append((XS[i2], float(c["y"][j2, i2]), ZS[j2], float(ndi.distance_transform_edt(LL[n])[j2, i2]) * PASO, n, j2, i2))
+        portales.append(k); break
+    else: fallas.append(f"portal ({x}, {y}, {z}): no se llega caminando"); portales.append(-1)
 nodos = np.array(list(pid.keys()))
 P3 = np.array([[p[0], p[1], p[2]] for p in puntos])
 # conexión directa: dos puntos a ≤ 1,9 m con camino recto libre (se muestrea) por capas compatibles
@@ -381,6 +394,7 @@ if "--nav" in sys.argv and (not fallas or "--igual" in sys.argv):
     ok = np.nonzero(cn == grande)[0]; nuevo = {int(k): q for q, k in enumerate(ok)}
     nav = {"p": [round(float(v), 2) for k in ok for v in P3[k]], "c": [int(cob[k]) for k in ok], "l": [round(puntos[k][3], 2) for k in ok],
            "e": [w for a, b in con if cn[a] == grande for w in (nuevo[int(a)], nuevo[int(b)])]}
+    if portales: nav["q"] = [nuevo[k] for k in portales]
     ruta = os.path.join(os.path.dirname(RUTA), os.path.basename(RUTA).replace("mapa", "nav")); json.dump(nav, open(ruta, "w"), separators=(",", ":"))
     print(f"  nav: {len(ok)} puntos · {len(nav['e']) // 2} conexiones · {os.path.getsize(ruta) // 1024} KB")
 if "--imagen" in sys.argv:

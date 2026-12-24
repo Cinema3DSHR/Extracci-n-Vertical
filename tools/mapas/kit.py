@@ -249,7 +249,7 @@ class Mapa:
                 self.bloque(x0 + (x1 - x0) * tm, z0 + (z1 - z0) * tm, ya, L / tr + 0.02, alto + abs(y1 - y) / tr, 0.09, ang, jugador=True, tag="baranda")
 
     # -------------------------------------------------------------------------------------------- escaleras
-    def escalera(self, x0, z0, x1, z1, y0, y1, sube, tipo="metal", m="peldano", m_estr="acero_estructura", barandas="ambas", n="Escalera", macizo=False):
+    def escalera(self, x0, z0, x1, z1, y0, y1, sube, tipo="metal", m="peldano", m_estr="acero_estructura", barandas="ambas", n="Escalera", macizo=False, abajo=True):
         """Un tramo recto en el rectángulo, subiendo hacia `sube` (n/s/e/o) de y0 a y1. Escalones de ≤ 0,18 m con huella ≥ 0,26 m (se exige).
         Para el juego es una RAMPA invisible que sigue los escalones. barandas: ambas | izq | der | '' (izq/der según se sube)."""
         x0, x1 = sorted((x0, x1)); z0, z1 = sorted((z0, z1))
@@ -287,7 +287,7 @@ class Mapa:
                 a, b = pt(ini, lado * (W / 2 - 0.03), y0), pt(fin, lado * (W / 2 - 0.03), y1)
                 self.baranda(a[0], a[2], b[0], b[2], y0, y1=y1, alto=1.0, paso=1.3, rodapie=False)
         # debajo de la escalera no se camina donde no da la cabeza (≈ 1,95 m)
-        tr = max(3, int(L / 0.6))
+        tr = max(3, int(L / 0.6)) if abajo else 0                      # abajo=False: escalera apilada (abajo hay otra igual, no piso)
         for k in range(tr):
             ya, yb = y0 + H * k / tr, y0 + H * (k + 1) / tr
             if ya > y0 + 2.05: break
