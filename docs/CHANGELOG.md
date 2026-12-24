@@ -3,10 +3,10 @@
 ## 0.97 Sonidos nuevos · miras con punto · disparar y girar con el mismo dedo · reaparición repartida
 Pedido del dueño (24/12/2026), con dos fotos del teléfono (AUG en PATIO 9 y M4A1 en EXPRESO 47).
 - **Inclinarse:** la imagen rotaba para el lado contrario (inclinado a la izquierda parecía caer a la derecha), en las dos vistas. Corregido (`c90_camera.gd`).
-- **Miras:** el arma se alineaba por el borde de arriba del visor, así que el marco tapaba el punto de impacto. Ahora se alinea por el centro del visor o del anillo en las 17 armas que lo necesitaban (`mira_d` en `data/agarres_1p.json`). AUG, M4A1 y CQB M4 llevan **punto rojo con aro**, que no depende del láser.
+- **Miras:** el arma se alineaba por el borde de arriba del visor, así que el marco tapaba el punto de impacto. Ahora se alinea por el centro del visor o del anillo en las 16 armas que lo necesitaban (`mira_d` en `data/agarres_1p.json`). AUG, M4A1 y CQB M4 llevan **punto rojo con aro**, que no depende del láser.
 - **Botón LÁSER** en la pantalla: se prende y se apaga jugando, también con la mira puesta.
 - **Segundo botón de disparo:** es un botón más; se mueve y se agranda en Ajustes → Controles → EDITAR. Antes sólo se corría con + y −, y de fábrica quedaba encima de GRANADA.
-- **Disparar y girar con el mismo dedo:** anda con los dos botones de disparo y con MIRA, con su propia sensibilidad («mientras disparás»).
+- **Disparar y girar con el mismo dedo** (con toques simulados la 0.96 ya giraba, así que la falla del teléfono no se pudo reproducir): anda con los dos botones de disparo y con MIRA, con su propia sensibilidad («mientras disparás»).
 - **Opciones nuevas (Controles):** el botón de disparo también levanta la mira; sensibilidad al apuntar con la mira (además ahora se descuenta solo el aumento de la mira).
 - **Sonidos nuevos, hechos con ElevenLabs** (124 archivos, paquete `sonidos` de 2,1 MB): disparos por tipo de arma, silenciado y lejano, impactos por material, vainas, recarga por partes al ritmo de la animación, pisadas, puertas, granada, interfaz y ambiente por mapa. El ruido «a vidrio» eran la vaina y el impacto en concreto viejos (67–70 % de su energía arriba de 4 kHz).
 - **Los disparos ya no se cortan:** todos los sonidos del juego compartían 28 voces y con el tiroteo encima se pisaban. Ahora cada operador tiene su propia voz de arma (`systems/audio/c90_sonidos.gd`).
