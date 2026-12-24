@@ -31,6 +31,7 @@ const BOTONES := {
 	"use": ["usar", 32.0, "USAR", "Usar", Vector2(0.665, 0.60)],
 	"ctx": ["volar", 30.0, "VOLAR", "Volar puerta / arrastrar", Vector2(0.735, 0.60)],
 	"ctx2": ["reanimar", 30.0, "REANIMAR", "Reanimar a un compañero", Vector2(0.735, 0.44)],
+	"vista": ["vista", 23.0, "VISTA", "Cambiar entre 1.ª y 3.ª persona", Vector2(0.152, 0.075)],
 	"pack": ["mochila", 23.0, "MOCHILA", "Mochila", Vector2(0.092, 0.075)],
 	"pause": ["pausa", 23.0, "", "Pausa y opciones", Vector2(0.032, 0.075)]}
 const ICONO_ESP := {"radar": "radar", "medic": "curar", "sprint": "rayo", "shield": "escudo", "rocket": "mira", "demo": "bomba"}
@@ -244,7 +245,7 @@ func _button(n: String, down: bool) -> void:
 				boton.emit("prone")
 			else:
 				crouch_toggle = not crouch_toggle
-		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "ctx", "ctx2": boton.emit(n)
+		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "ctx", "ctx2": boton.emit(n)
 
 func take_edge(n: String) -> bool:
 	var v: bool = edge.get(n, false)

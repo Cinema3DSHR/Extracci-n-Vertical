@@ -11,6 +11,7 @@ signal match_over(result: Dictionary)
 const MapS := preload("res://systems/map/laboratorio_map.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const CamS := preload("res://systems/camera/c90_camera.gd")
+const BrazosS := preload("res://systems/actor/brazos_1p.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
@@ -43,6 +44,7 @@ var controller: PlayerController
 var npcs: Array = []
 var kills := 0
 var _panel: Control                    ## pausa y ajustes (systems/ui/settings_menu.gd)
+var brazos                             ## vista en 1.ª persona (systems/actor/brazos_1p.gd)
 var _ads := false                      ## MIRA puesta (un toque la pone, otro la saca)
 var _shade0 := 1.0
 var _respawn := {}
@@ -123,6 +125,12 @@ func _ready() -> void:
 	add_child(controller)
 	ShotsS.oyente = player
 	player.pateo.connect(camera.patada)
+	brazos = BrazosS.new()
+	brazos.jugador = player
+	brazos.camara = camera
+	add_child(brazos)
+	player.brazos = brazos
+	_vista()
 	map.set_focus(player.global_position)
 	_sonido_ambiente()
 	if partida:
@@ -253,6 +261,10 @@ func _respawn_player() -> void:
 		player.queue_free()
 	_spawn_player()
 	camera.target = player
+	brazos.encender(false)
+	brazos.jugador = player
+	player.brazos = brazos
+	player.pateo.connect(camera.patada)
 	hud.player = player
 	controller.actor = player
 	if mirar:
@@ -381,8 +393,18 @@ func _dormir_lejanos(dt: float) -> void:
 			var dl: bool = (dr as Node3D).global_position.distance_to(pp) > NPC_DESPIERTA_M + 6.0
 			dr.process_mode = Node.PROCESS_MODE_DISABLED if dl else Node.PROCESS_MODE_INHERIT
 
+## 1.ª o 3.ª persona según Opt.vista (botón VISTA, tecla T o ajustes). Muerto, se mira el cuerpo desde afuera.
+func _vista() -> void:
+	camera.primera = Opt.vista == 1
+	var on: bool = camera.primera and player != null and is_instance_valid(player) and not player.is_dead()
+	brazos.encender(on)
+	brazos.apuntar = camera.aim_k if on else 0.0
+	if player != null and is_instance_valid(player):
+		player.ocultar_cuerpo(on)
+
 func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
+	_vista()
 	if player and is_instance_valid(player):
 		camera.apuntar = (_ads or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not player.is_dead()
 		player.apunta_mira = camera.aim_k
@@ -452,6 +474,9 @@ func _boton(n: String) -> void:
 		"lean_r": _inclinar(1)
 		"prone": _toggle_prone()
 		"shoulder": _toggle_shoulder()
+		"vista":
+			Opt.vista = 3 if Opt.vista == 1 else 1
+			Opt.save()
 		"pack": player.backpack()
 		"ctx": _ctx_action()
 		"ctx2":
@@ -474,7 +499,7 @@ func _toggle_shoulder() -> void:
 		player.shoulder_left = not player.shoulder_left
 
 func _operator_keys() -> void:
-	for k in [KEY_Z, KEY_X, KEY_B, KEY_V]:
+	for k in [KEY_Z, KEY_X, KEY_B, KEY_V, KEY_T]:
 		var on := Input.is_key_pressed(k)
 		if on and not _keys_prev.get(k, false):
 			match k:
@@ -482,6 +507,7 @@ func _operator_keys() -> void:
 				KEY_X: _toggle_shoulder()
 				KEY_B: player.backpack()
 				KEY_V: _ctx_action()
+				KEY_T: _boton("vista")
 		_keys_prev[k] = on
 
 func _ctx_target():

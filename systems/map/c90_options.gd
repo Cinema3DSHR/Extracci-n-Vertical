@@ -1,6 +1,6 @@
 extends RefCounted
 ## Opciones de la partida (cámara en 3.ª persona, visión, controles, laboratorio; el nombre c90 es histórico). Se guardan aparte de Settings (que viaja en
-## la APK) para poder agregarlas por paquete de código. Desde el 22/12/2026 no hay vista cenital ni 1.ª persona: sus opciones se borraron.
+## la APK) para poder agregarlas por paquete de código.
 const PATH := "user://c90.cfg"
 static var radio := 15.0        ## radio (m) alrededor del operador en que se cargan las zonas del mapa
 static var estilo := 1        ## 0 = color de siempre · 1 = color con la luz del render
@@ -11,6 +11,8 @@ static var inclina := 0.03        ## cuánto se asoma al inclinarse (m)
 static var fire2 := false        ## segundo botón de disparo
 static var fire2_x := 0.88
 static var fire2_y := 0.62
+static var vista := 1        ## 1 = 1.ª persona (ojos del operador) · 3 = 3.ª persona (sobre el hombro)
+static var fov_1p := 64.0        ## campo visual en 1.ª persona (°, vertical)
 static var fov_3p := 62.0        ## campo visual de la cámara (°)
 static var dist_3p := 2.4        ## distancia de la cámara detrás del operador (m)
 static var lado_3p := 0.62        ## corrimiento de la cámara hacia el hombro (m)
@@ -32,6 +34,7 @@ static func reset() -> void:
 	fire2 = false
 	fire2_x = 0.88
 	fire2_y = 0.62
+	fov_1p = 64.0
 	fov_3p = 62.0
 	dist_3p = 2.4
 	lado_3p = 0.62
@@ -59,6 +62,8 @@ static func load_opts() -> void:
 		fire2 = bool(cf.get_value("c90", "fire2", fire2))
 		fire2_x = clampf(float(cf.get_value("c90", "fire2_x", fire2_x)), 0.5, 0.97)
 		fire2_y = clampf(float(cf.get_value("c90", "fire2_y", fire2_y)), 0.1, 0.95)
+		vista = 3 if int(cf.get_value("c90", "vista", vista)) == 3 else 1
+		fov_1p = clampf(float(cf.get_value("c90", "fov_1p", fov_1p)), 50.0, 80.0)
 		if v >= 2:
 			fov_3p = clampf(float(cf.get_value("c90", "fov_3p", fov_3p)), 50.0, 90.0)
 		if v >= 2:
@@ -83,6 +88,8 @@ static func save() -> void:
 	cf.set_value("c90", "fire2", fire2)
 	cf.set_value("c90", "fire2_x", fire2_x)
 	cf.set_value("c90", "fire2_y", fire2_y)
+	cf.set_value("c90", "vista", vista)
+	cf.set_value("c90", "fov_1p", fov_1p)
 	cf.set_value("c90", "fov_3p", fov_3p)
 	cf.set_value("c90", "dist_3p", dist_3p)
 	cf.set_value("c90", "lado_3p", lado_3p)

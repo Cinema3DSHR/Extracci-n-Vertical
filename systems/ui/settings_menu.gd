@@ -85,7 +85,9 @@ func _abrir(s: String) -> void:
 			if juego:
 				_si("Cambiar de hombro solo al inclinarse", func(): return juego.player.shoulder_auto, func(v): juego.player.shoulder_auto = v)
 		"CÁMARA":
-			_paso("Campo visual", 50.0, 90.0, 2.0, func(): return Opt.fov_3p, func(v): Opt.fov_3p = v, "%d °")
+			_lista_op("Vista", ["1.ª PERSONA", "3.ª PERSONA"], func(): return 0 if Opt.vista == 1 else 1, func(i): Opt.vista = 1 if i == 0 else 3)
+			_paso("Campo visual en 1.ª persona", 50.0, 80.0, 2.0, func(): return Opt.fov_1p, func(v): Opt.fov_1p = v, "%d °")
+			_paso("Campo visual en 3.ª persona", 50.0, 90.0, 2.0, func(): return Opt.fov_3p, func(v): Opt.fov_3p = v, "%d °")
 			_paso("Distancia detrás del operador", 1.4, 4.5, 0.1, func(): return Opt.dist_3p, func(v): Opt.dist_3p = v, "%.1f m")
 			_paso("Corrida hacia el hombro", 0.0, 0.9, 0.05, func(): return Opt.lado_3p, func(v): Opt.lado_3p = v, "%.2f m")
 			_paso("Sacudida al tirar y al recibir", 0.0, 1.0, 0.1, func(): return Settings.camera_shake, func(v): Settings.camera_shake = v, "%d %%", 100.0)

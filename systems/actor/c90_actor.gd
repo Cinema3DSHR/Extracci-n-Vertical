@@ -431,10 +431,12 @@ func _move_stopped(delta: float) -> void:
 func _shoot(w: Firearm) -> void:
 	var st := w.stats
 	var dirv := fire_dir()
-	var from := w.muzzle_world()
+	var desde_ojos: bool = is_player and brazos != null and brazos.activo
+	var from: Vector3 = brazos.camara.ojo if desde_ojos else w.muzzle_world()      # 1.ª persona: el tiro va al centro de la vista
+	var boca: Vector3 = brazos.boca() if desde_ojos else w.muzzle_world()
 	var chest := global_position + Vector3(0, 1.35 if not crouching else 0.95, 0) + _lean_vec()
 	var wall := _ray(chest, from, 1)
-	if not wall.is_empty():
+	if not wall.is_empty() and not desde_ojos:
 		from = (wall.position as Vector3) - dirv * 0.05
 	var exclude := hitbox_rids()
 	# qué abre los tiros: correr, girar la mira de golpe, la ráfaga larga y que te estén tirando; qué los junta: la mira, agacharse, el pecho a tierra
@@ -445,9 +447,10 @@ func _shoot(w: Firearm) -> void:
 		var d := dirv.rotated(Vector3.UP, randf_range(-spread, spread) * 0.5)
 		d = d.rotated(d.cross(Vector3.UP).normalized(), randf_range(-spread, spread) * 0.35)        # un poco de dispersión vertical
 		SHOTS.fire(get_tree(), from, d, float(st.damage), self, exclude, {"penetration": st.penetration, "range": float(st.get("range", 0.0)),
-			"pellets": int(st.pellets), "ammo": w.ammo_type, "ammo_fx": w.ammo_fx, "speed": float(st.speed)})
+			"pellets": int(st.pellets), "ammo": w.ammo_type, "ammo_fx": w.ammo_fx, "speed": float(st.speed), "boca": boca if desde_ojos else null})
 	_patada(w)
-	Fx.muzzle(w.muzzle_world(), dirv)
+	if not desde_ojos:
+		Fx.muzzle(w.muzzle_world(), dirv)                    # (en 1.ª persona el fogonazo lo dibuja brazos_1p en su propia arma)
 	Sfx.play(str(st.sound), from, -14.0 if st.get("suppressed", false) else 0.0, (1.25 if st.get("suppressed", false) else 1.0) * randf_range(0.97, 1.03), float(st.noise), self)
 	shot_fired.emit(-1, w)
 	if is_player:
@@ -461,6 +464,14 @@ func _shoot(w: Firearm) -> void:
 			Sfx.play("shot_distant", from, -12.0, randf_range(0.92, 1.08))
 
 var _casquillo_t := 0.0
+var brazos = null                        ## brazos_1p.gd del jugador (c90_game); null en los demás
+## En 1.ª persona el cuerpo propio no se dibuja (los rivales sí lo ven): sigue animado, con sus zonas de impacto.
+func ocultar_cuerpo(on: bool) -> void:
+	if model:
+		model.visible = not on
+	for n in _stowed.values() + _props.values():
+		if is_instance_valid(n) and on:
+			(n as Node3D).visible = false
 
 # ---------------------------------------------------------------- visual
 
@@ -854,7 +865,8 @@ func _dibujar_laser() -> void:
 		laser_dot.visible = false
 		return
 	# destino: donde va el tiro (desde la boca, en la dirección del disparo); es lo que muestra el punto
-	var p0 := w.muzzle_world()
+	var ojos: bool = is_player and brazos != null and brazos.activo
+	var p0: Vector3 = brazos.camara.ojo if ojos else w.muzzle_world()
 	var to := p0 + fire_dir() * SHOTS.MAX_RANGE
 	var q := PhysicsRayQueryParameters3D.create(p0, to, SHOTS.MASK)
 	q.collide_with_areas = true
@@ -866,14 +878,19 @@ func _dibujar_laser() -> void:
 	var vis := get_global_transform_interpolated() * global_transform.affine_inverse()
 	var from := vis * p0
 	var cano := (vis.basis * -w.global_basis.z).normalized()
-	to = vis * to if hit.is_empty() else to
+	to = vis * to if hit.is_empty() and not ojos else to
+	if ojos:                                                 # 1.ª persona: el haz nace en la boca que se ve
+		from = brazos.boca()
+		cano = (to - from).normalized() if brazos.apunta_bien() else Vector3.DOWN
 	var seg := to - from
 	var l := maxf(seg.length(), 0.01)
 	# el haz sólo se ve si el cañón apunta hacia el punto (arma baja al correr, recarga, transición: no hay láser «torcido» fuera del cañón)
 	var ang := rad_to_deg(cano.angle_to(seg / l))
 	var k := clampf((14.0 - ang) / 6.0, 0.0, 1.0)
 	var grosor := k
-	laser.visible = k > 0.01
+	laser.visible = k > 0.01 and (not ojos or brazos.apuntar < 0.35)          # con la mira en el ojo queda sólo el punto
+	if ojos:
+		grosor *= 0.22
 	if laser.visible:
 		laser.global_transform = Transform3D(Basis.looking_at(seg / l, Vector3.UP).scaled_local(Vector3(grosor, grosor, l)), from + seg * 0.5)
 	laser_dot.global_position = to

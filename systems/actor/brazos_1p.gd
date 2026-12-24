@@ -1,0 +1,1104 @@
+extends Node3D
+## VISTA EN 1.ª PERSONA: los brazos y el arma que ve el propio jugador (dueño 24/12/2026: «que se vean muy bien las manos, que tomen bien los fusiles… y
+## que la cámara no se meta dentro del fusil»). Es un modelo aparte del personaje: sólo existe en la pantalla de uno; los demás lo ven entero, en 3.ª persona.
+##  * Sigue a la cámara; todo se calcula en el espacio de la cámara (x derecha, y arriba, −z adelante), en metros reales.
+##  * Los shaders *_1p lo proyectan con su propio campo visual y su propia profundidad: ni entra en las paredes ni lo corta la cámara.
+##  * AGARRE: data/agarres_1p.json (tools/brazos_1p/resolver_agarre.py y resolver_objetos.py): por arma, dónde va cada mano y cuánto se dobla cada
+##    falange, resuelto con choque real contra la malla: los dedos tocan el arma y no entran.
+##  * El brazo izquierdo es el derecho en un espejo (escala −1). El HOMBRO IZQUIERDO espeja todo junto (arma y manos): el mismo contacto, del otro lado.
+##  * Corredera de las pistolas y bombeo de las escopetas se mueven de verdad (data/partes_1p.json); el cargador sale y entra en la mano.
+## Sin class_name (se carga con preload): viaja en el paquete de código; la malla y las texturas, en el paquete «brazos».
+
+const MV := preload("res://systems/actor/c90_moves.gd")
+const ActorS := preload("res://systems/actor/c90_actor.gd")
+const SH_BRAZO := preload("res://systems/render/brazo_1p.gdshader")
+const SH_ARMA := preload("res://systems/render/arma_1p.gdshader")
+const SH_CLIP := preload("res://systems/render/arma_1p_clip.gdshader")
+const SH_LISO := preload("res://systems/render/liso_1p.gdshader")
+const SH_FUEGO := preload("res://systems/render/fogonazo_1p.gdshader")
+const FOCO := 1.9210                       ## 1 / tan(55°/2): el mismo que vista_1p.gdshaderinc
+const TODO := AABB(Vector3(-60, -60, -60), Vector3(120, 120, 120))      ## nunca se descarta por estar fuera del campo de la cámara del mundo
+const DEDOS := ["Pulgar", "Indice", "Mayor", "Anular", "Menique"]
+const ESPEJO := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3.ZERO)
+
+## Uniforme de cada personaje: [guante: tela, goma, cuero, detalle] y [manga: cuatro tonos] (los mismos colores de su textura de 3.ª persona).
+const ROPA := {
+	"alfa": [["2b2f36", "15161a", "23262c", "39414e"], ["27313f", "27313f", "2b3646", "222b38"]],
+	"vigia": [["3a4034", "1b1d19", "3a352c", "565c44"], ["4b5340", "4b5340", "515a45", "434a39"]],
+	"doc": [["3b3f42", "1d1e20", "2d2a27", "8a4b22"], ["3a3d40", "3a3d40", "404346", "333638"]],
+	"fantasma": [["39402f", "1a1c17", "39322a", "4c5138"], ["6b6a4c", "3d4a30", "4b3a2a", "1f2119"]],
+	"mortero": [["7a6a50", "2a2620", "6b5439", "8b7a5c"], ["a08d6c", "8a7656", "b19f80", "6f5f45"]],
+	"zapador": [["4a4d50", "1c1d1f", "35363a", "62666a"], ["7a7e82", "55595d", "969a9c", "36393c"]]}
+
+var jugador                                ## c90_actor
+var camara: Camera3D                       ## c90_camera
+var activo := false
+var apuntar := 0.0                         ## 0 = cadera … 1 = mira en el ojo (lo pone la cámara)
+
+var _esp: Node3D                           ## escala x −1 con el arma en el hombro izquierdo
+var _der: Brazo
+var _izq: Brazo
+var _mats_brazo: Array = []
+var _armas := {}                           ## arma → {n, quieta, movil, cargador, …}
+var _a := {}                               ## la que está en la mano
+var _wid := ""
+var _ag := {}                              ## agarres del arma actual
+static var _datos := {}
+static var _partes := {}
+
+# ---- estado de la animación
+var _t := 0.0
+var _paso := 0.0                           ## fase del paso (vueltas)
+var _anda := 0.0
+var _corre := 0.0
+var _baja := 1.0                           ## 1 = brazos abajo, fuera de la pantalla
+var _lado := 1.0                           ## +1 hombro derecho, −1 izquierdo (salta en el medio del cambio, con el arma abajo)
+var _cam_b := Basis()
+var _arr := Vector3.ZERO                   ## arrastre del arma al girar la vista (rad)
+var _arr_v := Vector3.ZERO
+var _rp := Vector3.ZERO                    ## retroceso: corrimiento (m) y giro (rad), con resortes
+var _rp_v := Vector3.ZERO
+var _rr := Vector3.ZERO
+var _rr_v := Vector3.ZERO
+var _corr := 0.0                           ## corredera: 0 adelante … 1 atrás
+var _corr_t := 9.0
+var _fuego_t := 0.0
+var _gat := 0.0
+var _rec := {}                             ## recarga en curso
+var _pared := 0.0
+var _cae := 0.0
+var _golpe_t := -1.0                       ## puño / cuchillo
+var _golpe_mano := 0
+var _granada := 0.0
+var wx := Transform3D()                    ## arma en el espacio de la cámara (sin espejar), la del último cuadro
+var _fuego: MeshInstance3D
+var _vainas: Array = []
+var _vaina_i := 0
+var _objs := {}
+var _mira: Node3D                          ## máscara de la mira telescópica
+
+# ================================================================ BRAZO
+
+class Brazo:
+	var nodo: Node3D
+	var sk: Skeleton3D
+	var i := {}
+	var mano: int
+	var rest: Array[Transform3D] = []      ## descanso global de cada hueso
+	var loc: Array[Quaternion] = []        ## descanso local
+	var l1 := 0.25
+	var l2 := 0.26
+	var medio := 0.13
+	var rel: Basis                         ## antebrazo → mano en descanso
+	var n_ante: Vector3                    ## normal del plano del codo, en el marco del antebrazo y del brazo
+	var n_brazo: Vector3
+	var falanges := PackedInt32Array()
+	var tope_m := 0.66                     ## cuánto se dobla la muñeca como máximo (rad)
+	func _init(n: Node3D) -> void:
+		nodo = n
+		sk = n.find_children("*", "Skeleton3D", true, false)[0]
+		for b in sk.get_bone_count():
+			i[sk.get_bone_name(b)] = b
+			rest.append(sk.get_bone_global_rest(b))
+			loc.append(sk.get_bone_rest(b).basis.get_rotation_quaternion())
+		mano = i["Mano"]
+		var h: Vector3 = rest[i["Brazo"]].origin
+		var c: Vector3 = rest[i["Antebrazo1"]].origin
+		var m: Vector3 = rest[mano].origin
+		l1 = h.distance_to(c)
+		l2 = c.distance_to(m)
+		medio = c.distance_to(rest[i["Antebrazo2"]].origin)
+		var ab: Basis = rest[i["Antebrazo2"]].basis.orthonormalized()
+		rel = ab.inverse() * rest[mano].basis.orthonormalized()
+		var nn := (c - h).cross(m - c).normalized()
+		n_ante = ab.inverse() * nn
+		n_brazo = rest[i["Brazo"]].basis.orthonormalized().inverse() * nn
+		for d in DEDOS:
+			for k in 3:
+				falanges.append(i[d + str(k + 1)])
+	## Pone la mano en `m` (transform del hueso Mano) con los dedos `d` (15 falanges × [flexión, costado] en grados) y acomoda antebrazo, codo y brazo.
+	func poner(m: Transform3D, d: PackedFloat32Array, hombro: Vector3, polo: Vector3) -> void:
+		var mb := m.basis.orthonormalized()
+		var p := m.origin
+		var v := p - hombro
+		var dist := v.length()
+		var tope := (l1 + l2) * 0.985
+		if dist > tope:                                              # el hombro acompaña: el brazo no se estira
+			hombro += v / dist * (dist - tope)
+			v = p - hombro
+			dist = tope
+		dist = maxf(dist, absf(l1 - l2) + 0.02)
+		var dir := v / maxf(v.length(), 1e-4)
+		var a := (l1 * l1 - l2 * l2 + dist * dist) / (2.0 * dist)
+		var alto := sqrt(maxf(l1 * l1 - a * a, 0.0))
+		var pl := (polo - dir * polo.dot(dir)).normalized()
+		var codo := hombro + dir * a + pl * alto
+		# la muñeca no se quiebra: si el antebrazo queda a más de 38° de la línea de la mano, el codo se corre
+		var f := (p - codo).normalized()
+		var nat := (mb * rel.inverse()).y.normalized()
+		var ang := f.angle_to(nat)
+		if ang > tope_m:
+			f = nat.slerp(f, tope_m / ang).normalized() if ang < 3.0 else nat
+			codo = p - f * l2
+			hombro = codo + (hombro - codo).normalized() * l1
+		var ideal := mb * rel.inverse()
+		var a2 := Basis(Quaternion(ideal.y.normalized(), f)) * ideal
+		var n := (codo - hombro).cross(p - codo)
+		n = n.normalized() if n.length() > 0.004 else pl.cross(dir).normalized()
+		var n0 := a2 * n_ante
+		n0 = (n0 - f * n0.dot(f)).normalized()
+		var n1 := (n - f * n.dot(f)).normalized()
+		var tau := clampf(n0.signed_angle_to(n1, f), -1.7, 1.7)
+		var a1 := Basis(f, tau * 0.55) * a2                            # el giro de la muñeca se reparte a lo largo del antebrazo
+		var by := (codo - hombro).normalized()
+		var bb0 := a1 * (rest[i["Antebrazo1"]].basis.orthonormalized().inverse() * rest[i["Brazo"]].basis.orthonormalized())
+		var bb := Basis(Quaternion(bb0.y.normalized(), by)) * bb0
+		var g0 := Transform3D(bb, hombro)
+		var g1 := Transform3D(a1, codo)
+		var g2 := Transform3D(a2, codo + f * medio)
+		var g3 := Transform3D(mb, p)
+		_pose(i["Brazo"], g0)
+		_pose(i["Antebrazo1"], g0.affine_inverse() * g1)
+		_pose(i["Antebrazo2"], g1.affine_inverse() * g2)
+		_pose(mano, g2.affine_inverse() * g3)
+		for k in 15:
+			sk.set_bone_pose_rotation(falanges[k], loc[falanges[k]] * Quaternion(Vector3.RIGHT, deg_to_rad(d[k * 2])) * Quaternion(Vector3.BACK, deg_to_rad(d[k * 2 + 1])))
+	func _pose(b: int, x: Transform3D) -> void:
+		sk.set_bone_pose_position(b, x.origin)
+		sk.set_bone_pose_rotation(b, x.basis.get_rotation_quaternion())
+
+# ================================================================ ARMADO
+
+static func datos() -> Dictionary:
+	if _datos.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/agarres_1p.json"))
+		_datos = d if d is Dictionary else {"-": {}}
+		var p = JSON.parse_string(FileAccess.get_file_as_string("res://data/partes_1p.json"))
+		_partes = p if p is Dictionary else {}
+	return _datos
+
+func _ready() -> void:
+	name = "Brazos1P"
+	process_priority = 20                      # después de la cámara
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	top_level = true
+	datos()
+	_esp = Node3D.new()
+	add_child(_esp)
+	var pk := load("res://assets/brazos/brazo.glb") as PackedScene
+	for l in 2:
+		var n := pk.instantiate() as Node3D
+		var cont := Node3D.new()
+		cont.scale = Vector3(1 if l == 0 else -1, 1, 1)
+		_esp.add_child(cont)
+		cont.add_child(n)
+		var b := Brazo.new(n)
+		if l == 0: _der = b
+		else: _izq = b
+	for g in ["guante", "manga"]:
+		var m := ShaderMaterial.new()
+		m.shader = SH_BRAZO
+		for x in ["detalle", "normal", "zonas"]:
+			m.set_shader_parameter("tex_" + x, load("res://assets/brazos/%s_%s.webp" % [g, x]))
+		_mats_brazo.append(m)
+	for b in [_der, _izq]:
+		for mi in b.nodo.find_children("*", "MeshInstance3D", true, false):
+			_preparar(mi)
+			mi.material_override = _mats_brazo[0 if str(mi.name).begins_with("guante") else 1]
+	_fuego = MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2.ONE
+	_fuego.mesh = q
+	var mf := ShaderMaterial.new()
+	mf.shader = SH_FUEGO
+	_fuego.material_override = mf
+	_fuego.visible = false
+	_preparar(_fuego)
+	_esp.add_child(_fuego)
+	vestir()
+	visible = false
+
+static func _preparar(mi: GeometryInstance3D) -> void:
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.custom_aabb = TODO
+	mi.lod_bias = 32.0
+	mi.set_meta("no_tech", true)
+
+func vestir() -> void:
+	var id := str(jugador.character_id) if jugador else "alfa"
+	var r: Array = ROPA.get(id, ROPA.alfa)
+	for p in 2:
+		for k in 4:
+			_mats_brazo[p].set_shader_parameter("c%d" % k, Color(r[p][k]))
+
+func liso(c: Color, brillo := 0.2, plano := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SH_LISO
+	m.set_shader_parameter("color", c)
+	m.set_shader_parameter("brillo", brillo)
+	m.set_shader_parameter("plano", plano)
+	return m
+
+static func _xf(a: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3(a[0], a[3], a[6]), Vector3(a[1], a[4], a[7]), Vector3(a[2], a[5], a[8])), Vector3(a[9], a[10], a[11]))
+
+static func _dedos(d: Dictionary) -> PackedFloat32Array:
+	var r := PackedFloat32Array()
+	for n in DEDOS:
+		for k in 3:
+			var q: Array = d.get(n + str(k + 1), [0, 0])
+			r.append(float(q[0]))
+			r.append(float(q[1]))
+	return r
+
+## [transform, dedos] de una mano guardada (o vacío).
+static func _toma(d: Dictionary, l: String) -> Array:
+	var q = d.get(l)
+	return [_xf(q.xf), _dedos(q.d)] if q is Dictionary else []
+
+## Arma lista para 1.ª persona (una vez por arma): las mallas de siempre con el shader propio, la corredera / el bombeo aparte y el cargador suelto.
+func _armar(w: Firearm) -> Dictionary:
+	if _armas.has(w.id):
+		return _armas[w.id]
+	var f := Firearm.create(w.id)
+	ActorS.ajustar_arma(f)
+	var n := Node3D.new()
+	_esp.add_child(n)
+	var pt: Dictionary = _partes.get(w.id, {})
+	var caja = f.get_meta("mag_box", null)
+	var movil := Node3D.new()
+	var carg := Node3D.new()
+	n.add_child(movil)
+	_esp.add_child(carg)
+	carg.visible = false
+	var mats := []                         # [malla, superficie, normal, sin cargador]
+	for src in f.model.find_children("*", "MeshInstance3D", true, false):
+		var x := Transform3D()
+		var p: Node = src
+		while p != null and p != f:
+			x = (p as Node3D).transform * x
+			p = p.get_parent()
+		var quieta := MeshInstance3D.new()
+		quieta.mesh = src.mesh
+		var mov: MeshInstance3D = null
+		if pt.has("tramos"):
+			var r := _partir(src.mesh, pt.tramos)
+			quieta.mesh = r[0]
+			mov = MeshInstance3D.new()
+			mov.mesh = r[1]
+			mov.transform = x
+			_preparar(mov)
+			movil.add_child(mov)
+		quieta.transform = x
+		_preparar(quieta)
+		n.add_child(quieta)
+		var car: MeshInstance3D = null
+		if caja != null:
+			car = MeshInstance3D.new()
+			car.mesh = src.mesh
+			car.transform = x
+			_preparar(car)
+			carg.add_child(car)
+		for s in src.mesh.get_surface_count():
+			var o := src.get_active_material(s) as ShaderMaterial
+			var m := _mat(o, SH_ARMA)
+			quieta.set_surface_override_material(s, m)
+			if mov:
+				mov.set_surface_override_material(s, m)
+			var sin_c: ShaderMaterial = null
+			if caja != null:
+				sin_c = _mat(o, SH_CLIP)
+				var con := _mat(o, SH_CLIP)
+				for q in [[sin_c, 1.0], [con, -1.0]]:
+					q[0].set_shader_parameter("clip_c", Vector3(caja.c[0], caja.c[1], caja.c[2]))
+					q[0].set_shader_parameter("clip_h", Vector3(caja.h[0], caja.h[1], caja.h[2]))
+					q[0].set_shader_parameter("clip_modo", q[1])
+				car.set_surface_override_material(s, con)
+			mats.append([quieta, s, m, sin_c])
+	var tp: Array = datos().get(w.id, {}).get("tapa", [])
+	if caja != null and tp.size() == 5:                              # la punta del cargador (el modelo la trae cortada en el brocal) y su primer cartucho
+		var hx := clampf(tp[2], 0.008, 0.014)
+		var hz := clampf(tp[3], 0.012, 0.045)
+		for q in [[_caja(hx * 1.8, 0.036, hz * 1.86), Vector3(tp[0], tp[4] + 0.010, tp[1]), Color("232527"), 0.35, 0.0],
+				[_cil(hx * 0.42, hx * 0.50, hz * 1.5), Vector3(tp[0], tp[4] + 0.030, tp[1]), Color("c79a45"), 0.9, PI * 0.5]]:
+			var mt := MeshInstance3D.new()
+			mt.mesh = q[0]
+			mt.position = q[1]
+			mt.rotation.x = q[4]
+			mt.material_override = liso(q[2], q[3])
+			_preparar(mt)
+			carg.add_child(mt)
+	var mk: Dictionary = Firearm.models().get(str(f.stats.model), {}).get("markers", {})
+	var s0: Array = mk.get("Sight", [0, f.muzzle.y + 0.04, 0])
+	var aj: Dictionary = datos().get(w.id, {}).get("ajuste", {})
+	if aj.has("mira"):
+		s0 = aj.mira
+	var clase := str(w.stats.get("class", "rifle"))
+	var r := {"n": n, "movil": movil, "carg": carg, "mats": mats, "sin": false, "parte": str(pt.get("tipo", "")), "viaje": float(pt.get("viaje", 0.0)), "caja": caja,
+		"grip": f.grip, "boca": f.muzzle, "fondo": f.butt, "apoyo": f.support, "mira": Vector3(s0[0], s0[1], s0[2]), "ajuste": aj, "ojo": float(datos().get(w.id, {}).get("ojo", 0.30)),
+		"clase": clase, "pistola": f.is_pistol or clase == "pistol", "telescopio": clase in ["sniper", "dmr"] and not bool(aj.get("sin_telescopio", false))}
+	f.free()
+	_armas[w.id] = r
+	return r
+
+func _mat(o: ShaderMaterial, sh: Shader) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	if o != null:
+		for u in ["tex_color", "tex_normal", "tex_orm"]:
+			m.set_shader_parameter(u, o.get_shader_parameter(u))
+	return m
+
+## Separa los triángulos de `tramos` (por superficie: [desde, cuántos, …]) en otra malla con los mismos vértices.
+static func _partir(m: Mesh, tramos: Array) -> Array:
+	var a := ArrayMesh.new()
+	var b := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var arr := m.surface_get_arrays(s)
+		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+		var t: Array = tramos[s] if s < tramos.size() else []
+		var va := PackedInt32Array()
+		var no := PackedInt32Array()
+		var k := 0
+		for j in range(0, t.size(), 2):
+			var d := int(t[j])
+			no.append_array(ix.slice(k, d))
+			va.append_array(ix.slice(d, d + int(t[j + 1])))
+			k = d + int(t[j + 1])
+		no.append_array(ix.slice(k))
+		for q in [[a, no], [b, va]]:
+			var r := arr.duplicate()
+			r[Mesh.ARRAY_INDEX] = q[1] if q[1].size() > 0 else PackedInt32Array([0, 0, 0])
+			(q[0] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r)
+	return [a, b]
+
+func _sin_cargador(on: bool) -> void:
+	if _a.is_empty() or _a.sin == on or _a.caja == null:
+		return
+	_a.sin = on
+	for q in _a.mats:
+		(q[0] as MeshInstance3D).set_surface_override_material(q[1], q[3] if on else q[2])
+
+func _tomar_arma(w: Firearm) -> void:
+	if not _a.is_empty():
+		_sin_cargador(false)
+		_a.n.visible = false
+		_a.carg.visible = false
+	_wid = w.id if w else ""
+	_a = _armar(w) if w else {}
+	_ag = {}
+	if w:
+		_a.n.visible = true
+		var d: Dictionary = datos().get(w.id, {})
+		_ag = {"r": _toma(d, "r"), "l": _toma(d, "l"), "m": _toma(d, "m"), "gat": PackedFloat32Array()}
+		var dg: Dictionary = (d.get("r", {}).get("d", {}) as Dictionary).duplicate()
+		dg.merge(d.get("r_gatillo", {}), true)
+		_ag.gat = _dedos(dg)
+	_rec = {}
+	_corr = 0.0
+	_corr_t = 9.0
+
+# ================================================================ encender / apagar
+
+func encender(on: bool) -> void:
+	if on == activo:
+		return
+	activo = on
+	visible = on
+	_baja = 1.0
+	if on:
+		vestir()
+		_cam_b = camara.global_basis if camara else Basis()
+		if not jugador.pateo.is_connected(_tiro):
+			jugador.pateo.connect(_tiro)
+
+## Punto del mundo que se ve en el mismo lugar de la pantalla (y a la misma distancia) que `p` (espacio de la cámara, SIN espejar): el arma propia se
+## proyecta con otro campo visual que el mundo; el láser y las estelas tienen que nacer donde se ve la boca.
+func al_mundo(p: Vector3) -> Vector3:
+	var q := Vector3(p.x * _lado, p.y, p.z)
+	var k := FOCO * tan(deg_to_rad(camara.fov) * 0.5)
+	return camara.global_transform * Vector3(q.x * k, q.y * k, q.z)
+
+func boca() -> Vector3:
+	return al_mundo(wx * (_a.boca as Vector3)) if not _a.is_empty() else camara.global_position
+func apunta_bien() -> bool:                 ## el cañón mira al centro (no corriendo, ni recargando, ni bajando el arma)
+	return activo and not _a.is_empty() and _baja < 0.05 and _corre < 0.15 and _rec.is_empty() and _golpe_t < 0.0
+
+# ================================================================ TIRO
+
+func _tiro(g: float) -> void:
+	if not activo or _a.is_empty():
+		return
+	var k := clampf(g / 4.0, 0.35, 2.0)
+	var m := lerpf(1.0, 0.55, apuntar)
+	var pist: bool = _a.pistola
+	_rp_v += Vector3(randf_range(-0.05, 0.05) * m, (0.10 if pist else 0.05) * m, 0.95 if pist else 1.15) * k
+	_rr_v += Vector3((3.6 if pist else 1.7) * m, randf_range(-0.8, 0.8) * m, randf_range(-1.3, 1.3)) * k
+	_corr_t = 0.0
+	_fuego_t = 0.045
+	var w: Firearm = jugador.weapon()
+	var sil: bool = w != null and bool(w.stats.get("suppressed", false))
+	_fuego.visible = true
+	var mf: ShaderMaterial = _fuego.material_override
+	mf.set_shader_parameter("semilla", randf() * TAU)
+	mf.set_shader_parameter("fuerza", 0.25 if sil else 1.0)
+	var esc := (0.12 if pist else (0.26 if _a.clase in ["shotgun", "sniper"] else 0.18)) * randf_range(0.85, 1.2) * (0.5 if sil else 1.0) * lerpf(1.0, 0.7, apuntar)
+	_fuego.scale = Vector3.ONE * esc
+	_brillo(0.15 if sil else 0.55)
+	if _a.clase != "shotgun" and _a.parte != "bombeo" and not _wid.begins_with("revolver") and _a.clase != "sniper":
+		_vaina()
+
+func _brillo(v: float) -> void:
+	for m in _mats_brazo:
+		m.set_shader_parameter("destello", v * 0.35)
+	for q in _a.get("mats", []):
+		for j in [2, 3]:
+			if q[j] != null:
+				q[j].set_shader_parameter("destello", v)
+
+## La vaina salta por la derecha del cajón (6 que se reusan).
+func _vaina() -> void:
+	if _vainas.size() < 6:
+		var mi := MeshInstance3D.new()
+		var c := CylinderMesh.new()
+		c.top_radius = 0.0042
+		c.bottom_radius = 0.0048
+		c.height = 0.030
+		c.radial_segments = 8
+		c.rings = 0
+		mi.mesh = c
+		mi.material_override = liso(Color("c79a45"), 0.9)
+		_preparar(mi)
+		_esp.add_child(mi)
+		_vainas.append({"n": mi, "t": 9.0, "v": Vector3.ZERO, "g": Vector3.ZERO})
+	_vaina_i = (_vaina_i + 1) % _vainas.size()
+	var v: Dictionary = _vainas[_vaina_i]
+	var p: Vector3 = (_a.boca as Vector3).lerp(_a.fondo, 0.30 if _a.pistola else 0.46) + Vector3(0.012, 0.004, 0)
+	if _a.pistola:
+		p.z = (_a.grip as Vector3).z - 0.035
+	v.n.transform = Transform3D(wx.basis * Basis(Vector3.RIGHT, PI * 0.5), wx * p)
+	v.t = 0.0
+	v.v = wx.basis * Vector3(randf_range(1.3, 2.0), randf_range(0.7, 1.3), randf_range(0.1, 0.6))
+	v.g = Vector3(randf_range(-20, 20), randf_range(-14, 14), randf_range(-20, 20))
+	v.n.visible = true
+
+# ================================================================ CUADRO A CUADRO
+
+static func _suave(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+static func _tramo(k: float, a: float, b: float) -> float:
+	return _suave((k - a) / maxf(b - a, 1e-4))
+static func _mezcla(a: Transform3D, b: Transform3D, t: float) -> Transform3D:
+	return Transform3D(Basis(a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), t)), a.origin.lerp(b.origin, t))
+static func _mano_mezcla(a: Array, b: Array, t: float) -> Array:
+	if t <= 0.0: return a
+	if t >= 1.0: return b
+	var d := PackedFloat32Array()
+	d.resize(30)
+	for k in 30:
+		d[k] = lerpf(a[1][k], b[1][k], t)
+	return [_mezcla(a[0], b[0], t), d]
+## Recorrido de una mano: [[k, toma], …] con suavidad en cada tramo.
+static func _camino(l: Array, k: float) -> Array:
+	for j in range(1, l.size()):
+		if k <= float(l[j][0]):
+			return _mano_mezcla(l[j - 1][1], l[j][1], _tramo(k, float(l[j - 1][0]), float(l[j][0])))
+	return l[-1][1]
+## Mano libre en el espacio de la cámara: muñeca, hacia dónde van los dedos, hacia dónde mira la palma y cuánto se cierran (0 abierta … 1 puño).
+static func _libre(p: Vector3, f: Vector3, palma: Vector3, cierre := 0.25) -> Array:
+	f = f.normalized()
+	var z := -(palma - f * palma.dot(f)).normalized()
+	var d := PackedFloat32Array()
+	d.append_array([lerpf(4, 22, cierre), 0, lerpf(6, 30, cierre), 0, lerpf(4, 34, cierre), 0])
+	for j in 4:
+		d.append_array([lerpf(8, 74, cierre) + j * 2.5, [5.0, -8.0, -17.0, -20.0][j] * lerpf(0.4, 1.0, cierre), lerpf(12, 92, cierre), 0, lerpf(6, 52, cierre), 0])
+	return [Transform3D(Basis(f.cross(z), f, z), p), d]
+## La izquierda se calcula en el espejo: lo mismo que la derecha, con x al revés.
+static func _espejar(m: Array) -> Array:
+	return [ESPEJO * (m[0] as Transform3D) * ESPEJO, m[1]]
+
+func _process(dt: float) -> void:
+	if not activo or jugador == null or not is_instance_valid(jugador) or camara == null:
+		return
+	dt = minf(dt, 0.05)
+	_t += dt
+	global_transform = Transform3D(camara.global_basis.orthonormalized(), camara.global_position)
+	var w: Firearm = jugador.weapon()
+	if (w.id if w else "") != _wid:
+		_tomar_arma(w)
+	_ritmo(dt)
+	# ---- hombro: el arma baja, se pasa y sube del otro lado
+	var sh := float(jugador._sh)
+	_lado = -1.0 if sh > 0.5 else 1.0
+	_esp.scale = Vector3(_lado, 1, 1)
+	var paso_h := 1.0 - absf(sh * 2.0 - 1.0)                          # 0 en los extremos, 1 en el medio
+	# ---- ¿brazos a la vista?
+	var pr := str(jugador._proc.get("id", ""))
+	var acc := str(jugador._action_anim)
+	var lanza: bool = acc == "throw_grenade" or jugador._grenade_hold
+	var cuerpo_a_cuerpo: bool = w == null and acc != "" and not lanza
+	var ocupado: bool = (float(jugador._back) > 0.02 and not lanza) or jugador._drag != null or not pr in ["", "culatazo", "retomar", "a_tierra", "desde_tierra"] \
+		or not jugador.state in [Actor.State.GROUND, Actor.State.AIR, Actor.State.ACTION]
+	var quiere := 1.0 if (ocupado or (lanza and w != null)) else 0.0
+	_baja = move_toward(_baja, quiere, dt / (0.26 if quiere > 0.5 else 0.30))
+	var bj := maxf(_suave(_baja), _suave(paso_h) * 0.8)
+	_granada = move_toward(_granada, 1.0 if lanza else 0.0, dt / 0.22)
+	_piezas(w, dt)
+	if w:
+		_con_arma(w, bj, dt)
+	else:
+		_sin_arma(bj, cuerpo_a_cuerpo, acc)
+	if _granada > 0.0:
+		_lanzar(acc)
+	elif _objs.has("granada"):
+		_objs.granada.visible = false
+	_efectos(dt)
+
+## Paso, carrera, arrastre al girar y resortes del retroceso.
+func _ritmo(dt: float) -> void:
+	var v := Vector2(jugador.velocity.x, jugador.velocity.z).length()
+	var suelo: bool = jugador.state == Actor.State.GROUND
+	_anda = lerpf(_anda, clampf(v / 1.7, 0.0, 1.6) if suelo else 0.0, clampf(dt * 7.0, 0.0, 1.0))
+	_paso += dt * v / 1.45                                             # una vuelta = dos pasos
+	var corre: bool = str(jugador.gait) == "run" and v > 2.2 and not jugador.inp.fire and _rec.is_empty() and jugador._sin_tiro > 0.35 and apuntar < 0.1
+	_corre = move_toward(_corre, 1.0 if corre else 0.0, dt / 0.24)
+	var b := camara.global_basis.orthonormalized()
+	var g := (b.inverse() * _cam_b).get_euler() / maxf(dt, 0.001)          # cuánto giró la vista (rad/s, en su propio marco)
+	_cam_b = b
+	g = Vector3(clampf(g.x, -5, 5), clampf(g.y, -5, 5), clampf(g.z, -5, 5))
+	_arr_v += (g * 1.7 - _arr * 150.0 - _arr_v * 20.0) * dt
+	_arr += _arr_v * dt
+	_rp_v += (-_rp * 340.0 - _rp_v * 26.0) * dt
+	_rp += _rp_v * dt
+	_rp.z = clampf(_rp.z, -0.02, 0.075)
+	_rr_v += (-_rr * 260.0 - _rr_v * 20.0) * dt
+	_rr += _rr_v * dt
+	_pared = lerpf(_pared, clampf(float(jugador._push) / 0.7, 0.0, 1.0), clampf(dt * 9.0, 0.0, 1.0))
+	_cae = lerpf(_cae, clampf(float(jugador._vcae) * 0.012, 0.0, 0.08), clampf(dt * 14.0, 0.0, 1.0))
+	_gat = move_toward(_gat, 1.0 if (jugador.inp.fire or jugador._gatillo_t > 0.0 or apuntar > 0.6) else 0.0, dt * 9.0)
+
+## Dónde va el arma en la vista. Origen = la empuñadura.
+func _posturas() -> Array:
+	var g: Vector3 = _a.grip
+	var aj: Dictionary = _a.ajuste
+	var cad := Vector3(0.112, -0.192, -0.350)
+	var giro := Vector3(1.6, 2.2, -2.0)
+	if _a.pistola:
+		cad = Vector3(0.078, -0.150, -0.420)
+		giro = Vector3(1.2, 1.8, -1.5)
+	elif (_a.fondo as Vector3).z - g.z < 0.12:                          # sin culata: más adelante
+		cad = Vector3(0.100, -0.180, -0.350)
+	# la altura la manda la línea del cañón (cada modelo tiene la empuñadura a otra distancia): todas quedan igual de asomadas y las miras no tapan el centro
+	var canon := -0.078 if _a.pistola else -0.098
+	cad.y = minf(canon - ((_a.boca as Vector3).y - g.y), -0.050 - ((_a.mira as Vector3).y - g.y))
+	if aj.has("cadera"):
+		cad = Vector3(aj.cadera[0], aj.cadera[1], aj.cadera[2])
+	var bc := Basis.from_euler(giro * PI / 180.0)
+	var x_cad := Transform3D(bc, cad - bc * g)
+	var m: Vector3 = _a.mira
+	var d: float = _a.ojo
+	var x_mir := Transform3D(Basis(), Vector3(0, 0, -d) - m)
+	var br := Basis.from_euler(Vector3(-24, 46, 16) * PI / 180.0)
+	var x_cor := Transform3D(br, Vector3(0.115, -0.190, -0.265) - br * g)
+	if _a.pistola:
+		br = Basis.from_euler(Vector3(34, 14, 6) * PI / 180.0)
+		x_cor = Transform3D(br, Vector3(0.105, -0.185, -0.330) - br * g)
+	return [x_cad, x_mir, x_cor]
+
+func _con_arma(w: Firearm, bj: float, dt: float) -> void:
+	var g: Vector3 = _a.grip
+	var ps := _posturas()
+	var kc := _suave(_corre) * (1.0 - apuntar)
+	var ka := _suave(apuntar)
+	var x: Transform3D = _mezcla(ps[0], ps[2], kc)
+	x = _mezcla(x, ps[1], ka)
+	# ---- vida: respiración, paso, arrastre al girar, retroceso
+	var q := lerpf(1.0, 0.10, ka)
+	var f := _paso * TAU
+	var am := _anda * lerpf(1.0, 1.9, kc)
+	var o := Vector3(sin(f) * 0.0062 * am, -absf(cos(f)) * 0.0070 * am + 0.0035 * am, sin(f * 2.0) * 0.0025 * am) * q
+	var r := Vector3(sin(f * 2.0) * 0.010 * am, sin(f) * 0.013 * am, -sin(f) * 0.016 * am) * q
+	var quieto := 1.0 - clampf(_anda, 0.0, 1.0) * 0.6
+	o += Vector3(sin(_t * 0.9) * 0.0011, sin(_t * 1.75) * 0.0019, 0.0) * quieto * lerpf(1.0, 0.22, ka)
+	r += Vector3(sin(_t * 1.75 + 0.6) * 0.0035, sin(_t * 0.9) * 0.0028, 0.0) * quieto * lerpf(1.0, 0.12, ka)
+	var arr := _arr * lerpf(1.0, 0.16, ka)
+	r += Vector3(clampf(arr.x, -0.10, 0.10), clampf(arr.y, -0.13, 0.13), clampf(arr.y * 0.7, -0.10, 0.10))
+	o += Vector3(clampf(arr.y, -0.13, 0.13) * 0.10, -clampf(arr.x, -0.1, 0.1) * 0.08, 0.0)
+	o += Vector3(_rp.x, _rp.y, minf(_rp.z, lerpf(0.075, 0.028, ka))) * lerpf(1.0, 0.75, ka)      # apuntando, el arma nunca llega a la cara
+	r += _rr * lerpf(1.0, 0.34, ka)
+	o.y -= _cae
+	var ln := float(jugador._lean)
+	r.z += -ln * _lado * 0.045 * (1.0 - ka)
+	# contra una pared: el arma se recoge contra el cuerpo
+	o += Vector3(0.0, -0.028, 0.055) * _pared * (1.0 - ka)
+	r.x += _pared * 0.16 * (1.0 - ka)
+	# ---- trabajo: recarga, bombeo, cerrojo, culatazo
+	var iz: Array = []
+	var de: Array = []
+	var tr := _trabajo(w)
+	var ot: Vector3 = tr.o
+	var rt: Vector3 = tr.r
+	# bajar el arma (guardar, cambiar de hombro, manos ocupadas)
+	ot += Vector3(-0.03, -0.30, 0.06) * bj
+	rt += Vector3(-0.62, 0.30, 0.20) * bj
+	var piv := g + Vector3(0.0, 0.03, 0.0)
+	if ka > 0.5:
+		piv = piv.lerp(Vector3(0.0, (_a.mira as Vector3).y, (_a.fondo as Vector3).z), (ka - 0.5) * 2.0)      # apuntando gira sobre el hombro, a la altura de la mira
+	var c := x * piv
+	var br := Basis.from_euler(r) * Basis.from_euler(rt)
+	x = Transform3D(br * x.basis, c + br * (x.origin - c) + o + ot)
+	wx = x
+	_a.n.transform = x
+	_a.n.visible = _mira == null or not _mira.visible
+	# ---- manos
+	var esp_x := ESPEJO * x * ESPEJO
+	de = [x * (_ag.r[0] as Transform3D), _dedos_mezcla(_ag.r[1], _ag.gat, _gat)] if not _ag.r.is_empty() else _libre(x * g, -x.basis.z, -x.basis.x, 0.7)
+	iz = [esp_x * (_ag.l[0] as Transform3D), _ag.l[1]] if not _ag.l.is_empty() else _espejar(_libre(x * (_a.apoyo as Vector3), -x.basis.z, x.basis.y, 0.5))
+	if tr.has("iz"):
+		iz = (tr.iz as Callable).call(iz, x, esp_x)
+	if tr.has("de"):
+		de = (tr.de as Callable).call(de, x)
+	_der.nodo.visible = _a.n.visible
+	_izq.nodo.visible = _a.n.visible
+	var hd := Vector3(0.185, lerpf(-0.255, -0.330, ka), 0.070)
+	var hi := Vector3(lerpf(0.175, 0.150, ka), lerpf(-0.265, -0.360, ka), lerpf(0.020, 0.070, ka))
+	_izq.tope_m = lerpf(0.72, 1.0, ka) if _a.pistola else 0.66
+	_der.poner(de[0], de[1], hd, Vector3(0.55, -1.0, 0.10))
+	_izq.poner(iz[0], iz[1], hi, Vector3(0.50, -1.0, 0.0))
+
+static func _dedos_mezcla(a: PackedFloat32Array, b: PackedFloat32Array, t: float) -> PackedFloat32Array:
+	if t <= 0.0 or b.is_empty(): return a
+	var d := a.duplicate()
+	for k in range(6, 12):                                             # sólo el índice
+		d[k] = lerpf(a[k], b[k], t)
+	return d
+
+# ================================================================ RECARGA, BOMBEO, CERROJO, CULATAZO
+
+const G := PI / 180.0
+## Lo que el arma y las manos están haciendo ahora: {o, r} corrimiento y giro extra del arma (m, rad) y, si corresponde, «iz» / «de»: función que
+## recibe la mano en su agarre normal y devuelve dónde va.
+func _trabajo(w: Firearm) -> Dictionary:
+	var res := {"o": Vector3.ZERO, "r": Vector3.ZERO}
+	for o in ["cartucho", "cargador"]:
+		if _objs.has(o):
+			_objs[o].visible = false
+	var suelta := false
+	if w.reloading:
+		if _rec.is_empty():
+			var cap := w.mag_cap()
+			_rec = {"total": maxf(w.reload_t, 0.05), "vacia": w.mag == 0, "tiros": clampi(mini(cap - w.mag, w.reserve), 1, 8)}
+		suelta = _recarga(w, clampf(1.0 - w.reload_t / float(_rec.total), 0.0, 1.0), res)
+	else:
+		_rec = {}
+	if not suelta:
+		_sin_cargador(false)
+		if _a.caja != null:
+			_a.carg.visible = false
+	if w.reloading:
+		return res
+	if w.cycle_left > 0.0 and float(jugador._cycle_len) > 0.0:
+		_ciclo(w, clampf(1.0 - w.cycle_left / float(jugador._cycle_len), 0.0, 1.0), res)
+	if str(jugador._proc.get("id", "")) == "culatazo":
+		_culatazo(clampf(float(jugador._proc.t) / float(jugador._proc.dur), 0.0, 1.0), res)
+	return res
+
+## Recarga. k = 0…1 del tiempo real del arma. Devuelve true mientras el cargador está fuera del arma.
+func _recarga(w: Firearm, k: float, res: Dictionary) -> bool:
+	var vac: bool = _rec.vacia
+	var clase: String = _a.clase
+	if clase == "shotgun" and _a.caja == null or _wid.begins_with("revolver"):
+		_cartuchos(k, res)
+		return false
+	var pist: bool = _a.pistola
+	var e := _tramo(k, 0.0, 0.16) * (1.0 - _tramo(k, 0.84, 1.0))
+	# el arma sube hacia el centro y se cantea: el brocal queda a la vista
+	var sube := Vector3(-0.030, 0.082, 0.010)
+	if not pist:                                                       # el brocal, cerca del centro de la vista: el cambio de cargador se tiene que ver
+		var cb: Vector3 = Vector3(0, _a.caja.c[1], _a.caja.c[2]) if _a.caja != null else (_a.grip as Vector3).lerp(_a.apoyo, 0.3)
+		var pb: Vector3 = (_posturas()[0] as Transform3D) * cb
+		sube = Vector3(-0.045, clampf(-0.140 - pb.y, 0.050, 0.170), clampf(-0.39 - pb.z, -0.17, -0.02))
+	res.o = sube * e
+	res.r = (Vector3(20, 10, -16) if pist else Vector3(13, 12, -24)) * G * e
+	var fin := 0.68 if vac else 0.78
+	var saca := [0.13, 0.20, 0.36]                                    # mano en el cargador · tirón · afuera
+	var mete := [0.46, 0.60, 0.66]                                    # vuelve con el nuevo · en la boca del brocal · clava
+	# golpe seco al sacar y al clavar
+	res.o += Vector3(0, -0.010, 0) * _pico(k, saca[1], 0.05) + Vector3(0, 0.017, 0) * _pico(k, mete[2], 0.05)
+	res.r += Vector3(2.5, 0, 2.0) * G * _pico(k, mete[2] + 0.01, 0.06)
+	if vac and k > 0.70:
+		res.r += Vector3(0, 0, 6.0) * G * _pico(k, 0.775, 0.07)
+		res.o += Vector3(0, 0, 0.010) * _pico(k, 0.775, 0.05)
+	# eje por el que sale el cargador
+	var baja := Vector3(0, -1, 0)
+	var largo := 0.13
+	if pist:
+		var gr: Dictionary = _a.ajuste
+		baja = Vector3(0, -1, float(gr.get("inclina", 0.30))).normalized()
+	elif _a.caja != null:
+		largo = clampf(float(_a.caja.h[1]) * 1.5, 0.07, 0.20)
+	var afuera := 0.0                                                   # cuánto se corrió el cargador por su eje (m)
+	var lejos := 0.0                                                    # 0 = junto al arma … 1 = en el chaleco (fuera de la pantalla)
+	if k < saca[1]:
+		afuera = 0.0
+	elif k < saca[2]:
+		afuera = largo * _tramo(k, saca[1], saca[1] + 0.07)
+		lejos = _tramo(k, saca[1] + 0.05, saca[2])
+	elif k < mete[1]:
+		afuera = largo
+		lejos = 1.0 - _tramo(k, mete[0], mete[1])
+	else:
+		afuera = largo * (1.0 - _tramo(k, mete[1], mete[2]))
+	var fuera: bool = k > saca[1] and k < mete[2] + 0.005
+	var tiene: bool = k > saca[0] and k < mete[2] + 0.03                      # la mano lleva un cargador
+	var toma: Array = _ag.m
+	var gen: bool = _a.caja == null or toma.is_empty()                     # cargador de pistola / genérico
+	if gen:
+		toma = _toma(datos().get("_cargador_pistola", {}), "m")
+	var vuelta := [[mete[2] + 0.03, 0.0], [fin, 1.0]]
+	res.iz = func(sup: Array, x: Transform3D, ex: Transform3D) -> Array:
+		# cargador «puesto» en el espacio del arma (genérico: metido en la empuñadura o en el brocal)
+		var c0 := _asiento(pist) if gen else Transform3D()
+		var des := Vector3(-0.10, -0.36, 0.12) * lejos                     # hacia el chaleco: abajo y a la izquierda, fuera de la pantalla
+		var giro := Basis.from_euler(Vector3(-0.5, 0.25, 0.5) * lejos)
+		var cx := x * Transform3D(Basis(), baja * afuera) * c0                # cargador en la cámara
+		cx = Transform3D(giro * cx.basis, cx.origin + des)
+		var mano := [ESPEJO * cx * ESPEJO * (toma[0] as Transform3D), toma[1]]
+		if gen and k > mete[1]:                                            # al clavarlo, la mano abre y empuja la base con la palma
+			var emp := _tramo(k, mete[1], mete[2])
+			var bs := x * c0 * Vector3(0, 0.0, 0.0) + x.basis * baja * (0.012 + largo * (1.0 - emp))
+			var pal := _espejar(_libre(bs + x.basis * Vector3(-0.055, -0.030, 0.052), x.basis * Vector3(0.62, 0.10, -0.78), x.basis * Vector3(0.05, 1.0, 0.1), 0.18))
+			mano = _mano_mezcla(mano, pal, _tramo(k, mete[1], mete[1] + 0.04))
+		if tiene:
+			if gen:
+				var o := _mostrar_obj("cargador", fuera or k < saca[1])
+				o.transform = cx
+				if k <= saca[1] or k >= mete[2]:
+					o.visible = false
+			else:
+				_a.carg.visible = fuera
+				_a.carg.transform = cx
+		elif not gen:
+			_a.carg.visible = false
+		if k < saca[0]:
+			return _mano_mezcla(sup, _alejar(mano, x, sup), _tramo(k, 0.0, saca[0])) if gen else _mano_mezcla(sup, mano, _tramo(k, 0.0, saca[0]))
+		if k < mete[2] + 0.03:
+			return mano
+		if vac and not pist:                                               # palmada al retén del cerrojo
+			var pt := x * ((_a.grip as Vector3).lerp(_a.apoyo, 0.16) + Vector3(-0.060, 0.045, 0.0))
+			var pal2 := _espejar(_libre(pt + x.basis * Vector3(-0.045, -0.050, 0.055), x.basis * Vector3(0.25, 0.55, -0.80), x.basis * Vector3(1.0, 0.1, 0.15), 0.15))
+			var toque := _espejar(_libre(pt + x.basis * Vector3(-0.018, -0.050, 0.055), x.basis * Vector3(0.25, 0.55, -0.80), x.basis * Vector3(1.0, 0.1, 0.15), 0.12))
+			return _camino([[mete[2] + 0.03, mano], [0.745, pal2], [0.775, toque], [0.805, pal2], [0.95, sup]], k)
+		if vac and pist:                                                    # corredera: la toma por arriba, tira y suelta
+			var ry := (_a.mira as Vector3).y - 0.006
+			var pc := x * Vector3(0.0, ry, (_a.grip as Vector3).z - 0.010 + 0.032 * _tramo(k, 0.76, 0.81))
+			var ag := _espejar(_libre(pc + x.basis * Vector3(-0.075, 0.016, 0.052), x.basis * Vector3(0.86, 0.02, -0.50), x.basis * Vector3(0.10, -1.0, 0.05), 0.42))
+			return _camino([[mete[2] + 0.03, mano], [0.755, ag], [0.825, ag], [0.95, sup]], k)
+		return _camino([[mete[2] + 0.03, mano], [fin + 0.12, sup]], k)
+	if vac and pist and k > 0.76 and k < 0.835:
+		_corr = maxf(_corr, _tramo(k, 0.76, 0.81))
+	if fuera:
+		_sin_cargador(true)
+	return fuera
+
+## Mano que se acerca al cargador de la pistola: primero por abajo (el cargador todavía está adentro).
+func _alejar(m: Array, x: Transform3D, _s: Array) -> Array:
+	var y := ESPEJO * x * ESPEJO
+	return [Transform3D((m[0] as Transform3D).basis, (m[0] as Transform3D).origin - y.basis.y * 0.055), m[1]]
+
+## Cargador genérico metido en el arma: en la empuñadura (pistola) o en el brocal estimado.
+func _asiento(pist: bool) -> Transform3D:
+	if pist:
+		var inc := float((_a.ajuste as Dictionary).get("inclina", 0.30))
+		var b := Basis(Vector3.RIGHT, -atan(inc))
+		var fondo: Vector3 = _a.grip + Vector3(0, -0.070, 0.018 + 0.03 * inc)
+		if (_a.ajuste as Dictionary).has("base"):
+			var q: Array = _a.ajuste.base
+			fondo = Vector3(q[0], q[1], q[2])
+		return Transform3D(b, fondo)
+	return Transform3D(Basis(), (_a.grip as Vector3).lerp(_a.apoyo, 0.30) + Vector3(0, -0.085, 0))
+
+static func _pico(k: float, c: float, a: float) -> float:
+	return maxf(1.0 - absf(k - c) / a, 0.0)
+
+## Escopeta y revólver: de a un cartucho; la izquierda va al cinturón, vuelve y empuja.
+func _cartuchos(k: float, res: Dictionary) -> void:
+	var rev := _wid.begins_with("revolver")
+	var n := int(_rec.tiros)
+	n = mini(n, 6)
+	var e := _tramo(k, 0.0, 0.10) * (1.0 - _tramo(k, 0.86, 1.0))
+	res.o = (Vector3(-0.03, 0.080, 0.02) if rev else Vector3(-0.045, 0.085, -0.02)) * e
+	res.r = (Vector3(30, 18, -22) if rev else Vector3(10, 16, -46)) * G * e
+	var c := clampf((k - 0.10) / 0.74, 0.0, 0.9999) * n
+	var u := fposmod(c, 1.0)
+	var dentro := k > 0.10 and k < 0.84
+	res.o += Vector3(0, 0.006, 0) * _pico(u, 0.74, 0.12) * (1.0 if dentro else 0.0)
+	var toma := _toma(datos().get("_cartucho", {}), "m")
+	res.iz = func(sup: Array, x: Transform3D, _ex: Transform3D) -> Array:
+		var g: Vector3 = _a.grip
+		var pt := Vector3(-0.010, g.y + 0.055, g.z - 0.075) if rev else Vector3(0.0, (_a.boca as Vector3).y - 0.072, g.lerp(_a.apoyo, 0.34).z)
+		var eje := Vector3(0, 0, -1) if rev else Vector3(0, 0.34, -0.94)
+		var b := Basis.looking_at(eje, Vector3.UP)
+		var ent := x * Transform3D(b, pt + eje * 0.028)                    # adentro
+		var boca_c := x * Transform3D(b, pt - eje * 0.040 + Vector3(0, -0.012 if not rev else 0.0, 0))
+		var cinto := Transform3D(boca_c.basis * Basis.from_euler(Vector3(-0.5, 0.2, 0.3)), boca_c.origin + Vector3(-0.07, -0.30, 0.10))
+		var cx: Transform3D
+		if u < 0.52: cx = _mezcla(cinto, boca_c, _tramo(u, 0.10, 0.52))
+		elif u < 0.76: cx = _mezcla(boca_c, ent, _tramo(u, 0.56, 0.76))
+		else: cx = _mezcla(boca_c, cinto, _tramo(u, 0.78, 1.0))
+		var o := _mostrar_obj("cartucho", dentro and u < 0.75)
+		o.transform = cx
+		var m := [ESPEJO * (cx if u < 0.56 or u > 0.76 else boca_c.translated(boca_c.basis * Vector3(0, 0, -0.030) * _tramo(u, 0.56, 0.76))) * ESPEJO * (toma[0] as Transform3D), toma[1]]
+		if k < 0.10:
+			return _mano_mezcla(sup, m, _tramo(k, 0.0, 0.10))
+		if k > 0.84:
+			return _mano_mezcla(m, sup, _tramo(k, 0.84, 0.96))
+		return m
+	if bool(_rec.vacia) and _a.parte == "bombeo" and k > 0.955:
+		_corr = 0.0
+
+## Bombeo (la izquierda corre la chimaza) y cerrojo (la derecha: arriba, atrás, adelante, abajo).
+func _ciclo(_w: Firearm, c: float, res: Dictionary) -> void:
+	if _a.clase == "shotgun":
+		var b := _tramo(c, 0.16, 0.42) * (1.0 - _tramo(c, 0.50, 0.78))
+		res.o = Vector3(0.0, -0.004, 0.014) * b * lerpf(1.0, 0.4, apuntar)
+		res.r = Vector3(3.2, 0.0, -4.0) * G * b * lerpf(1.0, 0.25, apuntar)
+		if _a.parte == "bombeo":
+			_corr = b
+			var viaje: float = _a.viaje
+			res.iz = func(sup: Array, _x: Transform3D, ex: Transform3D) -> Array:
+				return [Transform3D((sup[0] as Transform3D).basis, (sup[0] as Transform3D).origin + ex.basis.z * viaje * b), sup[1]]
+	else:
+		var e := _tramo(c, 0.05, 0.22) * (1.0 - _tramo(c, 0.80, 1.0))
+		res.o = Vector3(-0.012, -0.006, 0.012) * e * (1.0 - apuntar)
+		res.r = Vector3(2.0, 3.0, 9.0) * G * e * (1.0 - apuntar)
+		var g: Vector3 = _a.grip
+		res.de = func(ag: Array, x: Transform3D) -> Array:
+			var h := g + Vector3(0.050, 0.062, -0.045)
+			var en := func(p: Vector3, ci: float) -> Array: return _libre(x * (p + Vector3(0.040, -0.052, 0.062)), x.basis * Vector3(-0.42, 0.52, -0.74), x.basis * Vector3(-0.85, 0.25, 0.45), ci)
+			return _camino([[0.0, ag], [0.22, en.call(h, 0.45)], [0.36, en.call(h + Vector3(0, 0.022, 0), 0.5)], [0.52, en.call(h + Vector3(0, 0.022, 0.075), 0.5)], [0.68, en.call(h + Vector3(0, 0.022, 0), 0.5)], [0.80, en.call(h, 0.45)], [1.0, ag]], c)
+
+## Culatazo / golpe con la pistola: se recoge, cruza y vuelve. Pega a los 0,45 (c90_actor).
+func _culatazo(k: float, res: Dictionary) -> void:
+	var car := _tramo(k, 0.0, 0.24) * (1.0 - _tramo(k, 0.28, 0.42))
+	var gol := _tramo(k, 0.28, 0.45) * (1.0 - _tramo(k, 0.56, 0.92))
+	if _a.pistola:
+		res.o = Vector3(0.06, 0.07, 0.08) * car + Vector3(-0.10, 0.01, -0.10) * gol
+		res.r = Vector3(42, -18, -12) * G * car + Vector3(-24, 38, 30) * G * gol
+	else:
+		res.o = Vector3(0.05, 0.03, 0.10) * car + Vector3(-0.13, 0.075, -0.17) * gol
+		res.r = Vector3(16, -10, -8) * G * car + Vector3(24, 74, 26) * G * gol
+
+# ================================================================ SIN ARMA: puños y cuchillo; GRANADA
+
+func _sin_arma(bj: float, pega: bool, acc: String) -> void:
+	var filo: bool = str(jugador.current) == "knife"
+	var f := _paso * TAU
+	var o := Vector3(sin(f) * 0.006, -absf(cos(f)) * 0.008, 0) * _anda + Vector3(sin(_t * 0.9) * 0.0015, sin(_t * 1.75) * 0.003, 0)
+	o += Vector3(clampf(_arr.y, -0.13, 0.13) * 0.18, -clampf(_arr.x, -0.1, 0.1) * 0.16, 0) + Vector3(0, -0.34, 0.08) * bj
+	var k := 0.0
+	if pega and jugador.ap.current_animation != "":
+		var an: Animation = jugador.ap.get_animation(acc)
+		k = clampf(float(jugador.ap.current_animation_position) / maxf(an.length, 0.01), 0.0, 1.0) if an else 0.0
+	var ida := _tramo(k, 0.14, 0.40) * (1.0 - _tramo(k, 0.50, 0.86))
+	var atras := _tramo(k, 0.0, 0.14) * (1.0 - _tramo(k, 0.16, 0.30))
+	var zurda := pega and not filo and acc in ["punch_jab", "punch_hook"]
+	var dd := 0.0 if zurda else ida
+	var di := ida if zurda else 0.0
+	var de: Array
+	var h: Node3D = _mostrar_obj("cuchillo", filo) if filo or _objs.has("cuchillo") else null
+	if filo:
+		var t := _toma(datos().get("_cuchillo", {}), "m")
+		var b := Basis.from_euler(Vector3(-52, 24, 12) * G)
+		b = Basis.from_euler(Vector3(-34, 30, 0) * G * ida) * b
+		var kx := Transform3D(b, Vector3(0.135, -0.150, -0.330) + o + Vector3(-0.10, 0.07, -0.22) * ida + Vector3(0.03, 0.02, 0.07) * atras)
+		h.transform = kx
+		de = [kx * (t[0] as Transform3D), t[1]] if not t.is_empty() else _libre(kx.origin, Vector3(0, 0.3, -1), Vector3(-1, 0, 0), 1.0)
+	else:
+		de = _libre(Vector3(0.130, -0.165, -0.300) + o + Vector3(-0.10, 0.10, -0.26) * dd + Vector3(0.02, -0.02, 0.06) * atras * (0.0 if zurda else 1.0),
+			Vector3(-0.22, lerpf(0.62, 0.16, dd), -0.75), Vector3(lerpf(-0.95, -0.35, dd), lerpf(0.0, -0.9, dd), -0.25), 1.0)
+	var oi := Vector3(-o.x, o.y, o.z)
+	var iz := _libre(Vector3(0.145, -0.150, -0.330) + oi + Vector3(-0.11, 0.09, -0.26) * di, Vector3(-0.24, lerpf(0.66, 0.16, di), -0.70), Vector3(lerpf(-0.92, -0.35, di), lerpf(0.0, -0.9, di), -0.30), 1.0 if not filo else 0.55)
+	_der.nodo.visible = true
+	_izq.nodo.visible = true
+	_der.poner(de[0], de[1], Vector3(0.20, -0.27, 0.05), Vector3(0.6, -1.0, 0.1))
+	_izq.poner(iz[0], iz[1], Vector3(0.20, -0.27, 0.05), Vector3(0.6, -1.0, 0.1))
+
+## La derecha muestra la granada, la lleva atrás y la suelta a los 0,42 s del clip (c90_actor la crea en ese momento).
+func _lanzar(acc: String) -> void:
+	var t := _toma(datos().get("_granada", {}), "m")
+	if t.is_empty():
+		return
+	var k := 0.0
+	if acc == "throw_grenade" and jugador._stow_hold <= 0.0 and jugador.ap.current_animation == "throw_grenade":
+		k = clampf(float(jugador.ap.current_animation_position) / 0.42, 0.0, 3.0)
+	var ent := _suave(_granada)
+	var p := Vector3(0.135, -0.120, -0.330).lerp(Vector3(0.215, 0.020, -0.180), _tramo(k, 0.0, 0.62)).lerp(Vector3(0.050, 0.035, -0.560), _tramo(k, 0.66, 1.0)).lerp(Vector3(0.02, -0.38, -0.42), _tramo(k, 1.05, 1.9))
+	p.y -= (1.0 - ent) * 0.32
+	var b := Basis.from_euler((Vector3(20, 14, -10).lerp(Vector3(62, 6, -4), _tramo(k, 0.0, 0.62)).lerp(Vector3(-46, 16, 0), _tramo(k, 0.66, 1.0))) * G)
+	var x := Transform3D(b, p)
+	var o := _mostrar_obj("granada", k < 1.0)
+	o.transform = x
+	var ab: PackedFloat32Array = _libre(Vector3.ZERO, Vector3.UP, Vector3.FORWARD, 0.05)[1]
+	var d: PackedFloat32Array = t[1]
+	if k > 0.96:
+		d = _mano_mezcla(t, [t[0], ab], _tramo(k, 0.96, 1.15))[1]
+	_der.nodo.visible = true
+	_der.poner(x * (t[0] as Transform3D), d, Vector3(0.20, -0.22, 0.05), Vector3(0.8, -0.8, 0.1))
+
+# ================================================================ PIEZAS Y EFECTOS
+
+func _piezas(w: Firearm, dt: float) -> void:
+	_corr_t += dt
+	if _a.is_empty():
+		return
+	_corr = 0.0
+	if _a.parte == "corredera":
+		_corr = clampf(_corr_t / 0.028, 0.0, 1.0) if _corr_t < 0.040 else 1.0 - _tramo(_corr_t, 0.040, 0.095)
+		if w.mag == 0 and _corr_t > 0.028 and (not w.reloading or float(_rec.get("total", 1.0)) - w.reload_t < float(_rec.get("total", 1.0)) * 0.80):
+			_corr = 1.0                                                # vacía: queda abierta
+
+func _efectos(dt: float) -> void:
+	if not _a.is_empty():
+		_a.movil.position = Vector3(0, 0, _corr * _a.viaje)
+	if _fuego_t > 0.0:
+		_fuego_t -= dt
+		_fuego.transform = Transform3D(Basis().scaled(_fuego.scale), wx * ((_a.boca as Vector3) + Vector3(0, 0, -0.02)) if not _a.is_empty() else Vector3.ZERO)
+		if _fuego_t <= 0.0:
+			_fuego.visible = false
+			_brillo(0.0)
+	for v in _vainas:
+		if v.t < 0.55:
+			v.t += dt
+			v.v.y -= 6.5 * dt
+			v.n.position += v.v * dt
+			v.n.rotate_object_local(Vector3.RIGHT, v.g.x * dt)
+			v.n.rotate_object_local(Vector3.BACK, v.g.z * dt)
+			if v.t >= 0.55:
+				v.n.visible = false
+	_telescopio()
+
+## Mira telescópica: con el ojo en la lente se ve el retículo y el negro alrededor (malla opaca pegada a la cámara: además le ahorra trabajo a la placa).
+func _telescopio() -> void:
+	var on: bool = not _a.is_empty() and _a.telescopio and apuntar > 0.86 and _baja < 0.1 and _rec.is_empty()
+	if _mira == null:
+		if not on:
+			return
+		_mira = Node3D.new()
+		add_child(_mira)
+		for q in [[_aro(0.405, 6.0, 72), liso(Color.BLACK, 0.0, 1.0)], [_aro(0.397, 0.4052, 72), liso(Color("0b0c0d"), 0.0, 1.0)], [_reticulo(), liso(Color("050505"), 0.0, 1.0)], [_aro(0.0, 0.0022, 12), liso(Color("ff2a1a"), 0.0, 1.0)]]:
+			var mi := MeshInstance3D.new()
+			mi.mesh = q[0]
+			mi.material_override = q[1]
+			_preparar(mi)
+			mi.position.z = -0.0135 - 0.0002 * _mira.get_child_count() * -1.0
+			_mira.add_child(mi)
+	_mira.visible = on
+	# el balanceo se ve en el retículo: apenas
+	var e := 0.0135 / FOCO * 2.0
+	_mira.scale = Vector3(e, e, 1.0)
+	_mira.position = Vector3(_arr.y * 0.0012 + _rr.y * 0.0006, -_arr.x * 0.0012 + _rr.x * 0.0010, 0.0)
+
+## Aro plano entre dos radios (en alturas de pantalla).
+static func _aro(r0: float, r1: float, n: int) -> ArrayMesh:
+	var v := PackedVector3Array()
+	var ix := PackedInt32Array()
+	for j in n + 1:
+		var a := TAU * j / n
+		v.append(Vector3(cos(a) * r0, sin(a) * r0, 0))
+		v.append(Vector3(cos(a) * r1, sin(a) * r1, 0))
+		if j < n:
+			ix.append_array([j * 2, j * 2 + 1, j * 2 + 3, j * 2, j * 2 + 3, j * 2 + 2])
+	return _malla(v, ix)
+static func _reticulo() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var ix := PackedInt32Array()
+	for q in [[-0.40, -0.0007, -0.012, 0.0007], [0.012, -0.0007, 0.40, 0.0007], [-0.0007, -0.40, 0.0007, -0.012], [-0.0007, 0.012, 0.0007, 0.40],
+			[-0.40, -0.003, -0.20, 0.003], [0.20, -0.003, 0.40, 0.003], [-0.003, -0.40, 0.003, -0.20],
+			[-0.010, -0.0507, 0.010, -0.0493], [-0.007, -0.1007, 0.007, -0.0993], [-0.010, -0.1507, 0.010, -0.1493]]:
+		var b := v.size()
+		v.append_array([Vector3(q[0], q[1], 0), Vector3(q[2], q[1], 0), Vector3(q[2], q[3], 0), Vector3(q[0], q[3], 0)])
+		ix.append_array([b, b + 1, b + 2, b, b + 2, b + 3])
+	return _malla(v, ix)
+static func _malla(v: PackedVector3Array, ix: PackedInt32Array) -> ArrayMesh:
+	var n := PackedVector3Array()
+	n.resize(v.size())
+	n.fill(Vector3.BACK)
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_NORMAL] = n
+	a[Mesh.ARRAY_INDEX] = ix
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+## Objetos sueltos de la mano (se crean la primera vez): cargador de pistola, cartucho, granada, cuchillo. Mismas medidas que resolver_objetos.py.
+func _mostrar_obj(n: String, on: bool) -> Node3D:
+	if not _objs.has(n):
+		var r := Node3D.new()
+		_esp.add_child(r)
+		var pon := func(m: Mesh, p: Vector3, c: Color, br := 0.25, g := Vector3.ZERO) -> void:
+			var mi := MeshInstance3D.new()
+			mi.mesh = m
+			mi.position = p
+			mi.rotation = g
+			mi.material_override = liso(c, br)
+			_preparar(mi)
+			r.add_child(mi)
+		match n:
+			"cargador":
+				pon.call(_caja(0.023, 0.111, 0.033), Vector3(0, 0.0595, 0), Color("2a2c2f"), 0.5)
+				pon.call(_caja(0.027, 0.008, 0.039), Vector3(0, 0.003, -0.001), Color("151617"), 0.2)
+				pon.call(_cil(0.0045, 0.0045, 0.022), Vector3(0, 0.117, -0.002), Color("c79a45"), 0.9, Vector3(PI * 0.5, 0, 0))
+			"cartucho":
+				pon.call(_cil(0.0102, 0.0102, 0.054), Vector3(0, 0, -0.007), Color("a32018"), 0.35, Vector3(PI * 0.5, 0, 0))
+				pon.call(_cil(0.0108, 0.0104, 0.014), Vector3(0, 0, 0.027), Color("c79a45"), 0.9, Vector3(PI * 0.5, 0, 0))
+			"granada":
+				var s := SphereMesh.new()
+				s.radius = 0.031
+				s.height = 0.080
+				s.radial_segments = 20
+				s.rings = 10
+				pon.call(s, Vector3.ZERO, Color("3c452c"), 0.25)
+				pon.call(_cil(0.011, 0.012, 0.022), Vector3(0, 0.046, 0), Color("55585a"), 0.6)
+				pon.call(_caja(0.010, 0.056, 0.004), Vector3(0, 0.026, 0.034), Color("6c7072"), 0.6, Vector3(-0.16, 0, 0))
+			"cuchillo":
+				pon.call(_cil(0.0125, 0.0145, 0.115), Vector3(0, -0.0025, 0), Color("1c1d1f"), 0.15)
+				pon.call(_caja(0.022, 0.008, 0.052), Vector3(0, 0.059, 0), Color("2b2d30"), 0.5)
+				pon.call(_hoja(), Vector3(0, 0.063, 0), Color("9aa0a4"), 1.0)
+		_objs[n] = r
+	(_objs[n] as Node3D).visible = on
+	return _objs[n]
+
+static func _caja(x: float, y: float, z: float) -> BoxMesh:
+	var b := BoxMesh.new()
+	b.size = Vector3(x, y, z)
+	return b
+static func _cil(r0: float, r1: float, h: float) -> CylinderMesh:
+	var c := CylinderMesh.new()
+	c.top_radius = r0
+	c.bottom_radius = r1
+	c.height = h
+	c.radial_segments = 14
+	c.rings = 0
+	return c
+## Hoja de cuchillo táctico: 17 cm, filo y lomo, punta caída.
+static func _hoja() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var per := [[0.0, -0.015, 0.013], [0.055, -0.016, 0.013], [0.110, -0.014, 0.012], [0.145, -0.008, 0.009], [0.170, 0.003, 0.004]]      # y, filo (−z), lomo (+z)
+	for j in per.size() - 1:
+		var a: Array = per[j]
+		var b: Array = per[j + 1]
+		for s in [-1.0, 1.0]:
+			var g0: float = 0.0022 * s
+			var g1: float = 0.0022 * s * (1.0 if j < per.size() - 2 else 0.2)
+			var p := [Vector3(0, a[0], a[1]), Vector3(g0, a[0], a[1] + 0.011), Vector3(g0, a[0], a[2]), Vector3(0, b[0], b[1]), Vector3(g1, b[0], minf(b[1] + 0.011, b[2])), Vector3(g1, b[0], b[2])]
+			for t in [[0, 1, 4], [0, 4, 3], [1, 2, 5], [1, 5, 4]]:
+				var n: Vector3 = (p[t[1]] - p[t[0]]).cross(p[t[2]] - p[t[0]]).normalized()
+				for q in t:
+					st.set_normal(n if n.x * s > 0.0 else -n)
+					st.add_vertex(p[q])
+	return st.commit()

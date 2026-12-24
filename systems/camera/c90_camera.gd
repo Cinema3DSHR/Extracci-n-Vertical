@@ -1,6 +1,6 @@
 extends SideCamera
-## CÁMARA TÁCTICA EN TERCERA PERSONA (única vista del juego desde el 22/12/2026; la cenital y la 1.ª persona se borraron).
-## Sobre el hombro del operador, como en los shooters tácticos:
+## CÁMARA DEL JUGADOR, con dos vistas (Opt.vista, botón VISTA): 1.ª persona (desde los ojos; los brazos y el arma los dibuja brazos_1p.gd, ver
+## _primera) y 3.ª persona táctica, sobre el hombro del operador:
 ##  * HOMBRO: la cámara va del lado del hombro donde está el fusil y se pasa al otro cuando el operador cambia de hombro (botón HOMBRO o al
 ##    inclinarse), así siempre se ve por el lado por el que se tira.
 ##  * APUNTAR (botón APUNTAR o botón derecho del mouse): la cámara se acerca al hombro y cierra el campo visual (más con mira telescópica).
@@ -11,7 +11,9 @@ extends SideCamera
 ## Sin class_name (se carga con preload): viaja en el paquete de código.
 
 const Opt := preload("res://systems/map/c90_options.gd")
-const vista := 1                          ## (compatibilidad: c90_mirar y c90_camrot preguntan la vista; siempre 3.ª persona)
+var primera := false                      ## 1.ª persona (lo pone c90_game según Opt.vista)
+var en_ojos := false                      ## este cuadro se dibujó desde los ojos (vivo, en 1.ª persona)
+var ojo := Vector3.ZERO                   ## los ojos, sin temblores: de ahí salen los tiros en 1.ª persona
 const LEAN_CAM := 0.38                    ## m que se corre la cámara al inclinarse del todo (la cabeza sale de la cobertura)
 const LEAN_ROLL := 7.0                    ## grados que rota la vista al inclinarse del todo
 const COSTADO := 0.42                     ## m que se corre la vista con el paso lateral táctico
@@ -68,6 +70,10 @@ func _process(delta: float) -> void:
 	var a: Vector3 = target.aim_world() if target.has_method("aim_world") else Vector3.FORWARD
 	if a.length() > 0.1:
 		_yaw = lerp_angle(_yaw, atan2(a.x, -a.z), clampf(rd * 12.0, 0.0, 1.0))
+	en_ojos = primera and target.get("state") != Actor.State.DEAD
+	if en_ojos:
+		_primera(rd, base)
+		return
 	var post := str(target.get("posture"))
 	var eye_want := 0.42 if post == "prone" else (1.12 if post == "crouch" else 1.62)
 	_eye = lerpf(_eye, eye_want, clampf(rd * 6.0, 0.0, 1.0))
@@ -119,6 +125,62 @@ func _process(delta: float) -> void:
 	global_transform = Transform3D(bas, pos + off)
 	_ajustar_cerca(pos + off)
 
+## 1.ª PERSONA. Los ojos van en el eje del cuerpo (la cápsula mide 0,32 m de radio: nunca quedan adentro de una pared) y la vista sigue al apuntado sin
+## demora. Al inclinarse, la cabeza sale de costado sólo hasta donde haya lugar. El campo visual del mundo se cierra al apuntar; el del arma no cambia.
+const OJO := {"stand": 1.62, "crouch": 1.10, "prone": 0.40}
+var _asoma := 0.0
+var _f1 := 0.0
+func _primera(rd: float, base: Vector3) -> void:
+	var ad: Vector2 = target.aim_dir
+	_yaw = atan2(ad.x, ad.y)
+	_pitch = float(target.pitch)
+	var f := _fwd()
+	var r := f.cross(Vector3.UP).normalized()
+	aim_k = move_toward(aim_k, 1.0 if (apuntar and _puede_apuntar()) else 0.0, rd / (0.20 if apuntar else 0.24))
+	var k := aim_k * aim_k * (3.0 - 2.0 * aim_k)
+	_eye = lerpf(_eye, float(OJO.get(str(target.posture), 1.62)), clampf(rd * 7.0, 0.0, 1.0))
+	var ln := float(target._lean)
+	var centro := base + Vector3.UP * _eye
+	var q := ln * LEAN_CAM
+	if absf(q) > 0.01:
+		var rq := PhysicsRayQueryParameters3D.create(centro, centro + r * (q + signf(q) * 0.26), 1 | 16)
+		var hit := get_world_3d().direct_space_state.intersect_ray(rq)
+		if not hit.is_empty():
+			q = signf(q) * minf(absf(q), maxf((hit.position as Vector3).distance_to(centro) - 0.26, 0.0))
+	_asoma = lerpf(_asoma, q, clampf(rd * 16.0, 0.0, 1.0))
+	ojo = centro + r * _asoma + Vector3.DOWN * absf(_asoma) * 0.14
+	# el paso se siente apenas (la carrera, un poco más); apuntando, casi nada
+	var v := Vector2(target.velocity.x, target.velocity.z).length()
+	_f1 += rd * v / 1.45 * TAU
+	var am := clampf(v / 3.6, 0.0, 1.0) * lerpf(1.0, 0.2, k)
+	var pos := ojo + Vector3.UP * (-absf(cos(_f1)) * 0.020 + 0.010) * am + r * sin(_f1) * 0.010 * am
+	if _shake > 0.001:
+		_shake_t += rd * 40.0
+		pos += (r * sin(_shake_t * 1.3) + Vector3.UP * sin(_shake_t * 1.7 + 1.0)) * _shake * 0.012
+		_shake = move_toward(_shake, 0.0, rd * 1.6)
+	_pat = move_toward(_pat, 0.0, rd)
+	_pat_v = 0.0
+	_gol_v += (-_gol * 160.0 - _gol_v * 17.0) * rd
+	_gol += _gol_v * rd
+	var dv := f * cos(_pitch) + Vector3.UP * sin(_pitch)
+	var bas := Basis.looking_at(dv, Vector3.UP)
+	bas = Basis(dv, -ln * deg_to_rad(LEAN_ROLL) + _gol.x * 0.7 + sin(_f1) * 0.0035 * am) * bas
+	bas = bas * Basis.from_euler(Vector3(_gol.y * 0.6, -_gol.x * 0.6, 0.0))
+	fov = lerpf(fov, lerpf(Opt.fov_1p, _fov_1p(), k), clampf(rd * 18.0, 0.0, 1.0))
+	global_transform = Transform3D(bas, pos)
+	_ajustar_cerca(pos)
+	_tp_d = 0.4                                          # si vuelve a 3.ª persona, la cámara sale del cuerpo hacia atrás
+
+func _puede_apuntar() -> bool:
+	var w = target.weapon()
+	return w != null and not w.reloading and target._proc.is_empty() and target._action_anim == "" and float(target._back) < 0.02 and target._drag == null
+
+func _fov_1p() -> float:
+	var w = target.weapon()
+	var cls := str(w.stats.get("class", "")) if w else ""
+	var mult := 4.0 if cls in ["sniper", "dmr"] else (1.15 if cls == "pistol" else 1.3)
+	return rad_to_deg(atan(tan(deg_to_rad(Opt.fov_1p) * 0.5) / mult) * 2.0)
+
 ## Plano cercano: 0,25 m rinde más precisión de profundidad (el Mali titila con valores chicos), pero con una pared a menos de medio metro la esquina de la
 ## imagen la atravesaba: sólo en ese caso baja a 0,12.
 const CERCA_LIBRE := 0.25
@@ -130,7 +192,9 @@ func _ajustar_cerca(p: Vector3) -> void:
 		var e := SphereShape3D.new()
 		e.radius = 0.5
 		_q_pared.shape = e
-		_q_pared.collision_mask = 1 | 16
+		_q_pared.collision_mask = 1 | 2 | 8 | 16
+		if target is CollisionObject3D:
+			_q_pared.exclude = [(target as CollisionObject3D).get_rid()]
 	_q_pared.transform = Transform3D(Basis.IDENTITY, p)
 	near = CERCA_LIBRE if get_world_3d().direct_space_state.intersect_shape(_q_pared, 1).is_empty() else CERCA_PARED
 

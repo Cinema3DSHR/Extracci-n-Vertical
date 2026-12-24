@@ -81,7 +81,8 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 		Sfx.play("impact_concrete", point, -6.0, 1.0, 6.0)
 		end = point
 		break
-	_trace(tree, from, end)
+	var boca = opts.get("boca")
+	_trace(tree, boca if boca is Vector3 else from, end)
 	# la que te pasa cerca: silbido y susto (sólo si no te dio y no es de tu equipo)
 	if oyente != null and is_instance_valid(oyente) and shooter != oyente and oyente.state != Actor.State.DEAD and not (shooter is Actor and (shooter as Actor).team == oyente.team):
 		var cab: Vector3 = oyente.global_position + Vector3(0, 1.55 if oyente.posture == "stand" else 0.95, 0)
