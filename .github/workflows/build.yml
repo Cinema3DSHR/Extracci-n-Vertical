@@ -137,6 +137,7 @@ jobs:
             add_pack "mapa_$m" "Paquete mapa $m" "mapa $m (horneado en Blender)" "assets/mapas/$m"
           done
           REQ=true
+          add_pack brazos "Paquete brazos" "brazos y manos de la 1.ª persona" assets/brazos
           add_pack codigo "Paquete código" "código y datos del juego (actualizaciones sin reinstalar)" systems scenes data
           jq -n --argjson apk "$N" --argjson min "$MIN" --arg sig "$SIG" --argjson packs "$packs" --arg notes "$(git log -1 --pretty=%s | head -c 200)" \
             '{apk:$apk, min_apk:$min, apk_sig:$sig, notes:$notes, packs:$packs}' > out/manifest.json

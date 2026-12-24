@@ -426,7 +426,7 @@ func _lod(dt: float) -> void:
 		if not b.activo and b.a.process_mode != Node.PROCESS_MODE_DISABLED:
 			b.activo = true                                    # lo despertó un tiro
 		var d: float = b.pos().distance_to(pj)
-		var ojos: bool = _a_la_vista(b.pecho()) or _a_la_vista(b.ojo())
+		var ojos: bool = _a_la_vista(b.pecho()) or _a_la_vista(b.ojo()) or bool(b.a.get_meta("asoma", false))      # (o cualquier parte: c90_game._update_vision)
 		var ver: bool = d < ACTIVA_M or ojos or (b.blanco == yo and b.ve)
 		if ver or (b.activo and d < ACTIVA_M + 4.0):
 			# el cupo es primero para los rivales que tenés a la vista; los compañeros, después

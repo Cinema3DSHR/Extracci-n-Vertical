@@ -12,7 +12,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "laboratorio", "mirar", "juego"]
+	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "laboratorio", "mirar", "vista", "asoma", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -420,6 +420,130 @@ func _collision_signature(root: Node) -> Array:
 			str(t.basis.get_euler().snapped(Vector3.ONE * 0.001)), dims, co.collision_layer if co else -1, co.collision_mask if co else -1])
 	out.sort()
 	return out
+
+## Un rival tapado a medias se dibuja (cabeza por encima de una pared baja, un costado en la esquina); tapado del todo, no; y de cerca siempre.
+func t_asoma() -> String:
+	var g = load("res://systems/core/c90_game.gd").new()
+	add_child(g)
+	for i in 8:
+		await get_tree().physics_frame
+	g.set_process(false)
+	var cam := Camera3D.new()
+	g.add_child(cam)
+	cam.global_position = Vector3(0, 81.6, 0)                      # lejos de todo: sólo cuenta la pared de la prueba
+	cam.current = true
+	var npc = g.npcs[0]
+	npc.process_mode = Node.PROCESS_MODE_DISABLED
+	var sb := StaticBody3D.new()
+	sb.collision_layer = 1
+	var cs := CollisionShape3D.new()
+	cs.shape = BoxShape3D.new()
+	sb.add_child(cs)
+	g.add_child(sb)
+	var err := ""
+	# [qué, distancia del rival, centro de la pared (x, y sobre los pies), tamaño, ¿se dibuja?]
+	for c in [["sin pared", 14.0, Vector2(0, 20), Vector2(1, 1), true], ["tapado del todo", 14.0, Vector2(0, 1), Vector2(6, 6), false],
+			["pared baja: asoma la cabeza", 14.0, Vector2(0, 0.7), Vector2(6, 1.6), true], ["esquina: asoma el costado izquierdo", 14.0, Vector2(2.85, 1), Vector2(6, 6), true],
+			["esquina: asoma el costado derecho", 14.0, Vector2(-2.85, 1), Vector2(6, 6), true], ["pasada la esquina", 14.0, Vector2(2.0, 1), Vector2(6, 6), false],
+			["tapado pero al lado", 5.0, Vector2(0, 1), Vector2(6, 6), true]]:
+		npc.global_position = Vector3(0, 80, -c[1])
+		npc.aim_dir = Vector2(0, 1)
+		(cs.shape as BoxShape3D).size = Vector3(c[3].x, c[3].y, 0.2)
+		sb.global_position = Vector3(c[2].x, 80.0 + c[2].y, -c[1] + 1.2)
+		npc.set_meta("vis_t", -9999)
+		npc.visible = false
+		for i in 3:
+			await get_tree().physics_frame
+		g._update_vision()
+		if npc.visible != c[4] and err == "":
+			err = "%s: %s" % [c[0], "se dibuja" if npc.visible else "no se dibuja"]
+	g.queue_free()
+	for i in 3:
+		await get_tree().process_frame
+	return err
+
+## Las dos vistas (1.ª persona con brazos propios, 3.ª con el cuerpo entero), la muerte vista desde afuera, el reaparecer, y la postura en espejo: al inclinarse a
+## la izquierda pasa adelante el otro pie y el fusil cambia de hombro; al enderezarse vuelve.
+func t_vista() -> String:
+	var opt := preload("res://systems/map/c90_options.gd")
+	var g = load("res://systems/core/c90_game.gd").new()
+	add_child(g)
+	var antes: int = opt.vista                         # (la partida lee las opciones guardadas al empezar)
+	opt.vista = 1
+	for i in 12:
+		await get_tree().process_frame
+	g.controller.set_physics_process(false)
+	for n in g.npcs:
+		n.queue_free()
+	g.npcs.clear()
+	var err := ""
+	var cuerpo := func() -> bool: return g.player.model.is_visible_in_tree()
+	if not g.brazos.activo or not g.brazos.visible or cuerpo.call():
+		err = "1.ª persona: brazos %s, cuerpo %s" % [g.brazos.visible, cuerpo.call()]
+	if err == "" and g.camera.global_position.distance_to(g.player.global_position + Vector3.UP * 1.62) > 0.15:
+		err = "1.ª persona: la cámara no está en los ojos (%s)" % (g.camera.global_position - g.player.global_position)
+	if err == "":
+		var w: Firearm = g.player.weapon()
+		var balas := w.mag
+		for i in 150:                                  # (recién aparecido, primero levanta el arma)
+			g.player.inp.fire = i % 6 < 3
+			await get_tree().physics_frame
+			if w.mag < balas:
+				break
+		g.player.inp.fire = false
+		if w.mag >= balas:
+			err = "1.ª persona: no dispara (%d balas, seguro %s)" % [w.mag, w.get("safety")]
+	if err == "":
+		g._boton("vista")
+		for i in 4:
+			await get_tree().process_frame
+		if g.brazos.visible or not cuerpo.call():
+			err = "3.ª persona: brazos %s, cuerpo %s" % [g.brazos.visible, cuerpo.call()]
+	# postura en espejo
+	if err == "":
+		var pie := func() -> float:                    # cuánto está el pie derecho más adelante que el izquierdo
+			var sk: Skeleton3D = g.player.skel
+			return pies_en[0].dot(g.player.aim_world()) - pies_en[1].dot(g.player.aim_world()) if sk else 0.0
+		g.player.skel.skeleton_updated.connect(func() -> void:
+			var sk: Skeleton3D = g.player.skel
+			for i in 2:
+				pies_en[i] = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(["mixamorig_RightFoot", "mixamorig_LeftFoot"][i])).origin)
+		for i in 60:
+			await get_tree().physics_frame
+		var recto: float = pie.call()
+		g._lean_val = -1.0
+		for i in 60:
+			await get_tree().physics_frame
+		var izq: float = pie.call()
+		var hombro: float = g.player._sh
+		g._lean_val = 0.0
+		for i in 60:
+			await get_tree().physics_frame
+		if recto > -0.12 or absf(izq + recto) > 0.03 or hombro < 0.95 or absf(float(pie.call()) - recto) > 0.03 or g.player._sh > 0.05:
+			err = "postura en espejo: pie derecho %.2f m recto, %.2f a la izquierda, %.2f al volver; hombro %.2f" % [recto, izq, pie.call(), hombro]
+	# morir en 1.ª persona se ve desde afuera; al reaparecer vuelven los brazos
+	if err == "":
+		opt.vista = 1
+		for i in 4:
+			await get_tree().process_frame
+		g.player.take_damage({"type": "bullet", "kind": "bullet", "zone": "head", "bone": "mixamorig_Head", "damage": 9999.0, "dir": Vector3.RIGHT, "point": g.player.global_position + Vector3.UP * 1.6, "penetration": 2.0, "normal": Vector3.LEFT})
+		for i in 10:
+			await get_tree().process_frame
+		if not g.player.is_dead() or g.brazos.visible or not cuerpo.call():
+			err = "al morir: muerto %s, brazos %s, cuerpo %s" % [g.player.is_dead(), g.brazos.visible, cuerpo.call()]
+	if err == "":
+		g._respawn_player()
+		for i in 10:
+			await get_tree().process_frame
+		if g.player.is_dead() or not g.brazos.visible or cuerpo.call():
+			err = "al reaparecer: brazos %s, cuerpo %s" % [g.brazos.visible, cuerpo.call()]
+	opt.vista = antes
+	opt.save()                                    # el botón VISTA la guarda: se deja como estaba
+	g.queue_free()
+	for i in 3:
+		await get_tree().process_frame
+	return err
+var pies_en: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 func t_velocidad() -> String:
 	if Actor.speed_for(0.08) != 0.0:

@@ -1,9 +1,10 @@
 extends Node
 ## ¿Los tiros llegan? El jugador, quieto y con el láser en el pecho, le tira a un rival parado a distintas distancias, dentro de una partida de verdad
 ## (con el ahorro de cuerpos lejanos andando). Cuenta cuántos tiros le hacen daño, de cadera y apuntando.
-##   godot --headless --path . --fixed-fps 60 tests/alcance.tscn [-- arma]
+##   godot --headless --path . --fixed-fps 60 tests/alcance.tscn [-- arma [3 = en 3.ª persona]]
 const GameS := preload("res://systems/core/c90_game.gd")
 const MapaS := preload("res://systems/map/mapa_horneado.gd")
+const Opt := preload("res://systems/map/c90_options.gd")
 var g
 var b
 var donde := Vector3.ZERO
@@ -23,6 +24,7 @@ func _ready() -> void:
 	add_child(g)
 	g.partida.sin_premio = true
 	await get_tree().create_timer(1.0).timeout
+	Opt.vista = 3 if a.size() > 1 and a[1] == "3" else 1
 	var arma: String = a[0] if a.size() > 0 else "m4a1"
 	b = g.partida.gente.filter(func(x): return x.eq == 2)[0]
 	b.a.damaged.connect(func(i: Dictionary):
@@ -68,7 +70,7 @@ func _ready() -> void:
 		var al: bool = r[1] >= (90.0 if dist <= 35.0 else 60.0)
 		mal += 0 if al else 1
 		print("a %2.0f m: de cadera %3.0f %% · apuntando %3.0f %% · cuerpo %s · %s" % [dist, r[0], r[1], "despierto" if b.activo else "DORMIDO", "OK" if al else "FALLA"])
-	print("ALCANCE ", "OK" if mal == 0 else "FALLA (%d)" % mal)
+	print("ALCANCE en %d.ª persona " % Opt.vista, "OK" if mal == 0 else "FALLA (%d)" % mal)
 	get_tree().quit(0 if mal == 0 else 1)
 
 ## Un renglón del coronamiento sin nada en el medio.
@@ -86,7 +88,8 @@ func _calle() -> float:
 
 func _apuntar() -> void:
 	var p = g.player
-	var d: Vector3 = donde + Vector3(0, 1.3, 0) - p.weapon().muzzle_world()
+	# desde donde sale el tiro: el ojo en 1.ª persona, la boca del arma en 3.ª
+	var d: Vector3 = donde + Vector3(0, 1.3, 0) - (g.camera.ojo if p.brazos != null and p.brazos.activo else p.weapon().muzzle_world())
 	p.aim_dir = Vector2(d.x, -d.z).normalized()
 	p.pitch = atan2(d.y, Vector2(d.x, d.z).length())
 

@@ -162,6 +162,15 @@ void fragment() {
 	ALBEDO = c;
 }"""
 
+## Cuerpos que frenan balas pero dejan ver (las ventanillas del tren): no tapan a nadie en c90_game._update_vision.
+func transparentes() -> Array[RID]:
+	var l: Array[RID] = []
+	if d.has("marcha"):
+		for c in get_children():
+			if c is StaticBody3D and str(c.name).ends_with("_glass"):
+				l.append(c.get_rid())
+	return l
+
 ## Vidrios: opacos y espejados (como en LAB-02), salvo los que dan al paisaje del tren, que dejan ver.
 func _build_glass() -> void:
 	super._build_glass()

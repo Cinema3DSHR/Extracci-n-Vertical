@@ -187,6 +187,9 @@ func _ready() -> void:
 	datos()
 	_esp = Node3D.new()
 	add_child(_esp)
+	if not disponible():
+		visible = false
+		return
 	var pk := load("res://assets/brazos/brazo.glb") as PackedScene
 	for l in 2:
 		var n := pk.instantiate() as Node3D
@@ -267,7 +270,7 @@ func _armar(w: Firearm) -> Dictionary:
 	var n := Node3D.new()
 	_esp.add_child(n)
 	var pt: Dictionary = _partes.get(w.id, {})
-	var caja = f.get_meta("mag_box", null)
+	var caja = f.get_meta("mag_box") if f.has_meta("mag_box") else null
 	var movil := Node3D.new()
 	var carg := Node3D.new()
 	n.add_child(movil)
@@ -401,6 +404,10 @@ func _tomar_arma(w: Firearm) -> void:
 	_corr_t = 9.0
 
 # ================================================================ encender / apagar
+
+## Los brazos viajan en su propio paquete («brazos»): si todavía no bajó, se juega en 3.ª persona (c90_game._vista).
+static func disponible() -> bool:
+	return ResourceLoader.exists("res://assets/brazos/brazo.glb")
 
 func encender(on: bool) -> void:
 	if on == activo:

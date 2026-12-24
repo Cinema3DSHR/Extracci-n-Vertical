@@ -43,6 +43,9 @@ func _ready() -> void:
 	p.equip_now("primary")
 	p.global_position = Vector3(41, 0, 15)
 	p.aim_dir = Vector2(-1, 0)
+	if a.has("agachado"):
+		p.inp.crouch = true
+		g.hud.crouch_toggle = true
 	for j in 60:
 		await get_tree().physics_frame
 	var bajo := func() -> Array:

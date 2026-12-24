@@ -167,7 +167,6 @@ func _ready() -> void:
 	var out: String = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
 	Opt.load_opts()
-	Opt.vision = false                                           # las fotos son desde una cámara aparte: nadie oculto
 	g = GameS.new()
 	g.map_script = HMap
 	g.map_estilo = "laboratorio"

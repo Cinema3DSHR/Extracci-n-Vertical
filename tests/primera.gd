@@ -148,6 +148,21 @@ func _situacion(s: String, id: String, w: Firearm) -> void:
 			await _foto(nom)
 			p.equip_now("primary")
 			await _cuadros(20)
+		"hud":
+			g.hud.oculto = false
+			g.hud.touch_mode = true
+			g.hud._layout()
+			await _cuadros(8)
+			await _foto(nom)
+			g.hud.oculto = true
+			g.hud._layout()
+		"ropa":
+			p.character_id = n[1]
+			b.vestir()
+			await _cuadros(4)
+			await _foto(nom)
+			p.character_id = "alfa"
+			b.vestir()
 		"granada":
 			p._grenade_hold = true
 			await _cuadros(30)
@@ -164,17 +179,26 @@ func _medir(id: String, w: Firearm) -> void:
 	for mi in b._a.n.find_children("*", "MeshInstance3D", true, false):
 		for v in (mi as MeshInstance3D).mesh.get_faces():
 			tri.append((mi as MeshInstance3D).transform * v)
+	get_viewport().disable_3d = true                 # sólo cuentas: no hace falta dibujar
+	var celdas := {}                                  # triángulos por celda de 5 cm con su caja: se saltean las celdas que no pueden mejorar el mínimo
+	for i in range(0, tri.size(), 3):
+		var c := Vector3i(((tri[i] + tri[i + 1] + tri[i + 2]) / 3.0 / 0.05).floor())
+		if not celdas.has(c):
+			celdas[c] = [AABB(tri[i], Vector3.ZERO), PackedInt32Array()]
+		celdas[c][0] = (celdas[c][0] as AABB).expand(tri[i]).expand(tri[i + 1]).expand(tri[i + 2])
+		celdas[c][1].append(i)
 	peor[id] = [9.0, ""]
 	var prueba := func(sit: String) -> void:
 		var inv: Transform3D = b.wx.affine_inverse()
 		var o: Vector3 = inv.origin
-		for i in range(0, tri.size(), 3):
-			if tri[i].distance_squared_to(o) > 0.09 and tri[i + 1].distance_squared_to(o) > 0.09 and tri[i + 2].distance_squared_to(o) > 0.09 and (tri[i + 1] - tri[i]).length_squared() < 0.04:
+		for ce in celdas.values():
+			var ca: AABB = ce[0]
+			if o.clamp(ca.position, ca.end).distance_to(o) >= peor[id][0]:
 				continue
-			var q := _cerca_tri(o, tri[i], tri[i + 1], tri[i + 2])
-			var d := q.distance_to(o)
-			if d < peor[id][0]:
-				peor[id] = [d, sit]
+			for i in ce[1]:
+				var d := _cerca_tri(o, tri[i], tri[i + 1], tri[i + 2]).distance_to(o)
+				if d < peor[id][0]:
+					peor[id] = [d, sit]
 		for br in [b._der, b._izq]:
 			for h in ["Mano", "Antebrazo2", "Antebrazo1"]:
 				var d2: float = br.sk.get_bone_global_pose(br.i[h]).origin.length() - 0.05

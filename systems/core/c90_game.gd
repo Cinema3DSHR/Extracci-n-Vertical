@@ -395,7 +395,7 @@ func _dormir_lejanos(dt: float) -> void:
 
 ## 1.ª o 3.ª persona según Opt.vista (botón VISTA, tecla T o ajustes). Muerto, se mira el cuerpo desde afuera.
 func _vista() -> void:
-	camera.primera = Opt.vista == 1
+	camera.primera = Opt.vista == 1 and BrazosS.disponible()
 	var on: bool = camera.primera and player != null and is_instance_valid(player) and not player.is_dead()
 	brazos.encender(on)
 	brazos.apuntar = camera.aim_k if on else 0.0
@@ -421,7 +421,7 @@ func _process(dt: float) -> void:
 		_update_ctx()
 		_vis_t -= dt
 		if _vis_t <= 0.0:
-			_vis_t = 0.08
+			_vis_t = 0.045
 			_update_vision()
 		_style_t -= dt
 		if _style_t <= 0.0:
@@ -432,34 +432,80 @@ func _process(dt: float) -> void:
 
 # ---------------------------------------------------------------------------------------------- visión
 
-## El operador sólo ve lo que está dentro de su cono (centrado en hacia dónde apunta; no ve hacia atrás) y con línea de visión libre
-## (paredes, puertas y muebles altos la cortan). Lo que no ve se oculta, así que NPC en otra habitación sólo aparecen al cruzar una abertura delante de él.
+## QUÉ RIVALES SE DIBUJAN (dueño 24/12: «si es una parte del enemigo debo ver igual»). Antes un solo rayo al pecho prendía o apagaba el cuerpo entero: en una
+## esquina o detrás de una pared baja desaparecía aunque asomara la cabeza o el arma. Ahora se dibuja si desde la CÁMARA se ve cualquier parte: rayos a todo el
+## contorno (cabeza, costados, piernas, punta del arma), un poco más ancho que el cuerpo y adelantado a la velocidad, para que esté dibujado antes de asomar.
+## Dónde lo corta la pared lo resuelve la placa, píxel por píxel. De cerca se dibuja siempre. Apagar los tapados sólo ahorra trabajo: no decide qué se ve.
+## `asoma` (meta) = hay línea libre a alguna parte: con eso el árbitro lo mantiene despierto (partida._lod).
+const CERCA_M := 7.0
+const CONTORNO := [Vector2(0, 0.94), Vector2(0, 0.6), Vector2(-1, 0.78), Vector2(1, 0.78), Vector2(-1, 0.45), Vector2(1, 0.45), Vector2(0, 0.1), Vector2(-1, 0.12), Vector2(1, 0.12)]
+var _vis_n := 0
 func _update_vision() -> void:
 	if player == null or not is_instance_valid(player):
 		return
-	var eye: Vector3 = player.global_position + Vector3(0, 1.45, 0) + player._lean_vec()
-	var fwd: Vector3 = player.aim_world()
-	var half: float = deg_to_rad(Opt.cono) * 0.5
-	var near_r := 1.3
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	_vis_n += 1
+	var ojo: Vector3 = cam.global_position
+	var fwd: Vector3 = -cam.global_basis.z
+	var borde := cos(minf(atan(tan(deg_to_rad(cam.fov) * 0.5) * get_viewport().get_visible_rect().size.aspect()) + 0.55, 1.5))
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var ahora := Time.get_ticks_msec()
+	var q := PhysicsRayQueryParameters3D.create(ojo, ojo, 1 | 16)
+	q.exclude = map.transparentes() if map.has_method("transparentes") else []
+	var turno := 0
 	for a in get_tree().get_nodes_in_group("enemies"):
 		var n := a as Node3D
 		if n == null or not is_instance_valid(n):
 			continue
-		if not Opt.vision:
-			n.visible = true
+		turno += 1
+		if n.visible and (turno + _vis_n) % 2 == 0:              # los que ya se ven se revisan la mitad de las veces
 			continue
-		var to: Vector3 = n.global_position + Vector3(0, 1.2, 0)
-		var tr = n.get("trapo")
-		if tr != null and tr.activo:
-			to = tr.x[0] + Vector3(0, 0.35, 0)                  # el cuerpo puede haber caído lejos de donde estaba parado
-		var flat := Vector3(to.x - eye.x, 0.0, to.z - eye.z)
-		var dist := flat.length()
-		var ok: bool = dist < near_r
-		if not ok and dist > 0.01 and acos(clampf(flat.normalized().dot(fwd), -1.0, 1.0)) <= half:
-			var q := PhysicsRayQueryParameters3D.create(eye, to, 1 | 16)
-			ok = space.intersect_ray(q).is_empty()
-		n.visible = ok
+		var pts := _contorno(n, ojo)
+		var libre := -1
+		var ini := int(n.get_meta("vis_i", 0))                    # empieza por la parte que se vio la última vez: casi siempre alcanza con un rayo
+		for i in pts.size():
+			var m: int = (ini + i) % pts.size()
+			var d: Vector3 = pts[m] - ojo
+			if d.length_squared() > 1.0 and d.normalized().dot(fwd) < borde:
+				continue
+			q.to = pts[m]
+			if space.intersect_ray(q).is_empty():
+				libre = m
+				break
+		if libre >= 0:
+			n.set_meta("vis_i", libre)
+			n.set_meta("vis_t", ahora)
+		n.set_meta("asoma", libre >= 0)
+		var d2 := n.global_position - ojo
+		n.visible = libre >= 0 or ahora - int(n.get_meta("vis_t", -9999)) < 300 or (absf(d2.y) < 3.0 and Vector2(d2.x, d2.z).length() < CERCA_M)
+
+## Puntos del contorno de un rival, visto desde `ojo`.
+func _contorno(n: Node3D, ojo: Vector3) -> PackedVector3Array:
+	var res := PackedVector3Array()
+	var tr = n.get("trapo")
+	if tr != null and tr.activo:
+		for x in tr.x:                                             # caído: los puntos del cuerpo de trapo
+			res.append((x as Vector3) + Vector3.UP * 0.12)
+		return res
+	var p: Vector3 = n.global_position
+	var vel: Vector3 = n.get("velocity") if n.get("velocity") != null else Vector3.ZERO
+	var av := Vector2(n.get("aim_dir").x, -n.get("aim_dir").y) if n.get("aim_dir") != null else Vector2.ZERO
+	var frente := Vector3(av.x, 0.0, av.y)
+	var post := str(n.get("posture"))
+	if post == "prone":
+		for k in [1.0, 0.45, -0.3, -0.95]:
+			res.append(p + frente * k + Vector3.UP * (0.42 if k > 0.0 else 0.28))
+		return res
+	var lado := (p - ojo).cross(Vector3.UP).normalized()
+	var alto := 1.82 if post != "crouch" else 1.32
+	var ancho: float = 0.42 + minf((absf(vel.dot(lado)) + absf(player.velocity.dot(lado))) * 0.08, 0.4)
+	var pre := p + vel * 0.06
+	for c in CONTORNO:
+		res.append(pre + lado * (c.x * ancho) + Vector3.UP * (alto * c.y))
+	res.append(pre + frente * 0.8 + Vector3.UP * alto * 0.8)      # la punta del arma
+	return res
 
 ## Asomarse / inclinarse (dueño 18/12: «de a poco es lento»): un toque en ◀ o ▶ inclina DEL TODO hacia ese lado (rápido, ~0,15 s) y la cámara
 ## acompaña (se corre al costado y rota un poco, c90_camera). Otro toque en el mismo lado vuelve al centro.
