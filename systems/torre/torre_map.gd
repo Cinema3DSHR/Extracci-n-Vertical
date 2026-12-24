@@ -151,7 +151,7 @@ func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
 		s.vivas.append(r)
 	for j in s.mod.d.botines.size():
 		var q: Dictionary = s.mod.d.botines[j]
-		s.botines.append({"i": j, "t": str(q.t), "p": s.xf * Vector3(float(q.c[0]), float(q.c[1]) + float(q.d[1]) * 0.5, float(q.c[2])), "yaw": deg_to_rad(float(q.r)) + (PI if giro else 0.0),
+		s.botines.append({"i": j, "t": str(q.t), "p": s.xf * Vector3(float(q.c[0]), float(q.c[1]) + float(q.d[1]) * 0.5, float(q.c[2])), "yaw": -deg_to_rad(float(q.r)) + (PI if giro else 0.0),
 			"d": q.d, "alto": bool(q.get("a", 0)), "llave": str(q.get("llave", "")), "hecho": false, "items": null, "inst": s})
 	return s
 

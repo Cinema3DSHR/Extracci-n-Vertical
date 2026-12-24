@@ -20,6 +20,8 @@ var bolsa: Array = []                   ## [[id, n], …]
 var lugares := 9                        ## espacios de su mochila
 var meds := 2
 var gran := 1
+var entro := 0.0                        ## cuándo entró
+var quiere := 200.0                     ## s que piensa quedarse por lo menos
 var meta := 2500                        ## con esto en la mochila se da por satisfecho
 # en qué anda
 var plan := {}                          ## {t, pos, …}
@@ -88,7 +90,13 @@ func se_nota(r, d: float) -> float:
 		k *= 0.72
 	return clampf(k, 0.1, 1.0) if d > 1.8 else 1.0
 
+var _ciego_t := 0.0                    ## se está yendo: no se da vuelta a mirar
 func _ver(dt: float) -> void:
+	_ciego_t = maxf(_ciego_t - dt, 0.0)
+	if _ciego_t > 0.0:
+		ve = false
+		perdido_t += dt
+		return
 	var o := ojo()
 	var fw: Vector3 = a.aim_world()
 	var mejor = null
@@ -222,7 +230,7 @@ func _pensar(dt: float) -> void:
 	if par != null and par.vivo and not par.afuera and not guia:
 		_cuidar()
 		return
-	if plan.is_empty() or m.transcurrido > float(plan.get("hasta", 1e9)):
+	if not plan.has("pos") or m.transcurrido > float(plan.get("hasta", 1e9)):
 		_soltar_mueble()
 		plan = _que_hago()
 	_hacer(dt)
@@ -234,15 +242,16 @@ func _que_hago() -> Dictionary:
 	var falta: float = m.tiempo
 	var viaje := (arriba - k) * 7.5 + 45.0
 	var lleno := ocupados() >= lugares
+	var recien: bool = m.transcurrido - entro < quiere and m.transcurrido < m.dura * 0.72      # nadie se va apenas entra: el rato que quiere quedarse es suyo
 	if perso == "emboscador" and m.transcurrido > m.dura * 0.42 and falta > viaje + 60.0 and k < arriba and _hechos > 0:
 		return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
 	if k == arriba and perso == "emboscador" and falta > 75.0 and m.heli.estado == "lejos":
 		return {"t": "acecho", "pos": m.escondite_azotea(self), "hasta": m.transcurrido + randf_range(18.0, 40.0), "mira": torre.boca(arriba, randi() % 2)}
-	if valor() >= meta or falta < viaje * 1.3 + 15.0 or (lleno and valor() > meta * 0.5) or (vida() < 0.4 and meds <= 0 and valor() > 300):
+	if (valor() >= meta and not recien) or falta < viaje * 1.3 + 15.0 or (lleno and valor() > meta * 0.5 and not recien) or (vida() < 0.4 and meds <= 0 and valor() > 300):
 		if k == arriba:
 			return {"t": "bordo", "pos": m.punto_heli(self)}
 		return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
-	if tiene("tarjeta_bunker") and falta > viaje + k * 7.5 + 60.0:
+	if tiene("tarjeta_bunker") and m.transcurrido > m.dura * 0.35 and falta > viaje + k * 7.5 + 60.0:
 		var c = m.mueble_con_llave(0, self)
 		if c != null:
 			return {"t": "mueble", "c": c, "pos": m.botin.frente(c)}
@@ -330,7 +339,7 @@ func _hacer(_dt: float) -> void:
 				_soltar_mueble()
 				plan = {}
 				return
-			if cerca or (llego() and pos().distance_to(d) < 1.4):
+			if cerca or (llego() and pos().distance_to(d) < 1.6):
 				_revisar(c)
 				return
 		"ver":
@@ -358,7 +367,7 @@ func _hacer(_dt: float) -> void:
 	_caminar_a(d)
 
 func _caminar_a(d: Vector3) -> void:
-	if (d.distance_to(_destino) > 0.6 or ri >= ruta.size()) and Time.get_ticks_msec() > _ir_ms:
+	if (d.distance_to(_destino) > 0.6 or ri >= ruta.size()) and m.transcurrido > _ir_t:
 		_ir(d)
 		if ruta.is_empty():                                      # no hay camino: otra idea
 			if plan.has("c"):
@@ -429,7 +438,7 @@ func _guardar_de(c: Dictionary) -> void:
 		var df := Inventory.def(id)
 		var t := str(df.get("type", ""))
 		if t == "llave":
-			if randf() < 0.45 and m.tiempo > 150.0:
+			if randf() < 0.22 and m.tiempo > 150.0:                  # casi siempre ni la reconocen
 				bolsa.append(it)
 				l.erase(it)
 			continue
@@ -472,6 +481,7 @@ func _armarse(id: String) -> void:
 	a.equip_now("primary")
 	m.juego.vestir(a)
 
+var _sigue_t := 0.0
 ## El que cuida: cerca del que revisa, mirando hacia afuera; si el otro camina, lo sigue a dos pasos.
 func _cuidar() -> void:
 	var g: Vector3 = par.pos()
@@ -490,8 +500,10 @@ func _cuidar() -> void:
 		_agacha = q.sigilo > 0.5
 		_oido = pos() + (pos() - g).normalized() * 6.0
 		return
-	if d > 2.6:
-		_caminar_a(nav.azar_cerca(g, 1.4))
+	if d > 2.6:                                                # lo sigue: rehace el camino sólo si el otro se fue lejos de donde lo buscaba
+		if ri >= ruta.size() or (_destino.distance_to(g) > 3.0 and m.transcurrido > _sigue_t):
+			_sigue_t = m.transcurrido + 1.6
+			_ir(nav.azar_cerca(g, 1.4))
 	elif ri < ruta.size():
 		ri = ruta.size()
 
@@ -807,6 +819,15 @@ func lejos(dt: float) -> void:
 			_puerta_t = m.transcurrido + 0.8
 			m.abre_lejos(self, v)
 	m.paso_lejos(self, d, _prisa())
+
+## Lo hirieron en una pelea que nadie vio: casi siempre alguno corta y se va, como pasa entre personas. (La gente no se mata en diez segundos.)
+func herido_lejos(dano: float, por) -> void:
+	super.herido_lejos(dano * 0.8, por)
+	if vivo and not activo and _huye_t <= 0.0 and randf() < 0.18 + q.huye * 0.45 + (0.35 if vida() < 0.5 else 0.0):
+		_irse(por.pos())
+		blanco = null
+		ve = false
+		_ciego_t = 3.0
 
 # ------------------------------------------------------------------------------------------------ ascensor
 

@@ -35,6 +35,7 @@ var _interes := {}
 var _escondites := {}
 var _armas_ini: Array = []                     ## con qué entró el jugador
 var equipado := false
+var _eq_max := 10
 
 func preparar(j) -> void:
 	juego = j
@@ -153,7 +154,7 @@ func armar(jugador) -> void:
 			b.lugares = [6, 9, 9, 12, 16][_rng.randi() % 5]
 			b.meds = _rng.randi_range(1, 3)
 			b.gran = _rng.randi_range(0, 1) + (1 if b.q.granada > 0.6 else 0)
-			b.meta = int(_rng.randf_range(900.0, 2600.0) * mult * (0.6 + b.q.codicia))
+			_ganas(b)
 			if k == 0:
 				lider = b
 			else:
@@ -163,6 +164,7 @@ func armar(jugador) -> void:
 			gente.append(b)
 			_crear_cuerpo(b)
 			i += 1
+	_eq_max = eq
 	_repartir()
 
 func _arma_de(b) -> String:
@@ -177,7 +179,13 @@ func _arma_de(b) -> String:
 			l.append(str(id))
 	return l[_rng.randi() % l.size()] if not l.is_empty() else "m4a1"
 
-## Cuándo entró cada uno: unos ya están adentro hace rato (y algo juntaron), otros entran con vos por otra puerta y otros llegan más tarde.
+## Cuánto piensa juntar y cuánto rato quedarse.
+func _ganas(b) -> void:
+	b.meta = int(_rng.randf_range(2200.0, 6000.0) * mult * (0.6 + b.q.codicia))
+	b.quiere = dura * _rng.randf_range(0.18, 0.55) * (0.55 if b.perso == "corredor" else 1.0)
+
+## Cuándo entra cada uno, como si fueran personas que se conectaron a distinta hora: unos ya andan adentro (y algo juntaron), otros entran con vos por la
+## otra punta y el resto va llegando. Más tarde, si quedan pocos, entra gente nueva (_relevos): la torre nunca queda vacía.
 func _repartir() -> void:
 	var grupos := {}
 	for b in gente:
@@ -187,28 +195,75 @@ func _repartir() -> void:
 			grupos[b.eq].append(b)
 	var i := 0
 	var tot := grupos.size()
+	var lugar_de := []
 	for e in grupos:
 		var l: Array = grupos[e]
 		var f := float(i) / maxf(tot, 1.0)
-		if f < 0.5 or tot == 1:                                 # adelantados
-			var k := _rng.randi_range(1, maxi(int(torre.plantas * 0.6), 1))
-			var p: Vector3 = l[0]._lugar_en(k, false)
+		if f < 0.42 or tot == 1:                                # ya adentro, cada grupo lejos de los otros
+			var mejor := Vector3.ZERO
+			var mv := -1e9
+			for _j in 14:
+				var p: Vector3 = l[0]._lugar_en(_rng.randi_range(1, maxi(int(torre.plantas * 0.75), 1)), false)
+				var v := 60.0
+				for o in lugar_de:
+					v = minf(v, Vector2(p.x - o.x, p.z - o.z).length() + absf(p.y - o.y) * 4.0)
+				if v > mv:
+					mv = v
+					mejor = p
+			lugar_de.append(mejor)
+			var k: int = torre.piso_de(mejor.y)
 			for b in l:
-				for _j in _rng.randi_range(0, 2 + k / 3):
+				b.entro = -_rng.randf_range(0.0, 60.0)
+				for _j in _rng.randi_range(0, 2 + k / 4):
 					var out := []
 					botin._sumar(out, ["cash", "reloj", "telefono", "electronics", "usb_drive", "documentos"][_rng.randi() % 6], 1, 0.3)
 					b.bolsa.append_array(out)
-				_poner(b, p if b == l[0] else nav.azar_cerca(p, 2.0))
-		elif f < 0.72 or i == tot - 1 and tot < 4:            # entran a la vez, por la otra punta
-			for b in l:
-				b.entra_t = _rng.randf_range(4.0, 14.0)
-				_afuera(b)
-		else:                                                  # los que llegan tarde
-			var t := _rng.randf_range(60.0, dura * 0.35)
+				_poner(b, mejor if b == l[0] else nav.azar_cerca(mejor, 2.0))
+		else:
+			var t := _rng.randf_range(5.0, 16.0) if f < 0.62 else _rng.randf_range(45.0, dura * 0.5)
 			for b in l:
 				b.entra_t = t
 				_afuera(b)
 		i += 1
+
+## Si quedan pocos, entra otra persona (con otro nombre y otra manera de jugar) por el estacionamiento. Usa el cuerpo de alguien que ya no está.
+var _relevo_t := 60.0
+func _relevos() -> void:
+	_relevo_t -= 1.0
+	if _relevo_t > 0.0 or tiempo < dura * 0.28:
+		return
+	_relevo_t = _rng.randf_range(35.0, 80.0)
+	var n := 0
+	var libres := []
+	for b in gente:
+		if b == yo:
+			continue
+		if (b.vivo and not b.afuera) or (b.afuera and not b.extrajo and b.entra_t > 0.0):
+			n += 1
+		elif b.a.process_mode == Node.PROCESS_MODE_DISABLED and not b.a.visible and transcurrido - float(b.get_meta("fin_t", 0.0)) > 30.0:
+			libres.append(b)
+	if n >= maxi(roundi((gente.size() - 1) * 0.55), 3) or libres.is_empty():
+		return
+	var b = libres[_rng.randi() % libres.size()]
+	if b.par != null:
+		b.par.guia = true
+		b.par.par = null
+	b.par = null
+	b.guia = true
+	_eq_max += 1
+	b.eq = _eq_max
+	b.nombre = RIV.nombres(1, _rng)[0]
+	b.perso = RIV.elegir(1, torre.plantas, _rng)[0]
+	b.q = RIV.rasgos(b.perso, _rng)
+	b.arma = _arma_de(b)
+	b.bolsa = []
+	b.bajas = 0
+	b.extrajo = false
+	b.meds = _rng.randi_range(1, 3)
+	b.gran = _rng.randi_range(0, 2)
+	b.entra_t = transcurrido + 0.5
+	_ganas(b)
+	_afuera(b)
 
 func _afuera(b) -> void:
 	b.afuera = true
@@ -250,6 +305,7 @@ func _entrar(b) -> void:
 	b.vivo = true
 	_poner(b, mejor)
 	b.entra_t = 0.0
+	b.entro = transcurrido
 
 func _poner(b, donde: Vector3) -> void:
 	super._poner(b, donde)
@@ -570,7 +626,8 @@ func _subir(dt: float) -> void:
 func _extraer(b) -> void:
 	bordo.erase(b)
 	b.extrajo = true
-	extraidos.append(b)
+	b.set_meta("fin_t", transcurrido)
+	extraidos.append(b.nombre)
 	if b == yo:
 		_fin_inc("extraido")
 		return
@@ -626,6 +683,7 @@ func _dejar_cuerpo(b) -> void:
 	if Inventory.defs().has(k):
 		it.append([k, _rng.randi_range(1, 2)])
 	b._soltar_mueble()
+	b.set_meta("fin_t", transcurrido)
 	b.bolsa = []
 	botin.cuerpo(b.pos(), b.nombre, it)
 
@@ -671,6 +729,7 @@ func _process(dt: float) -> void:
 	_seg += dt
 	if _seg >= 1.0:
 		_seg = 0.0
+		_relevos()
 		for b in gente:                                         # cuerpos que ya nadie mira: se retiran (lo que llevaban queda en el piso para revisar)
 			if b != yo and not b.vivo and not b.afuera and b.a.visible:
 				b.set_meta("cuerpo_t", float(b.get_meta("cuerpo_t", 0.0)) - 1.0)
@@ -742,7 +801,7 @@ func _fin_inc(res: String, por = null) -> void:
 	var p = yo.a
 	var r := {"res": res, "gano": res == "extraido", "mapa": "nightfall", "modo": "incursion", "contrato": contrato, "bajas": yo.bajas, "cabezas": yo.cabezas, "revisados": revisados,
 		"segundos": int(transcurrido), "plantas": torre.plantas, "por": por.nombre if por != null else "", "arma": por.arma if por != null else "", "perso": por.perso if por != null else "",
-		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "extraidos": extraidos.map(func(b): return b.nombre),
+		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "extraidos": extraidos,
 		"xp": 0, "cr": 0, "niveles": [], "contratos": []}
 	if sin_premio:
 		termino.emit(r)

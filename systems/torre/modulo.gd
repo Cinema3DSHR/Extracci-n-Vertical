@@ -18,6 +18,7 @@ var zonas := {}                         ## zona → {n, malla, on, off, on_b, pe
 var orden_z: Array = []
 var choques: Array = []                 ## [capa, superficie, forma, transformación]
 var nav: Dictionary = {}                ## {a: AStar3D, p, c, l, celdas, q}
+var frentes := {}                       ## mueble → desde dónde se lo revisa (botin.frente)
 var _dir := ""
 
 static func de(mid: String):

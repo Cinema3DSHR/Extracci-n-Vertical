@@ -186,12 +186,12 @@ func _pensar(dt: float) -> void:
 			if pos().distance_to(_oido) < 3.0:
 				_oido = null
 		if d.distance_to(_destino) > 1.0 and (pos().distance_to(d) > float(orden.get("radio", 1.0)) or ruta.is_empty()) \
-				and (Time.get_ticks_msec() > _ir_ms or ri >= ruta.size()):      # al que se mueve no se le rehace el camino todo el tiempo
+				and (m.transcurrido > _ir_t or ri >= ruta.size()):      # al que se mueve no se le rehace el camino todo el tiempo
 			_ir(d)
 
-var _ir_ms := 0
+var _ir_t := 0.0
 func _ir(d: Vector3) -> void:
-	_ir_ms = Time.get_ticks_msec() + 700
+	_ir_t = m.transcurrido + 0.7
 	_destino = d
 	ruta = nav.camino(pos(), d)
 	ri = 0
@@ -200,6 +200,8 @@ func _ir(d: Vector3) -> void:
 		if k < ruta.size() and nav.recto(pos(), ruta[k]):
 			ri = k
 			break
+	if ri == 0 and ruta.size() > 1 and pos().distance_to(ruta[1]) <= ruta[0].distance_to(ruta[1]) + 0.05:      # ya lo pasó (en una escalera no hay atajo recto que mirar)
+		ri = 1
 
 func llego() -> bool:
 	return ri >= ruta.size()

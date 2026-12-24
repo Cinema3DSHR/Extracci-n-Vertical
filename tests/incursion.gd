@@ -1,0 +1,134 @@
+extends Node
+## Juega sola una INCURSIÓN en la torre y cuenta qué hizo cada rival: qué revisó, cuánto juntó, a qué piso llegó, si se extrajo o cayó, y si alguno quedó trabado.
+##   godot --headless --path . --fixed-fps 30 tests/incursion.tscn -- <plantas> <segundos> [quieto|juega] [semilla]
+## «quieto»: el jugador espera en el estacionamiento (todo simulado). «juega»: al jugador también lo maneja la cabeza de bot (cuerpos de verdad alrededor).
+## Termina con «INCURSION n fallas».
+const GameS := preload("res://systems/core/c90_game.gd")
+var fallas := 0
+var g
+func ok(c: bool, q: String) -> void:
+	if not c:
+		fallas += 1
+	print(("  ok   " if c else "  FALLA ") + q)
+
+func _ready() -> void:
+	var a := OS.get_cmdline_user_args()
+	var plantas := int(a[0]) if a.size() > 0 else 4
+	var seg := float(a[1]) if a.size() > 1 else 700.0
+	var juega: bool = a.size() > 2 and a[2] == "juega"
+	var sem := int(a[3]) if a.size() > 3 else 7
+	seed(sem)
+	g = GameS.new()
+	g.map_script = load("res://systems/torre/torre_map.gd")
+	g.map_estilo = "mapa"
+	g.map_id = "nightfall"
+	g.map_variante = "%d:%d" % [plantas, sem]
+	g.modo = "incursion"
+	g.modo_n = 0
+	add_child(g)
+	var p = g.partida
+	p.sin_premio = true
+	g.controller.set_physics_process(false)
+	var conto := {}                          # quién hizo qué, por nombre: un cuerpo lo usan varias personas
+	p.baja.connect(func(q, v, _c): print("%5.0f s  %s bajó a %s (piso %d)%s" % [p.transcurrido, q.nombre if q else "?", v.nombre, v.piso() if absf(v.pos().y) < 300 else -1, " · cerca" if v.activo else ""]))
+	p.aviso.connect(func(t, _c): print("%5.0f s  %s" % [p.transcurrido, t]))
+	var fin := {}
+	p.termino.connect(func(r): fin.merge(r))
+	if juega:
+		p.yo.a.is_player = false                 # que camine como los otros: en coordenadas del mundo
+		p.yo.lugares = 12
+		p.yo.meta = 1500
+		p.yo.destreza(9)
+		p.yo.a.max_health = 400.0
+		p.yo.a.health = 400.0
+	else:
+		p.yo.a.max_health = 1e6
+		p.yo.a.health = 1e6
+	print("contrato %s · %d rivales" % [p.contrato[5], p.gente.size() - 1])
+	var antes := {}
+	var quieto := {}
+	var per := {}                            # nombre → lo que hizo (un cuerpo lo usan varias personas a lo largo de la incursión)
+	p.baja.connect(func(q, v, _c):
+		if per.has(v.nombre): per[v.nombre].fin = "cayó a los %.0f s" % p.transcurrido
+		if q != null and per.has(q.nombre): per[q.nombre].bajas += 1)
+	var trab := {}
+	var fuera := 0
+	var activos := 0.0
+	var n := 0
+	var t0 := Time.get_ticks_msec()
+	var peor := 0.0
+	var vivos_s := 0.0
+	while p.transcurrido < seg and fin.is_empty():
+		var u := Time.get_ticks_usec()
+		if juega and p.yo.vivo:
+			_manejar(p)
+		await get_tree().process_frame
+		var ms := (Time.get_ticks_usec() - u) / 1000.0
+		if p.transcurrido > 3.0:
+			peor = maxf(peor, ms)
+		n += 1
+		if OS.has_environment("SIGUE") and n % 45 == 0:
+			for b in p.gente:
+				if b.nombre == OS.get_environment("SIGUE") or (OS.get_environment("SIGUE") == "activos" and b.activo and b != p.yo):
+					print("%6.1f %s %s %s · %s c/%s · ruta %d/%d · ocup %.1f %s · %s v %.1f · blanco %s ve %s alerta %.1f huye %.1f vida %.0f" % [p.transcurrido, b.nombre, b.pos().snapped(Vector3.ONE * 0.1), g.map.nombre_amb(b.pos()), b.plan.get("t", "-"),
+						(b.plan.c.t + str(b.plan.pos.snapped(Vector3.ONE * 0.1))) if b.plan.has("c") else str(b.plan.get("pos", "")), b.ri, b.ruta.size(), b._ocup, b._ocup_que if b._ocup > 0 else "", b.a.posture, b.a.velocity.length(), b.blanco.nombre if b.blanco else "-", b.ve, b.alerta, b._huye_t, b.a.health])
+		for b in p.gente:
+			if b == p.yo and not juega:
+				continue
+			if not b.vivo or b.afuera:
+				if b.extrajo and per.has(b.nombre):
+					per[b.nombre].fin = "SE EXTRAJO"
+				continue
+			vivos_s += 1.0
+			if b.activo:
+				activos += 1.0
+			if not per.has(b.nombre):
+				per[b.nombre] = {"p": b.perso, "eq": b.eq, "par": b.par != null, "piso": 0, "v": 0, "bajas": 0, "fin": "", "t": p.transcurrido, "arma": b.arma, "rev": {}}
+			var q: Dictionary = per[b.nombre]
+			q.piso = maxi(q.piso, b.piso())
+			q.v = maxi(q.v, b.valor())
+			q.rev = maxi(q.rev if q.rev is int else 0, b._vistos.size())
+			if b.arma != q.arma:
+				q.arma = b.arma
+				q.cambio = true
+			if n % 30 == 0:
+				if absf(b.pos().y - g.map.altura(b.pos().x, b.pos().z, b.pos().y)) > 0.8 and b._viaje.is_empty() and p.torre.ascensores.all(func(x): return not x.adentro(b.pos())):
+					fuera += 1
+					if fuera < 6: print("    fuera de altura: ", b.nombre, " ", b.pos(), " activo ", b.activo, " plan ", b.plan.get("t"))
+				var d: float = b.pos().distance_to(antes.get(b, Vector3.INF)) if antes.has(b) else 99.0
+				antes[b] = b.pos()
+				var espera: bool = b._ocup > 0.0 or b.plan.get("t", "") in ["acecho", "cuida", "bordo"] or b.ve or not b._viaje.is_empty() or b._cubre_t > 0.0 or not b._asoma.is_empty()
+				quieto[b] = 0.0 if d > 0.4 or espera else quieto.get(b, 0.0) + 1.0
+				if quieto[b] == 10.0:
+					trab[b.nombre + " %.0f" % p.transcurrido] = "%s %s plan=%s pos=%s ruta %d/%d act=%s ocup=%.1f guia=%s blanco=%s perd=%.1f huye=%.1f" % [b.pos(), g.map.nombre_amb(b.pos()), b.plan.get("t"), b.plan.get("pos"), b.ri, b.ruta.size(), b.activo, b._ocup, b.guia, b.blanco.nombre if b.blanco else "-", b.perdido_t, b._huye_t]
+	var seg_r := (Time.get_ticks_msec() - t0) / 1000.0
+	print("%d cuadros en %.0f s reales (%.2f ms por cuadro, peor %.0f) · activos %.1f" % [n, seg_r, seg_r * 1000.0 / maxf(n, 1), peor, activos / maxf(n, 1)])
+	print("vivos adentro en promedio: %.1f" % (vivos_s / maxf(n, 1)))
+	for m in per:
+		var q: Dictionary = per[m]
+		print("   %-16s %-10s %s entró %4.0f s · piso %2d · revisó %2s · juntó $%5d · bajas %d · %s%s · %s" % [m, q.p, "pareja" if q.par else "      ", q.t, q.piso, q.rev, q.v, q.bajas, q.arma, " (cambió)" if q.has("cambio") else "", q.fin if q.fin != "" else "sigue adentro"])
+	for q in trab:
+		print("   trabado: ", q, " ", trab[q])
+	var tot: int = per.size()
+	ok(tot >= p.gente.size() - 2, "nombres distintos (%d personas)" % tot)
+	ok(fuera == 0, "nadie fuera de altura (%d)" % fuera)
+	ok(trab.size() <= tot * 0.2, "casi nadie trabado (%d)" % trab.size())
+	var con := 0
+	var sub := 0
+	for m in per:
+		con += 1 if per[m].v > 100 else 0
+		sub += 1 if per[m].piso >= 2 else 0
+	ok(con >= tot * 0.4, "juntan cosas (%d de %d)" % [con, tot])
+	ok(sub >= tot * 0.4, "suben (%d)" % sub)
+	if not fin.is_empty():
+		print("   FIN ", fin)
+	print("INCURSION %d fallas" % fallas)
+	get_tree().quit(1 if fallas else 0)
+
+## El operador del jugador lo maneja la misma cabeza que a los rivales.
+func _manejar(p) -> void:
+	var y = p.yo
+	y.activo = true
+	y.tick(get_process_delta_time())
+	for n in get_tree().get_nodes_in_group("hud"):
+		pass

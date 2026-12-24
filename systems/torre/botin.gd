@@ -246,9 +246,30 @@ func a_mano(w: Vector3, fw: Vector3, alcance := 0.95) -> Variant:
 				mejor = c
 	return mejor
 
-## Punto del piso delante del mueble.
+## Desde dónde se lo revisa: el lugar caminable del mismo ambiente más pegado al frente del mueble. Se calcula una vez por módulo.
 func frente(c: Dictionary) -> Vector3:
 	if not c.has("f"):
-		var o := Vector3(0, 0, float(c.d[2]) * 0.5 + 0.45).rotated(Vector3.UP, float(c.yaw)) if c.t != "cuerpo" and c.t != "suelo" else Vector3.ZERO
-		c.f = Vector3(c.p.x, c.inst.piso * torre.ALTO, c.p.z) + o
+		var mod = c.inst.mod
+		var suelto: bool = c.t == "cuerpo" or c.t == "suelo"
+		if suelto or not mod.frentes.has(c.i):
+			var l: Vector3 = c.inst.inv * (c.p as Vector3)
+			var yaw: float = float(c.yaw) - (PI if c.inst.giro else 0.0)
+			var de := Vector3(l.x, 0, l.z) + (Vector3(0, 0, float(c.d[2]) * 0.5 + 0.45).rotated(Vector3.UP, yaw) if not suelto else Vector3.ZERO)
+			var am: int = mod.ambiente(Vector3(l.x, 0, l.z))
+			var mejor := de
+			var mv := 1e9
+			for q in mod.nav.p:
+				if absf(q.y) > 0.6 or absf(q.x - l.x) > 3.4 or absf(q.z - l.z) > 3.4:
+					continue
+				var h := (Vector3(q.x - l.x, 0, q.z - l.z)).rotated(Vector3.UP, -yaw)
+				var borde := Vector2(maxf(absf(h.x) - float(c.d[0]) * 0.5, 0.0), maxf(absf(h.z) - float(c.d[2]) * 0.5, 0.0)).length()
+				var v := borde + Vector2(q.x - de.x, q.z - de.z).length() * 0.5 + (3.0 if am >= 0 and mod.ambiente(q) != am else 0.0)
+				if v < mv:
+					mv = v
+					mejor = q
+			if suelto:
+				c.f = c.inst.xf * Vector3(mejor.x, 0, mejor.z)
+				return c.f
+			mod.frentes[c.i] = mejor
+		c.f = c.inst.xf * (mod.frentes[c.i] as Vector3)
 	return c.f
