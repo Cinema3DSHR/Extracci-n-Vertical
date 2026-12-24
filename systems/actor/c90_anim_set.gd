@@ -130,23 +130,29 @@ const ROLES := {
 	"reaccion_tendido": {"clip": "lab_d_prone_hit", "ref": 0.0, "tipo": "clip", "que": "Impacto estando cuerpo a tierra.", "para": "Tendido.", "donde": "c90_actor._react"},
 }
 
-## MUERTES: clip → [hacia dónde cae (grados respecto del pecho: 0 adelante, + derecha, ±180 atrás; medido sobre el esqueleto), etiquetas].
-## Etiquetas: pie (de pie), agachado, tendido, rodilla, corre, cabeza, rafaga (varios impactos), explosion, hombro, higado, lento.
-## c90_actor._die elige: las del contexto (postura / cabeza / corre / ráfaga / explosión) y entre ellas la que cae hacia donde empuja el disparo.
-const DEATHS := {
-	"death_fall_back": [-176, ["pie"]], "lab_d_fall_back_2": [-171, ["pie"]], "lab_d_rifle": [172, ["pie", "lento"]],
-	"death_chest": [-166, ["pie", "lento", "explosion"]], "lab_d_rifle_hit_back": [-162, ["pie"]], "lab_d_death_plain": [151, ["pie", "lento"]],
-	"lab_d_fall_over": [158, ["pie"]], "lab_d_right_01": [139, ["pie"]], "lab_d_left_01": [-139, ["pie"]], "lab_d_shoulder": [-147, ["pie", "hombro"]],
-	"death_fall_fwd": [-83, ["pie"]], "death_front": [-82, ["pie", "lento"]], "death_back": [-77, ["pie"]], "lab_d_fwd_02": [-68, ["pie"]],
-	"lab_d_right_side": [-107, ["pie"]], "lab_d_left_02": [83, ["pie"]], "lab_d_head_litegun": [121, ["pie", "cabeza"]],
-	"lab_d_back_head": [-15, ["pie", "cabeza"]], "death_head": [180, ["pie", "cabeza"]], "lab_d_right_02": [-31, ["pie"]],
-	"lab_d_dying_5": [2, ["pie", "cabeza", "rafaga"]], "lab_d_dying_6": [1, ["pie", "cabeza", "rafaga"]], "lab_d_dying_4": [5, ["pie", "rafaga"]],
-	"lab_d_dying_7": [4, ["pie", "cabeza", "rafaga"]], "lab_d_dying_1": [48, ["pie", "cabeza", "rafaga"]], "lab_d_dying_2": [43, ["pie", "cabeza", "rafaga"]],
-	"lab_d_dying_3": [51, ["pie", "rafaga"]], "lab_d_dying_8": [14, ["pie", "rafaga", "lento"]], "lab_d_knocked_out": [14, ["pie", "rafaga"]],
-	"lab_d_dying_10": [1, ["pie", "explosion"]], "lab_d_flying_back": [-127, ["pie", "explosion"]],
-	"lab_d_run_dying": [-126, ["corre"]], "lab_d_crouch": [137, ["agachado"]], "lab_d_crouch_head": [-45, ["agachado", "cabeza"]],
-	"lab_d_rifle_kneel_hit": [151, ["agachado"]], "lab_d_prone": [-84, ["tendido"]],
-}
+## MUERTES. La animación manda hasta que el cuerpo se viene abajo; ahí se afloja y sigue la física (c90_trapo).
+## [clip, hacia dónde queda la cabeza (° respecto del pecho: 0 adelante, + derecha, ±180 atrás), etiquetas, velocidad, desde (s del clip: se saltea lo que
+##  tarda en reaccionar), afloja (s del clip en que la cadera baja de 0,65 m)]. Medido con tests/muerte_clips.
+## Etiquetas: pie · agachado · tendido · corre (postura) y vientre · cabeza · explosion (qué lo mató). Una que sólo dice «vientre» no se usa para otra cosa.
+const DEATHS := [
+	["death_fall_back", 158, ["pie", "cabeza", "explosion"], 0.9, 0.05, 0.47], ["lab_d_fall_back_2", 162, ["pie"], 1.0, 0.0, 0.63],
+	["lab_d_fall_over", 161, ["pie"], 0.95, 0.1, 0.57], ["lab_d_death_plain", 165, ["pie"], 1.05, 0.2, 0.87],
+	["lab_d_shoulder", 178, ["pie"], 1.15, 0.05, 1.0], ["lab_d_rifle_hit_back", -173, ["pie", "cabeza"], 0.85, 0.0, 0.40],
+	["lab_d_left_01", -61, ["pie", "explosion"], 1.0, 0.0, 0.83], ["lab_d_left_02", -98, ["pie"], 1.05, 0.0, 0.93],
+	["lab_d_right_side", -72, ["pie"], 1.2, 0.0, 1.13], ["lab_d_right_01", 67, ["pie", "explosion"], 1.0, 0.0, 0.80],
+	["lab_d_right_02", 105, ["pie"], 1.15, 0.0, 0.80], ["death_fall_fwd", 59, ["pie"], 0.95, 0.0, 0.60],
+	["lab_d_fwd_02", -6, ["pie", "corre"], 1.2, 0.0, 1.17], ["lab_d_dying_6", -7, ["pie", "cabeza"], 1.45, 0.1, 1.13],
+	["lab_d_dying_2", 30, ["pie"], 1.5, 0.1, 1.37],
+	["death_chest", 174, ["pie_v", "vientre"], 1.35, 0.4, 1.5], ["lab_d_rifle", -50, ["pie_v", "vientre"], 1.4, 0.05, 1.83],
+	["lab_d_dying_5", -1, ["pie_v", "vientre"], 1.0, 0.2, 0.87], ["lab_d_dying_10", 2, ["pie_v", "vientre"], 1.35, 0.15, 1.77],
+	["death_front", 33, ["pie_v", "vientre"], 1.3, 0.1, 1.37], ["lab_d_falling_down", 138, ["pie_v", "vientre"], 0.95, 0.15, 0.60],
+	["death_head", 161, ["pie_v", "cabeza"], 1.6, 0.05, 1.17], ["lab_d_back_head", -14, ["pie_v", "cabeza"], 1.7, 0.1, 1.17],
+	["lab_d_flying_back", 180, ["pie_v", "explosion"], 1.0, 0.0, 0.70],
+	["lab_d_run_dying", -71, ["corre"], 1.0, 0.0, 0.80],
+	["lab_d_crouch", 137, ["agachado"], 1.1, 0.2, 0.60], ["lab_d_rifle_kneel_hit", 161, ["agachado"], 0.8, 0.05, 0.22],
+	["lab_d_back_head", -14, ["agachado"], 1.4, 1.35, 1.95], ["lab_d_dying_6", -7, ["agachado"], 1.3, 1.2, 1.60],
+	["lab_d_prone", -1, ["tendido"], 1.2, 0.15, 0.30],
+]
 
 ## QUÉ HACE EL ARMA EN CADA CLIP (c90_actor._update_visual y el laboratorio lo leen; lo mide tests/anim_audit.tscn):
 ##   apunta  = el clip sólo mueve el cuerpo: la IK pone el arma al hombro y las manos en ella (locomoción, agachado, tendido quieto).
@@ -185,30 +191,37 @@ const RELOADS := {"rifle": "cargador", "smg": "cargador", "dmr": "cargador", "sn
 static func role(id: String) -> Dictionary:
 	return ROLES.get(id, {})
 
-## Muerte según el contexto. fall_deg = hacia dónde empuja el disparo respecto del pecho (0 adelante, + derecha). tags = contexto obligatorio
-## (primero se prueba con todos; si no hay clip, se relaja). Entre las candidatas gana la que cae más cerca de fall_deg (con un poco de azar).
-static func pick_death(fall_deg: float, posture: String, tags: Array, rng := 0.0) -> String:
-	var need := [posture]
-	for t in tags:
-		need.append(t)
-	while true:
-		var best := ""
-		var bd := 1e9
-		for k in DEATHS:
-			var tg: Array = DEATHS[k][1]
-			var ok := true
-			for t in need:
-				if not tg.has(t):
-					ok = false
-					break
-			if not ok:
+## Muerte según el contexto. fall_deg = hacia dónde empuja el disparo respecto del pecho (0 adelante, + derecha). causa = "" | vientre | cabeza | explosion.
+## Gana la que cae más cerca de fall_deg, con algo de azar para que no se repita; `libre` (grados → bool) descarta caer contra una pared si hay otra opción.
+static var _ultima := ""
+static var forzada := ""                  ## (pruebas) nombre de la muerte que tiene que salir
+static func pick_death(fall_deg: float, posture: String, causa := "", libre := Callable()) -> Array:
+	var best: Array = []
+	var bd := 1e9
+	if forzada != "":
+		for m in DEATHS:
+			if m[0] == forzada and (best.is_empty() or (m[2] as Array).has(posture)):
+				best = m
+		return best
+	for pasada in 2:
+		for m in DEATHS:
+			var tg: Array = m[2]
+			if pasada == 0 and causa != "" and not (tg.has(causa) and (tg.has(posture) or tg.has(posture + "_v"))):
 				continue
-			var d := absf(angle_difference(deg_to_rad(fall_deg), deg_to_rad(float(DEATHS[k][0]))))
-			d += absf(sin(float(k.hash()) + rng * 12.9)) * 0.5          # azar estable: no siempre la misma
+			if (pasada == 1 or causa == "") and not tg.has(posture):
+				continue
+			var d := absf(angle_difference(deg_to_rad(fall_deg), deg_to_rad(float(m[1]))))
+			if causa == "vientre":                         # el que se agarra el estómago se dobla y cae para cualquier lado
+				d *= 0.25
+			d += randf() * 0.7 + (0.8 if m[0] == _ultima else 0.0)
+			if libre.is_valid() and not bool(libre.call(float(m[1]))):
+				d += 1.6
 			if d < bd:
 				bd = d
-				best = k
-		if best != "" or need.size() <= 1:
-			return best if best != "" else "death_fall_back"
-		need.pop_back()
-	return "death_fall_back"
+				best = m
+		if not best.is_empty():
+			break
+	if best.is_empty():
+		best = DEATHS[0]
+	_ultima = best[0]
+	return best

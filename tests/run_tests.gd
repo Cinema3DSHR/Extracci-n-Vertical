@@ -12,7 +12,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "juego"]
+	var tests := ["scripts", "mapa", "velocidad", "settings", "opciones", "muertes", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -338,7 +338,9 @@ func t_mapa() -> String:
 			if Engine.time_scale < 0.99:
 				err = "al abatir el juego entró en cámara lenta (time_scale %.2f)" % Engine.time_scale
 			elif npc.trapo == null or not npc.trapo.activo:
-				err = "al morir no se activó la muerte de trapo"
+				err = "al morir no se activó la muerte"
+			elif not preload("res://systems/actor/c90_anim_set.gd").DEATHS.any(func(m): return m[0] == npc.ap.assigned_animation):
+				err = "al morir no arrancó una animación de muerte (%s)" % npc.ap.assigned_animation
 		if err == "":
 			for i in 300:
 				await get_tree().physics_frame
@@ -824,6 +826,72 @@ func t_settings() -> String:
 	if Settings.quality_preset != 2:
 		return "preset ALTA"
 	Settings.preset(clampi(keep, 0, 2))
+	return ""
+
+## Lo que se elige y lo que no: de fábrica viene encendido lo que ayuda, una configuración vieja se pone al día una sola vez y lo que apague el jugador queda apagado.
+func t_opciones() -> String:
+	var o = load("res://systems/map/c90_options.gd")
+	var antes := FileAccess.get_file_as_bytes(o.PATH) if FileAccess.file_exists(o.PATH) else PackedByteArray()
+	var err := ""
+	o.reset()
+	if not o.fire2 or not o.fire_mira or not o.leyendas:
+		err = "de fábrica tienen que venir encendidos el segundo disparo, la mira al disparar y los nombres"
+	var cf := ConfigFile.new()                      # configuración de la 0.97: todo apagado y la cámara movida
+	var viejo := {"ver": 2, "fire2": false, "fire_mira": false, "dist_3p": 4.4, "vel": 3.5, "estilo": 0, "fov_1p": 70.0}
+	for k in viejo:
+		cf.set_value("c90", k, viejo[k])
+	cf.save(o.PATH)
+	Settings.camera_shake = 0.0
+	o._loaded = false
+	o.load_opts()
+	if err == "" and not (o.fire2 and o.fire_mira):
+		err = "la configuración vieja no encendió las ayudas"
+	if err == "" and (o.dist_3p != 2.4 or o.vel != 1.7 or o.estilo != 1 or Settings.camera_shake != 1.0):
+		err = "un valor que ya no se elige quedó como lo había dejado la versión vieja"
+	if err == "" and o.fov_1p != 70.0:
+		err = "se perdió el campo visual que eligió el jugador"
+	o.fire2 = false                                 # y si después lo apaga, queda apagado
+	o.save()
+	o.fire2 = true
+	o._loaded = false
+	o.load_opts()
+	if err == "" and o.fire2:
+		err = "el jugador apagó el segundo disparo y volvió solo"
+	o.reset()
+	if antes.is_empty():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(o.PATH))
+	else:
+		FileAccess.open(o.PATH, FileAccess.WRITE).store_buffer(antes)
+	return err
+
+## La muerte que corresponde al tiro, y que todas existan en la biblioteca.
+func t_muertes() -> String:
+	var SET = load("res://systems/actor/c90_anim_set.gd")
+	var lib: AnimationLibrary = load("res://assets/anims/player_anims.res")
+	for m in SET.DEATHS:
+		if not lib.has_animation(m[0]):
+			return "falta el clip %s" % m[0]
+		if float(m[5]) <= float(m[4]) or float(m[5]) >= lib.get_animation(m[0]).length:
+			return "tiempos mal en %s" % m[0]
+	for c in [[180.0, "pie", "", 100.0, 181.0, "de frente cae para atrás"], [0.0, "pie", "", 0.0, 80.0, "de atrás cae para adelante"], [90.0, "pie", "", 20.0, 170.0, "de izquierda cae a la derecha"],
+			[-90.0, "pie", "", -170.0, -20.0, "de derecha cae a la izquierda"]]:
+		var vistas := {}
+		for k in 60:
+			var m: Array = SET.pick_death(c[0], c[1], c[2])
+			vistas[m[0]] = true
+			var g2 := absf(float(m[1])) if c[0] in [0.0, 180.0] else float(m[1])
+			if g2 < c[3] or g2 > c[4]:
+				return "%s: salió %s (%d°)" % [c[5], m[0], m[1]]
+		if vistas.size() < 2:
+			return "%s: siempre la misma" % c[5]
+	for c in ["vientre", "cabeza", "explosion"]:
+		for p in ["pie", "agachado", "tendido", "corre"]:
+			var m: Array = SET.pick_death(180.0, p, c)
+			var tg: Array = m[2]
+			if not (tg.has(p) or tg.has(p + "_v")):
+				return "%s %s: salió %s" % [p, c, m[0]]
+			if p == "pie" and not tg.has(c):
+				return "%s: salió %s, que no es de %s" % [c, m[0], c]
 	return ""
 
 func t_inventario() -> String:

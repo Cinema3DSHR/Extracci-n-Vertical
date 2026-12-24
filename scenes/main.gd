@@ -3,7 +3,6 @@ extends Node
 ## Argumentos (pruebas y capturas): --laboratorio (entra directo al laboratorio) · --baja / --media / --alta (fuerza ese preset de calidad)
 
 var partida: Node3D
-var anim_lab: Node3D
 var menu: Control
 var stage: Node3D                 ## (sin uso: la portada ya no dibuja la Torre; queda por compatibilidad con _free_stage)
 var ui: CanvasLayer
@@ -86,7 +85,6 @@ func _abrir(q: String) -> void:
 		"ranking": _ranking()
 		"cuenta": _account()
 		"ajustes": _settings()
-		"animaciones": start_anim_lab()
 		"especialidad": _cycle_spec()
 		"salir": get_tree().quit()
 
@@ -150,20 +148,6 @@ func _fin_partida(r: Dictionary) -> void:
 	partida.queue_free()
 	partida = null
 	show_menu("", "elegir" if str(r.get("result", "")) == "elegir" else "")
-
-func start_anim_lab() -> void:
-	_free_stage()
-	if menu:
-		menu.queue_free()
-		menu = null
-	if anim_lab:
-		anim_lab.queue_free()
-	anim_lab = load("res://systems/core/anim_lab.gd").new()
-	add_child(anim_lab)
-	anim_lab.match_over.connect(func(_r: Dictionary):
-		anim_lab.queue_free()
-		anim_lab = null
-		show_menu())
 
 ## Movimiento parejo: la física corre a 120 Hz (90 si la pantalla es de 90 Hz) y se apaga la interpolación de la física. La interpolación
 ## se confundía con todo lo que se mueve cuadro a cuadro (esqueleto, brazos con IK, arma, mira): el arma y las animaciones «vibraban».

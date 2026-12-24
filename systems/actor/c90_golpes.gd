@@ -72,6 +72,17 @@ func golpe(hueso: String, punto: Vector3, dir: Vector3, k: float) -> void:
 			_ang[i] = Vector3.ZERO
 	_salto_v += (0.55 if tirado > 0.5 else 0.12) * minf(k, 1.6)
 
+## Deja sólo una parte de la sacudida que está en curso.
+func frenar(cuanto: float) -> void:
+	for i in _vel.keys():
+		_vel[i] = (_vel[i] as Vector3) * cuanto
+
+func quieto() -> void:
+	_ang.clear()
+	_vel.clear()
+	_salto = 0.0
+	_salto_v = 0.0
+
 func activo() -> bool:
 	return not _ang.is_empty() or _salto != 0.0
 

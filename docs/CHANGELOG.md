@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 0.98 Primero la animación de muerte y después el cuerpo flojo · ajustes más cortos · sin laboratorio de animaciones
+Pedido del dueño (24/12/2026), con tres fotos de AJUSTES.
+- **Muerte** (dueño: «cae muy de golpe, los brazos se le entrecruzan con las piernas»). Antes se aflojaba todo en el instante del tiro. Ahora arranca la animación que corresponde y el cuerpo se afloja recién cuando la cadera se viene abajo (`systems/actor/c90_trapo.gd`):
+  - De frente cae para atrás, de atrás para adelante, de costado para ese lado; al vientre se agarra el estómago; cabeza, explosión, agachado, tendido y corriendo tienen las suyas. Son 30 entradas (28 clips distintos), con azar para que no se repitan y sin elegir una que caiga contra una pared si hay otra (`c90_anim_set.DEATHS` y `pick_death`; tabla en `docs/ANIMACIONES_OPERADOR.md`). Los clips ya estaban en el teléfono: no se baja nada nuevo de personajes.
+  - Ya flojo, la pose del clip tira un poco y cada vez menos hasta que se asienta: da la forma, no lo sostiene (cae con su peso). Brazos y piernas no se atraviesan. Si choca con una pared, pierde una pierna o le siguen tirando, se afloja antes.
+  - Medido en el contenedor con `tests/muertes` (58 muertes en 12 situaciones): miembros cruzados **0** (antes 2 por cuerpo, 64 en 32 muertes con la misma cuenta), ninguno metido en una pared, cadera en el piso entre 0,3 y 1,5 s, 0,2–0,6 ms por cuadro por cuerpo (como antes). Escalera, sin piernas y muerte del jugador: `tests/muerte_shots`.
+- **Error viejo corregido:** el que reaparecía seguía marcado como «tirado en el piso»: casi no acusaba los tiros en el torso y daba saltitos. Pasaba desde que los cuerpos se reutilizan.
+- **Ajustes.** Cámara quedó en tres renglones: vista, campo visual en 1.ª persona y láser del arma. Ya no se eligen (valores fijos en `c90_options.gd`, lo guardado antes no se lee): campo visual, distancia y corrida de la 3.ª persona, velocidad de marcha, luz de los personajes, láser de los rivales (apagado) y **el retroceso con su sacudida, que son parte del juego**. La vibración del disparo va con «Vibración del teléfono», sin renglón propio.
+- **Encendido de fábrica:** segundo botón de disparo y levantar la mira al disparar, además de nombres, vibración y láser. A quien ya tenía el juego se le encienden una sola vez; si después los apaga, quedan apagados.
+- **Laboratorio de animaciones:** fuera del juego (botón ANIMACIONES de la portada). El archivo quedó en `tests/anim_lab.gd`, que no va en la APK ni en los paquetes, porque lo usa el auditor de poses.
+- Verificado en el contenedor: 27 pruebas, 0 fallas (nuevas: `opciones`, `muertes`); flujo 0 fallas; partidas de bots en PATIO 9, La Represa y Hospital sin trabados ni caídos del mapa; cliente liviano 4 OK. **Falta probarlo en el Z2356.**
+
 ## 0.97 Disparo con peso · cambio de hombro de verdad · sonidos nuevos · miras con punto · reaparición repartida
 Pedido del dueño (24/12/2026), con dos fotos del teléfono (AUG en PATIO 9 y M4A1 en EXPRESO 47).
 - **Inclinarse:** la imagen rotaba para el lado contrario (inclinado a la izquierda parecía caer a la derecha), en las dos vistas. Corregido (`c90_camera.gd`).

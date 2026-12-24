@@ -33,6 +33,12 @@ func _ready() -> void:
 			m._abrir(q)
 			await _w(50 if q in ["armeria", "deposito"] else 20)
 			await _snap("4_" + q)
+			if q == "ajustes":
+				var aj = m.ui.get_child(m.ui.get_child_count() - 1)
+				for sec in ["CÁMARA", "IMAGEN"]:
+					aj._abrir(sec)
+					await _w(10)
+					await _snap("4_ajustes_" + ("camara" if sec == "CÁMARA" else "imagen"))
 			m.ui.get_child(m.ui.get_child_count() - 1).closed.emit()
 			await _w(4)
 	Profile.reset()

@@ -37,13 +37,12 @@ func _init() -> void:
 	L.append("")
 	L.append("## Muertes (elegidas por contexto y por hacia dónde empuja el último impacto)")
 	L.append("")
-	L.append("`c90_actor._die` → `c90_anim_set.pick_death(dirección, postura, etiquetas)`. Dirección de caída medida sobre el esqueleto (0 = adelante, + = derecha, ±180 = atrás).")
+	L.append("`c90_actor._die` → `c90_anim_set.pick_death(dirección, postura, causa)`: primero la animación y, cuando la cadera se viene abajo, el cuerpo se afloja (`c90_trapo`). Dirección de caída medida sobre el esqueleto (0 = adelante, + = derecha, ±180 = atrás).")
 	L.append("")
-	L.append("| Clip | Cae hacia (°) | Etiquetas |")
-	L.append("|---|---|---|")
-	for id in SET.DEATHS:
-		var d: Array = SET.DEATHS[id]
-		L.append("| `%s` | %d | %s |" % [id, int(d[0]), ", ".join(PackedStringArray(d[1]))])
+	L.append("| Clip | Cae hacia (°) | Etiquetas | Velocidad | Se afloja a los (s) |")
+	L.append("|---|---|---|---|---|")
+	for d in SET.DEATHS:
+		L.append("| `%s` | %d | %s | %.2f | %.2f |" % [d[0], int(d[1]), ", ".join(PackedStringArray(d[2])), d[3], (float(d[5]) - float(d[4])) / float(d[3])])
 	L.append("")
 	L.append("## Recarga por clase de arma (data/weapons.json → class)")
 	L.append("")

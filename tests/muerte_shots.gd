@@ -1,11 +1,13 @@
 extends Node
-## MUERTE DE TRAPO en el laboratorio (c90_trapo): fotos de costado cada 0,3 s de cuatro casos y cuánto tarda la cadera en llegar al piso.
-##   1. un tiro al pecho que mata (se tambalea y se desploma);
-##   2. igual, y le siguen disparando mientras cae (cada tiro lo empuja y lo sostiene un instante);
-##   3. tiro a la cabeza (se apaga de golpe);
+## MUERTE en el laboratorio (animación y después c90_trapo): fotos de costado cada 0,3 s de cinco casos y cuánto tarda la cadera en llegar al piso.
+##   1. un tiro al pecho que mata;
+##   2. igual, y le siguen disparando mientras cae (cada tiro lo afloja antes);
+##   3. tiro a la cabeza;
 ##   4. muere y se le vuelan las dos piernas.
 ## Mide además: cuánto retrocede, si queda dormido (sin costo), largo de los huesos y si quedó metido en el piso o en un mueble. Comprueba que el juego no entra en cámara lenta (Engine.time_scale vuelve a 1 enseguida) y que el miembro cortado tiene color.
-##   xvfb-run -a -s "-screen 0 1280x720x24" godot --fixed-fps 60 --path . --rendering-driver opengl3 tests/muerte_shots.tscn -- <carpeta>
+##   5. en la escalera; además tiros al cuerpo caído, la sangre y la muerte del jugador (costo de la física).
+##   xvfb-run -a -s "-screen 0 480x360x24" godot --fixed-fps 60 --path . --rendering-driver opengl3 --resolution 480x360 tests/muerte_shots.tscn -- <carpeta> [casos, p. ej. 1,4,5]
+## (Las animaciones de muerte una por una: tests/muertes.tscn.)
 const GameS := preload("res://systems/core/c90_game.gd")
 const HMap := preload("res://systems/map/laboratorio_map.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -70,7 +72,7 @@ func _caso(out: String, nombre: String, npc, zona: String, extra: Callable) -> v
 	var trapo = npc.trapo
 	while true:
 		var t: float = npc._time - t0                     # tiempo de JUEGO (en el contenedor se dibuja a pocos cuadros por segundo)
-		if t >= foto and n < 8:
+		if t >= foto and n < 9:
 			cam.make_current()
 			if trapo.activo:
 				cam.look_at(trapo.x[0] + Vector3(0, 0.3, 0))
@@ -82,7 +84,7 @@ func _caso(out: String, nombre: String, npc, zona: String, extra: Callable) -> v
 			piso = t
 		if t > 0.15:
 			lento_max = minf(lento_max, Engine.time_scale)
-		if t > 6.0:
+		if t > 4.2:
 			break
 		await get_tree().process_frame
 	var x: PackedVector3Array = trapo.x
@@ -177,21 +179,22 @@ func _ready() -> void:
 	for a in g.npcs:
 		if is_instance_valid(a):
 			vivos.append(a)
+	var casos: PackedStringArray = args[1].split(",") if args.size() > 1 else PackedStringArray(["1", "2", "3", "4", "5"])
 	# 1) tiro al pecho
-	await _caso(out, "a_pecho", vivos[0], "torso", func(_t): pass)
+	if casos.has("1"): await _caso(out, "a_pecho", vivos[0], "torso", func(_t): pass)
 	# 2) le siguen disparando mientras cae (un tiro cada 0,25 s durante 1,5 s)
 	var prox := [0.25]
 	var n2 = vivos[1]
-	await _caso(out, "b_sigue_tirando", n2, "torso", func(t):
+	if casos.has("2"): await _caso(out, "b_sigue_tirando", n2, "torso", func(t):
 		if t >= prox[0] and t < 1.5:
 			prox[0] += 0.25
 			_tiro(n2, "torso", "", 30.0))
 	# 3) a la cabeza
-	await _caso(out, "c_cabeza", vivos[2], "head", func(_t): pass)
+	if casos.has("3"): await _caso(out, "c_cabeza", vivos[2], "head", func(_t): pass)
 	# 4) sin las dos piernas: muslos volados apenas cae
 	var n3 = vivos[3 % vivos.size()]
 	var hecho := [false]
-	await _caso(out, "d_sin_piernas", n3, "torso", func(t):
+	if casos.has("4"): await _caso(out, "d_sin_piernas", n3, "torso", func(t):
 		if t >= 0.2 and not hecho[0]:
 			hecho[0] = true
 			Dismember.sever(n3, "mixamorig_LeftUpLeg", {"dir": Vector3.LEFT, "damage": 120.0})
@@ -205,7 +208,7 @@ func _ready() -> void:
 		if is_instance_valid(a) and a.state != Actor.State.DEAD:
 			n5 = a
 			break
-	if n5:
+	if n5 and casos.has("5"):
 		var z_m := (float(rc[1]) + float(rc[3])) * 0.5
 		var x_m := (float(rc[0]) + float(rc[2])) * 0.5
 		var y_m := 1e9
@@ -220,8 +223,13 @@ func _ready() -> void:
 		var peor := 0.0
 		for i in x5.size():
 			var alto := x5[i].y - PasosS.altura(x5[i].x, x5[i].z, x5[i].y - 0.2)
+			if alto > 0.45:
+				print("  asoma ", preload("res://systems/actor/c90_trapo.gd").PUNTO[i], " en ", x5[i], " (%.2f m sobre lo de abajo) · choca con algo: %s" % [alto, preload("res://systems/map/c90_blood.gd").empujar(x5[i], 0.03) != x5[i]])
 			peor = maxf(peor, alto)
 		print("ESCALERA: punto más alto sobre su piso %.2f m · cadera y=%.2f" % [peor, x5[0].y])
+	if not casos.has("1"):
+		get_tree().quit()
+		return
 	# 4) tiros con el cuerpo YA en el piso: ¿se mueve con cada impacto?
 	var n4 = vivos[0]
 	g.player.global_position = n4.global_position + Vector3(0, 0, 3.0)
@@ -280,7 +288,7 @@ func _ready() -> void:
 		"kind": "bullet", "zone": "torso", "bone": "mixamorig_Spine2", "speed": 900.0, "distance": 5.0, "penetration": 1.0, "ammo": "", "ammo_fx": {}, "index": 0})
 	var us := Time.get_ticks_usec()
 	for k in 180:
-		j.trapo._simular()
+		j.trapo._simular(j.trapo._ref)
 	print("JUGADOR muerto=%s trapo=%s · física: %.2f ms por cuadro (en el contenedor)" % [j.state == Actor.State.DEAD, j.trapo.activo, (Time.get_ticks_usec() - us) / 60000.0])
 	for k in 90:
 		await get_tree().process_frame

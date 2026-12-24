@@ -56,7 +56,7 @@ var _cul_l := 1.0
 var _fov_b := 75.0                        ## campo visual sin el empujón del tiro
 func patada(g: float) -> void:
 	_pat_v += 0.75 + 0.20 * minf(g, 8.0)
-	var k: float = (0.7 + 0.13 * minf(g, 7.0)) * Settings.camera_shake
+	var k: float = 0.7 + 0.13 * minf(g, 7.0)
 	_cul_l = -_cul_l if randf() < 0.7 else _cul_l
 	_cul_v += Vector3(0.36, 0.30 * _cul_l, 62.0) * k * lerpf(1.0, 0.62, aim_k)
 ## La cabeza acompaña el golpe: salta y vuelve en una décima. No toca hacia dónde apunta el arma.
@@ -70,7 +70,7 @@ func golpe(dir: Vector3, k: float) -> void:
 	var f := _fwd()
 	var r := f.cross(Vector3.UP).normalized()
 	var u := Vector3(dir.x, 0.0, dir.z).normalized()
-	_gol_v += Vector2(u.dot(r) * 0.9, 0.5 + 0.35 * -u.dot(f)) * k * Settings.camera_shake
+	_gol_v += Vector2(u.dot(r) * 0.9, 0.5 + 0.35 * -u.dot(f)) * k
 
 func yaw_actual() -> float:
 	return _yaw

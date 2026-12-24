@@ -19,7 +19,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0] if args.size() > 0 else "user://auditoria.md"
 	var filt: String = args[1] if args.size() > 1 else ""
-	g = load("res://systems/core/anim_lab.gd").new()
+	g = load("res://tests/anim_lab.gd").new()
 	add_child(g)
 	for i in 10:
 		await get_tree().physics_frame
@@ -72,8 +72,10 @@ func _clip_list() -> Array:
 				continue
 			seen[n] = true
 			res.append([n, role, "m1911" if (n.begins_with("pistol") or role.begins_with("pistola") or n == "lab_a_pistol_whip") else "m4a1"])
-	for d in SET.DEATHS:
+	for m in SET.DEATHS:
+		var d: String = m[0]
 		if not seen.has(d):
+			seen[d] = true
 			res.append([d, "muerte", ""])
 	return res
 

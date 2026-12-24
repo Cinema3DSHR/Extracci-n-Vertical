@@ -116,15 +116,15 @@ func portada() -> void:
 		y += 55.0
 	_linea(p, Vector2(MARGEN, y), 348)
 	var x := MARGEN
-	for q in [["CUENTA", "usuario", "cuenta"], ["AJUSTES", "ajustes", "ajustes"], ["ANIMACIONES", "practica", "animaciones"], ["SALIR", "salir", "salir"]]:
-		b = K.boton("", q[1], Vector2(78, 54), "", 14)
+	for q in [["CUENTA", "usuario", "cuenta"], ["AJUSTES", "ajustes", "ajustes"], ["SALIR", "salir", "salir"]]:
+		b = K.boton("", q[1], Vector2(108, 54), "", 14)
 		b.pressed.connect(func(): abrir.emit(q[2]))
 		_pon(p, b, Vector2(x, y + 20))
 		var t := K.texto(q[0], 13, K.SUAVE, 500)
-		t.size = Vector2(90, 18)
+		t.size = Vector2(108, 18)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_pon(p, t, Vector2(x - 6, y + 77))
-		x += 90.0
+		_pon(p, t, Vector2(x, y + 77))
+		x += 120.0
 	# derecha: jugador, contratos y qué lugar es la foto
 	var d := VBoxContainer.new()
 	d.anchor_left = 1.0

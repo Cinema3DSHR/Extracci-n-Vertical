@@ -1,5 +1,5 @@
 extends Node3D
-## LABORATORIO DE ANIMACIONES (menú → «LABORATORIO DE ANIMACIONES»). El operador queda en el lugar, con el fusil (o la pistola) en la mano y los brazos apuntando como en el juego,
+## LABORATORIO DE ANIMACIONES (herramienta de prueba desde el 24/12/2026: ya no está en el juego; la usan anim_audit y anim_lab_shot). El operador queda en el lugar, con el fusil (o la pistola) en la mano y los brazos apuntando como en el juego,
 ## y se le puede poner cualquier forma de caminar / correr / agacharse / morir para compararlas. La cámara es LIBRE: arrastrá para girar alrededor, botones de vista
 ## (arriba, costado, frente, 3/4) y zoom. Sirve para elegir cuáles usar en el juego. Sin class_name (paquete de código).
 

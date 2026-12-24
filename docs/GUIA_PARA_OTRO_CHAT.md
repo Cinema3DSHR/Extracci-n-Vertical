@@ -37,7 +37,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 * Nada tapa una puerta o un paso salvo que sea a propósito; todo a escala real; se llega a todos lados desde las dos bases (reglas del 14/12).
 * Dos vistas: 1.ª persona (de fábrica, `docs/PRIMERA_PERSONA.md`) y 3.ª al hombro. Los clips de caminar no se tocan (0.95: «los pies se ven horribles»); para la izquierda se reflejan enteros. Sin cámara lenta. Sin rayos X. Muerte de trapo, con pasos hacia atrás. Sin mira blanca: se apunta con el láser.
 * Desmembramiento sólo si se está muriendo o ya cayó.
-* Ajustes sin deslizadores: botones − y + («en el celu se movían solos»).
+* Ajustes sin deslizadores: botones − y + («en el celu se movían solos»). Pocos y sólo los que el jugador necesita; lo que ayuda viene encendido y él lo apaga; el retroceso no se elige (0.98).
 * **Puntería:** el tiro sale por la línea del cañón. Prohibido un imán al centro del cuerpo.
 * Los renders se hacen en Cinema3DSHR (Actions), nunca en el contenedor de la sesión.
 * No hacer cambios que no pidió; si algo es dudoso, proponer. Las ideas van a `docs/PENDIENTES.md`.

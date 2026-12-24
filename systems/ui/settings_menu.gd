@@ -80,29 +80,21 @@ func _abrir(s: String) -> void:
 			_paso("Sensibilidad al apuntar con la mira", 0.2, 2.5, 0.05, func(): return Opt.sens_mira, func(v): Opt.sens_mira = v)
 			_paso("Sensibilidad mientras disparás", 0.2, 2.5, 0.05, func(): return Opt.sens_tiro, func(v): Opt.sens_tiro = v)
 			_si("Invertir arriba y abajo", func(): return Opt.invertir_y, func(v): Opt.invertir_y = v)
-			_si("Vibrar con cada disparo", func(): return Opt.vibra_tiro, func(v): Opt.vibra_tiro = v)
 			_si("El botón de disparo también levanta la mira", func(): return Opt.fire_mira, func(v): Opt.fire_mira = v)
 			_si("Segundo botón de disparo (se mueve con EDITAR)", func(): return Opt.fire2, func(v): Opt.fire2 = v)
 			_si("Vibración del teléfono", func(): return Settings.haptics, func(v): Settings.haptics = v)
 			if juego:
 				_si("Cambiar de hombro solo al inclinarse", func(): return juego.player.shoulder_auto, func(v): juego.player.shoulder_auto = v)
 				_si("   y también al desplazarse de costado (3.ª persona)", func(): return Opt.lado_andar, func(v): Opt.lado_andar = v)
+			_accion("Controles y cámara como vienen de fábrica", "RESTAURAR", "recargar", _restaurar)
 		"CÁMARA":
 			_lista_op("Vista", ["1.ª PERSONA", "3.ª PERSONA"], func(): return 0 if Opt.vista == 1 else 1, func(i): Opt.vista = 1 if i == 0 else 3)
 			_paso("Campo visual en 1.ª persona", 50.0, 80.0, 2.0, func(): return Opt.fov_1p, func(v): Opt.fov_1p = v, "%d °")
-			_paso("Campo visual en 3.ª persona", 50.0, 90.0, 2.0, func(): return Opt.fov_3p, func(v): Opt.fov_3p = v, "%d °")
-			_paso("Distancia detrás del operador", 1.4, 4.5, 0.1, func(): return Opt.dist_3p, func(v): Opt.dist_3p = v, "%.1f m")
-			_paso("Corrida hacia el hombro", 0.0, 0.9, 0.05, func(): return Opt.lado_3p, func(v): Opt.lado_3p = v, "%.2f m")
-			_paso("Sacudida al tirar y al recibir", 0.0, 1.0, 0.1, func(): return Settings.camera_shake, func(v): Settings.camera_shake = v, "%d %%", 100.0)
 			_si("Láser de tu arma", func(): return Settings.laser, func(v): Settings.laser = v)
-			_si("Láser de los rivales", func(): return Settings.laser_enemies, func(v): Settings.laser_enemies = v)
-			_paso("Velocidad de marcha", 0.8, 4.0, 0.1, func(): return Opt.vel, func(v): Opt.vel = v, "%.1f m/s")
-			_accion("Cámara, marcha y botón extra como vienen de fábrica", "RESTAURAR", "recargar", _restaurar)
 		"IMAGEN":
 			_lista_op("Cuadros por segundo", ["30", "60"], func(): return 0 if Settings.fps_target <= 30 else 1, func(i): Settings.set_value("fps_target", 30 if i == 0 else 60))
 			_lista_op("Sangre, chispas y polvo", ["BAJA", "MEDIA", "ALTA"], func(): return clampi(Settings.quality_preset, 0, 2), func(i): Settings.preset(i))
 			_si("Todo el mapa en alta calidad (se aplica al volver a entrar)", func(): return Opt.mapa_todo_alta, func(v): Opt.mapa_todo_alta = v)
-			_si("Personajes con la luz del mapa", func(): return Opt.estilo == 1, func(v): Opt.estilo = 1 if v else 0)
 			_si("Mostrar cuadros por segundo", func(): return Settings.show_fps, func(v): Settings.show_fps = v)
 		"SONIDO":
 			_paso("General", 0.0, 1.0, 0.05, func(): return Settings.vol_master, func(v): Settings.set_value("vol_master", v), "%d %%", 100.0)
@@ -194,6 +186,11 @@ func _redibujar() -> void:
 func _restaurar() -> void:
 	Opt.reset()
 	Settings.reset_camera_aim()
+	Settings.laser = true
+	Settings.haptics = true
+	Settings.joystick_size = 1.0
+	Settings.ctl_opacity = 0.9
+	Settings.ctl_mirror = false
 	_guardar()
 	_abrir(_sec)
 

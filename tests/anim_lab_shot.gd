@@ -5,7 +5,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var out: String = args[0]
 	DirAccess.make_dir_recursive_absolute(out)
-	var g = load("res://systems/core/anim_lab.gd").new()
+	var g = load("res://tests/anim_lab.gd").new()
 	add_child(g)
 	await _w(40)
 	g._layer.visible = false

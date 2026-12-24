@@ -73,46 +73,40 @@ Auditoría de poses (brazo dentro del torso, arma atravesando el cuerpo): `docs/
 
 ## Muertes (elegidas por contexto y por hacia dónde empuja el último impacto)
 
-`c90_actor._die` → `c90_anim_set.pick_death(dirección, postura, etiquetas)`. Dirección de caída medida sobre el esqueleto (0 = adelante, + = derecha, ±180 = atrás).
+`c90_actor._die` → `c90_anim_set.pick_death(dirección, postura, causa)`: primero la animación y, cuando la cadera se viene abajo, el cuerpo se afloja (`c90_trapo`). Dirección de caída medida sobre el esqueleto (0 = adelante, + = derecha, ±180 = atrás).
 
-| Clip | Cae hacia (°) | Etiquetas |
-|---|---|---|
-| `death_fall_back` | -176 | pie |
-| `lab_d_fall_back_2` | -171 | pie |
-| `lab_d_rifle` | 172 | pie, lento |
-| `death_chest` | -166 | pie, lento, explosion |
-| `lab_d_rifle_hit_back` | -162 | pie |
-| `lab_d_death_plain` | 151 | pie, lento |
-| `lab_d_fall_over` | 158 | pie |
-| `lab_d_right_01` | 139 | pie |
-| `lab_d_left_01` | -139 | pie |
-| `lab_d_shoulder` | -147 | pie, hombro |
-| `death_fall_fwd` | -83 | pie |
-| `death_front` | -82 | pie, lento |
-| `death_back` | -77 | pie |
-| `lab_d_fwd_02` | -68 | pie |
-| `lab_d_right_side` | -107 | pie |
-| `lab_d_left_02` | 83 | pie |
-| `lab_d_head_litegun` | 121 | pie, cabeza |
-| `lab_d_back_head` | -15 | pie, cabeza |
-| `death_head` | 180 | pie, cabeza |
-| `lab_d_right_02` | -31 | pie |
-| `lab_d_dying_5` | 2 | pie, cabeza, rafaga |
-| `lab_d_dying_6` | 1 | pie, cabeza, rafaga |
-| `lab_d_dying_4` | 5 | pie, rafaga |
-| `lab_d_dying_7` | 4 | pie, cabeza, rafaga |
-| `lab_d_dying_1` | 48 | pie, cabeza, rafaga |
-| `lab_d_dying_2` | 43 | pie, cabeza, rafaga |
-| `lab_d_dying_3` | 51 | pie, rafaga |
-| `lab_d_dying_8` | 14 | pie, rafaga, lento |
-| `lab_d_knocked_out` | 14 | pie, rafaga |
-| `lab_d_dying_10` | 1 | pie, explosion |
-| `lab_d_flying_back` | -127 | pie, explosion |
-| `lab_d_run_dying` | -126 | corre |
-| `lab_d_crouch` | 137 | agachado |
-| `lab_d_crouch_head` | -45 | agachado, cabeza |
-| `lab_d_rifle_kneel_hit` | 151 | agachado |
-| `lab_d_prone` | -84 | tendido |
+| Clip | Cae hacia (°) | Etiquetas | Velocidad | Se afloja a los (s) |
+|---|---|---|---|---|
+| `death_fall_back` | 158 | pie, cabeza, explosion | 0.90 | 0.47 |
+| `lab_d_fall_back_2` | 162 | pie | 1.00 | 0.63 |
+| `lab_d_fall_over` | 161 | pie | 0.95 | 0.49 |
+| `lab_d_death_plain` | 165 | pie | 1.05 | 0.64 |
+| `lab_d_shoulder` | 178 | pie | 1.15 | 0.83 |
+| `lab_d_rifle_hit_back` | -173 | pie, cabeza | 0.85 | 0.47 |
+| `lab_d_left_01` | -61 | pie, explosion | 1.00 | 0.83 |
+| `lab_d_left_02` | -98 | pie | 1.05 | 0.89 |
+| `lab_d_right_side` | -72 | pie | 1.20 | 0.94 |
+| `lab_d_right_01` | 67 | pie, explosion | 1.00 | 0.80 |
+| `lab_d_right_02` | 105 | pie | 1.15 | 0.70 |
+| `death_fall_fwd` | 59 | pie | 0.95 | 0.63 |
+| `lab_d_fwd_02` | -6 | pie, corre | 1.20 | 0.97 |
+| `lab_d_dying_6` | -7 | pie, cabeza | 1.45 | 0.71 |
+| `lab_d_dying_2` | 30 | pie | 1.50 | 0.85 |
+| `death_chest` | 174 | pie_v, vientre | 1.35 | 0.81 |
+| `lab_d_rifle` | -50 | pie_v, vientre | 1.40 | 1.27 |
+| `lab_d_dying_5` | -1 | pie_v, vientre | 1.00 | 0.67 |
+| `lab_d_dying_10` | 2 | pie_v, vientre | 1.35 | 1.20 |
+| `death_front` | 33 | pie_v, vientre | 1.30 | 0.98 |
+| `lab_d_falling_down` | 138 | pie_v, vientre | 0.95 | 0.47 |
+| `death_head` | 161 | pie_v, cabeza | 1.60 | 0.70 |
+| `lab_d_back_head` | -14 | pie_v, cabeza | 1.70 | 0.63 |
+| `lab_d_flying_back` | 180 | pie_v, explosion | 1.00 | 0.70 |
+| `lab_d_run_dying` | -71 | corre | 1.00 | 0.80 |
+| `lab_d_crouch` | 137 | agachado | 1.10 | 0.36 |
+| `lab_d_rifle_kneel_hit` | 161 | agachado | 0.80 | 0.21 |
+| `lab_d_back_head` | -14 | agachado | 1.40 | 0.43 |
+| `lab_d_dying_6` | -7 | agachado | 1.30 | 0.31 |
+| `lab_d_prone` | -1 | tendido | 1.20 | 0.12 |
 
 ## Recarga por clase de arma (data/weapons.json → class)
 

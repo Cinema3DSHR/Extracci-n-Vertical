@@ -1,11 +1,13 @@
 extends SkeletonModifier3D
-## MUERTE DE TRAPO (dueño 23/12/2026: «el cuerpo queda flácido, como que se desconecta del cerebro, y se desvanece»).
-## Física propia y liviana: 16 puntos (partículas) unidos por «huesos» de largo fijo, con gravedad, choque contra pisos, paredes y muebles
-## (C90Blood.empujar) y unos pocos topes de articulación; los huesos del personaje siguen a esos puntos. No usa animaciones de muerte.
-##  · Cabeza y brazos se aflojan al instante. Las piernas aguantan un momento (TONO): el cuerpo se tambalea, da pasos hacia atrás con cada
-##    tiro y se le doblan las rodillas. Tiro a la cabeza o explosión: se apaga de golpe, sin tambaleo.
-##  · Cada tiro empuja el punto que recibe (vivo el tono, además lo sostiene un instante); en el piso lo sacude.
-##  · Quieto, se duerme: no cuesta nada hasta que le vuelven a pegar.
+## MUERTE: PRIMERO LA ANIMACIÓN, DESPUÉS EL CUERPO FLOJO (dueño 24/12/2026: «activar la animación de muerte y en el momento en que cae activamos la
+## gelatina»; antes se aflojaba todo de golpe y los brazos quedaban entrecruzados con las piernas).
+##  1. El clip de muerte (c90_anim_set.DEATHS) arranca desde la pose que tenía el operador y manda sobre todo el cuerpo. Los clips vienen sin desplazamiento:
+##     acá se lo devuelve el pie que está apoyado.
+##  2. Cuando la cadera se viene abajo (o si choca con una pared, o le siguen tirando) los músculos se aflojan: pasa a la física con la velocidad que traía, y
+##     la pose del clip todavía tira un poco, cada vez menos, hasta que se asienta. Así cae flojo pero con la forma de la caída, no hecho un nudo.
+##  3. Al final es sólo peso: se acomoda contra lo que toque, los tiros lo sacuden y al quedar quieto se duerme (no cuesta nada).
+## Física propia y liviana: 16 puntos unidos por «huesos» de largo fijo, con gravedad, choque contra pisos, paredes y muebles (C90Blood.empujar), topes de
+## articulación y brazos y piernas que no se atraviesan. Los huesos del personaje siguen a esos puntos.
 ## Mientras el operador vive sólo guarda la última pose que se vio (de ahí arranca). Sin class_name (paquete de código).
 
 const Manchas := preload("res://systems/map/c90_blood.gd")
@@ -30,18 +32,37 @@ const UNIONES := [
 const GRAVEDAD := 9.8
 const DT := 1.0 / 120.0
 const R := DT * 180.0                 ## (los tirones «por paso» están ajustados a 180 pasos por segundo)
-const TONO_S := 1.15              ## s que aguantan las piernas (tiro al cuerpo)
-const SOSTEN_GOLPE := 0.12        ## s que cada tiro extra lo sostiene
+const MEZCLA_S := 0.16            ## s para pasar de la pose que tenía al clip
+const TIRA := 0.055               ## cuánto tira la pose del clip por paso al aflojarse (1 = la copia exacta)…
+const TIRA_FIN := 0.012           ## … y cuando el clip ya casi se quedó quieto; después, nada
+## partes que no se atraviesan: [a, b, c, d, separación entre los ejes]
+const SEPARA := [[COI, MAI, CAI, ROI, 0.13], [COI, MAI, ROI, PII, 0.11], [COI, MAI, CAD, ROD, 0.13], [COI, MAI, ROD, PID, 0.11],
+	[COD, MAD, CAI, ROI, 0.13], [COD, MAD, ROI, PII, 0.11], [COD, MAD, CAD, ROD, 0.13], [COD, MAD, ROD, PID, 0.11],
+	[COI, MAI, COD, MAD, 0.09], [ROI, PII, ROD, PID, 0.12], [CAI, ROI, CAD, ROD, 0.14], [COI, MAI, PEL, PEC, 0.18], [COD, MAD, PEL, PEC, 0.18]]
 
 var actor                        ## c90_actor dueño
 var activo := false
 var dormido := false
 var en_piso_t := 0.0             ## s con la cadera abajo
-var tono := 1.0                  ## 1 = todavía se aguanta … 0 = flácido
+var suelto := false              ## ya no queda nada de músculo
+var fuerza := 1.0                ## 1 = manda el clip … 0 = manda la física
+var _t := 0.0
+var _afloja := 0.0               ## s en que se aflojan los músculos
+var _dura := 0.8                 ## s que tarda en irse del todo
+var _ref: PackedVector3Array = []    ## el clip de este cuadro, en el mundo
+var _ref_a: PackedVector3Array = []  ## y el del anterior
+var _corre := Vector3.ZERO       ## desplazamiento que se le devuelve al clip
+var _corre_v := Vector3.ZERO     ## y el que traía (corría, lo empujó el tiro)
+var _pie := -1                   ## pie apoyado
+var _pie_en := Vector3.ZERO
+var _desvio := Vector3.ZERO      ## cuánto se apartó la cadera del clip (paredes, caída)
+var _flojo: PackedFloat32Array = []  ## 0 … 1 por punto: la parte que recibe un tiro deja de obedecer
+var _par := 0
 var x: PackedVector3Array = []   ## posiciones (mundo)
 var v: PackedVector3Array = []   ## posiciones anteriores (Verlet)
 var _foto: PackedVector3Array = []
-var _bases := {}                 ## hueso → giro (mundo) al morir
+var _bases := {}                 ## hueso → giro (mundo) de la pose de referencia: la última vivo; muriendo, la del clip
+var _bases0 := {}                ## hueso → giro (mundo) al morir
 var _idx := {}                   ## hueso → índice en el esqueleto
 var _uniones: Array = []         ## [a, b, largo, rigidez]
 var _minimos: Array = []         ## [a, b, distancia mínima]
@@ -50,11 +71,10 @@ var _x0: PackedVector3Array = []
 var _fr_cad := Basis()
 var _fr_pec := Basis()
 var _frente := 1.0
-var _alto := 0.95
 var _acum := 0.0
 var _quieto := 0.0
-var _sosten := 0.0
-var _paso := {}                  ## {pie, desde, hasta, t}
+var _y0 := 0.0
+var _alto := 0.0                 ## desnivel entre donde murió y el piso que tiene abajo
 var _suelo: PackedFloat32Array = []   ## piso bajo cada punto (se busca de nuevo sólo si el punto se corrió: recorrer los pisos es lo caro)
 var _suelo_en: PackedVector3Array = []
 
@@ -91,25 +111,39 @@ static func _marco(arriba: Vector3, derecha: Vector3) -> Basis:
 	var xx := (derecha - y * derecha.dot(y)).normalized()
 	return Basis(xx, y, xx.cross(y))
 
-## Apaga los músculos. `vel` = velocidad que traía; `dir`/`k` = el tiro que mata.
-func activar(vel: Vector3, dir: Vector3, k: float, zona: String, hueso: String, tipo: String) -> bool:
+## Empieza a morir. `vel` = velocidad que traía; `dir`/`k` = el tiro que mata; `m` = la muerte elegida (fila de c90_anim_set.DEATHS), que ya está sonando.
+func activar(vel: Vector3, dir: Vector3, k: float, zona: String, hueso: String, tipo: String, m: Array) -> bool:
 	var sk := get_skeleton()
 	if sk == null or _foto.size() != PUNTO.size() or _idx.values().has(-1):
 		return false
 	activo = true
 	dormido = false
+	suelto = false
+	fuerza = 1.0
 	en_piso_t = 0.0
 	_quieto = 0.0
 	_acum = 0.0
-	_paso = {}
+	_t = 0.0
+	_afloja = maxf((float(m[5]) - float(m[4])) / float(m[3]), 0.05)
+	_dura = clampf((actor.ap.get_animation(m[0]).length - float(m[5])) / float(m[3]), 0.4, 2.4)
+	_corre = Vector3.ZERO
+	var plano := Vector3(dir.x, 0.0, dir.z).normalized()
+	_corre_v = vel.limit_length(4.0) * 0.7 + plano * k * (2.6 if tipo == "blast" else 0.45)
+	_pie = -1
+	_desvio = Vector3.ZERO
+	_alto = 0.0
+	_y0 = (actor as Node3D).global_position.y
+	_flojo.resize(PUNTO.size())
+	_flojo.fill(0.0)
+	_bases0 = _bases.duplicate()
 	x = _foto.duplicate()
 	v = _foto.duplicate()
 	_x0 = _foto.duplicate()
+	_ref = _foto.duplicate()
+	_ref_a = _foto.duplicate()
 	_suelo.resize(x.size())
 	_suelo_en.resize(x.size())
 	_suelo_en.fill(Vector3.INF)
-	for i in x.size():
-		v[i] = x[i] - vel.limit_length(5.0) * DT
 	_sin = []
 	_sin.resize(PUNTO.size())
 	_sin.fill(false)
@@ -120,24 +154,29 @@ func activar(vel: Vector3, dir: Vector3, k: float, zona: String, hueso: String, 
 	var l_pierna := x[CAI].distance_to(x[ROI]) + x[ROI].distance_to(x[PII])
 	var l_cuello := x[PEC].distance_to(x[CUE]) + x[CUE].distance_to(x[CAB])
 	_minimos = [[HOI, MAI, l_brazo * 0.4], [HOD, MAD, l_brazo * 0.4], [CAI, PII, l_pierna * 0.4], [CAD, PID, l_pierna * 0.4],
-		[ROI, ROD, 0.13], [PII, PID, 0.12], [PEC, CAB, l_cuello * 0.82], [PEL, CUE, x[PEL].distance_to(x[CUE]) * 0.85],
+		[PEC, CAB, l_cuello * 0.82], [PEL, CUE, x[PEL].distance_to(x[CUE]) * 0.85],
 		[MAI, PEC, 0.17], [MAD, PEC, 0.17], [COI, PEC, 0.15], [COD, PEC, 0.15], [CAB, HOI, 0.17], [CAB, HOD, 0.17]]
+	for m2 in _minimos:
+		m2.append(m2[2])
 	_fr_cad = _marco(x[PEC] - x[PEL], x[CAD] - x[CAI])
 	_fr_pec = _marco(x[CUE] - x[PEC], x[HOD] - x[HOI])
 	var mira: Vector3 = (actor as Node3D).get("model").global_basis.z
 	_frente = 1.0 if (x[PEC] - x[PEL]).cross(x[CAD] - x[CAI]).dot(mira) > 0.0 else -1.0
-	_alto = clampf(x[PEL].y - _piso(x[PEL]), 0.15, 1.1)
-	tono = 0.0 if (zona in ["head", "neck"] or tipo in ["blast", "fall", "bleed"] or _alto < 0.45) else 1.0
-	# las rodillas ceden hacia adelante: se desploma, no cae como un palo
-	var f := _adelante()
-	for r in [ROI, ROD]:
-		v[r] -= f * randf_range(0.5, 1.1) * DT
-	golpe(hueso, x[PEC], dir, k * (1.4 if tipo != "blast" else 2.4), true)
-	if tipo == "blast":
-		for i in x.size():
-			v[i] -= Vector3.UP * randf_range(1.5, 3.0) * DT
+	if not (actor.severed as Dictionary).is_empty():
+		_mirar_cortes()
+	golpe(hueso, x[PEC], dir, k, true)
 	set_process(true)
 	return true
+
+## ¿Hay lugar para caer hacia `d` (mundo)?
+func libre(d: Vector3) -> bool:
+	var o: Vector3 = (actor as Node3D).global_position
+	for l in [0.5, 1.0, 1.5]:
+		for h in [0.35, 0.9]:
+			var p: Vector3 = o + d * float(l) + Vector3.UP * float(h)
+			if Manchas.empujar(p, 0.1) != p:
+				return false
+	return absf(_piso(o + d + Vector3.UP * 0.3) - o.y) < 0.25
 
 ## Tiro: empuja el punto más cercano al impacto (y un poco el tronco).
 func golpe(hueso: String, punto: Vector3, dir: Vector3, k: float, mata := false) -> void:
@@ -157,14 +196,14 @@ func golpe(hueso: String, punto: Vector3, dir: Vector3, k: float, mata := false)
 	var d := dir.normalized()
 	var plano := Vector3(d.x, 0.0, d.z).normalized()
 	_empujar(i, d * k * 1.9)
-	var t := 0.25                                    # en el piso casi sólo se sacude la parte
-	if tono > 0.2:
-		t = 0.75 if mata else 0.4                    # de pie: el que mata lo voltea; los siguientes lo van empujando
-	_empujar(PEL, plano * k * 0.55 * t)
-	_empujar(PEC, plano * k * 0.9 * t)
-	if tono <= 0.2:
-		_empujar(i, Vector3.UP * k * 0.8)            # en el piso: saltito de la parte golpeada
-	_sosten = SOSTEN_GOLPE
+	_flojo[i] = 0.35 if mata else minf(_flojo[i] + 0.6, 1.0)
+	if not mata and _t < _afloja:                    # le siguen tirando mientras cae: aguanta cada vez menos
+		_afloja = maxf(_afloja - 0.14 * k, _t)
+		_corre_v += plano * k * 0.3
+	if fuerza < 0.5:
+		_empujar(PEL, plano * k * 0.14)              # en el piso casi sólo se sacude la parte
+		_empujar(PEC, plano * k * 0.22)
+		_empujar(i, Vector3.UP * k * 0.8)            # y pega un saltito
 	dormido = false
 	_quieto = 0.0
 	set_process(true)
@@ -184,11 +223,8 @@ func _process(delta: float) -> void:
 	if not activo or dormido or sk == null:
 		return
 	_mirar_cortes()
-	_acum = minf(_acum + delta, 0.05)
-	while _acum >= DT:
-		_acum -= DT
-		_simular()
-	# la animación está frenada: hay que pedir que el esqueleto se recalcule para que corra este modificador
+	_acum = minf(_acum + delta, 0.05)                  # la cuenta se hace en _process_modification, con el clip de este cuadro ya puesto
+	# si el clip terminó hay que pedir que el esqueleto se recalcule para que corra este modificador
 	sk.set_bone_pose_position(0, sk.get_bone_pose_position(0))
 
 ## Miembros arrancados: sus puntos dejan de existir (quedan en la articulación). Sin una pierna ya no se aguanta parado.
@@ -211,16 +247,53 @@ func _mirar_cortes() -> void:
 			"Head", "Neck": puntos = [CAB]
 		for p in puntos:
 			_sin[p] = true
-		if not puntos.is_empty() and (n.ends_with("Leg") or n.ends_with("Foot") or n in ["Head", "Neck"]):
-			tono = 0.0
+		if not puntos.is_empty() and (n.ends_with("Leg") or n.ends_with("Foot")):
+			_afloja = minf(_afloja, _t)
 
-func _simular() -> void:
-	# ---- músculos: lo que queda de tono sostiene la cadera y el pecho; los pies pisan y dan pasos
-	_sosten -= DT
-	if tono > 0.0:
-		if _sosten <= 0.0:
-			tono = maxf(tono - DT / TONO_S, 0.0)
-		_sostener()
+## El clip de este cuadro, en el mundo: con el desplazamiento que le devuelve el pie apoyado y mezclado con la pose que tenía al morir.
+func _leer_clip(sk: Skeleton3D, dt: float) -> void:
+	var c := PackedVector3Array()
+	c.resize(PUNTO.size())
+	for i in PUNTO.size():
+		c[i] = _punto(sk, i)
+	var pie: int = PII if c[PII].y < c[PID].y else PID
+	if c[PEL].y - _y0 > 0.3 and c[pie].y - _y0 < 0.2:
+		if pie == _pie:
+			var d := _pie_en - c[pie]
+			d.y = 0.0
+			_corre += d.limit_length(2.6 * dt)
+		_pie = pie
+		_pie_en = c[pie]
+	else:
+		_pie = -1
+	_corre += _corre_v * dt
+	_corre_v *= exp(-dt * 5.0)
+	var k := smoothstep(0.0, 1.0, _t / MEZCLA_S)
+	for i in c.size():
+		_ref[i] = _foto[i].lerp(c[i], k) + _corre
+	var g := sk.global_transform.basis.orthonormalized()
+	for n in HUESOS:
+		var b: Basis = g * sk.get_bone_global_pose(_idx[n]).basis.orthonormalized()
+		_bases[n] = b if k >= 1.0 else Basis((_bases0[n] as Basis).get_rotation_quaternion().slerp(b.get_rotation_quaternion(), k))
+	_x0 = _ref
+	_fr_cad = _marco(_ref[PEC] - _ref[PEL], _ref[CAD] - _ref[CAI])
+	_fr_pec = _marco(_ref[CUE] - _ref[PEC], _ref[HOD] - _ref[HOI])
+	for m in _minimos:                                # si el clip lo dobla más, vale lo del clip
+		m[3] = minf(m[2], _ref[m[0]].distance_to(_ref[m[1]]))
+	for u in _uniones:                                # el tronco queda con la curva de la caída
+		if float(u[3]) < 1.0:
+			u[2] = _ref[u[0]].distance_to(_ref[u[1]])
+
+func _simular(meta: PackedVector3Array) -> void:
+	_t += DT
+	if _t >= _afloja and not suelto:
+		var u := _t - _afloja
+		fuerza = 0.6 * exp(-u / 0.045) + lerpf(TIRA, TIRA_FIN, sqrt(u / _dura)) * clampf((_dura - u) / 0.2, 0.0, 1.0)
+		if u >= _dura:
+			fuerza = 0.0
+			suelto = true
+			if actor.ap:
+				actor.ap.pause()
 	# ---- inercia y gravedad
 	for i in x.size():
 		var p := x[i]
@@ -228,6 +301,31 @@ func _simular() -> void:
 		d = d.limit_length(8.0 * DT)
 		v[i] = p
 		x[i] = p + d + Vector3.DOWN * GRAVEDAD * DT * DT
+	# ---- lo que queda de músculo: hacia la pose del clip. Ya flojo se la centra en el cuerpo (el promedio de las partes): da la forma, no sostiene ni empuja
+	if fuerza > 0.0:
+		_alto = move_toward(_alto, _piso(x[PEL]) - _y0, DT * 2.5)
+		_desvio.y = _alto
+		if fuerza < 1.0:
+			_desvio = Vector3.ZERO
+			var n := 0.0
+			for i in x.size():
+				if not _sin[i]:
+					var pe := 1.0 - _flojo[i]
+					_desvio += (x[i] - meta[i]) * pe
+					n += pe
+			_desvio /= maxf(n, 0.1)
+			_desvio.y = minf(_desvio.y, _alto)
+		var bajo := _y0 + _alto + 0.05
+		for i in x.size():
+			var q := meta[i] + _desvio
+			q.y = maxf(q.y, bajo)
+			x[i] = x[i].lerp(q, fuerza * (1.0 - _flojo[i]))
+	if fuerza >= 1.0:
+		_chocar_clip(meta)
+		return
+	_par = (_par + 1) % 3
+	if _par == 0:
+		_separar()
 	# ---- articulaciones y choques
 	for it in 3:
 		for u in _uniones:
@@ -239,9 +337,11 @@ func _simular() -> void:
 		for m in _minimos:
 			var a2: int = m[0]
 			var b2: int = m[1]
-			if not _sin[a2] and not _sin[b2] and x[a2].distance_squared_to(x[b2]) < float(m[2]) * float(m[2]):
-				_unir(a2, b2, m[2], 0.5)
-		_topes()
+			var lm: float = m[2] if suelto else m[3]
+			if not _sin[a2] and not _sin[b2] and x[a2].distance_squared_to(x[b2]) < lm * lm:
+				_unir(a2, b2, lm, 0.5)
+		if fuerza < 0.3:
+			_topes()
 		if it == 2:
 			for i in x.size():
 				_chocar(i)
@@ -254,7 +354,8 @@ func _simular() -> void:
 	var mayor := 0.0
 	for i in x.size():
 		mayor = maxf(mayor, x[i].distance_squared_to(v[i]))
-	_quieto = _quieto + DT if (tono <= 0.0 and mayor < (0.32 * DT) * (0.32 * DT)) else 0.0
+	var tope := (0.32 + maxf(_t - _afloja - _dura - 1.5, 0.0) * 0.4) * DT      # y si no termina de acomodarse (una escalera), cada vez se perdona más
+	_quieto = _quieto + DT if (suelto and mayor < tope * tope) else 0.0
 	en_piso_t = en_piso_t + DT if x[PEL].y - _piso(x[PEL]) < 0.3 else 0.0
 	if _quieto > 0.5:
 		dormido = true
@@ -270,38 +371,53 @@ func _unir(a: int, b: int, largo: float, rigidez: float) -> void:
 	x[a] += c * wa
 	x[b] -= c * wb
 
-func _sostener() -> void:
-	var piso := _piso(x[PEL])
-	var meta := piso + _alto * lerpf(0.55, 0.99, sqrt(tono))
-	if x[PEL].y < meta:
-		var sube := minf(meta - x[PEL].y, 0.012 * R) * minf(tono * 2.0, 1.0)
-		x[PEL].y += sube
-		v[PEL].y += sube * 0.85
-	# el tronco trata de seguir derecho, cada vez menos
-	var derecho := x[PEL] + Vector3.UP * _x0[PEL].distance_to(_x0[PEC])
-	var tira := (derecho - x[PEC]) * 0.012 * R * tono * tono
-	x[PEC] += tira
-	v[PEC] += tira * 0.7
-	# pasos: si la cadera se va de encima de los pies, el pie de atrás la sigue
-	if _paso.is_empty():
-		var medio := (x[PII] + x[PID]) * 0.5
-		var off := Vector3(x[PEL].x - medio.x, 0.0, x[PEL].z - medio.z)
-		if off.length() > 0.2 and tono > 0.3 and not _sin[PII] and not _sin[PID]:
-			var pie: int = PII if x[PII].distance_squared_to(x[PEL]) > x[PID].distance_squared_to(x[PEL]) else PID
-			var hasta := Vector3(x[PEL].x, 0.0, x[PEL].z) + off.normalized() * 0.2
-			_paso = {"pie": pie, "desde": x[pie], "hasta": hasta, "t": 0.0}
-	else:
-		var pie2: int = _paso.pie
-		_paso.t = float(_paso.t) + DT / 0.24
-		var t := minf(float(_paso.t), 1.0)
-		var desde: Vector3 = _paso.desde
-		var hasta2: Vector3 = _paso.hasta
-		var q := Vector3(lerpf(desde.x, hasta2.x, t), 0.0, lerpf(desde.z, hasta2.z, t))
-		q.y = _piso(q) + RADIO[pie2] + sin(t * PI) * 0.1
-		x[pie2] = q
-		v[pie2] = q
-		if t >= 1.0:
-			_paso = {}
+## Mientras manda el clip: paredes, muebles y desniveles. Si lo frenan de verdad, se afloja ahí mismo y resbala contra lo que tocó.
+func _chocar_clip(meta: PackedVector3Array) -> void:
+	for i in x.size():
+		if _sin[i]:
+			continue
+		var p := x[i]
+		var q := Manchas.empujar(p, float(RADIO[i]) * 0.7)
+		var y: float = _piso(p) + float(RADIO[i]) * 0.6
+		if q.y < y:
+			q.y = y
+		if q == p:
+			continue
+		x[i] = q
+		var l := Vector2(q.x - p.x, q.z - p.z).length()
+		if i == PEL:
+			_desvio.x += q.x - p.x
+			_desvio.z += q.z - p.z
+		if l > 0.10 or q.y - p.y > 0.16:
+			_afloja = minf(_afloja, _t)
+	en_piso_t = en_piso_t + DT if x[PEL].y - _piso(x[PEL]) < 0.3 else 0.0
+
+## Brazos y piernas no se atraviesan: si dos quedan demasiado cerca, se empujan (lo que ya venía junto en el clip se respeta).
+func _separar() -> void:
+	for s in SEPARA:
+		var a: int = s[0]
+		var b: int = s[1]
+		var c: int = s[2]
+		var d: int = s[3]
+		if _sin[b] or _sin[d]:
+			continue
+		var lim: float = s[4]
+		if (x[a] + x[b] - x[c] - x[d]).length_squared() > 4.0 * 0.45 * 0.45:      # lejos: ni se calcula
+			continue
+		var q := Geometry3D.get_closest_points_between_segments(x[a], x[b], x[c], x[d])
+		var n := q[0] - q[1]
+		var l := n.length()
+		if l >= lim:
+			continue
+		n = n / l if l > 0.004 else Vector3.UP
+		var e := n * (lim - l) * 0.3
+		var ta := clampf(x[a].distance_to(q[0]) / maxf(x[a].distance_to(x[b]), 0.01), 0.0, 1.0)
+		var tc := clampf(x[c].distance_to(q[1]) / maxf(x[c].distance_to(x[d]), 0.01), 0.0, 1.0)
+		var kt := 0.35 if c == PEL else 0.7                   # el tronco pesa más
+		x[a] += e * (1.0 - ta) * 1.3
+		x[b] += e * ta * 1.3
+		x[c] -= e * (1.0 - tc) * kt
+		x[d] -= e * tc * kt
 
 ## Rodillas sólo doblan hacia adelante, codos hacia atrás, la pierna no pasa por detrás de la espalda.
 func _topes() -> void:
@@ -355,7 +471,7 @@ func _chocar(i: int) -> void:
 		p = q
 	x[i] = p
 	if toca:                                          # rozamiento: en el piso no patina
-		var agarre := 0.35 if (tono > 0.3 and (i == PII or i == PID)) else 0.12
+		var agarre := 0.12
 		v[i] = v[i].lerp(Vector3(p.x, v[i].y, p.z), agarre)
 		if v[i].y < p.y:
 			v[i].y = lerpf(v[i].y, p.y, 0.6)          # casi sin rebote
@@ -378,6 +494,22 @@ func _process_modification() -> void:
 		if actor.state != Actor.State.DEAD:
 			_sacar_foto(sk)
 		return
+	if not dormido:
+		if not suelto:
+			_leer_clip(sk, _acum)
+		var pasos := int(_acum / DT + 0.001)
+		_acum -= pasos * DT
+		var meta := PackedVector3Array()
+		meta.resize(x.size())
+		for s in pasos:
+			if not suelto:
+				for i in x.size():
+					meta[i] = _ref_a[i].lerp(_ref[i], float(s + 1) / pasos)
+			_simular(meta)
+			if dormido:
+				break
+		if pasos > 0:
+			_ref_a = _ref.duplicate()
 	var dcad := _marco(x[PEC] - x[PEL], x[CAD] - x[CAI]) * _fr_cad.inverse()
 	var dpec := _marco(x[CUE] - x[PEC], x[HOD] - x[HOI]) * _fr_pec.inverse()
 	var qc := dcad.get_rotation_quaternion()

@@ -19,7 +19,7 @@ Estado (14/12/2026, 0.50): **integración HECHA**. El registro de qué clip hace
 | **Espejo izquierda↔derecha** de una animación (`"mirror_of": "<id>"` en `anims.json`) | `tools/anim_builder/build.gd` (`_mirror`) |
 | Clip nuevo `lab_rifle_crouch_2_izq` = espejo de `lab_rifle_crouch_2` (paso táctico lento a la izquierda) | `tools/anim_builder/anims.json` |
 | +44 clips candidatos (pasos de a uno, heridos, arrastre, 22 muertes/derribos) → `player_anims.res` ahora tiene **167 clips** (~5,9 MB; `assets/anims` va en el paquete «personajes», no en la APK) | `anims.json`, `assets/anims/player_anims.res` |
-| Laboratorio reagrupado (ver §3) | `systems/core/anim_lab.gd` (`GROUPS`) |
+| Laboratorio reagrupado (ver §3) | `tests/anim_lab.gd` (`GROUPS`; fuera del juego desde la 0.98) |
 
 Cómo se mide (resumen): se reproduce cada clip sobre su esqueleto Mixamo y, en 30 muestras/s, se calcula en el marco del pecho (rumbo medio de Spine2): altura de cadera
 (1 = de pie), apoyo de cada pie (histéresis), eje y sentido de marcha (PCA del movimiento de los pies + pie apoyado; en clips no-inplace también el desplazamiento de la raíz),
@@ -45,7 +45,7 @@ Lo que **no** existe en la biblioteca (3 292 clips) y habría que crear o acepta
 paso táctico lento **diagonal**, y arrastrarse herido de costado. Los espejos (`mirror_of`) resuelven las simetrías (`lab_step_*`, `sneak_*`, `lab_corner_*`).
 
 ## 4. Tarea para el modelo potente (en este orden)
-1. **Verificar visualmente** en el laboratorio (`start_anim_lab`, o `tests/anim_lab_shot.gd` con `xvfb-run`) cada clip candidato de §3 y de `datos/clasificacion_auto.md`; corregir el
+1. **Verificar visualmente** en el laboratorio (`tests/anim_lab_shot.gd` con `xvfb-run`) cada clip candidato de §3 y de `datos/clasificacion_auto.md`; corregir el
    grupo/etiqueta si el dato y la vista no coinciden. Regenerar el espejo de la derecha de `lab_step_right`→`lab_step_left` etc. con `mirror_of` si conviene uno solo.
 2. **Marchas en `c90_actor.gd` (`_loco_anim`, `_sector`)**: SIGILO = paso táctico lento (usar `lab_rifle_crouch_*` + `_izq` + `lab_step_*`, y decidir si el paso es **continuo** o **paso y espera**
    según la velocidad del joystick); descartar `sneak_f` (ninja encorvado) como sigilo por defecto; AGACHADO sólo con el botón de agacharse (`cwalk_*`), y **arrodillado fijo** cuando está agachado y quieto.

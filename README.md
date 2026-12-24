@@ -6,7 +6,7 @@ Shooter táctico en 1.ª y 3.ª persona para Android: equipos chicos, siete mapa
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
 > la 0.94 (torre de costado, rayos X, anatomía, C90, Hacienda) se borró del juego y queda en el historial de Git.
 
-## Estado (0.97)
+## Estado (0.98)
 
 | Parte | Cómo está | Dónde |
 |---|---|---|
@@ -16,7 +16,7 @@ Shooter táctico en 1.ª y 3.ª persona para Android: equipos chicos, siete mapa
 | 1.ª persona | brazos y manos propios, agarre con colisión en las 71 armas, miras, recargas | `docs/PRIMERA_PERSONA.md`, `systems/actor/brazos_1p.gd` |
 | Operador (3.ª persona) | cámara táctica al hombro, inclinarse y cambiar de lado en espejo, tenderse, recargas por arma | `docs/ANIMACIONES_OPERADOR.md` |
 | Tiro | láser, retroceso y dispersión que se aprenden, supresión, peso por arma, heridas por zona | `systems/actor/c90_actor.gd`, `systems/map/c90_shots.gd` |
-| Muerte | física de trapo, sin clips | `systems/actor/c90_trapo.gd` |
+| Muerte | animación según el tiro y después cuerpo flojo | `systems/actor/c90_trapo.gd` |
 | Menú | portada, elección de mapa y modo con plano, Armería, Depósito, Tienda, Ranking, Cuenta, Ajustes | `systems/ui/` |
 | Actualizaciones | APK liviana + paquetes; los mapas grandes se bajan desde el menú | `docs/CLIENTE_LIVIANO.md`, `systems/core/paquetes.gd` |
 

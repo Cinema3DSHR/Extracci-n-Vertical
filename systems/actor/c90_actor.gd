@@ -130,7 +130,7 @@ func _fisica_golpes(delta: float) -> void:
 	if state == State.DEAD:
 		_empuje = Vector3.ZERO
 		if trapo and trapo.activo:
-			golpes.tirado = 1.0 if trapo.tono <= 0.0 else 0.0
+			golpes.tirado = 1.0 if trapo.fuerza < 0.5 else 0.0
 			if not _charco and trapo.en_piso_t > 0.45 and Blood.instance and Blood.instance.has_method("charco"):
 				_charco = true
 				Blood.instance.call("charco", trapo.x[TRAPO.PEL])
@@ -230,7 +230,7 @@ func _patada(w: Firearm) -> void:
 		_sube += s
 		_por_subir += Vector2(deg_to_rad(minf(g, 8.0)) * 0.13 * (sin(_time * 7.0) + randf_range(-0.7, 0.7)), s)
 	pateo.emit(g)
-	if Settings.haptics and Opt.vibra_tiro and _sin_tiro_ant > 0.075:      # seco y corto en los automáticos, largo en los que patean de verdad
+	if Settings.haptics and _sin_tiro_ant > 0.075:      # seco y corto en los automáticos, largo en los que patean de verdad
 		Input.vibrate_handheld(int(lerpf(16.0, 55.0, clampf((g - 1.0) / 5.0, 0.0, 1.0))), clampf(0.45 + g * 0.09, 0.0, 1.0))
 
 ## Una bala ajena pasó a `d` metros de la cabeza (c90_shots).
@@ -695,6 +695,8 @@ var _esp := 0.0                        ## 0 = diestro … 1 = en espejo (animado
 var _izq := false                      ## el lado que corresponde ahora
 var _costado_t := 0.0                  ## s yendo de costado para el mismo lado (con signo: − izquierda)
 func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
+	if state == State.DEAD:                  # se cae del lado en que estaba
+		return
 	var ok := w != null and not w.is_pistol and not w.extended
 	var v := Vector2(velocity.x, velocity.z)
 	var der := aim_world().cross(Vector3.UP)
@@ -1543,8 +1545,8 @@ func _react(info: Dictionary, amount: float) -> void:
 	if stunned <= 0.0 and amount > 20:
 		stunned = 0.25
 
-## MUERTE (dueño 23/12/2026): no hay clip de muerte. Se apagan los músculos y el cuerpo se desploma con física (c90_trapo) desde la pose
-## que tenía, empujado por el tiro; el arma cae al piso.
+## MUERTE (dueño 24/12/2026): primero la animación que corresponde (de frente cae para atrás, de atrás para adelante, de costado, al vientre se agarra el
+## estómago, a la cabeza, agachado, corriendo…) y, cuando el cuerpo se viene abajo, se afloja y sigue la física (c90_trapo). El arma cae al piso.
 func _die(info: Dictionary) -> void:
 	var w := weapon()
 	var wxf := w.global_transform if w else Transform3D()
@@ -1556,19 +1558,48 @@ func _die(info: Dictionary) -> void:
 	drag_stop()
 	super._die(info)
 	_cap.disabled = false
-	ap.pause()
 	velocity = Vector3.ZERO
 	_charco = false
 	var t := str(info.get("type", "bullet"))
 	var dir: Vector3 = info.get("dir", -aim_world())
 	var k := clampf(float(info.get("damage", 30.0)) / 30.0, 0.6, 1.8)
-	if trapo and trapo.activar(vel, dir, k, str(info.get("zone", "")), str(info.get("bone", "")), t):
+	var mu := _elegir_muerte(info, dir, t, vel)
+	ap.play(mu[0], 0.0)
+	ap.speed_scale = float(mu[3])
+	ap.seek(float(mu[4]), true)
+	_anim = mu[0]
+	if golpes:
+		golpes.frenar(0.45)                                          # el tiro que mata: un sacudón corto encima de la animación, sin revolear los brazos
+	if trapo and trapo.activar(vel, dir, k, str(info.get("zone", "")), str(info.get("bone", "")), t, mu):
 		for m in model.find_children("*", "GeometryInstance3D", true, false):
 			(m as GeometryInstance3D).extra_cull_margin = 3.0        # el cuerpo puede caer lejos de donde estaba parado
-	else:
-		ap.play()                                                    # sin pose guardada: queda el clip de siempre
 	if w:
 		_drop_weapon(w, wxf)
+
+func _elegir_muerte(info: Dictionary, dir: Vector3, tipo: String, vel: Vector3) -> Array:
+	var f := model.global_basis.z.normalized()
+	var der := -model.global_basis.x.normalized()
+	var esp := -1.0 if _esp > 0.5 else 1.0                       # de zurdo el cuerpo entero va en espejo: el clip también
+	var grados := rad_to_deg(atan2(dir.dot(der) * esp, dir.dot(f)))
+	var pos := "tendido" if posture == "prone" else ("agachado" if crouching or posture == "crouch" else "pie")
+	var causa := ""
+	var hueso := str(info.get("bone", ""))
+	if tipo == "blast":
+		causa = "explosion"
+	elif str(info.get("zone", "")) in ["head", "neck"]:
+		causa = "cabeza"
+	elif tipo in ["bleed", "fall"]:
+		causa = "vientre"
+	elif hueso.ends_with("Spine") or hueso.ends_with("Spine1") or hueso.ends_with("Hips"):
+		causa = "vientre" if absf(grados) > 100.0 and randf() < 0.75 else ""       # de frente a la panza: casi siempre se la agarra
+	elif absf(grados) > 120.0 and randf() < 0.18:
+		causa = "vientre"
+	if pos == "pie" and causa == "" and vel.length() > 2.2:
+		pos = "corre"
+	var libre := func(g: float) -> bool:
+		var a := deg_to_rad(g)
+		return trapo == null or trapo.libre(f * cos(a) + der * sin(a) * esp)
+	return SET.pick_death(grados, pos, causa, libre)
 
 ## Vuelve a ponerse de pie en otro lugar (modos de juego): se reutiliza el cuerpo, porque crear un personaje nuevo da un tirón.
 ## false = le falta un miembro, hay que crear uno nuevo.
@@ -1591,6 +1622,9 @@ func revivir(donde: Vector3) -> bool:
 		trapo.activo = false
 		trapo.dormido = false
 		trapo._foto = PackedVector3Array()
+	if golpes:
+		golpes.tirado = 0.0                  # (quedaba en 1: al volver casi no acusaba los tiros en el torso y daba saltitos)
+		golpes.quieto()
 	if is_instance_valid(_arma_caida):
 		_arma_caida.queue_free()
 	_arma_caida = null
