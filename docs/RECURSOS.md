@@ -199,3 +199,8 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 - **Malla base de la mano y el antebrazo:** cuerpo base de **MakeHuman**, licencia **CC0** (`tools/brazos_1p/brazo_base.npz`, recortado con `extraer_base.py`).
 - **Guante, manga, costuras, huesos y texturas:** propios, hechos por código (`tools/brazos_1p/crear_brazos.py`, `pintar_brazos.py`). Costo 0; sin Tripo3D ni ElevenLabs.
 - **Agarres** (`data/agarres_1p.json`): calculados contra las mallas de armas que ya estaban en el juego (`resolver_agarre.py`, `resolver_objetos.py`).
+
+## Sonidos (0.97 · 24/12/2026)
+- **Todos de ElevenLabs** (efectos de sonido; autorizado por el dueño ese día): `assets/sonidos/`, 119 efectos y 5 ambientes. Pedidos en `tools/sfx/tomas_eleven.py` (varias tomas por sonido); selección, limpieza de graves y nivel en `tools/sfx/procesar_tomas.py`. Se eligieron por mediciones, no de oído.
+- Reemplazan a los de `assets/sounds` con el mismo nombre (`systems/audio/c90_sonidos.gd`). Los viejos siguen dentro del paquete `personajes`: sacarlos obligaría a volver a bajar 178 MB.
+- Gasto: `docs/audio/elevenlabs_ledger.jsonl`.

@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## 0.97 Sonidos nuevos · miras con punto · disparar y girar con el mismo dedo · reaparición repartida
+Pedido del dueño (24/12/2026), con dos fotos del teléfono (AUG en PATIO 9 y M4A1 en EXPRESO 47).
+- **Inclinarse:** la imagen rotaba para el lado contrario (inclinado a la izquierda parecía caer a la derecha), en las dos vistas. Corregido (`c90_camera.gd`).
+- **Miras:** el arma se alineaba por el borde de arriba del visor, así que el marco tapaba el punto de impacto. Ahora se alinea por el centro del visor o del anillo en las 17 armas que lo necesitaban (`mira_d` en `data/agarres_1p.json`). AUG, M4A1 y CQB M4 llevan **punto rojo con aro**, que no depende del láser.
+- **Botón LÁSER** en la pantalla: se prende y se apaga jugando, también con la mira puesta.
+- **Segundo botón de disparo:** es un botón más; se mueve y se agranda en Ajustes → Controles → EDITAR. Antes sólo se corría con + y −, y de fábrica quedaba encima de GRANADA.
+- **Disparar y girar con el mismo dedo:** anda con los dos botones de disparo y con MIRA, con su propia sensibilidad («mientras disparás»).
+- **Opciones nuevas (Controles):** el botón de disparo también levanta la mira; sensibilidad al apuntar con la mira (además ahora se descuenta solo el aumento de la mira).
+- **Sonidos nuevos, hechos con ElevenLabs** (124 archivos, paquete `sonidos` de 2,1 MB): disparos por tipo de arma, silenciado y lejano, impactos por material, vainas, recarga por partes al ritmo de la animación, pisadas, puertas, granada, interfaz y ambiente por mapa. El ruido «a vidrio» eran la vaina y el impacto en concreto viejos (67–70 % de su energía arriba de 4 kHz).
+- **Los disparos ya no se cortan:** todos los sonidos del juego compartían 28 voces y con el tiroteo encima se pisaban. Ahora cada operador tiene su propia voz de arma (`systems/audio/c90_sonidos.gd`).
+- **Reaparecer** (`partida._lugar`): lejos de los rivales, donde nadie tenga línea de tiro y nunca donde se acaba de caer o de aparecer. Todos contra todos usa todo el mapa y no sólo los puntos marcados. Recién aparecido no se recibe daño por 1,8 s o hasta que se tire.
+- **Mano de apoyo** más adelante en M4A1 y CQB M4, y más abajo en el subfusil C, donde el pulgar tapaba la mira. En 1.ª persona, al enderezarse el arma vuelve al hombro elegido.
+- **Verificado en el contenedor:** 25 pruebas, 0 fallas (nuevas: `tactil`, con toques simulados; `reaparecer`; `sonido`). Reaparición en todos contra todos, 12 corridas de 24 vueltas con los rivales quietos: antes, 1 solo lugar y 264 de 288 a la vista de alguien; ahora, 7 a 10 lugares y 8 de 288. Ráfagas de 30 y 40 balas grabadas (`tests/mezcla_sonido`): suenan todas, también con los bots tirando. Cliente liviano OK, misma firma de APK. **Los sonidos se eligieron por mediciones, no de oído. Nada de esto se probó en el Z2356.**
+
 ## 0.96 Vista en 1.ª persona con brazos propios · postura en espejo · se ve la parte del rival que asoma
 Pedido del dueño (24/12/2026), con cuatro fotos de referencia. Vuelve la 1.ª persona (0.91 la había sacado); la 3.ª sigue igual y se cambia con el botón **VISTA** (tecla T) o en Ajustes → Cámara. Arranca en 1.ª.
 - **Brazos y manos nuevos** (`systems/actor/brazos_1p.gd`, `assets/brazos/`): guante táctico y manga con los colores de cada operador, dibujados con su propio campo visual y su propia franja de profundidad: el arma no se mete en las paredes ni la cámara en el arma. Sólo los ve el jugador; los demás ven el cuerpo entero de siempre.

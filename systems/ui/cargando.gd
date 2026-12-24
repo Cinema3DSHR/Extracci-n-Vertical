@@ -68,6 +68,7 @@ func _process(dt: float) -> void:
 
 ## Todos los sonidos a memoria (7 MB) detrás de la foto, una sola vez: si no, el primer tiro de la partida se traba un instante.
 static func calentar() -> void:
+	preload("res://systems/audio/c90_sonidos.gd").cargar()
 	var l := {}
 	for f in ResourceLoader.list_directory("res://assets/sounds"):
 		var n := f.get_basename()

@@ -1,4 +1,4 @@
-# Vista en 1.ª persona (0.96)
+# Vista en 1.ª persona (0.97)
 
 El jugador ve brazos y armas propios (`systems/actor/brazos_1p.gd`); los demás siguen viendo el cuerpo entero de 3.ª persona, que sigue animado y con sus
 zonas de impacto pero no se dibuja en la pantalla propia. Se elige con VISTA (botón, tecla T o Ajustes → Cámara; `Opt.vista`: 1 o 3).
@@ -18,3 +18,8 @@ zonas de impacto pero no se dibuja en la pantalla propia. Se elige con VISTA (bo
 2. `resolver_agarre.py` cierra los dedos contra la malla; `resolver_objetos.py` hace lo mismo con cargadores, cartucho, granada y cuchillo.
 3. `juntar.py` arma `data/agarres_1p.json`.
 4. Mirar y medir: `tests/primera.tscn -- <carpeta> <arma> cadera,mira,recarga:0.5` y `… todas medir` (la cámara tiene que quedar a más de 3 cm de todo).
+
+## Miras (0.97)
+- La marca `Sight` de cada modelo está en el borde de arriba del aparato. `ajuste.mira_d` = [x, y] en cm la lleva al centro del visor o del anillo. `ajuste.punto` = true dibuja el punto rojo con aro (miras de reflejo).
+- Para buscar el valor: `tests/primera.tscn -- <carpeta> <arma> mira,alza:-0.3,alza:-0.6,…` y elegir la foto donde el punto cae en el centro del visor.
+- `ajuste.apoyo_d` = [x, y, z] en cm corre la mano de apoyo a lo largo del guardamano sin volver a resolver los dedos.

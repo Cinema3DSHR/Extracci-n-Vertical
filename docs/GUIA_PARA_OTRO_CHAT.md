@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 24/12/2026, versión 0.96)
+# Guía para un chat nuevo (estado al 24/12/2026, versión 0.97)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -18,7 +18,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
-2. **Probar de verdad:** `tools/run_tests.sh` (22 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`) y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
+2. **Probar de verdad:** `tools/run_tests.sh` (25 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`) y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
 3. Una prueba nueva debe **fallar sin el arreglo** (comprobarlo, como se hizo con el alcance de la bala).
 4. Actualizar la documentación del sistema tocado y `docs/CHANGELOG.md` en el mismo cambio.
 5. Reglas del proyecto (`CLAUDE.md`): `Actor.aim_dir` nunca lo cambia el movimiento; no destruir estructura (losas, paredes); efectos siempre desde los grupos fijos de `Fx`; nada de luces de Godot en los mapas.

@@ -78,6 +78,7 @@ var _vainas: Array = []
 var _vaina_i := 0
 var _objs := {}
 var _mira: Node3D                          ## máscara de la mira telescópica
+var _punto: MeshInstance3D                 ## punto rojo de las miras de reflejo (no depende del láser)
 
 # ================================================================ BRAZO
 
@@ -338,6 +339,8 @@ func _armar(w: Firearm) -> Dictionary:
 	var aj: Dictionary = datos().get(w.id, {}).get("ajuste", {})
 	if aj.has("mira"):
 		s0 = aj.mira
+	var md: Array = aj.get("mira_d", [0.0, 0.0])           # cm del borde de arriba (la marca del modelo) al centro del visor o del anillo
+	s0 = [float(s0[0]) + float(md[0]) * 0.01, float(s0[1]) + float(md[1]) * 0.01, s0[2]]
 	var clase := str(w.stats.get("class", "rifle"))
 	var r := {"n": n, "movil": movil, "carg": carg, "mats": mats, "sin": false, "parte": str(pt.get("tipo", "")), "viaje": float(pt.get("viaje", 0.0)), "caja": caja,
 		"grip": f.grip, "boca": f.muzzle, "fondo": f.butt, "apoyo": f.support, "mira": Vector3(s0[0], s0[1], s0[2]), "ajuste": aj, "ojo": float(datos().get(w.id, {}).get("ojo", 0.30)),
@@ -395,13 +398,20 @@ func _tomar_arma(w: Firearm) -> void:
 	if w:
 		_a.n.visible = true
 		var d: Dictionary = datos().get(w.id, {})
-		_ag = {"r": _toma(d, "r"), "l": _toma(d, "l"), "m": _toma(d, "m"), "gat": PackedFloat32Array()}
+		_ag = {"r": _toma(d, "r"), "l": _apoyo_corrido(_toma(d, "l"), _a.ajuste), "m": _toma(d, "m"), "gat": PackedFloat32Array()}
 		var dg: Dictionary = (d.get("r", {}).get("d", {}) as Dictionary).duplicate()
 		dg.merge(d.get("r_gatillo", {}), true)
 		_ag.gat = _dedos(dg)
 	_rec = {}
 	_corr = 0.0
 	_corr_t = 9.0
+
+## Mano de apoyo corrida sobre el guardamano (cm; el riel es parejo: se corre sin volver a resolver los dedos).
+static func _apoyo_corrido(m: Array, aj: Dictionary) -> Array:
+	var c = aj.get("apoyo_d")
+	if c is Array and not m.is_empty():
+		m[0] = (m[0] as Transform3D).translated(Vector3(-float(c[0]), float(c[1]), float(c[2])) * 0.01)      # (la mano izquierda se guarda espejada)
+	return m
 
 # ================================================================ encender / apagar
 
@@ -995,8 +1005,34 @@ func _efectos(dt: float) -> void:
 			if v.t >= 0.55:
 				v.n.visible = false
 	_telescopio()
+	_punto_rojo()
+
+## Mira de reflejo: el punto está siempre en el centro de la vista, que es adonde va la bala (sin importar cómo se mueva el arma por el retroceso), y sólo se ve
+## con el ojo detrás del visor. Las de hierro no lo llevan: apuntan con el guion.
+func _punto_rojo() -> void:
+	var on: bool = not _a.is_empty() and bool(_a.ajuste.get("punto", false)) and apuntar > 0.8 and _baja < 0.1 and _rec.is_empty()
+	if _punto == null:
+		if not on:
+			return
+		_punto = MeshInstance3D.new()
+		_punto.mesh = _aro(0.0, 0.0042, 14)
+		_punto.material_override = liso(Color("ff2418"), 0.0, 1.0)
+		_preparar(_punto)
+		var aro := MeshInstance3D.new()
+		aro.mesh = _aro(0.0215, 0.0232, 36)
+		aro.material_override = _punto.material_override
+		_preparar(aro)
+		_punto.add_child(aro)
+		add_child(_punto)
+		var e := 0.0135 / FOCO * 2.0
+		_punto.scale = Vector3(e, e, 1.0)
+		_punto.position.z = -0.0135
+	_punto.visible = on
 
 ## Mira telescópica: con el ojo en la lente se ve el retículo y el negro alrededor (malla opaca pegada a la cámara: además le ahorra trabajo a la placa).
+func con_telescopio() -> bool:
+	return _mira != null and _mira.visible
+
 func _telescopio() -> void:
 	var on: bool = not _a.is_empty() and _a.telescopio and apuntar > 0.86 and _baja < 0.1 and _rec.is_empty()
 	if _mira == null:

@@ -7,8 +7,10 @@ static var estilo := 1        ## 0 = color de siempre · 1 = color con la luz de
 static var vel := 1.7        ## velocidad máxima de marcha (m/s): paso táctico
 static var inclina := 0.03        ## cuánto se asoma al inclinarse (m)
 static var fire2 := false        ## segundo botón de disparo
-static var fire2_x := 0.88
-static var fire2_y := 0.62
+static var fire2_antes := Vector2.ZERO        ## dónde lo había puesto con la versión anterior (el Hud lo pasa al editor de controles, una vez)
+static var fire_mira := false        ## el botón de disparo también levanta la mira mientras se aprieta
+static var sens_mira := 1.0        ## sensibilidad al apuntar con la mira (× la de siempre; el aumento de la mira ya se descuenta)
+static var sens_tiro := 1.0        ## sensibilidad al girar con el dedo que está disparando
 static var vista := 1        ## 1 = 1.ª persona (ojos del operador) · 3 = 3.ª persona (sobre el hombro)
 static var lado_andar := true        ## 3.ª persona: al desplazarse de costado cambia de lado (pies y hombro)
 static var fov_1p := 64.0        ## campo visual en 1.ª persona (°, vertical)
@@ -29,8 +31,9 @@ static func reset() -> void:
 	vel = 1.7
 	inclina = 0.03
 	fire2 = false
-	fire2_x = 0.88
-	fire2_y = 0.62
+	fire_mira = false
+	sens_mira = 1.0
+	sens_tiro = 1.0
 	fov_1p = 64.0
 	lado_andar = true
 	fov_3p = 62.0
@@ -56,8 +59,13 @@ static func load_opts() -> void:
 		vel = clampf(float(cf.get_value("c90", "vel", vel)), 0.8, 4.0)
 		inclina = clampf(float(cf.get_value("c90", "inclina", inclina)), 0.05, 0.5)
 		fire2 = bool(cf.get_value("c90", "fire2", fire2))
-		fire2_x = clampf(float(cf.get_value("c90", "fire2_x", fire2_x)), 0.5, 0.97)
-		fire2_y = clampf(float(cf.get_value("c90", "fire2_y", fire2_y)), 0.1, 0.95)
+		if cf.has_section_key("c90", "fire2_x"):
+			fire2_antes = Vector2(clampf(float(cf.get_value("c90", "fire2_x")), 0.5, 0.97), clampf(float(cf.get_value("c90", "fire2_y", 0.62)), 0.1, 0.95))
+			if fire2_antes.distance_to(Vector2(0.88, 0.62)) < 0.005:          # nunca lo movió: ese lugar quedaba encima de GRANADA
+				fire2_antes = Vector2.ZERO
+		fire_mira = bool(cf.get_value("c90", "fire_mira", fire_mira))
+		sens_mira = clampf(float(cf.get_value("c90", "sens_mira", sens_mira)), 0.2, 2.5)
+		sens_tiro = clampf(float(cf.get_value("c90", "sens_tiro", sens_tiro)), 0.2, 2.5)
 		vista = 3 if int(cf.get_value("c90", "vista", vista)) == 3 else 1
 		lado_andar = bool(cf.get_value("c90", "lado_andar", lado_andar))
 		fov_1p = clampf(float(cf.get_value("c90", "fov_1p", fov_1p)), 50.0, 80.0)
@@ -81,8 +89,9 @@ static func save() -> void:
 	cf.set_value("c90", "vel", vel)
 	cf.set_value("c90", "inclina", inclina)
 	cf.set_value("c90", "fire2", fire2)
-	cf.set_value("c90", "fire2_x", fire2_x)
-	cf.set_value("c90", "fire2_y", fire2_y)
+	cf.set_value("c90", "fire_mira", fire_mira)
+	cf.set_value("c90", "sens_mira", sens_mira)
+	cf.set_value("c90", "sens_tiro", sens_tiro)
 	cf.set_value("c90", "vista", vista)
 	cf.set_value("c90", "fov_1p", fov_1p)
 	cf.set_value("c90", "lado_andar", lado_andar)

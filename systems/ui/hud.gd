@@ -14,6 +14,8 @@ const Opt := preload("res://systems/map/c90_options.gd")
 ## id → [icono, radio, leyenda, nombre largo (editor de controles), posición de fábrica en fracciones de pantalla]
 const BOTONES := {
 	"fire": ["disparo", 44.0, "", "Disparar", Vector2(0.15, 0.50)],
+	"fire2": ["disparo", 42.0, "", "Segundo botón de disparo", Vector2(0.80, 0.52)],
+	"laser": ["laser", 24.0, "LÁSER", "Prender / apagar el láser", Vector2(0.873, 0.36)],
 	"lean_l": ["inclinar_i", 27.0, "INCLINAR", "Inclinarse a la izquierda", Vector2(0.056, 0.44)],
 	"lean_r": ["inclinar_d", 27.0, "INCLINAR", "Inclinarse a la derecha", Vector2(0.244, 0.44)],
 	"ads": ["apuntar", 34.0, "MIRA", "Apuntar con la mira", Vector2(0.945, 0.46)],
@@ -71,6 +73,11 @@ func _ready() -> void:
 		Settings.ctl_scale = {}
 		Settings.save_settings()
 		Opt.save()
+	if Opt.fire2_antes != Vector2.ZERO and not Settings.ctl_pos.has("fire2"):      # el lugar que tenía con los + y − de los ajustes
+		Settings.ctl_pos["fire2"] = Opt.fire2_antes
+		Settings.save_settings()
+		Opt.fire2_antes = Vector2.ZERO
+		Opt.save()
 	touch_mode = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.has_feature("web_android")
 	left_stick = TouchStick.new()
 	left_stick.key = "stick_l"
@@ -85,7 +92,7 @@ func _ready() -> void:
 		b.icono = d[0]
 		b.radius = d[1]
 		b.leyenda = d[2]
-		b.tint = K.ROJO if n == "fire" else K.TEXTO
+		b.tint = K.ROJO if n in ["fire", "fire2"] else K.TEXTO
 		b.name = "Btn_" + str(n)
 		add_child(b)
 		buttons[n] = b
@@ -149,6 +156,7 @@ func _ver_botones() -> void:
 		var v := on
 		match n:
 			"pause": v = not oculto
+			"fire2": v = on and Opt.fire2
 			"use": v = on and (it != null or (game != null and bool(game.get("pide_uso"))))
 			"heal": v = on and player != null and (player.injuries.any() or player.health < player.max_health * 0.5) and player._pick_medical() != ""
 			"mine": v = on and player != null and player.mines > 0
@@ -227,13 +235,15 @@ func _button(n: String, down: bool) -> void:
 	var b: TouchButton = buttons[n]
 	b.pressed = down
 	b.queue_redraw()
-	if hold.has(n):
+	if n == "fire" or n == "fire2":                    # cualquiera de los dos tira; se corta al soltar el último
+		hold.fire = buttons.fire.pressed or buttons.fire2.pressed
+	elif hold.has(n):
 		hold[n] = down
 	if not down:
 		return
 	if edge.has(n):
 		edge[n] = true
-	if Settings.haptics and n != "fire":
+	if Settings.haptics and not n.begins_with("fire"):
 		Input.vibrate_handheld(12)
 	match n:
 		"pause": pause_pressed.emit()
@@ -245,7 +255,7 @@ func _button(n: String, down: bool) -> void:
 				boton.emit("prone")
 			else:
 				crouch_toggle = not crouch_toggle
-		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "ctx", "ctx2": boton.emit(n)
+		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "laser", "ctx", "ctx2": boton.emit(n)
 
 func take_edge(n: String) -> bool:
 	var v: bool = edge.get(n, false)

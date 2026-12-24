@@ -68,7 +68,7 @@ func _ready() -> void:
 	_elegir("fire")
 
 func _nombres() -> Array:
-	return STICKS.keys() + Hud.BOTONES.keys()
+	return STICKS.keys() + Hud.BOTONES.keys().filter(func(n): return n != "fire2" or Hud.Opt.fire2)
 
 func _elegir(n: String) -> void:
 	_sel = n

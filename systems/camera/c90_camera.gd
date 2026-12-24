@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 	if absf(_gol.x) > 0.0005:
 		bas = bas.rotated((look - pos).normalized(), _gol.x * 0.7)
 	if absf(ln) > 0.001:
-		bas = bas.rotated((look - pos).normalized(), -ln * deg_to_rad(LEAN_ROLL))       # la cabeza rota un poco hacia el lado
+		bas = bas.rotated((look - pos).normalized(), ln * deg_to_rad(LEAN_ROLL))       # la cabeza rota un poco hacia el lado
 	global_transform = Transform3D(bas, pos + off)
 	_ajustar_cerca(pos + off)
 
@@ -164,7 +164,7 @@ func _primera(rd: float, base: Vector3) -> void:
 	_gol += _gol_v * rd
 	var dv := f * cos(_pitch) + Vector3.UP * sin(_pitch)
 	var bas := Basis.looking_at(dv, Vector3.UP)
-	bas = Basis(dv, -ln * deg_to_rad(LEAN_ROLL) + _gol.x * 0.7 + sin(_f1) * 0.0035 * am) * bas
+	bas = Basis(dv, ln * deg_to_rad(LEAN_ROLL) + _gol.x * 0.7 + sin(_f1) * 0.0035 * am) * bas
 	bas = bas * Basis.from_euler(Vector3(_gol.y * 0.6, -_gol.x * 0.6, 0.0))
 	fov = lerpf(fov, lerpf(Opt.fov_1p, _fov_1p(), k), clampf(rd * 18.0, 0.0, 1.0))
 	global_transform = Transform3D(bas, pos)

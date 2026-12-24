@@ -1,7 +1,7 @@
 extends Node
 ## 1.ª PERSONA jugada de verdad: fotos por arma y por situación, y control de que la cámara nunca queda a menos de 3 cm de un triángulo del arma o de los brazos.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/primera.tscn -- <carpeta> <arma,arma,…|todas> [situaciones,…] [i/n]
-## Situaciones: cadera mira paso corre tiro recarga:<k> vacia:<k> hombro inclina culatazo:<k> ciclo:<c> granada:<k> cuchillo punos medir
+## Situaciones: cadera mira paso corre tiro recarga:<k> vacia:<k> hombro inclina alza:<cm> culatazo:<k> ciclo:<c> granada:<k> cuchillo punos medir
 const GameS := preload("res://systems/core/c90_game.gd")
 const LabMap := preload("res://systems/map/laboratorio_map.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -75,6 +75,15 @@ func _situacion(s: String, id: String, w: Firearm) -> void:
 			await _foto(nom)
 			g._ads = false
 			await _cuadros(20)
+		"alza":                                          # alza:<cm>: la misma foto con el ojo corrido en altura (para buscar el centro del visor)
+			var m0: Vector3 = b._a.mira
+			b._a.mira = m0 + Vector3(0, k * 0.01, 0)
+			g._ads = true
+			await _cuadros(18)
+			await _foto(nom + "_mira")
+			g._ads = false
+			b._a.mira = m0
+			await _cuadros(4)
 		"paso", "corre":
 			p.global_position = Vector3(45, 0, 15)
 			for j in 40:

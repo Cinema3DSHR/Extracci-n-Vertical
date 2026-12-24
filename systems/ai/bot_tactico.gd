@@ -6,6 +6,7 @@ extends RefCounted
 ## Lo maneja systems/modes/partida.gd. Sin class_name (paquete de código).
 
 const PASOS := preload("res://systems/audio/c90_pasos.gd")
+const SONS := preload("res://systems/audio/c90_sonidos.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const OJO := 1.5
 
@@ -392,7 +393,7 @@ func lejos(dt: float) -> void:
 	_lejos_t = randf_range(0.45, 0.95) * pausa_k
 	var w = a.weapon()
 	if w != null:
-		Sfx.play(str(w.stats.sound), ojo(), -3.0, 1.0, float(w.stats.noise), a)
+		SONS.disparo(a, w, ojo())
 	var dist := dir.length()
 	if blanco.activo or blanco.es_jugador:                     # el otro está a la vista del jugador: bala de verdad
 		var e := lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0))

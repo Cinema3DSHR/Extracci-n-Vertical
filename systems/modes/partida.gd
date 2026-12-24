@@ -231,14 +231,29 @@ func base(eq: int) -> Vector3:
 			mejor = r
 	return mejor
 
+## DÓNDE VUELVE CADA UNO (dueño 24/12/2026: «si sale en el mismo sitio, apenas sale lo elimino»). Al empezar, cada equipo en su base. Después: lejos de los rivales, donde
+## ninguno tenga línea de tiro (mire para donde mire), y nunca donde se apareció o se murió hace poco. Todos contra todos reparte por TODO el mapa, no sólo por los
+## puntos marcados: con ésos solos, si te quedabas quieto, el más lejano era siempre el mismo.
+const LEJOS_OK := 18.0                 ## m: de ahí para arriba da igual cuánto más lejos
+const MEMORIA_S := 25.0
+var _usados: Array = []                ## [lugar, momento, quién] de las últimas apariciones y muertes
+
 func _lugar(b) -> Vector3:
-	var cand := []
 	var inicio := transcurrido < 1.0 or modo == "bomba"
-	var bs := base(b.eq) if equipos() else Vector3.ZERO
-	for r in _reap:
+	var libre := not equipos()
+	var bs := Vector3.ZERO if libre else base(b.eq)
+	_usados = _usados.filter(func(u): return transcurrido - u[1] < MEMORIA_S)
+	var sitios_ := _reap.duplicate()
+	if libre and not nav.p.is_empty():
+		for i in 150:
+			var q: Vector3 = nav.p[_rng.randi() % nav.p.size()]
+			if _dentro(q):
+				sitios_.append(q)
+	var cand := []
+	for r in sitios_:
 		var v := 0.0
-		if equipos():
-			v -= r.distance_to(bs) * (4.0 if inicio else 1.0)
+		if not libre:
+			v -= r.distance_to(bs) * (4.0 if inicio else 0.6)
 			if modo == "vagones" and not inicio:
 				v -= r.distance_to(_frente(b.eq)) * 1.6
 		var md := 99.0
@@ -250,20 +265,42 @@ func _lugar(b) -> Vector3:
 				v -= 60.0                                  # ocupado (también por un rival: en el tamaño chico los puntos no alcanzan para todos)
 			if o.eq != b.eq:
 				md = minf(md, d)
-		if md < 14.0 and not inicio:
-			v -= (14.0 - md) * 5.0
-		elif not equipos():
-			v += minf(md, 30.0)
-		cand.append([v + _rng.randf() * 3.0, r])
+		if not inicio:
+			v += minf(md, LEJOS_OK) * 3.0 - (50.0 if md < 8.0 else 0.0)
+			for u in _usados:
+				var d: float = (u[0] as Vector3).distance_to(r)
+				if d < 7.0:
+					v -= (7.0 - d) * (8.0 if u[2] == b else 3.0) * (1.0 - (transcurrido - u[1]) / MEMORIA_S * 0.6)
+				if u[2] == b and d < 5.5 and transcurrido - u[1] < 16.0:
+					v -= 70.0                                # nunca donde recién apareció o cayó: quien lo mató sigue mirando ahí
+		cand.append([v + _rng.randf() * (3.0 if inicio else 12.0), r])
 	cand.sort_custom(func(x, y): return x[0] > y[0])
 	var p: Vector3 = cand[0][1] if not cand.is_empty() else mapa.start
-	if cand.size() > 1 and not inicio:                     # que no te aparezcan en la cara
-		for c in cand.slice(0, 5):
-			if not _a_la_vista(c[1] + Vector3(0, 1.2, 0)):
-				p = c[1]
+	if not inicio:
+		var mejor := -1e9
+		for c in cand.slice(0, 80):                        # de mejor a peor; se corta cuando ni sin que lo vea nadie podría ganarle al elegido
+			if c[0] <= mejor:
 				break
+			var t: float = c[0] - _lo_ven(b, c[1] + Vector3(0, 1.3, 0))
+			if t > mejor:
+				mejor = t
+				p = c[1]
 	var i: int = nav.cerca(p)
-	return _libre(b, nav.p[i] if i >= 0 else p)
+	p = _libre(b, nav.p[i] if i >= 0 else p)
+	_usados.append([p, transcurrido, b])
+	return p
+
+## Lo que resta que haya rivales con línea de tiro a ese punto (0 = no lo ve nadie): de cerca pesa más.
+func _lo_ven(b, p: Vector3) -> float:
+	var n := 0.0
+	for o in rivales(b):
+		if o.a == null:
+			continue
+		var ojo: Vector3 = o.pos() + Vector3(0, 1.55, 0)
+		var d := ojo.distance_to(p)
+		if d < 60.0 and espacio().intersect_ray(PhysicsRayQueryParameters3D.create(ojo, p, 1 | 16)).is_empty():
+			n += 60.0 if d < 18.0 else 45.0
+	return n
 
 ## Ese punto, o el más cercano donde no haya nadie parado (dos cuerpos en el mismo lugar se empujan sin fin).
 func _libre(b, p: Vector3) -> Vector3:
@@ -316,11 +353,13 @@ func _de(a) -> Variant:
 func _murio(b, info: Dictionary) -> void:
 	if not b.vivo:
 		return
+	_usados.append([b.pos(), transcurrido, b])
 	_contar(b, _de(info.get("shooter")), str(info.get("zone", "")) == "head")
 	b.reaparece_t = maxf(float(cfg.reaparece), 0.1)
 	b.set_meta("cuerpo_t", CUERPO_S)
 
 func baja_lejos(b, por) -> void:
+	_usados.append([b.pos(), transcurrido, b])
 	_contar(b, por, randf() < 0.2)
 	b.a.visible = false
 	b.a.process_mode = Node.PROCESS_MODE_DISABLED
@@ -330,6 +369,7 @@ func baja_lejos(b, por) -> void:
 	b.set_meta("cuerpo_t", 0.0)
 
 func murio_jugador(info: Dictionary) -> void:
+	_usados.append([yo.pos(), transcurrido, yo])
 	_contar(yo, _de(info.get("shooter")), str(info.get("zone", "")) == "head")
 	yo.reaparece_t = maxf(float(cfg.reaparece), 0.1)
 

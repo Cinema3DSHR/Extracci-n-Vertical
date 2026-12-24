@@ -6,7 +6,7 @@ Shooter táctico en 1.ª y 3.ª persona para Android: equipos chicos, siete mapa
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
 > la 0.94 (torre de costado, rayos X, anatomía, C90, Hacienda) se borró del juego y queda en el historial de Git.
 
-## Estado (0.96)
+## Estado (0.97)
 
 | Parte | Cómo está | Dónde |
 |---|---|---|
@@ -22,7 +22,7 @@ Shooter táctico en 1.ª y 3.ª persona para Android: equipos chicos, siete mapa
 
 ## Probar
 
-* `tools/run_tests.sh` (22 pruebas) · `tools/test_cliente_liviano.sh` (actualización y modo seguro) · `tools/test_mapas.sh <id>` (bajar un mapa).
+* `tools/run_tests.sh` (25 pruebas) · `tools/test_cliente_liviano.sh` (actualización y modo seguro) · `tools/test_mapas.sh <id>` (bajar un mapa).
 * Una partida sola: `godot --headless --path . --fixed-fps 30 tests/partida_prueba.tscn -- <mapa|lab> <modo> <segundos> - <por equipo>`.
 * Recorrido completo del menú: `godot --headless --path . --fixed-fps 60 tests/flujo.tscn` · fotos del menú: `tests/menu_shots.tscn`, del HUD:
   `tests/hud_shots.tscn`, de un mapa: `tests/mapa_shots.tscn` (con `xvfb-run` y `--rendering-driver opengl3`).

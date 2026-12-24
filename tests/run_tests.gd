@@ -12,7 +12,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "laboratorio", "mirar", "vista", "asoma", "juego"]
+	var tests := ["scripts", "mapa", "velocidad", "settings", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -457,6 +457,233 @@ func t_asoma() -> String:
 		g._update_vision()
 		if npc.visible != c[4] and err == "":
 			err = "%s: %s" % [c[0], "se dibuja" if npc.visible else "no se dibuja"]
+	g.queue_free()
+	for i in 3:
+		await get_tree().process_frame
+	return err
+
+## Toques de verdad (por Input, como en el teléfono): tirar y girar con el mismo dedo, con los dos botones de disparo; el segundo se puede mover en el editor; la mira
+## con el botón de disparo; la sensibilidad con la mira; el láser; y hacia dónde rota la vista al inclinarse, en las dos vistas.
+func _dedo(i: int, p: Vector2, on: bool) -> void:
+	var t := InputEventScreenTouch.new()
+	t.index = i
+	t.position = get_viewport().get_final_transform() * p
+	t.pressed = on
+	Input.parse_input_event(t)
+	Input.flush_buffered_events()
+func _arrastre(i: int, p: Vector2, rel: Vector2) -> void:
+	var d := InputEventScreenDrag.new()
+	d.index = i
+	var x := get_viewport().get_final_transform()
+	d.position = x * p
+	d.relative = x.basis_xform(rel)
+	Input.parse_input_event(d)
+	Input.flush_buffered_events()
+func t_tactil() -> String:
+	var opt := preload("res://systems/map/c90_options.gd")
+	var g = load("res://systems/core/c90_game.gd").new()
+	add_child(g)
+	var guard := [opt.vista, opt.fire2, opt.fire_mira, opt.sens_mira, Settings.ctl_pos.duplicate(), Settings.laser]
+	opt.vista = 1
+	opt.fire2 = true
+	opt.fire_mira = false
+	g.hud.touch_mode = true
+	g.hud._layout()
+	for n in g.npcs:
+		n.queue_free()
+	g.npcs.clear()
+	for i in 90:
+		await get_tree().physics_frame
+	var err := ""
+	var w: Firearm = g.player.weapon()
+	for n in ["fire", "fire2"]:
+		var c: Vector2 = g.hud.buttons[n].centro()
+		var a0: float = g.player.aim_dir.angle()
+		var balas := w.mag
+		_dedo(5, c, true)
+		for i in 12:
+			_arrastre(5, c + Vector2(8 * i, 0), Vector2(8, 0))
+			await get_tree().physics_frame
+			await get_tree().process_frame
+		var giro := rad_to_deg(angle_difference(a0, g.player.aim_dir.angle()))
+		if err == "" and w.mag >= balas:
+			err = "%s: apretado no dispara (hold %s, balas %d, dueño %s)" % [n, g.hud.hold.fire, w.mag, g.hud._touch_owner]
+		if err == "" and giro > -12.0:
+			err = "%s: arrastrando el dedo que dispara la vista giró %.1f°" % [n, giro]
+		_dedo(5, c, false)
+		for i in 20:
+			await get_tree().physics_frame
+		balas = w.mag
+		for i in 20:
+			await get_tree().physics_frame
+		if err == "" and w.mag != balas:
+			err = "%s: sigue tirando después de soltarlo" % n
+	# el segundo botón se mueve en el editor y queda donde se lo deja
+	var ed := ControlsEditor.new()
+	g.hud_layer.add_child(ed)
+	await get_tree().process_frame
+	ed._elegir("fire2")
+	ed._mover(ed.size * Vector2(0.62, 0.40))
+	g.hud._layout()
+	var qued: Vector2 = g.hud.buttons.fire2.centro() / g.hud.get_viewport_rect().size
+	if err == "" and qued.distance_to(Vector2(0.62, 0.40)) > 0.01:
+		err = "el segundo botón de disparo no se movió con el editor (%s)" % qued
+	opt.fire2 = false
+	if err == "" and "fire2" in ed._nombres():
+		err = "el editor muestra el segundo botón aunque esté apagado"
+	ed.free()
+	# mira con el botón de disparo
+	opt.fire_mira = true
+	var cf: Vector2 = g.hud.buttons.fire.centro()
+	_dedo(6, cf, true)
+	for i in 25:
+		await get_tree().process_frame
+	if err == "" and g.camera.aim_k < 0.9:
+		err = "con la opción puesta, disparar no levantó la mira (%.2f)" % g.camera.aim_k
+	_dedo(6, cf, false)
+	for i in 70:
+		await get_tree().process_frame
+	if err == "" and g.camera.aim_k > 0.1:
+		err = "la mira no bajó al soltar el disparo"
+	opt.fire_mira = false
+	# sensibilidad con la mira
+	g._ads = true
+	for i in 30:
+		await get_tree().process_frame
+	var gs := []
+	for k in [1.0, 0.5]:
+		opt.sens_mira = k
+		var a1: float = g.player.aim_dir.angle()
+		g.mirar._giro(Vector2(100, 0))
+		gs.append(absf(angle_difference(a1, g.player.aim_dir.angle())))
+	if err == "" and absf(gs[1] / gs[0] - 0.5) > 0.02:
+		err = "la sensibilidad con la mira no hace nada (%s)" % [gs]
+	g._ads = false
+	var l0: bool = Settings.laser
+	g._boton("laser")
+	if err == "" and Settings.laser == l0:
+		err = "el botón LÁSER no hace nada"
+	Settings.laser = l0
+	# al inclinarse a un lado la cabeza (y la imagen) cae para ESE lado: el «arriba» de la cámara apunta hacia ahí
+	for v in [1, 3]:
+		opt.vista = v
+		for lado in [-1.0, 1.0]:
+			g._lean_val = lado
+			for i in 90:
+				await get_tree().process_frame
+			var der: Vector3 = g.player.aim_world().cross(Vector3.UP).normalized()
+			var cae: float = g.camera.global_basis.y.dot(der)
+			if err == "" and cae * lado < 0.03:
+				err = "vista %d: inclinado a la %s la imagen rota para el otro lado (%.3f)" % [v, "izquierda" if lado < 0.0 else "derecha", cae]
+	# 1.ª persona: al enderezarse el arma vuelve al hombro derecho
+	opt.vista = 1
+	g._lean_val = -1.0
+	for i in 60:
+		await get_tree().process_frame
+	g._lean_val = 0.0
+	for i in 60:
+		await get_tree().process_frame
+	if err == "" and g.player._izq:
+		err = "1.ª persona: enderezado, el arma quedó en el hombro izquierdo"
+	opt.vista = guard[0]; opt.fire2 = guard[1]; opt.fire_mira = guard[2]; opt.sens_mira = guard[3]
+	Settings.ctl_pos = guard[4]; Settings.laser = guard[5]
+	Settings.save_settings()
+	opt.save()
+	g.queue_free()
+	for i in 3:
+		await get_tree().process_frame
+	return err
+
+## Todos contra todos: con el jugador quieto, el mismo rival cae y vuelve muchas veces. Nunca en el mismo lugar, nunca a la vista, nunca al lado; y recién aparecido no recibe daño.
+func t_reaparecer() -> String:
+	var g = load("res://systems/core/c90_game.gd").new()
+	g.map_script = preload("res://systems/map/mapa_horneado.gd")
+	g.map_id = "contenedores"
+	g.map_estilo = "mapa"
+	g.modo = "todos"
+	g.modo_n = 3
+	add_child(g)
+	for i in 8:
+		await get_tree().physics_frame
+	var p = g.partida
+	p.set_process(false)
+	p.set_physics_process(false)
+	p._rng.seed = int(OS.get_environment("SEMILLA")) if OS.has_environment("SEMILLA") else 7
+	seed(p._rng.seed)
+	var err := ""
+	var b = p.gente[1]
+	var ant: Array = []
+	var vistos := 0
+	var cerca := 0
+	for i in 24:
+		p.transcurrido += 4.0
+		p._usados.append([b.pos(), p.transcurrido, b])
+		b.vivo = false
+		p.transcurrido += 3.0
+		var q: Vector3 = p._lugar(b)
+		b.vivo = true
+		for u in ant.slice(-2):
+			if err == "" and u.distance_to(q) < 5.0:
+				err = "volvió a %.1f m de donde había aparecido recién (vuelta %d)" % [u.distance_to(q), i]
+		ant.append(q)
+		if p._lo_ven(b, q + Vector3(0, 1.3, 0)) > 0.0:
+			vistos += 1
+			if OS.has_environment("SEMILLA"):
+				print("      visto en ", q, " por ", p.rivales(b).filter(func(o): return o.a and p.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(o.pos() + Vector3(0, 1.55, 0), q + Vector3(0, 1.3, 0), 1 | 16)).is_empty()).map(func(o): return "%s a %.0f m" % [o.nombre, o.pos().distance_to(q)]))
+		cerca += 1 if q.distance_to(p.yo.pos()) < 8.0 else 0
+		b.a.global_position = q
+	var difs := {}
+	for q in ant:
+		difs[Vector2i(roundi(q.x / 5.0), roundi(q.z / 5.0))] = true
+	print("      24 vueltas: %d lugares distintos, %d a la vista de alguien, %d a menos de 8 m" % [difs.size(), vistos, cerca])
+	if err == "" and (difs.size() < 6 or vistos > 10 or cerca > 2):          # (con el reparto de la 0.96: 1 solo lugar, 22 a la vista)
+		err = "reaparece mal repartido"
+	var info := {"type": "bullet", "damage": 40.0, "zone": "torso", "dir": Vector3.FORWARD, "point": b.a.global_position + Vector3.UP, "shooter": g.player}
+	b.a.revivir(ant[-1])
+	b.a.take_damage(info.duplicate())
+	if err == "" and b.a.health < b.a.max_health:
+		err = "recién aparecido recibió daño"
+	b.a.protegido = 0.0
+	b.a.take_damage(info.duplicate())
+	if err == "" and b.a.health >= b.a.max_health:
+		err = "pasada la protección no recibe daño"
+	g.queue_free()
+	for i in 3:
+		await get_tree().process_frame
+	return err
+
+## Ráfagas largas con el tiroteo de todos encima: cada bala suena y nadie corta los tiros del jugador. Todas las armas tienen su sonido.
+func t_sonido() -> String:
+	var son := preload("res://systems/audio/c90_sonidos.gd")
+	if not son.hay():
+		return "falta el paquete de sonidos"
+	var g = load("res://systems/core/c90_game.gd").new()
+	add_child(g)
+	for i in 60:
+		await get_tree().physics_frame
+	var err := ""
+	for id in Firearm.all_stats():
+		var w := Firearm.create(id)
+		if (son._lista.get(son.familia(w), []) as Array).size() < 2:
+			err = "%s no tiene disparo propio (%s)" % [id, son.familia(w)]
+		w.free()
+	for n in ["casing", "impact_concrete", "rec_saca", "rec_p_mete", "step_tile", "bv_dry_fire", "amb_mar", "explosion"]:
+		if err == "" and not str((Sfx._variants(n)[0] as AudioStream).resource_path).begins_with(son.DIR):
+			err = "«%s» sigue siendo el sonido viejo" % n
+	var antes: int = Sfx._i3
+	for i in 60:
+		son.disparo(g.player, g.player.weapon(), g.player.global_position, true)
+		for n in g.npcs:
+			son.disparo(n, n.weapon() if n.weapon() else g.player.weapon(), n.global_position)
+		await get_tree().process_frame
+	if err == "" and Sfx._i3 != antes:
+		err = "los disparos siguen pasando por la rueda común"
+	var propia: AudioStreamPlayer = null
+	for c in son.yo.get_children():
+		if c is AudioStreamPlayer:
+			propia = c
+	if err == "" and (propia == null or propia.max_polyphony < 8 or not propia.playing):
+		err = "la voz del arma propia no suena"
 	g.queue_free()
 	for i in 3:
 		await get_tree().process_frame

@@ -43,6 +43,7 @@
 | `NoiseBus` | Ruido para la IA: radio por acción, atenuado por paredes | — |
 | `AnatomyBody` | Anatomía ajustada del personaje (mallas con su piel), trayectorias por dentro del cuerpo, heridas en espacio de enlace, shader de heridas, destello y toma de muerte | `assets/anatomy/fit` |
 | `BulletTime` | Cámara de muerte (lenta + acercamiento) y destellos de heridas graves | `AnatomyBody`, `Ballistics`, `TimeFx` |
+| `c90_sonidos` (paquete) | Sonidos nuevos (`assets/sonidos`), una voz de arma por operador, recarga por partes; si falta el paquete quedan los de `Sfx` | `Sfx`, `Firearm` |
 | `Sfx` / `Fx` | Sonido 3D con reverberación por lugar; partículas y fragmentos reutilizables escalados por calidad | `Settings` |
 | `Settings` / `SettingsMenu` / `PerfProbe` | Calidad gráfica y efectos; captador de rendimiento | — |
 | `c90_camera` (paquete) | ÚNICA cámara, dos vistas (`Opt.vista`): 1.ª persona en los ojos (`_primera`) y táctica en 3.ª persona sobre el hombro del fusil (cambia de lado con HOMBRO), APUNTAR acerca y cierra el campo visual, asomarse e inclinarse, paso lateral, rayo contra paredes. Sin cámara lenta ni cámara de muerte | `c90_game`, `c90_options` |

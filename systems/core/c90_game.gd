@@ -45,6 +45,7 @@ var npcs: Array = []
 var kills := 0
 var _panel: Control                    ## pausa y ajustes (systems/ui/settings_menu.gd)
 var brazos                             ## vista en 1.ª persona (systems/actor/brazos_1p.gd)
+var _tira_t := 0.0                     ## s que faltan para bajar la mira que puso el botón de disparo (Opt.fire_mira)
 var _ads := false                      ## MIRA puesta (un toque la pone, otro la saca)
 var _shade0 := 1.0
 var _respawn := {}
@@ -63,6 +64,7 @@ func _ready() -> void:
 	_sangre_del_laboratorio()
 	child_entered_tree.connect(_hijo_nuevo)
 	_environment()
+	add_child(preload("res://systems/audio/c90_sonidos.gd").new())
 	map = map_script.new()
 	map.name = "Mapa"
 	if map_estilo != "":
@@ -149,10 +151,11 @@ func _ready() -> void:
 func _sonido_ambiente() -> void:
 	var s := str(map.d.get("sonido", "interior")) if modo != "" or map_id != "" else "interior"
 	match s:
-		"agua": Sfx.ambient("steam_burst", -34.0); Sfx.ambient("amb_wind", -22.0)
-		"mar": Sfx.ambient("amb_wind", -16.0)
-		"tren": Sfx.ambient("amb_pipes", -18.0); Sfx.ambient("amb_wind", -20.0)
-		_: Sfx.ambient("amb_wind", -30.0)
+		"agua": Sfx.ambient("amb_agua", -17.0)
+		"mar": Sfx.ambient("amb_mar", -14.0)
+		"tren": Sfx.ambient("amb_tren", -14.0)
+		"amb_wind", "exterior": Sfx.ambient("amb_viento", -17.0)
+		_: Sfx.ambient("amb_sala", -20.0)
 
 ## Pone al jugador en su lugar mirando hacia el mapa.
 func _poner_jugador(donde: Vector3, hacia: Vector3) -> void:
@@ -170,6 +173,8 @@ func volver_jugador() -> void:
 	if player == null or not is_instance_valid(player) or not player.revivir(l[0]):
 		_respawn_player()
 	else:
+		_ads = false
+		_lean_val = 0.0
 		player.grenades = {"frag": 2, "smoke": 1, "stun": 0, "incendiary": 0, "c4": 0}
 	partida.yo.a = player
 	player.team = 1
@@ -407,7 +412,8 @@ func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
 	_vista()
 	if player and is_instance_valid(player):
-		camera.apuntar = (_ads or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not player.is_dead()
+		_tira_t = 0.45 if hud.hold.fire else maxf(_tira_t - dt, 0.0)
+		camera.apuntar = (_ads or (Opt.fire_mira and _tira_t > 0.0) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not player.is_dead()
 		player.apunta_mira = camera.aim_k
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
@@ -521,6 +527,9 @@ func _boton(n: String) -> void:
 		"lean_r": _inclinar(1)
 		"prone": _toggle_prone()
 		"shoulder": _toggle_shoulder()
+		"laser":
+			Settings.laser = not Settings.laser
+			Settings.save_settings()
 		"vista":
 			Opt.vista = 3 if Opt.vista == 1 else 1
 			Opt.save()
@@ -573,7 +582,8 @@ func _update_ctx() -> void:
 	var c: Array = _ctx_target()
 	hud.contexto("ctx", ICONO_CTX.get(c[0], ""), c[0])
 	hud.contexto("ctx2", "reanimar" if c[0] == "ARRASTRAR" else "", "REANIMAR")
-	hud.marcar("ads", _ads)
+	hud.marcar("ads", camera.apuntar)
+	hud.marcar("laser", Settings.laser)
 	hud.marcar("prone", player.prone_in)
 	hud.marcar("shoulder", player._izq)
 	hud.marcar("lean_l", _lean_val < -0.5)

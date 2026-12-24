@@ -13,6 +13,7 @@ func _ready() -> void:
 	else:
 		g.map_estilo = "laboratorio"
 	add_child(g)
+	preload("res://systems/map/c90_options.gd").fire2 = true
 	g.hud.touch_mode = true
 	g.hud._layout()
 	for i in 60: await get_tree().process_frame
@@ -50,6 +51,9 @@ func _ready() -> void:
 	g._panel._abrir("CÁMARA")
 	for i in 3: await get_tree().process_frame
 	await foto(out, "4_ajustes")
+	g._panel._abrir("CONTROLES")
+	for i in 3: await get_tree().process_frame
+	await foto(out, "4_controles")
 	g._panel._editor()
 	for i in 3: await get_tree().process_frame
 	await foto(out, "5_editor")

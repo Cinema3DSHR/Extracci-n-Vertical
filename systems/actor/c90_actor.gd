@@ -13,6 +13,7 @@ const CLEAR := preload("res://systems/actor/c90_arm_clear.gd")
 const SET := preload("res://systems/actor/c90_anim_set.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
 const PASOS := preload("res://systems/audio/c90_pasos.gd")
+const SONS := preload("res://systems/audio/c90_sonidos.gd")
 const WEAPON_LEN := 1.0                 ## cuánto sobresale el fusil por delante del pecho (m): si hay pared más cerca, el cuerpo «retrocede» visualmente
 const STRAFE_SPEED := 1.25              ## m/s a los que corresponde el ciclo de las animaciones de caminar de costado
 
@@ -196,6 +197,7 @@ func peso_arma() -> float:
 
 func _peso_arma(delta: float) -> void:
 	_sin_tiro += delta
+	protegido = maxf(protegido - delta, 0.0)
 	calor = maxf(calor - delta * (0.5 if _sin_tiro < 0.15 else 1.9), 0.0)
 	supresion = maxf(supresion - delta * 0.7, 0.0)
 	_retro_v += (-retro * 420.0 - _retro_v * 27.0) * delta      # hombro: resorte duro, casi sin rebote
@@ -206,6 +208,7 @@ func _peso_arma(delta: float) -> void:
 		pitch -= b * 0.8
 
 func _patada(w: Firearm) -> void:
+	protegido = 0.0
 	var g := float(w.stats.recoil) * (0.42 if posture == "prone" else (0.68 if crouching else 1.0)) * lerpf(1.0, 0.82, apunta_mira)
 	_sin_tiro = 0.0
 	_retro_v += 0.8 + 0.24 * minf(g, 7.0)
@@ -451,17 +454,18 @@ func _shoot(w: Firearm) -> void:
 	_patada(w)
 	if not desde_ojos:
 		Fx.muzzle(w.muzzle_world(), dirv)                    # (en 1.ª persona el fogonazo lo dibuja brazos_1p en su propia arma)
-	Sfx.play(str(st.sound), from, -14.0 if st.get("suppressed", false) else 0.0, (1.25 if st.get("suppressed", false) else 1.0) * randf_range(0.97, 1.03), float(st.noise), self)
+	SONS.disparo(self, w, from, is_player)
 	shot_fired.emit(-1, w)
 	if is_player:
-		if _casquillo_t < _time:                             # la vaina golpea el piso un instante después
-			_casquillo_t = _time + 0.16
-			var pie := global_position + Vector3(0, 0.05, 0) + aim_world().cross(Vector3.UP) * 0.6
-			get_tree().create_timer(0.42).timeout.connect(func(): Sfx.play("casing", pie, -17.0, randf_range(0.9, 1.15)))
-	else:                                                    # de lejos se oye el eco del disparo, no el chasquido
-		var cam := get_viewport().get_camera_3d()
-		if cam and cam.global_position.distance_to(from) > 24.0:
-			Sfx.play("shot_distant", from, -12.0, randf_range(0.92, 1.08))
+		if _casquillo_t < _time:                             # una vaina al piso, cuando para de tirar (no una por tiro: en ráfaga era un tintineo de vidrio)
+			_casquillo_t = _time + 0.5
+			_vaina_al_piso()
+
+func _vaina_al_piso() -> void:
+	while is_inside_tree() and _sin_tiro < 0.4:
+		await get_tree().create_timer(0.2).timeout
+	if is_inside_tree() and state != State.DEAD:
+		Sfx.play("casing", global_position + Vector3(0, 0.05, 0) + aim_world().cross(Vector3.UP) * 0.6, -8.0, randf_range(0.92, 1.08))
 
 var _casquillo_t := 0.0
 var brazos = null                        ## brazos_1p.gd del jugador (c90_game); null en los demás
@@ -688,6 +692,8 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 	else:
 		_costado_t = move_toward(_costado_t, 0.0, delta * 2.0)
 	var libre: bool = not inp.fire and _sin_tiro > 0.5 and not apunta_mira
+	if not lado_andar:                       # 1.ª persona: al enderezarse el arma vuelve al hombro elegido (se quedaba en el izquierdo)
+		_hay_lado = false
 	if shoulder_auto and _lean < -0.35:
 		_izq = true
 	elif shoulder_auto and _lean > 0.35:
@@ -739,6 +745,8 @@ func _puppet_pose(w: Firearm, delta: float) -> Dictionary:
 			var cap := w.mag_cap()
 			_rl = {"total": maxf(w.reload_t, 0.05), "tactical": w.mag > 0, "empty": w.mag == 0, "shells": mini(cap - w.mag, w.reserve), "dropped": false}
 		var k := clampf(1.0 - w.reload_t / float(_rl.total), 0.0, 1.0)
+		SONS.recarga(self, w, float(_rl.get("k", 0.0)), k, bool(_rl.empty), int(_rl.shells))
+		_rl.k = k
 		var rp := MV.reload_pose(self, w, k, bool(_rl.tactical), bool(_rl.empty), int(_rl.shells))
 		if float(rp.get("drop", -1.0)) >= 0.0 and k >= float(rp.drop) and not bool(_rl.dropped):
 			_rl.dropped = true
@@ -922,9 +930,9 @@ func _dibujar_laser() -> void:
 	var ang := rad_to_deg(cano.angle_to(seg / l))
 	var k := clampf((14.0 - ang) / 6.0, 0.0, 1.0)
 	var grosor := k
-	laser.visible = k > 0.01 and (not ojos or brazos.apuntar < 0.35)          # con la mira en el ojo queda sólo el punto
+	laser.visible = k > 0.01 and not (ojos and brazos.con_telescopio())          # también con la mira puesta (el botón LÁSER lo apaga); por el telescopio, sólo el punto
 	if ojos:
-		grosor *= 0.22
+		grosor *= lerpf(0.22, 0.12, brazos.apuntar)
 	if laser.visible:
 		laser.global_transform = Transform3D(Basis.looking_at(seg / l, Vector3.UP).scaled_local(Vector3(grosor, grosor, l)), from + seg * 0.5)
 	laser_dot.global_position = to
@@ -1531,7 +1539,18 @@ func _die(info: Dictionary) -> void:
 
 ## Vuelve a ponerse de pie en otro lugar (modos de juego): se reutiliza el cuerpo, porque crear un personaje nuevo da un tirón.
 ## false = le falta un miembro, hay que crear uno nuevo.
+## Recién aparecido no recibe daño: PROTEGE_S segundos o hasta que tire (lo que pase primero).
+const PROTEGE_S := 1.8
+var protegido := 0.0
+func take_damage(info: Dictionary) -> void:
+	if protegido > 0.0:
+		return
+	super.take_damage(info)
+
 func revivir(donde: Vector3) -> bool:
+	shoulder_left = false                    # vuelve con el arma en el hombro de siempre
+	_hay_lado = false
+	_lado_mov = false
 	if not severed.is_empty() or skel == null:
 		return false
 	process_mode = Node.PROCESS_MODE_INHERIT
@@ -1554,6 +1573,7 @@ func revivir(donde: Vector3) -> bool:
 	last_hit_info = {}
 	killer = null
 	health = max_health
+	protegido = PROTEGE_S
 	stunned = 0.0
 	state = State.GROUND
 	collision_layer = 2
@@ -1665,7 +1685,7 @@ func door_breach(d) -> void:
 		var hp: Vector3 = d.handle_world()
 		_start_proc("escopetazo", 0.7, {"lock": true, "events": [[0.3, func():
 			Fx.muzzle(w.muzzle_world(), (hp - w.muzzle_world()).normalized())
-			Sfx.play(str(w.stats.sound), hp, 0.0, 1.0, float(w.stats.noise), self)
+			SONS.disparo(self, w, hp, is_player)
 			w.mag = maxi(w.mag - 1, 0)
 			d.blow(self, false)]]})
 		return
