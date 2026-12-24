@@ -74,42 +74,20 @@ static func frame_of(weapon_xf: Transform3D, marker: Vector3, d: Array) -> Dicti
 func _rifle_switch() -> bool:
 	return shoulder_l > 0.001 and enabled_arms and use_attached_weapon and not weapon_is_pistol and not weapon_extended and weapon_target_w > 0.001
 
-## POSTURA DE COMBATE (dueño 24/12: «va muy de costado, debería ir casi de frente con el arma»). Los clips de fusil de Mixamo son de tirador
-## antiguo: cadera y pecho a 40–70° de la mira y el pie de atrás a 100° (medido con tests/postura.gd). Un operador con chaleco va CUADRADO:
-## cadera ~15°, pecho ~20°, pies casi al frente. Acá, antes de todo lo demás y sin tocar los clips:
-##  1. se mide el giro medio de la cadera, el pecho y cada pie en la animación que esté sonando (filtro lento: el vaivén del paso queda);
-##  2. la cadera se endereza hacia la mira; caminando los pies siguen pisando donde pisa el clip (IK de piernas: no patinan) y quieto giran con
-##     el cuerpo; cada pie abre lo normal; la cabeza conserva su mirada;
-##  3. al INCLINARSE el peso pasa a una pierna: la cadera se corre unos cm hacia ese lado y baja, con los dos pies apoyados (antes doblaba
-##     sólo la cintura y parecía que se caía).
+## INCLINARSE A LA IZQUIERDA (dueño 24/12: «sólo arregla la cadera un poco»). El fusil pasa al hombro izquierdo y el pecho gira hacia ese lado, pero
+## los clips son de tirador derecho y dejan la cadera girada ~55° para el otro: la cintura quedaba retorcida 80° y parecía que se caía. Acá la
+## cadera acompaña al pecho una parte (GIRO) y compensa el peso (PESO_X); las piernas la siguen por IK con los PIES donde los pone el clip.
+## Fuera de esa inclinación no toca nada: caminar, correr y agacharse son los clips tal cual.
 var retro := 0.0                       ## m: patada del arma (c90_actor)
-var cuadra := 0.0                      ## 0 = la animación tal cual … 1 = cuadrado (lo anima c90_actor)
-var andando := 0.0                     ## 0 quieto … 1 caminando
-var peso := 0.0                        ## −1 izquierda … +1 derecha: hacia qué pierna va el peso
-var dt_pose := 0.0                     ## s acumulados desde la última pose (los suma c90_actor)
-const CADERA := 0.26                   ## rad: giro de la cadera respecto de la mira con el fusil en el hombro derecho (izquierdo: −)
-const PECHO := 0.33                    ## rad: ídem el pecho (hombro de tiro apenas atrás)
-const LADEO := 0.03                    ## rad: cuánto se ladea el tronco hacia el hombro de tiro estando recto
-const PIE_AFUERA := [0.05, 0.50]       ## rad: cuánto puede abrir cada pie hacia su lado (mínimo, máximo) respecto de la mira
-const PESO_X := 0.10                   ## m que se corre la cadera al inclinarse del todo
-const PESO_Y := 0.035                  ## m que baja
-const PIERNA := [["RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"], ["LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase"]]
-const TRONCO := ["RightArm", "LeftArm", "Spine2", "Hips", "Neck", "Spine"]
-var tronco := {}                       ## dónde quedó el tronco ya acomodado (espacio del esqueleto): lo usa c90_moves para las recargas
-var _med := {}                         ## giros medios medidos (rad; + = hacia la izquierda, antihorario visto de arriba)
+var peso := 0.0                        ## 0 … 1: inclinado a la izquierda
+const GIRO := 0.7                      ## rad que gira la cadera hacia la izquierda, como mucho (nunca pasa del frente)
+const PESO_X := -0.05                    ## m que se corre la cadera hacia la izquierda (negativo: a la derecha, compensa el torso)
+const PESO_Y := 0.02                   ## m que baja
+const PIERNA := [["RightUpLeg", "RightLeg", "RightFoot"], ["LeftUpLeg", "LeftLeg", "LeftFoot"]]
 var _hu := {}                          ## huesos de las piernas
-var giro_pecho := 0.0                  ## giro que recibió el pecho en este cuadro (la cabeza lo descuenta)
 
-static func _rumbo(v: Vector3, f: Vector3, u: Vector3) -> float:
-	v -= u * v.dot(u)
-	return atan2(f.cross(v).dot(u), f.dot(v))
-
-func _cuadrar(sk: Skeleton3D) -> void:
-	giro_pecho = 0.0
-	var dt := minf(dt_pose, 0.1)
-	dt_pose = 0.0
-	if cuadra < 0.001 and absf(peso) < 0.001:
-		_med = {}
+func _cadera(sk: Skeleton3D) -> void:
+	if peso < 0.001:
 		return
 	if _hu.is_empty():
 		for l in PIERNA:
@@ -119,130 +97,46 @@ func _cuadrar(sk: Skeleton3D) -> void:
 	var u := (inv * body_up).normalized()
 	var f := inv * body_fwd
 	f = (f - u * f.dot(u)).normalized()
-	var r := f.cross(u)
-	var hip := sk.get_bone_global_pose(_b.Hips)
-	var cuello := sk.get_bone_global_pose(_b.Neck).origin
-	# --- piernas y pies como los trae el clip
 	var pose := []
-	var ahora := {}
-	for i in 2:
-		var l: Array = PIERNA[i]
+	for l in PIERNA:
 		var t: Array[Transform3D] = [sk.get_bone_global_pose(_hu[l[0]]), sk.get_bone_global_pose(_hu[l[1]]), sk.get_bone_global_pose(_hu[l[2]])]
-		var toe := sk.get_bone_global_pose(_hu[l[3]]).origin - t[2].origin
 		pose.append(t)
-		var plano := toe - u * toe.dot(u)
-		ahora["pie%d" % i] = [_rumbo(toe, f, u), clampf(plano.length() / maxf(toe.length(), 1e-4), 0.0, 1.0)]
-	ahora["cad"] = [_rumbo((pose[1][0].origin - pose[0][0].origin).cross(u), f, u), 1.0]
-	ahora["pec"] = [_rumbo((sk.get_bone_global_pose(_b.LeftArm).origin - sk.get_bone_global_pose(_b.RightArm).origin).cross(u), f, u), 1.0]
-	for k in ahora:
-		var a: Array = ahora[k]
-		var dif := wrapf(float(a[0]) - float(_med.get(k, a[0])), -PI, PI)
-		var ritmo := 3.5 + 12.0 * smoothstep(0.35, 0.8, absf(dif))              # un vaivén del paso no pasa de ~20°; más que eso es otra animación
-		_med[k] = a[0] if not _med.has(k) else wrapf(float(_med[k]) + dif * clampf(dt * ritmo * float(a[1]), 0.0, 1.0), -PI, PI)
-	var lado := lerpf(-1.0, 1.0, smoothstep(0.0, 1.0, shoulder_l))              # hombro de tiro derecho: el cuerpo mira apenas a la derecha (−)
-	var d_cad := clampf(wrapf(CADERA * lado * (1.0 if lado < 0.0 else 0.5) - float(_med.cad), -PI, PI), -1.3, 1.3) * cuadra
-	# --- cadera: gira en el lugar y, al inclinarse, lleva el peso a una pierna
-	var c0 := hip.origin
-	hip.basis = Basis(f, peso * 0.07) * Basis(u, d_cad) * hip.basis
-	hip.origin = c0 + r * (peso * PESO_X) - u * (absf(peso) * PESO_Y)
+	var hip := sk.get_bone_global_pose(_b.Hips)
+	var cr: Vector3 = (pose[1][0].origin - pose[0][0].origin).cross(u)               # adelante de la cadera
+	var ang := atan2(-f.cross(cr).dot(u), f.dot(cr))                                  # + = girada a la derecha
+	var g := Basis(u, clampf(ang, 0.0, GIRO) * peso)
+	hip.basis = g * hip.basis
+	hip.origin -= f.cross(u) * (peso * PESO_X) + u * (peso * PESO_Y)
 	sk.set_bone_global_pose(_b.Hips, hip)
-	# --- piernas: cada pie donde corresponde
 	for i in 2:
-		var l: Array = PIERNA[i]
-		var t: Array[Transform3D] = pose[i]
-		var afuera := -1.0 if i == 0 else 1.0                                   # derecho: abre hacia la derecha (−)
-		var med := float(_med["pie%d" % i])
-		var d_pie := wrapf(afuera * clampf(afuera * med, PIE_AFUERA[0], PIE_AFUERA[1]) - med, -PI, PI) * cuadra
-		var girado := c0 + Basis(u, d_cad) * (t[2].origin - c0)
-		var meta := girado.lerp(t[2].origin, andando)
-		_pierna(sk, l, t, meta, (d_cad + d_pie) * 0.5, d_pie, u)
-	# --- tronco: los clips vienen ladeados ~10° hacia el hombro de tiro; se endereza (queda LADEO) para que inclinarse a un lado y al otro sea parejo
-	var tr := Basis(u, d_cad) * (cuello - c0)
-	var rol := atan2(tr.dot(r), tr.dot(u))
-	_med["rol"] = rol if not _med.has("rol") else lerpf(float(_med.rol), rol, clampf(dt * 3.5, 0.0, 1.0))
-	var d_rol := clampf(-LADEO * lado - float(_med.rol), -0.4, 0.4) * cuadra
-	spine_roll += d_rol
-	head_roll -= d_rol * 0.6
-	# --- pecho: lo que falte después de girar la cadera
-	giro_pecho = clampf(wrapf(PECHO * lado - float(_med.pec) - d_cad, -PI, PI), -0.7, 0.7) * cuadra
-	spine_yaw += giro_pecho
-	head_yaw -= giro_pecho + d_cad
+		_pierna(sk, PIERNA[i], pose[i], g)
 
-## La CABEZA mira por la mira: de frente a donde se apunta y apoyada en la culata (se ladea hacia el hombro de tiro, igual en los dos lados),
-## sin importar cómo la traiga el clip. La mitad la gira el cuello y el resto la cabeza.
-const MEJILLA := 0.15                  ## rad que se ladea hacia la culata
-var _cab_f := Vector3.ZERO             ## adelante y arriba de la cabeza en su propio hueso (medidos en la pose de reposo)
-var _cab_u := Vector3.ZERO
-func _mirar(sk: Skeleton3D) -> void:
-	var w := cuadra * weapon_target_w
-	if w < 0.01 or puppet or weapon_aim_dir.length_squared() < 0.1:
-		return
-	if _cab_f == Vector3.ZERO:
-		var up0 := (sk.get_bone_global_rest(_b.Head).origin - sk.get_bone_global_rest(_b.Hips).origin).normalized()
-		var fr := (sk.get_bone_global_rest(_b.LeftArm).origin - sk.get_bone_global_rest(_b.RightArm).origin).cross(up0).normalized()
-		var hb := sk.get_bone_global_rest(_b.Head).basis.orthonormalized().inverse()
-		_cab_f = (hb * fr).normalized()
-		_cab_u = (hb * up0).normalized()
-	var inv := sk.global_transform.affine_inverse().basis
-	var d := (inv * weapon_aim_dir).normalized()
-	var u := (inv * body_up).normalized()
-	u = (u - d * u.dot(d)).normalized()
-	var ladeo := lerpf(1.0, -1.0, smoothstep(0.0, 1.0, shoulder_l)) * MEJILLA + peso * 0.12
-	u = Basis(d, ladeo) * u
-	var quiero := Basis(d.cross(u), u, -d)
-	for paso in [["Neck", 0.5], ["Head", 1.0]]:
-		var h := sk.get_bone_global_pose(_b.Head).basis.orthonormalized()
-		var hf := h * _cab_f
-		var hu := h * _cab_u
-		var hay := Basis(hf.cross(hu), hu, -hf)
-		var q := (quiero * hay.inverse()).orthonormalized().get_rotation_quaternion()
-		q = Quaternion.IDENTITY.slerp(q, float(paso[1]) * w)
-		var g := sk.get_bone_global_pose(_b[paso[0]])
-		g.basis = Basis(q) * g.basis
-		sk.set_bone_global_pose(_b[paso[0]], g)
-
-## Pierna de dos huesos: el pie va a `meta`, la rodilla gira `g_rod` (rad) respecto de como la trae el clip y el pie `g_pie`.
-func _pierna(sk: Skeleton3D, l: Array, t: Array[Transform3D], meta: Vector3, g_rod: float, g_pie: float, u: Vector3) -> void:
+## Pierna de dos huesos: el pie se queda donde estaba, con su giro, y la rodilla dobla como en el clip.
+func _pierna(sk: Skeleton3D, l: Array, t: Array[Transform3D], g: Basis) -> void:
 	var a := sk.get_bone_global_pose(_hu[l[0]]).origin
-	var q := Basis(u, g_rod)
+	var q := Basis(Quaternion.IDENTITY.slerp(g.get_rotation_quaternion(), 0.5))       # la rodilla acompaña la mitad del giro
 	var b0 := a + q * (t[1].origin - t[0].origin)
 	var c0 := b0 + q * (t[2].origin - t[1].origin)
 	var l1 := a.distance_to(b0)
 	var l2 := b0.distance_to(c0)
-	var v := meta - a
+	var v := t[2].origin - a
 	var d := clampf(v.length(), 0.05, (l1 + l2) * 0.998)
 	var dir := v.normalized()
 	var cs := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
 	var pol := (b0 - a) - dir * (b0 - a).dot(dir)
 	if pol.length_squared() < 1e-6:
-		pol = (Basis(u, g_rod) * body_fwd)
-		pol -= dir * pol.dot(dir)
+		pol = body_fwd - dir * body_fwd.dot(dir)
 	var rod := a + dir * (l1 * cs) + pol.normalized() * (l1 * sqrt(maxf(1.0 - cs * cs, 0.0)))
 	var fin := a + dir * d
-	var g := Transform3D(Basis(Quaternion((b0 - a).normalized(), (rod - a).normalized())) * q * t[0].basis, a)
-	sk.set_bone_global_pose(_hu[l[0]], g)
-	g = Transform3D(Basis(Quaternion((c0 - b0).normalized(), (fin - rod).normalized())) * q * t[1].basis, rod)
-	sk.set_bone_global_pose(_hu[l[1]], g)
-	g = Transform3D(Basis(u, g_pie) * t[2].basis, fin)
-	sk.set_bone_global_pose(_hu[l[2]], g)
+	sk.set_bone_global_pose(_hu[l[0]], Transform3D(Basis(Quaternion((b0 - a).normalized(), (rod - a).normalized())) * q * t[0].basis, a))
+	sk.set_bone_global_pose(_hu[l[1]], Transform3D(Basis(Quaternion((c0 - b0).normalized(), (fin - rod).normalized())) * q * t[1].basis, rod))
+	sk.set_bone_global_pose(_hu[l[2]], Transform3D(t[2].basis, fin))
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null or _b.is_empty():
 		return
-	var yaw0 := spine_yaw
-	var cab0 := head_yaw
-	var rol0 := spine_roll
-	var cr0 := head_roll
-	_cuadrar(sk)
-	_brazos(sk)
-	_mirar(sk)
-	spine_yaw = yaw0
-	head_yaw = cab0
-	spine_roll = rol0
-	head_roll = cr0
-
-func _brazos(sk: Skeleton3D) -> void:
+	_cadera(sk)
 	_yaw_base = spine_yaw
 	_head_base = head_yaw
 	twist_now = 0.0
@@ -271,8 +165,7 @@ func _brazos(sk: Skeleton3D) -> void:
 			var f := v.normalized().cross(up)
 			var th := atan2(d.cross(f).dot(up), d.dot(f))
 			var k := smoothstep(0.0, 1.0, shoulder_l)
-			# con la postura cuadrada el pecho ya viene girado hacia el hombro de tiro: el espejo sólo termina de acomodarlo
-			twist_now = clampf(lerpf(-2.0 * th, 0.0, cuadra), -TWIST_MAX, TWIST_MAX) * k
+			twist_now = clampf(-2.0 * th, -TWIST_MAX, TWIST_MAX) * k
 			spine_yaw = _yaw_base + twist_now
 			head_yaw = _head_base - twist_now
 	if not perfil_r.is_empty() and use_attached_weapon and not grip_r.is_empty():
@@ -283,18 +176,25 @@ func _brazos(sk: Skeleton3D) -> void:
 	head_yaw = _head_base
 	spine_pitch = pitch_base
 
+## La pistola patea en las manos (ArmIK sólo mueve la culata, y la pistola no tiene): el mismo lugar de siempre, corrido hacia atrás.
+func _patea_pistola(sk: Skeleton3D, inv: Transform3D) -> void:
+	var sr := sk.global_transform * sk.get_bone_global_pose(_b.RightArm).origin
+	var sl := sk.global_transform * sk.get_bone_global_pose(_b.LeftArm).origin
+	var d := weapon_aim_dir.normalized()
+	var bb := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.97 else Vector3(weapon_aim_facing, 0, 0))
+	weapon_target = Transform3D(bb, sr.lerp(sl, -0.3) + Vector3(0, -0.15, 0) + d * (0.56 - retro) - bb * weapon_grip_local)
+	var ad := weapon_aim_dir
+	weapon_aim_dir = Vector3.ZERO                      # con la mira en cero, ArmIK usa weapon_target tal cual
+	super._process_attached(sk, inv)
+	weapon_aim_dir = ad
+
 func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
-	if cuadra > 0.001:
-		for n in TRONCO:
-			tronco[n] = sk.get_bone_global_pose(_b[n]).origin
-	else:
-		tronco = {}
 	if puppet:
 		_process_puppet(sk, inv)
 		return
 	if not _rifle_switch():
-		if weapon_is_pistol and not weapon_extended and cuadra > 0.01 and weapon_target_w > 0.001 and weapon_aim_dir.length_squared() > 0.1:
-			_pistola_al_centro(sk, inv)
+		if weapon_is_pistol and not weapon_extended and retro > 0.0005 and weapon_target_w > 0.001 and weapon_aim_dir.length_squared() > 0.1:
+			_patea_pistola(sk, inv)
 		elif support_slide > 0.001 and not weapon_is_pistol:
 			var keep := weapon_support
 			weapon_support = weapon_support.lerp(weapon_grip_local, clampf(support_slide, 0.0, 0.8))
@@ -354,22 +254,6 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	else:
 		grip_r = tiro
 		grip_l = apoyo
-
-## Pistola con el cuerpo cuadrado: a dos manos, al CENTRO del pecho (isósceles). ArmIK la saca por fuera del hombro de tiro, pensado para el
-## tirador de costado: de frente, el brazo de apoyo cruzaría el chaleco.
-func _pistola_al_centro(sk: Skeleton3D, inv: Transform3D) -> void:
-	var sr := sk.global_transform * sk.get_bone_global_pose(_b.RightArm).origin
-	var sl := sk.global_transform * sk.get_bone_global_pose(_b.LeftArm).origin
-	var d := weapon_aim_dir.normalized()
-	var bb := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.97 else Vector3(weapon_aim_facing, 0, 0))
-	var centro := sr.lerp(sl, lerpf(-0.3, PISTOLA_X, cuadra)) + Vector3(0, lerpf(-0.15, 0.0, cuadra), 0)
-	weapon_target = Transform3D(bb, centro + d * (lerpf(0.56, PISTOLA_Z, cuadra) - retro) - bb * weapon_grip_local)
-	var ad := weapon_aim_dir
-	weapon_aim_dir = Vector3.ZERO                      # con la mira en cero, ArmIK usa weapon_target tal cual
-	super._process_attached(sk, inv)
-	weapon_aim_dir = ad
-const PISTOLA_X := 0.30                ## 0 = hombro de tiro … 1 = el otro
-const PISTOLA_Z := 0.46                ## m delante de los hombros
 
 ## Perfil de la mano de tiro con el índice entre «estirado sobre el cajón» y «en el gatillo».
 func _perfil_tiro() -> Dictionary:

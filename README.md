@@ -13,7 +13,7 @@ Shooter táctico en 3.ª persona para Android: equipos chicos, siete mapas prere
 | Mapas | LA REPRESA, PLATAFORMA TIFÓN, EXPRESO 47 (tren de 5 a 11 vagones), EL AUSTRAL (barco), HOSPITAL SAN TELMO, LAB-02 y PATIO 9 (chico) | `docs/MAPAS_Y_MODOS.md`, `docs/LABORATORIO.md` |
 | Modos | duelo, conquista, vagones, colina, bomba, maletín, caza, todos contra todos y práctica | `data/modos.json`, `systems/modes/partida.gd` |
 | Bots | red de caminos por mapa, vista y oído, ráfagas, cobertura; los lejanos se simulan casi gratis | `systems/ai/` |
-| Operador | cámara táctica al hombro, postura de combate de frente, inclinarse, cambiar de hombro, tenderse, recargas por arma | `docs/ANIMACIONES_OPERADOR.md` |
+| Operador | cámara táctica al hombro, inclinarse, cambiar de hombro, tenderse, recargas por arma | `docs/ANIMACIONES_OPERADOR.md` |
 | Tiro | láser, retroceso y dispersión que se aprenden, supresión, peso por arma, heridas por zona | `systems/actor/c90_actor.gd`, `systems/map/c90_shots.gd` |
 | Muerte | física de trapo, sin clips | `systems/actor/c90_trapo.gd` |
 | Menú | portada, elección de mapa y modo con plano, Armería, Depósito, Tienda, Ranking, Cuenta, Ajustes | `systems/ui/` |

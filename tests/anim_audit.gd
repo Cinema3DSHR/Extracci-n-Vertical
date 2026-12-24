@@ -131,8 +131,7 @@ func _run_proc(p: String) -> Dictionary:
 	return await _measure("proc:" + p, "procedural", 4.5)
 
 func _settle() -> void:
-	g.actor.cuadrar = not OS.has_environment("SIN_CUADRAR")      # para comparar con los clips sin la postura de combate
-	for i in 24:                                                # (la postura entra en ~0,3 s)
+	for i in 24:
 		await get_tree().physics_frame
 
 func _measure(id: String, role: String, dur: float) -> Dictionary:

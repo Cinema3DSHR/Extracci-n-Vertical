@@ -40,7 +40,6 @@ var _proc := {}                         ## acción procedural en curso (ver _sta
 var _rl := {}                           ## recarga en curso
 var _hits: Array = []                   ## últimos impactos [tiempo, daño] (ráfagas → otra muerte)
 var _flinch := Vector3.ZERO             ## sacudón del tronco por un impacto (x adelante/atrás, z costado; rad)
-var cuadrar := true                     ## postura de combate (c90_arm_ik); false = los clips tal cual, para comparar
 var _yaw_off := 0.0                     ## giro extra del cuerpo durante una acción (la patada viene después de un giro)
 var _drag = null                        ## compañero / cuerpo que arrastra
 var _drag_prev := "stand"
@@ -52,6 +51,9 @@ var _cycle_len := 0.0
 
 func _ready() -> void:
 	super._ready()
+	# el motor saca del mundo las zonas de impacto de un cuerpo dormido (lejos del jugador): los tiros lo atravesaban sin hacerle nada (dueño 24/12)
+	for h in hitboxes:
+		h.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 	damaged.connect(_impacto)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	wall_min_slide_angle = 0.0                    # de fábrica son 15°: chocar casi de frente un canto (marco, columna, contenedor) lo dejaba clavado; así siempre resbala
@@ -437,9 +439,9 @@ func _shoot(w: Firearm) -> void:
 	var exclude := hitbox_rids()
 	# qué abre los tiros: correr, girar la mira de golpe, la ráfaga larga y que te estén tirando; qué los junta: la mira, agacharse, el pecho a tierra
 	var chaos := clampf(clampf(velocity.length() / 3.6, 0.0, 1.0) * 1.0 + clampf((_giro - 1.2) / 5.0, 0.0, 1.0) * 0.7 + calor * 0.75 + supresion * 0.5, 0.0, 1.8)
-	var mira := lerpf(1.15, 0.5, apunta_mira) * (0.55 if posture == "prone" else 1.0)
+	var firme := lerpf(0.7, 0.1, apunta_mira) * (0.55 if posture == "prone" else 1.0)     # quieto y apuntando, el primer tiro va donde marca la mira
 	for n in int(st.pellets):
-		var spread := deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * (1.0 + chaos * 1.7) * injuries.aim_penalty() * (mira if int(st.pellets) == 1 else 1.0)
+		var spread := deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * injuries.aim_penalty() * ((firme + chaos * lerpf(1.7, 0.75, apunta_mira)) if int(st.pellets) == 1 else 1.0 + chaos * 0.6)
 		var d := dirv.rotated(Vector3.UP, randf_range(-spread, spread) * 0.5)
 		d = d.rotated(d.cross(Vector3.UP).normalized(), randf_range(-spread, spread) * 0.35)        # un poco de dispersión vertical
 		SHOTS.fire(get_tree(), from, d, float(st.damage), self, exclude, {"penetration": st.penetration, "range": float(st.get("range", 0.0)),
@@ -535,10 +537,11 @@ func _loco_anim() -> Array:
 	return [n, clampf(aspeed / ref, 0.45, 1.5)]
 
 ## Desplazamiento lateral (m) de la CABEZA al asomarse hacia un costado, en el mundo (ojo, origen de los tiros, rayo contra la pared).
-## El cuerpo NO se corre (dueño 20/12: «que incline el torso, no que se incline el jugador completo»): los pies y la cadera quedan donde
-## están; el peso pasa a una pierna (la cadera va ~10 cm hacia ese lado, c90_arm_ik), el tronco gira LEAN_DEG y la cabeza queda casi derecha,
-## ~LEAN_HEAD m al costado. (Antes eran 32° sólo de cintura con el cuerpo de costado: parecía que se caía, dueño 24/12.)
-const LEAN_DEG := 19.0
+## El cuerpo NO se corre (dueño 20/12: «que incline el torso, no que se incline el jugador completo»): los pies quedan donde están y el tronco
+## gira LEAN_DEG desde la cintura; la cabeza termina ~LEAN_HEAD m al costado. A la izquierda gira LEAN_IZQ y la cadera acompaña
+## girando hacia el frente (c90_arm_ik._cadera; dueño 24/12: «sólo arregla la cadera un poco en la inclinación a la izquierda»).
+const LEAN_DEG := 32.0
+const LEAN_IZQ := 26.0
 const LEAN_HEAD := 0.3
 func _lean_vec() -> Vector3:
 	return aim_world().cross(Vector3.UP) * (_lean * LEAN_HEAD)
@@ -560,7 +563,7 @@ func _update_visual(delta: float) -> void:
 	var target_yaw := atan2(look.x, look.z)
 	_yaw = lerp_angle(_yaw, target_yaw, clampf(delta * 14.0, 0.0, 1.0))
 	var can_lean := state == State.GROUND and posture != "prone" and _proc.is_empty() and _drag == null
-	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if can_lean else 0.0, delta * 4.5)      # inclinarse del todo en ~0,22 s (con peso)
+	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if can_lean else 0.0, delta * 7.0)      # inclinarse del todo en ~0,15 s
 	_lean_ray_cd -= delta
 	if _lean_ray_cd <= 0.0:                      # fusil contra una pared: el cuerpo se echa hacia atrás para que el cañón no la atraviese
 		_lean_ray_cd = 0.05
@@ -629,16 +632,10 @@ func _update_visual(delta: float) -> void:
 		var ap := clampf(aim_pitch(), deg_to_rad(-70), deg_to_rad(80))
 		ik.spine_pitch += ap * (0.5 + 0.2 * absf(ap) / deg_to_rad(80.0)) * _ik_w
 		ik.head_pitch = ap * 0.25 * _ik_w
-	# inclinarse: el peso pasa a una pierna (xik.peso), el tronco acompaña LEAN_DEG y la cabeza queda casi derecha (los ojos, a nivel)
-	var inc := _lean * (1.5 - 0.5 * absf(_lean)) if absf(_lean) < 1.0 else _lean      # entra decidido y se frena al llegar
-	ik.spine_roll = inc * deg_to_rad(LEAN_DEG) + _flinch.z
-	ik.head_roll = -inc * deg_to_rad(LEAN_DEG * 0.55) - _sh * deg_to_rad(5.0)
-	xik.peso = inc if can_lean else move_toward(xik.peso, 0.0, delta * 5.0)
-	# postura de combate: cuadrado hacia la mira con el arma en las manos (recargando también); tendido, muerto o en una acción, manda el clip
-	var cuadrado := cuadrar and w != null and state in [State.GROUND, State.AIR] and posture != "prone" and _drag == null and not lab_free and not menu_pose and proc_anim in ["", "lab_a_pistol_whip"] and _action_anim == "" and SET.weapon_mode(_anim) != "espalda" and not _anim.contains("prone")
-	xik.cuadra = move_toward(xik.cuadra, 1.0 if cuadrado else 0.0, delta * 5.0)
-	xik.andando = move_toward(xik.andando, clampf((Vector2(velocity.x, velocity.z).length() - 0.1) / 0.4, 0.0, 1.0) if lab_anim == "" else (0.0 if _anim in ["idle_aim", "crouch_aim", "pistol_idle", "idle"] else 1.0), delta * 6.0)
-	xik.dt_pose += delta
+	# inclinarse: a la derecha dobla el tronco; a la izquierda dobla menos y la cadera gira con el pecho (xik.peso): si no, parece que se cae
+	ik.spine_roll = _lean * deg_to_rad(LEAN_DEG if _lean > 0.0 else LEAN_IZQ) + _flinch.z
+	ik.head_roll = _lean * deg_to_rad(6.0 if _lean > 0.0 else -8.0) - _sh * deg_to_rad(10.0)
+	xik.peso = clampf(-_lean, 0.0, 1.0)
 	xik.shoulder_l = _sh if (aiming and pose.is_empty()) else 0.0
 	xik.support_slide = move_toward(xik.support_slide, 0.4 if posture == "prone" else 0.0, delta * 2.0)
 	xik.upright = posture != "prone" and state != State.DEAD
@@ -858,8 +855,8 @@ func _dibujar_laser() -> void:
 		return
 	# destino: donde va el tiro (desde la boca, en la dirección del disparo); es lo que muestra el punto
 	var p0 := w.muzzle_world()
-	var to := p0 + fire_dir() * 40.0
-	var q := PhysicsRayQueryParameters3D.create(p0, to, 1 | 4 | 8)
+	var to := p0 + fire_dir() * SHOTS.MAX_RANGE
+	var q := PhysicsRayQueryParameters3D.create(p0, to, SHOTS.MASK)
 	q.collide_with_areas = true
 	q.exclude = hitbox_rids()
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)

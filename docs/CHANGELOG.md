@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.95 Los tiros llegan lejos · la caminata vuelve a ser la de antes
+- **Los tiros de lejos ahora pegan** (dueño: «los disparos no llegan lejos, no les hace nada a los enemigos»). El ahorro de cuerpos lejanos (`partida._lod`) duerme a los bots que no están cerca, y Godot saca de la física las zonas de impacto de un nodo dormido: la bala los atravesaba **a cualquier distancia**. Ahora las zonas de impacto quedan siempre activas, un cuerpo dormido se despierta al recibir el tiro y los rivales a la vista tienen prioridad para estar despiertos. Alcance de la bala y del láser: 130 m (antes 70 y 40).
+- **Dispersión:** con la mira el tiro va adonde apunta el láser; de cadera sigue abriéndose con la distancia.
+- Medido en el contenedor con `tests/alcance` (nuevo: 20 tiros de cadera y 20 apuntando a un rival quieto, M4A1): antes, 0 % a todas las distancias con el rival dormido; ahora, a 8 / 25 / 50 / 65 m pega 100 / 100 / 100 / 95 % apuntando y 80 / 60 / 40 / 25 % de cadera.
+- **Caminata y postura: vuelven a ser las de la 0.93** (dueño: «los pies se ven horribles con la nueva forma de caminar»). Se quitó la postura «casi de frente» de la 0.94, que reacomodaba piernas y pies encima de la animación. `tests/postura` y fotos comparadas: mismas poses que la 0.93.
+- **Inclinarse a la izquierda:** el fusil pasa al hombro izquierdo pero la cadera quedaba girada para el otro lado y parecía que se caía. Ahora la cadera acompaña al pecho y el tronco dobla un poco menos (26°); los pies quedan donde los pone la animación (`c90_arm_ik._cadera`). A la derecha, igual que antes.
+- Verificado en el contenedor: 20 pruebas, 0 fallas; auditor de poses igual a la 0.93 (sin poses nuevas con problemas); 8 partidas de bots en los siete mapas, 0 trabados y 0 fuera del mapa. **No probado en el Z2356.**
+
 ## 0.94 Seis mapas nuevos · nueve modos contra bots · disparo con peso · menú nuevo
 Pedido del dueño (23/12/2026). Detalle de mapas y modos, con las fuentes de la investigación: `docs/MAPAS_Y_MODOS.md`.
 - **Seis mapas prerenderizados en Blender** con el método del laboratorio (zonas horneadas a 70 px/m, sin luces de Godot): LA REPRESA, PLATAFORMA TIFÓN, EXPRESO 47 (tren modular de 5, 7, 9 u 11 vagones, en marcha), EL AUSTRAL (barco), HOSPITAL SAN TELMO (alas claras y en penumbra) y PATIO 9 (chico, encuentros rápidos). Cuatro tienen además un **tamaño chico** con pasos cerrados. Todos pasan el validador con 0 fallas.

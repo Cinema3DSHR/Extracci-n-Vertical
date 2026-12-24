@@ -5,7 +5,7 @@ extends RefCounted
 const Blood3 := preload("res://systems/map/c90_blood.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 const MASK := 1 | 4 | 8 | 16              ## 16 = pisos y escaleras
-const MAX_RANGE := 70.0
+const MAX_RANGE := 130.0            ## el mapa más largo de punta a punta
 static var _mat: StandardMaterial3D
 static var oyente                   ## el jugador (c90_game): escucha las balas que le pasan cerca
 static var baked := false
@@ -50,6 +50,8 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 			info["ricochet"] = false
 			info["penetration"] = pen
 			if is_instance_valid(actor) and actor.has_method("take_damage"):
+				if actor.process_mode == Node.PROCESS_MODE_DISABLED:
+					actor.process_mode = Node.PROCESS_MODE_INHERIT          # estaba dormido por lejanía: que sienta el tiro (y que caiga si se muere)
 				actor.take_damage(info)
 			Fx.impact(point, -dir, "flesh")
 			var root: Node = tree.current_scene if tree.current_scene else tree.root

@@ -423,10 +423,14 @@ func _lod(dt: float) -> void:
 	for b in gente:
 		if b == yo or not b.vivo:
 			continue
+		if not b.activo and b.a.process_mode != Node.PROCESS_MODE_DISABLED:
+			b.activo = true                                    # lo despertó un tiro
 		var d: float = b.pos().distance_to(pj)
-		var ver: bool = d < ACTIVA_M or _a_la_vista(b.pecho()) or (b.blanco == yo and b.ve)
+		var ojos: bool = _a_la_vista(b.pecho()) or _a_la_vista(b.ojo())
+		var ver: bool = d < ACTIVA_M or ojos or (b.blanco == yo and b.ve)
 		if ver or (b.activo and d < ACTIVA_M + 4.0):
-			l.append([d, b])
+			# el cupo es primero para los rivales que tenés a la vista; los compañeros, después
+			l.append([d - (200.0 if ojos and b.eq != yo.eq else 0.0), b])
 		elif b.activo:
 			b.activo = false
 			b.a.process_mode = Node.PROCESS_MODE_DISABLED
