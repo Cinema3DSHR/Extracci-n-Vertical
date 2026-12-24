@@ -43,11 +43,11 @@ func _ready() -> void:
 	g.player.pitch = 0.0
 	# cámara táctica: apuntar, hombro izquierdo, inclinarse
 	_poner(g, Vector3(37, 0, 15), 270)
-	g._btn_ads.button_pressed = true
+	g._boton("ads")
 	await _shot(out, "tp_apuntando", g)
 	g._toggle_shoulder()
 	await _shot(out, "tp_apuntando_hombro_izq", g)
-	g._btn_ads.button_pressed = false
+	g._boton("ads")
 	await _shot(out, "tp_hombro_izq", g)
 	g._toggle_shoulder()
 	g._inclinar(-1)

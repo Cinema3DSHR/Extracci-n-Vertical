@@ -2,14 +2,15 @@ class_name Armory
 extends Control
 ## ARMERÍA: catálogo de armas con el operador sosteniéndolas (cámara libre: girar, acercar, alejar), cartel con los datos del arma
 ## y, abajo, la munición que usa parada en 3D (estándar, trazante, punta hueca, perforante, incendiaria y punta de flor) con su precio
-## y el botón de comprar. La munición sólo se puede comprar si ya se tiene el arma. Todo en blanco con líneas, como el juego.
+## y el botón de comprar. La munición sólo se puede comprar si ya se tiene el arma. Las barras se comparan con el arma que llevás puesta.
 
 signal closed
 
-const CLASSES := [["pistol", "PISTOLAS"], ["smg", "SUBFUSILES"], ["rifle", "FUSILES"], ["shotgun", "ESCOPETAS"], ["dmr", "TIRADORES"], ["sniper", "FRANCOTIRADORES"]]
-const INK := Color(0.07, 0.07, 0.09)
-const PAPER := Color(0.97, 0.97, 0.96)
-const MUTED := Color(0.42, 0.42, 0.45)
+const CLASSES := [["pistol", "PISTOLAS"], ["smg", "SUBFUSILES"], ["rifle", "FUSILES"], ["shotgun", "ESCOPETAS"], ["dmr", "TIRADOR"], ["sniper", "PRECISIÓN"]]
+const K := preload("res://systems/ui/kit_ui.gd")
+const INK := Color(0.93, 0.95, 0.97)          ## texto y líneas (sobre fondo noche)
+const PAPER := Color(0.055, 0.07, 0.09)
+const MUTED := Color(0.62, 0.68, 0.75)
 
 var cls := "pistol"
 var sel := ""
@@ -78,19 +79,16 @@ static func _maxes() -> Dictionary:
 # ------------------------------------------------------------------------------------------------ interfaz
 
 func _build_ui() -> void:
-	var bg := ColorRect.new()
-	bg.color = PAPER
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	K.fondo(self, "contenedores_adentro", 0.34)
 	# escenario del operador (centro)
 	var svc := SubViewportContainer.new()
 	svc.stretch = true
 	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
 	svc.anchor_left = 0.0
-	svc.offset_left = 314
-	svc.offset_right = -14
+	svc.offset_left = 376
+	svc.offset_right = -340
 	svc.offset_top = 14
-	svc.offset_bottom = -262
+	svc.offset_bottom = -244
 	svc.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(svc)
 	_stage = SubViewport.new()
@@ -99,42 +97,32 @@ func _build_ui() -> void:
 	_stage.msaa_3d = Viewport.MSAA_2X
 	svc.add_child(_stage)
 	_build_stage()
-	var cam_hint := Label.new()
-	cam_hint.text = "Arrastrá para girar · rueda o pellizco para acercar"
-	cam_hint.add_theme_font_size_override("font_size", 14)
-	cam_hint.add_theme_color_override("font_color", MUTED)
-	cam_hint.position = Vector2(326, 62)
-	add_child(cam_hint)
 	var cam_btns := HBoxContainer.new()
-	cam_btns.position = Vector2(326, 18)
-	cam_btns.add_theme_constant_override("separation", 8)
+	cam_btns.position = Vector2(392, 24)
+	cam_btns.add_theme_constant_override("separation", 6)
 	add_child(cam_btns)
-	for d in [["−", func(): _zoom(0.25)], ["+", func(): _zoom(-0.25)], ["VER EL ARMA", _focus_weapon], ["VER AL OPERADOR", _focus_body]]:
-		var b := _small_btn(d[0], d[1])
+	for d in [["", "mira", _focus_weapon], ["", "persona", _focus_body], ["−", "", func(): _zoom(0.25)], ["+", "", func(): _zoom(-0.25)]]:
+		var b := K.boton(d[0], d[1], Vector2(54, 48), "", 24)
+		b.pressed.connect(d[2])
 		cam_btns.add_child(b)
 	# columna izquierda: título, créditos, clases y lista
 	var left := PanelContainer.new()
 	left.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	left.offset_left = 14
-	left.offset_right = 320
-	left.offset_top = 14
-	left.offset_bottom = -14
-	left.add_theme_stylebox_override("panel", UiTheme.box(Color(1, 1, 1, 0.95), 14, INK, 2))
+	left.offset_left = 24
+	left.offset_right = 376
+	left.offset_top = 24
+	left.offset_bottom = -24
+	left.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.84), 2, K.LINEA, 1, 14, 12))
 	add_child(left)
 	var lv := VBoxContainer.new()
-	lv.add_theme_constant_override("separation", 8)
+	lv.add_theme_constant_override("separation", 10)
 	left.add_child(lv)
-	var t := Label.new()
-	t.text = "ARMERÍA"
-	t.add_theme_font_size_override("font_size", 40)
-	t.add_theme_color_override("font_color", INK)
-	lv.add_child(t)
-	_credits = Label.new()
-	_credits.add_theme_font_size_override("font_size", 20)
-	_credits.add_theme_color_override("font_color", MUTED)
-	lv.add_child(_credits)
+	var cab := K.cabeza("ARMERÍA", func(): closed.emit())
+	_credits = cab.get_node("Creditos")
+	_credits.add_theme_font_size_override("font_size", 24)
+	lv.add_child(cab)
 	var tabs := GridContainer.new()
-	tabs.columns = 2
+	tabs.columns = 3
 	tabs.add_theme_constant_override("h_separation", 6)
 	tabs.add_theme_constant_override("v_separation", 6)
 	lv.add_child(tabs)
@@ -142,10 +130,12 @@ func _build_ui() -> void:
 		var b := Button.new()
 		b.text = c[1]
 		b.toggle_mode = true
-		b.custom_minimum_size = Vector2(140, 40)
-		b.add_theme_font_size_override("font_size", 15)
+		b.clip_text = true
+		b.custom_minimum_size = Vector2(104, 42)
+		b.add_theme_font_size_override("font_size", 16)
 		b.pressed.connect(func(): _set_class(str(c[0])))
 		tabs.add_child(b)
+		_tight(b)
 		_tabs[c[0]] = b
 	var sc := SafeScroll.new()
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -155,58 +145,51 @@ func _build_ui() -> void:
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 6)
 	sc.add_child(_list)
-	var back := Button.new()
-	back.text = "VOLVER"
-	back.custom_minimum_size = Vector2(0, 48)
-	back.pressed.connect(func(): closed.emit())
-	lv.add_child(back)
 	# columna derecha: cartel con los datos
 	var right := PanelContainer.new()
 	right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	right.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	right.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	right.offset_bottom = -262
-	right.offset_left = -300
-	right.offset_right = -14
-	right.add_theme_stylebox_override("panel", UiTheme.box(Color(1, 1, 1, 0.95), 14, INK, 2))
+	right.offset_top = 24
+	right.offset_bottom = -252
+	right.offset_left = -364
+	right.offset_right = -24
+	right.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.84), 2, K.LINEA, 1, 16, 14))
 	add_child(right)
 	_card = VBoxContainer.new()
 	_card.add_theme_constant_override("separation", 6)
 	right.add_child(_card)
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 24)
+	_title.add_theme_font_size_override("font_size", 32)
+	_title.add_theme_font_override("font", K.letra(800))
+	_title.add_theme_constant_override("line_spacing", -8)
 	_title.add_theme_color_override("font_color", INK)
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_card.add_child(_title)
 	_sub = Label.new()
-	_sub.add_theme_font_size_override("font_size", 16)
-	_sub.add_theme_color_override("font_color", MUTED)
+	_sub.add_theme_font_size_override("font_size", 17)
+	_sub.add_theme_color_override("font_color", K.FUERTE)
 	_card.add_child(_sub)
 	_bars = VBoxContainer.new()
-	_bars.add_theme_constant_override("separation", 3)
-	_bars.visible = false
+	_bars.add_theme_constant_override("separation", 1)
 	_card.add_child(_bars)
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_card.add_child(sp)
-	_btn_buy = Button.new()
-	_btn_buy.custom_minimum_size = Vector2(0, 42)
+	_btn_buy = K.boton("COMPRAR", "moneda", Vector2(0, 52), "fuerte", 21)
 	_btn_buy.pressed.connect(func():
 		if Profile.buy_weapon(sel):
 			Sfx.play_ui("ui_confirm", -6.0))
 	_card.add_child(_btn_buy)
-	_btn_equip = Button.new()
-	_btn_equip.custom_minimum_size = Vector2(0, 40)
+	_btn_equip = K.boton("EQUIPAR", "listo", Vector2(0, 52), "fuerte", 21)
 	_btn_equip.pressed.connect(func(): Profile.equip(sel))
 	_card.add_child(_btn_equip)
 	# fondo: munición
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_left = 334
-	bottom.offset_right = -14
-	bottom.offset_top = -254
-	bottom.offset_bottom = -14
-	bottom.add_theme_stylebox_override("panel", UiTheme.box(Color(1, 1, 1, 0.95), 14, INK, 2))
+	bottom.offset_left = 392
+	bottom.offset_right = -24
+	bottom.offset_top = -244
+	bottom.offset_bottom = -24
+	bottom.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.84), 2, K.LINEA, 1, 14, 8))
 	add_child(bottom)
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 2)
@@ -217,7 +200,7 @@ func _build_ui() -> void:
 	bv.add_child(_ammo_note)
 	_ammo_view = SubViewportContainer.new()
 	_ammo_view.stretch = true
-	_ammo_view.custom_minimum_size = Vector2(0, 104)
+	_ammo_view.custom_minimum_size = Vector2(0, 70)
 	bv.add_child(_ammo_view)
 	_avp = SubViewport.new()
 	_avp.own_world_3d = true
@@ -247,18 +230,18 @@ func _build_ui() -> void:
 		cols.add_child(col)
 		var nm := Label.new()
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		nm.add_theme_font_size_override("font_size", 15)
+		nm.add_theme_font_size_override("font_size", 17)
 		nm.add_theme_color_override("font_color", INK)
 		col.add_child(nm)
 		var info := Label.new()
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		info.add_theme_font_size_override("font_size", 13)
+		info.add_theme_font_size_override("font_size", 14)
 		info.add_theme_color_override("font_color", MUTED)
 		col.add_child(info)
 		var use := Button.new()
 		use.toggle_mode = false
 		use.custom_minimum_size = Vector2(0, 34)
-		use.add_theme_font_size_override("font_size", 12)
+		use.add_theme_font_size_override("font_size", 15)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 4)
 		col.add_child(row)
@@ -266,7 +249,7 @@ func _build_ui() -> void:
 		use.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var buy := Button.new()
 		buy.custom_minimum_size = Vector2(0, 34)
-		buy.add_theme_font_size_override("font_size", 12)
+		buy.add_theme_font_size_override("font_size", 15)
 		buy.clip_text = true
 		use.clip_text = true
 		buy.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -280,14 +263,6 @@ func _build_ui() -> void:
 			if Profile.buy_ammo(sel, str(ty)):
 				Sfx.play_ui("ui_confirm", -8.0))
 	_ammo_view.resized.connect(_layout_ammo)
-
-func _small_btn(text: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(44 if text.length() < 3 else 150, 38)
-	b.add_theme_font_size_override("font_size", 15)
-	b.pressed.connect(cb)
-	return b
 
 # ------------------------------------------------------------------------------------------------ escenario 3D
 
@@ -384,7 +359,7 @@ func _focus_body() -> void:
 
 func _gui_input(ev: InputEvent) -> void:
 	var local := get_local_mouse_position()
-	var in_stage := Rect2(Vector2(314, 14), size - Vector2(328, 276)).has_point(local)
+	var in_stage := Rect2(Vector2(376, 14), size - Vector2(740, 258)).has_point(local)
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
@@ -447,25 +422,13 @@ func _select(id: String) -> void:
 func _refresh() -> void:
 	if _list == null:
 		return
-	_credits.text = "Créditos: %s CR" % _fmt(Profile.credits)
+	_credits.text = "%s CR" % _fmt(Profile.credits)
 	for c in _tabs:
 		(_tabs[c] as Button).button_pressed = c == cls
 	for ch in _list.get_children():
 		ch.queue_free()
 	for id in _weapons_of(cls):
-		var s: Dictionary = Firearm.all_stats()[id]
-		var b := Button.new()
-		var tag := "EQUIPADA" if Profile.equipped.get(Profile.slot_for(id)) == id else ("TUYA" if Profile.has_weapon(id) else "%s CR" % _fmt(int(s.price)))
-		b.text = "%s\n%s · %s" % [str(s.name), str(s.get("caliber", "")), tag]
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.custom_minimum_size = Vector2(0, 58)
-		b.add_theme_font_size_override("font_size", 15)
-		if id == sel:
-			b.add_theme_stylebox_override("normal", UiTheme.box(INK, 10, INK, 2))
-			b.add_theme_color_override("font_color", Color.WHITE)
-			b.add_theme_color_override("font_hover_color", Color.WHITE)
-		b.pressed.connect(func(): _select(id))
-		_list.add_child(b)
+		_list.add_child(_fila(str(id)))
 	var s2: Dictionary = Firearm.all_stats()[sel]
 	_title.text = str(s2.name)
 	_sub.text = "%s · %s · nivel %d" % [str(s2.get("caliber", "")), _cls_name(str(s2.get("class", ""))), int(s2.tier)]
@@ -485,48 +448,98 @@ func _refresh() -> void:
 		["Control", "%.1f°" % float(s2.recoil), 1.0 - float(s2.recoil) / float(m.recoil) * 0.9],
 		["Precisión", "%.1f°" % float(s2.spread), 1.0 - float(s2.spread) / float(m.spread) * 0.9],
 	]
-	for r in rows:
-		_bars.add_child(_bar_row(str(r[0]), str(r[1]), clampf(float(r[2]), 0.02, 1.0)))
+	var e2: Dictionary = Firearm.all_stats().get(str(Profile.equipped.get(Profile.slot_for(sel), "")), {})
+	var ref := []                                     # las mismas barras del arma que llevás puesta en ese lugar
+	if not e2.is_empty() and str(Profile.equipped.get(Profile.slot_for(sel))) != sel:
+		var pe := maxf(float(e2.pellets), 1.0)
+		ref = [float(e2.damage) * pe / float(m.dmg), float(e2.rpm) / float(m.rpm), float(e2.damage) * pe * float(e2.rpm) / 60.0 / float(m.dps),
+			float(e2.range) / float(m.range), float(e2.mag) / float(m.mag), 1.0 - float(e2.reload) / float(m.reload) * 0.8,
+			1.0 - float(e2.recoil) / float(m.recoil) * 0.9, 1.0 - float(e2.spread) / float(m.spread) * 0.9]
+	for k in rows.size():
+		_bars.add_child(_bar_row(str(rows[k][0]), str(rows[k][1]), clampf(float(rows[k][2]), 0.02, 1.0), clampf(float(ref[k]), 0.02, 1.0) if not ref.is_empty() else -1.0))
 	var owned := Profile.has_weapon(sel)
 	_btn_buy.visible = not owned
-	_btn_buy.text = "COMPRAR ARMA · %s CR" % _fmt(int(s2.price))
+	_btn_buy.text = ("  COMPRAR · %s CR" if Profile.credits >= int(s2.price) else "  CUESTA %s CR") % _fmt(int(s2.price))
 	_btn_buy.disabled = not Profile.can_buy_weapon(sel)
 	_btn_equip.visible = owned
 	var eq: bool = Profile.equipped.get(Profile.slot_for(sel)) == sel
-	_btn_equip.text = ("EQUIPADA (%s)" % ("secundaria" if Profile.slot_for(sel) == "secondary" else "principal")) if eq else ("EQUIPAR COMO %s" % ("SECUNDARIA" if Profile.slot_for(sel) == "secondary" else "PRINCIPAL"))
+	_btn_equip.text = "  EQUIPADA" if eq else "  EQUIPAR"
 	_btn_equip.disabled = eq
 	_fill_tags(s2)
 	_refresh_ammo()
 
-func _bar_row(label: String, value: String, k: float) -> Control:
+## Una fila de la lista: foto de costado, nombre, calibre y precio (o si ya es tuya).
+func _fila(id: String) -> Button:
+	var s: Dictionary = Firearm.all_stats()[id]
+	var puesta: bool = Profile.equipped.get(Profile.slot_for(id)) == id
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(0, 78)
+	b.clip_contents = true
+	b.add_theme_stylebox_override("normal", K.caja(Color(K.FUERTE, 0.16) if id == sel else Color(K.PIZARRA, 0.85), 2, K.FUERTE if id == sel else K.LINEA, 1))
+	b.pressed.connect(func():
+		Sfx.play_ui("ui_click", -14.0)
+		_select(id))
+	var t := TextureRect.new()
+	t.texture = K.arma(id)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.anchor_left = 1.0
+	t.anchor_right = 1.0
+	t.anchor_bottom = 1.0
+	t.offset_left = -150
+	t.offset_right = -8
+	t.offset_top = 6
+	t.offset_bottom = -20
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(t)
+	var n := K.texto(str(s.name), 18, K.TEXTO, 700)
+	n.position = Vector2(12, 7)
+	n.size = Vector2(164, 44)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	n.add_theme_constant_override("line_spacing", -5)
+	b.add_child(n)
+	var c := K.texto(str(s.get("caliber", "")), 14, K.SUAVE, 500)
+	c.position = Vector2(12, 54)
+	b.add_child(c)
+	var p := K.texto("PUESTA" if puesta else ("TUYA" if Profile.has_weapon(id) else "%s CR" % _fmt(int(s.price))), 16, K.VERDE if Profile.has_weapon(id) else K.FUERTE, 700)
+	p.anchor_left = 1.0
+	p.anchor_right = 1.0
+	p.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	p.offset_right = -12
+	p.offset_top = 53
+	b.add_child(p)
+	return b
+
+func _bar_row(label: String, value: String, k: float, otra := -1.0) -> Control:
 	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
-	var l := Label.new()
-	l.text = label
-	l.add_theme_font_size_override("font_size", 13)
-	l.add_theme_color_override("font_color", MUTED)
-	l.custom_minimum_size = Vector2(112, 0)
-	l.clip_text = true
+	h.add_theme_constant_override("separation", 10)
+	var l := K.texto(label, 16, MUTED, 500)
+	l.custom_minimum_size = Vector2(86, 0)
 	h.add_child(l)
-	var bar := ProgressBar.new()
-	bar.min_value = 0.0
-	bar.max_value = 1.0
-	bar.value = k
-	bar.show_percentage = false
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bar.custom_minimum_size = Vector2(40, 7)
-	bar.add_theme_stylebox_override("background", UiTheme.box(Color(0.9, 0.9, 0.89), 3))
-	bar.add_theme_stylebox_override("fill", UiTheme.box(INK, 3))
-	h.add_child(bar)
-	var val := Label.new()
-	val.text = value
-	val.add_theme_font_size_override("font_size", 13)
-	val.add_theme_color_override("font_color", INK)
-	val.custom_minimum_size = Vector2(70, 0)
+	var b := Barra.new()
+	b.k = k
+	b.otra = otra
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(b)
+	var val := K.texto(value, 16, INK, 700)
+	val.custom_minimum_size = Vector2(74, 0)
 	val.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	h.add_child(val)
 	return h
+
+## Barra fina del dato; la rayita vertical es el arma que llevás puesta, y lo que se gana o se pierde va en verde o rojo.
+class Barra extends Control:
+	var k := 0.5
+	var otra := -1.0
+	func _draw() -> void:
+		var y := size.y * 0.5 - 2.0
+		draw_rect(Rect2(0, y, size.x, 4), Color(1, 1, 1, 0.13))
+		if otra < 0.0:
+			draw_rect(Rect2(0, y, size.x * k, 4), INK)
+			return
+		draw_rect(Rect2(0, y, size.x * minf(k, otra), 4), INK)
+		draw_rect(Rect2(size.x * minf(k, otra), y, size.x * absf(k - otra), 4), K.VERDE if k > otra else K.ROJO)
+		draw_rect(Rect2(size.x * otra - 1.0, y - 4, 2, 12), Color(1, 1, 1, 0.75))
 
 func _tight(b: Button) -> void:
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -628,20 +641,22 @@ func _build_tags() -> void:
 		var cap := Label3D.new()
 		cap.pixel_size = 0.0013 * float(d[3])
 		cap.font_size = 40
+		cap.font = K.letra(600)
 		cap.modulate = MUTED
 		cap.double_sided = false
 		cap.outline_size = 6
-		cap.outline_modulate = Color(1, 1, 1, 0.9)
+		cap.outline_modulate = Color(0.03, 0.04, 0.055, 0.95)
 		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		cap.set_meta("no_tech", true)
 		_tags.add_child(cap)
 		var val := Label3D.new()
 		val.pixel_size = 0.0021 * float(d[3])
 		val.font_size = 72
+		val.font = K.letra(700)
 		val.modulate = INK
 		val.double_sided = false
 		val.outline_size = 8
-		val.outline_modulate = Color(1, 1, 1, 0.9)
+		val.outline_modulate = Color(0.03, 0.04, 0.055, 0.95)
 		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_tags.add_child(val)
 		var line := MeshInstance3D.new()
@@ -677,14 +692,14 @@ func _process(_delta: float) -> void:
 	var c := w.global_position
 	for t in _tag_nodes:
 		var p: Vector3 = c + (t.pos as Vector3) * 0.8
-		(t.cap as Label3D).global_position = p + Vector3(0, 0.09, 0.05)
+		(t.cap as Label3D).global_position = p + Vector3(0, 0.118, 0.05)
 		(t.val as Label3D).global_position = p + Vector3(0, 0.0, 0.05)
 		(t.cap as Label3D).offset = Vector2(0, 0)
 		var im := (t.line as MeshInstance3D).mesh as ImmediateMesh
 		im.clear_surfaces()
 		im.surface_begin(Mesh.PRIMITIVE_LINES)
 		var a: Vector3 = c + (t.anchor as Vector3)
-		var mid := Vector3(p.x, p.y - 0.02, 0.05)
+		var mid := Vector3(p.x, p.y - 0.062, 0.05)
 		im.surface_add_vertex(a)
 		im.surface_add_vertex(mid)
 		im.surface_add_vertex(mid)

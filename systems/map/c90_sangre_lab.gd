@@ -3,6 +3,39 @@ extends Blood
 ## C90Blood (nunca flotando). El charco no se hace donde el cuerpo estaba al morir: lo pone c90_actor debajo de la cadera cuando ya cayó.
 const Manchas := preload("res://systems/map/c90_blood.gd")
 
+## Blood dibuja sus texturas punto por punto la primera vez que las necesita: 90 ms en el contenedor (más en el teléfono) justo en el primer
+## balazo. Acá se hacen al armar la partida, detrás de la pantalla de carga, y la de la mancha se comparte.
+func _ready() -> void:
+	super()
+	_wound_mat = _herida(_wound_tex(), Color.WHITE, 4)
+	_wound_stain_mat = _herida(_stain_mat.albedo_texture, Color(0.55, 0.03, 0.03, 0.9), 3)
+	_con_profundidad(_wound_mat)
+	_con_profundidad(_wound_stain_mat)
+	Manchas._material()
+
+func _herida(tex: Texture2D, color: Color, orden: int) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = tex
+	m.albedo_color = color
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = true
+	m.render_priority = orden
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	return m
+
+## Salpicadura pegada a la cámara (te dieron a vos, en 3.ª persona): sin esto eran bolas rojas gigantes tapando la pantalla.
+func spray(point: Vector3, dir: Vector3, through: bool, heavy := false, power := 1.0) -> void:
+	var cam := get_viewport().get_camera_3d()
+	var d := cam.global_position.distance_to(point) if cam else 9.0
+	if d < 2.6:
+		if d > 1.2 and randf() < 0.5:
+			super.spray(point, dir, false, false, minf(power, 1.0) * 0.4)
+		return
+	super.spray(point, dir, through, heavy, power)
+
 func stain(pos: Vector3, normal: Vector3, size: float, grow := false, mat: Material = null) -> MeshInstance3D:
 	if mat == null:                                   # gotas: por las reglas de C90Blood
 		if normal.y > 0.7:

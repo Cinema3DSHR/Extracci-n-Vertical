@@ -322,6 +322,10 @@ func t_mapa() -> String:
 		g.player.pitch = 0.0
 		for i in 240:
 			await get_tree().physics_frame
+			# apunta la boca del arma al pecho, como hace el láser en la partida (el arma va al hombro, 17 cm al costado del cuerpo)
+			var al: Vector3 = npc.global_position + Vector3(0, 1.2, 0) - g.player.weapon().muzzle_world()
+			g.player.aim_dir = Vector2(al.x, -al.z).normalized()
+			g.player.pitch = atan2(al.y, Vector2(al.x, al.z).length())
 			g.player.inp.fire = true
 			if npc.is_dead():
 				break
@@ -355,16 +359,16 @@ func t_mapa() -> String:
 	if err == "":
 		g.player.inp.fire = false
 		var f0: float = g.camera.fov
-		g._btn_ads.button_pressed = true
+		g._boton("ads")
 		for i in 40:
 			await get_tree().process_frame
 		if g.camera.aim_k < 0.95 or g.camera.fov > f0 - 8.0:
 			err = "APUNTAR no puso la cámara en modo apuntar (k %.2f, %.0f° → %.0f°)" % [g.camera.aim_k, f0, g.camera.fov]
-		g._btn_ads.button_pressed = false
+		g._boton("ads")
 	# botones del operador (TENDERSE / HOMBRO / MOCHILA): el estado cambia y vuelve
 	if err == "":
 		g.player.inp.fire = false
-		if g._btn_prone == null or g._btn_sh == null or not g.player.with_pack:
+		if not g.hud.buttons.has("prone") or not g.hud.buttons.has("shoulder") or not g.player.with_pack:
 			err = "faltan los botones del operador o la mochila"
 	if err == "":
 		g._toggle_prone()
@@ -384,7 +388,7 @@ func t_mapa() -> String:
 			err = "PARARSE no lo levantó (postura %s)" % g.player.posture
 	if err == "":
 		g._toggle_shoulder()
-		if not g.player.shoulder_left or g._btn_sh.text != "HOMBRO\nI":
+		if not g.player.shoulder_left:
 			err = "HOMBRO no cambió la preferencia"
 		g._toggle_shoulder()
 	if err == "":

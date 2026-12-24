@@ -58,6 +58,12 @@
 | `c90_anim_set` (paquete) | Registro único de papeles → clip/velocidad/qué/para qué/dónde, muertes con dirección medida, recarga por clase (genera `docs/ANIMACIONES_OPERADOR.md`) | — |
 | `c90_door` (paquete) | Puerta viva: bisagra y hoja con colisión; abrir, patear, escopetazo, C4 | `Interactable`, `Explosion` |
 
+| `partida` (paquete, `systems/modes/`) | Los nueve modos: equipos, reaparición, zonas, bomba, maletín, presa, puntaje y final. Activa cerca del jugador hasta `MAX_ACTIVOS` bots completos; el resto se simula. `premios` paga XP, créditos y contratos | `c90_game`, `bot_tactico`, `data/modos.json` |
+| `bot_tactico` / `nav_mapa` (paquete) | Cabeza de los bots y red de caminos del mapa (`nav.json`: puntos, conexiones y coberturas; A* propio) | `partida`, `c90_shots` |
+| `mapa_horneado` (paquete) | Los seis mapas de Blender: zonas con atlas en alta/baja por cercanía, texturas de detalle, cielo, agua, nieve en movimiento (tren), tamaño chico y variantes | `laboratorio_map` |
+| `paquetes` (paquete) | Baja los mapas opcionales desde el menú (partes de 16 MB, retoma, SHA-256) y los monta sin reiniciar | manifiesto de la Release |
+| `menu_principal`, `cargando`, `hud_partida`, `golpes_hud`, `kit_ui` (paquete) | Portada y elección de mapa/modo, pantalla de carga (precarga sonidos y efectos), marcador y mapa chico, marcas de impacto, letra/colores/íconos comunes | `data/mapas.json` |
+
 ## Números fijos importantes
 
 | Qué | Valor | Dónde |

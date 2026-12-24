@@ -1,0 +1,365 @@
+extends Control
+## MARCADOR de la partida: puntos y reloj arriba, zonas con su avance, marcas de objetivo en el mundo, compañeros, mapa chico del piso, quién bajó
+## a quién, avisos, pantalla de caído y tabla final. Todo líneas y texto (nada transparente a pantalla completa: la GPU del teléfono manda).
+## Lo crea c90_game cuando hay modo. Sin class_name (paquete de código).
+
+signal cerrar(que: String)
+
+const K := preload("res://systems/ui/kit_ui.gd")
+var juego
+var p                                        ## partida.gd
+var _avisos: Array = []                      ## [texto, color, segundos]
+var _lista: Array = []                       ## bajas: [quién, col, víctima, col, cabeza, segundos]
+var _mapa: Mapita
+var _t := 0.0
+var _caido := {}                             ## {por, arma, t}
+var _final: Control
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.aviso.connect(func(t: String, c: Color): _avisos = [[t, c, 3.2]])
+	p.baja.connect(_baja)
+	p.termino.connect(_termino)
+	_mapa = Mapita.new()
+	_mapa.h = self
+	_mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mapa.clip_contents = true
+	add_child(_mapa)
+	_avisos = [[str(p.cfg.n), K.FUERTE, 4.0]]
+
+func _baja(quien, victima, cabeza: bool) -> void:
+	var cq: Color = _col(quien) if quien != null else K.SUAVE
+	_lista.push_front([quien.nombre if quien != null else "", cq, victima.nombre, _col(victima), cabeza, 5.0, quien == p.yo or victima == p.yo])
+	if _lista.size() > 4:
+		_lista.pop_back()
+	if victima == p.yo:
+		_caido = {"por": quien.nombre if quien != null else "la caída", "arma": quien.arma if quien != null and quien != p.yo else "", "q": quien}
+	if quien == p.yo and victima != p.yo:
+		_avisos = [["+%d  %s" % [125 if cabeza else 100, "TIRO A LA CABEZA" if cabeza else "ABATIDO"], K.FUERTE if cabeza else K.TEXTO, 1.4]]
+
+func volvio() -> void:
+	_caido = {}
+
+func _col(b) -> Color:
+	if b == p.yo:
+		return K.FUERTE
+	return K.AZUL if b.eq == 1 else K.ROJO
+
+func _process(dt: float) -> void:
+	_t += dt
+	for a in _avisos:
+		a[2] -= dt
+	for l in _lista:
+		l[5] -= dt
+	_avisos = _avisos.filter(func(a): return a[2] > 0.0)
+	_lista = _lista.filter(func(a): return a[5] > 0.0)
+	queue_redraw()
+
+func _reloj() -> String:
+	var s: float = p.tiempo
+	if p.modo == "bomba":
+		s = p.ronda.get("bt", 0.0) if p.ronda.get("estado") == "plantada" else p.ronda.get("t", 0.0)
+	return "%d:%02d" % [int(s) / 60, int(s) % 60]
+
+func _draw() -> void:
+	if _final:
+		return
+	var s := size
+	var cx := s.x * 0.5
+	# ---- marcador de arriba
+	if p.modo != "practica":
+		draw_rect(Rect2(cx - 132, 8, 264, 34), Color(K.NOCHE, 0.62))
+		draw_line(Vector2(cx - 132, 42), Vector2(cx - 40, 42), K.AZUL, 2.0)
+		draw_line(Vector2(cx + 40, 42), Vector2(cx + 132, 42), K.ROJO, 2.0)
+		K.pinta(self, _reloj(), Vector2(cx, 33), 24, K.TEXTO if p.tiempo > 30.0 else K.ROJO, 1, 600)
+		if p.equipos():
+			K.pinta(self, str(int(p.puntos[1])), Vector2(cx - 86, 35), 28, K.AZUL, 1, 700)
+			K.pinta(self, str(int(p.puntos[2])), Vector2(cx + 86, 35), 28, K.ROJO, 1, 700)
+		else:
+			var t: Array = p.tabla()
+			var v := func(b) -> int: return p.segundos_presa(b) if p.modo == "caza" else b.bajas
+			K.pinta(self, str(v.call(p.yo)), Vector2(cx - 86, 35), 28, K.FUERTE, 1, 700)
+			var otro = t[0] if t[0] != p.yo else t[1]
+			K.pinta(self, str(v.call(otro)), Vector2(cx + 86, 35), 28, K.ROJO, 1, 700)
+	# ---- zonas
+	var zs: Array = p.zonas if p.modo in ["conquista", "vagones"] else p.zonas_vivas()
+	var vivas: Array = p.zonas_vivas()
+	for i in zs.size():
+		var z: Dictionary = zs[i]
+		var c := Vector2(cx + (i - (zs.size() - 1) * 0.5) * 40.0, 64)
+		_rombo(c, 15.0, z, z in vivas)
+	# ---- marcas en el mundo
+	var cam: Camera3D = juego.camera
+	for z in vivas:
+		_marca(cam, z.c + Vector3(0, 1.9, 0), str(z.id), K.AZUL if z.duenio == 1 else (K.ROJO if z.duenio == 2 else K.TEXTO), z)
+	if p.modo == "bomba":
+		if p.ronda.get("estado") == "plantada":
+			_marca(cam, p.ronda.plantada.c + Vector3(0, 1.4, 0), "", K.FUERTE, {}, "bomba")
+		else:
+			for q in p.sitios():
+				_marca(cam, q.c + Vector3(0, 1.6, 0), q.id, K.FUERTE if p.atacan() == 1 else K.AZUL)
+	elif p.modo == "maletin":
+		var l = p.maletin.get("lleva")
+		if l != p.yo:
+			_marca(cam, p.maletin.pos + Vector3(0, 2.1 if l != null else 0.9, 0), "", K.FUERTE if l == null else _col(l), {}, "maletin")
+		else:
+			_marca(cam, p.base(1) + Vector3(0, 1.6, 0), "", K.VERDE, {}, "bandera")
+	elif p.modo == "caza" and p.presa != null and p.presa != p.yo and p.presa.vivo:
+		_marca(cam, p.presa.pos() + Vector3(0, 2.1, 0), "", K.FUERTE, {}, "mira")
+	# ---- compañeros
+	for b in p.gente:
+		if b == p.yo or b.eq != 1 or not b.vivo:
+			continue
+		var w: Vector3 = b.pos() + Vector3(0, 2.0, 0)
+		if cam.is_position_behind(w):
+			continue
+		var q := cam.unproject_position(w)
+		var d: float = w.distance_to(cam.global_position)
+		var a := clampf(1.4 - d / 40.0, 0.35, 0.95)
+		draw_colored_polygon(PackedVector2Array([q + Vector2(-5, -7), q + Vector2(5, -7), q]), Color(K.AZUL, a))
+		if d < 16.0:
+			K.pinta(self, b.nombre, q + Vector2(0, -11), 14, Color(K.AZUL, a), 1, 500)
+	# ---- quién bajó a quién (arriba a la derecha, debajo del mapa)
+	var y := 196.0
+	for l in _lista:
+		var al := clampf(l[5], 0.0, 1.0)
+		var x := s.x - 18.0
+		var wv := K.letra(600).get_string_size(l[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var wq := K.letra(600).get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		if l[6]:
+			draw_rect(Rect2(x - wv - wq - 46, y - 16, wv + wq + 54, 22), Color(K.NOCHE, 0.6 * al))
+		K.pinta(self, l[2], Vector2(x, y), 16, Color(l[3], al), 2, 600)
+		K.pinta_icono(self, "calavera" if l[4] else "fusil", Vector2(x - wv - 18, y - 6), 20, Color(1, 1, 1, al))
+		K.pinta(self, l[0], Vector2(x - wv - 36, y), 16, Color(l[1], al), 2, 600)
+		y += 24.0
+	# ---- avisos
+	for a in _avisos:
+		var al := clampf(a[2] * 2.0, 0.0, 1.0)
+		var w := K.pinta(self, a[0], Vector2(cx, 128), 30, Color(a[1], al), 1, 700)
+		draw_line(Vector2(cx - w * 0.5, 137), Vector2(cx + w * 0.5, 137), Color(a[1], al * 0.7), 1.5)
+	if p.modo == "maletin" and p.maletin.get("lleva") == p.yo:
+		K.pinta(self, "LLEVÁS EL MALETÍN · VOLVÉ A TU BASE", Vector2(cx, 96), 18, K.FUERTE, 1, 600)
+	elif p.modo == "caza" and p.presa == p.yo:
+		K.pinta(self, "SOS LA PRESA · AGUANTÁ", Vector2(cx, 96), 18, K.FUERTE, 1, 600)
+	# ---- barra de tomar / plantar
+	var pr := -1.0
+	var tx := ""
+	for z in vivas:
+		if p.en_zona(p.yo, z):
+			tx = "EN DISPUTA" if z.pelea else ("ZONA TOMADA" if z.duenio == 1 else "TOMANDO %s" % str(z.n).to_upper())
+			pr = clampf(z.prog * 0.5 + 0.5, 0.0, 1.0)
+	if p.plantar > 0.0:
+		tx = "PLANTANDO" if p.atacan() == 1 else "DESACTIVANDO"
+		pr = p.plantar
+	elif juego.pide_uso and p.modo == "bomba":
+		tx = "MANTENÉ USAR"
+		pr = 0.0
+	if pr >= 0.0:
+		var by := s.y * 0.72
+		K.pinta(self, tx, Vector2(cx, by - 8), 18, K.TEXTO, 1, 600)
+		draw_rect(Rect2(cx - 110, by, 220, 5), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(cx - 110, by, 220 * pr, 5), K.AZUL if p.plantar <= 0.0 else K.FUERTE)
+	# ---- caído
+	if not _caido.is_empty():
+		draw_rect(Rect2(cx - 190, s.y * 0.60, 380, 84), Color(K.NOCHE, 0.78))
+		draw_line(Vector2(cx - 190, s.y * 0.60), Vector2(cx + 190, s.y * 0.60), K.ROJO, 2.0)
+		K.pinta(self, "TE BAJÓ %s" % str(_caido.por).to_upper(), Vector2(cx, s.y * 0.60 + 32), 26, K.TEXTO, 1, 700)
+		var q2: String = "ESPERÁ LA PRÓXIMA RONDA" if p.modo == "bomba" else "VOLVÉS EN %d" % maxi(int(ceil(p.yo.reaparece_t)), 0)
+		if str(_caido.arma) != "":
+			q2 = "%s   ·   %s" % [str(Firearm.all_stats().get(_caido.arma, {}).get("name", _caido.arma)), q2]
+		K.pinta(self, q2, Vector2(cx, s.y * 0.60 + 62), 19, K.SUAVE, 1, 500)
+	_mapa.position = Vector2(s.x - 186, 12)
+	_mapa.size = Vector2(172, 128)
+
+func _rombo(c: Vector2, r: float, z: Dictionary, viva: bool) -> void:
+	var col: Color = K.AZUL if z.duenio == 1 else (K.ROJO if z.duenio == 2 else Color(0.75, 0.8, 0.85))
+	var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
+	draw_colored_polygon(pts, Color(col, 0.78 if z.duenio != 0 else 0.0) if z.duenio != 0 else Color(K.NOCHE, 0.6))
+	pts.append(pts[0])
+	draw_polyline(pts, Color(col, 1.0 if viva else 0.45), 2.0, true)
+	if viva and z.duenio == 0 and absf(z.prog) > 0.02:
+		draw_rect(Rect2(c.x - r, c.y + r + 3, r * 2.0 * absf(z.prog), 3), K.AZUL if z.prog > 0.0 else K.ROJO)
+	if z.pelea and fmod(_t, 0.5) < 0.25:
+		draw_polyline(pts, K.FUERTE, 3.0, true)
+	K.pinta(self, str(z.id), c + Vector2(0, 6), 17, Color.WHITE if viva else Color(1, 1, 1, 0.6), 1, 700)
+
+## Marca de un objetivo: donde está, o pegada al borde de la pantalla si queda fuera de cuadro.
+func _marca(cam: Camera3D, w: Vector3, letra: String, col: Color, z := {}, icono := "") -> void:
+	var s := size
+	var atras := cam.is_position_behind(w)
+	var q := cam.unproject_position(w)
+	var m := 70.0
+	var dentro := not atras and q.x > m and q.x < s.x - m and q.y > 90.0 and q.y < s.y - 110.0
+	if not dentro:
+		var c := s * 0.5
+		var d := q - c
+		if atras:
+			d = -d
+			if absf(d.y) < 40.0:
+				d.y = 200.0
+		var k := minf((s.x * 0.5 - m) / maxf(absf(d.x), 1.0), (s.y * 0.5 - 120.0) / maxf(absf(d.y), 1.0))
+		q = c + d * k
+	var dist: float = w.distance_to(p.yo.pos())
+	if not z.is_empty():
+		_rombo(q, 14.0, z, true)
+	else:
+		draw_circle(q, 15.0, Color(K.NOCHE, 0.6))
+		draw_arc(q, 15.0, 0, TAU, 28, col, 2.0, true)
+		if icono != "":
+			K.pinta_icono(self, icono, q, 20, col)
+		else:
+			K.pinta(self, letra, q + Vector2(0, 6), 17, col, 1, 700)
+	if dist > 3.0:
+		K.pinta(self, "%d m" % int(dist), q + Vector2(0, 32), 13, Color(1, 1, 1, 0.8), 1, 500)
+
+# ------------------------------------------------------------------------------------------------ final
+
+func _termino(r: Dictionary) -> void:
+	_caido = {}
+	_mapa.visible = false
+	Sfx.play_ui("cine_win" if r.gano else "mission_fail", -6.0)
+	_final = Control.new()
+	_final.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_final.mouse_filter = Control.MOUSE_FILTER_STOP
+	juego.hud_layer.add_child(_final)
+	juego.hud.visible = false
+	var fondo := ColorRect.new()
+	fondo.color = Color(K.NOCHE, 0.94)
+	fondo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_final.add_child(fondo)
+	var c: Color = K.FUERTE if r.gano else (K.SUAVE if r.empate else K.ROJO)
+	var t := K.texto("VICTORIA" if r.gano else ("EMPATE" if r.empate else "DERROTA"), 72, c, 800)
+	t.position = Vector2(56, 24)
+	_final.add_child(t)
+	var sub := K.texto("%s   ·   %s%s" % [str(juego.map.d.nombre), str(p.cfg.n), ("   ·   %d — %d" % [r.p1, r.p2]) if p.equipos() else ("   ·   ganó %s" % str(r.ganador))], 22, K.SUAVE, 500)
+	sub.position = Vector2(60, 110)
+	_final.add_child(sub)
+	var tab := GridContainer.new()
+	tab.columns = 5
+	tab.position = Vector2(60, 160)
+	tab.add_theme_constant_override("h_separation", 34)
+	tab.add_theme_constant_override("v_separation", 5)
+	_final.add_child(tab)
+	for h in ["JUGADOR", "EQUIPO", "BAJAS", "CAÍDAS", "PUNTOS"]:
+		tab.add_child(K.texto(h, 15, K.SUAVE, 500))
+	for b in p.tabla():
+		var cb := _col(b)
+		for v in [b.nombre, ("AZUL" if b.eq == 1 else "ROJO") if p.equipos() else "—", str(b.bajas), str(b.muertes), str(b.puntos)]:
+			tab.add_child(K.texto(v, 20, cb if v == b.nombre else K.TEXTO, 700 if b == p.yo else 500))
+	var der := VBoxContainer.new()
+	der.position = Vector2(size.x - 420, 160)
+	der.custom_minimum_size = Vector2(360, 0)
+	der.add_theme_constant_override("separation", 12)
+	_final.add_child(der)
+	der.add_child(K.texto("+%d XP" % r.xp, 40, K.TEXTO, 700))
+	der.add_child(K.texto("+%d créditos" % r.cr, 26, K.FUERTE, 600))
+	if not r.get("niveles", []).is_empty():
+		der.add_child(K.texto("SUBISTE AL NIVEL %d   ·   +%d CR" % [int(r.niveles.back()), int(r.get("premio_nivel", 0))], 20, K.VERDE, 700))
+	for q in r.get("contratos", []):
+		var l := K.texto("Contrato cumplido: %s   +%d CR" % [str(q.text), int(q.cr)], 18, K.VERDE, 500)
+		l.custom_minimum_size = Vector2(360, 0)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		der.add_child(l)
+	for q in [["OTRA VEZ", "recargar", "otra"], ["CAMBIAR MAPA O MODO", "mapa", "elegir"], ["SALIR AL MENÚ", "salir", "menu"]]:
+		var b := Button.new()
+		b.text = "  " + q[0]
+		b.icon = K.icono(q[1])
+		b.add_theme_constant_override("icon_max_width", 26)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.custom_minimum_size = Vector2(360, 58)
+		b.add_theme_font_override("font", K.letra(700))
+		b.add_theme_font_size_override("font_size", 22)
+		var f: bool = q[2] == "otra"
+		b.add_theme_color_override("font_color", K.NOCHE if f else K.TEXTO)
+		b.add_theme_color_override("icon_normal_color", K.NOCHE if f else K.TEXTO)
+		for e in ["normal", "hover", "pressed", "focus"]:
+			b.add_theme_stylebox_override(e, K.caja(K.FUERTE if f else Color(K.PIZARRA, 0.95), 2, K.LINEA, 0 if f else 1))
+		b.pressed.connect(func(): juego.match_over.emit({"result": q[2], "partida": r}))
+		der.add_child(b)
+
+# ------------------------------------------------------------------------------------------------ mapa chico (piso donde estás)
+
+class Mapita extends Control:
+	var h
+	var _cd := 0.0
+	var _piso := PackedFloat32Array()
+	const M := 17.0                                        ## metros a cada lado
+	func _process(dt: float) -> void:
+		_cd -= dt
+		if _cd <= 0.0:
+			_cd = 0.08
+			queue_redraw()
+	func _draw() -> void:
+		var K2 = h.K
+		var yo = h.p.yo
+		if yo.a == null or not is_instance_valid(yo.a):
+			return
+		var c: Vector3 = yo.pos()
+		var k := size.x / (M * 2.0)
+		var yaw := atan2(yo.a.aim_dir.x, yo.a.aim_dir.y)          # la vista siempre hacia arriba
+		var o := size * Vector2(0.5, 0.62)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(K2.NOCHE, 0.62))
+		draw_set_transform_matrix(Transform2D(-yaw, Vector2(k, k), 0.0, o) * Transform2D(0.0, Vector2(-c.x, -c.z)))
+		for a in h.juego.map.d.pisos:
+			if a.get("invis", false) or absf(float(a.y) - c.y) > 1.6:
+				continue
+			if absf(float(a.x) + float(a.w) * 0.5 - c.x) > M * 1.5 + float(a.w) * 0.5 or absf(float(a.z) + float(a.d) * 0.5 - c.z) > M * 1.5 + float(a.d) * 0.5:
+				continue
+			draw_rect(Rect2(a.x, a.z, a.w, a.d), Color(0.55, 0.64, 0.74, 0.5))
+		for r in h.juego.map.d.rampas:
+			var y0 := minf(r.desde[1], r.hasta[1])
+			var y1 := maxf(r.desde[1], r.hasta[1])
+			if c.y > y0 - 1.0 and c.y < y1 + 1.0:
+				draw_rect(Rect2(r.rect[0], r.rect[1], r.rect[2] - r.rect[0], r.rect[3] - r.rect[1]), Color(1.0, 0.66, 0.2, 0.75))
+		for w in h.muros(c.y):
+			draw_line(w[0], w[1], Color(0.93, 0.95, 0.97, 0.85), 0.16)
+		for z in h.p.zonas_vivas():
+			draw_rect(Rect2(z.rect[0], z.rect[1], z.rect[2] - z.rect[0], z.rect[3] - z.rect[1]), Color(K2.AZUL if z.duenio == 1 else (K2.ROJO if z.duenio == 2 else K2.TEXTO), 0.9), false, 0.25)
+		for b in h.p.gente:
+			if not b.vivo or b == yo:
+				continue
+			var q := Vector2(b.pos().x, b.pos().z)
+			if b.eq == 1:
+				draw_circle(q, 0.5, K2.AZUL)
+			elif is_instance_valid(b.a) and b.activo and b.a.visible and b.pos().distance_to(c) < 30.0 and h.visto(b):
+				draw_circle(q, 0.55, K2.ROJO)
+		draw_set_transform_matrix(Transform2D())
+		draw_colored_polygon(PackedVector2Array([o + Vector2(0, -8), o + Vector2(6, 6), o + Vector2(0, 3), o + Vector2(-6, 6)]), K2.FUERTE)
+		draw_rect(Rect2(Vector2.ZERO, size), K2.LINEA, false, 1.0)
+
+## Rival en el mapa chico: lo ve un compañero, lo tenés a la vista vos (sin pared de por medio) o acaba de tirar. Nunca a través de las paredes.
+func visto(b) -> bool:
+	if b.a.calor > 0.05:
+		return true
+	for o in p.gente:
+		if o.eq == 1 and o != p.yo and o.vivo and o.ve and o.blanco == b:
+			return true
+	if not juego.camera.is_position_in_frustum(b.pecho()):
+		return false
+	var q := PhysicsRayQueryParameters3D.create(juego.camera.global_position, b.pecho(), 1 | 16)
+	return p.yo.a.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+## Paredes del nivel (cajas altas y finas de «partes»), una vez por altura.
+var _muros := {}
+func muros(y: float) -> Array:
+	var k := roundi(y / 1.5)
+	if _muros.has(k):
+		return _muros[k]
+	var r := []
+	for q in juego.map.d.partes:
+		if not q.get("solid", false) or str(q.get("s", "box")) != "box":
+			continue
+		var t: Array = q.t
+		var c: Array = q.c
+		var y0: float = float(q.get("y0", 0.0))
+		if float(t[1]) < 1.5 or minf(t[0], t[2]) > 0.6 or maxf(t[0], t[2]) < 0.8:
+			continue
+		if y0 > y + 1.4 or y0 + float(t[1]) < y + 0.8:
+			continue
+		var a := deg_to_rad(float(q.get("rot", 0.0)))
+		var e := Vector2(cos(a), sin(a)) if t[0] >= t[2] else Vector2(-sin(a), cos(a))
+		var m := Vector2(c[0], c[-1])
+		r.append([m - e * maxf(t[0], t[2]) * 0.5, m + e * maxf(t[0], t[2]) * 0.5])
+	_muros[k] = r
+	return r

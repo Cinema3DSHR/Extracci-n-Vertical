@@ -13,6 +13,10 @@ var _cam: Camera3D
 func get_icon(id: String) -> Texture2D:
 	if cache.has(id):
 		return cache[id]
+	var hecha := UiTheme.K.arma(id)                  # ya viene dibujada (systems/ui/armas): no hace falta cargar el modelo
+	if hecha:
+		cache[id] = hecha
+		return hecha
 	if not _queue.has(id):
 		_queue.append(id)
 		_pump.call_deferred()

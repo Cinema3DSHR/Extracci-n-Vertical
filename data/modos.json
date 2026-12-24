@@ -1,0 +1,15 @@
+{
+ "_doc": "Modos de juego de los mapas de combate (systems/modes/partida.gd). meta = puntos para ganar; min = minutos; reaparece = s hasta volver (0 = no se vuelve en la ronda).",
+ "orden": ["duelo", "conquista", "vagones", "colina", "bomba", "maletin", "caza", "todos", "practica"],
+ "modos": {
+  "duelo": {"n": "DUELO POR EQUIPOS", "corto": "DUELO", "icono": "duelo", "meta": 40, "min": 8, "reaparece": 4.0, "equipos": true, "desc": "Dos equipos, sin vueltas: el primero en llegar a 40 bajas gana."},
+  "conquista": {"n": "CONQUISTA DE ZONAS", "corto": "CONQUISTA", "icono": "bandera", "meta": 150, "min": 10, "reaparece": 5.0, "equipos": true, "desc": "Tomá y sostené las zonas marcadas. Cada zona tuya suma un punto por segundo."},
+  "vagones": {"n": "CONQUISTA DE VAGONES", "corto": "VAGONES", "icono": "vagon", "meta": 0, "min": 10, "reaparece": 5.0, "equipos": true, "desc": "Se avanza vagón por vagón desde el medio. El que toma el último del rival gana.", "solo": ["tren"]},
+  "colina": {"n": "REY DE LA COLINA", "corto": "COLINA", "icono": "corona", "meta": 120, "min": 8, "reaparece": 4.0, "equipos": true, "desc": "Una sola zona vale y cambia cada minuto. Entrá, sostenela y corré a la próxima."},
+  "bomba": {"n": "BOMBA", "corto": "BOMBA", "icono": "bomba", "meta": 4, "min": 1.75, "reaparece": 0, "equipos": true, "desc": "Rondas a una sola vida. Unos plantan la carga en A o B, los otros la desactivan. Se cambia de lado."},
+  "maletin": {"n": "EXTRACCIÓN DEL MALETÍN", "corto": "MALETÍN", "icono": "maletin", "meta": 3, "min": 10, "reaparece": 5.0, "equipos": true, "desc": "El maletín está en el centro. Agarralo y llevalo a tu base: con él no se puede correr a fondo."},
+  "caza": {"n": "LOCALIZÁ Y DESTRUÍ", "corto": "CAZA", "icono": "mira", "meta": 90, "min": 8, "reaparece": 4.0, "equipos": false, "desc": "Uno es la presa y todos ven dónde está. La presa suma segundos vivo; quien la baja pasa a ser la presa."},
+  "todos": {"n": "TODOS CONTRA TODOS", "corto": "TODOS", "icono": "calavera", "meta": 20, "min": 8, "reaparece": 3.0, "equipos": false, "desc": "Cada uno por su cuenta. El primero en llegar a 20 bajas gana."},
+  "practica": {"n": "PRÁCTICA LIBRE", "corto": "PRÁCTICA", "icono": "practica", "meta": 0, "min": 0, "reaparece": 3.0, "equipos": true, "desc": "Recorré el mapa sin reloj, contra pocos rivales tranquilos."}
+ }
+}

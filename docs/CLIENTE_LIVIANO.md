@@ -24,3 +24,9 @@ roto → modo seguro, versión mala no se re-baja. Verificado en el contenedor (
 
 **Publicar:** sólo subiendo a `main` (`build.yml` crea el Release con la APK, `manifest.json` y los paquetes que cambiaron).
 APK siempre en: https://github.com/webmaletin-art/Extracci-n-Vertical/releases/latest/download/ExtraccionVertical.apk
+
+## Mapas opcionales (0.94)
+El lanzador (`boot/boot.gd`, congelado) baja sólo los paquetes con `"required": true`. Los mapas grandes van al manifiesto como `mapa_<id>` con
+`"required": false`: el lanzador los ignora y los baja el menú con `systems/core/paquetes.gd` (partes de 16 MB que se retoman, SHA-256, montaje sin
+reiniciar). Lo ya bajado queda en `user://content` y el lanzador lo monta solo en la próxima apertura. Si una versión nueva cambia un mapa, el menú
+vuelve a ofrecer BAJAR. Los arma `.github/workflows/build.yml` con los ajustes 5–10 de `export_presets.cfg`. Prueba: `tools/test_mapas.sh <id>`.

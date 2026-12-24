@@ -30,6 +30,13 @@ static var max_alta := 14       ## zonas en alta a la vez cuando NO está todo e
 static var todo_alta := true    ## dueño 18/12: TODO el mapa en alta, comprimido para la placa (ETC2, ~190 MB): se carga de a poco y nunca se suelta
 const ARRANQUE_ALTA := 14       ## con todo_alta, cuántas zonas (las de más prioridad) se cargan ya al armar el mapa; el resto llega por el hilo
 
+var id_mapa := "laboratorio"         ## carpeta de assets/mapas (mapa_horneado.gd); los modos de juego lo usan para la red de caminos
+var variante := ""                   ## tren: "_5", "_7", "_9", "_11"
+var tam := ""                        ## "" completo · clave de d.tamanos ("chico")
+
+func dir_nav() -> String:
+	return "res://data/maps/lab_"
+
 var zonas: Dictionary = {}      ## id → {rect, y, nivel, centro, vecinos, mi, mat, baja, alta, pedido, t, amb}
 var zona_actual := ""
 var cargadas := 0               ## zonas en ALTA
@@ -56,6 +63,7 @@ func build() -> void:
 	_niveles = d.niveles
 	Opt.load_opts()
 	_build_collisions()
+	_build_floors()
 	_build_border()
 	_build_glass()
 	_mat_proto = _material()
@@ -101,6 +109,47 @@ func _build_collisions() -> void:
 				n.transform = Transform3D(basis, origin)
 				sb.add_child(n)
 				solids += 1
+
+## Pisos y escaleras para las balas, la cámara, la vista y las granadas (capa 16). Los personajes no los tocan: su altura sale de c90_pasos.altura.
+func _build_floors() -> void:
+	var cuerpos := {}
+	var pasos := preload("res://systems/audio/c90_pasos.gd")
+	for f in d.get("pisos", []):
+		if str(f.get("nivel", "")) == "exterior":
+			continue
+		var s: String = {"metal": "metal", "wood": "wood", "dirt": "dirt", "grass": "dirt"}.get(pasos.superficie_de(str(f.get("m", ""))), "concrete")
+		if not cuerpos.has(s):
+			var sb := StaticBody3D.new()
+			sb.name = "Piso_" + s
+			sb.collision_layer = 16
+			sb.collision_mask = 0
+			sb.set_meta("surface", s)
+			sb.set_meta("piso", true)
+			add_child(sb)
+			cuerpos[s] = sb
+		_shape(cuerpos[s], BoxShape3D.new(), Transform3D(Basis.IDENTITY, Vector3(float(f.x) + float(f.w) * 0.5, float(f.get("y", 0.0)) - 0.06, float(f.z) + float(f.d) * 0.5)), Vector3(float(f.w), 0.12, float(f.d)))
+	for r in d.get("rampas", []):
+		var q: Array = r.rect
+		var en_x := str(r.get("eje", "z")) == "x"
+		var a := Vector2(float(r.desde[0]), float(r.desde[1]))
+		var b := Vector2(float(r.hasta[0]), float(r.hasta[1]))
+		var ancho := (float(q[3]) - float(q[1])) if en_x else (float(q[2]) - float(q[0]))
+		var medio := (float(q[1]) + float(q[3])) * 0.5 if en_x else (float(q[0]) + float(q[2])) * 0.5
+		var m := (a + b) * 0.5
+		var ang := atan2(b.y - a.y, b.x - a.x)
+		if not cuerpos.has("concrete"):
+			var sb2 := StaticBody3D.new()
+			sb2.name = "Piso_concrete"
+			sb2.collision_layer = 16
+			sb2.collision_mask = 0
+			sb2.set_meta("surface", "concrete")
+			sb2.set_meta("piso", true)
+			add_child(sb2)
+			cuerpos["concrete"] = sb2
+		var bas := Basis(Vector3.BACK, ang) if en_x else Basis(Vector3.RIGHT, -ang)
+		var pos := (Vector3(m.x, m.y, medio) if en_x else Vector3(medio, m.y, m.x)) + Vector3.DOWN * 0.08
+		var tam_ := Vector3((b - a).length(), 0.1, ancho) if en_x else Vector3(ancho, 0.1, (b - a).length())
+		_shape(cuerpos["concrete"], BoxShape3D.new(), Transform3D(bas, pos), tam_)
 
 ## El vidrio grande (vidrio_lab, vidrio_ext) no se hornea: una sola malla translúcida y sin luces.
 func _build_glass() -> void:

@@ -1,17 +1,44 @@
 class_name Hud
 extends Control
-## Interfaz de juego: joysticks (izquierdo = movimiento progresivo, derecho = apuntado persistente), botones contextuales
-## (disparar, salto/parkour, golpe/cuchillo, granada con arco, USAR que aparece sólo cuando hay algo para usar,
-## recargar, cambiar arma, agacharse, pausa, inventario), vida, munición, piso, objetivo, minimapa esquemático, ruido,
-## avisos, lesiones (rayos X), barra de acción (forzar caja), selector de destino del ascensor y cuenta de extracción.
-## Pocos botones a la vista: USAR sólo aparece cuando sirve, granada y recarga son chicos.
+## Interfaz de juego (0.94): joystick de movimiento a la izquierda, mirar libre a la derecha (c90_mirar) y botones CHICOS con dibujo y leyenda corta.
+## Cada botón dice qué hace con su icono; los que no sirven en ese momento no aparecen (USAR, CURAR, MINA, VOLAR, ARRASTRAR, REANIMAR) y los que quedan
+## puestos (agachado, tendido, mira, inclinado, hombro izquierdo) se pintan de ámbar. Todos pasan por el mismo multitáctil: se puede correr, mirar,
+## apuntar y tirar a la vez. Abajo al centro: vida y munición. Lo dibujado son líneas y textos (nada transparente a pantalla completa).
 
 signal pause_pressed
-signal inventory_pressed
+signal boton(n: String)                    ## botones que resuelve la partida (c90_game): mira, inclinarse, tenderse, hombro, mochila, contexto
+
+const K := preload("res://systems/ui/kit_ui.gd")
+const Opt := preload("res://systems/map/c90_options.gd")
+
+## id → [icono, radio, leyenda, nombre largo (editor de controles), posición de fábrica en fracciones de pantalla]
+const BOTONES := {
+	"fire": ["disparo", 44.0, "", "Disparar", Vector2(0.15, 0.50)],
+	"lean_l": ["inclinar_i", 27.0, "INCLINAR", "Inclinarse a la izquierda", Vector2(0.056, 0.44)],
+	"lean_r": ["inclinar_d", 27.0, "INCLINAR", "Inclinarse a la derecha", Vector2(0.244, 0.44)],
+	"ads": ["apuntar", 34.0, "MIRA", "Apuntar con la mira", Vector2(0.945, 0.46)],
+	"jump": ["saltar", 27.0, "TREPAR", "Saltar / trepar", Vector2(0.955, 0.62)],
+	"crouch": ["agachar", 27.0, "AGACHAR", "Agacharse", Vector2(0.955, 0.765)],
+	"prone": ["tender", 27.0, "TENDER", "Cuerpo a tierra", Vector2(0.955, 0.91)],
+	"shoulder": ["hombro", 24.0, "HOMBRO", "Cambiar de hombro", Vector2(0.873, 0.50)],
+	"grenade": ["granada", 26.0, "GRANADA", "Granada (mantener y soltar)", Vector2(0.885, 0.66)],
+	"melee": ["golpe", 26.0, "GOLPE", "Golpe / cuchillo", Vector2(0.885, 0.80)],
+	"reload": ["recargar", 27.0, "RECARGAR", "Recargar", Vector2(0.815, 0.91)],
+	"swap": ["cambiar", 25.0, "ARMA", "Cambiar de arma", Vector2(0.745, 0.91)],
+	"spec": ["radar", 25.0, "RADAR", "Especialidad", Vector2(0.285, 0.91)],
+	"heal": ["curar", 25.0, "CURAR", "Curarse", Vector2(0.350, 0.91)],
+	"mine": ["mina", 25.0, "MINA", "Plantar una mina", Vector2(0.350, 0.76)],
+	"use": ["usar", 32.0, "USAR", "Usar", Vector2(0.665, 0.60)],
+	"ctx": ["volar", 30.0, "VOLAR", "Volar puerta / arrastrar", Vector2(0.735, 0.60)],
+	"ctx2": ["reanimar", 30.0, "REANIMAR", "Reanimar a un compañero", Vector2(0.735, 0.44)],
+	"pack": ["mochila", 23.0, "MOCHILA", "Mochila", Vector2(0.092, 0.075)],
+	"pause": ["pausa", 23.0, "", "Pausa y opciones", Vector2(0.032, 0.075)]}
+const ICONO_ESP := {"radar": "radar", "medic": "curar", "sprint": "rayo", "shield": "escudo", "rocket": "mira", "demo": "bomba"}
+const LEY_ESP := {"radar": "RADAR", "medic": "MÉDICO", "sprint": "VELOZ", "shield": "ESCUDO", "rocket": "COHETE", "demo": "MINAS"}
+const STICKS := {"stick_l": Vector2(0.15, 0.76), "stick_r": Vector2(0.87, 0.74)}
 
 var game: Node
 var player: Actor
-var tower = null                     ## (heredado de la torre de costado; en los mapas cenitales queda en null)
 var camera: SideCamera
 var touch_mode := false
 var left_stick: TouchStick
@@ -20,162 +47,151 @@ var buttons := {}                  ## nombre → TouchButton
 var _touch_owner := {}             ## índice de toque → control que lo tomó
 var _lbl := {}
 var _toasts: Array = []
-var _injuries: Array = []
-var _injury_t := 0.0
 var _flash := 0.0
-var _cinematic := 0.0
-var _cinematic_on := false
-var _elev_panel: PanelContainer
 var _fps_t := 0.0
-var font_big := 34
+var _elev_panel: PanelContainer
 var hold := {"fire": false, "grenade": false, "jump": false, "use": false}
 var edge := {"jump": false, "melee": false, "use": false, "reload": false, "swap": false, "crouch": false, "heal": false}
 var crouch_toggle := false
+var con_mochila := false           ## botón MOCHILA (sólo en el recorrido libre)
+var oculto := false                ## esconde los botones (final de partida, panel de pausa)
+var inventory_open := false
+var _baja_t := 0.0                 ## destello de la barra de vida al recibir
+var _vida_ant := 100.0
 
 func _ready() -> void:
 	add_to_group("hud")
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Opt.load_opts()
+	if Opt.hud_v < 2:                                         # disposición nueva: la guardada de los botones viejos ya no sirve
+		Opt.hud_v = 2
+		Settings.ctl_pos = {}
+		Settings.ctl_scale = {}
+		Settings.save_settings()
+		Opt.save()
 	touch_mode = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.has_feature("web_android")
-	_build()
-
-func _build() -> void:
 	left_stick = TouchStick.new()
 	left_stick.key = "stick_l"
-	left_stick.persist = false
-	left_stick.tint = Color(0.45, 0.8, 1.0)
 	add_child(left_stick)
 	right_stick = TouchStick.new()
 	right_stick.key = "stick_r"
 	right_stick.persist = true
-	right_stick.tint = Color(1.0, 0.75, 0.3)
 	add_child(right_stick)
-	for d in [["fire", "◎", 64.0, Color(1.0, 0.35, 0.25)], ["jump", "⤒", 46.0, Color(0.5, 0.85, 1.0)],
-			["melee", "✊", 42.0, Color(0.95, 0.95, 0.95)], ["grenade", "●", 34.0, Color(0.7, 0.9, 0.4)],
-			["use", "USAR", 44.0, Color(1.0, 0.85, 0.3)], ["reload", "R", 28.0, Color(0.9, 0.9, 0.9)],
-			["swap", "⇄", 30.0, Color(0.9, 0.9, 0.9)], ["ammo", "MUN", 30.0, Color(1.0, 0.8, 0.4)], ["crouch", "▼", 30.0, Color(0.8, 0.8, 0.8)], ["spec", "ESP", 34.0, Color(0.55, 0.8, 1.0)], ["mine", "MINA", 28.0, Color(1.0, 0.5, 0.4)],
-			["pause", "II", 26.0, Color(0.9, 0.9, 0.9)], ["heal", "✚", 32.0, Color(0.4, 1.0, 0.5)], ["inventory", "▤", 26.0, Color(0.9, 0.9, 0.9)]]:
+	for n in BOTONES:
+		var d: Array = BOTONES[n]
 		var b := TouchButton.new()
-		b.label = d[1]
-		b.radius = d[2]
-		b.tint = d[3]
-		b.name = "Btn_" + str(d[0])
+		b.icono = d[0]
+		b.radius = d[1]
+		b.leyenda = d[2]
+		b.tint = K.ROJO if n == "fire" else K.TEXTO
+		b.name = "Btn_" + str(n)
 		add_child(b)
-		buttons[d[0]] = b
-	for k in ["health", "ammo", "floor", "objective", "prompt", "toast", "injury", "fps", "noise", "extract", "weapon", "loot", "status"]:
-		var l := Label.new()
-		l.add_theme_font_size_override("font_size", 20)
-		l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
-		l.add_theme_constant_override("outline_size", 6)
-		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		buttons[n] = b
+	for k in ["prompt", "toast", "fps"]:
+		var l := K.texto("", 18)
+		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+		l.add_theme_constant_override("shadow_offset_x", 1)
+		l.add_theme_constant_override("shadow_offset_y", 1)
 		add_child(l)
 		_lbl[k] = l
-	_lbl.ammo.add_theme_font_size_override("font_size", 38)
-	_lbl.floor.add_theme_font_size_override("font_size", 24)
-	_lbl.prompt.add_theme_font_size_override("font_size", 22)
-	_lbl.prompt.add_theme_color_override("font_color", Color(1.0, 0.88, 0.4))
-	_lbl.injury.add_theme_color_override("font_color", Color(1.0, 0.45, 0.4))
-	_lbl.extract.add_theme_font_size_override("font_size", 30)
-	_lbl.extract.add_theme_color_override("font_color", Color(0.4, 1.0, 0.55))
-	_lbl.objective.text = "◆ OBJETIVO: %s" % (str(tower.data.get("objective", "saqueá y extraé con vida (P0 o helicóptero en la azotea)")) if tower else "saqueá y extraé con vida")
+	_lbl.prompt.add_theme_color_override("font_color", K.FUERTE)
+	_lbl.fps.add_theme_font_size_override("font_size", 14)
+	for k in ["prompt", "toast"]:
+		(_lbl[k] as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		(_lbl[k] as Label).size = Vector2(700, 30)
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 
-## Disposición de fábrica (fracciones de pantalla). El joystick de apuntar queda bien a la derecha; los botones de acción
-## van entre los dos joysticks, al alcance de los pulgares sin tapar el apuntado.
-const DEFAULT_POS := {
-	"stick_l": Vector2(0.15, 0.76), "stick_r": Vector2(0.87, 0.74),
-	"fire": Vector2(0.73, 0.86), "jump": Vector2(0.65, 0.90), "melee": Vector2(0.65, 0.73), "grenade": Vector2(0.73, 0.62),
-	"crouch": Vector2(0.57, 0.84), "use": Vector2(0.62, 0.47), "reload": Vector2(0.73, 0.11), "swap": Vector2(0.79, 0.11), "ammo": Vector2(0.85, 0.11),
-	"spec": Vector2(0.36, 0.76), "mine": Vector2(0.50, 0.77), "pause": Vector2(0.03, 0.07), "inventory": Vector2(0.09, 0.07), "heal": Vector2(0.27, 0.92)}
+static func pos_fabrica(n: String) -> Vector2:
+	return STICKS[n] if STICKS.has(n) else BOTONES[n][4]
 
 func ctl_pos(n: String) -> Vector2:
-	var p: Vector2 = Settings.ctl_pos.get(n, DEFAULT_POS[n])
+	var p: Vector2 = Settings.ctl_pos.get(n, pos_fabrica(n))
 	return Vector2(1.0 - p.x, p.y) if Settings.ctl_mirror else p
 
 func _layout() -> void:
 	var s := get_viewport_rect().size
-	var k := Settings.joystick_size
-	var mir := Settings.ctl_mirror
 	# zonas donde se apoya el dedo para sacar el joystick (los botones tienen prioridad)
 	var zl := Rect2(0, s.y * 0.30, s.x * 0.46, s.y * 0.70)
 	var zr := Rect2(s.x * 0.50, s.y * 0.20, s.x * 0.50, s.y * 0.80)
-	if mir:
-		var t := zl
-		zl = Rect2(s.x - zl.end.x, zl.position.y, zl.size.x, zl.size.y)
-		zr = Rect2(s.x - zr.end.x, zr.position.y, zr.size.x, zr.size.y)
-		t = zl
+	if Settings.ctl_mirror:
+		zl.position.x = s.x - zl.end.x
+		zr.position.x = s.x - zr.end.x
 	left_stick.position = zl.position
 	left_stick.size = zl.size
 	right_stick.position = zr.position
 	right_stick.size = zr.size
 	left_stick.set_rest_frac(((ctl_pos("stick_l") * s) - zl.position) / zl.size)
 	right_stick.set_rest_frac(((ctl_pos("stick_r") * s) - zr.position) / zr.size)
-	left_stick.scale = Vector2.ONE
+	for q in [left_stick, right_stick]:
+		q.modulate.a = Settings.ctl_opacity
+		q.visible = touch_mode and not oculto
 	for n in buttons:
-		_place(n, ctl_pos(n) * s)
-	left_stick.modulate.a = Settings.ctl_opacity
-	right_stick.modulate.a = Settings.ctl_opacity
-	_lbl.health.position = Vector2(20, s.y - 52)
-	_lbl.ammo.position = Vector2(s.x - 216, 8)
-	_lbl.weapon.position = Vector2(s.x - 216, 58)
-	_lbl.floor.position = Vector2(s.x - 216, 262)
-	_lbl.weapon.position = Vector2(s.x - 216, 290)
-	_lbl.objective.position = Vector2(160, 24)
-	_lbl.objective.add_theme_font_size_override("font_size", 17)
-	_lbl.prompt.position = Vector2(s.x * 0.5 - 150, s.y * 0.30)
-	_lbl.toast.position = Vector2(s.x * 0.5 - 200, 70)
-	_lbl.injury.position = Vector2(20, 90)
-	_lbl.fps.position = Vector2(20, s.y - 90)
-	_lbl.noise.position = Vector2(20, s.y - 120)
-	_lbl.extract.position = Vector2(s.x * 0.5 - 180, s.y * 0.18)
-	_lbl.loot.position = Vector2(170, s.y - 52)
-	_lbl.status.position = Vector2(20, s.y - 150)
-	_lbl.status.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
-	for n in buttons:
-		(buttons[n] as TouchButton).scale_k = k * float(Settings.ctl_scale.get(n, 1.0))
-		(buttons[n] as TouchButton).modulate.a = Settings.ctl_opacity
-	_place_all(s)
-	for n in ["fire", "jump", "melee", "grenade", "use", "reload", "swap", "ammo", "crouch", "inventory", "heal", "spec", "mine"]:
-		(buttons[n] as Control).visible = touch_mode
-	left_stick.visible = touch_mode
-	right_stick.visible = touch_mode
+		var b: TouchButton = buttons[n]
+		b.scale_k = Settings.joystick_size * float(Settings.ctl_scale.get(n, 1.0))
+		b.modulate.a = Settings.ctl_opacity
+		var e := b.radius * 2.6 * b.scale_k
+		b.size = Vector2(e, e)
+		b.position = ctl_pos(n) * s - b.size * 0.5
+		b.queue_redraw()
+	_lbl.prompt.position = Vector2(s.x * 0.5 - 350, s.y * 0.64)
+	_lbl.toast.position = Vector2(s.x * 0.5 - 350, s.y * 0.795)
+	_lbl.fps.position = Vector2(14, s.y - 24)
+	_ver_botones()
 
-func _place_all(s: Vector2) -> void:
+## Qué botones se ven ahora.
+func _ver_botones() -> void:
+	var on := touch_mode and not oculto
+	var it = player.interact_target if player and is_instance_valid(player) else null
 	for n in buttons:
-		_place(n, ctl_pos(n) * s)
+		var v := on
+		match n:
+			"pause": v = not oculto
+			"use": v = on and (it != null or (game != null and bool(game.get("pide_uso"))))
+			"heal": v = on and player != null and (player.injuries.any() or player.health < player.max_health * 0.5) and player._pick_medical() != ""
+			"mine": v = on and player != null and player.mines > 0
+			"pack": v = on and con_mochila
+			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
+			"ctx", "ctx2": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
+		var b: TouchButton = buttons[n]
+		if b.visible != v:
+			b.visible = v
+			if not v and b.pressed:
+				_button(n, false)
 
-func _place(n: String, p: Vector2) -> void:
+## Botón de contexto (c90_game): qué ofrece ahora, o "" para esconderlo.
+func contexto(n: String, icono := "", leyenda := "") -> void:
 	var b: TouchButton = buttons[n]
-	var e := b.radius * 2.2 * float(Settings.ctl_scale.get(n, 1.0)) * Settings.joystick_size
-	b.size = Vector2(e, e)
-	b.position = p - b.size * 0.5
+	b.set_meta("sirve", icono != "")
+	if icono != "":
+		b.poner(icono, leyenda)
+
+func marcar(n: String, on: bool) -> void:
+	var b: TouchButton = buttons[n]
+	if b.activo != on:
+		b.activo = on
+		b.queue_redraw()
 
 # ---------------------------------------------------------------- toques (multitáctil)
 
 func _input(event: InputEvent) -> void:
-	if not visible or inventory_open or get_tree().get_node_count_in_group("editing_controls") > 0:
+	if not visible or oculto or get_tree().get_node_count_in_group("editing_controls") > 0:
 		return
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
-		if _cinematic_on and e.pressed:
-			get_tree().call_group("bullet_time", "skip")
-		if _elev_panel and _elev_panel.visible:
-			return
-		if e.pressed and (_qb_touch(e.position) or _mm_touch(e.position)):
-			get_viewport().set_input_as_handled()
+		if _elev_panel and is_instance_valid(_elev_panel):
 			return
 		if e.pressed:
-			touch_mode = true
-			if not left_stick.visible:
+			if not touch_mode:
+				touch_mode = true
 				_layout()
-			for n in buttons:
-				var b: TouchButton = buttons[n]
-				if b.visible and b.hit(e.position):
-					_touch_owner[e.index] = n
-					_button(n, true)
-					get_viewport().set_input_as_handled()
-					return
+			var n := boton_en(e.position)
+			if n != "":
+				_touch_owner[e.index] = n
+				_button(n, true)
+				get_viewport().set_input_as_handled()
+				return
 			if left_stick.touch_event(e.index, e.position, true, false):
 				_touch_owner[e.index] = left_stick
 			elif right_stick.touch_event(e.index, e.position, true, false):
@@ -193,26 +209,42 @@ func _input(event: InputEvent) -> void:
 		if o is TouchStick:
 			(o as TouchStick).touch_event(e.index, e.position, true, true)
 
+## El botón más cercano al dedo (con margen: son chicos). "" = ninguno.
+func boton_en(p: Vector2) -> String:
+	var mejor := ""
+	var md := INF
+	for n in buttons:
+		var b: TouchButton = buttons[n]
+		if b.visible and b.hit(p):
+			var d := b.centro().distance_to(p) / b.radius
+			if d < md:
+				md = d
+				mejor = n
+	return mejor
+
 func _button(n: String, down: bool) -> void:
 	var b: TouchButton = buttons[n]
 	b.pressed = down
 	b.queue_redraw()
 	if hold.has(n):
 		hold[n] = down
-	if down and edge.has(n):
+	if not down:
+		return
+	if edge.has(n):
 		edge[n] = true
-	if down and n == "pause":
-		pause_pressed.emit()
-	if down and n == "inventory":
-		inventory_pressed.emit()
-	if down and n == "ammo" and player:
-		toast(player.cycle_ammo())
-	if down and n == "spec" and player:
-		toast(player.use_specialty())
-	if down and n == "mine" and player:
-		toast(player.plant_mine())
-	if down and n == "crouch":
-		crouch_toggle = not crouch_toggle
+	if Settings.haptics and n != "fire":
+		Input.vibrate_handheld(12)
+	match n:
+		"pause": pause_pressed.emit()
+		"spec": if player: toast(player.use_specialty())
+		"mine": if player: toast(player.plant_mine())
+		"crouch":
+			if player and player.get("prone_in") == true:
+				crouch_toggle = true
+				boton.emit("prone")
+			else:
+				crouch_toggle = not crouch_toggle
+		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "ctx", "ctx2": boton.emit(n)
 
 func take_edge(n: String) -> bool:
 	var v: bool = edge.get(n, false)
@@ -222,380 +254,194 @@ func take_edge(n: String) -> bool:
 # ---------------------------------------------------------------- llamados desde el juego (grupo «hud»)
 
 func toast(msg: String) -> void:
-	_toasts.append([msg, 3.0])
-	if _toasts.size() > 4:
+	if msg == "":
+		return
+	_toasts.append([msg, 2.6])
+	if _toasts.size() > 2:
 		_toasts.pop_front()
 
 func flashbang(k: float) -> void:
 	_flash = maxf(_flash, clampf(k, 0.3, 1.0))
 
-func set_cinematic(on: bool) -> void:
-	_cinematic_on = on
+func set_cinematic(_on: bool) -> void:            # (lo llama la cámara lenta vieja, que ya no se usa)
+	pass
 
-func show_injuries(victim: Actor, lines: Array) -> void:
-	var who := "VOS" if victim == player else "ENEMIGO"
-	_injuries = []                       # sin textos de daños en pantalla
-	_injury_t = 0.0
+func show_injuries(_victim: Actor, _lines: Array) -> void:
+	pass
 
 func show_elevator_menu(e: Node) -> void:
 	if _elev_panel:
 		_elev_panel.queue_free()
 	_elev_panel = PanelContainer.new()
+	_elev_panel.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.92), 3, K.LINEA, 1, 18, 14))
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
 	_elev_panel.add_child(box)
-	var t := Label.new()
-	t.text = "ASCENSOR · elegí el piso"
-	box.add_child(t)
-	for i in e.stops.size():
-		var b := Button.new()
-		b.text = "%s%s" % [e.stop_names[i], "  (acá)" if i == e.current else ""]
-		b.disabled = i == e.current
-		b.custom_minimum_size = Vector2(260, 54)
-		b.add_theme_font_size_override("font_size", 24)
+	box.add_child(K.texto("ASCENSOR", 24, K.TEXTO, 700))
+	for i in e.stops.size() + 1:
+		var fin: bool = i == e.stops.size()
+		var b := K.boton("CERRAR" if fin else "%s%s" % [e.stop_names[i], "   ·   ACÁ" if i == e.current else ""], "cerrar" if fin else "adelante", Vector2(270, 52))
+		b.disabled = not fin and i == e.current
 		b.pressed.connect(func():
-			e.go_to(i)
+			if not fin:
+				e.go_to(i)
 			_elev_panel.queue_free()
 			_elev_panel = null)
 		box.add_child(b)
-	var c := Button.new()
-	c.text = "Cancelar"
-	c.custom_minimum_size = Vector2(260, 46)
-	c.pressed.connect(func():
-		_elev_panel.queue_free()
-		_elev_panel = null)
-	box.add_child(c)
 	add_child(_elev_panel)
-	_elev_panel.position = Vector2(get_viewport_rect().size.x * 0.5 - 140, 90)
+	_elev_panel.position = Vector2(get_viewport_rect().size.x * 0.5 - 150, 90)
 
 # ---------------------------------------------------------------- dibujo
 
 func _process(delta: float) -> void:
-	var rd := delta / maxf(Engine.time_scale, 0.05)
-	rd = minf(rd, 0.1)
+	var rd := minf(delta / maxf(Engine.time_scale, 0.05), 0.1)
 	if player == null or not is_instance_valid(player):
 		return
-	_lbl.health.text = "♥ %d" % int(maxf(player.health, 0.0))
-	_lbl.status.text = ""               # sin textos de lesiones en pantalla
-	var can_heal := (player.injuries.any() or player.health < player.max_health * 0.5) and player._pick_medical() != ""
-	(buttons.heal as Control).visible = touch_mode and can_heal and not inventory_open
-	# curación rápida: late en rojo cuando hay algo grave (sugerencia); si no, verde
-	var hb: TouchButton = buttons.heal
-	var sug := player.heal_suggested()
-	hb.tint = Color(1.0, 0.25 + 0.3 * absf(sin(Time.get_ticks_msec() / 220.0)), 0.2) if sug else Color(0.4, 1.0, 0.5)
-	hb.label = "✚" if not sug else "✚!"
-	hb.queue_redraw()
+	_ver_botones()
+	if player.health < _vida_ant - 0.5:
+		_baja_t = 0.35
+	_vida_ant = player.health
+	_baja_t = maxf(_baja_t - rd, 0.0)
+	marcar("crouch", crouch_toggle or player.posture == "crouch")
+	var g: TouchButton = buttons.grenade
+	g.cuenta(str(int(player.grenades.get(player.grenade_kind, 0))))
+	(buttons.mine as TouchButton).cuenta(str(player.mines))
+	var sp: TouchButton = buttons.spec
+	sp.poner(ICONO_ESP.get(player.specialty, "radar"), LEY_ESP.get(player.specialty, "RADAR"))
+	sp.cuenta(str(int(ceil(player.spec_cd))) if player.spec_cd > 0.0 else "")
+	sp.apagar(player.spec_cd > 0.0)
 	var w := player.weapon()
-	if w:
-		_lbl.ammo.text = ("RECARGANDO" if w.reloading else "%d | %d" % [w.mag, w.reserve])
-		_lbl.weapon.text = ""
-	else:
-		_lbl.ammo.text = "—"
-		_lbl.weapon.text = ""
-	_lbl.weapon.text += "\n● %d × %s" % [int(player.grenades.get(player.grenade_kind, 0)), str(Explosion.defs().get(player.grenade_kind, {}).get("name", "")).replace("Granada de ", "").replace("Granada ", "")]
-	_lbl.loot.text = "Botín: $%d" % player.inventory.total_value()
-	if tower:
-		var fi: int = tower.floor_at(player.global_position.y)
-		_lbl.floor.text = ("PISO %s" % str((tower.data.floors[fi] as Dictionary).get("tag", fi)).trim_prefix("B")) if fi < tower.data.floors.size() else ("SUPERFICIE" if tower.data.get("name", "") == "Abismo Vertical" else "AZOTEA")
+	(buttons.reload as TouchButton).urgente(w != null and not w.reloading and w.mag <= w.mag_cap() / 4 and w.reserve > 0)
+	(buttons.heal as TouchButton).urgente(player.heal_suggested())
 	var it := player.interact_target
-	_lbl.prompt.text = ("[E] " if not touch_mode else "") + (it as Interactable).prompt_for(player) if it else ""
-	(buttons.use as Control).visible = touch_mode and it != null
+	var tx := (it as Interactable).prompt_for(player) if it else ""
 	if player.action_progress >= 0.0:
-		_lbl.prompt.text = "Forzando… %d%%" % int(player.action_progress * 100.0)
-	var nl := int(clampf(player.noise_level / 2.5, 0.0, 6.0))
-	_lbl.noise.text = ("Ruido " + "▮".repeat(nl)) if nl > 0 else ""
-	# avisos
-	var lines := []
-	for tst in _toasts:
-		tst[1] -= rd
-		lines.append(tst[0])
+		tx = "FORZANDO"
+	_lbl.prompt.text = tx
+	var lines := PackedStringArray()
+	for t in _toasts:
+		t[1] -= rd
+		lines.append(t[0])
 	_toasts = _toasts.filter(func(x): return x[1] > 0.0)
 	_lbl.toast.text = "\n".join(lines)
-	_injury_t -= rd
-	_lbl.injury.text = "\n".join(_injuries) if _injury_t > 0.0 else ""
-	# extracción
-	var ext := ""
-	for z in get_tree().get_nodes_in_group("extraction"):
-		if z.inside == player:
-			ext = "EXTRAYENDO… %d%%" % int(z.progress() * 100.0)
-	_lbl.extract.text = ext
 	_fps_t -= rd
 	if _fps_t <= 0.0:
 		_fps_t = 0.5
 		_lbl.fps.text = "%d FPS · %d dibujos" % [Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)] if Settings.show_fps else ""
 	_flash = move_toward(_flash, 0.0, rd * 0.5)
-	_cinematic = move_toward(_cinematic, 1.0 if _cinematic_on else 0.0, rd * 4.0)
-	for n in ["fire", "jump", "melee", "grenade", "reload", "swap", "ammo", "crouch"]:
-		(buttons[n] as Control).modulate.a = 1.0 - _cinematic
-	(buttons.melee as TouchButton).label = "🔪" if player.current == "knife" else "✊"
-	for n in _lbl:
-		if n in ["ammo", "weapon", "floor", "objective", "prompt", "loot"]:
-			(_lbl[n] as Label).visible = not _cinematic_on and not inventory_open
-		elif inventory_open:
-			(_lbl[n] as Label).visible = false          # con el inventario abierto el operador se ve limpio: sin textos del HUD
-	(buttons.crouch as TouchButton).pressed = crouch_toggle
-	var sp: Dictionary = Specialty.DEFS.get(player.specialty, Specialty.DEFS.radar)
-	(buttons.spec as TouchButton).label = str(sp.label) if player.spec_cd <= 0.0 else str(int(ceil(player.spec_cd)))
-	(buttons.mine as TouchButton).label = "MINA %d" % player.mines
 	queue_redraw()
 
 func _draw() -> void:
-	var s := get_viewport_rect().size
-	if player == null or inventory_open:
+	var s := size
+	if player == null or not is_instance_valid(player) or oculto:
 		return
-	# barra de vida
-	draw_rect(Rect2(20, s.y - 22, 260, 10), Color(0, 0, 0, 0.5))
-	draw_rect(Rect2(20, s.y - 22, 260 * clampf(player.health / player.max_health, 0, 1), 10), Color(0.35, 0.9, 0.45))
-	# barra de acción (forzar contenedor)
+	var cx := s.x * 0.5
+	var y := s.y - 26.0
+	# ---- vida
+	var v := clampf(player.health / player.max_health, 0.0, 1.0)
+	var cv: Color = K.TEXTO if v > 0.5 else (K.FUERTE if v > 0.25 else K.ROJO)
+	if _baja_t > 0.0:
+		cv = cv.lerp(K.ROJO, _baja_t / 0.35)
+	K.pinta(self, str(int(ceil(maxf(player.health, 0.0)))), Vector2(cx - 24, y), 32, cv, 2, 700)
+	K.pinta_icono(self, "curar", Vector2(cx - 92, y - 11), 20, Color(cv, 0.9))
+	draw_rect(Rect2(cx - 164, y + 8, 140, 4), Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(cx - 164 + 140 * (1.0 - v), y + 8, 140 * v, 4), cv)
+	# ruido que hacés: rayitas (los rivales lo oyen)
+	var nl := int(clampf(player.noise_level / 2.5, 0.0, 6.0))
+	for i in nl:
+		draw_line(Vector2(cx - 162 + i * 7, y - 2), Vector2(cx - 162 + i * 7, y - 7 - i * 2.5), Color(K.SUAVE, 0.95), 2.5)
+	# ---- munición
+	var w := player.weapon()
+	if w:
+		var bajo: bool = w.mag <= w.mag_cap() / 4
+		var x := K.pinta(self, str(w.mag), Vector2(cx + 24, y), 32, K.ROJO if w.mag == 0 else (K.FUERTE if bajo else K.TEXTO), 0, 700)
+		K.pinta(self, "/ %d" % w.reserve, Vector2(cx + 32 + x, y), 19, K.SUAVE, 0, 500)
+		K.pinta(self, str(w.stats.get("name", "")).to_upper(), Vector2(cx + 24, y - 28), 14, K.SUAVE, 0, 500)
+		draw_rect(Rect2(cx + 24, y + 8, 140, 4), Color(0, 0, 0, 0.55))
+		if w.reloading:
+			var k := 1.0 - clampf(w.reload_t / maxf(float(w.stats.reload), 0.1), 0.0, 1.0)
+			draw_rect(Rect2(cx + 24, y + 8, 140 * k, 4), K.FUERTE)
+		else:
+			draw_rect(Rect2(cx + 24, y + 8, 140.0 * w.mag / maxf(w.mag_cap(), 1.0), 4), K.FUERTE if bajo else K.TEXTO)
+	else:
+		K.pinta(self, "CUCHILLO" if player.current == "knife" else "PUÑOS", Vector2(cx + 24, y), 24, K.TEXTO, 0, 600)
+	# ---- acción en curso (forzar un cajón)
 	if player.action_progress >= 0.0:
-		draw_rect(Rect2(s.x * 0.5 - 150, s.y * 0.30 + 36, 300, 10), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(s.x * 0.5 - 150, s.y * 0.30 + 36, 300 * player.action_progress, 10), Color(1.0, 0.8, 0.3))
-	# arco de la granada
+		draw_rect(Rect2(cx - 110, s.y * 0.64 + 30, 220, 5), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(cx - 110, s.y * 0.64 + 30, 220 * player.action_progress, 5), K.FUERTE)
+	# ---- arco de la granada
 	if hold.grenade or Input.is_action_pressed("grenade"):
 		var pts := Grenade.arc_points(player.grenade_origin(), player.grenade_velocity())
 		var prev := Vector2.INF
 		for i in pts.size():
 			if camera.is_position_behind(pts[i]):
+				prev = Vector2.INF
 				continue
-			var sp := camera.unproject_position(pts[i])
+			var q := camera.unproject_position(pts[i])
 			if prev != Vector2.INF and i % 2 == 0:
-				draw_line(prev, sp, Color(0.8, 1.0, 0.5, 0.8 - i * 0.02), 3.0)
-			prev = sp
+				draw_line(prev, q, Color(K.FUERTE, maxf(0.9 - i * 0.02, 0.15)), 3.0)
+			prev = q
 	# (sin mira blanca: se apunta con el láser que sale de la boca del cañón)
-	_draw_minimap(s)
-	if _cinematic > 0.01:
-		var h := 60.0 * _cinematic
-		draw_rect(Rect2(0, 0, s.x, h), Color(0, 0, 0, 0.9))
-		draw_rect(Rect2(0, s.y - h, s.x, h), Color(0, 0, 0, 0.9))
 	if _flash > 0.01:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, _flash))
 
-## Barra de uso rápido (abajo, al centro): los espacios del chaleco y del cinturón con sus consumibles y granadas.
-## Tocar un objeto lo usa (inyecciones, vendas, botiquines) o lo deja elegido (granadas).
-var _qb: Control
-var inventory_open := false:         ## con el inventario abierto se esconden los controles táctiles, el minimapa y la barra rápida
-	set(v):
-		inventory_open = v
-		if _qb:
-			_qb.visible = not v
-		if _mm:
-			_mm.visible = not v
-		if v:
-			for n in buttons:
-				(buttons[n] as Control).visible = false
-			left_stick.visible = false
-			right_stick.visible = false
-		elif is_inside_tree():
-			_layout()
-const QB_SLOT := 54.0
-
-func _qb_slots() -> int:
-	return Profile.slots_of("vest") + Profile.slots_of("belt")
-
-func _qb_rect(s: Vector2) -> Rect2:
-	var n := _qb_slots()
-	var w := n * (QB_SLOT + 4.0) + 4.0
-	return Rect2(Vector2(s.x * 0.5 - w * 0.5 - s.x * 0.04, s.y - QB_SLOT - 14.0), Vector2(w, QB_SLOT + 8.0))
-
-func _qb_touch(pos: Vector2) -> bool:
-	if _cinematic_on or player == null or not _qb_rect(get_viewport_rect().size).has_point(pos):
-		return false
-	var r := _qb_rect(get_viewport_rect().size)
-	var i := int((pos.x - r.position.x - 4.0) / (QB_SLOT + 4.0))
-	Carry.sync_layout(player)
-	var items := Carry.quick_slots(player)
-	if i >= 0 and i < items.size() and items[i] is Dictionary:
-		var id := str(items[i].id)
-		if id.begins_with("g_"):
-			player.grenade_kind = id.substr(2)
-			toast("Granada: %s" % str(Inventory.def(id).name).replace("Granada de ", "").replace("Granada ", ""))
-		elif str(Inventory.def(id).get("type", "")) == "medico":
-			if not player.use_medical(id):
-				toast("No hace falta ahora" if id == "inj_life" else "Ahora no se puede usar")
-	return true
-
-class QuickBar extends Control:
-	var hud: Control
-	func _draw() -> void:
-		hud._qb_paint(self)
-
-func _qb_paint(c: Control) -> void:
-	var n := _qb_slots()
-	Carry.sync_layout(player)
-	var items := Carry.quick_slots(player)
-	var font := c.get_theme_default_font()
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.04, 0.06, 0.09, 0.55))
-	for i in n:
-		var r := Rect2(Vector2(4.0 + i * (QB_SLOT + 4.0), 4.0), Vector2(QB_SLOT, QB_SLOT))
-		c.draw_rect(r, Color(0.0, 0.0, 0.0, 0.35))
-		c.draw_rect(r, Color(0.45, 0.72, 1.0, 0.55), false, 1.0)
-		if i < items.size() and items[i] is Dictionary:
-			var id := str(items[i].id)
-			var tex := _icon(id)
-			if tex:
-				c.draw_texture_rect(tex, r.grow(-3.0), false)
-			c.draw_string(font, r.position + Vector2(QB_SLOT - 16.0, QB_SLOT - 5.0), "×%d" % int(items[i].n), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
-			if id.begins_with("g_") and id.substr(2) == player.grenade_kind:
-				c.draw_rect(r, Color(1.0, 0.85, 0.3, 0.95), false, 2.0)
-
-var _icons := {}
-func _icon(id: String) -> Texture2D:
-	if not _icons.has(id):
-		var ic := str(Inventory.def(id).get("icon", id))
-		if id.begins_with("ammo:"):
-			ic = "ammo/" + id.substr(5)
-		var path := "res://assets/icons/%s.png" % ic
-		_icons[id] = load(path) if ResourceLoader.exists(path) else null
-	return _icons[id]
-
-## Minimapa de corte del edificio: sigue al jugador, marca su piso, los sectores descubiertos, escaleras, escalas, ascensor y
-## salidas. Tres niveles de zoom (botones + y −, o tocar el mapa para ver el edificio entero).
-var _mm: Control
-var _mm_zoom := 0                      ## 0 cerca · 1 medio · 2 edificio completo
-const MM_SPAN := [26.0, 46.0]          ## metros visibles de ancho en el zoom 0 y 1
-const MM_SIZE := Vector2(210.0, 150.0)
-
-func _mm_rect(s: Vector2) -> Rect2:
-	return Rect2(Vector2(s.x - MM_SIZE.x - 16.0, 104.0), MM_SIZE)
-
-func _mm_button(i: int) -> Rect2:                     # 0 = «+», 1 = «−» (esquina inferior derecha del mapa)
-	var r := _mm_rect(get_viewport_rect().size)
-	return Rect2(r.end - Vector2(28.0 * (2 - i) + 2.0, 28.0), Vector2(26.0, 26.0))
-
-func _mm_touch(pos: Vector2) -> bool:
-	if _cinematic_on or tower == null or not _mm_rect(get_viewport_rect().size).has_point(pos):
-		return false
-	if _mm_button(0).has_point(pos):
-		_mm_zoom = maxi(_mm_zoom - 1, 0)
-	elif _mm_button(1).has_point(pos):
-		_mm_zoom = mini(_mm_zoom + 1, 2)
-	else:
-		_mm_zoom = 2 if _mm_zoom < 2 else 0
-	return true
-
-func _draw_minimap(s: Vector2) -> void:
-	if tower == null:
-		return
-	if _mm == null:
-		_mm = MiniMap.new()
-		_mm.hud = self
-		_mm.clip_contents = true
-		_mm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_mm)
-	var r := _mm_rect(s)
-	_mm.position = r.position
-	_mm.size = r.size
-	_mm.visible = not _cinematic_on and not inventory_open
-	_mm.queue_redraw()
-	if _qb == null:
-		_qb = QuickBar.new()
-		_qb.hud = self
-		_qb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_qb)
-	var qr := _qb_rect(s)
-	_qb.position = qr.position
-	_qb.size = qr.size
-	_qb.visible = not _cinematic_on and not inventory_open
-	_qb.queue_redraw()
-
-class MiniMap extends Control:
-	var hud: Control
-	func _draw() -> void:
-		hud._mm_paint(self)
-
-func _mm_paint(c: Control) -> void:
-	var w := c.size.x
-	var h := c.size.y
-	var d: Dictionary = tower.data
-	var fh := float(d.floor_h)
-	var W := float(d.width)
-	var nf: int = d.floors.size()
-	var H := fh * (nf + 1)
-	var ppm: float
-	var cx := player.global_position.x
-	var cy := player.global_position.y + 1.0
-	if _mm_zoom >= 2:
-		ppm = minf(w / W, h / H)
-		cx = W * 0.5
-		cy = H * 0.5
-	else:
-		ppm = w / float(MM_SPAN[_mm_zoom])
-	var tm := func(x: float, y: float) -> Vector2:
-		return Vector2(w * 0.5 + (x - cx) * ppm, h * 0.5 - (y - cy) * ppm)
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.04, 0.06, 0.09, 0.82))
-	var cur := clampi(int(floor((player.global_position.y + 0.5) / fh)), 0, nf)
-	var font := c.get_theme_default_font()
-	# franja del piso actual
-	var b0: Vector2 = tm.call(0.0, float(cur) * fh)
-	var b1: Vector2 = tm.call(W, float(cur + 1) * fh)
-	c.draw_rect(Rect2(Vector2(b0.x, b1.y), Vector2(b1.x - b0.x, b0.y - b1.y)), Color(0.35, 0.55, 0.85, 0.20))
-	# sectores: descubiertos rellenos, el resto sólo contorno tenue (así se ve la forma del edificio)
-	for rm in tower.graph.rooms:
-		var p0: Vector2 = tm.call(float(rm.x0), float(rm.y))
-		var p1: Vector2 = tm.call(float(rm.x1), float(rm.y) + fh * 0.92)
-		var rect := Rect2(Vector2(p0.x, p1.y), Vector2(p1.x - p0.x, p0.y - p1.y))
-		var seen: bool = tower.revealed.has(rm.id)
-		var here: bool = int(rm.get("floor", 0)) == cur
-		if seen:
-			c.draw_rect(rect, Color(0.36, 0.58, 0.82, 0.55 if here else 0.30))
-		c.draw_rect(rect, Color(0.55, 0.72, 0.95, 0.85 if here else 0.30), false, 1.0)
-	# losas
-	for i in nf + 2:
-		var l0: Vector2 = tm.call(0.0, float(i) * fh)
-		var l1: Vector2 = tm.call(W, float(i) * fh)
-		c.draw_line(l0, l1, Color(0.8, 0.88, 1.0, 0.55), 1.5)
-	# escaleras en diagonal, escalas y ascensor
-	for st in d.stairs:
-		var y0 := float(st[2]) * fh
-		c.draw_line(tm.call(float(st[0]), y0 + 0.9), tm.call(float(st[1]), y0 + fh), Color(1.0, 0.75, 0.2, 0.95), 2.0)
-	for l in d.ladders:
-		c.draw_line(tm.call(float(l[0]), float(l[1])), tm.call(float(l[0]), float(l[2])), Color(0.3, 0.85, 1.0, 0.9), 2.0)
-	var ex := float(d.elevator.x)
-	c.draw_line(tm.call(ex, 0.0), tm.call(ex, fh * float((d.elevator.stops as Array).size() - 1)), Color(1.0, 0.8, 0.2, 0.9), 4.0)
-	for z in get_tree().get_nodes_in_group("extraction"):
-		c.draw_circle(tm.call(z.global_position.x, z.global_position.y + 0.5), 4.5, Color(0.3, 1.0, 0.4))
-	# etiquetas de piso al borde izquierdo
-	for fi in nf:
-		var lp: Vector2 = tm.call(0.0, float(fi) * fh + fh * 0.5)
-		var tg := str((d.floors[fi] as Dictionary).get("tag", fi))
-		c.draw_string(font, Vector2(3.0, clampf(lp.y + 4.0, 12.0, h - 4.0)), tg, HORIZONTAL_ALIGNMENT_LEFT, -1, 11,
-			Color(1, 1, 1, 0.95 if fi == cur else 0.5))
-	# jugador con su dirección
-	var pp: Vector2 = tm.call(player.global_position.x, player.global_position.y + 0.9)
-	var dir := 1.0 if player.aim_dir.x >= 0.0 else -1.0
-	c.draw_colored_polygon(PackedVector2Array([pp + Vector2(dir * 8.0, 0), pp + Vector2(-dir * 4.0, -5.0), pp + Vector2(-dir * 4.0, 5.0)]), Color(1, 1, 1))
-	c.draw_circle(pp, 2.5, Color(0.2, 0.8, 1.0))
-	# marco y botones de zoom
-	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.45, 0.72, 1.0, 0.7), false, 2.0)
-	for i in 2:
-		var br := _mm_button(i)
-		br.position -= _mm_rect(get_viewport_rect().size).position
-		c.draw_rect(br, Color(0.0, 0.0, 0.0, 0.55))
-		c.draw_rect(br, Color(0.45, 0.72, 1.0, 0.9), false, 1.0)
-		c.draw_string(font, br.position + Vector2(8.0, 18.0), "+" if i == 0 else "−", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
-
-
-## Botón redondo táctil (lo maneja el HUD para que funcione el multitáctil junto con los joysticks).
+## Botón redondo chico con dibujo (lo maneja el HUD para que funcione el multitáctil junto con los joysticks).
 class TouchButton extends Control:
-	var label := ""
-	var radius := 40.0
+	const KU := preload("res://systems/ui/kit_ui.gd")
+	const OP := preload("res://systems/map/c90_options.gd")
+	var icono := ""
+	var leyenda := ""
+	var radius := 27.0
 	var tint := Color.WHITE
 	var pressed := false
+	var activo := false                    ## queda puesto (agachado, mira…): ámbar
 	var scale_k := 1.0
+	var _n := ""                           ## número en la esquina
+	var _off := false                      ## apagado (se está cargando)
+	var _urge := false                     ## llama la atención (recargar con poco, curarse grave)
+	var _t := 0.0
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(false)
+	func centro() -> Vector2:
+		return global_position + size * 0.5
 	func hit(p: Vector2) -> bool:
-		return (p - (global_position + size * 0.5)).length() <= radius * scale_k * 1.1
+		return (p - centro()).length() <= maxf(radius * scale_k * 1.3, 30.0)
+	func poner(i: String, l: String) -> void:
+		if i != icono or l != leyenda:
+			icono = i
+			leyenda = l
+			queue_redraw()
+	func cuenta(n: String) -> void:
+		if n != _n:
+			_n = n
+			queue_redraw()
+	func apagar(on: bool) -> void:
+		if on != _off:
+			_off = on
+			queue_redraw()
+	func urgente(on: bool) -> void:
+		if on != _urge:
+			_urge = on
+			set_process(on)
+			queue_redraw()
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
 	func _draw() -> void:
 		var c := size * 0.5
 		var r := radius * scale_k
-		# fondo oscuro + doble aro (negro por fuera, color por dentro) + letra con borde: se lee sobre fondo blanco o negro
-		draw_circle(c, r, Color(0.05, 0.05, 0.07, 0.62 if pressed else 0.42))
-		draw_circle(c, r, Color(tint.r, tint.g, tint.b, 0.38 if pressed else 0.14))
-		draw_arc(c, r + 1.5, 0, TAU, 40, Color(0, 0, 0, 0.9), 4.0, true)
-		draw_arc(c, r, 0, TAU, 40, Color(tint.r, tint.g, tint.b, 1.0), 2.6, true)
-		var f := get_theme_default_font()
-		var fs := int(r * (0.55 if label.length() <= 2 else 0.38))
-		var ts := f.get_string_size(label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-		var tp := c - Vector2(ts.x * 0.5, -fs * 0.35)
-		draw_string_outline(f, tp, label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs, 6, Color(0, 0, 0, 0.95))
-		draw_string(f, tp, label, HORIZONTAL_ALIGNMENT_CENTER, -1, fs, Color(1, 1, 1, 1))
+		var col: Color = KU.FUERTE if activo else tint
+		if _urge:
+			col = KU.FUERTE.lerp(KU.ROJO, 0.5 + 0.5 * sin(_t * 7.0))
+		var lleno := pressed or activo
+		draw_circle(c, r, Color(col, 0.92) if pressed else (Color(KU.FUERTE, 0.30) if activo else Color(KU.NOCHE, 0.50)))
+		draw_arc(c, r, 0, TAU, 40, Color(0, 0, 0, 0.45), 3.6, true)
+		draw_arc(c, r, 0, TAU, 40, Color(col, 0.35 if _off else (1.0 if lleno or _urge else 0.75)), 1.7, true)
+		KU.pinta_icono(self, icono, c, r * 1.22, Color(KU.NOCHE if pressed else col, 0.4 if _off else 1.0))
+		if _n != "":
+			var q := c + Vector2(r, -r) * 0.72
+			draw_circle(q, 9.5, Color(KU.NOCHE, 0.95))
+			KU.pinta(self, _n, q + Vector2(0, 5), 14, KU.FUERTE, 1, 700, false)
+		if OP.leyendas and leyenda != "":
+			KU.pinta(self, leyenda, c + Vector2(0, r + 12.0), 11, Color(KU.TEXTO, 0.85), 1, 600)

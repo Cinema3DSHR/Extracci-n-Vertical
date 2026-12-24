@@ -23,6 +23,9 @@ var aim_k := 0.0                          ## 0 = normal … 1 = apuntando (suavi
 var _yaw := 0.0                           ## rumbo actual (0 = mira al norte, −z); f = (sin, 0, −cos)
 var _lado := 1.0                          ## +1 hombro derecho … −1 izquierdo (suavizado)
 var _costado := 0.0                       ## paso lateral: −1 izquierda … +1 derecha, suavizado
+var _hom_k := 1.0                         ## cuánto del corrimiento al hombro entra sin meterse en una pared
+const MARGEN := 0.24                      ## m libres entre la cámara y una pared de costado (más que la esquina del plano cercano)
+const SUBE := 0.30                        ## m que sube la vista cuando no entra el hombro: se mira por encima del casco
 var _eye := 1.62                          ## altura de los ojos suavizada (de pie / agachado / tendido)
 var _pitch := 0.0                         ## apuntado vertical suavizado (rad)
 var _tp_d := 2.4                          ## distancia actual (se acorta si hay una pared detrás)
@@ -32,13 +35,27 @@ func _ready() -> void:
 	super._ready()
 	Opt.load_opts()
 	fov = Opt.fov_3p
-	near = 0.25
+	near = CERCA_LIBRE
 	far = 95.0                             # el laboratorio mide 74 m
 	_ready_done = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # se mueve en _process: sin interpolación propia (si no, tiembla)
 
 func _fwd() -> Vector3:
 	return Vector3(sin(_yaw), 0.0, -cos(_yaw))
+
+## Patada del disparo propio y sacudón al recibir: la vista se mueve como si te pegaran en el hombro (resortes; el rumbo real no cambia).
+var _pat := 0.0
+var _pat_v := 0.0
+var _gol := Vector2.ZERO                  ## x = de costado · y = para arriba (rad)
+var _gol_v := Vector2.ZERO
+func patada(g: float) -> void:
+	_pat_v += 0.55 + 0.16 * minf(g, 8.0)
+
+func golpe(dir: Vector3, k: float) -> void:
+	var f := _fwd()
+	var r := f.cross(Vector3.UP).normalized()
+	var u := Vector3(dir.x, 0.0, dir.z).normalized()
+	_gol_v += Vector2(u.dot(r) * 0.9, 0.5 + 0.35 * -u.dot(f)) * k * Settings.camera_shake
 
 func yaw_actual() -> float:
 	return _yaw
@@ -69,14 +86,16 @@ func _process(delta: float) -> void:
 	var ln := float(target.get("_lean")) if target.get("_lean") != null else 0.0      # inclinación (−1 izq … +1 der)
 	var hombro := lerpf(Opt.lado_3p, AIM_LADO, k) * _lado
 	var lado := r * (ln * LEAN_CAM + _paso_lateral(r, rd, hombro, base) * COSTADO)
-	var pivot := base + Vector3.UP * (_eye * 0.95) + r * hombro + lado
+	var pivot := _pivote_libre(base + Vector3.UP * (_eye * 0.95), r * hombro + lado, rd)
 	var dist := lerpf(Opt.dist_3p, AIM_DIST, k)
 	var want_pos := pivot - dv * dist + Vector3.UP * lerpf(0.35, 0.12, k)     # orbita detrás: baja al mirar arriba, sube al mirar abajo
 	var d := dist + 0.05
-	var q := PhysicsRayQueryParameters3D.create(pivot, want_pos, 1)
+	var q := PhysicsRayQueryParameters3D.create(pivot, want_pos, 1 | 16)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		d = maxf((hit.position as Vector3).distance_to(pivot) - 0.25, 0.35)
+	else:
+		d = _sin_ventana(base, pivot, want_pos, d)
 	_tp_d = minf(d, lerpf(_tp_d, d, clampf(rd * 3.0, 0.0, 1.0)))       # se acerca enseguida (pared), se aleja despacio
 	var pos := pivot + (want_pos - pivot).normalized() * _tp_d
 	var look := pivot + dv * 9.0 + Vector3.DOWN * lerpf(0.9, 0.3, k)
@@ -85,11 +104,70 @@ func _process(delta: float) -> void:
 		_shake_t += rd * 40.0
 		off = (r * sin(_shake_t * 1.3) + Vector3.UP * sin(_shake_t * 1.7 + 1.0)) * _shake * 0.03
 		_shake = move_toward(_shake, 0.0, rd * 1.6)
+	_pat_v += (-_pat * 300.0 - _pat_v * 24.0) * rd
+	_pat = clampf(_pat + _pat_v * rd, -0.05, 0.16)
+	_gol_v += (-_gol * 160.0 - _gol_v * 17.0) * rd
+	_gol += _gol_v * rd
+	pos -= dv * _pat * lerpf(1.0, 0.7, k)
+	look += (r * _gol.x + Vector3.UP * _gol.y) * 9.0
 	fov = lerpf(fov, lerpf(Opt.fov_3p, _fov_apuntar(), k), clampf(rd * 10.0, 0.0, 1.0))
 	var bas := Basis.looking_at((look - pos).normalized(), Vector3.UP)
+	if absf(_gol.x) > 0.0005:
+		bas = bas.rotated((look - pos).normalized(), _gol.x * 0.7)
 	if absf(ln) > 0.001:
 		bas = bas.rotated((look - pos).normalized(), -ln * deg_to_rad(LEAN_ROLL))       # la cabeza rota un poco hacia el lado
 	global_transform = Transform3D(bas, pos + off)
+	_ajustar_cerca(pos + off)
+
+## Plano cercano: 0,25 m rinde más precisión de profundidad (el Mali titila con valores chicos), pero con una pared a menos de medio metro la esquina de la
+## imagen la atravesaba: sólo en ese caso baja a 0,12.
+const CERCA_LIBRE := 0.25
+const CERCA_PARED := 0.12
+var _q_pared: PhysicsShapeQueryParameters3D
+func _ajustar_cerca(p: Vector3) -> void:
+	if _q_pared == null:
+		_q_pared = PhysicsShapeQueryParameters3D.new()
+		var e := SphereShape3D.new()
+		e.radius = 0.5
+		_q_pared.shape = e
+		_q_pared.collision_mask = 1 | 16
+	_q_pared.transform = Transform3D(Basis.IDENTITY, p)
+	near = CERCA_LIBRE if get_world_3d().direct_space_state.intersect_shape(_q_pared, 1).is_empty() else CERCA_PARED
+
+## Hombro: si hay una pared pegada de ese lado, el pivote se arrima al cuerpo. Sin esto quedaba ADENTRO de la pared (el rayo de la cámara, que nace ahí,
+## no la veía) y se miraba al otro lado del muro. Se acerca enseguida y se abre despacio.
+func _pivote_libre(centro: Vector3, corr: Vector3, rd: float) -> Vector3:
+	var l := corr.length()
+	var k := 1.0
+	if l > 0.02:
+		var n := corr / l
+		var q := PhysicsRayQueryParameters3D.create(centro, centro + n * (l + MARGEN), 1 | 16)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			k = clampf(((hit.position as Vector3).distance_to(centro) - MARGEN) / l, 0.0, 1.0)
+	_hom_k = minf(k, lerpf(_hom_k, k, clampf(rd * 4.0, 0.0, 1.0)))
+	return centro + corr * _hom_k + Vector3.UP * SUBE * (1.0 - _hom_k)
+
+## La cámara no sale por una VENTANA a espaldas del operador (quedaba afuera, mirando por el marco). Ventana = el rayo del medio pasa, pero abajo hay
+## antepecho y arriba dintel a la misma distancia. Una puerta (sin antepecho) o una cobertura baja (sin nada arriba) no la acercan.
+func _sin_ventana(base: Vector3, pivot: Vector3, want_pos: Vector3, d: float) -> float:
+	var h := want_pos - pivot
+	h.y = 0.0
+	if h.length() < 0.3:
+		return d
+	var esp := get_world_3d().direct_space_state
+	var bajo := Vector3(pivot.x, base.y + 0.55, pivot.z)
+	var alto := Vector3(pivot.x, base.y + 2.4, pivot.z)
+	var hb := esp.intersect_ray(PhysicsRayQueryParameters3D.create(bajo, bajo + h, 1))
+	if hb.is_empty():
+		return d
+	var ha := esp.intersect_ray(PhysicsRayQueryParameters3D.create(alto, alto + h, 1))
+	if ha.is_empty():
+		return d
+	var db := (hb.position as Vector3).distance_to(bajo)
+	if absf(db - (ha.position as Vector3).distance_to(alto)) > 0.35:
+		return d
+	return minf(d, maxf(db * (want_pos - pivot).length() / h.length() - 0.25, 0.35))
 
 ## Cuánto se corre la vista por el paso lateral (−1 … +1): velocidad de costado respecto de la vista, sólo yendo despacio (no corriendo ni
 ## en el aire) y sin inclinarse (la inclinación ya asoma la cabeza). No se corre a través de una pared.

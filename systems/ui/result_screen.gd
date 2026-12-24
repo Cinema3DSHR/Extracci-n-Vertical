@@ -87,7 +87,7 @@ func _btn(text: String, primary := false) -> Button:
 	b.add_theme_font_size_override("font_size", 24)
 	if primary:
 		b.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.TEXT, 10, UiTheme.TEXT, 2))
-		b.add_theme_stylebox_override("hover", UiTheme.box(Color(0.25, 0.25, 0.28), 10, UiTheme.TEXT, 2))
+		b.add_theme_stylebox_override("hover", UiTheme.box(Color(0.13, 0.16, 0.2), 3, UiTheme.ACCENT, 1))
 		b.add_theme_color_override("font_color", Color.WHITE)
 		b.add_theme_color_override("font_hover_color", Color.WHITE)
 	return b
@@ -125,7 +125,7 @@ func _money_panel(res: String) -> Control:
 	var pv := _panel("CRÉDITOS")
 	var v: VBoxContainer = pv[1]
 	var prog: Dictionary = result.get("progress", {})
-	var green := Color(0.1, 0.45, 0.2)
+	var green := UiTheme.OK
 	var total := 0
 	if res == "extraido":
 		var val := int(result.get("value", 0))
@@ -138,7 +138,7 @@ func _money_panel(res: String) -> Control:
 			_line(v, "Armas usadas cobradas (%d)" % (found.get("sold", []) as Array).size(), "+%d CR" % int(found.cr), green)
 			total += int(found.cr)
 	elif res == "muerto":
-		_line(v, "Perdiste lo que llevabas en los contenedores y lo saqueado", "-%d CR" % int(result.get("lost", 0)), Color(0.62, 0.14, 0.12))
+		_line(v, "Perdiste lo que llevabas en los contenedores y lo saqueado", "-%d CR" % int(result.get("lost", 0)), UiTheme.BAD)
 		_line(v, "Tus armas equipadas, casco y chaleco quedan en el depósito", "")
 	elif res == "rapida":
 		_line(v, "Premio de la partida rápida (equipo prestado: no se pierde nada)", "+%d CR" % int(prog.get("cr_quick", 0)), green)
@@ -182,7 +182,7 @@ func _progress_panel() -> Control:
 	for l in prog.get("levels", []):
 		var up := Label.new()
 		up.text = "▲ ¡SUBISTE AL NIVEL %d! (+%d CR)" % [int(l), Progression.level_reward(int(l))]
-		up.add_theme_color_override("font_color", Color(0.1, 0.45, 0.2))
+		up.add_theme_color_override("font_color", UiTheme.OK)
 		up.add_theme_font_size_override("font_size", 20)
 		v.add_child(up)
 	var ch := Label.new()
@@ -192,7 +192,7 @@ func _progress_panel() -> Control:
 	v.add_child(ch)
 	for c in Progression.contracts():
 		_line(v, ("✔ " if bool(c.done) else "• ") + Progression.contract_text(c), ("%d/%d" % [int(c.prog), int(c.goal)]) if not bool(c.done) else "+%d CR" % int(c.cr),
-			Color(0.1, 0.45, 0.2) if bool(c.done) else UiTheme.TEXT)
+			UiTheme.OK if bool(c.done) else UiTheme.TEXT)
 	var nb := Label.new()
 	nb.text = "Próxima partida: rivales de nivel %d (según tu nivel y cómo venís jugando)" % Progression.bot_level()
 	nb.add_theme_font_size_override("font_size", 15)

@@ -12,26 +12,13 @@ var _name_edit: LineEdit
 func _ready() -> void:
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = UiTheme.BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	const K := preload("res://systems/ui/kit_ui.gd")
+	K.fondo(self, "petrolera_torre", 0.26)
 	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
 	root.add_theme_constant_override("separation", 8)
 	add_child(root)
-	var top := HBoxContainer.new()
-	root.add_child(top)
-	var t := Label.new()
-	t.text = "RANKING"
-	t.add_theme_font_size_override("font_size", 38)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	var back := Button.new()
-	back.text = "VOLVER"
-	back.custom_minimum_size = Vector2(140, 0)
-	back.pressed.connect(func(): closed.emit())
-	top.add_child(back)
+	root.add_child(K.cabeza("RANKING", func(): closed.emit(), false))
 	_me = Label.new()
 	_me.add_theme_font_size_override("font_size", 20)
 	root.add_child(_me)
@@ -60,7 +47,7 @@ func _ready() -> void:
 
 func _row(cols: Array, bold := false, hl := false) -> Control:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", UiTheme.box(Color(0.85, 0.92, 1.0) if hl else Color.WHITE, 6, UiTheme.TEXT, 1))
+	p.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.ACCENT_DIM if hl else UiTheme.PANEL, 3, UiTheme.LINE, 1))
 	var h := HBoxContainer.new()
 	p.add_child(h)
 	var widths := [70, 0, 110, 110, 110, 110]

@@ -1,303 +1,218 @@
 class_name SettingsMenu
 extends PanelContainer
-## CONFIGURACIÓN: calidad gráfica (presets BAJA / MEDIA / ALTA para teléfonos de gama baja), calidad de render,
-## partículas, humo, explosiones, sombras, luces, decorado, fondo, FPS, audio y controles (sin rayos X ni cámara lenta desde el 22/12/2026).
-## Pestaña RENDIMIENTO: botón del captador (PerfProbe) que hace desaparecer objetos del mapa uno por uno para encontrar
-## lo que pone lento el juego, y muestra el informe.
+## AJUSTES y PAUSA (la misma pantalla en el menú y en la partida; si `juego` está puesto, el juego quedó en pausa y se puede SEGUIR o SALIR).
+## Secciones: CONTROLES · CÁMARA · IMAGEN · SONIDO. Cada valor se cambia con − y + (sin deslizadores: en el teléfono se movían solos al desplazar).
+## Las opciones de la partida viven en c90_options (user://c90.cfg) y las generales en Settings (user://settings.cfg).
 
 signal closed
-signal probe_requested
+signal salir
 
-const BakeOpt := preload("res://systems/map/bake_options.gd")
+const K := preload("res://systems/ui/kit_ui.gd")
+const Opt := preload("res://systems/map/c90_options.gd")
+const SECCIONES := [["CONTROLES", "hombro"], ["CÁMARA", "apuntar"], ["IMAGEN", "chispa"], ["SONIDO", "radar"]]
 
-var _rows := {}
-var _report: TextEdit
-var _preset_lbl: Label
-var _probe_status: Label
-var probe_available := true
+var juego = null                    ## c90_game en pausa, o null en el menú
+var _lista: VBoxContainer
+var _nav := {}
+var _sec := "CONTROLES"
 
 func _ready() -> void:
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bgs := StyleBoxFlat.new()
-	bgs.bg_color = UiTheme.BG
-	add_theme_stylebox_override("panel", bgs)
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 10)
-	add_child(outer)
-	# --- barra superior
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 14)
-	outer.add_child(top)
-	var bar := ColorRect.new()
-	bar.color = UiTheme.ACCENT
-	bar.custom_minimum_size = Vector2(6, 44)
-	top.add_child(bar)
-	var title := Label.new()
-	title.text = "CONFIGURACIÓN"
-	title.add_theme_font_size_override("font_size", 34)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(title)
-	_preset_lbl = Label.new()
-	_preset_lbl.add_theme_color_override("font_color", UiTheme.MUTED)
-	top.add_child(_preset_lbl)
-	top.add_child(_btn("✕  Cerrar", func(): closed.emit()))
-	# --- cuerpo: navegación a la izquierda, contenido a la derecha
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 14)
-	outer.add_child(body)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	Opt.load_opts()
+	add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.985 if juego == null else 0.93), 0, Color(), 0, 40, 26))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 36)
+	add_child(h)
 	var nav := VBoxContainer.new()
+	nav.custom_minimum_size = Vector2(270, 0)
 	nav.add_theme_constant_override("separation", 8)
-	nav.custom_minimum_size = Vector2(230, 0)
-	body.add_child(nav)
-	var panel := PanelContainer.new()
-	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(panel)
-	var stack := Control.new()
-	panel.add_child(stack)
-	var pages := {}
-	var nav_btns := {}
-	var show_page := func(n: String):
-		for k in pages:
-			(pages[k] as Control).visible = k == n
-			(nav_btns[k] as Button).button_pressed = k == n
-	var add_page := func(icon_name: String) -> VBoxContainer:
-		var sc := SafeScroll.new()
-		sc.set_anchors_preset(Control.PRESET_FULL_RECT)
-		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		stack.add_child(sc)
-		var v := VBoxContainer.new()
-		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		v.add_theme_constant_override("separation", 12)
-		sc.add_child(v)
-		pages[icon_name] = sc
-		var nb := Button.new()
-		nb.text = icon_name
-		nb.toggle_mode = true
-		nb.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		nb.custom_minimum_size = Vector2(0, 62)
-		nb.add_theme_font_size_override("font_size", 24)
-		nb.pressed.connect(func(): show_page.call(icon_name))
-		nav.add_child(nb)
-		nav_btns[icon_name] = nb
-		return v
-	# ---- Gráficos
-	var g: VBoxContainer = add_page.call("🖥  Gráficos")
-	_head(g, "Calidad general")
-	var pr := HBoxContainer.new()
-	pr.add_theme_constant_override("separation", 10)
-	g.add_child(pr)
-	for i in 3:
-		var lv := i
-		pr.add_child(_btn(Settings.LEVELS[i].to_upper(), func():
-			Settings.preset(lv)
-			_refresh()))
-	var note := Label.new()
-	note.text = "La calidad cambia la sangre y los fragmentos. Resolución, sombras y luces son fijas: el mapa ya trae su luz."
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_color_override("font_color", UiTheme.MUTED)
-	g.add_child(note)
-	_head(g, "Imagen")
-	_option(g, "fps_target", "FPS objetivo", ["30", "60"], [30, 60])
-	_check(g, "fog_war", "Tapar el piso de arriba")
-	_check(g, "paint_lights", "Luces pintadas en los focos")
-	var ph := _row(g, "Mapa prerenderizado: sin sombreado ni luces del motor")
-	var pcb := CheckBox.new()
-	pcb.set_pressed_no_signal(BakeOpt.clean)
-	pcb.toggled.connect(func(on: bool): BakeOpt.set_clean(on))
-	ph.add_child(pcb)
-	# ---- Efectos
-	var e: VBoxContainer = add_page.call("💥  Efectos")
-	_head(e, "Partículas")
-	_option(e, "particles", "Chispas, polvo y sangre", Settings.LEVELS)
-	_head(e, "Impactos")
-	_slider(e, "camera_shake", "Vibración de cámara", 0.0, 1.0, 0.1, true)
-	_head(e, "Láser")
-	_check(e, "laser", "Láser del arma (jugador)")
-	_check(e, "laser_enemies", "Láser de los enemigos")
-	# ---- Cámara y juego
-	var j: VBoxContainer = add_page.call("🎥  Cámara")
-	_head(j, "Encuadre")
-	_slider(j, "camera_distance", "Distancia de la cámara (menos = más cerca)", 6.0, 14.0, 0.5, false)
-	_slider(j, "cam_height", "Altura", 0.0, 4.0, 0.1, false)
-	_slider(j, "cam_offset_x", "Desplazamiento horizontal", -3.0, 3.0, 0.1, false)
-	_slider(j, "cam_offset_y", "Desplazamiento vertical", -2.0, 2.0, 0.1, false)
-	_slider(j, "cam_follow", "Velocidad de seguimiento", 1.0, 12.0, 0.5, false)
-	_slider(j, "cam_fov", "Zoom (campo visual, grados)", 25.0, 60.0, 1.0, false)
-	_slider(j, "cam_aim_lead", "Adelanto hacia donde apuntás", 0.0, 4.0, 0.1, false)
-	j.add_child(_btn("↺  Restablecer cámara y apuntado", func():
-		Settings.reset_camera_aim()
-		_refresh()))
-	_check(j, "haptics", "Vibración del teléfono al recibir daño")
-	_check(j, "show_fps", "Mostrar FPS y llamadas de dibujo")
-	# ---- Audio
-	var a: VBoxContainer = add_page.call("🔊  Audio")
-	_head(a, "Volumen")
-	_slider(a, "vol_master", "General", 0.0, 1.0, 0.05, true)
-	_slider(a, "vol_sfx", "Efectos (disparos, golpes)", 0.0, 1.0, 0.05, true)
-	_slider(a, "vol_ambient", "Ambiente (viento, lluvia, generador)", 0.0, 1.0, 0.05, true)
-	# ---- Controles
-	var c: VBoxContainer = add_page.call("🎮  Controles")
-	_head(c, "Disposición táctil")
-	var ed := _btn("✥  EDITAR DISPOSICIÓN: mover y agrandar botones", func(): _open_editor())
-	ed.custom_minimum_size = Vector2(0, 64)
-	ed.add_theme_color_override("font_color", UiTheme.ACCENT)
-	c.add_child(ed)
-	_check(c, "ctl_mirror", "Modo zurdo (espejar los controles)")
-	_slider(c, "joystick_size", "Tamaño general de joysticks y botones", 0.7, 1.6, 0.05, false)
-	_slider(c, "ctl_opacity", "Transparencia de los controles", 0.2, 1.0, 0.05, true)
-	_head(c, "Apuntado")
-	_slider(c, "aim_sens_h", "Sensibilidad horizontal", 0.2, 1.5, 0.05, false)
-	_slider(c, "aim_sens_v", "Sensibilidad vertical", 0.2, 1.5, 0.05, false)
-	_slider(c, "aim_deadzone", "Zona muerta del joystick", 0.05, 0.5, 0.01, false)
-	_slider(c, "aim_curve", "Respuesta (más = más fino cerca del centro)", 1.0, 3.0, 0.1, false)
-	_slider(c, "aim_max_speed", "Velocidad máxima de giro (°/s)", 60.0, 360.0, 10.0, false)
-	_slider(c, "aim_smooth", "Suavizado del apuntado", 0.0, 0.8, 0.05, false)
-	_check(c, "auto_fire_stick", "Disparar al llevar el joystick derecho al borde")
-	_head(c, "Teclado y mouse")
-	var kb := Label.new()
-	kb.text = "A / D mover · Shift correr · Ctrl sigilo · W / S escaleras · Espacio saltar · Mouse apuntar · Clic disparar\nR recargar · G granada · F golpe · E usar · Q cambiar arma · 1-4 armas · C agacharse · H curar · Tab inventario · Esc pausa"
-	kb.add_theme_color_override("font_color", UiTheme.MUTED)
-	kb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	c.add_child(kb)
-	# ---- Rendimiento
-	var r: VBoxContainer = add_page.call("📈  Rendimiento")
-	_head(r, "Captador de rendimiento")
-	var info := Label.new()
-	info.text = "(El captador de la torre se retiró con los mapas de costado: queda el último informe guardado.) Antes recorría la torre y hacía DESAPARECER una cosa por vez (luces, sombras, decorado, fondo, cajas, personajes, partículas…) y después los objetos más pesados, midiendo cuánto se gana con cada uno. Al final muestra qué pesa más y lo guarda en informe_rendimiento.txt."
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_theme_color_override("font_color", UiTheme.MUTED)
-	r.add_child(info)
-	var rb := HBoxContainer.new()
-	rb.add_theme_constant_override("separation", 10)
-	r.add_child(rb)
-	rb.add_child(_btn("Copiar informe", func():
-		if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-			DisplayServer.clipboard_set(_report.text)))
-	_probe_status = Label.new()
-	r.add_child(_probe_status)
-	_report = TextEdit.new()
-	_report.editable = false
-	_report.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_report.custom_minimum_size = Vector2(0, 300)
-	_report.add_theme_font_size_override("font_size", 15)
-	r.add_child(_report)
-	if FileAccess.file_exists("user://informe_rendimiento.txt"):
-		_report.text = FileAccess.get_file_as_string("user://informe_rendimiento.txt")
-	show_page.call("🖥  Gráficos")
-	_refresh()
+	h.add_child(nav)
+	nav.add_child(K.texto("PAUSA" if juego else "AJUSTES", 46, K.TEXTO, 800))
+	if juego:
+		nav.add_child(K.texto(str(juego.map.d.get("nombre", "LABORATORIO LAB-02")), 18, K.SUAVE, 500))
+		var b := K.boton("SEGUIR", "jugar", Vector2(270, 58), "fuerte", 23)
+		b.pressed.connect(func(): closed.emit())
+		nav.add_child(b)
+	var sp := Control.new()
+	sp.custom_minimum_size = Vector2(0, 8)
+	nav.add_child(sp)
+	for s in SECCIONES:
+		var b := K.boton(s[0], s[1], Vector2(270, 52), "plano", 21)
+		b.pressed.connect(_abrir.bind(s[0]))
+		nav.add_child(b)
+		_nav[s[0]] = b
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	nav.add_child(fill)
+	var fin := K.boton("SALIR DE LA PARTIDA" if juego else "VOLVER", "salir" if juego else "atras", Vector2(270, 52))
+	fin.pressed.connect(func(): if juego: salir.emit() else: closed.emit())
+	nav.add_child(fin)
+	var sc := SafeScroll.new()
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	h.add_child(sc)
+	_lista = VBoxContainer.new()
+	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lista.add_theme_constant_override("separation", 0)
+	sc.add_child(_lista)
+	_abrir(_sec)
 
-func _head(parent: Control, text: String) -> void:
-	var l := Label.new()
-	l.text = text.to_upper()
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_color", UiTheme.ACCENT)
-	parent.add_child(l)
-	var sep := HSeparator.new()
-	parent.add_child(sep)
+func _abrir(s: String) -> void:
+	_sec = s
+	for n in _nav:
+		var on: bool = n == s
+		(_nav[n] as Button).add_theme_color_override("font_color", K.FUERTE if on else K.SUAVE)
+		(_nav[n] as Button).add_theme_color_override("icon_normal_color", K.FUERTE if on else K.SUAVE)
+	for c in _lista.get_children():
+		_lista.remove_child(c)
+		c.queue_free()
+	match s:
+		"CONTROLES":
+			_accion("Mover y agrandar los botones de la pantalla", "EDITAR", "tamano", _editor)
+			_si("Nombre debajo de cada botón", func(): return Opt.leyendas, func(v): Opt.leyendas = v; _redibujar())
+			_paso("Tamaño de botones y joystick", 0.7, 1.6, 0.05, func(): return Settings.joystick_size, func(v): Settings.joystick_size = v, "%d %%", 100.0)
+			_paso("Opacidad de los controles", 0.2, 1.0, 0.1, func(): return Settings.ctl_opacity, func(v): Settings.ctl_opacity = v, "%d %%", 100.0)
+			_si("Zurdo (espejar los controles)", func(): return Settings.ctl_mirror, func(v): Settings.ctl_mirror = v)
+			_paso("Sensibilidad para girar", 0.2, 2.5, 0.05, func(): return Settings.aim_sens_h, func(v): Settings.aim_sens_h = v)
+			_paso("Sensibilidad para subir y bajar", 0.2, 2.5, 0.05, func(): return Settings.aim_sens_v, func(v): Settings.aim_sens_v = v)
+			_si("Invertir arriba y abajo", func(): return Opt.invertir_y, func(v): Opt.invertir_y = v)
+			_si("Segundo botón de disparo, a la derecha", func(): return Opt.fire2, func(v): Opt.fire2 = v)
+			_paso("   su lugar, de izquierda a derecha", 0.5, 0.97, 0.02, func(): return Opt.fire2_x, func(v): Opt.fire2_x = v, "%d %%", 100.0)
+			_paso("   su lugar, de arriba a abajo", 0.1, 0.95, 0.02, func(): return Opt.fire2_y, func(v): Opt.fire2_y = v, "%d %%", 100.0)
+			_si("Vibración del teléfono", func(): return Settings.haptics, func(v): Settings.haptics = v)
+			if juego:
+				_si("Cambiar de hombro solo al inclinarse", func(): return juego.player.shoulder_auto, func(v): juego.player.shoulder_auto = v)
+		"CÁMARA":
+			_paso("Campo visual", 50.0, 90.0, 2.0, func(): return Opt.fov_3p, func(v): Opt.fov_3p = v, "%d °")
+			_paso("Distancia detrás del operador", 1.4, 4.5, 0.1, func(): return Opt.dist_3p, func(v): Opt.dist_3p = v, "%.1f m")
+			_paso("Corrida hacia el hombro", 0.0, 0.9, 0.05, func(): return Opt.lado_3p, func(v): Opt.lado_3p = v, "%.2f m")
+			_paso("Sacudida al tirar y al recibir", 0.0, 1.0, 0.1, func(): return Settings.camera_shake, func(v): Settings.camera_shake = v, "%d %%", 100.0)
+			_si("Láser de tu arma", func(): return Settings.laser, func(v): Settings.laser = v)
+			_si("Láser de los rivales", func(): return Settings.laser_enemies, func(v): Settings.laser_enemies = v)
+			_paso("Velocidad de marcha", 0.8, 4.0, 0.1, func(): return Opt.vel, func(v): Opt.vel = v, "%.1f m/s")
+			_accion("Cámara, marcha y botón extra como vienen de fábrica", "RESTAURAR", "recargar", _restaurar)
+		"IMAGEN":
+			_lista_op("Cuadros por segundo", ["30", "60"], func(): return 0 if Settings.fps_target <= 30 else 1, func(i): Settings.set_value("fps_target", 30 if i == 0 else 60))
+			_lista_op("Sangre, chispas y polvo", ["BAJA", "MEDIA", "ALTA"], func(): return clampi(Settings.quality_preset, 0, 2), func(i): Settings.preset(i))
+			_si("Todo el mapa en alta calidad (se aplica al volver a entrar)", func(): return Opt.mapa_todo_alta, func(v): Opt.mapa_todo_alta = v)
+			_si("Personajes con la luz del mapa", func(): return Opt.estilo == 1, func(v): Opt.estilo = 1 if v else 0)
+			_si("Mostrar cuadros por segundo", func(): return Settings.show_fps, func(v): Settings.show_fps = v)
+		"SONIDO":
+			_paso("General", 0.0, 1.0, 0.05, func(): return Settings.vol_master, func(v): Settings.set_value("vol_master", v), "%d %%", 100.0)
+			_paso("Disparos y golpes", 0.0, 1.0, 0.05, func(): return Settings.vol_sfx, func(v): Settings.set_value("vol_sfx", v), "%d %%", 100.0)
+			_paso("Ambiente", 0.0, 1.0, 0.05, func(): return Settings.vol_ambient, func(v): Settings.set_value("vol_ambient", v), "%d %%", 100.0)
 
-func _open_editor() -> void:
+# ---------------------------------------------------------------- filas
+
+func _fila(t: String) -> HBoxContainer:
+	var p := PanelContainer.new()
+	var s := K.caja(Color(0, 0, 0, 0), 0, K.LINEA, 0, 6, 7)
+	s.border_width_bottom = 1
+	p.add_theme_stylebox_override("panel", s)
+	var h := HBoxContainer.new()
+	h.custom_minimum_size = Vector2(0, 46)
+	h.add_theme_constant_override("separation", 8)
+	p.add_child(h)
+	var l := K.texto(t, 21, K.TEXTO, 500)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.clip_text = true
+	h.add_child(l)
+	_lista.add_child(p)
+	return h
+
+func _guardar() -> void:
+	Opt.save()
+	Settings.save_settings()
+	Settings.changed.emit()
+	if juego:
+		juego.hud._layout()
+
+func _paso(t: String, lo: float, hi: float, st: float, lee: Callable, pone: Callable, f := "%.2f", k := 1.0) -> void:
+	var h := _fila(t)
+	var v := K.texto("", 21, K.FUERTE, 700)
+	v.custom_minimum_size = Vector2(92, 0)
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var ver := func(): v.text = f % (roundf(float(lee.call()) * k * 100.0) / 100.0)
+	for sg in [-1.0, 1.0]:
+		var b := K.boton("−" if sg < 0.0 else "+", "", Vector2(58, 46), "", 26)
+		b.pressed.connect(func():
+			pone.call(clampf(snappedf(float(lee.call()) + sg * st, st), lo, hi))
+			ver.call()
+			_guardar())
+		h.add_child(b)
+		if sg < 0.0:
+			h.add_child(v)
+	ver.call()
+
+func _si(t: String, lee: Callable, pone: Callable) -> void:
+	var h := _fila(t)
+	var b := Llave.new()
+	b.on = bool(lee.call())
+	b.custom_minimum_size = Vector2(64, 46)
+	b.cambio.connect(func(v: bool):
+		pone.call(v)
+		_guardar())
+	h.add_child(b)
+
+func _lista_op(t: String, ops: Array, lee: Callable, pone: Callable) -> void:
+	var h := _fila(t)
+	var bs: Array = []
+	var ver := func():
+		for i in bs.size():
+			var on: bool = i == int(lee.call())
+			(bs[i] as Button).add_theme_stylebox_override("normal", K.caja(K.FUERTE if on else Color(K.PIZARRA, 0.9), 2, K.LINEA, 0 if on else 1))
+			(bs[i] as Button).add_theme_color_override("font_color", K.NOCHE if on else K.TEXTO)
+	for i in ops.size():
+		var b := K.boton(ops[i], "", Vector2(92, 46))
+		b.pressed.connect(func():
+			pone.call(i)
+			ver.call()
+			_guardar())
+		bs.append(b)
+		h.add_child(b)
+	ver.call()
+
+func _accion(t: String, b_t: String, ic: String, cb: Callable) -> void:
+	var b := K.boton(b_t, ic, Vector2(180, 46))
+	b.pressed.connect(cb)
+	_fila(t).add_child(b)
+
+func _redibujar() -> void:
+	if juego:
+		for b in juego.hud.buttons.values():
+			b.queue_redraw()
+
+func _restaurar() -> void:
+	Opt.reset()
+	Settings.reset_camera_aim()
+	_guardar()
+	_abrir(_sec)
+
+func _editor() -> void:
 	var ce := ControlsEditor.new()
 	get_parent().add_child(ce)
 	ce.closed.connect(func():
 		ce.queue_free()
-		_refresh())
+		_abrir(_sec))
 
-func set_probe_status(t: String) -> void:
-	_probe_status.text = t
-
-func set_report(t: String) -> void:
-	_report.text = t
-
-func _tab(tabs: TabContainer, name_: String) -> VBoxContainer:
-	var sc := SafeScroll.new()
-	sc.name = name_
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	tabs.add_child(sc)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 10)
-	sc.add_child(v)
-	return v
-
-func _btn(t: String, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = t
-	b.custom_minimum_size = Vector2(150, 54)
-	b.add_theme_font_size_override("font_size", 20)
-	b.pressed.connect(func():
-		Sfx.play_ui("ui_click", -6.0)
-		cb.call())
-	return b
-
-func _row(parent: Control, label: String) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	var l := Label.new()
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.text = label
-	l.custom_minimum_size = Vector2(380, 0)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.add_theme_font_size_override("font_size", 20)
-	h.add_child(l)
-	parent.add_child(h)
-	return h
-
-func _option(parent: Control, key: String, label: String, items: Array, values := []) -> void:
-	var h := _row(parent, label)
-	var ob := OptionButton.new()
-	ob.custom_minimum_size = Vector2(300, 54)
-	ob.add_theme_font_size_override("font_size", 20)
-	for it in items:
-		ob.add_item(str(it))
-	ob.item_selected.connect(func(i: int):
-		Settings.set_value(key, values[i] if not values.is_empty() else i)
-		_refresh())
-	h.add_child(ob)
-	_rows[key] = [ob, values]
-
-func _slider(parent: Control, key: String, label: String, mn: float, mx: float, st: float, pct: bool) -> void:
-	var h := _row(parent, label)
-	var s := HSlider.new()
-	s.min_value = mn
-	s.max_value = mx
-	s.step = st
-	s.custom_minimum_size = Vector2(300, 48)
-	var v := Label.new()
-	v.custom_minimum_size = Vector2(80, 0)
-	s.value_changed.connect(func(x: float):
-		v.text = ("%d%%" % int(round(x * 100.0))) if pct else "%.2f" % x
-		if not is_equal_approx(float(Settings.get(key)), x):
-			Settings.set_value(key, x)
-			_refresh_preset())
-	h.add_child(s)
-	h.add_child(v)
-	_rows[key] = [s, []]
-
-func _check(parent: Control, key: String, label: String) -> void:
-	var h := _row(parent, label)
-	var cb := CheckBox.new()
-	cb.toggled.connect(func(on: bool):
-		Settings.set_value(key, on)
-		_refresh_preset())
-	h.add_child(cb)
-	_rows[key] = [cb, []]
-
-func _refresh() -> void:
-	for key in _rows:
-		var ctl = _rows[key][0]
-		var values: Array = _rows[key][1]
-		var v = Settings.get(key)
-		if ctl is OptionButton:
-			var idx: int = values.find(v) if not values.is_empty() else int(v)
-			(ctl as OptionButton).select(clampi(idx, 0, (ctl as OptionButton).item_count - 1))
-		elif ctl is HSlider:
-			(ctl as HSlider).set_value_no_signal(float(v))
-			((ctl as HSlider).get_parent().get_child(2) as Label).text = "%d%%" % int(round(float(v) * 100.0)) if float((ctl as HSlider).max_value) <= 1.0 else "%.2f" % float(v)
-		elif ctl is CheckBox:
-			(ctl as CheckBox).set_pressed_no_signal(bool(v))
-	_refresh_preset()
-
-func _refresh_preset() -> void:
-	_preset_lbl.text = "Calidad: " + Settings.PRESETS[Settings.quality_preset]
+## Llave de encendido: riel fino y perilla.
+class Llave extends Control:
+	signal cambio(v: bool)
+	const KU := preload("res://systems/ui/kit_ui.gd")
+	var on := false
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and not e.pressed and Rect2(Vector2.ZERO, size).has_point(e.position):
+			on = not on
+			Sfx.play_ui("ui_click", -12.0)
+			cambio.emit(on)
+			queue_redraw()
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := Rect2(c - Vector2(28, 14), Vector2(56, 28))
+		var s := KU.caja(KU.FUERTE if on else Color(KU.PIZARRA, 0.95), 14, KU.LINEA, 0 if on else 1)
+		draw_style_box(s, r)
+		draw_circle(c + Vector2(14 if on else -14, 0), 10.0, KU.NOCHE if on else KU.SUAVE)

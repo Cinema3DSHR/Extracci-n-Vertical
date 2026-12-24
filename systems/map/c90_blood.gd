@@ -116,7 +116,7 @@ static func _cabe_pared(p: Vector3, n: Vector3, w: float, h: float) -> bool:
 static func _material() -> StandardMaterial3D:
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
-		_mat.albedo_texture = Blood._stain_tex()
+		_mat.albedo_texture = Blood.instance._stain_mat.albedo_texture if Blood.instance else Blood._stain_tex()   # la misma (dibujarla otra vez trababa)
 		_mat.albedo_color = Color(0.5, 0.03, 0.03, 0.8)
 		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

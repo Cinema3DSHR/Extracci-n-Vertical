@@ -1,0 +1,66 @@
+# Mapas y modos (0.94 · 24/12/2026)
+
+Siete mapas prerenderizados y nueve modos, todos jugables contra bots. Pedido del dueño (23/12): seis mapas nuevos con el estilo y la compresión
+del laboratorio, «frenéticos, muy intuitivos, con varias opciones», sin trabas ni lugares inaccesibles; modos de juego; menú con fotos.
+
+## 1. Qué se investigó y qué se aplicó
+
+| Regla | De dónde sale | Cómo quedó |
+|---|---|---|
+| Tres carriles legibles, con cruces entre ellos | [GamesRadar: cómo se hace un gran mapa de CoD](https://www.gamesradar.com/how-to-build-a-great-call-of-duty-multiplayer-map-according-to-the-players-that-know-the-game-best), [Game Developer: análisis de trazados](https://gamedeveloper.com/design/analyzing-level-layouts-to-improve-level-design-in-competitive-fps) | Rutas que no se pisan entre las dos bases, contadas por el validador (`rutas_min`): 4 en represa, petrolera, barco y hospital; 3 en PATIO 9; 2 en el tren (adentro y techos) |
+| Que el recorrido fluya en círculo, sin callejones | [Deathmatch Map Design: The Architecture of Flow](https://www.gamedeveloper.com/design/deathmatch-map-design-the-architecture-of-flow) | A todos los ambientes se llega desde las dos bases, sin rincones encerrados |
+| Cuellos de botella pocos y con rodeo | [GameDev.net: choke and capture points](https://gamedev.net/blogs/entry/1825626-mechanics-2-choke-and-capture-points) | Si un paso está tomado hay otro: nunca una única puerta entre los dos equipos |
+| Un punto que se recuerda y ordena el mapa | [80.lv: multijugador de The Last of Us](https://80.lv/articles/the-last-of-us-multiplayer-level-design-process/) | Grúa, torre de perforación, casa del barco, patio del hospital, cascada, locomotora |
+| El peso de un arma es animación + sonido + cámara | [PC Gamer: el combate de Tölva](https://www.pcgamer.com/the-secret-to-the-signal-from-tlvas-punchy-combat), [What makes a good game gun](https://pcgamer.com/what-makes-a-good-game-gun), [Weapon feel](https://www.wayline.io/blog/weapon-feel-indie-games) | Retroceso que se queda, arma que patea, cámara, casquillo, eco lejano |
+| El tirador debe poder aprender el arma | [EA: gunplay de Battlefield V](https://www.ea.com/games/battlefield/news/gunplay-weapons-improvements-features-battlefield-5) | Los primeros tiros van a la mira; correr, girar de golpe y la ráfaga larga los abren, y se recupera sola |
+
+## 2. Los mapas
+
+| Id | Nombre | Ambientes / niveles | Jugadores | Lo que se aprende jugándolo | Chico |
+|---|---|---|---|---|---|
+| `represa` | LA REPRESA | 32 / 3 | 4–12 | Arriba se ve todo pero no hay dónde esconderse; abajo, las turbinas tapan los pasos | Sólo la central (6) |
+| `petrolera` | PLATAFORMA TIFÓN | 20 / 3 | 4–12 | El que tiene la torre manda; la rejilla de abajo es la respuesta | Sólo la torre (6) |
+| `tren` | EXPRESO 47 | 12 / 2 | 4–12 | Por adentro o por los techos: siempre hay dos maneras de llegar | Vagones: 5, 7, 9 u 11 |
+| `barco` | EL AUSTRAL | 23 / 3 | 4–12 | El que sube y baja manda sobre el que espera | Casa y máquinas (6) |
+| `hospital` | HOSPITAL SAN TELMO | 27 / 2 | 4–12 | Las alas claras son rápidas, las oscuras son tuyas | Patio y alas (8) |
+| `laboratorio` | LAB-02 | 49 / 3 | 4–12 | Galería, puente o túnel: tres caminos que se cruzan en el núcleo | — |
+| `contenedores` | PATIO 9 | 6 / 2 | 2–8 | Volvés a entrar y ya estás peleando | — |
+
+«Chico» cierra pasos con cosas del lugar (`tamanos.chico` del mapa) y achica la pelea: mismo mapa, menos gente. El tren es modular: los
+vagones se repiten con variantes y hay una versión del mapa y de la red de caminos por largo (`mapa_5.json`, `nav_5.json`…).
+
+## 3. Los modos (`data/modos.json`, `systems/modes/partida.gd`)
+
+DUELO por equipos · CONQUISTA de zonas · VAGONES (sólo el tren) · REY DE LA COLINA · BOMBA · EXTRACCIÓN DEL MALETÍN · LOCALIZÁ Y DESTRUÍ («caza»)
+· TODOS CONTRA TODOS · PRÁCTICA. Metas, minutos y tiempo de reaparición están en el JSON. Al terminar, `premios.gd` paga experiencia y créditos y
+anota los contratos del día (`data/economy.json`: bajas, victorias, tiros a la cabeza, ganar en un mapa o en un modo).
+
+**Bots** (`systems/ai/bot_tactico.gd`): caminan por la red de cada mapa (`nav_mapa.gd`), oyen los tiros, miran por turnos, reaccionan con demora
+humana, tiran ráfagas, se cubren para recargar y no atraviesan paredes con la vista. Lejos del jugador se simulan con cuentas simples: por eso
+entran 12. En duelo cada equipo empuja hacia el medio por caminos distintos.
+
+## 4. Cómo se hace un mapa
+
+1. **Trazado:** `tools/mapas/<id>.py` (usa `kit.py`, `piezas.py`, `catalogo.py`) escribe `assets/mapas/<id>/mapa.json`: una sola descripción para
+   Godot (colisiones, pisos, zonas, bases) y para Blender (geometría, materiales, luces).
+2. **Validador:** `python3 tools/mapas/validar.py <id>` debe dar **0 fallas**: escaleras con huella y altura reales, 1,95 m libres, puertas de
+   1,0 × 2,05 m, nada encerrado, cupo por ambiente, rutas independientes entre bases, barandas en los bordes. Escribe también `nav.json`.
+3. **Horneado (Cinema3DSHR, 60 máquinas):** `tools/mapas/enviar.sh`; flujo `hornear_mapas.yml`. Cada zona sale con su malla y un atlas a
+   **70 px/m, igual que el laboratorio**. Sólo se hornea lo que un jugador puede ver. Exteriores: atlas de 2048² como máximo, lo lejano a 1 px/m
+   con textura de detalle repetida; el cielo es una imagen chica y el agua es un shader liviano (idea del agua de Black Veil), no horneada.
+4. **Integrar:** `python3 tools/mapas/preparar.py <id> <mapa.tar>` (también limpia franjas negras y juntas con `coplanares.py`: 1 a 2 min por mapa) (y `--fotos` para el menú) → `godot --headless --path . --import` →
+   `python3 tools/mapas/catalogo_menu.py` (plano y datos del menú, `data/mapas.json`).
+5. **Mirar y jugar:** `tests/mapa_shots.tscn` (fotos) y `tests/partida_prueba.tscn -- <mapa> <modo> <segundos> - <por equipo> [chico|-] [_variante]`
+   (partida sola: bajas por minuto, trabados, fuera del mapa, cuadros lentos).
+
+En el juego los carga `systems/map/mapa_horneado.gd` (hereda de `laboratorio_map.gd`): nada de luces, sombras ni niebla de Godot.
+
+## 5. Descarga
+
+El lanzador de la APK baja sólo lo imprescindible (código, personajes, laboratorio y PATIO 9). Los otros mapas son paquetes `mapa_<id>` con
+`required: false`: se bajan de a uno desde el menú (`systems/core/paquetes.gd`), por partes de 16 MB que se retoman si se corta, con verificación
+SHA-256. Prueba local: `tools/test_mapas.sh <id>`.
+
+## 6. Medido y no medido
+
+En el contenedor (no en el teléfono): ver `docs/CHANGELOG.md` 0.94. **Ningún mapa nuevo se probó todavía en el Z2356.**

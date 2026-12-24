@@ -5,6 +5,8 @@ extends Control
 
 signal closed
 
+const K := preload("res://systems/ui/kit_ui.gd")
+
 var _mode := "login"            ## login | register | recover
 var _mail: LineEdit
 var _pass: LineEdit
@@ -15,12 +17,11 @@ var _box: VBoxContainer
 func _ready() -> void:
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = UiTheme.BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	K.fondo(self, "barco_puente", 0.26)
 	var sc := SafeScroll.new()
-	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
+	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
+	sc.anchor_right = 0.0
+	sc.offset_right = 24 + 720                     # una columna: los campos no se estiran a todo el ancho
 	add_child(sc)
 	_box = VBoxContainer.new()
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -39,16 +40,7 @@ func _lbl(t: String, size := 18, col := UiTheme.TEXT) -> Label:
 	return l
 
 func _head(title: String) -> void:
-	var top := HBoxContainer.new()
-	_box.add_child(top)
-	var t := _lbl(title, 36)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	var back := Button.new()
-	back.text = "VOLVER"
-	back.custom_minimum_size = Vector2(140, 0)
-	back.pressed.connect(func(): closed.emit())
-	top.add_child(back)
+	_box.add_child(K.cabeza(title, func(): closed.emit(), false))
 
 func _build() -> void:
 	for c in _box.get_children():
@@ -71,7 +63,7 @@ func _field(label: String, secret := false, placeholder := "") -> LineEdit:
 func _build_login() -> void:
 	_head("CUENTA")
 	if not Online.available():
-		_box.add_child(_lbl("El modo en línea no está configurado en esta versión.", 18, Color(0.75, 0.15, 0.1)))
+		_box.add_child(_lbl("El modo en línea no está configurado en esta versión.", 18, UiTheme.BAD))
 		return
 	var tabs := HBoxContainer.new()
 	_box.add_child(tabs)
@@ -94,12 +86,16 @@ func _build_login() -> void:
 	if _mode == "register":
 		_name = _field("Nombre de jugador (3 a 20 letras; es el que ven los demás)", false, "Operador")
 		_name.max_length = 20
-	_msg = _lbl("", 16, Color(0.75, 0.15, 0.1))
+	_msg = _lbl("", 16, UiTheme.BAD)
 	_box.add_child(_msg)
 	var go := Button.new()
 	go.text = "ENTRAR" if _mode == "login" else "CREAR MI CUENTA"
 	go.custom_minimum_size = Vector2(0, 54)
 	go.add_theme_font_size_override("font_size", 22)
+	go.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.ACCENT, 2))
+	go.add_theme_stylebox_override("hover", UiTheme.box(UiTheme.ACCENT.lightened(0.12), 2))
+	go.add_theme_color_override("font_color", UiTheme.BG)
+	go.add_theme_color_override("font_hover_color", UiTheme.BG)
 	go.pressed.connect(func(): _submit(go))
 	_box.add_child(go)
 	if _mode == "login":
@@ -148,7 +144,7 @@ func _build_recover() -> void:
 		if is_instance_valid(ask):
 			ask.disabled = false
 			_msg.text = e if e != "" else "Si ese correo tiene una cuenta, te mandamos un mensaje. Revisá también el spam."
-			_msg.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1) if e != "" else UiTheme.MUTED))
+			_msg.add_theme_color_override("font_color", UiTheme.BAD if e != "" else UiTheme.MUTED))
 	go.pressed.connect(func():
 		go.disabled = true
 		_msg.text = "Comprobando…"
@@ -156,7 +152,7 @@ func _build_recover() -> void:
 		if e != "" and is_instance_valid(go):
 			go.disabled = false
 			_msg.text = e
-			_msg.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1)))
+			_msg.add_theme_color_override("font_color", UiTheme.BAD))
 
 func _submit(btn: Button) -> void:
 	if _mail.text.strip_edges() == "" or _pass.text == "":
@@ -173,7 +169,7 @@ func _submit(btn: Button) -> void:
 	if err != "" and is_instance_valid(btn):
 		btn.disabled = false
 		_msg.text = err
-		_msg.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1))
+		_msg.add_theme_color_override("font_color", UiTheme.BAD)
 
 ## Borrar la cuenta pide escribir BORRAR para confirmar (no se puede deshacer).
 func _ask_delete() -> void:
@@ -228,7 +224,7 @@ func _build_account() -> void:
 	_box.add_child(_msg)
 	var del := Button.new()
 	del.text = "BORRAR MI CUENTA"
-	del.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1))
+	del.add_theme_color_override("font_color", UiTheme.BAD)
 	del.pressed.connect(_ask_delete)
 	_box.add_child(del)
 	_box.add_child(_lbl("LOGROS", 24))
@@ -243,10 +239,10 @@ func _build_account() -> void:
 		var on: bool = unlocked.has(k)
 		n += 1 if on else 0
 		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", UiTheme.box(Color(0.9, 0.96, 0.9) if on else Color(0.95, 0.95, 0.96), 8, UiTheme.TEXT if on else UiTheme.MUTED, 1))
+		p.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.ACCENT_DIM if on else UiTheme.PANEL_HI, 8, UiTheme.TEXT if on else UiTheme.MUTED, 1))
 		var h := HBoxContainer.new()
 		p.add_child(h)
-		h.add_child(_lbl("✔" if on else "○", 22, Color(0.1, 0.5, 0.2) if on else UiTheme.MUTED))
+		h.add_child(_lbl("✔" if on else "○", 22, UiTheme.ACCENT if on else UiTheme.MUTED))
 		var tv := VBoxContainer.new()
 		tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(tv)

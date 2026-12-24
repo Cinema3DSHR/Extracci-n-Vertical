@@ -22,9 +22,9 @@ func setup(h, cam, pl) -> void:
 	player = pl
 	process_physics_priority = -20
 	fire2 = Hud.TouchButton.new()
-	fire2.label = "◎"
-	fire2.radius = 46.0
-	fire2.tint = Color(1.0, 0.45, 0.3)
+	fire2.icono = "disparo"
+	fire2.radius = 42.0
+	fire2.tint = Color(1.0, 0.42, 0.32)
 	fire2.name = "Btn_fire2"
 	fire2.visible = false
 	hud.add_child(fire2)
@@ -42,10 +42,10 @@ func _process(_dt: float) -> void:
 	if on:
 		hud.right_stick.size = Vector2.ZERO          # sin zona de apoyo: el Hud ya no le da dedos
 		hud.right_stick.visible = false
-	fire2.visible = on and Opt.fire2
+	fire2.visible = on and Opt.fire2 and not hud.oculto
 	if fire2.visible:
 		var s: Vector2 = hud.get_viewport_rect().size
-		var e: float = fire2.radius * 2.2 * Settings.joystick_size
+		var e: float = fire2.radius * 2.6 * Settings.joystick_size
 		fire2.size = Vector2(e, e)
 		fire2.position = Vector2(Opt.fire2_x, Opt.fire2_y) * s - fire2.size * 0.5
 		fire2.modulate.a = Settings.ctl_opacity
@@ -80,17 +80,15 @@ func _giro(rel: Vector2) -> void:
 	player.pitch = clampf(player.pitch - rel.y * k * Settings.aim_sens_v * (-1.0 if Opt.invertir_y else 1.0), deg_to_rad(PITCH_MIN), deg_to_rad(PITCH_MAX))
 
 func _input(event: InputEvent) -> void:
-	if not _on or hud.inventory_open:
+	if not _on or hud.oculto:
 		return
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
 		if e.pressed:
 			if get_viewport().is_input_handled():
 				return                                   # lo tomó un botón del Hud (o los controles rápidos)
-			for n in hud.buttons:
-				var b = hud.buttons[n]
-				if b.visible and b.hit(e.position):
-					return                               # un botón del Hud: lo toma él
+			if hud.oculto or hud.boton_en(e.position) != "":
+				return                                   # un botón del Hud: lo toma él
 			if fire2.visible and fire2.hit(e.position):
 				_f2_idx = e.index
 				hud.hold.fire = true

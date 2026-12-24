@@ -40,6 +40,7 @@ var _proc := {}                         ## acción procedural en curso (ver _sta
 var _rl := {}                           ## recarga en curso
 var _hits: Array = []                   ## últimos impactos [tiempo, daño] (ráfagas → otra muerte)
 var _flinch := Vector3.ZERO             ## sacudón del tronco por un impacto (x adelante/atrás, z costado; rad)
+var cuadrar := true                     ## postura de combate (c90_arm_ik); false = los clips tal cual, para comparar
 var _yaw_off := 0.0                     ## giro extra del cuerpo durante una acción (la patada viene después de un giro)
 var _drag = null                        ## compañero / cuerpo que arrastra
 var _drag_prev := "stand"
@@ -53,11 +54,12 @@ func _ready() -> void:
 	super._ready()
 	damaged.connect(_impacto)
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	wall_min_slide_angle = 0.0                    # de fábrica son 15°: chocar casi de frente un canto (marco, columna, contenedor) lo dejaba clavado; así siempre resbala
 	collision_mask = 1 | 8 | 2
 	floor_snap_length = 0.0
 	facing = 1.0
 	var cs := _cap.shape as CapsuleShape3D
-	cs.radius = 0.36                    # más ancho que en el 2.5D: el cuerpo (hombros, fusil) no debe meterse en paredes ni muebles
+	cs.radius = 0.32                    # los mapas se validan con 0,36: esos 4 cm de sobra evitan engancharse en las puntas de las barandas y los marcos
 
 ## El cuerpo de siempre, pero con el IK de operador (c90_arm_ik: cambio de hombro y modo títere) en lugar del ArmIK base.
 func _build_body() -> void:
@@ -95,6 +97,9 @@ func _build_body() -> void:
 ## REACCIÓN A LOS IMPACTOS (vivo, cayendo o en el piso): el hueso golpeado se sacude con física (c90_golpes) y el cuerpo retrocede.
 const GOLPES := preload("res://systems/actor/c90_golpes.gd")
 const TRAPO := preload("res://systems/actor/c90_trapo.gd")
+const HERIDAS := preload("res://systems/actor/c90_heridas.gd")
+func _init() -> void:
+	injuries = HERIDAS.new()
 var golpes
 var trapo
 var _empuje := Vector3.ZERO
@@ -144,11 +149,9 @@ func _physics_process(delta: float) -> void:
 	stunned = maxf(stunned - delta, 0.0)
 	_combo_t = maxf(_combo_t - delta, 0.0)
 	recoil_angle = move_toward(recoil_angle, 0.0, delta * deg_to_rad(18.0))
-	if aim_dir.distance_to(_aim_prev) < 0.01 and velocity.length() < 0.5:
-		_aim_still += delta
-	else:
-		_aim_still = maxf(_aim_still - delta * 3.0, 0.0)
+	_giro = lerpf(_giro, absf(angle_difference(_aim_prev.angle(), aim_dir.angle())) / maxf(delta, 0.001), clampf(delta * 10.0, 0.0, 1.0))
 	_aim_prev = aim_dir
+	_peso_arma(delta)
 	if state != State.DEAD:
 		_update_aim(delta)
 		_handle_weapon_input(delta)
@@ -160,7 +163,7 @@ func _physics_process(delta: float) -> void:
 		_pasos(delta)
 	else:
 		_move_stopped(delta)
-	global_position.y = PASOS.altura(global_position.x, global_position.z, global_position.y) if PASOS.multinivel else 0.0     # mapa de varios pisos: sigue el piso y las escaleras
+	_seguir_piso(delta)
 	velocity.y = 0.0
 	_update_action(delta)
 	_update_proc(delta)
@@ -170,6 +173,81 @@ func _physics_process(delta: float) -> void:
 		if inp.jump and state == State.GROUND and _proc.is_empty():
 			vault_window()
 	inp.clear_edges()
+
+# ---------------------------------------------------------------- peso y retroceso (dueño 23/12: «sensación de disparo real y de impacto
+# real, lentitud táctica y pesadez»). El arma patea de verdad: sube la mira del que dispara, empuja el hombro y mueve la cámara; una ráfaga
+# larga se abre; apuntar con la mira frena los pies pero junta los tiros; un fusil pesado se mueve más lento que una pistola.
+const PESO := {"pistol": 1.0, "smg": 0.96, "rifle": 0.91, "shotgun": 0.89, "dmr": 0.85, "sniper": 0.79, "launcher": 0.76}
+var apunta_mira := 0.0                   ## 0 … 1 = apuntando con la mira (lo pone c90_game; los bots, al pelear quietos)
+var supresion := 0.0                     ## 0 … 1: balas que pasan cerca de la cabeza (abre los tiros y sacude la vista)
+var calor := 0.0                         ## 0 … 1: ráfaga sostenida
+var retro := 0.0                         ## m que el arma se fue para atrás en este momento (resorte)
+var _retro_v := 0.0
+var _giro := 0.0                         ## rad/s con que se está girando la mira
+var _sube := 0.0                         ## rad que el retroceso levantó la mira y todavía no bajó
+var _sin_tiro := 9.0
+signal pateo(k: float)                   ## salió un tiro del jugador (la cámara lo siente)
+
+func peso_arma() -> float:
+	var w := weapon()
+	return float(PESO.get(str(w.stats.get("class", "rifle")), 0.9)) if w else 1.0
+
+func _peso_arma(delta: float) -> void:
+	_sin_tiro += delta
+	calor = maxf(calor - delta * (0.5 if _sin_tiro < 0.15 else 1.9), 0.0)
+	supresion = maxf(supresion - delta * 0.7, 0.0)
+	_retro_v += (-retro * 420.0 - _retro_v * 27.0) * delta      # hombro: resorte duro, casi sin rebote
+	retro = clampf(retro + _retro_v * delta, -0.02, 0.12)
+	if _sube > 0.0 and _sin_tiro > 0.12:                         # al soltar el gatillo la mira vuelve sola la mayor parte
+		var b := minf(_sube, delta * deg_to_rad(9.0))
+		_sube -= b
+		pitch -= b * 0.8
+
+func _patada(w: Firearm) -> void:
+	var g := float(w.stats.recoil) * (0.42 if posture == "prone" else (0.68 if crouching else 1.0)) * lerpf(1.0, 0.82, apunta_mira)
+	_sin_tiro = 0.0
+	_retro_v += 0.8 + 0.24 * minf(g, 7.0)
+	calor = minf(calor + 0.055 + 0.03 * minf(g, 4.0), 1.0)
+	if not is_player:
+		return
+	if vista_persona:
+		var s := deg_to_rad(minf(g, 8.0) * 0.30) * (1.0 - 0.75 * clampf(_sube / deg_to_rad(6.0), 0.0, 1.0))
+		pitch = minf(pitch + s, deg_to_rad(75.0))
+		_sube += s
+		aim_dir = aim_dir.rotated(deg_to_rad(minf(g, 8.0)) * 0.13 * (sin(_time * 7.0) + randf_range(-0.7, 0.7)))
+	pateo.emit(g)
+
+## Una bala ajena pasó a `d` metros de la cabeza (c90_shots).
+func rozo(d: float) -> void:
+	supresion = minf(supresion + lerpf(0.34, 0.12, clampf(d / 1.4, 0.0, 1.0)), 1.0)
+	if is_player:
+		TimeFx.shake(0.07)
+
+## Mapa de varios pisos: los pies siguen el piso y las escaleras. Si el borde quedó atrás (techo de un contenedor, una plataforma), cae con
+## gravedad y siente el golpe; antes aparecía abajo de un cuadro al otro.
+var _vcae := 0.0
+func _seguir_piso(delta: float) -> void:
+	if not PASOS.multinivel:
+		global_position.y = 0.0
+		return
+	var y := PASOS.altura(global_position.x, global_position.z, global_position.y)
+	if state == State.DEAD or (_vcae <= 0.0 and global_position.y - y < 0.45):
+		global_position.y = y
+		return
+	_vcae += 12.0 * delta
+	global_position.y -= _vcae * delta
+	if global_position.y > y:
+		return
+	global_position.y = y
+	if _vcae > 3.0:
+		Sfx.play(PASOS.sonido(global_position, false), global_position, 2.0, 0.8, 12.0, self)
+		stunned = maxf(stunned, clampf((_vcae - 3.0) * 0.07, 0.05, 0.45))
+		_flinch += Vector3(0.12, 0.0, 0.0)
+		if is_player:
+			TimeFx.shake(clampf(_vcae * 0.05, 0.1, 0.4))
+		if _vcae > 8.0:                                       # más de ~2,7 m: duele
+			take_damage({"type": "fall", "zone": "leg", "damage": (_vcae - 8.0) * 14.0, "dir": Vector3.DOWN, "point": global_position})
+	_vcae = 0.0
 
 ## Pasos según el piso (sonidos de Black Veil; ver c90_pasos.gd). Correr se oye lejos (la IA lo escucha por NoiseBus); sigilo casi nada.
 func _pasos(delta: float) -> void:
@@ -305,19 +383,41 @@ func _move_top(delta: float) -> void:
 		spd = minf(spd, 0.9)
 	elif injuries.breath:
 		spd = minf(spd, 1.3)
+	spd *= peso_arma() * lerpf(1.0, 0.58, apunta_mira) * (1.0 - 0.18 * supresion)
 	speed_target = spd
 	var want := dir * spd
 	var v := Vector3(velocity.x, 0.0, velocity.z)
-	var rate := 7.0 if want.length() > v.length() else 9.0
+	var rate := (6.0 if want.length() > v.length() else 8.0) * (0.55 + 0.45 * peso_arma())      # arranca y frena con inercia
 	v = v.move_toward(want, rate * delta)
 	velocity = v
-	move_and_slide()
+	_mover(delta)
 	_crouch_shape(crouching)
 	noise_level = lerpf(noise_level, v.length() * (0.8 if gait == "sneak" or posture == "prone" else 2.0), 0.1)
 
+## Dos cuerpos en el mismo punto exacto reciben el mismo empujón y salen JUNTOS a 34 m/s, a través de todo (tests/encimados). Un paso más largo que
+## el que da la velocidad se recorta a 6 cm con un rumbo distinto para cada uno: se separan en un instante y sin saltos.
+## Y contra un canto finito, justo de frente, se corre al costado que esté libre (tests/cantos): sólo si le faltan menos de 38 cm para pasar.
+var _lado_canto := 1.0
+func _mover(delta: float) -> void:
+	var antes := global_position
+	var quiere := Vector3(velocity.x, 0.0, velocity.z)
+	move_and_slide()
+	var paso := global_position - antes
+	if quiere.length() > 0.5 and paso.length() < quiere.length() * delta * 0.25:
+		var d := quiere.normalized()
+		for s: float in [_lado_canto, -_lado_canto]:
+			var l := Vector3(-d.z, 0.0, d.x) * s
+			if not test_move(global_transform, l * 0.38) and not test_move(global_transform.translated(l * 0.38), d * 0.3):
+				_lado_canto = s
+				move_and_collide(l * quiere.length() * 0.6 * delta)
+				break
+		return
+	if paso.length() > velocity.length() * delta + 0.15:
+		global_position = antes + paso.limit_length(0.06).rotated(Vector3.UP, randf_range(-1.3, 1.3))
+
 func _move_stopped(delta: float) -> void:
 	velocity = Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, DECEL * delta)
-	move_and_slide()
+	_mover(delta)
 	if state == State.DOWN:
 		_down_t -= delta
 		if _down_t <= 0.0:
@@ -335,21 +435,30 @@ func _shoot(w: Firearm) -> void:
 	if not wall.is_empty():
 		from = (wall.position as Vector3) - dirv * 0.05
 	var exclude := hitbox_rids()
-	var move_k := clampf(velocity.length() / 4.0, 0.0, 1.0)
-	var settle := clampf(_aim_still / 0.35, 0.0, 1.0)
-	var chaos := clampf(move_k * 1.2 + (1.0 - settle) * 0.9, 0.0, 1.5)
+	# qué abre los tiros: correr, girar la mira de golpe, la ráfaga larga y que te estén tirando; qué los junta: la mira, agacharse, el pecho a tierra
+	var chaos := clampf(clampf(velocity.length() / 3.6, 0.0, 1.0) * 1.0 + clampf((_giro - 1.2) / 5.0, 0.0, 1.0) * 0.7 + calor * 0.75 + supresion * 0.5, 0.0, 1.8)
+	var mira := lerpf(1.15, 0.5, apunta_mira) * (0.55 if posture == "prone" else 1.0)
 	for n in int(st.pellets):
-		var spread := deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * (1.0 + chaos * 2.2) * injuries.aim_penalty()
+		var spread := deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * (1.0 + chaos * 1.7) * injuries.aim_penalty() * (mira if int(st.pellets) == 1 else 1.0)
 		var d := dirv.rotated(Vector3.UP, randf_range(-spread, spread) * 0.5)
 		d = d.rotated(d.cross(Vector3.UP).normalized(), randf_range(-spread, spread) * 0.35)        # un poco de dispersión vertical
 		SHOTS.fire(get_tree(), from, d, float(st.damage), self, exclude, {"penetration": st.penetration, "range": float(st.get("range", 0.0)),
 			"pellets": int(st.pellets), "ammo": w.ammo_type, "ammo_fx": w.ammo_fx, "speed": float(st.speed)})
-	recoil_angle = minf(recoil_angle + deg_to_rad(float(st.recoil)) * (0.6 if crouching else 1.0), deg_to_rad(14.0))
+	_patada(w)
 	Fx.muzzle(w.muzzle_world(), dirv)
-	Sfx.play(str(st.sound), from, -14.0 if st.get("suppressed", false) else 0.0, 1.25 if st.get("suppressed", false) else 1.0, float(st.noise), self)
+	Sfx.play(str(st.sound), from, -14.0 if st.get("suppressed", false) else 0.0, (1.25 if st.get("suppressed", false) else 1.0) * randf_range(0.97, 1.03), float(st.noise), self)
 	shot_fired.emit(-1, w)
 	if is_player:
-		TimeFx.shake(0.03 + float(st.recoil) * 0.006)
+		if _casquillo_t < _time:                             # la vaina golpea el piso un instante después
+			_casquillo_t = _time + 0.16
+			var pie := global_position + Vector3(0, 0.05, 0) + aim_world().cross(Vector3.UP) * 0.6
+			get_tree().create_timer(0.42).timeout.connect(func(): Sfx.play("casing", pie, -17.0, randf_range(0.9, 1.15)))
+	else:                                                    # de lejos se oye el eco del disparo, no el chasquido
+		var cam := get_viewport().get_camera_3d()
+		if cam and cam.global_position.distance_to(from) > 24.0:
+			Sfx.play("shot_distant", from, -12.0, randf_range(0.92, 1.08))
+
+var _casquillo_t := 0.0
 
 # ---------------------------------------------------------------- visual
 
@@ -391,7 +500,7 @@ func _loco_anim() -> Array:
 			return ["pistol_idle" if pistol else "idle_aim", 1.0]
 		return ["knife_idle" if current == "knife" else "idle", 1.0]
 	if PASOS.multinivel:                                     # escaleras del laboratorio: clips de subir / bajar escaleras (mixamo-respaldo)
-		var esc := PASOS.escalera(global_position.x, global_position.z, global_position.y, velocity.z)
+		var esc := PASOS.escalera(global_position.x, global_position.z, global_position.y, velocity.z, velocity.x)
 		if esc != 0:
 			if esc > 0:
 				return ["stairs_run_up" if gait == "run" else "stairs_up", clampf(aspeed / (3.0 if gait == "run" else 1.3), 0.6, 1.5)]
@@ -427,8 +536,9 @@ func _loco_anim() -> Array:
 
 ## Desplazamiento lateral (m) de la CABEZA al asomarse hacia un costado, en el mundo (ojo, origen de los tiros, rayo contra la pared).
 ## El cuerpo NO se corre (dueño 20/12: «que incline el torso, no que se incline el jugador completo»): los pies y la cadera quedan donde
-## están y el tronco gira LEAN_DEG desde la cintura; la cabeza termina ~LEAN_HEAD m al costado.
-const LEAN_DEG := 32.0
+## están; el peso pasa a una pierna (la cadera va ~10 cm hacia ese lado, c90_arm_ik), el tronco gira LEAN_DEG y la cabeza queda casi derecha,
+## ~LEAN_HEAD m al costado. (Antes eran 32° sólo de cintura con el cuerpo de costado: parecía que se caía, dueño 24/12.)
+const LEAN_DEG := 19.0
 const LEAN_HEAD := 0.3
 func _lean_vec() -> Vector3:
 	return aim_world().cross(Vector3.UP) * (_lean * LEAN_HEAD)
@@ -450,7 +560,7 @@ func _update_visual(delta: float) -> void:
 	var target_yaw := atan2(look.x, look.z)
 	_yaw = lerp_angle(_yaw, target_yaw, clampf(delta * 14.0, 0.0, 1.0))
 	var can_lean := state == State.GROUND and posture != "prone" and _proc.is_empty() and _drag == null
-	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if can_lean else 0.0, delta * 7.0)      # inclinarse del todo en ~0,15 s
+	_lean = move_toward(_lean, clampf(lean_in, -1.0, 1.0) if can_lean else 0.0, delta * 4.5)      # inclinarse del todo en ~0,22 s (con peso)
 	_lean_ray_cd -= delta
 	if _lean_ray_cd <= 0.0:                      # fusil contra una pared: el cuerpo se echa hacia atrás para que el cañón no la atraviese
 		_lean_ray_cd = 0.05
@@ -499,8 +609,11 @@ func _update_visual(delta: float) -> void:
 		if _flinch.length_squared() > 1e-5:
 			fd = fd.rotated(Vector3.UP, _flinch.z * 0.6).rotated(fd.cross(Vector3.UP).normalized(), -_flinch.x * 0.5)
 		ik.weapon_target = _weapon_target(w)
+		if retro > 0.0005:                                   # la patada: el arma vuelve contra el hombro y la boca salta
+			fd = fd.rotated(fd.cross(Vector3.UP).normalized(), retro * 0.85)
 		ik.weapon_aim_dir = fd
-		ik.weapon_butt = w.butt
+		ik.weapon_butt = w.butt - Vector3(0, 0, retro)
+		xik.retro = retro
 		ik.weapon_aim_facing = 1.0
 		ik.weapon_target_w = _ik_w
 		ik.left_grip_weight = 1.0
@@ -510,13 +623,22 @@ func _update_visual(delta: float) -> void:
 		ik.weapon_target_w = 0.0
 		ik.left_grip_weight = 0.0 if (_melee_keep or proc_anim != "") else 1.0
 	ik.spine_pitch = _flinch.x + (drag_bend * MV.smooth((_back - 0.6) / 0.4) if _drag != null else 0.0) + float(pose.get("bend", 0.0))   # arrastrando: se inclina sobre el herido para tomarlo del chaleco, recién con el fusil ya en la espalda
+	ik.spine_pitch += retro * 0.9 * _ik_w
 	ik.head_pitch = 0.0
 	if _ik_w > 0.001 and not xik.puppet:          # apuntar arriba / abajo: el tronco acompaña (la cabeza un poco menos), como en el Actor base
 		var ap := clampf(aim_pitch(), deg_to_rad(-70), deg_to_rad(80))
 		ik.spine_pitch += ap * (0.5 + 0.2 * absf(ap) / deg_to_rad(80.0)) * _ik_w
 		ik.head_pitch = ap * 0.25 * _ik_w
-	ik.spine_roll = _lean * deg_to_rad(LEAN_DEG) + _flinch.z
-	ik.head_roll = _lean * deg_to_rad(6.0) - _sh * deg_to_rad(10.0)
+	# inclinarse: el peso pasa a una pierna (xik.peso), el tronco acompaña LEAN_DEG y la cabeza queda casi derecha (los ojos, a nivel)
+	var inc := _lean * (1.5 - 0.5 * absf(_lean)) if absf(_lean) < 1.0 else _lean      # entra decidido y se frena al llegar
+	ik.spine_roll = inc * deg_to_rad(LEAN_DEG) + _flinch.z
+	ik.head_roll = -inc * deg_to_rad(LEAN_DEG * 0.55) - _sh * deg_to_rad(5.0)
+	xik.peso = inc if can_lean else move_toward(xik.peso, 0.0, delta * 5.0)
+	# postura de combate: cuadrado hacia la mira con el arma en las manos (recargando también); tendido, muerto o en una acción, manda el clip
+	var cuadrado := cuadrar and w != null and state in [State.GROUND, State.AIR] and posture != "prone" and _drag == null and not lab_free and not menu_pose and proc_anim in ["", "lab_a_pistol_whip"] and _action_anim == "" and SET.weapon_mode(_anim) != "espalda" and not _anim.contains("prone")
+	xik.cuadra = move_toward(xik.cuadra, 1.0 if cuadrado else 0.0, delta * 5.0)
+	xik.andando = move_toward(xik.andando, clampf((Vector2(velocity.x, velocity.z).length() - 0.1) / 0.4, 0.0, 1.0) if lab_anim == "" else (0.0 if _anim in ["idle_aim", "crouch_aim", "pistol_idle", "idle"] else 1.0), delta * 6.0)
+	xik.dt_pose += delta
 	xik.shoulder_l = _sh if (aiming and pose.is_empty()) else 0.0
 	xik.support_slide = move_toward(xik.support_slide, 0.4 if posture == "prone" else 0.0, delta * 2.0)
 	xik.upright = posture != "prone" and state != State.DEAD
@@ -1151,7 +1273,7 @@ func _drop_mag(w: Firearm, wxf: Transform3D) -> void:
 		n.global_position = p0
 		n.global_basis = wxf.basis.orthonormalized()
 	var fy := global_position.y                # el piso donde está parado (LAB-02 tiene varios niveles)
-	var hit := _ray(p0, p0 + Vector3.DOWN * 3.0, 1)
+	var hit := _ray(p0, p0 + Vector3.DOWN * 3.0, 1 | 16)
 	if not hit.is_empty():
 		fy = (hit.position as Vector3).y
 	var floor_p := Vector3(p0.x, fy + 0.02, p0.z)
@@ -1164,7 +1286,8 @@ func _drop_mag(w: Firearm, wxf: Transform3D) -> void:
 # ---------------------------------------------------------------- disparo / granada desde arriba
 
 func grenade_velocity() -> Vector3:
-	return aim_world() * 9.0 + Vector3(velocity.x * 0.5, 3.2, velocity.z * 0.5)
+	var e := clampf(pitch, -0.7, 0.9) if vista_persona else 0.0         # adonde mirás: arriba = más lejos o a un piso alto
+	return aim_world() * 9.0 * cos(e) + Vector3(velocity.x * 0.5, 3.2 + 9.0 * sin(e), velocity.z * 0.5)
 
 func grenade_origin() -> Vector3:
 	return global_position + aim_world() * 0.3 + Vector3(0, 1.6 if posture == "stand" else 1.0, 0)
@@ -1173,6 +1296,7 @@ func _release_grenade(kind: String) -> void:
 	Sfx.play("grenade_throw", global_position + Vector3.UP * 1.5, -4.0, 1.0, 6.0, self)
 	var g := Grenade.spawn(get_parent(), kind, grenade_origin(), grenade_velocity(), self)
 	if g:
+		g.collision_mask |= 16                    # pisos y escaleras de los mapas de varios niveles
 		g.axis_lock_linear_z = false              # vista cenital: la granada vuela en el plano del piso (x, z), no en el plano del 2.5D
 		g.global_position = grenade_origin()
 		g.linear_velocity = grenade_velocity()
@@ -1341,6 +1465,68 @@ func _die(info: Dictionary) -> void:
 	if w:
 		_drop_weapon(w, wxf)
 
+## Vuelve a ponerse de pie en otro lugar (modos de juego): se reutiliza el cuerpo, porque crear un personaje nuevo da un tirón.
+## false = le falta un miembro, hay que crear uno nuevo.
+func revivir(donde: Vector3) -> bool:
+	if not severed.is_empty() or skel == null:
+		return false
+	process_mode = Node.PROCESS_MODE_INHERIT
+	if trapo:
+		trapo.activo = false
+		trapo.dormido = false
+		trapo._foto = PackedVector3Array()
+	if is_instance_valid(_arma_caida):
+		_arma_caida.queue_free()
+	_arma_caida = null
+	for n in get_meta("wound_holes", []):
+		if is_instance_valid(n):
+			n.queue_free()
+	set_meta("wound_holes", [])
+	for n in skel.get_children():
+		if n is Blood.BleedSource:
+			n.queue_free()
+	injuries = HERIDAS.new()
+	limb_damage = {}
+	last_hit_info = {}
+	killer = null
+	health = max_health
+	stunned = 0.0
+	state = State.GROUND
+	collision_layer = 2
+	velocity = Vector3.ZERO
+	_empuje = Vector3.ZERO
+	_flinch = Vector3.ZERO
+	_hits = []
+	_proc = {}
+	_rl = {}
+	_yaw_off = 0.0
+	_vcae = 0.0
+	_action_anim = ""
+	_action_cb = Callable()
+	_action_events = []
+	prone_in = false
+	posture = "stand"
+	inp.fire = false
+	inp.move = Vector2.ZERO
+	skel.reset_bone_poses()
+	_anim = ""
+	ap.play()
+	global_position = donde
+	pitch = 0.0
+	for k in weapons:
+		var w := weapons[k] as Firearm
+		if w:
+			w.reloading = false
+			w.mag = w.mag_cap()
+	if weapons.has("primary"):
+		current = "primary"
+		equip_now("primary")
+		if weapon():
+			weapon().visible = true
+	visible = true
+	return true
+
+var _arma_caida: Node3D
 func _drop_weapon(w: Firearm, wxf: Transform3D) -> void:
 	var tmp := Firearm.create(w.id)
 	var m: Node3D = tmp.model
@@ -1349,10 +1535,11 @@ func _drop_weapon(w: Firearm, wxf: Transform3D) -> void:
 	var n := Node3D.new()
 	n.top_level = true
 	add_child(n)
+	_arma_caida = n
 	n.add_child(m)
 	n.global_transform = wxf
 	var flat := Basis(Vector3.UP, randf_range(-PI, PI)) * Basis(Vector3(0, 0, 1), PI * 0.5)
-	var to := Vector3(wxf.origin.x, 0.04, wxf.origin.z) + aim_world() * randf_range(0.1, 0.4)
+	var to := Vector3(wxf.origin.x, PASOS.altura(wxf.origin.x, wxf.origin.z, global_position.y) + 0.04, wxf.origin.z) + aim_world() * randf_range(0.1, 0.4)
 	var tw := create_tween()
 	tw.tween_property(n, "global_position", to, 0.45).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(n, "global_basis", flat, 0.45)

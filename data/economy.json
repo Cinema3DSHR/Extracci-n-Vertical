@@ -22,17 +22,25 @@
   {"id": "kit_asalto", "name": "Kit de asalto", "desc": "2 granadas de fragmentación, 1 de humo y 1 aturdidora.", "items": {"g_frag": 2, "g_smoke": 1, "g_stun": 1}, "off": 10}
  ],
  "contracts": {
-  "_doc": "Contratos diarios: 3 por día, iguales para todos ese día. kind: extract (extracciones), kills (bajas en cualquier modo), loot (una extracción con al menos goal CR), quick_win (partidas rápidas ganadas), map (extraer en ese mapa).",
+  "_doc": "Contratos diarios: 3 por día (de tipos distintos), iguales para todos ese día. kind: kills (bajas), quick_win (partidas ganadas), cabezas (bajas a la cabeza), mapa (ganar en ese mapa), modo (ganar en ese modo). Los paga systems/modes/premios.gd.",
   "per_day": 3,
   "pool": [
-   {"kind": "extract", "goal": 1, "cr": 300, "xp": 120, "text": "Extraé con vida %d vez"},
-   {"kind": "extract", "goal": 2, "cr": 650, "xp": 220, "text": "Extraé con vida %d veces"},
-   {"kind": "kills", "goal": 5, "cr": 350, "xp": 140, "text": "Abatí %d rivales"},
-   {"kind": "kills", "goal": 12, "cr": 800, "xp": 260, "text": "Abatí %d rivales"},
-   {"kind": "loot", "goal": 1500, "cr": 500, "xp": 180, "text": "Extraé con %d CR de botín o más"},
-   {"kind": "quick_win", "goal": 2, "cr": 300, "xp": 120, "text": "Ganá %d partidas rápidas"},
-   {"kind": "map", "goal": 1, "map": "abismo", "cr": 450, "xp": 160, "text": "Extraé %d vez en Abismo Vertical"},
-   {"kind": "map", "goal": 1, "map": "torre", "cr": 400, "xp": 150, "text": "Extraé %d vez en Torre Alfa"}
+   {"kind": "kills", "goal": 10, "cr": 350, "xp": 200, "text": "Abatí %d rivales"},
+   {"kind": "kills", "goal": 25, "cr": 800, "xp": 420, "text": "Abatí %d rivales"},
+   {"kind": "quick_win", "goal": 1, "cr": 250, "xp": 150, "text": "Ganá %d partida"},
+   {"kind": "quick_win", "goal": 3, "cr": 650, "xp": 360, "text": "Ganá %d partidas"},
+   {"kind": "cabezas", "goal": 5, "cr": 400, "xp": 220, "text": "Hacé %d bajas a la cabeza"},
+   {"kind": "cabezas", "goal": 12, "cr": 850, "xp": 450, "text": "Hacé %d bajas a la cabeza"},
+   {"kind": "mapa", "goal": 1, "mapa": "represa", "cr": 400, "xp": 200, "text": "Ganá %d vez en La Represa"},
+   {"kind": "mapa", "goal": 1, "mapa": "petrolera", "cr": 400, "xp": 200, "text": "Ganá %d vez en la Plataforma Tifón"},
+   {"kind": "mapa", "goal": 1, "mapa": "tren", "cr": 400, "xp": 200, "text": "Ganá %d vez en el Expreso 47"},
+   {"kind": "mapa", "goal": 1, "mapa": "barco", "cr": 400, "xp": 200, "text": "Ganá %d vez en El Austral"},
+   {"kind": "mapa", "goal": 1, "mapa": "hospital", "cr": 400, "xp": 200, "text": "Ganá %d vez en el Hospital San Telmo"},
+   {"kind": "mapa", "goal": 1, "mapa": "contenedores", "cr": 400, "xp": 200, "text": "Ganá %d vez en Patio 9"},
+   {"kind": "modo", "goal": 1, "modo": "bomba", "cr": 450, "xp": 240, "text": "Ganá %d vez en Bomba"},
+   {"kind": "modo", "goal": 1, "modo": "colina", "cr": 400, "xp": 220, "text": "Ganá %d vez en Rey de la colina"},
+   {"kind": "modo", "goal": 1, "modo": "maletin", "cr": 400, "xp": 220, "text": "Ganá %d vez en Extracción del maletín"},
+   {"kind": "modo", "goal": 1, "modo": "conquista", "cr": 400, "xp": 220, "text": "Ganá %d vez en Conquista de zonas"}
   ]
  },
  "premium": {

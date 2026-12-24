@@ -14,15 +14,22 @@ const P := "mixamorig_"
 # ------------------------------------------------------------------------------------------------ marcos del cuerpo
 
 static func body(a) -> Dictionary:
-	var sk: Skeleton3D = a.skel
-	var gt := sk.global_transform
-	var sr: Vector3 = gt * sk.get_bone_global_pose(sk.find_bone(P + "RightArm")).origin
-	var sl: Vector3 = gt * sk.get_bone_global_pose(sk.find_bone(P + "LeftArm")).origin
-	var chest: Vector3 = gt * sk.get_bone_global_pose(sk.find_bone(P + "Spine2")).origin
-	var hips: Vector3 = gt * sk.get_bone_global_pose(sk.find_bone(P + "Hips")).origin
+	var sr: Vector3 = hueso(a, "RightArm")
+	var sl: Vector3 = hueso(a, "LeftArm")
+	var chest: Vector3 = hueso(a, "Spine2")
+	var hips: Vector3 = hueso(a, "Hips")
 	var f: Vector3 = a.aim_world()
 	var r := f.cross(Vector3.UP).normalized()
 	return {"sr": sr, "sl": sl, "chest": chest, "hips": hips, "f": f, "r": r, "u": Vector3.UP}
+
+## Dónde está (mundo) un hueso del tronco. Con la postura de combate (c90_arm_ik) el cuerpo que se ve no es el del clip: se usa el ya
+## acomodado, así el arma y las manos de una recarga salen del pecho de verdad.
+static func hueso(a, n: String) -> Vector3:
+	var sk: Skeleton3D = a.skel
+	var q: Vector3 = sk.get_bone_global_pose(sk.find_bone(P + n)).origin
+	if a.xik and (a.xik.tronco as Dictionary).has(n):
+		q = q.lerp(a.xik.tronco[n], a.xik.cuadra)
+	return sk.global_transform * q
 
 ## Como body(), pero con f/r/u del PECHO (huesos) en vez de la dirección de apuntado: para mover el arma hacia la espalda cuando el clip
 ## gira o inclina el torso (si se usara la mira, el camino quedaría metido en el cuerpo).
@@ -30,7 +37,7 @@ static func chest_body(a) -> Dictionary:
 	var B := body(a)
 	var sk: Skeleton3D = a.skel
 	var gx := sk.global_transform
-	var cu := (gx * sk.get_bone_global_pose(sk.find_bone(P + "Neck")).origin - gx * sk.get_bone_global_pose(sk.find_bone(P + "Spine")).origin).normalized()
+	var cu := (hueso(a, "Neck") - hueso(a, "Spine")).normalized()
 	var cr := (B.sr as Vector3) - (B.sl as Vector3)
 	cr = (cr - cu * cr.dot(cu)).normalized()
 	B.u = cu
@@ -64,8 +71,9 @@ static func aim_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	var sr: Vector3 = B.sr
 	var sl: Vector3 = B.sl
 	if w.is_pistol:
-		var c := sr.lerp(sl, -0.3) + Vector3(0, -0.15, 0)
-		return Transform3D(bb, c + d * 0.56 - bb * w.grip)
+		var q: float = a.xik.cuadra if a.xik else 0.0               # cuadrado: al centro del pecho (igual que c90_arm_ik._pistola_al_centro)
+		var c := sr.lerp(sl, lerpf(-0.3, a.xik.PISTOLA_X, q)) + Vector3(0, lerpf(-0.15, 0.0, q), 0)
+		return Transform3D(bb, c + d * lerpf(0.56, a.xik.PISTOLA_Z, q) - bb * w.grip)
 	if w.extended:
 		var c2 := sr.lerp(sl, -0.2) + Vector3(0, -0.13, 0)
 		return Transform3D(bb, c2 + d * 0.46 - bb * w.grip)
@@ -262,8 +270,8 @@ static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	# en el marco del PECHO (no del mundo): agachado o inclinado, el fusil sigue la espalda y no se clava en la cintura
 	var sk: Skeleton3D = a.skel
 	var gx := sk.global_transform
-	var sp: Vector3 = gx * sk.get_bone_global_pose(sk.find_bone(P + "Spine2")).origin
-	var cu := (gx * sk.get_bone_global_pose(sk.find_bone(P + "Neck")).origin - gx * sk.get_bone_global_pose(sk.find_bone(P + "Spine")).origin).normalized()
+	var sp: Vector3 = hueso(a, "Spine2")
+	var cu := (hueso(a, "Neck") - hueso(a, "Spine")).normalized()
 	var cr := (B.sr as Vector3) - (B.sl as Vector3)
 	cr = (cr - cu * cr.dot(cu)).normalized()
 	var cf := cu.cross(cr).normalized()
@@ -360,7 +368,7 @@ static func weapon_strike_pose(a, w: Firearm, k: float) -> Dictionary:
 		var bu := Basis.looking_at((-f * 0.3 + u * 0.95).normalized(), -f)          # en alto, boca hacia arriba y atrás
 		var up_x := Transform3D(bu, (B.sr as Vector3) + u * 0.12 + f * 0.05 + r * 0.06 - bu * w.grip)
 		var bs := Basis.looking_at((f * 0.55 - u * 0.8).normalized(), f)            # golpe: boca abajo, empuñadura adelante
-		var hit_x := Transform3D(bs, (B.chest as Vector3) + f * 0.5 + u * 0.22 - bs * w.grip)
+		var hit_x := Transform3D(bs, (B.sr as Vector3) + f * 0.46 - r * 0.06 + u * 0.08 - bs * w.grip)     # delante del hombro: el brazo no cruza el pecho
 		var xp: Transform3D
 		if k < 0.3:
 			xp = lerp_about(ax, up_x, smooth(k / 0.3), w.grip)

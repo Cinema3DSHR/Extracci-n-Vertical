@@ -5,8 +5,9 @@ extends RefCounted
 ## Sin class_name: viaja en el paquete de código.
 
 static var pisos: Array = []
-static var rampas: Array = []       ## [x0, z0, x1, z1, eje(0=z,1=x), a_coord, a_y, b_coord, b_y]
+static var rampas: Array = []       ## [x0, z0, x1, z1, a_coord, a_y, b_coord, b_y, corre_en_x]
 static var multinivel := false
+static var superficie_base := "concrete"     ## lo que suena si el material no dice nada
 
 ## Lo llama el juego al armar el mapa.
 static func set_mapa(spec: Dictionary) -> void:
@@ -15,7 +16,7 @@ static func set_mapa(spec: Dictionary) -> void:
 	multinivel = spec.has("niveles")
 	for r in spec.get("rampas", []):
 		var q: Array = r.rect
-		rampas.append([float(q[0]), float(q[1]), float(q[2]), float(q[3]), float(r.desde[0]), float(r.desde[1]), float(r.hasta[0]), float(r.hasta[1])])
+		rampas.append([float(q[0]), float(q[1]), float(q[2]), float(q[3]), float(r.desde[0]), float(r.desde[1]), float(r.hasta[0]), float(r.hasta[1]), str(r.get("eje", "z")) == "x"])
 	for f in spec.get("pisos", []):
 		if str(f.get("nivel", "")) == "exterior" and spec.has("niveles"):
 			continue
@@ -23,13 +24,13 @@ static func set_mapa(spec: Dictionary) -> void:
 
 ## Material del mapa → juego de sonidos.
 static func superficie_de(m: String) -> String:
-	if m.begins_with("chapa") or m.begins_with("acero") or m == "metal" or m == "piso_tecnico":
+	if m.begins_with("chapa") or m.begins_with("acero") or m == "metal" or m == "piso_tecnico" or m.begins_with("cubierta") or m.begins_with("rejilla") or m.begins_with("cont_") or m.begins_with("peldano"):
 		return "metal"
 	if m.begins_with("vinil") or m.begins_with("terrazo") or m.begins_with("ceramica") or m.begins_with("baldosa") or m.begins_with("marmol") or m == "terrazo":
 		return "tile"
 	if m.begins_with("madera") or m == "parquet" or m == "deck" or m == "tablon":
 		return "wood"
-	if m.begins_with("tierra") or m == "grava" or m == "dirt":
+	if m.begins_with("tierra") or m == "nieve" or m == "grava" or m == "dirt":
 		return "dirt"
 	if m.begins_with("pasto") or m == "follaje" or m.begins_with("alfombra"):
 		return "grass"                   # alfombra: pisada sorda
@@ -59,8 +60,8 @@ static func altura(x: float, z: float, y_ref: float) -> float:
 		return 0.0
 	var best := -1e9
 	for r in rampas:
-		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3] and absf(z - r[4]) + absf(z - r[6]) > 0.0:
-			var t := clampf((z - r[4]) / (r[6] - r[4]), 0.0, 1.0)
+		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3] and r[4] != r[6]:
+			var t := clampf(((x if r[8] else z) - r[4]) / (r[6] - r[4]), 0.0, 1.0)
 			var y: float = lerpf(r[5], r[7], t)
 			if absf(y - y_ref) < 0.9 and absf(y - y_ref) < absf(best - y_ref):
 				best = y
@@ -71,14 +72,14 @@ static func altura(x: float, z: float, y_ref: float) -> float:
 			best = f[4]
 	return best if best > -1e8 else y_ref
 
-## +1 = subiendo una escalera, −1 = bajándola, 0 = no está en una (según la rampa que pisa y hacia dónde va en z).
-static func escalera(x: float, z: float, y_ref: float, vz: float) -> int:
+## +1 = subiendo una escalera, −1 = bajándola, 0 = no está en una (según la rampa que pisa y hacia dónde va).
+static func escalera(x: float, z: float, y_ref: float, vz: float, vx := 0.0) -> int:
 	if not multinivel:
 		return 0
 	for r in rampas:
 		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3] and r[6] != r[4]:
-			var t := clampf((z - r[4]) / (r[6] - r[4]), 0.0, 1.0)
+			var t := clampf(((x if r[8] else z) - r[4]) / (r[6] - r[4]), 0.0, 1.0)
 			if absf(lerpf(r[5], r[7], t) - y_ref) < 0.5:
-				var dy: float = (r[7] - r[5]) / (r[6] - r[4]) * vz
+				var dy: float = (r[7] - r[5]) / (r[6] - r[4]) * (vx if r[8] else vz)
 				return 1 if dy > 0.1 else (-1 if dy < -0.1 else 0)
 	return 0

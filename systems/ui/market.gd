@@ -17,9 +17,10 @@ const DESC := {
 
 const TABS := [["ofertas", "OFERTAS"], ["medicina", "MEDICINA"], ["granadas", "GRANADAS"], ["equipo", "EQUIPO"], ["deposito", "DEPÓSITO"],
 	["vender", "VENDER"], ["premium", "PREMIUM"]]
-const RED := Color(0.78, 0.16, 0.13)
-const GREEN := Color(0.1, 0.45, 0.2)
-const GOLD := Color(0.85, 0.62, 0.12)
+const K := preload("res://systems/ui/kit_ui.gd")
+const RED := Color(1.0, 0.42, 0.32)
+const GREEN := Color(0.45, 0.9, 0.55)
+const GOLD := Color(1.0, 0.66, 0.2)
 
 static var last_tab := "ofertas"
 var _tab := ""
@@ -34,47 +35,21 @@ var _dirty := false
 func _ready() -> void:
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = UiTheme.BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	K.fondo(self, "contenedores_adentro", 0.26)
 	_icons = WeaponIcons.new()
 	add_child(_icons)
 	_icons.ready_icon.connect(func(_i): _dirty = true)
 	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 14)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
 	root.add_theme_constant_override("separation", 10)
 	add_child(root)
 	# cabecera: título, nivel y créditos bien visibles
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 14)
+	var head := K.cabeza("TIENDA", func(): closed.emit())
 	root.add_child(head)
-	var t := Label.new()
-	t.text = "TIENDA"
-	t.add_theme_font_size_override("font_size", 42)
-	head.add_child(t)
-	var tl := Label.new()
-	tl.text = "ofertas y contratos nuevos en " + Progression.time_left_text()
-	tl.add_theme_font_size_override("font_size", 15)
-	tl.add_theme_color_override("font_color", UiTheme.MUTED)
-	tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tl.size_flags_vertical = Control.SIZE_SHRINK_END
-	head.add_child(tl)
-	_level = Label.new()
-	_level.add_theme_font_size_override("font_size", 20)
+	_credits = head.get_node("Creditos")
+	_level = K.texto("", 18, K.SUAVE, 600)
 	head.add_child(_level)
-	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.TEXT, 22))
-	head.add_child(pill)
-	_credits = Label.new()
-	_credits.add_theme_font_size_override("font_size", 28)
-	_credits.add_theme_color_override("font_color", Color.WHITE)
-	pill.add_child(_credits)
-	var back := Button.new()
-	back.text = "VOLVER"
-	back.custom_minimum_size = Vector2(130, 48)
-	back.pressed.connect(func(): closed.emit())
-	head.add_child(back)
+	head.move_child(_level, 2)
 	# pestañas
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
@@ -119,15 +94,15 @@ func _show(tab: String, keep_scroll := false) -> void:
 	last_tab = tab
 	for id in _tabs:
 		var on: bool = id == tab
-		(_tabs[id] as Button).add_theme_stylebox_override("normal", UiTheme.box(UiTheme.TEXT if on else UiTheme.PANEL_HI, 10, UiTheme.TEXT, 2))
-		(_tabs[id] as Button).add_theme_color_override("font_color", Color.WHITE if on else UiTheme.TEXT)
-	(_tabs["premium"] as Button).add_theme_color_override("font_color", Color.WHITE if tab == "premium" else GOLD)
+		(_tabs[id] as Button).add_theme_stylebox_override("normal", UiTheme.box(UiTheme.ACCENT if on else UiTheme.PANEL_HI, 2, UiTheme.LINE, 1))
+		(_tabs[id] as Button).add_theme_color_override("font_color", UiTheme.BG if on else UiTheme.TEXT)
+	(_tabs["premium"] as Button).add_theme_color_override("font_color", UiTheme.BG if tab == "premium" else GOLD)
 	for c in _grid.get_children():
 		c.queue_free()
 	_grid.columns = _cols()
 	var lv := Progression.level_info(Profile.xp)
-	_level.text = "NIVEL %d" % int(lv.level)
-	_credits.text = "%d CR" % Profile.credits
+	_level.text = "ofertas nuevas en %s   ·   NIVEL %d" % [Progression.time_left_text(), int(lv.level)]
+	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
 	match tab:
 		"ofertas":
 			for d in Progression.deals():
@@ -177,7 +152,7 @@ func _card(icon: Texture2D, title: String, desc: String, status: String, button:
 	var p := PanelContainer.new()
 	p.custom_minimum_size = Vector2(280, 250)
 	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := UiTheme.box(Color.WHITE, 12, UiTheme.TEXT, 2)
+	var sb := UiTheme.box(UiTheme.PANEL, 2, UiTheme.LINE, 1)
 	sb.content_margin_top = 0
 	sb.content_margin_left = 12
 	sb.content_margin_right = 12
@@ -234,10 +209,10 @@ func _card(icon: Texture2D, title: String, desc: String, status: String, button:
 	b.add_theme_font_size_override("font_size", 20)
 	b.disabled = not enabled
 	if enabled:
-		b.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.TEXT, 10, UiTheme.TEXT, 2))
-		b.add_theme_stylebox_override("hover", UiTheme.box(Color(0.25, 0.25, 0.28), 10, UiTheme.TEXT, 2))
-		b.add_theme_color_override("font_color", Color.WHITE)
-		b.add_theme_color_override("font_hover_color", Color.WHITE)
+		b.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.ACCENT, 2))
+		b.add_theme_stylebox_override("hover", UiTheme.box(UiTheme.ACCENT.lightened(0.12), 2))
+		b.add_theme_color_override("font_color", UiTheme.BG)
+		b.add_theme_color_override("font_hover_color", UiTheme.BG)
 	b.pressed.connect(func():
 		cb.call()
 		Sfx.play_ui("ui_confirm", -6.0))
@@ -287,7 +262,7 @@ func _gear_card(id: String) -> Control:
 		why = "FALTAN %d CR" % (pr - Profile.credits)
 	elif Profile.stash_free() < 1:
 		why = "DEPÓSITO LLENO"
-	var badge := ("−%d %% HOY" % off) if off > 0 else ("🔒 se desbloquea en el nivel %d" % need if not lvl_ok else "")
+	var badge := ("−%d %% HOY" % off) if off > 0 else ("se desbloquea en el nivel %d" % need if not lvl_ok else "")
 	return _card(Gear.icon(id), str(d.name), " · ".join(info), status, why, Profile.can_buy_gear(id), func(): Profile.buy_gear(id), badge,
 		RED if off > 0 else UiTheme.MUTED, ("antes %d CR" % int(d.price)) if off > 0 else "")
 
@@ -328,7 +303,7 @@ func _premium_card(p: Dictionary) -> Control:
 	var owned := Progression.owns_premium(str(p.id))
 	var icon := Gear.icon("helmet_4") if str(p.kind) == "cosmetic" else Gear.icon("hard_drive")
 	return _card(icon, str(p.name), str(p.desc), "SÓLO ASPECTO" if str(p.kind) == "cosmetic" else "HISTORIA",
-		"YA ES TUYO" if owned else "%s · PRÓXIMAMENTE" % str(p.price), false, func(): pass, "★ PREMIUM", GOLD)
+		"YA ES TUYO" if owned else "%s · PRÓXIMAMENTE" % str(p.price), false, func(): pass, "PREMIUM", GOLD)
 
 # ---------------------------------------------------------------- vender
 

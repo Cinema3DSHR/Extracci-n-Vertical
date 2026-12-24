@@ -8,9 +8,9 @@ extends Control
 
 signal closed
 
-const INK := Color(0.07, 0.07, 0.09)
-const MUTED := Color(0.42, 0.44, 0.48)
-const CELL := Color(0.955, 0.96, 0.97)
+const INK := Color(0.93, 0.95, 0.97)
+const MUTED := Color(0.62, 0.68, 0.75)
+const CELL := Color(0.055, 0.07, 0.09)
 const LEVEL_COL := [Color(0.55, 0.57, 0.6), Color(0.35, 0.62, 0.4), Color(0.3, 0.5, 0.78), Color(0.85, 0.6, 0.2)]
 const SLOT_LABEL := {"helmet": "CASCO", "vest": "CHALECO", "belt": "CINTURÓN", "pack": "MOCHILA", "primary": "PRINCIPAL", "secondary": "SECUNDARIA"}
 const DESC := {
@@ -56,7 +56,7 @@ class Cell extends Control:
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		draw_rect(r, StashScreen.CELL)
-		var bc := StashScreen.INK if selected else Color(0.62, 0.65, 0.7)
+		var bc := UiTheme.ACCENT if selected else Color(0.24, 0.29, 0.35)
 		draw_rect(r, bc, false, 2.0 if selected else 1.0)
 		for c in [Vector2(0, 0), Vector2(size.x, 0), Vector2(0, size.y), Vector2(size.x, size.y)]:         # esquinas marcadas
 			var dx := 6.0 if c.x == 0 else -6.0
@@ -78,10 +78,10 @@ class Cell extends Control:
 			draw_rect(Rect2(0, size.y - 3, size.x * level / 4.0, 3), StashScreen.LEVEL_COL[clampi(level - 1, 0, 3)])
 		if frac >= 0.0:
 			draw_rect(Rect2(4, size.y - 10, size.x - 8, 4), Color(0, 0, 0, 0.18))
-			draw_rect(Rect2(4, size.y - 10, (size.x - 8) * clampf(frac, 0, 1), 4), Color(0.25, 0.7, 0.35).lerp(Color(0.85, 0.2, 0.15), 1.0 - clampf(frac * 1.6, 0, 1)))
+			draw_rect(Rect2(4, size.y - 10, (size.x - 8) * clampf(frac, 0, 1), 4), UiTheme.OK.lerp(UiTheme.BAD, 1.0 - clampf(frac * 1.6, 0, 1)))
 		if count > 1:
 			var f2 := get_theme_default_font()
-			draw_string_outline(f2, Vector2(size.x - 26, size.y - 8), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, 24, 13, 4, Color(1, 1, 1, 0.9))
+			draw_string_outline(f2, Vector2(size.x - 26, size.y - 8), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, 24, 13, 4, Color(0.03, 0.04, 0.055, 0.95))
 			draw_string(f2, Vector2(size.x - 26, size.y - 8), "×%d" % count, HORIZONTAL_ALIGNMENT_LEFT, 24, 13, StashScreen.INK)
 		if caption != "":
 			var f3 := get_theme_default_font()
@@ -124,38 +124,22 @@ class Cell extends Control:
 func _ready() -> void:
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = UiTheme.BG
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
+	const K := preload("res://systems/ui/kit_ui.gd")
+	K.fondo(self, "laboratorio_esclusa", 0.32)
 	_icons = WeaponIcons.new()
 	add_child(_icons)
 	_icons.ready_icon.connect(func(_i): _mark_dirty())
 	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
 	root.add_theme_constant_override("separation", 8)
 	add_child(root)
 	# barra superior
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
+	var top := K.cabeza("DEPÓSITO Y EQUIPO", func(): closed.emit())
 	root.add_child(top)
-	var t := Label.new()
-	t.text = "DEPÓSITO Y EQUIPO"
-	t.add_theme_font_size_override("font_size", 30)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(t)
-	_credits = Label.new()
-	_credits.add_theme_font_size_override("font_size", 22)
-	top.add_child(_credits)
-	var auto := Button.new()
-	auto.text = "EQUIPAR AUTOMÁTICO"
+	_credits = top.get_node("Creditos")
+	var auto := K.boton("EQUIPAR AUTOMÁTICO", "rayo", Vector2(250, 48), "fuerte", 19)
 	auto.pressed.connect(func(): Profile.auto_fill())
 	top.add_child(auto)
-	var back := Button.new()
-	back.text = "VOLVER"
-	back.custom_minimum_size = Vector2(120, 0)
-	back.pressed.connect(func(): closed.emit())
-	top.add_child(back)
 	# cuerpo
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -165,7 +149,7 @@ func _ready() -> void:
 	var lp := PanelContainer.new()
 	lp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lp.size_flags_stretch_ratio = 3.0
-	lp.add_theme_stylebox_override("panel", UiTheme.box(Color(1, 1, 1, 0.96), 10, INK, 1))
+	lp.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL, 3, UiTheme.LINE, 1))
 	body.add_child(lp)
 	var lv := VBoxContainer.new()
 	lp.add_child(lv)
@@ -220,7 +204,7 @@ func _ready() -> void:
 	var rp := PanelContainer.new()
 	rp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rp.size_flags_stretch_ratio = 3.0
-	rp.add_theme_stylebox_override("panel", UiTheme.box(Color(1, 1, 1, 0.96), 10, INK, 1))
+	rp.add_theme_stylebox_override("panel", UiTheme.box(UiTheme.PANEL, 3, UiTheme.LINE, 1))
 	body.add_child(rp)
 	_right = VBoxContainer.new()
 	_right.add_theme_constant_override("separation", 6)
@@ -288,10 +272,10 @@ func _pouch_drop(kind: String, i: int, d: Dictionary) -> void:
 
 func _rebuild() -> void:
 	_dirty = false
-	_credits.text = "%d CR" % Profile.credits
+	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
 	var used := Profile.stash_used()
 	_top_info.text = "DEPÓSITO · %d de %d celdas%s" % [used, Profile.stash_cap, "  ·  LLENO" if used >= Profile.stash_cap else ""]
-	_top_info.add_theme_color_override("font_color", Color(0.75, 0.15, 0.1) if used >= Profile.stash_cap else INK)
+	_top_info.add_theme_color_override("font_color", UiTheme.BAD if used >= Profile.stash_cap else INK)
 	for c in _grid.get_children():
 		c.queue_free()
 	var entries := _entries()
@@ -425,7 +409,7 @@ func _bar(label: String, frac: float, text: String, col: Color) -> Control:
 	var b := Control.new()
 	b.custom_minimum_size = Vector2(0, 10)
 	b.draw.connect(func():
-		b.draw_rect(Rect2(Vector2.ZERO, b.size), Color(0.88, 0.89, 0.91))
+		b.draw_rect(Rect2(Vector2.ZERO, b.size), Color(0.2, 0.23, 0.28))
 		b.draw_rect(Rect2(Vector2.ZERO, Vector2(b.size.x * clampf(frac, 0, 1), b.size.y)), col)
 		b.draw_rect(Rect2(Vector2.ZERO, b.size), INK, false, 1.0))
 	v.add_child(b)
@@ -486,7 +470,7 @@ func _fill_right() -> void:
 			if float(d.prot) > 0.0:
 				_right.add_child(_bar("Protección", float(d.prot), "%d %%" % int(float(d.prot) * 100.0), Color(0.3, 0.5, 0.78)))
 				var fr := float(p.dur) / float(d.dur)
-				_right.add_child(_bar("Vida útil", fr, "%d de %d" % [int(p.dur), int(d.dur)], Color(0.25, 0.7, 0.35).lerp(Color(0.85, 0.2, 0.15), 1.0 - clampf(fr * 1.6, 0, 1))))
+				_right.add_child(_bar("Vida útil", fr, "%d de %d" % [int(p.dur), int(d.dur)], UiTheme.OK.lerp(UiTheme.BAD, 1.0 - clampf(fr * 1.6, 0, 1))))
 			if sel != "helmet":
 				var n := Profile.slots_of(sel)
 				var filled := 0

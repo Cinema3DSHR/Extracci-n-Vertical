@@ -18,10 +18,19 @@ const ShotsS := preload("res://systems/map/c90_shots.gd")
 const CamRotS := preload("res://systems/core/c90_camrot.gd")
 const SangreS := preload("res://systems/map/c90_sangre_lab.gd")
 const ManchasS := preload("res://systems/map/c90_blood.gd")
+const PartidaS := preload("res://systems/modes/partida.gd")
 
 var map
 var map_script: Script = MapS          ## otro mapa con la misma interfaz (hereda de systems/map/c90_map.gd); se fija antes de agregar el nodo
 var map_estilo := ""                   ## estilo del render del mapa (el laboratorio usa "laboratorio")
+var map_id := ""                       ## mapas de combate (mapa_horneado.gd): carpeta de assets/mapas
+var map_variante := ""                 ## tren: "_5" / "_7" / "_9" / "_11"
+var map_tam := ""                      ## "" = completo · "chico" = con pasos cerrados
+var modo := ""                         ## modo de juego (data/modos.json); "" = recorrido libre del laboratorio
+var modo_n := 5                        ## jugadores por equipo
+var partida                            ## árbitro (systems/modes/partida.gd) cuando hay modo
+var hud_p                              ## marcador de la partida (systems/ui/hud_partida.gd)
+var pide_uso := false                  ## el modo ofrece una acción con USAR (plantar / desactivar)
 var style_script = Style               ## estilo de personajes (c90_style.gd)
 var style_always := false              ## true = el estilo de personajes va siempre (no depende de la opción de C90)
 var player
@@ -29,11 +38,12 @@ var camera
 var hud: Hud
 var mirar                       ## mirar libre táctil (c90_mirar.gd)
 var hud_layer: CanvasLayer
+var golpes
 var controller: PlayerController
 var npcs: Array = []
 var kills := 0
-var _lbl: Label
-var _panel: PanelContainer
+var _panel: Control                    ## pausa y ajustes (systems/ui/settings_menu.gd)
+var _ads := false                      ## MIRA puesta (un toque la pone, otro la saca)
 var _shade0 := 1.0
 var _respawn := {}
 var _lean_hold := 0             ## -1 / +1 mientras se mantiene apretado un botón (o Q / E)
@@ -41,10 +51,6 @@ var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mie
 var _vis_t := 0.0
 var _style_t := 0.0
 var _styled := {}
-var _btn_ctx: Button            ## botón de contexto: VOLAR (cerca de una puerta cerrada) · ARRASTRAR / SOLTAR (cerca de un compañero caído)
-var _btn_ctx2: Button           ## REANIMAR (cerca de un compañero caído)
-var _btn_prone: Button
-var _btn_sh: Button
 var _keys_prev := {}
 
 func _ready() -> void:
@@ -59,6 +65,10 @@ func _ready() -> void:
 	map.name = "Mapa"
 	if map_estilo != "":
 		map.estilo = map_estilo
+	if map_id != "":
+		map.id_mapa = map_id
+		map.variante = map_variante
+		map.tam = map_tam
 	add_child(map)
 	map.build()
 	ManchasS.clear()
@@ -66,13 +76,23 @@ func _ready() -> void:
 	preload("res://systems/audio/c90_pasos.gd").set_mapa(map.d)
 	map.radius = Opt.radio
 	_apply_clean()
+	if modo != "":
+		partida = PartidaS.new()
+		partida.name = "Partida"
+		partida.modo = modo
+		partida.por_equipo = modo_n
+		partida.nivel = Progression.bot_level()
+		partida.preparar(self)
 	_spawn_player()
-	for n in map.npcs:
-		_spawn_npc(n)
+	if modo == "":
+		for n in map.npcs:
+			_spawn_npc(n)
 	camera = CamS.new()
 	camera.target = player
 	ShotsS.baked = map.baked
 	add_child(camera)
+	if map.get("alcance") != null:
+		camera.far = map.alcance
 	camera.make_current()
 	_fx_sin_interpolacion()
 	var cr := CamRotS.new()
@@ -87,10 +107,12 @@ func _ready() -> void:
 	hud.camera = camera
 	hud.game = self
 	hud_layer.add_child(hud)
-	for k in ["objective", "loot", "floor"]:
-		(hud._lbl[k] as Label).visible = false
-		(hud._lbl[k] as Label).text = ""
+	hud.con_mochila = modo == ""
 	hud.pause_pressed.connect(_toggle_panel)
+	hud.boton.connect(_boton)
+	golpes = preload("res://systems/ui/golpes_hud.gd").new()      # marca de impacto, de dónde te tiran, poca vida
+	golpes.juego = self
+	hud_layer.add_child(golpes)
 	mirar = preload("res://systems/core/c90_mirar.gd").new()
 	add_child(mirar)
 	mirar.setup(hud, camera, player)
@@ -99,12 +121,61 @@ func _ready() -> void:
 	controller.hud = hud
 	controller.camera = camera
 	add_child(controller)
-	_build_ui()
-	_build_lean_buttons()
-	_build_operator_buttons()
-	_build_apuntar_button()
+	ShotsS.oyente = player
+	player.pateo.connect(camera.patada)
 	map.set_focus(player.global_position)
-	Sfx.ambient("amb_wind", -30.0)
+	_sonido_ambiente()
+	if partida:
+		add_child(partida)
+		partida.armar(player)
+		var l: Array = partida.lugar_jugador()
+		_poner_jugador(l[0], l[1])
+		for a in npcs:
+			vestir(a)
+		hud_p = preload("res://systems/ui/hud_partida.gd").new()
+		hud_p.juego = self
+		hud_p.p = partida
+		hud_layer.add_child(hud_p)
+		partida.termino.connect(func(_r: Dictionary): controller.set_physics_process(false))
+
+func _sonido_ambiente() -> void:
+	var s := str(map.d.get("sonido", "interior")) if modo != "" or map_id != "" else "interior"
+	match s:
+		"agua": Sfx.ambient("steam_burst", -34.0); Sfx.ambient("amb_wind", -22.0)
+		"mar": Sfx.ambient("amb_wind", -16.0)
+		"tren": Sfx.ambient("amb_pipes", -18.0); Sfx.ambient("amb_wind", -20.0)
+		_: Sfx.ambient("amb_wind", -30.0)
+
+## Pone al jugador en su lugar mirando hacia el mapa.
+func _poner_jugador(donde: Vector3, hacia: Vector3) -> void:
+	player.global_position = donde
+	var f := Vector2(hacia.x, -hacia.z)
+	if f.length() > 0.1:
+		player.aim_dir = f.normalized()
+		player._yaw = atan2(player.aim_dir.x, -player.aim_dir.y)
+	player.pitch = 0.0
+	map.set_focus(donde)
+
+## El árbitro decidió que volvés a entrar.
+func volver_jugador() -> void:
+	var l: Array = partida.lugar_jugador()
+	if player == null or not is_instance_valid(player) or not player.revivir(l[0]):
+		_respawn_player()
+	else:
+		player.grenades = {"frag": 2, "smoke": 1, "stun": 0, "incendiary": 0, "c4": 0}
+	partida.yo.a = player
+	player.team = 1
+	for b in partida.gente:
+		if b != partida.yo and b.eq == 1 and is_instance_valid(b.a):
+			player.add_collision_exception_with(b.a)
+			b.a.add_collision_exception_with(player)
+	_poner_jugador(l[0], l[1])
+	vestir(player)
+	if hud_p:
+		hud_p.volvio()
+
+func vestir(a) -> void:
+	style_script.apply(a, Opt.estilo == 1 or style_always)
 
 ## La sangre de siempre (Blood) asume un mapa de un solo piso y cajas visibles: en el laboratorio dejaba manchas en el aire.
 func _sangre_del_laboratorio() -> void:
@@ -171,7 +242,11 @@ func _spawn_player() -> void:
 	BackGear.update(player)
 	player.with_pack = true                             # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
-	player.died.connect(func(_i): get_tree().create_timer(2.5, true, false, true).timeout.connect(_respawn_player))
+	if partida:
+		player.team = 1
+		player.died.connect(func(info: Dictionary): partida.murio_jugador(info))
+	else:
+		player.died.connect(func(_i): get_tree().create_timer(2.5, true, false, true).timeout.connect(_respawn_player))
 
 func _respawn_player() -> void:
 	if player and is_instance_valid(player):
@@ -182,8 +257,7 @@ func _respawn_player() -> void:
 	controller.actor = player
 	if mirar:
 		mirar.player = player
-	_btn_prone.text = "TENDER"
-	_btn_sh.text = "HOMBRO\nD"
+	_ads = false
 
 func _spawn_npc(n: Dictionary) -> void:
 	var a = ActorS.new()
@@ -207,7 +281,6 @@ func _spawn_npc(n: Dictionary) -> void:
 func _on_npc_died(a: Node3D, n: Dictionary, info: Dictionary) -> void:
 	if info.get("shooter") == player:
 		kills += 1
-		_update_label()
 		TimeFx.shake(0.12)                                 # sacudón corto al abatir; el juego NO se frena (sin cámara lenta ni pausa)
 	# el cuerpo QUEDA un buen rato; el reemplazo entra más tarde y sólo si no lo ves aparecer (antes «revivía» a los 6 s en tu cara)
 	get_tree().create_timer(CUERPO_S, true, false, true).timeout.connect(func():
@@ -225,7 +298,7 @@ func _relevo(n: Dictionary) -> void:
 	var donde := Vector3(float(c[0]), float(n.get("y", 0.0)) + 1.2, float(c[1]))
 	var ojo: Vector3 = camera.global_position
 	var a_la_vista: bool = not camera.is_position_behind(donde) and get_world_3d().direct_space_state.intersect_ray(
-		PhysicsRayQueryParameters3D.create(ojo, donde, 1)).is_empty()
+		PhysicsRayQueryParameters3D.create(ojo, donde, 1 | 16)).is_empty()
 	if player.global_position.distance_to(donde) < 9.0 or a_la_vista:
 		get_tree().create_timer(3.0, true, false, true).timeout.connect(func(): _relevo(n))
 		return
@@ -236,6 +309,8 @@ func _relevo(n: Dictionary) -> void:
 ## (tech_color_vc), con el mismo estilo que el resto del cuerpo.
 static var _vc_shader: Shader
 func _hijo_nuevo(n: Node) -> void:
+	if n is RigidBody3D:
+		(n as RigidBody3D).collision_mask |= 16                 # pisos de los mapas de varios niveles
 	if n is Limb:
 		_colorear_miembro.call_deferred(n)
 
@@ -268,15 +343,10 @@ func _fx_sin_interpolacion() -> void:
 				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for lst in [Fx._marks, Fx._lights, Fx._debris]:
 		for n in lst:
+			if n is RigidBody3D:
+				(n as RigidBody3D).collision_mask |= 16
 			if is_instance_valid(n):
 				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-
-func _restaurar_opciones() -> void:
-	Opt.reset()
-	map.radius = Opt.radio
-	_restyle()
-	_toggle_panel()                                         # se cierra y se vuelve a abrir con los valores nuevos
-	_toggle_panel()
 
 func _restyle() -> void:
 	if player and is_instance_valid(player):
@@ -301,7 +371,7 @@ func _dormir_lejanos(dt: float) -> void:
 				if is_instance_valid(n) and not n.has_meta("estilo_ok"):
 					style_script.apply(n, Opt.estilo == 1 or style_always)
 					n.set_meta("estilo_ok", true)
-	for a in get_tree().get_nodes_in_group("enemies"):
+	for a in get_tree().get_nodes_in_group("enemies") if partida == null else []:      # en los modos lo decide el árbitro (partida._lod)
 		if not is_instance_valid(a) or a == player:
 			continue
 		var lejos: bool = a.global_position.distance_to(pp) > NPC_DESPIERTA_M + (4.0 if a.process_mode == Node.PROCESS_MODE_DISABLED else 0.0)
@@ -314,7 +384,8 @@ func _dormir_lejanos(dt: float) -> void:
 func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
 	if player and is_instance_valid(player):
-		camera.apuntar = (_btn_ads != null and _btn_ads.button_pressed) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+		camera.apuntar = (_ads or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not player.is_dead()
+		player.apunta_mira = camera.aim_k
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
 		for k in [KEY_Q, KEY_E]:                 # Q / E: igual que los botones (un toque = inclinarse del todo; otro toque = recto)
@@ -363,64 +434,30 @@ func _update_vision() -> void:
 		var dist := flat.length()
 		var ok: bool = dist < near_r
 		if not ok and dist > 0.01 and acos(clampf(flat.normalized().dot(fwd), -1.0, 1.0)) <= half:
-			var q := PhysicsRayQueryParameters3D.create(eye, to, 1)
+			var q := PhysicsRayQueryParameters3D.create(eye, to, 1 | 16)
 			ok = space.intersect_ray(q).is_empty()
 		n.visible = ok
 
 ## Asomarse / inclinarse (dueño 18/12: «de a poco es lento»): un toque en ◀ o ▶ inclina DEL TODO hacia ese lado (rápido, ~0,15 s) y la cámara
-## acompaña (se corre al costado y rota un poco, c90_camera). Otro toque en el mismo lado, o RECTO, vuelve al centro.
+## acompaña (se corre al costado y rota un poco, c90_camera). Otro toque en el mismo lado vuelve al centro.
 
-func _build_lean_buttons() -> void:
-	var vp := get_viewport().get_visible_rect().size
-	var y := vp.y * 0.21
-	var x0 := vp.x * 0.035 + BTN_D * 0.5
-	var col := Color(0.35, 0.75, 1.0)
-	_boton_redondo("◀\nINCL.", Vector2(x0, y), col, func(): _inclinar(-1))
-	_boton_redondo("RECTO", Vector2(x0 + BTN_D + 12.0, y), col, func(): _inclinar(0))
-	_boton_redondo("▶\nINCL.", Vector2(x0 + (BTN_D + 12.0) * 2.0, y), col, func(): _inclinar(1))
-
-## Botones del operador (debajo de los de inclinarse). Teclado: Z tenderse · X hombro · B mochila · V volar puerta / arrastrar.
-## ABRIR una puerta es el botón USAR de siempre; PATEARLA es GOLPE cerca de la puerta (c90_actor._melee).
-func _build_operator_buttons() -> void:
-	var vp := get_viewport().get_visible_rect().size
-	var x0 := vp.x * 0.035 + BTN_D * 0.5
-	var y0 := vp.y * 0.21 + BTN_D + 14.0
-	var paso := BTN_D + 12.0
-	_btn_prone = _boton_redondo("TENDER", Vector2(x0, y0), Color(0.55, 0.9, 0.45), func(): _toggle_prone())
-	_btn_sh = _boton_redondo("HOMBRO\nD", Vector2(x0 + paso, y0), Color(0.55, 0.9, 0.45), func(): _toggle_shoulder())
-	_boton_redondo("MOCHI-\nLA", Vector2(x0 + paso * 2.0, y0), Color(0.95, 0.75, 0.3), func(): if player and is_instance_valid(player): player.backpack())
-	_btn_ctx = _boton_redondo("VOLAR", Vector2(x0 + paso * 3.0, y0), Color(1.0, 0.45, 0.3), func(): _ctx_action())
-	_btn_ctx.visible = false
-	_btn_ctx2 = _boton_redondo("REANI-\nMAR", Vector2(x0 + paso * 4.0, y0), Color(1.0, 0.45, 0.3), func():
-		var c: Array = _ctx_target()
-		if c[0] == "ARRASTRAR":
-			player.revive(c[1]))
-	_btn_ctx2.visible = false
-
-## Botón redondo con aro de color (mismo estilo que los botones circulares del Hud): fondo oscuro translúcido, aro de 3 px, se ilumina al tocar.
-const BTN_D := 70.0
-func _boton_redondo(text: String, centro: Vector2, aro: Color, cb: Callable) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.size = Vector2(BTN_D, BTN_D)
-	b.position = centro - b.size * 0.5
-	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_color_override("font_color", Color(1, 1, 1, 0.95))
-	b.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
-	for estado in ["normal", "hover", "pressed", "focus"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.06, 0.08, 0.1, 0.55) if estado != "pressed" else Color(aro.r * 0.5, aro.g * 0.5, aro.b * 0.5, 0.8)
-		sb.border_color = Color(aro.r, aro.g, aro.b, 0.9)
-		sb.set_border_width_all(3)
-		sb.set_corner_radius_all(int(BTN_D * 0.5))
-		sb.anti_aliasing = true
-		sb.shadow_color = Color(0, 0, 0, 0.35)
-		sb.shadow_size = 3
-		b.add_theme_stylebox_override(estado, sb)
-	b.pressed.connect(cb)
-	hud_layer.add_child(b)
-	return b
+## Botones del HUD que resuelve la partida. Teclado: Q / E inclinarse · Z tenderse · X hombro · B mochila · V volar puerta / arrastrar.
+## ABRIR una puerta es el botón USAR; PATEARLA es GOLPE cerca de la puerta (c90_actor._melee).
+func _boton(n: String) -> void:
+	if player == null or not is_instance_valid(player) or player.is_dead():
+		return
+	match n:
+		"ads": _ads = not _ads
+		"lean_l": _inclinar(-1)
+		"lean_r": _inclinar(1)
+		"prone": _toggle_prone()
+		"shoulder": _toggle_shoulder()
+		"pack": player.backpack()
+		"ctx": _ctx_action()
+		"ctx2":
+			var c: Array = _ctx_target()
+			if c[0] == "ARRASTRAR":
+				player.revive(c[1])
 
 func _inclinar(side: int) -> void:
 	_lean_val = 0.0 if side == 0 or is_equal_approx(_lean_val, float(side)) else float(side)
@@ -428,13 +465,13 @@ func _inclinar(side: int) -> void:
 func _toggle_prone() -> void:
 	if player and is_instance_valid(player):
 		player.prone_in = not player.prone_in
-		_btn_prone.text = "PARAR" if player.prone_in else "TENDER"
+		if player.prone_in:
+			hud.crouch_toggle = false
 
 ## HOMBRO: elige el hombro de tiro cuando el tronco está recto (con la inclinación automática, asomarse a la izquierda lo pasa solo al izquierdo).
 func _toggle_shoulder() -> void:
 	if player and is_instance_valid(player):
 		player.shoulder_left = not player.shoulder_left
-		_btn_sh.text = "HOMBRO\nI" if player.shoulder_left else "HOMBRO\nD"
 
 func _operator_keys() -> void:
 	for k in [KEY_Z, KEY_X, KEY_B, KEY_V]:
@@ -458,13 +495,17 @@ func _ctx_target():
 			return ["ARRASTRAR", a]
 	return ["", null]
 
+const ICONO_CTX := {"VOLAR": "volar", "ARRASTRAR": "arrastrar", "SOLTAR": "soltar", "": ""}
 func _update_ctx() -> void:
-	if _btn_ctx == null:
-		return
 	var c: Array = _ctx_target()
-	_btn_ctx.visible = c[0] != ""
-	_btn_ctx.text = c[0]
-	_btn_ctx2.visible = c[0] == "ARRASTRAR"
+	hud.contexto("ctx", ICONO_CTX.get(c[0], ""), c[0])
+	hud.contexto("ctx2", "reanimar" if c[0] == "ARRASTRAR" else "", "REANIMAR")
+	hud.marcar("ads", _ads)
+	hud.marcar("prone", player.prone_in)
+	hud.marcar("shoulder", player.shoulder_left)
+	hud.marcar("lean_l", _lean_val < -0.5)
+	hud.marcar("lean_r", _lean_val > 0.5)
+	hud.marcar("crouch", hud.crouch_toggle and not player.prone_in)
 
 func _ctx_action() -> void:
 	if player == null or not is_instance_valid(player):
@@ -477,156 +518,28 @@ func _ctx_action() -> void:
 
 # ---------------------------------------------------------------------------------------------- interfaz
 
-func _build_ui() -> void:
-	_lbl = Label.new()
-	_lbl.position = Vector2(14, 10)
-	_lbl.add_theme_font_size_override("font_size", 18)
-	_lbl.add_theme_color_override("font_color", Color(0.05, 0.1, 0.15))
-	_lbl.add_theme_color_override("font_outline_color", Color(1, 1, 1))
-	_lbl.add_theme_constant_override("outline_size", 6)
-	hud_layer.add_child(_lbl)
-	_update_label()
-
-func _update_label() -> void:
-	_lbl.text = "LAB-02 · ABATIDOS %d    (☰ = cámara y opciones)" % kills
-
-## APUNTAR (botón derecho de la pantalla, o botón derecho del mouse): la cámara se acerca al hombro y cierra el campo visual
-## (c90_camera). Un toque fija, otro suelta (el pulgar sigue mirando).
-var _btn_ads: Button
-func _build_apuntar_button() -> void:
-	var vp := get_viewport().get_visible_rect().size
-	_btn_ads = Button.new()
-	_btn_ads.text = "APUNTAR"
-	_btn_ads.toggle_mode = true
-	_btn_ads.focus_mode = Control.FOCUS_NONE
-	_btn_ads.size = Vector2(170, 78)
-	_btn_ads.position = Vector2(vp.x - 190.0, vp.y * 0.36)
-	_btn_ads.modulate = Color(1, 1, 1, 0.85)
-	hud_layer.add_child(_btn_ads)
-
+## PAUSA: el juego se detiene y se abren los ajustes (los mismos del menú) con SEGUIR y SALIR.
 func _toggle_panel() -> void:
 	if _panel and is_instance_valid(_panel):
 		_panel.queue_free()
 		_panel = null
+		get_tree().paused = false
+		hud.oculto = false
+		hud._layout()
+		_restyle()
 		return
-	_panel = PanelContainer.new()
-	_panel.position = Vector2(60, 50)
+	if partida and partida.fin:
+		return
+	get_tree().paused = true
+	hud.oculto = true
+	hud._layout()
+	_panel = SettingsMenu.new()
+	_panel.juego = self
+	_panel.process_mode = Node.PROCESS_MODE_ALWAYS
 	hud_layer.add_child(_panel)
-	var scr := ScrollContainer.new()                       # el panel crece con las opciones: se desplaza con el dedo (o la barra de la derecha)
-	scr.custom_minimum_size = Vector2(620, maxf(get_viewport().get_visible_rect().size.y - 110.0, 240.0))
-	scr.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_panel.add_child(scr)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scr.add_child(v)
-	var rst := Button.new()
-	rst.text = "RESTAURAR VALORES POR DEFECTO"
-	rst.custom_minimum_size = Vector2(0, 60)
-	rst.pressed.connect(_restaurar_opciones)
-	v.add_child(rst)
-	var t1 := Label.new()
-	t1.text = "CÁMARA Y MIRA"
-	t1.add_theme_font_size_override("font_size", 20)
-	v.add_child(t1)
-	_slider(v, "Sensibilidad horizontal (girar)", 0.2, 2.5, 0.05, Settings.aim_sens_h, func(x): Settings.aim_sens_h = x; Settings.save_settings())
-	_slider(v, "Sensibilidad vertical (subir / bajar)", 0.2, 2.5, 0.05, Settings.aim_sens_v, func(x): Settings.aim_sens_v = x; Settings.save_settings())
-	var iy := CheckButton.new()
-	iy.text = "Invertir el eje vertical"
-	iy.button_pressed = Opt.invertir_y
-	iy.toggled.connect(func(on): Opt.invertir_y = on; Opt.save())
-	v.add_child(iy)
-	_slider(v, "Campo visual (°)", 50.0, 90.0, 1.0, Opt.fov_3p, func(x): Opt.fov_3p = x; Opt.save())
-	_slider(v, "Distancia de la cámara (m)", 1.4, 4.5, 0.1, Opt.dist_3p, func(x): Opt.dist_3p = x; Opt.save())
-	_slider(v, "Cámara corrida al hombro (m)", 0.0, 0.9, 0.05, Opt.lado_3p, func(x): Opt.lado_3p = x; Opt.save())
-	var lz := CheckButton.new()
-	lz.text = "Láser del arma"
-	lz.button_pressed = Settings.laser
-	lz.toggled.connect(func(on): Settings.laser = on; Settings.save_settings())
-	v.add_child(lz)
-	var t2 := Label.new()
-	t2.text = "CONTROLES"
-	t2.add_theme_font_size_override("font_size", 20)
-	v.add_child(t2)
-	var f2 := CheckButton.new()
-	f2.text = "Segundo botón de disparo"
-	f2.button_pressed = Opt.fire2
-	f2.toggled.connect(func(on): Opt.fire2 = on; Opt.save())
-	v.add_child(f2)
-	_slider(v, "Botón de disparo 2 · posición horizontal", 0.5, 0.97, 0.01, Opt.fire2_x, func(x): Opt.fire2_x = x; Opt.save())
-	_slider(v, "Botón de disparo 2 · posición vertical", 0.1, 0.95, 0.01, Opt.fire2_y, func(x): Opt.fire2_y = x; Opt.save())
-	_slider(v, "Velocidad de marcha (m/s)", 0.8, 4.0, 0.1, Opt.vel, func(x): Opt.vel = x)
-	_slider(v, "Inclinación al asomarse (m)", 0.05, 0.5, 0.01, Opt.inclina, func(x): Opt.inclina = x)
-	var t3 := Label.new()
-	t3.text = "MAPA Y RENDIMIENTO"
-	t3.add_theme_font_size_override("font_size", 20)
-	v.add_child(t3)
-	if map.get("zonas") != null:
-		var ta := CheckButton.new()
-		ta.text = "Todo el mapa en alta calidad (recomendado: sin tirones; se aplica al reiniciar el mapa)"
-		ta.button_pressed = Opt.mapa_todo_alta
-		ta.toggled.connect(func(on): Opt.mapa_todo_alta = on; Opt.save())
-		v.add_child(ta)
-		_slider(v, "Si no está todo en alta: zonas en alta a la vez", 6.0, 24.0, 1.0, float(Opt.zonas_alta), func(x): Opt.zonas_alta = int(x); map.max_alta = int(x); Opt.save())
-	var sc := CheckButton.new()
-	sc.text = "Personajes: color con la luz del render"
-	sc.button_pressed = Opt.estilo == 1
-	sc.toggled.connect(func(on): Opt.estilo = 1 if on else 0; Opt.save(); _restyle())
-	v.add_child(sc)
-	var ac := CheckButton.new()
-	ac.text = "Cambio de hombro automático al inclinarse"
-	ac.button_pressed = player.shoulder_auto
-	ac.toggled.connect(func(on): player.shoulder_auto = on)
-	v.add_child(ac)
-	var mrow := HBoxContainer.new()
-	v.add_child(mrow)
-	var ml := Label.new()
-	ml.text = "Arma blanca: "
-	mrow.add_child(ml)
-	var mo := OptionButton.new()
-	for it in ["Cuchillo", "Machete", "Espada"]:
-		mo.add_item(it)
-	mo.selected = ["", "machete", "espada"].find(player.melee_style)
-	mo.item_selected.connect(func(i): player.melee_style = ["", "machete", "espada"][i])
-	mrow.add_child(mo)
-	var row := HBoxContainer.new()
-	v.add_child(row)
-	var b1 := Button.new()
-	b1.text = "SEGUIR"
-	b1.custom_minimum_size = Vector2(150, 44)
-	b1.pressed.connect(_toggle_panel)
-	row.add_child(b1)
-	var b2 := Button.new()
-	b2.text = "SALIR DEL MAPA"
-	b2.custom_minimum_size = Vector2(200, 44)
-	b2.pressed.connect(func():
+	_panel.closed.connect(_toggle_panel)
+	_panel.salir.connect(func():
 		Opt.save()
+		get_tree().paused = false
 		Engine.time_scale = 1.0
-		match_over.emit({"result": "c90"}))
-	row.add_child(b2)
-
-## Ajuste por botones − / + (nada de deslizadores: en el celu se movían solos al tocar o al hacer scroll). Cada toque cambia un paso fijo.
-func _slider(parent: Node, text: String, lo: float, hi: float, step: float, val: float, on_change: Callable) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	parent.add_child(row)
-	var l := Label.new()
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(300, 0)
-	row.add_child(l)
-	var st := maxf(step, (hi - lo) / 20.0)
-	var cur := [val]
-	var show := func(): l.text = "%s: %s" % [text, str(snappedf(cur[0], 0.01))]
-	show.call()
-	for sgn in [-1, 1]:
-		var b := Button.new()
-		b.text = "−" if sgn < 0 else "+"
-		b.custom_minimum_size = Vector2(72, 56)
-		b.focus_mode = Control.FOCUS_NONE
-		b.pressed.connect(func():
-			cur[0] = clampf(snappedf(cur[0] + sgn * st, step), lo, hi)
-			on_change.call(cur[0])
-			show.call()
-			Opt.save())
-		row.add_child(b)
+		match_over.emit({"result": "menu"}))

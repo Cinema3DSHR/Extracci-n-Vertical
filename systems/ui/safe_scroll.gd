@@ -18,7 +18,7 @@ var _t0 := 0.0
 func _ready() -> void:
 	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll_deadzone = 100000                       # el desplazamiento táctil nativo se apaga: lo hace este control (si no, se movería doble)
-	get_v_scroll_bar().custom_minimum_size.x = 16.0
+	get_v_scroll_bar().custom_minimum_size.x = 5.0
 
 func _input(ev: InputEvent) -> void:
 	if not is_visible_in_tree():

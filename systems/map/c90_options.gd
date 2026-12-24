@@ -17,6 +17,8 @@ static var lado_3p := 0.62        ## corrimiento de la cámara hacia el hombro (
 static var invertir_y := false        ## mirar libre: arrastrar hacia arriba baja la mira
 static var mapa_todo_alta := true        ## LAB-02: todo el mapa en alta (comprimido para la placa); false = alta sólo cerca y delante
 static var zonas_alta := 14        ## zonas del mapa en alta calidad a la vez (más = más memoria)
+static var leyendas := true        ## nombre chico debajo de cada botón de la pantalla
+static var hud_v := 0        ## versión de la disposición de los botones (2 = botones chicos con dibujos, 24/12/2026)
 static var _loaded := false
 
 ## Vuelve todas las opciones a su valor de fábrica (y guarda).
@@ -36,6 +38,7 @@ static func reset() -> void:
 	invertir_y = false
 	mapa_todo_alta = true
 	zonas_alta = 14
+	leyendas = true
 	save()
 
 static func load_opts() -> void:
@@ -45,6 +48,8 @@ static func load_opts() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(PATH) == OK:
 		var v := int(cf.get_value("c90", "ver", 1))
+		leyendas = bool(cf.get_value("c90", "leyendas", leyendas))
+		hud_v = int(cf.get_value("c90", "hud_v", 0))
 		radio = clampf(float(cf.get_value("c90", "radio", radio)), 8.0, 30.0)
 		estilo = int(cf.get_value("c90", "estilo", estilo))
 		vel = clampf(float(cf.get_value("c90", "vel", vel)), 0.8, 4.0)
@@ -67,6 +72,8 @@ static func load_opts() -> void:
 static func save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("c90", "ver", 2)              # 2 = cámara táctica (22/12/2026): los valores de cámara anteriores no se leen
+	cf.set_value("c90", "leyendas", leyendas)
+	cf.set_value("c90", "hud_v", hud_v)
 	cf.set_value("c90", "radio", radio)
 	cf.set_value("c90", "estilo", estilo)
 	cf.set_value("c90", "vel", vel)

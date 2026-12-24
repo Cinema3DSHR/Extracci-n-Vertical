@@ -1,5 +1,7 @@
 # Auditoría de poses del operador (C90): brazo dentro del torso y arma atravesando el cuerpo
 
+> **24/12/2026 (0.94):** la postura de combate cambió (operador casi de frente), así que las cifras de abajo son de antes. Lo que marca hoy el auditor: patada a la puerta (arma 7,5 cm), golpe con la pistola (6,5), recarga de pistola (arma 6,0 en la funda, a propósito; mano izquierda 5,2), culatazo (3,8), agachado hacia atrás a la derecha (3,7).
+
 Pedido del dueño (14/12/2026): «revisá cada animación… a veces se gira el centro y no el hombro y se mete el brazo dentro del torso…
 hay acciones que deben soltar el fusil para dar un golpe o arrastrar… apuntar con el fusil sólo si la animación lo permite; si no,
 el fusil a la espalda».

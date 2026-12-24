@@ -1,3 +1,5 @@
+> **24/12/2026:** los modos que existen hoy están en `docs/MAPAS_Y_MODOS.md`. Lo que sigue es la propuesta original, para los mapas de costado que ya no están.
+
 # Modos de juego (propuesta de diseño)
 
 Base: shooter 2.5D de costado en edificios verticales. Mapas del online: **Torre Alfa** y **Abismo Vertical**. Regla de oro: **los bots rellenan lo que falta** (jugadores que no llegan, desconectados, guardias de objetivo) con perfiles de IA.

@@ -184,3 +184,13 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 
 ### Agarre y cargadores por arma (20/12/2026)
 `data/agarres.json`: datos derivados, calculados en el contenedor con `tools/agarre/ajustar_agarre.gd` a partir de las mallas de armas y personajes que ya están en el juego. Sin recursos externos nuevos, costo 0.
+
+## Seis mapas nuevos, menú y modos (0.94 · 24/12/2026)
+- **Mapas** (`assets/mapas/<id>/`): trazado y piezas propias (`tools/mapas/*.py`), nombres y carteles inventados. Horneados por nosotros en Cinema3DSHR
+  (`prerender/mapas/`, flujo `hornear_mapas.yml`, Releases `mapas-<n>`). Costo: 0 (Actions).
+- **Texturas, cielos y objetos** (sillas de ruedas, camas, barriles, cajas…): **Poly Haven**, licencia CC0; lista exacta de modelos en `tools/mapas/modelos.json`.
+  Los originales quedan en Cinema3DSHR (`prerender/mapas/recursos/`); al juego sólo entra lo horneado y las texturas de detalle de 512 px.
+- **Agua:** shader propio y liviano, con la misma idea que el de Black Veil (Operación Nexus); ese repositorio sólo se leyó.
+- **Letra Barlow Condensed** (`systems/ui/fuentes/`): SIL Open Font License 1.1 (texto de la licencia al lado).
+- **Íconos** (`systems/ui/iconos/*.svg`): propios, los genera `tools/ui/iconos.py`. **Fotos de armas** (`systems/ui/armas/`): capturas de nuestros modelos (`tools/ui/iconos_armas.gd`).
+- **Fotos del menú** (`systems/ui/fotos/`): renders propios de los mapas (Cinema3DSHR) y capturas del laboratorio en el juego. Sin sonidos nuevos ni gasto de ElevenLabs o Tripo3D.

@@ -108,18 +108,18 @@ jobs:
           if [ "$SIG" != "$PSIG" ]; then MIN=$N; echo "La APK instalada ya no sirve (firma $PSIG → $SIG): min_apk=$N"; else echo "Misma base de APK ($SIG): los teléfonos con APK $MIN o más se actualizan solos"; fi
           FLOOR=$(cat build/min_apk.txt 2>/dev/null || echo 1); [ "$FLOOR" -gt "$MIN" ] && MIN=$FLOOR
           packs='[]'
-          add_pack() { # nombre, preset, descripción, carpetas...
+          add_pack() { # nombre, preset, descripción, carpetas... (REQ=false: no lo baja el lanzador; se baja desde el menú)
             name=$1; preset=$2; desc=$3; shift 3
             ver=$(find "$@" -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)
             pv=$(echo "$PREV" | jq -r --arg n "$name" '.packs[]? | select(.name==$n) | .version')
             if [ "$pv" = "$ver" ]; then
               echo "$name sin cambios ($ver): se reutiliza el de la publicación anterior"
-              entry=$(echo "$PREV" | jq -c --arg n "$name" '.packs[] | select(.name==$n)')
+              entry=$(echo "$PREV" | jq -c --arg n "$name" --argjson r "${REQ:-true}" '.packs[] | select(.name==$n) | .required=$r')
             else
               godot --headless --path . --export-pack "$preset" "out/$name.pck" 2>&1 | grep -E "ERROR|DONE" | tail -n 3
               sha=$(sha256sum "out/$name.pck" | cut -d' ' -f1); size=$(stat -c%s "out/$name.pck")
-              entry=$(jq -nc --arg n "$name" --arg v "$ver" --arg d "$desc" --arg u "https://github.com/$REPO/releases/download/v$N/$name.pck" --arg s "$sha" --argjson z "$size" \
-                '{name:$n, version:$v, desc:$d, url:$u, sha256:$s, size:$z, required:true}')
+              entry=$(jq -nc --arg n "$name" --arg v "$ver" --arg d "$desc" --arg u "https://github.com/$REPO/releases/download/v$N/$name.pck" --arg s "$sha" --argjson z "$size" --argjson r "${REQ:-true}" \
+                '{name:$n, version:$v, desc:$d, url:$u, sha256:$s, size:$z, required:$r}')
               NEW_FILES="$NEW_FILES out/$name.pck"
             fi
             packs=$(echo "$packs" | jq -c --argjson e "$entry" '. + [$e]')
@@ -130,6 +130,13 @@ jobs:
           if compgen -G "assets/laboratorio/horneado/*.webp" >/dev/null; then
             add_pack laboratorio_prerender "Paquete Laboratorio prerender" "mapa LAB-02 prerenderizado (zonas horneadas de Blender)" assets/laboratorio
           fi
+          # Mapas de Blender: PATIO 9 (el chico) viene con el juego; los demás se bajan de a uno desde el menú (systems/core/paquetes.gd)
+          for m in contenedores represa petrolera tren barco hospital; do
+            [ -f "assets/mapas/$m/h/indice.json" ] || continue
+            if [ "$m" = contenedores ]; then REQ=true; else REQ=false; fi
+            add_pack "mapa_$m" "Paquete mapa $m" "mapa $m (horneado en Blender)" "assets/mapas/$m"
+          done
+          REQ=true
           add_pack codigo "Paquete código" "código y datos del juego (actualizaciones sin reinstalar)" systems scenes data
           jq -n --argjson apk "$N" --argjson min "$MIN" --arg sig "$SIG" --argjson packs "$packs" --arg notes "$(git log -1 --pretty=%s | head -c 200)" \
             '{apk:$apk, min_apk:$min, apk_sig:$sig, notes:$notes, packs:$packs}' > out/manifest.json

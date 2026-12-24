@@ -4,9 +4,10 @@ extends RefCounted
 ## con el mismo diccionario, efectos de carne / hormigón y atravesar partes finas del cuerpo. Ballistics no sirve aquí: fuerza z = 0 (plano 2.5D).
 const Blood3 := preload("res://systems/map/c90_blood.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
-const MASK := 1 | 4 | 8
+const MASK := 1 | 4 | 8 | 16              ## 16 = pisos y escaleras
 const MAX_RANGE := 70.0
 static var _mat: StandardMaterial3D
+static var oyente                   ## el jugador (c90_game): escucha las balas que le pasan cerca
 static var baked := false
 static var inclinado := false       ## cámara inclinada (mapa horneado): las paredes se ven de costado, impactos y sangre van en su cara real
 
@@ -79,6 +80,14 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 		end = point
 		break
 	_trace(tree, from, end)
+	# la que te pasa cerca: silbido y susto (sólo si no te dio y no es de tu equipo)
+	if oyente != null and is_instance_valid(oyente) and shooter != oyente and oyente.state != Actor.State.DEAD and not (shooter is Actor and (shooter as Actor).team == oyente.team):
+		var cab: Vector3 = oyente.global_position + Vector3(0, 1.55 if oyente.posture == "stand" else 0.95, 0)
+		var cerca := Geometry3D.get_closest_point_to_segment(cab, from, end)
+		var dc := cerca.distance_to(cab)
+		if dc < 1.4 and dc > 0.18 and cerca.distance_to(from) > 1.5:
+			Sfx.play("bullet_whoosh", cerca, -3.0, randf_range(0.9, 1.25))
+			oyente.rozo(dc)
 
 static func _trace(tree: SceneTree, a: Vector3, b: Vector3) -> void:
 	if _mat == null:
