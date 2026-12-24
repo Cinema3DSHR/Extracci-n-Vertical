@@ -130,6 +130,7 @@ def lavarropas(M, x, z, y=0, rot=0):
     s = [B(0, 0, 0.02, 0.6, 0.84, 0.58, "equipo_blanco"), T_(0, 0.29, 0.42, [[0, 0], [0.17, 0.0], [0.2, 0.01], [0.22, 0.03], [0.2, 0.05], [0.16, 0.03], [0, 0.02]], "equipo_gris", "z", 24), T_(0, 0.312, 0.42, [[0, 0], [0.155, 0]], "vidrio_oscuro", "z", 24), B(0, 0.293, 0.73, 0.56, 0.1, 0.01, "equipo_gris"), B(0.16, 0.3, 0.75, 0.16, 0.05, 0.006, "pantalla_on"), INV(0, 0, 0, 0.6, 0.86, 0.6)]
     return P(M, s, x, z, y, rot, True, botin="lavarropas", dim=(0.6, 0.86, 0.62))
 def expendedora(M, x, z, y=0, rot=0, m="cont_rojo"):
+    m = {"cont_rojo": "auto_rojo", "cont_azul": "auto_azul", "gris_oscuro": "auto_negro"}.get(m, m)      # chapa pintada y limpia, no de contenedor
     s = [B(0, -0.02, 0.06, 0.95, 1.8, 0.78, m), B(-0.1, 0.375, 0.55, 0.66, 1.2, 0.02, "vidrio_luz"), B(0.35, 0.38, 0.9, 0.16, 0.5, 0.02, "metal_negro"), B(0.35, 0.395, 1.2, 0.1, 0.08, 0.01, "pantalla_verde"), B(-0.1, 0.38, 0.2, 0.6, 0.2, 0.02, "metal_negro"), B(0, 0, 0, 0.9, 0.06, 0.7, "metal_negro"), INV(0, 0, 0, 0.95, 1.86, 0.82)]
     for f in range(5):
         for k in range(6): s.append(C(-0.36 + k * 0.105, 0.33, 0.62 + f * 0.22, 0.066, 0.13, ["cont_rojo", "cont_azul", "cont_verde", "cont_amarillo", "equipo_blanco"][(f * 3 + k) % 5]))
@@ -249,7 +250,7 @@ def planta(M, x, z, y=0, h=1.5, tipo="ficus", maceta="maceta_gris", r_=0.24, tie
         for k in range(7 + int(h * 2)):
             a = k * 2.4; t = 0.32 + 0.62 * k / (7 + h * 2); q = [x + math.cos(a) * h * 0.2 * (1.25 - t), y0 + h * (t + 0.12), z + math.sin(a) * h * 0.2 * (1.25 - t)]; M.seg([x + 0.02, y0 + h * t * 0.75, z], q, 0.016, "tronco", "planta"); ram.append((q, a))
         for (q, a) in ram:
-            for j in range(9): b = a + r.uniform(-1.9, 1.9); s_ = r.uniform(0.0, 0.10) * h; _hoja(vs, fs, [q[0] + math.cos(b) * s_, q[1] + r.uniform(-0.06, 0.09) * h, q[2] + math.sin(b) * s_], (math.cos(b) * 0.8, r.uniform(0.0, 0.6), math.sin(b) * 0.8), r.uniform(0.12, 0.17), r.uniform(0.055, 0.075), 0.35, r.uniform(-0.5, 0.5))
+            for j in range(15): b = a + r.uniform(-2.6, 2.6); s_ = r.uniform(0.0, 0.13) * h; _hoja(vs, fs, [q[0] + math.cos(b) * s_, q[1] + r.uniform(-0.06, 0.09) * h, q[2] + math.sin(b) * s_], (math.cos(b) * 0.8, r.uniform(0.0, 0.6), math.sin(b) * 0.8), r.uniform(0.14, 0.21), r.uniform(0.075, 0.105), 0.35, r.uniform(-0.5, 0.5))
     elif tipo == "palmera":
         for k in range(15):
             a = k * 2.4 + r.uniform(-0.2, 0.2); inc = 0.35 + 0.6 * (k / 15); L = h * r.uniform(0.6, 0.82); q0 = [x, y0, z]; p1 = [x + math.cos(a) * L * 0.25 * inc, y0 + L * 0.55, z + math.sin(a) * L * 0.25 * inc]; M.seg(q0, p1, 0.014, "hoja_tallo", "planta")

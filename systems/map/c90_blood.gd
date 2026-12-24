@@ -14,6 +14,7 @@ static var _wi := 0
 static var _mat: StandardMaterial3D
 static var _pisos: Array = []          ## [x0, z0, x1, z1, y]
 static var _rampas: Array = []         ## [x0, z0, x1, z1]
+static var torre = null                ## edificio por módulos: las superficies las da cada piso (torre_map.gd)
 static var _cajas := {}                ## celda → [ [cx, cz, hx, hz, y0, y1, cos, sin, es_muro] ]
 
 ## Lo llama c90_game después de armar el mapa.
@@ -21,6 +22,7 @@ static func set_mapa(d: Dictionary) -> void:
 	_pisos = []
 	_rampas = []
 	_cajas = {}
+	torre = null
 	for p in d.get("pisos", []):
 		_pisos.append([float(p.x), float(p.z), float(p.x) + float(p.w), float(p.z) + float(p.d), float(p.y)])
 	for r in d.get("rampas", []):
@@ -46,7 +48,14 @@ static func set_mapa(d: Dictionary) -> void:
 
 ## ¿El punto está dentro de un sólido? solo_muros: sólo cuenta paredes.
 static func _dentro(p: Vector3, solo_muros := false) -> bool:
-	for b in _cajas.get(Vector2i(floori(p.x / CELDA), floori(p.z / CELDA)), []):
+	var l: Array
+	if torre != null:
+		var q: Array = torre.local(p)
+		p = q[1]
+		l = q[0].mod.cajas(p) if q[0] != null else []
+	else:
+		l = _cajas.get(Vector2i(floori(p.x / CELDA), floori(p.z / CELDA)), [])
+	for b in l:
 		if (solo_muros and not b[8]) or p.y < b[4] or p.y > b[5]:
 			continue
 		var dx: float = p.x - b[0]
@@ -61,7 +70,13 @@ static func _dentro(p: Vector3, solo_muros := false) -> bool:
 ## Saca un punto de radio `r` de adentro de paredes y muebles (lo usa el cuerpo muerto, c90_trapo): por arriba si apenas entró
 ## (queda apoyado sobre la mesada), si no por el costado más cercano.
 static func empujar(p: Vector3, r: float) -> Vector3:
-	for b in _cajas.get(Vector2i(floori(p.x / CELDA), floori(p.z / CELDA)), []):
+	if torre != null:
+		var q: Array = torre.local(p)
+		return torre.mundo(q[0], _empujar(q[1], r, q[0].mod.cajas(q[1]))) if q[0] != null else p
+	return _empujar(p, r, _cajas.get(Vector2i(floori(p.x / CELDA), floori(p.z / CELDA)), []))
+
+static func _empujar(p: Vector3, r: float, lista: Array) -> Vector3:
+	for b in lista:
 		if p.y < b[4] - r or p.y > b[5] + r:
 			continue
 		var dx: float = p.x - b[0]
@@ -86,6 +101,8 @@ static func empujar(p: Vector3, r: float) -> Vector3:
 
 ## Altura del piso que está debajo de `p` (el más alto que no quede por encima); NAN si no hay piso o es una escalera.
 static func piso_bajo(p: Vector3) -> float:
+	if torre != null:
+		return torre.piso_bajo(p)
 	for r in _rampas:
 		if p.x >= r[0] and p.x <= r[2] and p.z >= r[1] and p.z <= r[3]:
 			return NAN

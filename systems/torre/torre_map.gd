@@ -1,0 +1,539 @@
+extends "res://systems/map/c90_map.gd"
+## TORRE NIGHTFALL: edificio de hasta 30 plantas armado con módulos horneados (systems/torre/modulo.gd) según un plano (plan.gd).
+##  · En memoria sólo están los módulos de tu piso, el de arriba y el de abajo; se DIBUJA sólo tu piso (y la escalera que estés usando). 30 plantas cuestan
+##    lo mismo que 4.
+##  · Cada ambiente tiene su luz: prendida y apagada son dos horneados; el sombreado lee UNA textura por punto (las dos sólo mientras cambia). Sin luces del motor.
+##  · Puertas vivas, ascensores y llaves de luz; el estado de cada una queda anotado en el piso aunque te vayas.
+##  · Los caminos de los bots (torre_nav.gd) cubren el edificio entero sin que haya nada cargado.
+## Misma interfaz que los demás mapas (build, d, start, set_focus, doors…). Sin class_name (paquete de código).
+
+signal abrio_llave(llave: String, quien)
+signal cambio_piso(k: int)
+signal cambio_luz(inst, amb: int, on: bool, quien)
+
+const MOD := preload("res://systems/torre/modulo.gd")
+const PLAN := preload("res://systems/torre/plan.gd")
+const NAVT := preload("res://systems/torre/torre_nav.gd")
+const PUERTA := preload("res://systems/torre/puerta.gd")
+const ASC := preload("res://systems/torre/ascensor.gd")
+const PASOS := preload("res://systems/audio/c90_pasos.gd")
+const SANGRE := preload("res://systems/map/c90_blood.gd")
+const ALTO := 3.6                        ## de piso a piso
+const NUC := 6.0                         ## medio ancho del núcleo
+const APAGADO := Vector4(1.0, 1.0, 1.0, 0.0)
+const EMERGENCIA := Vector4(1.7, 0.62, 0.52, 0.0)
+
+## Un módulo puesto en un piso.
+class Inst extends RefCounted:
+	var i := 0
+	var mod
+	var piso := 0
+	var giro := false
+	var xf := Transform3D.IDENTITY
+	var inv := Transform3D.IDENTITY
+	var luz := PackedVector4Array()       ## por ambiente: tinte de lo apagado (rgb) y cuánto está prendida (a)
+	var on := PackedByteArray()           ## llave de luz
+	var falla := {}                       ## ambiente → fase: tubo que titila
+	var vivas: Array = []                 ## puertas: registro que sobrevive a la carga
+	var botines: Array = []               ## {t, c (mundo), r, d, i, hecho, items}
+	var llaves: Array = []                ## {amb, c (mundo)}
+	var esc: Array = []                   ## índices de portal del pie de cada escalera (la llegada arriba es + 2)
+	var cab := 0                          ## portal de la puerta del ascensor A
+	var nodo: Node3D                      ## lo dibujado
+	var choques: Node3D
+	var mallas: Array = []                ## [MeshInstance3D, zona, es escalera]
+	var mats: Array = []                  ## [ShaderMaterial, zona]
+	var puertas: Array = []
+	var paso_ := 0                        ## qué falta armar
+	func paso(ala, h: int) -> int:        ## portal del núcleo que da al ala por z = −6,5 (h 0) o +6,5 (h 1)
+		return (0 if ala.giro else 2) + h
+	func union_de(h: int) -> int:
+		return 1 - h if giro else h
+
+var id_mapa := "nightfall"
+var variante := ""                       ## "plantas:semilla"
+var tam := ""
+var alcance := 240.0
+var plantas := 4
+var semilla := 1
+var plano: Array = []
+var insts: Array = []
+var _pisos: Array = []                   ## piso → [Inst]
+var nav
+var ascensores: Array = []
+var piso := 0                            ## el del jugador
+var _montados := {}
+var _cola: Array = []                    ## instancias a medio armar
+var _escalera := false
+var ciudad: Node3D
+var dibujadas := 0
+
+static func instalado() -> bool:
+	return FileAccess.file_exists("res://assets/mapas/nightfall/h/indice.json")
+
+func dir_nav() -> String:
+	return "res://assets/mapas/nightfall/"
+
+func build() -> void:
+	var v := variante.split(":")
+	plantas = int(v[0]) if v[0] != "" else 4
+	semilla = int(v[1]) if v.size() > 1 else 1
+	Opt.load_opts()
+	plano = PLAN.planear(plantas, semilla)
+	d = {"id": "nightfall", "niveles": {}, "pisos": [], "rampas": [], "partes": [], "sonido": "edificio", "rect": [-34, -18, 68, 36]}
+	rect = Rect2(-34, -18, 68, 36)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semilla * 7919 + 13
+	for k in plano.size():
+		var l := []
+		for m in plano[k].mods:
+			l.append(_inst(k, m[0], m[1], rng))
+		_pisos.append(l)
+	nav = NAVT.new(self)
+	start = Vector3(0, 0, -5)
+	for c in 2:
+		var a = ASC.new()
+		a.torre = self
+		a.lado = -1.0 if c == 0 else 1.0
+		a.name = "Ascensor_%s" % "AB"[c]
+		add_child(a)
+		ascensores.append(a)
+	baked = instalado()
+	has_bake = baked
+	doors = []
+	enfocar(0, true)
+
+func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
+	var s := Inst.new()
+	s.i = insts.size()
+	insts.append(s)
+	s.mod = MOD.de(mid)
+	s.piso = k
+	s.giro = giro
+	s.xf = Transform3D(Basis(Vector3.UP, PI) if giro else Basis.IDENTITY, Vector3(0, k * ALTO, 0))
+	s.inv = s.xf.affine_inverse()
+	var tipo := str(s.mod.d.modulo)
+	s.esc = [4, 5] if tipo == "nucleo" else [0, 1]
+	s.cab = 8 if tipo == "nucleo" else (4 if tipo == "base" else 2)
+	s.luz.resize(MOD.MAX_AMB)
+	s.on.resize(MOD.MAX_AMB)
+	for a in MOD.MAX_AMB:
+		s.luz[a] = Vector4(1, 1, 1, 1)
+		s.on[a] = 1
+	var conllave := {}
+	for q in s.mod.d.llaves:
+		var am := -1
+		for a in s.mod.ambientes.size():
+			if s.mod.ambientes[a][6] == str(q.amb):
+				am = a
+				break
+		if am >= 0:
+			conllave[am] = true
+			s.llaves.append({"amb": am, "c": s.xf * Vector3(float(q.c[0]), float(q.c[1]), float(q.c[2]))})
+	# qué arranca a oscuras: en las alas, cuatro de cada diez; en el núcleo y la base, menos (siempre se ve por dónde ir)
+	for a in conllave:
+		var nom: String = s.mod.ambientes[a][6]
+		var p := 0.4 if tipo == "ala" else (0.0 if nom.begins_with("Ascensor") else 0.22)
+		if k == 0 and nom in ["Hall", "Hall sur"]:
+			p = 0.0
+		if rng.randf() < p:
+			s.on[a] = 0
+			s.luz[a] = EMERGENCIA if tipo != "ala" and rng.randf() < 0.35 else APAGADO
+		elif tipo != "azotea" and rng.randf() < 0.06:
+			s.falla[a] = rng.randf() * 10.0
+	for q in s.mod.d.vivas:
+		var r: Dictionary = q.duplicate()
+		r.p = s.xf * Vector3(float(q.c[0]), 0.0, float(q.c[1]))
+		r.abierta = not r.has("llave") and rng.randf() < 0.14        # alguna quedó abierta: nunca se sabe si pasó alguien
+		r.ang = 95.0 * (1.0 if rng.randf() < 0.5 else -1.0)
+		r.rota = false
+		s.vivas.append(r)
+	for j in s.mod.d.botines.size():
+		var q: Dictionary = s.mod.d.botines[j]
+		s.botines.append({"i": j, "t": str(q.t), "p": s.xf * Vector3(float(q.c[0]), float(q.c[1]) + float(q.d[1]) * 0.5, float(q.c[2])), "yaw": deg_to_rad(float(q.r)) + (PI if giro else 0.0),
+			"d": q.d, "alto": bool(q.get("a", 0)), "llave": str(q.get("llave", "")), "hecho": false, "items": null, "inst": s})
+	return s
+
+# ------------------------------------------------------------------------------------------------ dónde está cada cosa
+
+func piso_de(y: float) -> int:
+	return clampi(floori((y + 0.6) / ALTO), 0, _pisos.size() - 1)
+
+func planta(k: int) -> Array:
+	return _pisos[k]
+
+func nucleo(k: int) -> Inst:
+	return _pisos[k][0]
+
+func inst_en(w: Vector3) -> Inst:
+	var l: Array = _pisos[piso_de(w.y)]
+	if l.size() == 1:
+		return l[0]
+	return l[0] if absf(w.x) <= NUC else (l[1] if w.x < 0.0 else l[2])
+
+func local(w: Vector3) -> Array:
+	var s: Inst = inst_en(w)
+	return [s, s.inv * w]
+
+func mundo(s: Inst, q: Vector3) -> Vector3:
+	return s.xf * q
+
+## Pie de la escalera e (0 = A al norte, 1 = B al sur) en el piso k.
+func boca(k: int, e: int) -> Vector3:
+	return Vector3(-2.4 if e == 0 else 2.4, k * ALTO, -11.0 if e == 0 else 11.0)
+
+## [instancia, ambiente] donde está w (−1 si no hay).
+func ambiente(w: Vector3) -> Array:
+	var s: Inst = inst_en(w)
+	return [s, s.mod.ambiente(s.inv * w)]
+
+func nombre_amb(w: Vector3) -> String:
+	var a: Array = ambiente(w)
+	return str(a[0].mod.ambientes[a[1]][6]) if a[1] >= 0 else ""
+
+## Cuánta luz hay en w: 0 = a oscuras … 1 = iluminado.
+func claridad(w: Vector3) -> float:
+	var a: Array = ambiente(w)
+	return 1.0 if a[1] < 0 else lerpf(0.18, 1.0, a[0].luz[a[1]].w)
+
+## Color con que se tiñe lo vivo (personas, puertas, armas) en w.
+func tinte(w: Vector3) -> Color:
+	var a: Array = ambiente(w)
+	if a[1] < 0:
+		return Color.WHITE
+	return tinte_de(a[0], a[1])
+
+func tinte_de(s: Inst, a: int) -> Color:
+	var l: Vector4 = s.luz[a]
+	var t: Array = s.mod.tonos(a)
+	var off: Color = t[1]
+	return Color(off.r * l.x, off.g * l.y, off.b * l.z).lerp(t[0], l.w)
+
+# ---- lo que preguntan los pasos, la sangre y los cuerpos
+
+func _candidatos(x: float, z: float, y: float) -> Array:
+	var k := piso_de(y)
+	var r := []
+	for j in [k, k - 1]:
+		if j >= 0 and j < _pisos.size():
+			var l: Array = _pisos[j]
+			r.append(l[0] if l.size() == 1 or absf(x) <= NUC else (l[1] if x < 0.0 else l[2]))
+	return r
+
+func altura(x: float, z: float, y_ref: float) -> float:
+	var c := _candidatos(x, z, y_ref)
+	var best := -1e9
+	for s in c:
+		if s.mod.rampas.is_empty():
+			continue
+		var q: Vector3 = s.inv * Vector3(x, y_ref, z)
+		for r in s.mod.rampas:
+			if q.x >= r[0] and q.x <= r[2] and q.z >= r[1] and q.z <= r[3]:
+				var y: float = lerpf(r[5], r[7], clampf(((q.x if r[8] else q.z) - r[4]) / (r[6] - r[4]), 0.0, 1.0))
+				if absf(y - q.y) < 0.9 and absf(y + s.piso * ALTO - y_ref) < absf(best - y_ref):
+					best = y + s.piso * ALTO
+	if best > -1e8:
+		return best
+	for s in c:
+		var q: Vector3 = s.inv * Vector3(x, y_ref, z)
+		for f in s.mod.pisos:
+			if q.x >= f[0] and q.x <= f[2] and q.z >= f[1] and q.z <= f[3] and f[4] <= q.y + 0.6 and f[4] + s.piso * ALTO > best:
+				best = f[4] + s.piso * ALTO
+		if best > -1e8:
+			return best
+	return y_ref
+
+func superficie(w: Vector3) -> String:
+	for s in _candidatos(w.x, w.z, w.y):
+		var q: Vector3 = s.inv * w
+		var by := -1e9
+		var r := ""
+		for f in s.mod.pisos:
+			if q.x >= f[0] and q.x <= f[2] and q.z >= f[1] and q.z <= f[3] and f[4] <= q.y + 0.4 and f[4] > by:
+				by = f[4]
+				r = f[5]
+		if r != "":
+			return r
+	return "concrete"
+
+func escalera(x: float, z: float, y_ref: float, vz: float, vx: float) -> int:
+	for s in _candidatos(x, z, y_ref):
+		var q: Vector3 = s.inv * Vector3(x, y_ref, z)
+		for r in s.mod.rampas:
+			if q.x >= r[0] and q.x <= r[2] and q.z >= r[1] and q.z <= r[3]:
+				if absf(lerpf(r[5], r[7], clampf(((q.x if r[8] else q.z) - r[4]) / (r[6] - r[4]), 0.0, 1.0)) - q.y) < 0.5:
+					var dy: float = (r[7] - r[5]) / (r[6] - r[4]) * (vx if r[8] else vz)
+					return 1 if dy > 0.1 else (-1 if dy < -0.1 else 0)
+	return 0
+
+func piso_bajo(p: Vector3) -> float:
+	var s: Inst = inst_en(p)
+	var q: Vector3 = s.inv * p
+	for r in s.mod.rampas:
+		if q.x >= r[0] and q.x <= r[2] and q.z >= r[1] and q.z <= r[3]:
+			return NAN
+	var best := NAN
+	for f in s.mod.pisos:
+		if q.x >= f[0] and q.x <= f[2] and q.z >= f[1] and q.z <= f[3] and f[4] <= q.y + 0.1 and (is_nan(best) or f[4] > best):
+			best = f[4]
+	return NAN if is_nan(best) or q.y - best > 2.6 else best + s.piso * ALTO
+
+# ------------------------------------------------------------------------------------------------ armar y desarmar pisos
+
+## Deja listos el piso k y sus vecinos. `ya` = sin repartir en cuadros (al empezar o con las puertas del ascensor cerradas).
+func enfocar(k: int, ya := false) -> void:
+	piso = k
+	for j in range(maxi(k - 1, 0), mini(k + 2, _pisos.size())):
+		if not _montados.has(j):
+			_montados[j] = true
+			for s in _pisos[j]:
+				if j == k:
+					_cola.push_front(s)
+				else:
+					_cola.append(s)
+	for j in _montados.keys():
+		if absi(j - k) > 1:
+			_desmontar(j)
+	if ya:
+		while not _cola.is_empty():
+			_avanzar()
+		if has_bake:
+			for s in _pisos[k]:
+				s.mod.pedir(99)
+			for s in _pisos[k]:
+				s.mod.recibir(true)
+				_texturas(s.mod)
+	_mostrar()
+	cambio_piso.emit(k)
+
+func _desmontar(k: int) -> void:
+	_montados.erase(k)
+	for s in _pisos[k]:
+		_cola.erase(s)
+		for n in [s.nodo, s.choques]:
+			if n != null and is_instance_valid(n):
+				n.queue_free()
+		for p in s.puertas:
+			doors.erase(p)
+			p.queue_free()
+		s.nodo = null
+		s.choques = null
+		s.puertas = []
+		s.mallas = []
+		s.mats = []
+		s.paso_ = 0
+	var usados := {}
+	for j in _montados:
+		for s in _pisos[j]:
+			usados[s.mod] = true
+	for s in _pisos[k]:
+		if not usados.has(s.mod):
+			s.mod.soltar()
+
+## Un paso de armado de la primera instancia de la cola (choques · piezas · puertas de a una).
+func _avanzar() -> void:
+	var s: Inst = _cola[0]
+	match s.paso_:
+		0:
+			s.choques = s.mod.cuerpos()
+			s.choques.name = "Choques_%d" % s.i
+			s.choques.transform = s.xf
+			add_child(s.choques)
+		1:
+			_dibujar(s)
+		_:
+			var j: int = s.paso_ - 2
+			if j < s.vivas.size():
+				var r: Dictionary = s.vivas[j]
+				var p = PUERTA.new()
+				add_child(p)
+				p.armar(r, r.p, (0.0 if str(r.ori) == "h" else 90.0) + (180.0 if s.giro else 0.0), self)
+				p.set_meta("inst", s)
+				s.puertas.append(p)
+				doors.append(p)
+				p.tenir(_luz_puerta(p))
+				_ver_puerta(p, s)
+			else:
+				_cola.pop_front()
+				return
+	s.paso_ += 1
+
+const LUZ := """shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D prendida : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D apagada : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 luz[32];
+varying flat vec4 l;
+void vertex() { l = luz[int(COLOR.r * 255.0 + 0.5) & 31]; }
+void fragment() {
+	vec3 c;
+	if (l.w > 0.996) { c = texture(prendida, UV).rgb; }
+	else if (l.w < 0.004) { c = texture(apagada, UV).rgb * l.rgb; }
+	else { c = mix(texture(apagada, UV).rgb * l.rgb, texture(prendida, UV).rgb, l.w); }
+	ALBEDO = c;
+}"""
+static var _sh: Shader
+
+func _dibujar(s: Inst) -> void:
+	s.nodo = Node3D.new()
+	s.nodo.name = "Dibujo_%d" % s.i
+	s.nodo.transform = s.xf
+	add_child(s.nodo)
+	if _sh == null:
+		_sh = Shader.new()
+		_sh.code = LUZ
+	for zid in s.mod.orden_z:
+		var z: Dictionary = s.mod.zonas[zid]
+		var m := ShaderMaterial.new()
+		m.shader = _sh
+		_tex_zona(m, z)
+		m.set_shader_parameter("luz", s.luz)
+		var mi := MeshInstance3D.new()
+		mi.mesh = z.malla
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		mi.set_meta("no_tech", true)
+		mi.visible = false
+		s.nodo.add_child(mi)
+		s.mats.append([m, zid])
+		s.mallas.append([mi, zid, str(z.n).begins_with("Escalera")])
+	_mostrar_inst(s)
+
+func _tex_zona(m: ShaderMaterial, z: Dictionary) -> void:
+	m.set_shader_parameter("prendida", z.on if z.on != null else z.on_b)
+	m.set_shader_parameter("apagada", z.off if z.off != null else z.off_b)
+
+func _texturas(mod) -> void:
+	for j in _montados:
+		for s in _pisos[j]:
+			if s.mod == mod:
+				for q in s.mats:
+					_tex_zona(q[0], mod.zonas[q[1]])
+
+## Qué se ve: tu piso entero; con vos en la escalera, también las cajas de escalera de al lado y, pasada la mitad, el piso al que llegás.
+func _mostrar() -> void:
+	dibujadas = 0
+	for j in _montados:
+		for s in _pisos[j]:
+			_mostrar_inst(s)
+
+func _mostrar_inst(s: Inst) -> void:
+	var otro: bool = _escalera and (s.piso == piso + 1 and _focus.y - piso * ALTO > 0.9)
+	for q in s.mallas:
+		q[0].visible = s.piso == piso or otro or (_escalera and q[2])
+		if q[0].visible:
+			dibujadas += 1
+	for p in s.puertas:
+		_ver_puerta(p, s)
+
+func _ver_puerta(p, s: Inst) -> void:
+	p.visible = s.piso == piso or _escalera
+	p.hinge.visible = p.visible and not p.destroyed
+
+func set_focus(p: Vector3) -> void:
+	_focus = p
+	var k := piso_de(p.y)
+	var e: bool = absf(p.x) < 3.6 and absf(p.z) > 9.6
+	if k != piso:
+		_escalera = e
+		enfocar(k)
+	elif e != _escalera or (e and fposmod(p.y, ALTO) > 0.9):
+		_escalera = e
+		_mostrar()
+
+func loaded_count() -> int:
+	return _montados.size()
+
+# ------------------------------------------------------------------------------------------------ luces
+
+## Prende o apaga un ambiente.
+func llave_luz(s: Inst, a: int, quien = null) -> void:
+	s.on[a] = 0 if s.on[a] == 1 else 1
+	s.falla.erase(a)
+	_cambian[[s.i, a]] = 0.0
+	cambio_luz.emit(s, a, s.on[a] == 1, quien)
+
+var _cambian := {}                       ## [instancia, ambiente] → segundos desde el cambio
+var _t_falla := 0.0
+
+func _luces(dt: float) -> void:
+	for k in _cambian.keys():
+		var s: Inst = insts[k[0]]
+		var t: float = _cambian[k] + dt
+		_cambian[k] = t
+		var on: bool = s.on[k[1]] == 1
+		var w: float
+		if on:                                             # tubos: dos amagues y prende
+			w = 1.0 if t > 0.42 else (0.75 if t < 0.05 or (t > 0.16 and t < 0.24) else 0.0)
+		else:
+			w = clampf(1.0 - t / 0.10, 0.0, 1.0)
+		_poner_luz(s, k[1], w)
+		if t > 0.5:
+			_cambian.erase(k)
+	_t_falla += dt
+	if _t_falla < 0.05:
+		return
+	_t_falla = 0.0
+	var ahora := Time.get_ticks_msec() * 0.001
+	for s in _pisos[piso]:                                 # tubos que fallan: sólo en el piso que se ve
+		for a in s.falla:
+			var f: float = fposmod(ahora + s.falla[a], 6.5)
+			var w := 0.0 if (f > 0.0 and f < 0.07) or (f > 0.18 and f < 0.30) or (f > 0.42 and f < 0.47) else 1.0
+			if s.luz[a].w != w:
+				_poner_luz(s, a, w)
+
+func _poner_luz(s: Inst, a: int, w: float) -> void:
+	var l: Vector4 = s.luz[a]
+	s.luz[a] = Vector4(l.x, l.y, l.z, w)
+	for q in s.mats:
+		q[0].set_shader_parameter("luz", s.luz)
+	for p in s.puertas:
+		p.tenir(_luz_puerta(p))
+
+## Una puerta está entre dos ambientes: se tiñe con el más claro… del lado de quien mira no se distingue y así nunca queda una hoja negra contra una luz.
+func _luz_puerta(p) -> Color:
+	var n: Vector3 = p.hinge.global_basis.z * 0.5
+	var c: Vector3 = p.reg.p + Vector3(0, 1, 0)
+	var a := tinte(c + n)
+	var b := tinte(c - n)
+	return a if a.get_luminance() > b.get_luminance() else b
+
+# ------------------------------------------------------------------------------------------------ cuadro a cuadro
+
+func _process(dt: float) -> void:
+	if not _cola.is_empty():                               # armado repartido: como mucho 2 ms por cuadro
+		var t0 := Time.get_ticks_usec()
+		while not _cola.is_empty() and Time.get_ticks_usec() - t0 < 2000:
+			_avanzar()
+		if _cola.is_empty():
+			_mostrar()
+	_luces(dt)
+	if not has_bake:
+		return
+	_t += dt
+	for j in _montados:
+		for s in _pisos[j]:
+			if not s.mod.recibir().is_empty():
+				_texturas(s.mod)
+				return                                         # una textura por cuadro
+	if _t > 0.12:
+		_t = 0.0
+		for j in [piso, piso + 1, piso - 1]:
+			if _montados.has(j):
+				for s in _pisos[j]:
+					if s.mod.pedir(2) > 0:
+						return
+
+func transparentes() -> Array[RID]:
+	return []
+
+## Lo pone el modo de juego: ¿ese actor lleva la tarjeta?
+var quien_tiene := Callable()
+func tiene_llave(a, llave: String) -> bool:
+	return quien_tiene.is_valid() and quien_tiene.call(a, llave)
+
+func _exit_tree() -> void:
+	PASOS.torre = null
+	SANGRE.torre = null
+	MOD.soltar_todos()

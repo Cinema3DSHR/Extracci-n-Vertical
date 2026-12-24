@@ -8,11 +8,13 @@ static var pisos: Array = []
 static var rampas: Array = []       ## [x0, z0, x1, z1, a_coord, a_y, b_coord, b_y, corre_en_x]
 static var multinivel := false
 static var superficie_base := "concrete"     ## lo que suena si el material no dice nada
+static var torre = null                      ## edificio por módulos (systems/torre/torre_map.gd): responde él por cada piso
 
 ## Lo llama el juego al armar el mapa.
 static func set_mapa(spec: Dictionary) -> void:
 	pisos = []
 	rampas = []
+	torre = null
 	multinivel = spec.has("niveles")
 	for r in spec.get("rampas", []):
 		var q: Array = r.rect
@@ -26,19 +28,21 @@ static func set_mapa(spec: Dictionary) -> void:
 static func superficie_de(m: String) -> String:
 	if m.begins_with("chapa") or m.begins_with("acero") or m == "metal" or m == "piso_tecnico" or m.begins_with("cubierta") or m.begins_with("rejilla") or m.begins_with("cont_") or m.begins_with("peldano"):
 		return "metal"
-	if m.begins_with("vinil") or m.begins_with("terrazo") or m.begins_with("ceramica") or m.begins_with("baldosa") or m.begins_with("marmol") or m == "terrazo":
+	if m.begins_with("vinil") or m.begins_with("terrazo") or m.begins_with("ceramica") or m.begins_with("baldosa") or m.begins_with("marmol") or m == "piso_marmol" or m.begins_with("piso_epoxi"):
 		return "tile"
-	if m.begins_with("madera") or m == "parquet" or m == "deck" or m == "tablon":
+	if m.begins_with("madera") or m == "parquet" or m == "laminado" or m == "deck" or m == "tablon":
 		return "wood"
 	if m.begins_with("tierra") or m == "nieve" or m == "grava" or m == "dirt":
 		return "dirt"
 	if m.begins_with("pasto") or m == "follaje" or m.begins_with("alfombra"):
 		return "grass"                   # alfombra: pisada sorda
-	if m == "asfalto" or m == "adoquin" or m == "vereda":
+	if m == "asfalto" or m == "membrana" or m == "adoquin" or m == "vereda":
 		return "asphalt"
 	return "concrete"
 
 static func superficie(pos: Vector3) -> String:
+	if torre != null:
+		return torre.superficie(pos)
 	var best := "concrete"
 	var by := -1e9
 	for f in pisos:
@@ -58,6 +62,8 @@ static func sonido(pos: Vector3, agachado: bool) -> String:
 static func altura(x: float, z: float, y_ref: float) -> float:
 	if not multinivel:
 		return 0.0
+	if torre != null:
+		return torre.altura(x, z, y_ref)
 	var best := -1e9
 	for r in rampas:
 		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3] and r[4] != r[6]:
@@ -76,6 +82,8 @@ static func altura(x: float, z: float, y_ref: float) -> float:
 static func escalera(x: float, z: float, y_ref: float, vz: float, vx := 0.0) -> int:
 	if not multinivel:
 		return 0
+	if torre != null:
+		return torre.escalera(x, z, y_ref, vz, vx)
 	for r in rampas:
 		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3] and r[6] != r[4]:
 			var t := clampf(((x if r[8] else z) - r[4]) / (r[6] - r[4]), 0.0, 1.0)

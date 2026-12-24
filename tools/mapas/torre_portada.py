@@ -70,6 +70,6 @@ HX, HZ, HY = 17.0, 45.0, 66.0
 helicoptero(M, HX, HZ, HY, 215, giro=33, incl=-9); M.luz("spot", HX - 1.4, HZ - 2.6, HY + 0.4, 60000, [0.86, 0.94, 1.0], 80, cono=17, a=[14.0, HT - 16.0, 13.0]); M.luz("foco", HX, HZ, HY - 0.4, 120, [1.0, 0.15, 0.1], 14); M.luz("foco", HX + 3, HZ + 4, HY + 5, 900, [0.55, 0.7, 1.0], 40)
 M.luz("spot", -80, 80, 120, 160000, [0.45, 0.60, 1.0], 300, cono=60, a=[0, 40, 0])                                                                          # luna
 M.portales = []; M.equipo("A", 0, 0, [(0, 20)]); M.equipo("B", 0, 0, [(0, 24)])
-M.foto("portada", [-40.0, 1.5, 82.0], [1.0, 45.0, 0.0], 16, foco=None, niebla=0.0016, prop=9 / 16); M.foto("alta", [52.0, 84.0, 74.0], [2.0, 82.0, 0.0], 22, niebla=0.0016); M.foto("vertical", [-30.0, 1.5, 74.0], [1.0, 50.0, 0.0], 15, niebla=0.0016, prop=1.25)
+M.foto("portada", [-44.0, 1.5, 88.0], [6.0, 56.0, 0.0], 16, foco=None, niebla=0.0016, prop=9 / 16); M.foto("alta", [52.0, 84.0, 74.0], [2.0, 82.0, 0.0], 22, niebla=0.0016); M.foto("vertical", [-30.0, 1.5, 74.0], [1.0, 50.0, 0.0], 15, niebla=0.0016, prop=1.25)
 M.zf = [{"id": "z00", "rect": [-1, -1, 1, 1], "y0": 0, "y1": 1, "y": 0, "ppm": 1, "n": "-"}]
 M.cerrar(apagada=0, cielo=None, ambiente_color=[0.010, 0.016, 0.034], relleno=0.0, expo=0.7, luz_k=1.0)

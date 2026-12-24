@@ -1,9 +1,9 @@
 extends RefCounted
-## Un MÓDULO de la torre Nightfall (assets/mapas/nf_<id>/): datos, piezas horneadas, choques y caminos. Se carga UNA vez y lo comparten todos los pisos
+## Un MÓDULO de la torre Nightfall (assets/mapas/nightfall/<id>/, lo escriben tools/mapas/torre_juego.py y preparar.py): datos, piezas horneadas, choques y caminos. Se carga UNA vez y lo comparten todos los pisos
 ## que lo usan: un edificio de 30 pisos pesa en memoria lo mismo que los módulos que tiene cerca. Coordenadas propias (piso en y = 0, centro del
 ## edificio en 0,0); cada piso lo coloca con su altura y su giro (torre_map.gd). Sin class_name (paquete de código).
 
-const RAIZ := "res://assets/mapas/nf_"
+const RAIZ := "res://assets/mapas/nightfall/"
 const PASOS := preload("res://systems/audio/c90_pasos.gd")
 const MAX_AMB := 32
 
@@ -31,12 +31,12 @@ static func soltar_todos() -> void:
 	_todos.clear()
 
 static func hay(mid: String) -> bool:
-	return FileAccess.file_exists(RAIZ + mid + "/mapa.json")
+	return FileAccess.file_exists(RAIZ + mid + "/modulo.json")
 
 func _leer(mid: String) -> void:
 	id = mid
 	_dir = RAIZ + mid + "/"
-	d = JSON.parse_string(FileAccess.get_file_as_string(_dir + "mapa.json"))
+	d = JSON.parse_string(FileAccess.get_file_as_string(_dir + "modulo.json"))
 	for a in d.ambientes:
 		var r: Array = a.rect
 		ambientes.append([float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(a.y), float(a.get("alto", 3.0)), str(a.n), bool(a.get("ext", false))])
@@ -51,34 +51,19 @@ func _leer(mid: String) -> void:
 
 # ------------------------------------------------------------------------------------------------ choques
 
-static func _sup(p: Dictionary) -> String:
-	var m := str(p.get("m", ""))
-	var tag := str(p.get("tag", ""))
-	if m.begins_with("vidrio") or m == "espejo":
-		return "glass"
-	if m.begins_with("chapa") or m.begins_with("acero") or m.begins_with("metal") or tag in ["auto", "rack", "caja_fuerte", "casillero", "heladera", "archivador", "baranda", "tambor", "cano"]:
-		return "metal"
-	if m.begins_with("madera") or m.begins_with("carton") or tag in ["mueble", "cama", "biombo", "cajon", "palet", "escritorio", "planta"]:
-		return "wood"
-	return "concrete"
-
 func _leer_choques() -> void:
-	for p in d.partes:
-		if not bool(p.get("solid", false)) or str(p.s) == "seg":
-			continue
-		var t: Array = p.t
-		var h := float(t[1])
-		var c: Array = p.c
-		var xf := Transform3D(Basis(Vector3.UP, -deg_to_rad(float(p.get("rot", 0.0)))), Vector3(float(c[0]), float(p.y0) + h * 0.5, float(c[1])))
+	for p in d.choques:                                 # [x, z, y0, ancho, alto, fondo, giro, cilindro, sólo personas, superficie, muro]
+		var h := float(p[4])
+		var xf := Transform3D(Basis(Vector3.UP, -deg_to_rad(float(p[6]))), Vector3(float(p[0]), float(p[2]) + h * 0.5, float(p[1])))
 		var forma: Shape3D
-		if str(p.s) == "cyl" or str(p.get("col", "")) == "cyl":
+		if int(p[7]) == 1:
 			forma = CylinderShape3D.new()
-			forma.radius = float(t[0]) * 0.5
+			forma.radius = float(p[3]) * 0.5
 			forma.height = h
 		else:
 			forma = BoxShape3D.new()
-			forma.size = Vector3(maxf(float(t[0]), 0.04), h, maxf(float(t[2]), 0.04))
-		choques.append([2 if bool(p.get("solo_jugador", false)) else 1, _sup(p), forma, xf])
+			forma.size = Vector3(maxf(float(p[3]), 0.04), h, maxf(float(p[5]), 0.04))
+		choques.append([2 if int(p[8]) == 1 else 1, str(p[9]), forma, xf])
 	for f in d.pisos:
 		var b := BoxShape3D.new()
 		b.size = Vector3(float(f.w), 0.12, float(f.d))
@@ -118,6 +103,24 @@ func cuerpos() -> Node3D:
 		s.shape_owner_set_transform(o, q[3])
 		s.shape_owner_add_shape(o, q[2])
 	return n
+
+## Cajas para la sangre y los cuerpos (mismo formato que c90_blood): celda de 2 m → [[cx, cz, hx, hz, y0, y1, cos, sin, es_muro]].
+var _cajas := {}
+func cajas(q: Vector3) -> Array:
+	if _cajas.is_empty():
+		for p in d.choques:
+			var hx := maxf(float(p[3]), 0.1) * 0.5
+			var hz := hx if int(p[7]) == 1 else maxf(float(p[5]), 0.1) * 0.5
+			var r := deg_to_rad(float(p[6]))
+			var c := [float(p[0]), float(p[1]), hx, hz, float(p[2]), float(p[2]) + float(p[4]), cos(r), sin(r), int(p[10]) == 1]
+			var rad := Vector2(hx, hz).length()
+			for gx in range(floori((c[0] - rad) / 2.0), floori((c[0] + rad) / 2.0) + 1):
+				for gz in range(floori((c[1] - rad) / 2.0), floori((c[1] + rad) / 2.0) + 1):
+					var k := Vector2i(gx, gz)
+					if not _cajas.has(k):
+						_cajas[k] = []
+					_cajas[k].append(c)
+	return _cajas.get(Vector2i(floori(q.x / 2.0), floori(q.z / 2.0)), [])
 
 # ------------------------------------------------------------------------------------------------ caminos (en coordenadas del módulo)
 
@@ -177,11 +180,12 @@ func _leer_zonas() -> void:
 	if not FileAccess.file_exists(f):
 		return
 	var idx: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f))
+	_tonos = idx.get("tonos", {})
 	for z in d.zonas:
 		var zid := str(z.id)
 		if not idx.has(zid):
 			continue
-		zonas[zid] = {"n": str(z.n), "cab": idx[zid], "rect": z.rect, "malla": null, "on": null, "off": null, "on_b": null, "pedido": false}
+		zonas[zid] = {"n": str(z.n), "cab": idx[zid], "rect": z.rect, "malla": null, "on": null, "off": null, "on_b": null, "off_b": null, "pedido": false}
 		orden_z.append(zid)
 	if zonas.is_empty():
 		return
@@ -205,6 +209,8 @@ func _leer_zonas() -> void:
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		zonas[zid].malla = am
 		zonas[zid].on_b = load(_dir + "h/" + zid + "_b.webp") as Texture2D
+		var xb: String = _dir + "h/" + zid + "_xb.webp"
+		zonas[zid].off_b = load(xb) as Texture2D if ResourceLoader.exists(xb) else zonas[zid].on_b
 
 func _leer_bin(zid: String) -> Array:
 	var cab: Dictionary = zonas[zid].cab
@@ -259,6 +265,15 @@ func recibir(esperar := false) -> Array:
 		if not esperar:
 			break                                    # una por cuadro: subir a la placa también cuesta
 	return listas
+
+## Color de la luz de un ambiente [prendida, apagada], medido en lo horneado (preparar.py): tiñe personas, armas y puertas.
+var _tonos := {}
+var _t_ya := {}
+func tonos(a: int) -> Array:
+	if not _t_ya.has(a):
+		var q = _tonos.get(str(a))
+		_t_ya[a] = [Color(q[0][0], q[0][1], q[0][2]), Color(q[1][0], q[1][1], q[1][2])] if q is Array else [Color.WHITE, Color(0.22, 0.25, 0.34)]
+	return _t_ya[a]
 
 func completo() -> bool:
 	for zid in orden_z:

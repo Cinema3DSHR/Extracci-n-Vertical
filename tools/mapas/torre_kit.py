@@ -28,7 +28,7 @@ class R:
 class Modulo(Mapa):
     def __init__(s, id, nombre, rect, tipo, semilla, tema=""):
         super().__init__("nf_" + id, nombre, rect, {"P": 0.0}, PISO, semilla=semilla, ppm=50)
-        s.tipo = tipo; s.botines, s.vivas, s.llaves_luz, s.portales, s.zf, s.enganches, s.tema = [], [], [], [], [], [], tema; s.H = {}; s.luz_amb = {}
+        s.tipo = tipo; s.botines, s.vivas, s.llaves_luz, s.portales, s.zf, s.enganches, s.tema = [], [], [], [], [], [], tema; s.H = {}; s.luz_amb = {}; s.sombra = ()
     def botin(s, tipo, x, z, y, rot, dim, arriba=False, llave=None, **k):
         """Mueble que se revisa: tipo (tabla de botín), frente (rot), medidas. arriba = está sobre otro mueble o en la pared."""
         q = {"t": tipo, "c": [_r(x), _r(y), _r(z)], "r": _r(rot % 360, 1), "d": [_r(v) for v in dim]}
@@ -72,8 +72,37 @@ class Modulo(Mapa):
                         if any(abs(h["c"][0] - px) < 0.45 and abs(h["c"][1] - pz) < 0.45 for h in s.accesos): continue
                         s.caja(px, pz, 1.12, 0.09, 0.13, 0.02, "equipo_blanco", False, rot, "llave_luz"); r = math.radians(rot); s.caja(px - math.sin(r) * 0.012, pz + math.cos(r) * 0.012, 1.15, 0.03, 0.06, 0.012, "equipo_gris", False, rot, "llave_luz")
                         s.llaves_luz.append({"amb": a["n"], "c": [_r(px), 1.18, _r(pz)], "r": rot}); hecho = True
+    def sin_pisadas(s):
+        """Dos tramos de pared en el mismo plano se pisan en los encuentros (16 cm) y Cycles sombrea negro lo que queda doble: se recorta el segundo."""
+        g = {}
+        for p in s.partes:
+            if p["s"] != "box" or p.get("rot") or p.get("tag") not in ("pared", "zocalo", "dintel"): continue
+            t = p["t"]; e = 0 if t[0] >= t[2] else 1; w = t[2] if e == 0 else t[0]
+            g.setdefault((e, round(p["c"][1 - e], 3), round(w, 3)), []).append((p, e))
+        n = 0
+        for l in g.values():
+            for i in range(len(l)):
+                for j in range(i):
+                    (a, e), (b, _) = l[j], l[i]; k = 0 if e == 0 else 2
+                    if min(a["y0"] + a["t"][1], b["y0"] + b["t"][1]) - max(a["y0"], b["y0"]) < 0.01: continue
+                    a0, a1, b0, b1 = a["c"][e] - a["t"][k] / 2, a["c"][e] + a["t"][k] / 2, b["c"][e] - b["t"][k] / 2, b["c"][e] + b["t"][k] / 2
+                    pis = min(a1, b1) - max(a0, b0)
+                    if pis < 0.001 or pis > 0.3 or pis > b["t"][k] - 0.02: continue
+                    if b0 >= a0: b0 = a1
+                    else: b1 = a0
+                    b["t"] = list(b["t"]); b["c"] = list(b["c"]); b["t"][k] = _r(b1 - b0); b["c"][e] = _r((b0 + b1) / 2); n += 1
+        return n
+    def nivelar(s):
+        """Lleva cada ambiente a una luz mínima pareja: nocturno pero nunca negro (lo oscuro se logra apagando la luz, no con lámparas débiles)."""
+        for a in s.ambientes:
+            if a.get("ext") or a["n"] in s.sombra: continue
+            x0, z0, x1, z1 = a["rect"]; A = (x1 - x0) * (z1 - z0); l = [q for q in s.luces if x0 <= q["c"][0] <= x1 and z0 <= q["c"][1] <= z1 and abs(q["y"] - a["y"] - 1.5) < 1.7]
+            E = sum(q["e"] for q in l) / A; sp = sum(q["e"] for q in l if q["tipo"] == "spot") / A / max(E, 1e-6)
+            if E <= 0: continue
+            k = min(3.0, max(1.0, (1.35 + 1.15 * sp) / E))
+            for q in l: q["e"] = _r(q["e"] * k, 1)
     def cerrar(s, **extra):
-        s.interruptores()
+        s.interruptores(); s.sin_pisadas(); s.nivelar()
         if s.zf: s.zonas_fijas = s.zf
         for l in s.luces:                                       # al cortar la luz siguen pantallas, neones y emergencia; las lámparas (blancas y cálidas) no
             c = l["color"]
