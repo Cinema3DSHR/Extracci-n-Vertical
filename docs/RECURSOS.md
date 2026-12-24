@@ -194,3 +194,8 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 - **Letra Barlow Condensed** (`systems/ui/fuentes/`): SIL Open Font License 1.1 (texto de la licencia al lado).
 - **Íconos** (`systems/ui/iconos/*.svg`): propios, los genera `tools/ui/iconos.py`. **Fotos de armas** (`systems/ui/armas/`): capturas de nuestros modelos (`tools/ui/iconos_armas.gd`).
 - **Fotos del menú** (`systems/ui/fotos/`): renders propios de los mapas (Cinema3DSHR) y capturas del laboratorio en el juego. Sin sonidos nuevos ni gasto de ElevenLabs o Tripo3D.
+
+## Brazos de la 1.ª persona (0.96 · 24/12/2026)
+- **Malla base de la mano y el antebrazo:** cuerpo base de **MakeHuman**, licencia **CC0** (`tools/brazos_1p/brazo_base.npz`, recortado con `extraer_base.py`).
+- **Guante, manga, costuras, huesos y texturas:** propios, hechos por código (`tools/brazos_1p/crear_brazos.py`, `pintar_brazos.py`). Costo 0; sin Tripo3D ni ElevenLabs.
+- **Agarres** (`data/agarres_1p.json`): calculados contra las mallas de armas que ya estaban en el juego (`resolver_agarre.py`, `resolver_objetos.py`).

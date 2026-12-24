@@ -1,9 +1,9 @@
 # Extracción Vertical — instrucciones para Claude Code
 
 **Desde el 24/12/2026 (0.94): siete mapas prerenderizados y nueve modos contra bots** (`docs/MAPAS_Y_MODOS.md`). LAB-02 y PATIO 9 vienen con el juego; los otros cinco se bajan desde el menú. El prefijo `c90_` de los scripts del motor (`c90_game`, `c90_actor`, `c90_map`…) es histórico: es el motor de la partida, no un mapa.
-**Sólo 3.ª persona (cámara táctica), sin cámara lenta al abatir y sin anatomía ni rayos X** (`docs/CHANGELOG.md` 0.91). **La muerte es física de trapo (`systems/actor/c90_trapo.gd`), sin clips de muerte** (0.93).
+**Dos vistas: 1.ª persona con brazos propios (de fábrica) y 3.ª táctica al hombro (botón VISTA), sin cámara lenta al abatir y sin anatomía ni rayos X** (`docs/CHANGELOG.md` 0.91 y 0.96). **La muerte es física de trapo (`systems/actor/c90_trapo.gd`), sin clips de muerte** (0.93).
 
-Shooter táctico en 3.ª persona para Android: Godot 4.7.2, GDScript, GL Compatibility, Jolt.
+Shooter táctico en 1.ª y 3.ª persona para Android: Godot 4.7.2, GDScript, GL Compatibility, Jolt.
 
 0. **Chat nuevo: empezar por `docs/GUIA_PARA_OTRO_CHAT.md`** (estado, método, reglas, pendientes). Hablar con el dueño en español rioplatense.
 1. Leer `README.md` (estado) y `docs/ARQUITECTURA.md` (sistemas, dependencias, números fijos) antes de tocar código.

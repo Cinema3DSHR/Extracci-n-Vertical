@@ -1,14 +1,15 @@
-# Guía para un chat nuevo (estado al 24/12/2026, versión 0.94)
+# Guía para un chat nuevo (estado al 24/12/2026, versión 0.96)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
 viejo lo nombra, es historia. La versión larga de esta guía está en el historial de Git (commit `af89e04`).
 
 ## 1. Qué es el juego hoy
-Shooter táctico en 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Siete mapas prerenderizados en Blender, nueve modos contra
+Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Siete mapas prerenderizados en Blender, nueve modos contra
 bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara lenta ni anatomía. Teléfono del dueño: ZTE Blade V60 (Z2356, Mali-G57).
 
 * **Motor de la partida:** `systems/core/c90_game.gd` (el prefijo `c90_` es histórico) + `systems/modes/partida.gd` (modos) + `systems/ai/bot_tactico.gd`.
+* **Vistas:** `systems/camera/c90_camera.gd` (las dos) y `systems/actor/brazos_1p.gd` (brazos de la 1.ª).
 * **Mapas:** `systems/map/laboratorio_map.gd` (LAB-02) y `systems/map/mapa_horneado.gd` (los seis nuevos, `assets/mapas/<id>/`).
 * **Menú:** `systems/ui/menu_principal.gd`, piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
 * **Paquetes:** el lanzador de la APK está congelado; los mapas grandes los baja `systems/core/paquetes.gd` desde el menú.
@@ -17,7 +18,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
-2. **Probar de verdad:** `tools/run_tests.sh` (20 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`) y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
+2. **Probar de verdad:** `tools/run_tests.sh` (22 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`) y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
 3. Una prueba nueva debe **fallar sin el arreglo** (comprobarlo, como se hizo con el alcance de la bala).
 4. Actualizar la documentación del sistema tocado y `docs/CHANGELOG.md` en el mismo cambio.
 5. Reglas del proyecto (`CLAUDE.md`): `Actor.aim_dir` nunca lo cambia el movimiento; no destruir estructura (losas, paredes); efectos siempre desde los grupos fijos de `Fx`; nada de luces de Godot en los mapas.
@@ -34,7 +35,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 * Mapas prerenderizados: nunca luces, sombras, niebla ni brillo de Godot. Si algo se ve mal, se corrige en Blender.
 * No hornear lo que un jugador no puede ver; 70 px/m como el laboratorio; exteriores más livianos; cielo y agua livianos.
 * Nada tapa una puerta o un paso salvo que sea a propósito; todo a escala real; se llega a todos lados desde las dos bases (reglas del 14/12).
-* Sólo 3.ª persona. Sin cámara lenta. Sin rayos X. Muerte de trapo, con pasos hacia atrás. Sin mira blanca: se apunta con el láser.
+* Dos vistas: 1.ª persona (de fábrica, `docs/PRIMERA_PERSONA.md`) y 3.ª al hombro. Los clips de caminar no se tocan (0.95: «los pies se ven horribles»); para la izquierda se reflejan enteros. Sin cámara lenta. Sin rayos X. Muerte de trapo, con pasos hacia atrás. Sin mira blanca: se apunta con el láser.
 * Desmembramiento sólo si se está muriendo o ya cayó.
 * Ajustes sin deslizadores: botones − y + («en el celu se movían solos»).
 * **Puntería:** el tiro sale por la línea del cañón. Prohibido un imán al centro del cuerpo.
@@ -42,7 +43,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 * No hacer cambios que no pidió; si algo es dudoso, proponer. Las ideas van a `docs/PENDIENTES.md`.
 
 ## 5. Qué falta
-1. **Medir en el Z2356** los seis mapas (memoria, cuadros por segundo, zonas en baja al girar), la bajada desde el menú y el peso nuevo del arma.
+1. **Medir en el Z2356** la 1.ª persona (0.96) y los seis mapas (memoria, cuadros por segundo, zonas en baja al girar), la bajada desde el menú y el peso nuevo del arma.
 2. Multijugador real: sólo hay diseño (`docs/MULTIJUGADOR.md`); hoy son bots.
 3. Poses que todavía marca el auditor (`tests/anim_audit.tscn`): patada a la puerta (7,5 cm), golpe con la pistola (6,5 cm), recarga de pistola (5 cm).
 4. Propuestas sin respuesta del dueño: normales más livianas en armas largas, archivar documentos viejos, puntos P5–P8 de `docs/AUDITORIA_LIMPIEZA.md`.
