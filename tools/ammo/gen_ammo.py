@@ -34,20 +34,20 @@ CAL = {
 #   hueso = fuerza con que rompe huesos · herida = tamaño del orificio · sangre = cuánta sangre sale · órganos = radio del daño interno
 TYPES = {
  "std": ("Estándar (FMJ)",   1.00, 1.00, 1.00, 1.00, 1.00, 0, 1.0, "Camisa completa: equilibrada y barata.", 1.0, 1.0, 1.0, 1.0, False),
- "tr":  ("Trazante",         1.00, 1.00, 1.20, 1.00, 0.95, 2, 1.5, "Deja una estela luminosa: se ve adónde van los tiros.", 1.0, 1.0, 1.0, 1.0, False),
- "hp":  ("Punta hueca",      1.30, 0.45, 0.50, 0.97, 1.00, 0, 2.2, "Se abre al impactar: más daño, orificio más grande y más sangre; atraviesa poco.", 1.25, 1.5, 1.5, 1.5, False),
- "ap":  ("Perforante",       1.12, 2.60, 0.60, 1.06, 0.90, 2, 3.0, "Núcleo de acero: atraviesa paredes y coberturas y rompe el hueso por el medio.", 1.45, 0.8, 0.9, 1.0, False),
- "in":  ("Incendiaria",      1.25, 0.70, 0.40, 0.98, 1.00, 4, 3.6, "Estalla al entrar: revienta órganos y partes del cuerpo, quema y destroza la ropa.", 1.7, 2.1, 2.0, 2.2, True),
- "fl":  ("Punta de flor",    1.55, 0.35, 0.20, 0.96, 1.00, 0, 4.8, "Se abre en pétalos: el máximo daño, huesos astillados, orificio enorme y mucha sangre.", 1.9, 2.7, 2.5, 1.8, False),
+ "tr":  ("Trazante",         1.00, 1.00, 1.20, 1.00, 0.95, 2, 1.6, "Deja una estela luminosa: se ve adónde van los tiros.", 1.0, 1.0, 1.0, 1.0, False),
+ "hp":  ("Punta hueca",      1.30, 0.45, 0.50, 0.97, 1.00, 0, 1.3, "Se abre al impactar: más daño, orificio más grande y más sangre; atraviesa poco.", 1.25, 1.5, 1.5, 1.5, False),
+ "ap":  ("Perforante",       1.12, 2.60, 0.60, 1.06, 0.90, 2, 4.2, "Núcleo de acero: atraviesa paredes y coberturas y rompe el hueso por el medio.", 1.45, 0.8, 0.9, 1.0, False),
+ "in":  ("Incendiaria",      1.25, 0.70, 0.40, 0.98, 1.00, 4, 3.0, "Estalla al entrar: revienta órganos y partes del cuerpo, quema y destroza la ropa.", 1.7, 2.1, 2.0, 2.2, True),
+ "fl":  ("Punta de flor",    1.55, 0.35, 0.20, 0.96, 1.00, 0, 2.0, "Se abre en pétalos: el máximo daño, huesos astillados, orificio enorme y mucha sangre.", 1.9, 2.7, 2.5, 1.8, False),
 }
 # escopetas: los tipos cambian de sentido
 SHOTGUN = {
  "std": ("Postas",            1.00, 1.00, 1.00, 1.00, 1.00, 0, 1.0, "8-9 perdigones: devastadora de cerca.", 1.0, 1.0, 1.0, 1.0, False),
- "tr":  ("Postas trazantes",  1.00, 1.00, 1.00, 1.00, 1.00, 2, 1.5, "Perdigones con estela luminosa.", 1.0, 1.0, 1.0, 1.0, False),
- "hp":  ("Balón (slug)",      5.00, 1.40, 0.60, 1.20, 0.25, 0, 2.2, "Un solo proyectil pesado: mucho daño y más alcance.", 1.4, 1.6, 1.5, 1.2, False),
- "ap":  ("Balón perforante",  4.50, 3.50, 0.50, 1.30, 0.22, 2, 3.0, "Dardo de acero: atraviesa casi todo.", 1.6, 0.8, 0.9, 1.0, False),
- "in":  ("Incendiaria",       0.95, 0.80, 0.60, 0.95, 1.10, 4, 3.6, "Perdigones incandescentes: se ven, encienden y revientan lo que tocan.", 1.6, 2.1, 2.0, 2.2, True),
- "fl":  ("Balón de pétalos",  6.00, 0.60, 0.30, 1.10, 0.25, 0, 4.8, "Balón que se abre en pétalos: el mayor daño, huesos astillados.", 2.0, 2.8, 2.5, 1.8, False),
+ "tr":  ("Postas trazantes",  1.00, 1.00, 1.00, 1.00, 1.00, 2, 1.6, "Perdigones con estela luminosa.", 1.0, 1.0, 1.0, 1.0, False),
+ "hp":  ("Balón (slug)",      5.00, 1.40, 0.60, 1.20, 0.25, 0, 1.3, "Un solo proyectil pesado: mucho daño y más alcance.", 1.4, 1.6, 1.5, 1.2, False),
+ "ap":  ("Balón perforante",  4.50, 3.50, 0.50, 1.30, 0.22, 2, 4.2, "Dardo de acero: atraviesa casi todo.", 1.6, 0.8, 0.9, 1.0, False),
+ "in":  ("Incendiaria",       0.95, 0.80, 0.60, 0.95, 1.10, 4, 3.0, "Perdigones incandescentes: se ven, encienden y revientan lo que tocan.", 1.6, 2.1, 2.0, 2.2, True),
+ "fl":  ("Balón de pétalos",  6.00, 0.60, 0.30, 1.10, 0.25, 0, 2.0, "Balón que se abre en pétalos: el mayor daño, huesos astillados.", 2.0, 2.8, 2.5, 1.8, False),
 }
 def tdict(v):
     return {"name": v[0], "dmg": v[1], "pen": v[2], "ric": v[3], "speed": v[4], "spread": v[5], "noise": v[6], "price": v[7], "text": v[8],

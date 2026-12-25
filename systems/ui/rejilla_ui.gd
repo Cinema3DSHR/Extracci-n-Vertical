@@ -72,7 +72,7 @@ static func icono(id: String) -> Texture2D:
 	if id.begins_with("w_"):
 		return WeaponIcons.comun().get_icon(id.substr(2)) if "+" in id else K.arma(id.substr(2))
 	if id.begins_with("eq_"):
-		return EQUIPO.icono(id.substr(3))
+		return EQUIPO.icono(id.substr(3).get_slice("@", 0))
 	return EQUIPO.icono(id)
 static func icono_e(e: Dictionary) -> Texture2D:
 	match str(e.get("t", "")):
@@ -91,7 +91,7 @@ static func nivel(id: String) -> int:
 	if id.begins_with("pz_"):
 		return clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 1, 5)
 	if id.begins_with("eq_"):
-		return clampi(int(Gear.def(id.substr(3)).get("lvl", 1)), 1, 5)
+		return clampi(int(Gear.def(id.substr(3).get_slice("@", 0)).get("lvl", 1)), 1, 5)
 	if id.begins_with("w_"):
 		return clampi(int(Firearm.all_stats().get(id.substr(2).get_slice("+", 0), {}).get("tier", 1)), 1, 5)
 	var d := REJ.def(id)
@@ -109,10 +109,11 @@ static func nivel_e(e: Dictionary) -> int:
 
 ## Vida útil 0…1 de una pieza de equipo; −1 si no se gasta.
 static func vida(e: Dictionary) -> float:
-	var g := str(e.id).trim_prefix("eq_")
-	if not e.has("dur") or not Gear.is_gear(g) or float(Gear.def(g).get("dur", 0)) <= 0.0:
+	var g := str(e.id).trim_prefix("eq_").get_slice("@", 0)
+	var d := float(e.dur) if e.has("dur") else (float(str(e.id).get_slice("@", 1)) if "@" in str(e.id) else -1.0)
+	if d < 0.0 or not Gear.is_gear(g) or float(Gear.def(g).get("dur", 0)) <= 0.0:
 		return -1.0
-	return clampf(float(e.dur) / float(Gear.def(g).dur), 0.0, 1.0)
+	return clampf(d / float(Gear.def(g).dur), 0.0, 1.0)
 
 static func pinta_objeto(ci: CanvasItem, r: Rect2, e: Dictionary, girado := false, fuerte := false, apagado := false) -> void:
 	var col: Color = COL[nivel_e(e)]

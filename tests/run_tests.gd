@@ -749,7 +749,7 @@ func t_vista() -> String:
 			err = "1.ª persona: no dispara (%d balas, seguro %s)" % [w.mag, w.get("safety")]
 	if err == "":
 		g._boton("vista")
-		for i in 4:
+		for i in 60:                                   # (la cámara sale de los ojos de a poco: mientras está pegada, el cuerpo no se dibuja)
 			await get_tree().process_frame
 		if g.brazos.visible or not cuerpo.call():
 			err = "3.ª persona: brazos %s, cuerpo %s" % [g.brazos.visible, cuerpo.call()]
@@ -986,7 +986,7 @@ func g_balistica(p: Actor) -> String:
 	e.velocity = Vector3.ZERO
 	await _wait_phys(6)
 	p.aim_dir = Vector2(dl.x, -dl.z)
-	p.pitch = 0.0
+	p.pitch = -0.04                     # al pecho: parejo, a 6 m, pasa por el cuello
 	Settings.bullet_time = 0
 	await _wait_phys(10)
 	for _try in 4:                      # la dispersión del arma puede hacer fallar un disparo suelto: hasta 4 intentos
@@ -1129,8 +1129,8 @@ func g_carga(p: Actor) -> String:
 func g_deposito(p: Actor) -> String:
 	Profile.reset()
 	# reglas: depósito limitado, equipar/desequipar, espacios de contenedor, ida y vuelta, protección
-	if Profile.stash_cap != 30 or Profile.slots_total() != 11:
-		return "estado inicial: celdas %d espacios %d (esperaba 30 y 11)" % [Profile.stash_cap, Profile.slots_total()]
+	if Profile.stash_cap != 30 or Profile.slots_total() != 24:
+		return "estado inicial: celdas %d espacios %d (esperaba 30 y 24)" % [Profile.stash_cap, Profile.slots_total()]
 	Profile.credits = 99999
 	Profile.xp = 100000                     # el equipo de nivel alto pide nivel de jugador (Progression.gear_min_level)
 	if not Profile.buy_gear("vest_2") or Profile.gear.size() != 1:
@@ -1138,7 +1138,7 @@ func g_deposito(p: Actor) -> String:
 	var base := Profile.stash_used()
 	if not Profile.wear(0):
 		return "no se vistió el chaleco nuevo"
-	if Profile.slots_of("vest") != 5 or Profile.gear.size() != 1 or str(Profile.gear[0].id) != "vest_1":
+	if Profile.slots_of("vest") != 8 or Profile.gear.size() != 1 or str(Profile.gear[0].id) != "vest_1":
 		return "el chaleco anterior debía volver al depósito"
 	# munición y consumibles del depósito → contenedor y de vuelta
 	Profile.supplies["medkit"] = 2
@@ -1171,14 +1171,15 @@ func g_deposito(p: Actor) -> String:
 	p.armor = {"helmet": Profile.worn["helmet"], "vest": Profile.worn["vest"]}
 	var before := float(Profile.worn["helmet"].dur)
 	var blocked := p._armor_absorb("head", 40.0, {})
-	if absf(blocked - 12.0) > 0.01 or float(Profile.worn["helmet"].dur) >= before:
-		return "el casco nivel 2 debía frenar 12 de 40 y gastarse (frenó %.1f)" % blocked
+	if blocked < 20.0 or float(Profile.worn["helmet"].dur) >= before:
+		return "el casco nivel 2 debía frenar el tiro y gastarse (frenó %.1f de 40)" % blocked
 	Profile.worn["helmet"].dur = 0.0
-	if p._armor_absorb("head", 40.0, {}) != 0.0:
+	if p._armor_absorb("head", 40.0, {}) > 0.0:
 		return "un casco destruido no debe proteger"
-	var ap := p._armor_absorb("torso", 40.0, {"ammo_fx": {"type": "ap"}})
-	if absf(ap - 40.0 * 0.45 * 0.5) > 0.01:
-		return "la munición perforante debía ignorar la mitad (%.1f)" % ap
+	var std := p._armor_absorb("torso", 40.0, {"damage": 40.0, "shooter": p})
+	var ap := p._armor_absorb("torso", 40.0, {"damage": 40.0, "shooter": p, "penetration": 2.6, "ammo_fx": {"type": "ap", "pen": 2.6}})
+	if ap >= std * 0.5:
+		return "la munición perforante debía pasar mucho más que la común (frenó %.1f y %.1f)" % [ap, std]
 	Profile.reset()
 	return ""
 

@@ -11,7 +11,10 @@ const SE_COBRA := ["coins", "cash", "oro_monedas", "oro_lingote"]
 ## Cartuchos de una caja y precio de compra de una unidad (0 = no se vende en la tienda).
 static func caja_de(id: String) -> int:
 	return int(Ammo.data().items.get(id.substr(5), {}).get("box", 20)) if id.begins_with("ammo:") else 1
+## Precio de hoy: con la oferta del día si la tiene.
 static func precio(id: String) -> int:
+	return int(round(precio_base(id) * (1.0 - Progression.deal_off(id.trim_prefix("eq_")) / 100.0)))
+static func precio_base(id: String) -> int:
 	if id.begins_with("ammo:"):
 		return int(Ammo.data().items.get(id.substr(5), {}).get("price", 0))
 	if id.begins_with("pz_"):
@@ -23,15 +26,52 @@ static func precio(id: String) -> int:
 	var p := Profile.supply_price(id)
 	return p if p < 1 << 29 else 0
 
+## Nivel de operador desde el que se vende. Antes de eso, sólo se consigue en la torre.
+static func nivel_pide(id: String) -> int:
+	if id.begins_with("pz_"):
+		return [1, 1, 2, 5, 9, 14][clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 0, 5)]
+	if id.begins_with("eq_"):
+		return Progression.gear_min_level(id.substr(3))
+	if id.begins_with("ammo:"):
+		return {"in": 4, "ap": 7}.get(id.get_slice("_", id.get_slice_count("_") - 1), 1)
+	return 1
+## ¿Hay lugar en el alijo para una más?
+static func entra(id: String) -> bool:
+	var t := REJ.tam(id)
+	if not id.begins_with("eq_") and not id.begins_with("w_"):
+		var ap := maxi(REJ.apila(id), 1)
+		var hay := Profile._stash_have(id)
+		return REJ.alijo_libre() >= t.x * t.y * (ceili(float(hay + caja_de(id)) / ap) - ceili(float(hay) / ap))
+	return REJ.alijo_libre() >= t.x * t.y
+
 static func comprar(id: String) -> bool:
 	var p := precio(id)
-	if p <= 0 or Profile.credits < p:
+	if p <= 0 or Profile.credits < p or Progression.level() < nivel_pide(id) or not entra(id):
 		return false
 	Profile.credits -= p
 	if id.begins_with("eq_"):
 		Profile.gear.append(Gear.piece(id.substr(3)))
 	else:
 		Profile._stash_add(id, caja_de(id))
+	_listo()
+	return true
+
+static func comprar_paquete(b: Dictionary) -> bool:
+	var p := Progression.bundle_price(b)
+	if Profile.credits < p:
+		return false
+	Profile.credits -= p
+	for id in b.items:
+		Profile._stash_add(str(id), int(b.items[id]))
+	_listo()
+	return true
+static func agrandar_caja() -> bool:
+	var c := int(Profile.selected.get("caja", 0)) + 1
+	if c >= REJ.CAJA_PRECIO.size() or Profile.credits < int(REJ.CAJA_PRECIO[c]):
+		return false
+	Profile.credits -= int(REJ.CAJA_PRECIO[c])
+	Profile.selected["caja"] = c
+	REJ.al_dia()
 	_listo()
 	return true
 
@@ -44,10 +84,10 @@ static func vale(e: Dictionary) -> int:
 			var d := Gear.def(id)
 			return int(float(d.price) * 0.4 * (1.0 if float(d.get("dur", 0)) <= 0.0 else 0.25 + 0.75 * clampf(float(e.get("dur", d.dur)) / float(d.dur), 0.0, 1.0)))
 	if id.begins_with("ammo:"):
-		return int(float(precio(id)) / maxf(caja_de(id), 1.0) * 0.5 * int(e.n))
+		return int(float(precio_base(id)) / maxf(caja_de(id), 1.0) * 0.5 * int(e.n))
 	var d2 := REJ.def(id)
-	if str(d2.get("type", "")) in ["medico", "explosivo"] and precio(id) > 0:
-		return int(precio(id) * 0.5 * int(e.n))
+	if str(d2.get("type", "")) in ["medico", "explosivo"] and precio_base(id) > 0:
+		return int(precio_base(id) * 0.5 * int(e.n))
 	return int(d2.get("value", 0)) * int(e.n)
 
 static func vender(e: Dictionary) -> int:
@@ -90,6 +130,16 @@ static func vender_valioso() -> int:
 
 # ------------------------------------------------------------------------------------------------ reparar
 
+## Lo que se puede arreglar: lo puesto primero, después lo del alijo. [{p, donde, cr}]
+static func gastados() -> Array:
+	var o := []
+	for k in Profile.worn:
+		if costo_reparar(Profile.worn[k]) > 0:
+			o.append({"p": Profile.worn[k], "donde": "puesto", "cr": costo_reparar(Profile.worn[k])})
+	for i in Profile.gear.size():
+		if costo_reparar(Profile.gear[i]) > 0:
+			o.append({"p": Profile.gear[i], "donde": "alijo%d" % i, "cr": costo_reparar(Profile.gear[i])})
+	return o
 static func costo_reparar(p) -> int:
 	if not (p is Dictionary):
 		return 0

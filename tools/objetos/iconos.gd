@@ -8,7 +8,7 @@ const VISTAS := {                       ## desde dónde se saca la foto (x = izq
 	"g_incendiary": [Vector3(0.55, 0.30, 1.0), -14.0], "inj_life": [Vector3(0.42, 0.1, 1.0), -45.0], "inj_adrenaline": [Vector3(0.42, 0.1, 1.0), -45.0], "surgical_kit": [Vector3(0.18, 1.0, 0.62), -14.0],
 	"torniquete": [Vector3(0.18, 0.75, 1.0), -18.0], "mine": [Vector3(0.35, 0.25, 1.0), 0.0], "c4": [Vector3(0.5, 0.25, 1.0), -38.0], "oro_monedas": [Vector3(0.1, 0.85, 1.0), 0.0], "joyas": [Vector3(0.1, 0.95, 1.0), 0.0],
 	"reloj": [Vector3(0.28, 0.42, 1.0), -8.0], "cuadro": [Vector3(0.35, 0.10, 1.0), 0.0], "documentos": [Vector3(0.30, 0.15, 1.0), -10.0], "placa_video": [Vector3(0.40, 0.45, 1.0), -14.0], "ram": [Vector3(0.40, 0.50, 1.0), -14.0],
-	"telefono": [Vector3(0.40, 0.10, 1.0), -14.0], "whisky": [Vector3(0.35, 0.18, 1.0), -8.0], "cobre": [Vector3(0.3, 0.85, 1.0), 0.0], "cigarros": [Vector3(0.45, 0.85, 1.0), 0.0], "prototipo": [Vector3(0.4, 1.0, 1.0), 0.0],
+	"telefono": [Vector3(0.40, 0.10, 1.0), -14.0], "whisky": [Vector3(0.35, 0.18, 1.0), -8.0], "cobre": [Vector3(0.3, 0.85, 1.0), 0.0], "cigarros": [Vector3(0.45, 0.85, 1.0), 0.0], "prototipo": [Vector3(0.4, 1.0, 1.0), 0.0], "maletin": [Vector3(0.35, 0.75, 1.0), 0.0], "servidor_nucleo": [Vector3(0.45, 1.0, 1.0), 0.0], "muestra": [Vector3(0.30, 0.45, 1.0), 0.0], "billetera": [Vector3(0.35, 1.2, 1.0), 0.0], "caja_seg": [Vector3(0.45, 0.6, 1.0), 0.0], "camara": [Vector3(0.45, 0.25, 1.0), 0.0],
 	"tarjeta_boveda": [Vector3(0.25, 0.32, 1.0), -10.0], "tarjeta_bunker": [Vector3(0.25, 0.32, 1.0), -10.0], "oro_lingote": [Vector3(0.45, 0.95, 1.0), 0.0], "placa_rep": [Vector3(0.45, 0.1, 1.0), -6.0], "herramienta": [Vector3(-1.0, 0.25, 0.55), 0.0]}
 var salida := "res://assets/equipo"
 var solo := ""

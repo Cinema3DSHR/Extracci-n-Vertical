@@ -129,6 +129,8 @@ static func _en_casco(a, info: Dictionary, id: String) -> int:
 ## Llamada desde c90_actor en lugar de la cuenta vieja (un porcentaje fijo): devuelve cuánto daño NO pasa (negativo = pasa más) y deja en `info`:
 ##   armor_block (que la bala no llegue adentro) · freno 0 pasó / 1 pasó frenada / 2 frenada del todo · pieza · lado · rota
 static func absorbe(a, zona: String, amount: float, info: Dictionary) -> float:
+	if not info.has("zone"):
+		info["zone"] = zona
 	var c := cubre(a, info)
 	info["lado"] = c[3]
 	if c[0] == null:

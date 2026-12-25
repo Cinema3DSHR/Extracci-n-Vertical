@@ -2,7 +2,7 @@
 
 Números en `data/economy.json` (balance), lógica en `systems/core/progression.gd` (`Progression`), estado guardado en `Profile`
 (`xp`, `history`, `contracts`, `kit_t`, `premium`). Pruebas: `economia` y `rapida` en `tests/run_tests.gd`.
-Capturas: `tests/economia_shots.tscn -- <carpeta>`.
+Capturas: `tests/tienda_fotos.tscn -- <carpeta>`.
 
 ## 1. Auditoría: el recorrido de un jugador nuevo, paso a paso
 

@@ -270,6 +270,50 @@ def prototipo():                                                                
         cil((s * .055, -.036, .013), (s * .055, -.036, .018), .004, "acero", 10); cil((s * .055, .036, .013), (s * .055, .036, .018), .004, "acero", 10)
     for x, y, z in ((-.026, -.040, .0150), (.0, -.040, .0150), (.026, -.040, .0150)): cx((x, y, z), (.014, .005, .002), "luz", .0003, fina=True)
     texto("X-27", .008, T(0, .0385, .0150) @ G(-90, "X"), "blanco"); cx((0, -.0595, .002), (.030, .004, .012), "acero", .001)
+def caja_seg():                                                                                                          # caja de seguridad del operador: polímero con traba y teclado
+    cx((0, 0, .028), (.236, .176, .056), "tan2", .010, seg=2); cx((0, 0, .066), (.240, .180, .020), "tan", .009, seg=2); cx((0, 0, .0565), (.242, .182, .004), "goma", .001)
+    for x in (-.078, -.026, .026, .078): cx((x, 0, .0765), (.026, .150, .004), "tan2", .0015, fina=True)
+    for x in (-.084, .084): cx((x, -.093, .050), (.030, .008, .040), "acero_o", .002); cx((x, -.0975, .058), (.020, .004, .014), "acero", .001, fina=True)
+    cx((0, -.092, .034), (.072, .008, .034), "negro", .003); cx((-.014, -.0966, .040), (.034, .0016, .012), "pantalla", .0004, fina=True); texto("LOCK", .0070, T(-.014, -.0976, .040), "verde"); cx((.024, -.0966, .034), (.012, .0016, .022), "acero", .0008, fina=True)
+    for i in range(4): cx((-.027 + i * .0085, -.0966, .026), (.0062, .0016, .0062), "goma", .0006, fina=True)
+    for x in (-.115, .115):
+        for y in (-.085, .085): cx((x, y, .030), (.020, .020, .064), "goma", .005)
+    tubo([(-.050, .086, .066), (-.044, .108, .070), (.044, .108, .070), (.050, .086, .066)], .0055, "negro", res=6)
+def maletin():                                                                                                           # maletín de aluminio abierto, lleno de fajos
+    cx((0, 0, .030), (.440, .310, .060), "acero", .008, seg=2); cx((0, 0, .0585), (.412, .282, .006), "goma", .002); M = T(0, .150, .060) @ G(-16, "X"); cx((0, .017, .155), (.440, .034, .310), "acero", .008, seg=2).data.transform(M); cx((0, -.0012, .155), (.412, .004, .282), "goma", .002).data.transform(M); cx((0, -.0040, .200), (.300, .003, .130), "negro", .003).data.transform(M); random.seed(4)
+    for f_ in range(3):
+        for c_ in range(5):
+            x, y = -.160 + c_ * .080, -.090 + f_ * .090; z = .070 + random.uniform(-.003, .004); cx((x, y, z), (.066, .078, .018), "papel2", .001, (0, 0, random.uniform(-2, 2))); cx((x, y, z + .0096), (.060, .072, .0010), "verde", .0002, fina=True); cx((x, y, z + .0008), (.0675, .022, .0205), "papel", .0004); cx((x, y + .026, z + .0104), (.020, .012, .0006), "papel2", .0001, fina=True); cx((x, y - .026, z + .0104), (.020, .012, .0006), "papel2", .0001, fina=True)
+    for x in (-.130, .130): cx((x, -.158, .046), (.040, .008, .030), "acero_o", .002); cx((x, -.1625, .050), (.026, .004, .012), "laton", .001, fina=True)
+    tubo([(-.060, -.156, .030), (-.052, -.182, .026), (.052, -.182, .026), (.060, -.156, .030)], .0075, "negro", res=6)
+    for x in (-.214, .214):
+        for y in (-.149, .149): cx((x, y, .030), (.018, .018, .064), "acero_o", .004)
+def servidor_nucleo():                                                                                                   # hoja de servidor con la tapa sacada
+    cx((0, 0, 0), (.300, .420, .010), "acero_o", .002)
+    for x in (-.147, .147): cx((x, 0, .022), (.006, .420, .050), "acero_o", .001)
+    cx((0, .206, .022), (.300, .008, .050), "acero_o", .001); cx((0, -.206, .022), (.300, .010, .050), "negro", .002); cx((0, .010, .0065), (.284, .380, .003), "verde_pcb", .0005)
+    for x in (-.066, .066):
+        cx((x, .030, .024), (.080, .092, .032), "plata", .001)
+        for k in range(9): cx((x - .034 + k * .0085, .030, .043), (.0032, .092, .010), "plata", .0003, fina=True)
+        for k in range(4): cx((x - .052 - .0, .118 + k * .0, .020), (.004, .120, .030), "negro", .0005) if k == 0 else cx((x - .052 + k * .012, .118, .020), (.004, .110, .030), "verde" if k % 2 else "negro", .0005)
+    for k in range(6): cx((-.118 + k * .047, -.120, .022), (.040, .112, .030), "negro", .002); cx((-.118 + k * .047, -.2125, .022), (.040, .004, .032), "goma", .001); cx((-.118 + k * .047, -.2150, .030), (.028, .002, .003), "luz", .0002, fina=True); cx((-.130 + k * .047, -.2150, .012), (.005, .002, .003), "verde" if k != 3 else "rojo", .0002, fina=True)
+    cx((0, -.040, .026), (.120, .034, .006), "oro", .001); texto("NF-CORE 01", .0125, T(0, -.040, .0296) @ G(-90, "X"), "tinta"); tubo([(-.110, .080, .012), (-.122, .020, .040), (-.116, -.060, .024)], .0035, "naranja", res=6); tubo([(.110, .080, .012), (.124, .020, .040), (.116, -.060, .024)], .0035, "azul", res=6)
+def camara():                                                                                                            # cámara réflex con su lente
+    cx((0, 0, .046), (.138, .054, .078), "negro", .010, seg=2); cx((0, .002, .092), (.056, .050, .026), "negro", .008, seg=2); cx((-.058, -.022, .044), (.030, .034, .074), "goma", .010, seg=2)
+    M = T(.010, -.026, .044) @ G(90, "X"); torno([(.034, 0), (.036, .002), (.036, .010), (.0345, .012), (.0345, .034), (.0365, .036), (.0365, .052), (.0350, .054), (.0350, .066), (.0375, .068), (.0375, .078), (.0350, .080), (.0310, .080), (.0290, .070), (.0001, .066)], "negro", 30, M); torno([(.0369, .038), (.0372, .0385), (.0372, .0495), (.0369, .050)], "goma", 30, M, tapas=False); torno([(.0352, .0140), (.0356, .0142), (.0356, .0166), (.0352, .0168)], "rojo", 30, M, True, False); torno([(.0285, .0705), (.0200, .0735), (.0001, .0745)], "vidrio", 26, M)
+    cil((-.052, .002, .084), (-.052, .002, .096), .0125, "negro", 18); cil((-.056, -.024, .080), (-.056, -.024, .088), .0070, "acero", 14); cil((.048, .002, .084), (.048, .002, .093), .0140, "negro", 18); cx((0, .0010, .1062), (.022, .020, .004), "acero_o", .001); texto("NOCTA", .0090, T(0, -.0238, .095), "blanco"); cx((0, .0278, .044), (.078, .002, .052), "pantalla", .0008)
+    for s_ in (-1, 1): aro((s_ * .070, 0, .076), .0055, .0012, "acero", (1, 0, 0), 14, 5)
+    tubo([(.072, 0, .078), (.098, .012, .062), (.104, .020, .020), (.070, .044, .004), (.010, .052, .002), (-.060, .046, .004), (-.100, .020, .022), (-.096, .010, .064), (-.072, 0, .078)], .0042, "goma", res=5)
+def muestra():                                                                                                           # estuche con ampollas del laboratorio
+    cx((0, 0, .014), (.150, .096, .028), "gris", .006, seg=2); cx((0, 0, .0275), (.134, .080, .004), "goma", .001); M = T(0, .044, .028) @ G(-14, "X"); cx((0, .007, .048), (.150, .014, .096), "gris", .005, seg=2).data.transform(M); cx((0, -.0006, .048), (.120, .002, .066), "amarillo", .0005).data.transform(M); texto("RIESGO BIO", .0125, M @ T(0, -.0022, .058), "tinta", 0, .0005); texto("NIVEL 4", .0140, M @ T(0, -.0022, .036), "tinta", 0, .0005)
+    for k, m in enumerate(("luz", "luz", "rosa", "luz")):
+        x = -.048 + k * .032; torno([(.0105, 0), (.0115, .001), (.0115, .022), (.0105, .023)], m, 18, T(x, -.006, .028)); torno([(.0118, .022), (.0118, .034), (.0070, .040), (.0070, .044)], "celeste", 18, T(x, -.006, .028)); torno([(.0082, .043), (.0086, .044), (.0086, .052), (.0076, .053)], "acero", 16, T(x, -.006, .028)); torno([(.0117, .007), (.0120, .0072), (.0120, .0168), (.0117, .017)], "papel2", 18, T(x, -.006, .028), True, False)
+    for x in (-.044, .044): cx((x, -.0495, .022), (.018, .005, .014), "acero", .001)
+def billetera():                                                                                                         # billetera fría de criptomonedas con su clave en acero
+    M = T(0, 0, .012) @ G(8); cx((0, 0, 0), (.098, .058, .012), "negro", .005, seg=2).data.transform(M); cx((-.010, 0, .0064), (.052, .034, .0012), "pantalla", .0003).data.transform(M); texto("84,2", .0120, M @ T(-.010, .006, .0072) @ G(-90, "X"), "luz"); texto("NFC", .0070, M @ T(-.010, -.008, .0072) @ G(-90, "X"), "blanco"); cil((.034, 0, .005), (.034, 0, .0085), .0110, "acero", 20).data.transform(M); cil((.034, 0, .0085), (.034, 0, .0094), .0050, "naranja", 14, fina=True).data.transform(M); cx((-.052, 0, 0), (.008, .013, .005), "acero", .0008).data.transform(M)
+    N = T(.012, .020, .002) @ G(-14); cx((0, 0, 0), (.110, .070, .003), "acero", .001).data.transform(N)
+    for f_ in range(4): cx((-.030, .022 - f_ * .014, .0017), (.036, .0050, .0006), "tinta", .0001, fina=True).data.transform(N); cx((.026, .022 - f_ * .014, .0017), (.036, .0050, .0006), "tinta", .0001, fina=True).data.transform(N)
+    aro((.078, .036, .003), .0110, .0016, "acero_o", (0, 0, 1), 18, 5)
 def tarjeta(fondo, franja, titulo, sub):
     M = G(-20, "X"); cx((0, 0, 0), (.0860, .0016, .0540), fondo, .0006, seg=1).data.transform(M); cx((0, -.0009, .0170), (.0858, .0004, .0110), franja, .0001, fina=True).data.transform(M); texto("NIGHTFALL", .0058, M @ T(-.016, -.0011, .0170), "blanco"); texto(titulo, .0088, M @ T(-.006, -.0010, .0020), "blanco"); texto(sub, .0038, M @ T(-.006, -.0010, -.0070), "blanco")
     cx((-.0305, -.0010, -.0150), (.0120, .0006, .0095), "oro", .0002, fina=True).data.transform(M)
@@ -346,7 +390,7 @@ def vista(ids):
                 for p in o.data.polygons: p.use_smooth = True
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); ESC.collection.objects.link(cam); cam.data.type = "ORTHO"; cam.data.ortho_scale = W; cam.location = (0, -8, 0); cam.rotation_euler = (PI / 2, 0, 0); ESC.camera = cam; ESC.render.filepath = os.path.join(SAL, "malla.png"); bpy.ops.render.render(write_still=True); print("VISTA", len(ids))
 
-TODOS = "g_frag g_smoke g_stun g_incendiary c4 mine bandage torniquete medkit surgical_kit inj_life inj_adrenaline analgesico placa_rep oro_lingote oro_monedas joyas reloj cuadro documentos placa_video ram telefono notebook whisky comida herramienta cobre cigarros prototipo tarjeta_boveda tarjeta_bunker".split()
+TODOS = "g_frag g_smoke g_stun g_incendiary c4 mine bandage torniquete medkit surgical_kit inj_life inj_adrenaline analgesico placa_rep oro_lingote oro_monedas joyas reloj cuadro documentos placa_video ram telefono notebook whisky comida herramienta cobre cigarros prototipo caja_seg maletin servidor_nucleo camara muestra billetera tarjeta_boveda tarjeta_bunker".split()
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "piezas.py")).read())                                          # miras, silenciadores, cargadores…
 ids = TODOS if ARG[0] == "todos" else (PIEZAS if ARG[0] == "piezas" else ARG[0].split(","))
 if "malla" in ARG: vista(ids)

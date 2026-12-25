@@ -345,6 +345,8 @@ func _poner_foto() -> void:
 		_ficha.get_meta("puntos").queue_redraw()
 
 func _armar_ficha() -> void:
+	if _ficha.has_meta("puntos"):
+		_ficha.remove_meta("puntos")                          # (la incursión no los tiene: quedaba apuntando a un nodo ya borrado y el juego se cerraba)
 	for h in _ficha.get_children():
 		h.queue_free()
 	var m: Dictionary = _mapas.mapas[sel.mapa]

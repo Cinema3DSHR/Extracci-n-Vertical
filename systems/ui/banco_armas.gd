@@ -321,9 +321,11 @@ func _fila(ic: String, nom: String, txt: String, marca: String, bt: String, on: 
 func _fila_pieza(i: String, puesta: bool) -> Control:
 	var f := PZ.ficha(i)
 	var hay := Profile._stash_have("pz_" + i)
-	var pr := int(f.precio)
-	var bt := "SACAR" if puesta else ("PONER" if hay > 0 else ("COMPRAR Y PONER · %s CR" % Armory._fmt(pr)))
-	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("TENÉS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier)), bt, puesta or _prueba == i, puesta or hay > 0 or Profile.credits >= pr, not puesta and hay > 0,
+	var pr: int = TIENDA.precio("pz_" + i)
+	var niv: int = TIENDA.nivel_pide("pz_" + i)
+	var no: bool = Progression.level() < niv
+	var bt := "SACAR" if puesta else ("PONER" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR Y PONER · %s CR" % Armory._fmt(pr)))
+	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("TENÉS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier)), bt, puesta or _prueba == i, puesta or hay > 0 or (Profile.credits >= pr and not no), not puesta and hay > 0,
 		func():
 			_prueba = "" if puesta or _prueba == i else i
 			_toco_lugar = true
@@ -342,9 +344,11 @@ func _fila_bala(t: String) -> Control:
 	var d: Dictionary = (Ammo.data().shotgun_types if Ammo.is_shotgun(arma) else Ammo.data().types)[t]
 	var hay := Profile.rounds(arma, t)
 	var on := Profile.ammo_type(arma) == t
-	var pr := int(it.get("price", 0))
+	var pr: int = TIENDA.precio("ammo:" + k)
+	var niv: int = TIENDA.nivel_pide("ammo:" + k)
+	var no: bool = Progression.level() < niv
 	return _fila("ammo:" + k, "%s · %d" % [str(d.name), hay], "Daño ×%.2f · atraviesa ×%.1f. %s" % [float(d.dmg), float(d.pen), str(d.text)], "NIVEL %d" % int(RUI.NIVEL_BALA[t]),
-		"COMPRAR %d · %s CR" % [int(it.get("box", 0)), Armory._fmt(pr)], on, Profile.credits >= pr, false,
+		"SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR %d · %s CR" % [int(it.get("box", 0)), Armory._fmt(pr)], on, Profile.credits >= pr and not no, false,
 		func(): Profile.select_ammo(arma, t),
 		func():
 			TIENDA.comprar("ammo:" + k)

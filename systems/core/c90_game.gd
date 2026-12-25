@@ -11,6 +11,8 @@ signal match_over(result: Dictionary)
 const MapS := preload("res://systems/map/laboratorio_map.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
+const TIENDA := preload("res://systems/inventory/tienda.gd")
 const CamS := preload("res://systems/camera/c90_camera.gd")
 const BrazosS := preload("res://systems/actor/brazos_1p.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -277,11 +279,13 @@ func _spawn_player() -> void:
 		if wid == "" or not Firearm.all_stats().has(wid):
 			wid = "m4a1" if slot == "primary" else "m1911"
 		var w: Firearm = player.give_weapon(slot, wid)
+		PZ.poner(w, TIENDA.piezas(wid))                 # las piezas que le pusiste en el banco de armas
 		w.mag = w.mag_cap()
 		w.reserves.clear()
 		w.ammo_type = "__ninguno"
 		w.reserves["std"] = w.mag_cap() * (8 if Ammo.is_shotgun(wid) else 12)
 		w.set_ammo("std")
+		PZ.al_dia(w)
 		w.reserves.erase("__ninguno")
 	BackGear.update(player)
 	player.with_pack = true                             # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)

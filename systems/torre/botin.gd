@@ -5,6 +5,8 @@ extends RefCounted
 
 static var _tabla := {}
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
+const LLEVAR := preload("res://systems/torre/llevar.gd")
 var torre
 var rng := RandomNumberGenerator.new()
 var mult := 1.0
@@ -26,10 +28,11 @@ static func mueble(t: String) -> Dictionary:
 	return tabla().muebles.get(t, tabla().muebles.cajon)
 
 static func valor_de(id: String) -> int:
-	var d := Inventory.def(id)
-	if str(d.get("type", "")) == "arma":
-		return int(float(Firearm.all_stats().get(str(d.weapon), {}).get("price", 0)) * 0.4) + 60
-	return int(d.get("value", 0))
+	if id.begins_with("w_"):
+		return LLEVAR.valor_arma(id)
+	if id.begins_with("eq_"):
+		return int(float(Gear.def(id.substr(3).get_slice("@", 0)).get("price", 0)) * 0.4)
+	return int(Inventory.def(id).get("value", 0))
 
 static func valor(items: Array) -> int:
 	var v := 0
@@ -93,7 +96,10 @@ func llenar(c: Dictionary) -> Array:
 	if en_llave(c) and not c.inst.has_meta("premio"):            # primer mueble que se abre adentro: el premio gordo
 		c.inst.set_meta("premio", true)
 		for p in tabla().premio["bunker" if c.inst.piso == 0 else "boveda"]:
-			out.append([p[0], maxi(int(round(p[1] * mult * rng.randf_range(0.8, 1.2))), 1)])
+			if p[0] == "PIEZA*":
+				out.append(["pz_" + ["mira_term", "mira_noct", "silenciador", "carg_tambor", "canon_pesado"][rng.randi() % 5], 1])
+			else:
+				out.append([p[0], maxi(int(round(p[1] * mult * rng.randf_range(0.8, 1.2))), 1)])
 	var total := 0.0
 	for e in m.l:
 		total += float(e[1]) + (float(e[4]) * al if e.size() > 4 else 0.0) * mult
@@ -108,26 +114,54 @@ func llenar(c: Dictionary) -> Array:
 	c.items = out
 	return out
 
+## De 0 a 1: qué tan bueno puede ser lo que aparece acá (piso alto y contrato difícil).
+func suerte(al: float) -> float:
+	return clampf(al * 0.45 + (mult - 1.0) * 0.36, 0.0, 1.0)
+
 func _sumar(out: Array, id: String, n: int, al: float) -> void:
 	match id:
 		"": return
-		"ARMA":
-			id = "w_" + arma(al)
+		"ARMA", "PISTOLA":
+			var w: String = arma(al) if id == "ARMA" else str(armas_por.pistol[rng.randi() % armas_por.pistol.size()])
+			id = PZ.id_arma(w, PZ.al_azar(w, suerte(al) * 0.8, rng))
 			n = 1
-		"PISTOLA":
-			id = "w_" + str(armas_por.pistol[rng.randi() % armas_por.pistol.size()])
+		"PIEZA":
+			id = "pz_" + _por_nivel(PZ.ids(), func(i): return int(PZ.ficha(i).tier), suerte(al))
 			n = 1
+		"EQUIPO":
+			var g := _por_nivel(EQUIPOS, func(i): return int(Gear.def(i).lvl) + (1 if str(Gear.def(i).kind) in ["ingle", "lateral"] else 0), suerte(al))
+			var d := float(Gear.def(g).get("dur", 0))
+			out.append(["eq_" + g, 1, roundf(d * rng.randf_range(0.35, 1.0))] if d > 0.0 else ["eq_" + g, 1])
+			return
 		"MUN", "MUNP":
 			var cal: String = municion[rng.randi() % municion.size()] if not municion.is_empty() and rng.randf() < 0.8 else ["9x19", "556", "762x39", "12ga"][rng.randi() % 4]
-			var ap := id == "MUNP" or rng.randf() < 0.08 + 0.12 * al
-			id = "ammo_%s_%s" % [cal, "ap" if ap else "std"]
+			id = "ammo_%s_%s" % [cal, tipo_bala(suerte(al), id == "MUNP")]
 			if not Inventory.defs().has(id):
-				id = "ammo_556_std"
+				id = "ammo_%s_std" % cal if Inventory.defs().has("ammo_%s_std" % cal) else "ammo_556_std"
 	for q in out:
 		if q[0] == id and not id.begins_with("w_"):
 			q[1] = int(q[1]) + n
 			return
 	out.append([id, n])
+
+const EQUIPOS := ["helmet_1", "helmet_2", "helmet_3", "helmet_4", "vest_1", "vest_2", "vest_3", "vest_4", "pack_2", "pack_3", "pack_4", "belt_2", "belt_3", "cuello_1", "hombros_1", "ingle_1", "lateral_1"]
+## Cada nivel de más es bastante más raro; la suerte achica la diferencia.
+func _por_nivel(l: Array, nivel: Callable, s: float) -> String:
+	var k := 0.36 + 0.44 * s
+	var t := 0.0
+	for i in l:
+		t += pow(k, float(nivel.call(i)) - 1.0)
+	var x := rng.randf() * t
+	for i in l:
+		x -= pow(k, float(nivel.call(i)) - 1.0)
+		if x <= 0.0:
+			return str(i)
+	return str(l[0])
+
+## Qué bala hay en una caja: abajo, común o de punta hueca; con suerte, trazante, incendiaria o perforante.
+func tipo_bala(s: float, buena := false) -> String:
+	var x := rng.randf() + s * 0.34 + (0.42 if buena else 0.0)
+	return "hp" if x < 0.20 else ("std" if x < 0.74 else ("tr" if x < 0.92 else ("in" if x < 1.08 else "ap")))
 
 ## Un arma al azar: arriba aparecen las de tirador y las caras.
 func arma(al: float) -> String:
@@ -188,7 +222,7 @@ func _mostrar(c: Dictionary) -> void:
 	var otras := false
 	for it in c.items:
 		if str(it[0]).begins_with("w_"):
-			var f := Firearm.create(str(Inventory.def(str(it[0])).weapon))
+			var f := PZ.copia_de(str(it[0]).substr(2).get_slice("+", 0), PZ.de_id(str(it[0])))
 			f.rotation = Vector3(0, PI * 0.5 + j * 0.7, PI * 0.5)
 			f.position = Vector3(0.1 * j, 0.03, 0.16 * j)
 			n.add_child(f)
@@ -199,7 +233,7 @@ func _mostrar(c: Dictionary) -> void:
 		var mo := "pack_2"
 		for it in c.items:
 			if str(it[0]).begins_with("eq_pack_"):
-				mo = str(it[0]).substr(3)
+				mo = str(it[0]).substr(3).get_slice("@", 0)
 		var b = EQUIPO.pieza(mo, "negro")                       # acostada sobre el respaldo
 		if b != null:
 			b.rotation.x = PI * 0.5

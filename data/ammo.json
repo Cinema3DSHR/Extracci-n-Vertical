@@ -25,7 +25,7 @@
    "speed": 1.0,
    "spread": 0.95,
    "noise": 2,
-   "price": 1.5,
+   "price": 1.6,
    "text": "Deja una estela luminosa: se ve adónde van los tiros.",
    "bone": 1.0,
    "wound": 1.0,
@@ -41,7 +41,7 @@
    "speed": 0.97,
    "spread": 1.0,
    "noise": 0,
-   "price": 2.2,
+   "price": 1.3,
    "text": "Se abre al impactar: más daño, orificio más grande y más sangre; atraviesa poco.",
    "bone": 1.25,
    "wound": 1.5,
@@ -57,7 +57,7 @@
    "speed": 1.06,
    "spread": 0.9,
    "noise": 2,
-   "price": 3.0,
+   "price": 4.2,
    "text": "Núcleo de acero: atraviesa paredes y coberturas y rompe el hueso por el medio.",
    "bone": 1.45,
    "wound": 0.8,
@@ -73,7 +73,7 @@
    "speed": 0.98,
    "spread": 1.0,
    "noise": 4,
-   "price": 3.6,
+   "price": 3.0,
    "text": "Estalla al entrar: revienta órganos y partes del cuerpo, quema y destroza la ropa.",
    "bone": 1.7,
    "wound": 2.1,
@@ -89,7 +89,7 @@
    "speed": 0.96,
    "spread": 1.0,
    "noise": 0,
-   "price": 4.8,
+   "price": 2.0,
    "text": "Se abre en pétalos: el máximo daño, huesos astillados, orificio enorme y mucha sangre.",
    "bone": 1.9,
    "wound": 2.7,
@@ -123,7 +123,7 @@
    "speed": 1.0,
    "spread": 1.0,
    "noise": 2,
-   "price": 1.5,
+   "price": 1.6,
    "text": "Perdigones con estela luminosa.",
    "bone": 1.0,
    "wound": 1.0,
@@ -139,7 +139,7 @@
    "speed": 1.2,
    "spread": 0.25,
    "noise": 0,
-   "price": 2.2,
+   "price": 1.3,
    "text": "Un solo proyectil pesado: mucho daño y más alcance.",
    "bone": 1.4,
    "wound": 1.6,
@@ -155,7 +155,7 @@
    "speed": 1.3,
    "spread": 0.22,
    "noise": 2,
-   "price": 3.0,
+   "price": 4.2,
    "text": "Dardo de acero: atraviesa casi todo.",
    "bone": 1.6,
    "wound": 0.8,
@@ -171,7 +171,7 @@
    "speed": 0.95,
    "spread": 1.1,
    "noise": 4,
-   "price": 3.6,
+   "price": 3.0,
    "text": "Perdigones incandescentes: se ven, encienden y revientan lo que tocan.",
    "bone": 1.6,
    "wound": 2.1,
@@ -187,7 +187,7 @@
    "speed": 1.1,
    "spread": 0.25,
    "noise": 0,
-   "price": 4.8,
+   "price": 2.0,
    "text": "Balón que se abre en pétalos: el mayor daño, huesos astillados.",
    "bone": 2.0,
    "wound": 2.8,
@@ -580,7 +580,7 @@
    "type": "hp",
    "name": ".380 ACP · Punta hueca",
    "box": 24,
-   "price": 100,
+   "price": 60,
    "weapons": [
     "pistol_5"
    ]
@@ -590,7 +590,7 @@
    "type": "ap",
    "name": ".380 ACP · Perforante",
    "box": 24,
-   "price": 135,
+   "price": 190,
    "weapons": [
     "pistol_5"
    ]
@@ -600,7 +600,7 @@
    "type": "in",
    "name": ".380 ACP · Incendiaria",
    "box": 24,
-   "price": 165,
+   "price": 135,
    "weapons": [
     "pistol_5"
    ]
@@ -610,7 +610,7 @@
    "type": "fl",
    "name": ".380 ACP · Punta de flor",
    "box": 24,
-   "price": 220,
+   "price": 90,
    "weapons": [
     "pistol_5"
    ]
@@ -638,7 +638,7 @@
    "type": "tr",
    "name": "9×19 mm · Trazante",
    "box": 30,
-   "price": 120,
+   "price": 130,
    "weapons": [
     "mp5_1",
     "mp5_2",
@@ -656,7 +656,7 @@
    "type": "hp",
    "name": "9×19 mm · Punta hueca",
    "box": 30,
-   "price": 175,
+   "price": 105,
    "weapons": [
     "mp5_1",
     "mp5_2",
@@ -674,7 +674,7 @@
    "type": "ap",
    "name": "9×19 mm · Perforante",
    "box": 30,
-   "price": 235,
+   "price": 335,
    "weapons": [
     "mp5_1",
     "mp5_2",
@@ -692,7 +692,7 @@
    "type": "in",
    "name": "9×19 mm · Incendiaria",
    "box": 30,
-   "price": 285,
+   "price": 240,
    "weapons": [
     "mp5_1",
     "mp5_2",
@@ -710,7 +710,7 @@
    "type": "fl",
    "name": "9×19 mm · Punta de flor",
    "box": 30,
-   "price": 375,
+   "price": 160,
    "weapons": [
     "mp5_1",
     "mp5_2",
@@ -738,7 +738,7 @@
    "type": "tr",
    "name": ".40 S&W · Trazante",
    "box": 24,
-   "price": 110,
+   "price": 120,
    "weapons": [
     "pistol_3"
    ]
@@ -748,7 +748,7 @@
    "type": "hp",
    "name": ".40 S&W · Punta hueca",
    "box": 24,
-   "price": 165,
+   "price": 100,
    "weapons": [
     "pistol_3"
    ]
@@ -758,7 +758,7 @@
    "type": "ap",
    "name": ".40 S&W · Perforante",
    "box": 24,
-   "price": 220,
+   "price": 315,
    "weapons": [
     "pistol_3"
    ]
@@ -768,7 +768,7 @@
    "type": "in",
    "name": ".40 S&W · Incendiaria",
    "box": 24,
-   "price": 265,
+   "price": 225,
    "weapons": [
     "pistol_3"
    ]
@@ -778,7 +778,7 @@
    "type": "fl",
    "name": ".40 S&W · Punta de flor",
    "box": 24,
-   "price": 355,
+   "price": 150,
    "weapons": [
     "pistol_3"
    ]
@@ -805,7 +805,7 @@
    "type": "tr",
    "name": ".45 ACP · Trazante",
    "box": 24,
-   "price": 95,
+   "price": 105,
    "weapons": [
     "m1911",
     "vector",
@@ -822,7 +822,7 @@
    "type": "hp",
    "name": ".45 ACP · Punta hueca",
    "box": 24,
-   "price": 140,
+   "price": 85,
    "weapons": [
     "m1911",
     "vector",
@@ -839,7 +839,7 @@
    "type": "ap",
    "name": ".45 ACP · Perforante",
    "box": 24,
-   "price": 195,
+   "price": 275,
    "weapons": [
     "m1911",
     "vector",
@@ -856,7 +856,7 @@
    "type": "in",
    "name": ".45 ACP · Incendiaria",
    "box": 24,
-   "price": 230,
+   "price": 195,
    "weapons": [
     "m1911",
     "vector",
@@ -873,7 +873,7 @@
    "type": "fl",
    "name": ".45 ACP · Punta de flor",
    "box": 24,
-   "price": 310,
+   "price": 130,
    "weapons": [
     "m1911",
     "vector",
@@ -910,7 +910,7 @@
    "type": "hp",
    "name": ".38 Special · Punta hueca",
    "box": 12,
-   "price": 55,
+   "price": 30,
    "weapons": [
     "revolver_4"
    ]
@@ -920,7 +920,7 @@
    "type": "ap",
    "name": ".38 Special · Perforante",
    "box": 12,
-   "price": 75,
+   "price": 105,
    "weapons": [
     "revolver_4"
    ]
@@ -930,7 +930,7 @@
    "type": "in",
    "name": ".38 Special · Incendiaria",
    "box": 12,
-   "price": 90,
+   "price": 75,
    "weapons": [
     "revolver_4"
    ]
@@ -940,7 +940,7 @@
    "type": "fl",
    "name": ".38 Special · Punta de flor",
    "box": 12,
-   "price": 120,
+   "price": 50,
    "weapons": [
     "revolver_4"
    ]
@@ -974,7 +974,7 @@
    "type": "hp",
    "name": ".357 Magnum · Punta hueca",
    "box": 12,
-   "price": 95,
+   "price": 50,
    "weapons": [
     "pistol_6",
     "revolver_1",
@@ -986,7 +986,7 @@
    "type": "ap",
    "name": ".357 Magnum · Perforante",
    "box": 12,
-   "price": 125,
+   "price": 170,
    "weapons": [
     "pistol_6",
     "revolver_1",
@@ -998,7 +998,7 @@
    "type": "in",
    "name": ".357 Magnum · Incendiaria",
    "box": 12,
-   "price": 150,
+   "price": 120,
    "weapons": [
     "pistol_6",
     "revolver_1",
@@ -1010,7 +1010,7 @@
    "type": "fl",
    "name": ".357 Magnum · Punta de flor",
    "box": 12,
-   "price": 200,
+   "price": 80,
    "weapons": [
     "pistol_6",
     "revolver_1",
@@ -1032,7 +1032,7 @@
    "type": "tr",
    "name": ".44 Magnum · Trazante",
    "box": 12,
-   "price": 95,
+   "price": 105,
    "weapons": [
     "revolver_3"
    ]
@@ -1042,7 +1042,7 @@
    "type": "hp",
    "name": ".44 Magnum · Punta hueca",
    "box": 12,
-   "price": 140,
+   "price": 85,
    "weapons": [
     "revolver_3"
    ]
@@ -1052,7 +1052,7 @@
    "type": "ap",
    "name": ".44 Magnum · Perforante",
    "box": 12,
-   "price": 195,
+   "price": 275,
    "weapons": [
     "revolver_3"
    ]
@@ -1062,7 +1062,7 @@
    "type": "in",
    "name": ".44 Magnum · Incendiaria",
    "box": 12,
-   "price": 235,
+   "price": 195,
    "weapons": [
     "revolver_3"
    ]
@@ -1072,7 +1072,7 @@
    "type": "fl",
    "name": ".44 Magnum · Punta de flor",
    "box": 12,
-   "price": 310,
+   "price": 130,
    "weapons": [
     "revolver_3"
    ]
@@ -1092,7 +1092,7 @@
    "type": "tr",
    "name": ".454 Casull · Trazante",
    "box": 10,
-   "price": 110,
+   "price": 120,
    "weapons": [
     "revolver_5"
    ]
@@ -1102,7 +1102,7 @@
    "type": "hp",
    "name": ".454 Casull · Punta hueca",
    "box": 10,
-   "price": 160,
+   "price": 100,
    "weapons": [
     "revolver_5"
    ]
@@ -1112,7 +1112,7 @@
    "type": "ap",
    "name": ".454 Casull · Perforante",
    "box": 10,
-   "price": 220,
+   "price": 315,
    "weapons": [
     "revolver_5"
    ]
@@ -1122,7 +1122,7 @@
    "type": "in",
    "name": ".454 Casull · Incendiaria",
    "box": 10,
-   "price": 260,
+   "price": 225,
    "weapons": [
     "revolver_5"
    ]
@@ -1132,7 +1132,7 @@
    "type": "fl",
    "name": ".454 Casull · Punta de flor",
    "box": 10,
-   "price": 350,
+   "price": 150,
    "weapons": [
     "revolver_5"
    ]
@@ -1152,7 +1152,7 @@
    "type": "tr",
    "name": ".50 AE · Trazante",
    "box": 10,
-   "price": 90,
+   "price": 95,
    "weapons": [
     "deagle"
    ]
@@ -1162,7 +1162,7 @@
    "type": "hp",
    "name": ".50 AE · Punta hueca",
    "box": 10,
-   "price": 130,
+   "price": 80,
    "weapons": [
     "deagle"
    ]
@@ -1172,7 +1172,7 @@
    "type": "ap",
    "name": ".50 AE · Perforante",
    "box": 10,
-   "price": 180,
+   "price": 250,
    "weapons": [
     "deagle"
    ]
@@ -1182,7 +1182,7 @@
    "type": "in",
    "name": ".50 AE · Incendiaria",
    "box": 10,
-   "price": 215,
+   "price": 180,
    "weapons": [
     "deagle"
    ]
@@ -1192,7 +1192,7 @@
    "type": "fl",
    "name": ".50 AE · Punta de flor",
    "box": 10,
-   "price": 290,
+   "price": 120,
    "weapons": [
     "deagle"
    ]
@@ -1212,7 +1212,7 @@
    "type": "tr",
    "name": "4,6×30 mm · Trazante",
    "box": 40,
-   "price": 145,
+   "price": 160,
    "weapons": [
     "mp7"
    ]
@@ -1222,7 +1222,7 @@
    "type": "hp",
    "name": "4,6×30 mm · Punta hueca",
    "box": 40,
-   "price": 215,
+   "price": 130,
    "weapons": [
     "mp7"
    ]
@@ -1232,7 +1232,7 @@
    "type": "ap",
    "name": "4,6×30 mm · Perforante",
    "box": 40,
-   "price": 295,
+   "price": 420,
    "weapons": [
     "mp7"
    ]
@@ -1242,7 +1242,7 @@
    "type": "in",
    "name": "4,6×30 mm · Incendiaria",
    "box": 40,
-   "price": 355,
+   "price": 300,
    "weapons": [
     "mp7"
    ]
@@ -1252,7 +1252,7 @@
    "type": "fl",
    "name": "4,6×30 mm · Punta de flor",
    "box": 40,
-   "price": 470,
+   "price": 200,
    "weapons": [
     "mp7"
    ]
@@ -1273,7 +1273,7 @@
    "type": "tr",
    "name": "5,7×28 mm · Trazante",
    "box": 50,
-   "price": 195,
+   "price": 210,
    "weapons": [
     "p90",
     "smg_5"
@@ -1284,7 +1284,7 @@
    "type": "hp",
    "name": "5,7×28 mm · Punta hueca",
    "box": 50,
-   "price": 290,
+   "price": 170,
    "weapons": [
     "p90",
     "smg_5"
@@ -1295,7 +1295,7 @@
    "type": "ap",
    "name": "5,7×28 mm · Perforante",
    "box": 50,
-   "price": 395,
+   "price": 545,
    "weapons": [
     "p90",
     "smg_5"
@@ -1306,7 +1306,7 @@
    "type": "in",
    "name": "5,7×28 mm · Incendiaria",
    "box": 50,
-   "price": 470,
+   "price": 390,
    "weapons": [
     "p90",
     "smg_5"
@@ -1317,7 +1317,7 @@
    "type": "fl",
    "name": "5,7×28 mm · Punta de flor",
    "box": 50,
-   "price": 630,
+   "price": 260,
    "weapons": [
     "p90",
     "smg_5"
@@ -1355,7 +1355,7 @@
    "type": "tr",
    "name": "5,56×45 mm · Trazante",
    "box": 30,
-   "price": 250,
+   "price": 270,
    "weapons": [
     "cqbm4",
     "g36c",
@@ -1382,7 +1382,7 @@
    "type": "hp",
    "name": "5,56×45 mm · Punta hueca",
    "box": 30,
-   "price": 370,
+   "price": 220,
    "weapons": [
     "cqbm4",
     "g36c",
@@ -1409,7 +1409,7 @@
    "type": "ap",
    "name": "5,56×45 mm · Perforante",
    "box": 30,
-   "price": 505,
+   "price": 715,
    "weapons": [
     "cqbm4",
     "g36c",
@@ -1436,7 +1436,7 @@
    "type": "in",
    "name": "5,56×45 mm · Incendiaria",
    "box": 30,
-   "price": 605,
+   "price": 510,
    "weapons": [
     "cqbm4",
     "g36c",
@@ -1463,7 +1463,7 @@
    "type": "fl",
    "name": "5,56×45 mm · Punta de flor",
    "box": 30,
-   "price": 805,
+   "price": 340,
    "weapons": [
     "cqbm4",
     "g36c",
@@ -1502,7 +1502,7 @@
    "type": "tr",
    "name": "7,62×39 mm · Trazante",
    "box": 30,
-   "price": 280,
+   "price": 295,
    "weapons": [
     "ak47",
     "ar2_3",
@@ -1514,7 +1514,7 @@
    "type": "hp",
    "name": "7,62×39 mm · Punta hueca",
    "box": 30,
-   "price": 410,
+   "price": 240,
    "weapons": [
     "ak47",
     "ar2_3",
@@ -1526,7 +1526,7 @@
    "type": "ap",
    "name": "7,62×39 mm · Perforante",
    "box": 30,
-   "price": 555,
+   "price": 775,
    "weapons": [
     "ak47",
     "ar2_3",
@@ -1538,7 +1538,7 @@
    "type": "in",
    "name": "7,62×39 mm · Incendiaria",
    "box": 30,
-   "price": 670,
+   "price": 555,
    "weapons": [
     "ak47",
     "ar2_3",
@@ -1550,7 +1550,7 @@
    "type": "fl",
    "name": "7,62×39 mm · Punta de flor",
    "box": 30,
-   "price": 890,
+   "price": 370,
    "weapons": [
     "ak47",
     "ar2_3",
@@ -1577,7 +1577,7 @@
    "type": "tr",
    "name": "7,62×51 mm · Trazante",
    "box": 20,
-   "price": 260,
+   "price": 270,
    "weapons": [
     "scarh",
     "m4dmr",
@@ -1592,7 +1592,7 @@
    "type": "hp",
    "name": "7,62×51 mm · Punta hueca",
    "box": 20,
-   "price": 380,
+   "price": 220,
    "weapons": [
     "scarh",
     "m4dmr",
@@ -1607,7 +1607,7 @@
    "type": "ap",
    "name": "7,62×51 mm · Perforante",
    "box": 20,
-   "price": 515,
+   "price": 715,
    "weapons": [
     "scarh",
     "m4dmr",
@@ -1622,7 +1622,7 @@
    "type": "in",
    "name": "7,62×51 mm · Incendiaria",
    "box": 20,
-   "price": 620,
+   "price": 510,
    "weapons": [
     "scarh",
     "m4dmr",
@@ -1637,7 +1637,7 @@
    "type": "fl",
    "name": "7,62×51 mm · Punta de flor",
    "box": 20,
-   "price": 825,
+   "price": 340,
    "weapons": [
     "scarh",
     "m4dmr",
@@ -1664,7 +1664,7 @@
    "type": "tr",
    "name": ".308 Win · Trazante",
    "box": 20,
-   "price": 260,
+   "price": 270,
    "weapons": [
     "sniper_6",
     "sniper_1",
@@ -1676,7 +1676,7 @@
    "type": "hp",
    "name": ".308 Win · Punta hueca",
    "box": 20,
-   "price": 380,
+   "price": 220,
    "weapons": [
     "sniper_6",
     "sniper_1",
@@ -1688,7 +1688,7 @@
    "type": "ap",
    "name": ".308 Win · Perforante",
    "box": 20,
-   "price": 515,
+   "price": 715,
    "weapons": [
     "sniper_6",
     "sniper_1",
@@ -1700,7 +1700,7 @@
    "type": "in",
    "name": ".308 Win · Incendiaria",
    "box": 20,
-   "price": 620,
+   "price": 510,
    "weapons": [
     "sniper_6",
     "sniper_1",
@@ -1712,7 +1712,7 @@
    "type": "fl",
    "name": ".308 Win · Punta de flor",
    "box": 20,
-   "price": 825,
+   "price": 340,
    "weapons": [
     "sniper_6",
     "sniper_1",
@@ -1734,7 +1734,7 @@
    "type": "tr",
    "name": ".300 Win Mag · Trazante",
    "box": 10,
-   "price": 145,
+   "price": 150,
    "weapons": [
     "sniper_2"
    ]
@@ -1744,7 +1744,7 @@
    "type": "hp",
    "name": ".300 Win Mag · Punta hueca",
    "box": 10,
-   "price": 210,
+   "price": 125,
    "weapons": [
     "sniper_2"
    ]
@@ -1754,7 +1754,7 @@
    "type": "ap",
    "name": ".300 Win Mag · Perforante",
    "box": 10,
-   "price": 285,
+   "price": 400,
    "weapons": [
     "sniper_2"
    ]
@@ -1764,7 +1764,7 @@
    "type": "in",
    "name": ".300 Win Mag · Incendiaria",
    "box": 10,
-   "price": 340,
+   "price": 285,
    "weapons": [
     "sniper_2"
    ]
@@ -1774,7 +1774,7 @@
    "type": "fl",
    "name": ".300 Win Mag · Punta de flor",
    "box": 10,
-   "price": 455,
+   "price": 190,
    "weapons": [
     "sniper_2"
    ]
@@ -1794,7 +1794,7 @@
    "type": "tr",
    "name": ".338 Lapua · Trazante",
    "box": 10,
-   "price": 185,
+   "price": 190,
    "weapons": [
     "sniper_4"
    ]
@@ -1804,7 +1804,7 @@
    "type": "hp",
    "name": ".338 Lapua · Punta hueca",
    "box": 10,
-   "price": 270,
+   "price": 155,
    "weapons": [
     "sniper_4"
    ]
@@ -1814,7 +1814,7 @@
    "type": "ap",
    "name": ".338 Lapua · Perforante",
    "box": 10,
-   "price": 365,
+   "price": 505,
    "weapons": [
     "sniper_4"
    ]
@@ -1824,7 +1824,7 @@
    "type": "in",
    "name": ".338 Lapua · Incendiaria",
    "box": 10,
-   "price": 440,
+   "price": 360,
    "weapons": [
     "sniper_4"
    ]
@@ -1834,7 +1834,7 @@
    "type": "fl",
    "name": ".338 Lapua · Punta de flor",
    "box": 10,
-   "price": 585,
+   "price": 240,
    "weapons": [
     "sniper_4"
    ]
@@ -1855,7 +1855,7 @@
    "type": "tr",
    "name": ".50 BMG · Trazante",
    "box": 5,
-   "price": 175,
+   "price": 185,
    "weapons": [
     "sniper_5",
     "flat_sniper_m"
@@ -1866,7 +1866,7 @@
    "type": "hp",
    "name": ".50 BMG · Punta hueca",
    "box": 5,
-   "price": 255,
+   "price": 150,
    "weapons": [
     "sniper_5",
     "flat_sniper_m"
@@ -1877,7 +1877,7 @@
    "type": "ap",
    "name": ".50 BMG · Perforante",
    "box": 5,
-   "price": 350,
+   "price": 485,
    "weapons": [
     "sniper_5",
     "flat_sniper_m"
@@ -1888,7 +1888,7 @@
    "type": "in",
    "name": ".50 BMG · Incendiaria",
    "box": 5,
-   "price": 420,
+   "price": 345,
    "weapons": [
     "sniper_5",
     "flat_sniper_m"
@@ -1899,7 +1899,7 @@
    "type": "fl",
    "name": ".50 BMG · Punta de flor",
    "box": 5,
-   "price": 560,
+   "price": 230,
    "weapons": [
     "sniper_5",
     "flat_sniper_m"
@@ -1944,7 +1944,7 @@
    "type": "hp",
    "name": "12 ga · Balón (slug)",
    "box": 10,
-   "price": 135,
+   "price": 80,
    "weapons": [
     "shotgun_sawed",
     "shotgun_short",
@@ -1961,7 +1961,7 @@
    "type": "ap",
    "name": "12 ga · Balón perforante",
    "box": 10,
-   "price": 185,
+   "price": 250,
    "weapons": [
     "shotgun_sawed",
     "shotgun_short",
@@ -1978,7 +1978,7 @@
    "type": "in",
    "name": "12 ga · Incendiaria",
    "box": 10,
-   "price": 225,
+   "price": 180,
    "weapons": [
     "shotgun_sawed",
     "shotgun_short",
@@ -1995,7 +1995,7 @@
    "type": "fl",
    "name": "12 ga · Balón de pétalos",
    "box": 10,
-   "price": 295,
+   "price": 120,
    "weapons": [
     "shotgun_sawed",
     "shotgun_short",

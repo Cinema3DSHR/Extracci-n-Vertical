@@ -1,350 +1,395 @@
 class_name Market
 extends Control
-## TIENDA: todo lo que ayuda a pelear se compra con los créditos (CR) que se ganan jugando. Pestañas:
-## OFERTAS (3 descuentos del día + paquetes) · MEDICINA · GRANADAS · EQUIPO (con reparación) · DEPÓSITO · VENDER · PREMIUM (sólo aspecto y
-## campaña, con dinero real: preparado, sin cobro todavía). Lo comprado va al depósito; desde DEPÓSITO Y EQUIPO se carga al operador.
+## TIENDA. A la izquierda los rubros, al medio lo que hay y a la derecha lo elegido con su botón. Todo con créditos (CR) ganados jugando:
+##   OFERTAS (tres descuentos del día y paquetes) · BALAS por nivel · PIEZAS de armas · PROTECCIÓN (y reparar lo gastado) · MOCHILAS, cinturones y lugar ·
+##   CURACIÓN · GRANADAS · TRUEQUE (lo que trajiste a cambio de equipo) · VENDER · PREMIUM (sólo aspecto y campaña: preparado, sin cobro).
+## Lo comprado va al alijo. Los precios y las cuentas están en systems/inventory/tienda.gd.
 
 signal closed
 
-const EQUIPO := preload("res://systems/actor/equipo.gd")
-const DESC := {
-	"inj_life": "Cura 50 de vida en 1 s. No trata heridas.",
-	"inj_adrenaline": "Correr más rápido durante 15 s.",
-	"bandage": "Trata hasta 3 heridas leves (1,5 puntos). Entablilla la pierna.",
-	"medkit": "Trata hasta 4 heridas (3,5 puntos): hemorragias, brazo, mano y conmoción. No sirve para órganos.",
-	"surgical_kit": "Repara hasta 2 órganos (3 puntos): pulmón, hígado, riñón, estómago…",
-	"g_frag": "Explota con esquirlas. Daño en área.", "g_smoke": "Nube de humo: corta la vista de los rivales.",
-	"g_stun": "Aturde y deja sordos a los que estén cerca.", "g_incendiary": "Fuego en el piso: corta el paso."}
-
-const TABS := [["ofertas", "OFERTAS"], ["medicina", "MEDICINA"], ["granadas", "GRANADAS"], ["equipo", "EQUIPO"], ["deposito", "DEPÓSITO"],
-	["vender", "VENDER"], ["premium", "PREMIUM"]]
 const K := preload("res://systems/ui/kit_ui.gd")
-const RED := Color(1.0, 0.42, 0.32)
-const GREEN := Color(0.45, 0.9, 0.55)
-const GOLD := Color(1.0, 0.66, 0.2)
+const REJ := preload("res://systems/inventory/rejilla.gd")
+const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const TIENDA := preload("res://systems/inventory/tienda.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
+const FICHA := preload("res://systems/ui/ficha_objeto.gd")
+const RUBROS := [["ofertas", "OFERTAS", "chispa"], ["balas", "BALAS", "municion"], ["piezas", "PIEZAS", "mira"], ["proteccion", "PROTECCIÓN", "escudo"], ["bolsos", "MOCHILAS", "mochila"],
+	["curacion", "CURACIÓN", "curar"], ["granadas", "GRANADAS", "granada"], ["trueque", "TRUEQUE", "cambiar"], ["vender", "VENDER", "moneda"], ["premium", "PREMIUM", "corona"]]
+const ORO := Color(1.0, 0.72, 0.28)
 
 static var last_tab := "ofertas"
 var _tab := ""
+var _lugar := ""                        ## filtro de piezas
+var _sel := ""
 var _credits: Label
 var _level: Label
 var _tabs := {}
 var _scroll: SafeScroll
 var _grid: GridContainer
-var _icons: WeaponIcons
+var _filtro: HBoxContainer
+var _foto: Control
+var _pide: VBoxContainer
+var _ficha
 var _dirty := false
+var _items := []
+
+# ------------------------------------------------------------------------------------------------ un artículo
+
+class Casilla extends Control:
+	signal tocada
+	var q := {}
+	var act := false
+	var _p := Vector2.ZERO
+	func _init(d: Dictionary) -> void:
+		q = d
+		custom_minimum_size = Vector2(158, 140)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mouse_filter = Control.MOUSE_FILTER_PASS
+	func _ready() -> void:
+		WeaponIcons.comun().ready_icon.connect(func(_i): queue_redraw())
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		var no: bool = q.get("cerrado", false)
+		RUI.pinta_objeto(self, Rect2(0, 0, size.x, size.y - 48), q.e, false, act, no)
+		draw_rect(Rect2(0, size.y - 48, size.x, 48), Color(0.05, 0.065, 0.084, 0.96))
+		var t := str(q.nom)
+		var f := K.letra(600)
+		while t.length() > 4 and f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x > size.x - 14:
+			t = t.substr(0, t.length() - 2).strip_edges() + "…"
+		K.pinta(self, t, Vector2(7, size.y - 29), 15, K.SUAVE if no else K.TEXTO, 0, 600, false)
+		if no:
+			K.pinta_icono(self, "candado", Vector2(15, size.y - 14), 15, K.SUAVE)
+			K.pinta(self, "NIVEL %d" % int(q.nivel), Vector2(27, size.y - 9), 15, K.SUAVE, 0, 600, false)
+		else:
+			K.pinta(self, str(q.precio), Vector2(7, size.y - 9), 17, q.get("col", K.FUERTE), 0, 700, false)
+		if int(q.get("hay", 0)) > 0:
+			K.pinta(self, "×%d" % int(q.hay), Vector2(size.x - 7, size.y - 9), 15, K.SUAVE, 2, 600, false)
+		if str(q.get("marca", "")) != "":
+			var w: float = K.letra(700).get_string_size(str(q.marca), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 12
+			draw_rect(Rect2(size.x - w, 0, w, 21), q.get("marca_col", K.ROJO))
+			K.pinta(self, str(q.marca), Vector2(size.x - 6, 15), 14, K.NOCHE, 2, 700, false)
+		draw_rect(r.grow(-1.0) if act else r.grow(-0.5), K.FUERTE if act else Color(K.LINEA, 0.2), false, 2.0 if act else 1.0)
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				_p = ev.global_position
+			elif ev.global_position.distance_to(_p) < 14.0:
+				Sfx.play_ui("ui_click", -14.0)
+				tocada.emit()
+
+# ------------------------------------------------------------------------------------------------ armado
 
 func _ready() -> void:
+	REJ.al_dia()
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	K.fondo(self, "contenedores_adentro", 0.26)
-	_icons = WeaponIcons.new()
-	add_child(_icons)
-	_icons.ready_icon.connect(func(_i): _dirty = true)
 	var root := VBoxContainer.new()
-	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 	root.add_theme_constant_override("separation", 10)
 	add_child(root)
-	# cabecera: título, nivel y créditos bien visibles
-	var head := K.cabeza("TIENDA", func(): closed.emit())
-	root.add_child(head)
-	_credits = head.get_node("Creditos")
-	_level = K.texto("", 18, K.SUAVE, 600)
-	head.add_child(_level)
-	head.move_child(_level, 2)
-	# pestañas
-	var tabs := HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 6)
-	root.add_child(tabs)
-	for tb in TABS:
-		var b := Button.new()
-		b.text = tb[1]
-		b.custom_minimum_size = Vector2(0, 44)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 18)
-		var id: String = tb[0]
-		b.pressed.connect(func(): _show(id))
-		tabs.add_child(b)
-		_tabs[id] = b
+	var top := K.cabeza("TIENDA", func(): closed.emit())
+	root.add_child(top)
+	_credits = top.get_node("Creditos")
+	_level = K.texto("", 17, K.SUAVE, 600)
+	top.add_child(_level)
+	top.move_child(_level, 2)
+	var h := HBoxContainer.new()
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	h.add_theme_constant_override("separation", 12)
+	root.add_child(h)
+	var l := VBoxContainer.new()
+	l.add_theme_constant_override("separation", 5)
+	h.add_child(l)
+	for q in RUBROS:
+		var b := K.boton(q[1], q[2], Vector2(176, 50), "", 18)
+		b.pressed.connect(func(): _show(q[0]))
+		l.add_child(b)
+		_tabs[q[0]] = b
+	var m := VBoxContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.add_theme_constant_override("separation", 8)
+	h.add_child(m)
+	_filtro = HBoxContainer.new()
+	_filtro.add_theme_constant_override("separation", 4)
+	m.add_child(_filtro)
 	_scroll = SafeScroll.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(_scroll)
+	m.add_child(_scroll)
 	_grid = GridContainer.new()
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_grid.add_theme_constant_override("h_separation", 12)
-	_grid.add_theme_constant_override("v_separation", 12)
+	_grid.add_theme_constant_override("h_separation", 8)
+	_grid.add_theme_constant_override("v_separation", 8)
 	_scroll.add_child(_grid)
-	var foot := Label.new()
-	foot.text = "Todo lo que sirve para pelear se compra con créditos ganados jugando. Con dinero real sólo hay aspecto y campaña: nada de ventajas."
-	foot.add_theme_font_size_override("font_size", 14)
-	foot.add_theme_color_override("font_color", UiTheme.MUTED)
-	root.add_child(foot)
+	var p := PanelContainer.new()
+	p.custom_minimum_size = Vector2(336, 0)
+	p.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.88), 2, K.LINEA, 1, 14, 12))
+	h.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	_foto = Control.new()
+	_foto.custom_minimum_size = Vector2(300, 170)
+	_foto.draw.connect(func():
+		var q = _elegido()
+		if q != null:
+			RUI.pinta_objeto(_foto, Rect2(Vector2.ZERO, _foto.size), q.e, false, false))
+	v.add_child(_foto)
+	_pide = VBoxContainer.new()
+	_pide.add_theme_constant_override("separation", 4)
+	_ficha = FICHA.new(300.0)
+	_ficha.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(_ficha)
+	v.add_child(_pide)
+	v.move_child(_pide, 1)
+	WeaponIcons.comun().ready_icon.connect(func(_i): _foto.queue_redraw())
 	Profile.changed.connect(func(): _dirty = true)
-	_show(last_tab)
+	resized.connect(func(): _dirty = true)
+	_show(last_tab if _tabs.has(last_tab) else "ofertas")
 
 func _process(_d: float) -> void:
 	if _dirty:
 		_dirty = false
 		_show(_tab, true)
 
-func _cols() -> int:
-	return clampi(int((size.x - 40.0) / 300.0), 2, 5)
+func _elegido() -> Variant:
+	for q in _items:
+		if q.k == _sel:
+			return q
+	return null
 
-func _show(tab: String, keep_scroll := false) -> void:
-	var sc := _scroll.scroll_vertical if keep_scroll else 0
+func _show(tab: String, sigue := false) -> void:
+	var sc := _scroll.scroll_vertical if sigue else 0
+	if tab != _tab:
+		_sel = ""
 	_tab = tab
 	last_tab = tab
 	for id in _tabs:
-		var on: bool = id == tab
-		(_tabs[id] as Button).add_theme_stylebox_override("normal", UiTheme.box(UiTheme.ACCENT if on else UiTheme.PANEL_HI, 2, UiTheme.LINE, 1))
-		(_tabs[id] as Button).add_theme_color_override("font_color", UiTheme.BG if on else UiTheme.TEXT)
-	(_tabs["premium"] as Button).add_theme_color_override("font_color", UiTheme.BG if tab == "premium" else GOLD)
-	for c in _grid.get_children():
+		var b: Button = _tabs[id]
+		b.add_theme_stylebox_override("normal", K.caja(K.FUERTE if id == tab else Color(K.PIZARRA, 0.92), 2, K.LINEA, 0 if id == tab else 1))
+		for c in ["font_color", "icon_normal_color", "font_hover_color", "icon_hover_color"]:
+			b.add_theme_color_override(c, K.NOCHE if id == tab else (ORO if id == "premium" else K.TEXTO))
+	for c in _grid.get_children() + _filtro.get_children():
 		c.queue_free()
-	_grid.columns = _cols()
-	var lv := Progression.level_info(Profile.xp)
-	_level.text = "ofertas nuevas en %s   ·   NIVEL %d" % [Progression.time_left_text(), int(lv.level)]
+	var ancho := size.x - 40.0 - 176.0 - 336.0 - 24.0
+	_grid.columns = clampi(int(ancho / 166.0), 2, 7)
+	_level.text = "ofertas nuevas en %s   ·   NIVEL %d   " % [Progression.time_left_text(), Progression.level()]
 	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
+	_filtro.visible = tab == "piezas"
+	if tab == "piezas":
+		for q in [["", "TODAS"]] + PZ.LUGARES.map(func(l): return [l, {"abajo": "AGARRE", "lado": "RIEL"}.get(l, PZ.nombre_lugar(l))]):
+			var b := K.boton(q[1], "", Vector2(0, 40), "fuerte" if q[0] == _lugar else "", 15)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.pressed.connect(func():
+				_lugar = q[0]
+				_show("piezas"))
+			_filtro.add_child(b)
+	_items = _lista(tab)
+	if _elegido() == null:
+		_sel = str(_items[0].k) if not _items.is_empty() else ""
+	for q in _items:
+		var c := Casilla.new(q)
+		c.act = q.k == _sel
+		c.tocada.connect(func():
+			_sel = q.k
+			for x in _grid.get_children():
+				x.act = x.q.k == _sel
+				x.queue_redraw()
+			_detalle())
+		_grid.add_child(c)
+	if _items.is_empty():
+		var l := K.texto("No hay nada para vender: lo que llevás puesto se saca antes en ALIJO Y EQUIPO.", 18, K.SUAVE, 500)
+		_grid.columns = 1
+		_grid.add_child(l)
+	_detalle()
+	await get_tree().process_frame
+	_scroll.scroll_vertical = sc
+
+# ------------------------------------------------------------------------------------------------ qué hay en cada rubro
+# {k: clave, e: entrada para dibujar, nom, precio (texto), col, hay, marca, cerrado, nivel, que: compra | paquete | reparar | trueque | vender | alijo | caja | premium, …}
+
+func _compra(id: String) -> Dictionary:
+	var pr := TIENDA.precio(id)
+	var off := Progression.deal_off(id.trim_prefix("eq_"))
+	var q := {"k": id, "que": "compra", "id": id, "e": {"t": "supply", "id": id, "n": TIENDA.caja_de(id)}, "nom": RUI.nombre(id), "precio": Armory._fmt(pr), "hay": _tengo(id),
+		"nivel": TIENDA.nivel_pide(id), "cr": pr}
+	q["cerrado"] = Progression.level() < int(q.nivel)
+	q["col"] = K.FUERTE if Profile.credits >= pr else K.ROJO
+	if off > 0:
+		q["marca"] = "−%d %%" % off
+	return q
+static func _tengo(id: String) -> int:
+	if id.begins_with("eq_"):
+		return Profile.gear.filter(func(g): return "eq_" + str(g.id) == id).size()
+	return Profile._stash_have(id)
+
+func _lista(tab: String) -> Array:
+	var o := []
 	match tab:
 		"ofertas":
 			for d in Progression.deals():
-				if str(d.t) == "gear":
-					_grid.add_child(_gear_card(str(d.id)))
-				else:
-					_grid.add_child(_supply_card(str(d.id)))
+				o.append(_compra(("eq_" if str(d.t) == "gear" else "") + str(d.id)))
 			for b in Progression.bundles():
-				_grid.add_child(_bundle_card(b))
-		"medicina":
-			for e in Profile.SHOP:
-				if str(e[1]) != "Granadas":
-					_grid.add_child(_supply_card(str(e[0])))
-			for b in Progression.bundles():
-				if str(b.id) != "kit_asalto":
-					_grid.add_child(_bundle_card(b))
+				var pr := Progression.bundle_price(b)
+				o.append({"k": "paq:" + str(b.id), "que": "paquete", "b": b, "e": {"t": "supply", "id": str(b.items.keys()[0]), "n": 1}, "nom": str(b.name), "precio": Armory._fmt(pr), "cr": pr,
+					"col": K.FUERTE if Profile.credits >= pr else K.ROJO, "marca": "−%d %%" % int(b.off), "marca_col": K.VERDE})
+		"balas":
+			var cal := []
+			for w in [Profile.equipped.get("primary", ""), Profile.equipped.get("secondary", "")] + Profile.owned:      # primero las de lo que llevás
+				if Firearm.all_stats().has(str(w)):
+					var c := Ammo.item_id(str(w), "std").trim_suffix("_std")
+					if not c in cal:
+						cal.append(c)
+			for c in cal:
+				for t in ["hp", "std", "fl", "tr", "in", "ap"]:
+					if Ammo.data().items.has("%s_%s" % [c, t]):
+						o.append(_compra("ammo:%s_%s" % [c, t]))
+		"piezas":
+			var l := PZ.ids().filter(func(i): return _lugar == "" or str(PZ.ficha(i).s) == _lugar)
+			l.sort_custom(func(x, y): return [PZ.LUGARES.find(str(PZ.ficha(x).s)), int(PZ.ficha(x).precio)] < [PZ.LUGARES.find(str(PZ.ficha(y).s)), int(PZ.ficha(y).precio)])
+			for i in l:
+				o.append(_compra("pz_" + i))
+		"proteccion", "bolsos":
+			if tab == "proteccion":
+				for q in TIENDA.gastados():
+					o.append({"k": "rep:%s:%s" % [q.donde, q.p.id], "que": "reparar", "p": q.p, "e": {"t": "gear", "id": str(q.p.id), "dur": float(q.p.dur), "n": 1}, "nom": str(Gear.def(str(q.p.id)).name), "cr": q.cr,
+						"precio": Armory._fmt(q.cr), "col": K.FUERTE if Profile.credits >= q.cr else K.ROJO, "marca": "REPARAR", "marca_col": K.ROJO, "puesto": q.donde == "puesto"})
+				o.append(_compra("placa_rep"))
+			else:
+				var pa: int = REJ.precio_ampliar()
+				var lleno: bool = Profile.stash_cap >= REJ.ALIJO_MAX
+				o.append({"k": "alijo", "que": "alijo", "e": {"t": "gear", "id": "pack_4", "n": 1}, "nom": "Alijo +%d casillas" % REJ.AMPLIAR_N, "precio": "AL MÁXIMO" if lleno else Armory._fmt(pa), "cr": pa, "lleno": lleno,
+					"col": K.FUERTE if Profile.credits >= pa else K.ROJO, "marca": "LUGAR", "marca_col": K.AZUL})
+				var c := int(Profile.selected.get("caja", 0))
+				if c < REJ.CAJA_PRECIO.size() - 1:
+					var pc: int = REJ.CAJA_PRECIO[c + 1]
+					o.append({"k": "caja", "que": "caja", "e": {"t": "supply", "id": "caja_seg", "n": 1}, "nom": "Caja de seguridad %s" % ["", "3×2", "3×3"][c + 1], "precio": Armory._fmt(pc), "cr": pc,
+						"col": K.FUERTE if Profile.credits >= pc else K.ROJO, "marca": "NO SE PIERDE", "marca_col": K.VERDE})
+			for kind in (["helmet", "vest", "lateral", "ingle", "cuello", "hombros"] if tab == "proteccion" else ["pack", "belt"]):
+				for id in Gear.data():
+					if not str(id).begins_with("_") and str(Gear.def(str(id)).kind) == kind:
+						o.append(_compra("eq_" + str(id)))
+		"curacion":
+			for id in ["bandage", "torniquete", "medkit", "analgesico", "inj_life", "inj_adrenaline", "surgical_kit", "placa_rep"]:
+				o.append(_compra(id))
 		"granadas":
 			for e in Profile.SHOP:
 				if str(e[1]) == "Granadas":
-					_grid.add_child(_supply_card(str(e[0])))
-			for b in Progression.bundles():
-				if str(b.id) == "kit_asalto":
-					_grid.add_child(_bundle_card(b))
-		"equipo":
-			for k in ["helmet", "vest"]:
-				if Progression.repair_cost(k) > 0:
-					_grid.add_child(_repair_card(k))
-			for kind in Gear.KINDS:
-				for id in Gear.data():
-					if not str(id).begins_with("_") and str(Gear.def(str(id)).kind) == kind:
-						_grid.add_child(_gear_card(str(id)))
-		"deposito":
-			_grid.add_child(_stash_card())
+					o.append(_compra(str(e[0])))
+		"trueque":
+			var l := TIENDA.trueques()
+			for i in l.size():
+				var t: Dictionary = l[i]
+				var d := str(t.da)
+				if d == "caja" and int(Profile.selected.get("caja", 0)) != int(t.n) - 1:
+					continue
+				var si: bool = TIENDA.puede_trueque(t)
+				o.append({"k": "tr:%d" % i, "que": "trueque", "tr": t, "e": {"t": "supply", "id": "caja_seg" if d == "caja" else d, "n": 1 if d == "caja" else int(t.n)}, "nom": "Caja de seguridad más grande" if d == "caja" else RUI.nombre(d),
+					"precio": "LISTO" if si else "FALTAN COSAS", "col": K.VERDE if si else K.SUAVE, "si": si})
+			o.sort_custom(func(x, y): return int(x.si) > int(y.si))
 		"vender":
-			_fill_sell()
+			for e in REJ.del_alijo():
+				var v: int = TIENDA.vale(e)
+				if v > 0:
+					o.append({"k": "v:" + RUI.clave(e) + ":%d" % o.size(), "que": "vender", "e": e, "nom": FICHA.datos(e)[0], "precio": "+" + Armory._fmt(v), "col": K.VERDE, "cr": v})
 		"premium":
 			for p in Progression.premium_items():
-				_grid.add_child(_premium_card(p))
-	if keep_scroll:
-		await get_tree().process_frame
-		_scroll.scroll_vertical = sc
+				o.append({"k": "pr:" + str(p.id), "que": "premium", "p": p, "e": {"t": "supply", "id": "eq_helmet_4" if str(p.kind) == "cosmetic" else "hard_drive", "n": 1}, "nom": str(p.name),
+					"precio": "ES TUYO" if Progression.owns_premium(str(p.id)) else str(p.price), "col": ORO})
+	return o
 
-# ---------------------------------------------------------------- tarjetas
+# ------------------------------------------------------------------------------------------------ lo elegido
 
-## Tarjeta base: franja de color con la etiqueta, ícono, nombre, descripción, línea de estado y botón.
-func _card(icon: Texture2D, title: String, desc: String, status: String, button: String, enabled: bool, cb: Callable, badge := "", badge_col := RED, old_price := "") -> Control:
-	var p := PanelContainer.new()
-	p.custom_minimum_size = Vector2(280, 250)
-	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb := UiTheme.box(UiTheme.PANEL, 2, UiTheme.LINE, 1)
-	sb.content_margin_top = 0
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_bottom = 10
-	p.add_theme_stylebox_override("panel", sb)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 4)
-	p.add_child(v)
-	var strip := Label.new()
-	strip.text = badge
-	strip.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	strip.add_theme_font_size_override("font_size", 15)
-	strip.add_theme_color_override("font_color", badge_col)
-	strip.custom_minimum_size = Vector2(0, 22)
-	v.add_child(strip)
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 10)
-	v.add_child(h)
-	var tr := TextureRect.new()
-	tr.texture = icon
-	tr.custom_minimum_size = Vector2(92, 92)
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	h.add_child(tr)
-	var tv := VBoxContainer.new()
-	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(tv)
-	var n := Label.new()
-	n.text = title
-	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	n.add_theme_font_size_override("font_size", 20)
-	tv.add_child(n)
-	var st := Label.new()
-	st.text = status
-	st.add_theme_font_size_override("font_size", 15)
-	st.add_theme_color_override("font_color", UiTheme.ACCENT)
-	tv.add_child(st)
-	var ds := Label.new()
-	ds.text = desc
-	ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ds.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	ds.add_theme_font_size_override("font_size", 14)
-	ds.add_theme_color_override("font_color", UiTheme.MUTED)
-	v.add_child(ds)
-	if old_price != "":
-		var op := Label.new()
-		op.text = old_price
-		op.add_theme_font_size_override("font_size", 13)
-		op.add_theme_color_override("font_color", UiTheme.MUTED)
-		v.add_child(op)
-	var b := Button.new()
-	b.text = button
-	b.custom_minimum_size = Vector2(0, 46)
-	b.add_theme_font_size_override("font_size", 20)
-	b.disabled = not enabled
-	if enabled:
-		b.add_theme_stylebox_override("normal", UiTheme.box(UiTheme.ACCENT, 2))
-		b.add_theme_stylebox_override("hover", UiTheme.box(UiTheme.ACCENT.lightened(0.12), 2))
-		b.add_theme_color_override("font_color", UiTheme.BG)
-		b.add_theme_color_override("font_hover_color", UiTheme.BG)
-	b.pressed.connect(func():
-		cb.call()
-		Sfx.play_ui("ui_confirm", -6.0))
-	v.add_child(b)
-	return p
+func _detalle() -> void:
+	_foto.queue_redraw()
+	for c in _pide.get_children():
+		c.queue_free()
+	var q = _elegido()
+	if q == null:
+		_ficha.mostrar({}, [])
+		return
+	var e: Dictionary = q.e.duplicate()
+	var a := []
+	var plata: bool = Profile.credits >= int(q.get("cr", 0))
+	var falta := "FALTAN %s CR" % Armory._fmt(int(q.get("cr", 0)) - Profile.credits)
+	match str(q.que):
+		"compra":
+			var id := str(q.id)
+			var tx := "COMPRAR · %s CR" % Armory._fmt(q.cr)
+			if TIENDA.caja_de(id) > 1:
+				tx = "COMPRAR %d · %s CR" % [TIENDA.caja_de(id), Armory._fmt(q.cr)]
+			var lugar: bool = TIENDA.entra(id)
+			if q.cerrado:
+				tx = "SE VENDE DESDE EL NIVEL %d" % int(q.nivel)
+			elif not plata:
+				tx = falta
+			elif not lugar:
+				tx = "EL ALIJO ESTÁ LLENO"
+			var si: bool = plata and lugar and not q.cerrado
+			a.append([tx, "tienda" if si else "candado", func(): _hacer(TIENDA.comprar(id), "Comprado: %s." % q.nom), si, si])
+			if id.begins_with("pz_") and si:
+				for s in ["primary", "secondary"]:
+					var w := str(Profile.equipped.get(s, ""))
+					if w != "" and PZ.admite(w, id.substr(3)):
+						a.append(["COMPRAR Y PONER EN %s" % str(Firearm.all_stats()[w].name).to_upper(), "ajustes", func(): _hacer(TIENDA.comprar(id) and TIENDA.montar(w, id.substr(3)), "Puesta en tu %s." % str(Firearm.all_stats()[w].name)), false, true])
+			if id.begins_with("ammo:"):
+				var l := Profile.owned.filter(func(w): return Ammo.item_id(str(w), "std").trim_suffix("_std") == id.substr(5, id.length() - 5 - id.get_slice("_", id.get_slice_count("_") - 1).length() - 1))
+				_pide.add_child(_nota("Para tu " + ", ".join(l.map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 3))))
+			elif id.begins_with("pz_"):
+				var l2 := Profile.owned.filter(func(w): return PZ.admite(str(w), id.substr(3)))
+				_pide.add_child(_nota("Va en tu " + ", ".join(l2.map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 4)) if not l2.is_empty() else "Ninguna de tus armas la admite."))
+		"paquete":
+			var sum := 0
+			for id in q.b.items:
+				sum += TIENDA.precio(str(id)) * int(q.b.items[id])
+				_pide.add_child(_renglon(str(id), "×%d" % int(q.b.items[id]), K.TEXTO))
+			e["txt"] = ["Paquete %s" % str(q.b.name), "suelto cuesta %s CR" % Armory._fmt(sum), str(q.b.desc)]
+			a.append(["COMPRAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "tienda", func(): _hacer(TIENDA.comprar_paquete(q.b), "Paquete en el alijo."), true, plata])
+		"reparar":
+			e["txt"] = ["Reparar " + str(q.nom), "aguanta %d de %d%s" % [int(q.p.dur), int(Gear.def(str(q.p.id)).dur), " · LO TENÉS PUESTO" if q.puesto else ""], "Gastado frena menos; roto no frena nada. Queda como nuevo."]
+			a.append(["REPARAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "ajustes", func(): _hacer(TIENDA.reparar(q.p), "Como nuevo."), true, plata])
+		"alijo":
+			e["txt"] = ["Alijo más grande", "hoy %d casillas · %d libres" % [Profile.stash_cap, REJ.alijo_libre()], "Más lugar para armas, equipo y lo que traigas de la torre."]
+			a.append(["AL MÁXIMO" if q.lleno else ("AMPLIAR · %s CR" % Armory._fmt(q.cr) if plata else falta), "caja", func(): _hacer(REJ.ampliar(), "Alijo más grande."), true, plata and not q.lleno])
+		"caja":
+			e["txt"] = [str(q.nom), "", "Lo que va adentro no se pierde aunque te bajen. También se consigue por trueque."]
+			a.append(["COMPRAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "caja", func(): _hacer(TIENDA.agrandar_caja(), "Caja de seguridad más grande."), true, plata])
+		"trueque":
+			for id in q.tr.pide:
+				var hay := Profile._stash_have(str(id))
+				_pide.add_child(_renglon(str(id), "%d / %d" % [hay, int(q.tr.pide[id])], K.VERDE if hay >= int(q.tr.pide[id]) else K.ROJO))
+			if str(q.tr.da) == "caja":
+				e["txt"] = [str(q.nom), "", "Lo que va adentro no se pierde aunque te bajen."]
+			a.append(["CAMBIAR" if q.si else "TE FALTAN COSAS", "cambiar", func(): _hacer(TIENDA.trocar(q.tr), "Hecho el cambio: %s." % q.nom), true, q.si])
+		"vender":
+			a.append(["VENDER · +%s CR" % Armory._fmt(q.cr), "moneda", func(): _hacer(TIENDA.vender(q.e) >= 0, "Vendido por %s CR." % Armory._fmt(q.cr)), true, true])
+			var tot: int = TIENDA.total_valioso()
+			if tot > 0:
+				a.append(["VENDER TODO LO DE VALOR · +%s" % Armory._fmt(tot), "it_joyas", func(): _hacer(TIENDA.vender_valioso() > 0, "Vendido por %s CR." % Armory._fmt(tot)), false, true])
+				_pide.add_child(_nota("Antes de vender lo de valor mirá TRUEQUE: con eso se consiguen cosas que valen más."))
+		"premium":
+			e["txt"] = [str(q.nom), "SÓLO ASPECTO" if str(q.p.kind) == "cosmetic" else "HISTORIA", str(q.p.desc)]
+			a.append(["PRÓXIMAMENTE", "corona", func(): pass, false, false])
+			_pide.add_child(_nota("Lo que sirve para pelear nunca se vende por dinero real."))
+	_ficha.mostrar(e, a)
 
-func _supply_card(id: String) -> Control:
-	var base := Profile.supply_price(id)
-	var pr := Progression.supply_price(id)
-	var off := Progression.deal_off(id)
-	var st := maxi(Carry.stack_of(id), 1)
-	var cell := int(Profile.supplies.get(id, 0)) % st == 0
-	var ok := Profile.credits >= pr and (not cell or Profile.stash_free() >= 1)
-	var why := "COMPRAR · %d CR" % pr
-	if Profile.credits < pr:
-		why = "FALTAN %d CR" % (pr - Profile.credits)
-	elif cell and Profile.stash_free() < 1:
-		why = "DEPÓSITO LLENO"
-	return _card(EQUIPO.icono(id), str(Inventory.def(id).get("name", id)), str(DESC.get(id, "")), "tenés %d" % int(Profile.supplies.get(id, 0)),
-		why, ok, func(): Profile.buy_supply(id), ("−%d %% HOY" % off) if off > 0 else "", RED, ("antes %d CR" % base) if off > 0 else "")
+func _hacer(bien: bool, t: String) -> void:
+	Sfx.play_ui("ui_confirm" if bien else "ui_click", -6.0)
+	if bien:
+		_ficha.aviso(t)
+	_dirty = true
 
-func _gear_card(id: String) -> Control:
-	var d := Gear.def(id)
-	var pr := Progression.gear_price(id)
-	var off := Progression.deal_off(id)
-	var need := Progression.gear_min_level(id)
-	var info: Array[String] = []
-	if int(d.slots) > 0:
-		info.append("%d espacios" % int(d.slots))
-	if float(d.prot) > 0.0:
-		info.append("frena %d %% del daño · vida útil %d" % [int(float(d.prot) * 100.0), int(d.dur)])
-	var have := 0
-	for g in Profile.gear:
-		if str(g.id) == id:
-			have += 1
-	var worn: bool = Profile.worn.get(str(d.kind)) is Dictionary and str(Profile.worn[str(d.kind)].id) == id
-	var status := "%s · nivel %d" % [str(Gear.KIND_NAME[str(d.kind)]), int(d.lvl)]
-	if worn:
-		status += " · PUESTO"
-	elif have > 0:
-		status += " · tenés %d" % have
-	var lvl_ok := Progression.level() >= need
-	var why := "COMPRAR · %d CR" % pr
-	if not lvl_ok:
-		why = "NIVEL %d" % need
-	elif Profile.credits < pr:
-		why = "FALTAN %d CR" % (pr - Profile.credits)
-	elif Profile.stash_free() < 1:
-		why = "DEPÓSITO LLENO"
-	var badge := ("−%d %% HOY" % off) if off > 0 else ("se desbloquea en el nivel %d" % need if not lvl_ok else "")
-	return _card(EQUIPO.icono(id), str(d.name), " · ".join(info), status, why, Profile.can_buy_gear(id), func(): Profile.buy_gear(id), badge,
-		RED if off > 0 else UiTheme.MUTED, ("antes %d CR" % int(d.price)) if off > 0 else "")
+func _nota(t: String) -> Label:
+	var l := K.texto(t, 15, K.SUAVE, 500)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
 
-func _bundle_card(b: Dictionary) -> Control:
-	var pr := Progression.bundle_price(b)
-	var first := str((b.items as Dictionary).keys()[0])
-	var why := "COMPRAR · %d CR" % pr
-	if Profile.credits < pr:
-		why = "FALTAN %d CR" % (pr - Profile.credits)
-	elif Progression.bundle_cells(b) > Profile.stash_free():
-		why = "DEPÓSITO LLENO"
-	var sum := 0
-	for id in b.items:
-		sum += Profile.supply_price(str(id)) * int(b.items[id])
-	return _card(EQUIPO.icono(first), "PAQUETE · " + str(b.name), str(b.desc), "ahorrás %d CR" % (sum - pr), why, Progression.can_buy_bundle(b),
-		func(): Progression.buy_bundle(b), "−%d %% PAQUETE" % int(b.off), GREEN, "por separado %d CR" % sum)
-
-func _repair_card(kind: String) -> Control:
-	var p: Dictionary = Profile.worn[kind]
-	var d := Gear.def(str(p.id))
-	var c := Progression.repair_cost(kind)
-	return _card(EQUIPO.icono(str(p.id)), "REPARAR " + str(d.name), "Vuelve a la vida útil completa. Una pieza gastada frena menos y rota no protege.",
-		"vida útil %d de %d" % [int(p.dur), int(d.dur)], ("REPARAR · %d CR" % c) if Profile.credits >= c else "FALTAN %d CR" % (c - Profile.credits),
-		Profile.credits >= c, func(): Progression.repair(kind), "DESGASTADO", RED)
-
-func _stash_card() -> Control:
-	var can := Profile.stash_cap < Profile.STASH_MAX and Profile.credits >= Profile.STASH_UPGRADE_PRICE
-	var why := "AMPLIAR · %d CR" % Profile.STASH_UPGRADE_PRICE
-	if Profile.stash_cap >= Profile.STASH_MAX:
-		why = "AL MÁXIMO"
-	elif Profile.credits < Profile.STASH_UPGRADE_PRICE:
-		why = "FALTAN %d CR" % (Profile.STASH_UPGRADE_PRICE - Profile.credits)
-	return _card(EQUIPO.icono("pack_4"), "AMPLIAR DEPÓSITO +%d celdas" % Profile.STASH_STEP,
-		"Más lugar para guardar armas encontradas, munición y equipo. Hasta %d celdas." % Profile.STASH_MAX,
-		"hoy %d celdas · usadas %d · libres %d" % [Profile.stash_cap, Profile.stash_used(), Profile.stash_free()], why, can, func(): Profile.buy_stash_space())
-
-func _premium_card(p: Dictionary) -> Control:
-	var owned := Progression.owns_premium(str(p.id))
-	var icon := EQUIPO.icono("helmet_4") if str(p.kind) == "cosmetic" else EQUIPO.icono("hard_drive")
-	return _card(icon, str(p.name), str(p.desc), "SÓLO ASPECTO" if str(p.kind) == "cosmetic" else "HISTORIA",
-		"YA ES TUYO" if owned else "%s · PRÓXIMAMENTE" % str(p.price), false, func(): pass, "PREMIUM", GOLD)
-
-# ---------------------------------------------------------------- vender
-
-## Lo que hay en el depósito y se puede vender (lo equipado no: se desequipa antes en DEPÓSITO Y EQUIPO).
-func _fill_sell() -> void:
-	var any := false
-	for id in Profile.owned:
-		if str(Profile.equipped.get("primary", "")) == id or str(Profile.equipped.get("secondary", "")) == id:
-			continue
-		var e := {"t": "weapon", "id": str(id), "n": 1}
-		_grid.add_child(_sell_card(e, _icons.get_icon(str(id)), str(Firearm.all_stats()[id].get("name", id)), "arma (40 % del precio)"))
-		any = true
-	for i in Profile.gear.size():
-		var gid := str(Profile.gear[i].id)
-		var e := {"t": "gear", "id": gid, "idx": i, "n": 1}
-		_grid.add_child(_sell_card(e, EQUIPO.icono(gid), str(Gear.def(gid).name), "equipo sin usar (40 %)"))
-		any = true
-	for id in Profile.supplies.keys():
-		var n := int(Profile.supplies[id])
-		if n <= 0:
-			continue
-		var e := {"t": "supply", "id": str(id), "n": n}
-		_grid.add_child(_sell_card(e, EQUIPO.icono(str(id)), "%s ×%d" % [str(Inventory.def(str(id)).get("name", id)), n], "consumible (50 %)"))
-		any = true
-	for k in Profile.ammo.keys():
-		var n := int(Profile.ammo[k])
-		if n <= 0:
-			continue
-		var e := {"t": "supply", "id": "ammo:" + str(k), "n": n}
-		var path := "res://assets/icons/ammo/%s.png" % str(k)
-		var ic: Texture2D = load(path) if ResourceLoader.exists(path) else null
-		_grid.add_child(_sell_card(e, ic, "%s ×%d" % [str(Ammo.data().items.get(str(k), {}).get("name", k)), n], "munición (50 %)"))
-		any = true
-	if not any:
-		var l := Label.new()
-		l.text = "No hay nada para vender en el depósito (lo equipado se saca antes en DEPÓSITO Y EQUIPO)."
-		l.add_theme_color_override("font_color", UiTheme.MUTED)
-		_grid.add_child(l)
-
-func _sell_card(e: Dictionary, icon: Texture2D, title: String, what: String) -> Control:
-	var v := Profile.sell_value(e)
-	return _card(icon, title, "Se vende al toque y libera lugar en el depósito.", what, "VENDER · %d CR" % v, v > 0,
-		func(): Profile.sell(e), "", RED)
+func _renglon(id: String, t: String, c: Color) -> Control:
+	var r := Control.new()
+	r.custom_minimum_size = Vector2(0, 38)
+	r.draw.connect(func():
+		r.draw_rect(Rect2(Vector2.ZERO, r.size), Color(0.05, 0.065, 0.084))
+		RUI.pinta_objeto(r, Rect2(0, 0, 54, 38), {"t": "supply", "id": id, "n": 1})
+		K.pinta(r, RUI.nombre(id), Vector2(64, 25), 16, K.TEXTO, 0, 600, false)
+		K.pinta(r, t, Vector2(r.size.x - 8, 25), 17, c, 2, 700, false))
+	return r

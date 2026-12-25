@@ -6,13 +6,16 @@ extends "res://systems/ui/hud_partida.gd"
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const BOT := preload("res://systems/torre/botin.gd")
 const PERSO := preload("res://systems/ai/rivales.gd").PERSO
+const MOCHILA := preload("res://systems/ui/mochila_ui.gd")
+const REJ := preload("res://systems/inventory/rejilla.gd")
+const RUI := preload("res://systems/ui/rejilla_ui.gd")
 var _ruidos: Array = []                      ## [dónde, fuerza, tipo, s]
 var _ojo := 0.0                              ## destello «te vieron»
 var _panel: PanelContainer
 var _c = null                                ## mueble abierto
 var _que := ""                               ## botin · mochila · pisos
 var _vida0 := 100.0
-var _sel := []                               ## espacio elegido en la mochila
+var _llevo := [0, 0, 0]                      ## [$, casillas ocupadas, casillas] (se cuenta cuatro veces por segundo)
 var _pista := ""
 var _amb_t := 0.0
 var _amb := ""
@@ -64,6 +67,8 @@ func _process(dt: float) -> void:
 		var k: int = p.torre.piso_de(w.y)
 		var n: String = p.torre.nombre_amb(w)
 		_amb = "%s%s" % [str(p.torre.plano[k].n), ("  ·  " + n.to_upper()) if n != "" else ""]
+		var u := REJ.usadas(p.yo.a)
+		_llevo = [p.valor_llevado(), u[0], u[1]]
 		if _panel != null:
 			_vigilar(w)
 
@@ -81,9 +86,9 @@ func _draw() -> void:
 	draw_line(Vector2(cx - 210, 60), Vector2(cx + 210, 60), K.LINEA, 1.0)
 	K.pinta(self, _reloj(), Vector2(cx, 33), 25, K.TEXTO if p.tiempo > 120.0 else K.ROJO, 1, 700)
 	K.pinta(self, _amb, Vector2(cx, 53), 15, K.SUAVE, 1, 500)
-	K.pinta(self, "$ %s" % p._miles(p.valor_llevado()), Vector2(cx - 198, 34), 22, K.FUERTE, 0, 700)
-	var cap := Carry.capacity()
-	var us := Carry.used(p.yo.a)
+	K.pinta(self, "$ %s" % p._miles(_llevo[0]), Vector2(cx - 198, 34), 22, K.FUERTE, 0, 700)
+	var us: int = _llevo[1]
+	var cap: int = _llevo[2]
 	K.pinta(self, "%d / %d" % [us, cap], Vector2(cx + 198, 34), 20, K.TEXTO if us < cap else K.ROJO, 2, 600)
 	K.pinta_icono(self, "mochila", Vector2(cx + 198 - 76, 27), 22, K.SUAVE)
 	# ---- helicóptero
@@ -186,7 +191,6 @@ func cerrar_panel() -> void:
 	_panel = null
 	_c = null
 	_que = ""
-	_sel = []
 	juego.hud.tapa = null
 
 func _acomodar(derecha := true) -> void:
@@ -205,228 +209,32 @@ func _vigilar(w: Vector3) -> void:
 	elif _que == "pisos" and p.torre.ascensores.all(func(a): return not a.adentro(w)):
 		cerrar_panel()
 
-static func icono_de(id: String) -> Texture2D:
-	var d := Inventory.def("ammo_" + id.substr(5) if id.begins_with("ammo:") else id)
-	if str(d.get("type", "")) == "arma":
-		return K.arma(str(d.weapon))
-	if str(d.get("type", "")) == "equipo":
-		return EQUIPO.icono(str(d.gear))
-	var ic := str(d.get("icon", ""))
-	ic = {"cash_stack_small": "it_billetes", "bandage": "it_venda", "medkit": "it_botiquin", "surgical_kit": "it_botiquin", "inj_life": "it_inyeccion",
-		"inj_adrenaline": "it_inyeccion", "grenade_frag": "it_granada"}.get(ic, ic)
-	if ic.begins_with("ammo/"):
-		ic = "it_municion"
-	if ic.begins_with("it_"):
-		return K.icono(ic)
-	var r := "res://assets/icons/%s.png" % ic
-	return load(r) if ResourceLoader.exists(r) else K.icono("caja")
-
-static func nombre_de(id: String) -> String:
-	return str(Inventory.def("ammo_" + id.substr(5) if id.begins_with("ammo:") else id).get("name", id))
-
 func _abrir_botin(c: Dictionary) -> void:
 	var t: String = "LO QUE LLEVABA %s" % str(c.n).to_upper() if c.t == "cuerpo" else str(BOT.mueble(c.t).n)
-	var v := _abrir("botin", t)
-	_c = c
 	if c.items == null or c.items.is_empty():
+		var v := _abrir("botin", t, 240.0)
+		_c = c
 		v.add_child(K.texto("Vacío", 20, K.SUAVE, 500))
-		get_tree().create_timer(1.1).timeout.connect(func(): if _c == c and _que == "botin": cerrar_panel())
+		get_tree().create_timer(0.9).timeout.connect(func(): if _c == c and _que == "botin": cerrar_panel())
 		_acomodar()
 		return
-	for i in c.items.size():
-		v.add_child(_fila(c, i))
-	var f := HBoxContainer.new()
-	f.add_theme_constant_override("separation", 8)
-	var todo := K.boton("TOMAR TODO", "mochila", Vector2(230, 50), "fuerte", 20)
-	todo.pressed.connect(func(): _tomar_todo(c))
-	f.add_child(todo)
-	var l := K.texto("%d / %d espacios" % [Carry.used(p.yo.a), Carry.capacity()], 17, K.SUAVE, 500)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	f.add_child(l)
-	v.add_child(f)
-	_acomodar()
+	_ver_mochila(c, t)
 
-func _fila(c: Dictionary, i: int) -> Button:
-	var it: Array = c.items[i]
-	var id := str(it[0])
-	var df := Inventory.def(id)
-	var arma: bool = str(df.get("type", "")) == "arma"
-	var b := K.boton("", "", Vector2(410, 56))
-	var h := HBoxContainer.new()
-	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-	h.add_theme_constant_override("separation", 10)
-	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(h)
-	var t := TextureRect.new()
-	t.texture = icono_de(id)
-	t.custom_minimum_size = Vector2(92 if arma else 44, 44)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_child(t)
-	var n := K.texto(str(df.name) + ("  ×%d" % int(it[1]) if int(it[1]) > 1 else ""), 19, K.FUERTE if str(df.get("type", "")) == "llave" else K.TEXTO, 600)
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	n.clip_text = true
-	h.add_child(n)
-	var vl := BOT.valor_de(id) * int(it[1])
-	var eq: bool = str(df.get("type", "")) == "equipo"
-	if eq:
-		var gd := Gear.def(str(df.gear))
-		n.text += "  +%d esp." % int(gd.slots) if str(gd.kind) == "pack" else "  %d %%" % int(float(gd.prot) * 100.0)
-	var tx := ("PONERSE" if p.mejora(it) else "CAMBIAR") if eq else "CAMBIAR" if arma and _ocupada(str(df.weapon)) else ("$ %s" % p._miles(vl) if vl > 0 and str(df.get("type", "")) in ["componente", "especial", "moneda", "arma"] else "")
-	var x := K.texto(tx, 18, K.FUERTE, 600)
-	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(x)
-	b.pressed.connect(func():
-		juego.hud.toast(p.tomar(c, i, arma and _ocupada(str(df.weapon))))
-		Sfx.play_ui("pickup", -10.0)
-		if c.items.is_empty():
-			cerrar_panel()
-		else:
-			_abrir_botin(c))
-	return b
-
-## ¿Ya no entra otra de ésas? (dos largas, una pistola): se ofrece cambiarla por la que tenés en la mano.
-func _ocupada(wid: String) -> bool:
-	var w: Dictionary = p.yo.a.weapons
-	if str(Firearm.all_stats()[wid].get("hold", "rifle")) == "pistol":
-		return w.has("secondary")
-	return w.has("primary") and w.has("back")
-
-func _tomar_todo(c: Dictionary) -> void:
-	var i := 0
-	while i < c.items.size():
-		var id := str(c.items[i][0])
-		if str(Inventory.def(id).get("type", "")) == "arma" and _ocupada(str(Inventory.def(id).weapon)):
-			i += 1
-			continue
-		if str(Inventory.def(id).get("type", "")) == "equipo" and not p.mejora(c.items[i]):
-			i += 1
-			continue
-		var n: int = c.items.size()
-		juego.hud.toast(p.tomar(c, i))
-		if c.items.size() == n:
-			i += 1
-	Sfx.play_ui("pickup", -8.0)
-	if c.items.is_empty():
-		cerrar_panel()
-	else:
-		_abrir_botin(c)
-
-# ---- mochila: todo lo que llevás, por contenedor; tocar elige, abajo se usa o se tira
-
+## La mochila (y, si se está revisando algo, lo que hay ahí): todo en rejilla (systems/ui/mochila_ui.gd).
 func mochila() -> void:
 	if _que == "mochila":
 		cerrar_panel()
 		return
-	_ver_mochila()
+	_ver_mochila(null, "LO QUE LLEVÁS")
 
-func _ver_mochila() -> void:
-	var sel := _sel
-	var v := _abrir("mochila", "MOCHILA", 520.0)
-	_sel = sel
-	var a = p.yo.a
-	Carry.sync_layout(a)
-	for slot in [["primary", "EN LA MANO"], ["back", "AL COSTADO DE LA MOCHILA"], ["secondary", "PISTOLA"]]:
-		var w: Firearm = a.weapons.get(slot[0])
-		var f := HBoxContainer.new()
-		f.add_theme_constant_override("separation", 10)
-		var t := TextureRect.new()
-		t.texture = K.arma(w.id) if w != null else null
-		t.custom_minimum_size = Vector2(118, 40)
-		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		f.add_child(t)
-		var n := K.texto("%s   %d / %d" % [str(w.stats.name), w.mag, w.reserve] if w != null else "—", 18, K.TEXTO if w != null else K.SUAVE, 600)
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		n.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		f.add_child(n)
-		if w != null:
-			var b := K.boton("SOLTAR", "", Vector2(96, 40), "", 16)
-			b.pressed.connect(func():
-				_soltar_arma(slot[0])
-				_ver_mochila())
-			f.add_child(b)
-		v.add_child(f)
-	for k in [["belt", "CINTURÓN · se salva si te bajan"], ["vest", "CHALECO"], ["pack", "MOCHILA"]]:
-		var arr: Array = a.layout.get(k[0], [])
-		if arr.is_empty():
-			continue
-		v.add_child(K.texto(k[1], 14, K.SUAVE, 500))
-		var g := GridContainer.new()
-		g.columns = 8
-		g.add_theme_constant_override("h_separation", 5)
-		g.add_theme_constant_override("v_separation", 5)
-		v.add_child(g)
-		for i in arr.size():
-			var e = arr[i]
-			var b := K.boton("", "", Vector2(60, 56))
-			if e is Dictionary:
-				var t := TextureRect.new()
-				t.texture = icono_de(str(e.id))
-				t.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
-				t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				b.add_child(t)
-				if int(e.n) > 1:
-					var c := K.texto(str(int(e.n)), 14, K.TEXTO, 700)
-					c.position = Vector2(5, 36)
-					b.add_child(c)
-			if _sel.size() == 2 and _sel[0] == k[0] and _sel[1] == i:
-				b.add_theme_stylebox_override("normal", K.caja(Color(0.2, 0.16, 0.08, 0.95), 2, K.FUERTE, 2))
-			b.pressed.connect(func():
-				if e is Dictionary:
-					_sel = [k[0], i] if _sel != [k[0], i] else []
-				elif _sel.size() == 2:                                 # lugar vacío con algo elegido: lo pasa ahí
-					Carry.layout_move(a, _sel[0], _sel[1], k[0], i)
-					_sel = []
-				_ver_mochila())
-			g.add_child(b)
-	if _sel.size() == 2 and a.layout[_sel[0]][_sel[1]] is Dictionary:
-		var e: Dictionary = a.layout[_sel[0]][_sel[1]]
-		var f := HBoxContainer.new()
-		f.add_theme_constant_override("separation", 8)
-		var n := K.texto(nombre_de(str(e.id)), 17, K.TEXTO, 600)
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		n.clip_text = true
-		f.add_child(n)
-		if str(Inventory.def(str(e.id)).get("type", "")) == "medico":
-			var u := K.boton("USAR", "curar", Vector2(120, 46), "fuerte")
-			u.pressed.connect(func():
-				if not a.use_medical(str(e.id)):
-					juego.hud.toast("Ahora no hace falta")
-				cerrar_panel())
-			f.add_child(u)
-		var x := K.boton("TIRAR", "bajar", Vector2(120, 46))
-		x.pressed.connect(func():
-			p.tirar(str(e.id), int(e.n))
-			_sel = []
-			_ver_mochila())
-		f.add_child(x)
-		v.add_child(f)
-	for id in p.conocidas:
-		v.add_child(K.texto("%s: %s" % [str(Inventory.def(id).name), p.conocidas[id]], 16, K.FUERTE, 500))
-	_acomodar(false)
-
-func _soltar_arma(slot: String) -> void:
-	var a = p.yo.a
-	var w: Firearm = a.weapons.get(slot)
-	if w == null:
-		return
-	p.botin.soltar(a.global_position, [["w_" + w.id, 1]])
-	a.weapons.erase(slot)
-	w.queue_free()
-	if a.current == slot:
-		a.current = "fists"
-		for s in ["primary", "back", "secondary"]:
-			if a.weapons.has(s):
-				a.equip(s)
-				break
-	BackGear.update(a)
-	Carry.sync_layout(a)
+func _ver_mochila(c, t: String) -> void:
+	var v := _abrir("botin" if c != null else "mochila", t, 0.0)
+	_c = c
+	var m := MOCHILA.new(p, c)
+	m.vacio.connect(cerrar_panel)
+	m.cerrar.connect(cerrar_panel)
+	v.add_child(m)
+	_acomodar()
 
 # ---- tablero del ascensor
 
@@ -483,15 +291,21 @@ func _termino(r: Dictionary) -> void:
 	iz.add_theme_constant_override("separation", 6)
 	sc.add_child(iz)
 	if ok:
-		iz.add_child(K.texto("LO QUE SACASTE", 17, K.SUAVE, 600))
-		for q in r.botin:
-			iz.add_child(_linea(str(q[0]), int(q[1]), int(q[2])))
-		if r.botin.is_empty() and r.armas.is_empty():
+		if r.cobro > 0:
+			iz.add_child(K.texto("COBRADO   $ %s" % p._miles(int(r.cobro)), 24, K.FUERTE, 700))
+			if not r.botin.is_empty():
+				iz.add_child(_rejilla(r.botin, s.x - 560))
+		if not r.alijo.is_empty():
+			iz.add_child(K.texto("AL ALIJO   ·   vale $ %s" % p._miles(r.alijo.reduce(func(t2, q): return t2 + int(q[2]), 0)), 20, K.VERDE, 700))
+			iz.add_child(_rejilla(r.alijo, s.x - 560))
+		if r.lleno:
+			iz.add_child(K.texto("El alijo está lleno: lo que no entró se vendió. Podés ampliarlo desde ALIJO Y EQUIPO.", 18, K.FUERTE, 500))
+		if r.botin.is_empty() and r.armas.is_empty() and r.alijo.is_empty():
 			iz.add_child(K.texto("Saliste con las manos vacías, pero saliste.", 19, K.TEXTO, 500))
 		for w in r.armas:
-			iz.add_child(K.texto("%s   →   al alijo" % w, 19, K.VERDE, 600))
+			iz.add_child(K.texto("%s   →   es tuya" % w, 19, K.VERDE, 600))
 		for w in r.vendidas:
-			iz.add_child(K.texto("%s   →   vendida (ya la tenías o no había lugar)" % w, 18, K.SUAVE, 500))
+			iz.add_child(K.texto("%s   →   vendida (ya tenías una); sus piezas, al alijo" % w, 18, K.SUAVE, 500))
 		if not r.perdido.is_empty():
 			iz.add_child(K.texto("Quedó adentro: " + ", ".join(r.perdido), 18, K.ROJO, 500))
 	else:
@@ -505,9 +319,8 @@ func _termino(r: Dictionary) -> void:
 		else:
 			iz.add_child(K.texto("Perdiste lo que llevabas encima.", 19, K.ROJO, 600))
 		if not r.salvado.is_empty():
-			iz.add_child(K.texto("SE SALVÓ LO DEL CINTURÓN", 17, K.SUAVE, 600))
-			for q in r.salvado:
-				iz.add_child(_linea(str(q[0]), int(q[1]), 0))
+			iz.add_child(K.texto("SE SALVÓ LO DEL CINTURÓN Y LA CAJA", 17, K.SUAVE, 600))
+			iz.add_child(_rejilla(r.salvado, s.x - 560))
 	if not r.extraidos.is_empty():
 		iz.add_child(K.texto("Salieron también: " + ", ".join(r.extraidos.filter(func(n): return n != "VOS")), 17, K.SUAVE, 500))
 	var der := VBoxContainer.new()
@@ -529,21 +342,15 @@ func _termino(r: Dictionary) -> void:
 		b.pressed.connect(func(): juego.match_over.emit({"result": q[2], "partida": r, "mapa": "nightfall"}))
 		der.add_child(b)
 
-func _linea(id: String, n: int, v: int) -> HBoxContainer:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	var t := TextureRect.new()
-	t.texture = icono_de(id)
-	t.custom_minimum_size = Vector2(40, 36)
-	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	h.add_child(t)
-	var l := K.texto(nombre_de(id) + ("  ×%d" % n if n > 1 else ""), 20, K.TEXTO, 500)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
-	if v > 0:
-		h.add_child(K.texto("$ %s" % p._miles(v), 20, K.FUERTE, 600))
-	return h
+## [[id, cantidad, valor]…] dibujado en casillas.
+func _rejilla(l: Array, ancho: float) -> Control:
+	var w := maxi(int(ancho / 52.0), 6)
+	var r := REJ.empacar(l.map(func(q): return {"t": "supply", "id": str(q[0]), "n": int(q[1])}), w)
+	var g := RUI.new("", w, 0, 52.0)
+	g.poner(w, 0, r[0].map(func(q): return {"e": q[0], "x": q[1], "y": q[2], "t": q[3]}))
+	g.custom_minimum_size = Vector2(w * 52.0, int(r[1]) * 52.0)
+	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return g
 
 # ------------------------------------------------------------------------------------------------ plano del piso
 

@@ -18,10 +18,11 @@ var _av := ""
 var _av_t := 0.0
 var _e := {}
 var _a := []
+var nada := "Tocá algo para ver qué es. Dos toques: lo llevás o lo guardás. Manteniendo apretado, lo arrastrás."
 
-func _init() -> void:
+func _init(ancho := 384.0) -> void:
 	add_theme_constant_override("separation", 4)
-	custom_minimum_size.x = 384
+	custom_minimum_size.x = ancho
 
 ## Mensaje corto que ocupa la ficha un momento.
 func aviso(t: String) -> void:
@@ -47,9 +48,9 @@ func _armar() -> void:
 		add_child(_parrafo(_av, K.FUERTE, 18))
 	if _e.is_empty():
 		if _av == "":
-			add_child(_parrafo("Tocá algo para ver qué es. Dos toques: lo llevás o lo guardás. Manteniendo apretado, lo arrastrás.", K.SUAVE, 16))
+			add_child(_parrafo(nada, K.SUAVE, 16))
 		return
-	var d := datos(_e)
+	var d: Array = _e.txt if _e.has("txt") else datos(_e)
 	var t := K.texto(d[0], 21, K.TEXTO, 700)
 	t.clip_text = true
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -91,7 +92,9 @@ static func datos(e: Dictionary) -> Array:
 		return [str(Firearm.all_stats()[ar].name), "%s · %d de daño · %d tiros · patada %.1f°" % [str(s.get("caliber", "")), int(s.damage), int(s.mag), float(s.recoil)],
 			" · ".join(pz.values().map(func(i): return PZ.nombre(i))) if not pz.is_empty() else "Sin piezas: se le ponen en ARMAS."]
 	if id.begins_with("eq_"):
-		var g := Gear.def(id.substr(3))
+		var g := Gear.def(id.substr(3).get_slice("@", 0))
+		if "@" in id:
+			e = {"dur": float(id.get_slice("@", 1))}
 		var p := []
 		if float(g.get("prot", 0)) > 0.0:
 			p.append("frena %d %%" % int(float(g.prot) * 100.0))

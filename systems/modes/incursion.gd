@@ -18,7 +18,9 @@ const HELI := preload("res://systems/torre/helicoptero.gd")
 const MANO := preload("res://systems/torre/mano.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PLAN := preload("res://systems/torre/plan.gd")
-const BASICAS := ["m1911", "m4a1"]             ## siempre vuelven al alijo: nunca te quedás sin con qué salir
+const REJ := preload("res://systems/inventory/rejilla.gd")
+const LLEVAR := preload("res://systems/torre/llevar.gd")
+const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const ULTIMO_S := 80.0                         ## s antes del final en que viene el último helicóptero
 
 var torre
@@ -37,6 +39,7 @@ var _interes := {}
 var _escondites := {}
 var _armas_ini: Array = []                     ## con qué entró el jugador
 var equipado := false
+var _en_mano := ""
 var _eq_max := 10
 
 func preparar(j) -> void:
@@ -94,18 +97,10 @@ func equipar(p) -> void:
 		return
 	Profile.begin_raid("nightfall")
 	Profile.begin_batch()
-	Profile.deploy(p)
-	for slot in ["primary", "secondary"]:
-		var w = p.weapons.get(slot)
-		if w != null:
-			Profile.load_weapon(w, p)
-			if w.reserve <= 0:                                  # sin cajas compradas: dos cargadores de cortesía
-				w.reserve = w.mag_cap() * 2
-			_armas_ini.append(w.id)
+	LLEVAR.desplegar(p)
+	for s in p.weapons:
+		_armas_ini.append(p.weapons[s].id)
 	Profile.end_batch()
-	for k in PROTE.KINDS:
-		if Profile.worn.get(k) is Dictionary:
-			p.armor[k] = Profile.worn[k]
 	EQUIPO.vestir(p, EQUIPO.de_perfil())
 	equipado = true
 
@@ -469,6 +464,8 @@ func _medir_interes() -> void:
 				"ARMA": v = 700.0
 				"PISTOLA": v = 200.0
 				"MUN", "MUNP": v = 40.0
+				"PIEZA": v = 400.0
+				"EQUIPO": v = 450.0
 				_: v = float(BOTIN.valor_de(id)) * (float(e[2]) + float(e[3])) * 0.5
 			s += float(e[1]) * v
 		_interes[t] = clampf(sqrt(s / maxf(w, 1.0) * (float(mu.r[0]) + float(mu.r[1])) * 0.5) * 0.45, 0.5, 16.0)
@@ -505,124 +502,150 @@ func revisar(c: Dictionary) -> void:
 		abrir_botin.emit(c)
 		, "tapa" if not mu.pie and c.t != "cuerpo" else ("piso" if c.t == "suelo" else ""))
 
-## Toma una cosa de lo revisado. Devuelve el texto para el aviso.
-func tomar(c: Dictionary, i: int, cambiar := false) -> String:
+## Toma una cosa de lo revisado. modo: "" = lo lógico · "cambiar" = deja la que tiene en la mano · "mochila" = la guarda. Devuelve el texto para el aviso.
+func tomar(c: Dictionary, i: int, modo := "") -> String:
 	if i < 0 or i >= c.items.size():
 		return ""
 	var it: Array = c.items[i]
 	var id := str(it[0])
 	var p = yo.a
-	var df := Inventory.def(id)
-	if str(df.get("type", "")) == "arma":
-		var wid := str(df.weapon)
-		var pistola := str(Firearm.all_stats()[wid].get("hold", "rifle")) == "pistol"
-		if cambiar:                                              # deja la que tiene en la mano en el mueble
-			var slot: String = "secondary" if pistola else ("back" if p.current == "back" else "primary")
-			if p.weapons.has(slot):
-				var v: Firearm = p.weapons[slot]
-				p.weapons.erase(slot)
-				c.items.append(["w_" + v.id, 1])
-				v.queue_free()
-				if p.current == slot:
-					p.current = "fists"
-		var tx: String = Inventory.apply_pickup(p, id, 1)
-		if Inventory.last_left > 0:
-			return tx
-		c.items.remove_at(i)
-		for s in p.weapons:
-			var w: Firearm = p.weapons[s]
-			if w.id == wid and w.reserve <= 0:
-				w.reserve = w.mag_cap()                              # con el cargador que traía
-		juego.vestir(p)
-		botin.vaciar(c)
-		_despues_de_tomar()
-		return tx
-	if str(df.get("type", "")) == "equipo":
-		return _ponerse(c, i)
+	var nom: String = RUI.nombre(id)
+	match LLEVAR.tipo(id):
+		"arma":
+			var wid := id.substr(2).get_slice("+", 0)
+			var lugar: String = LLEVAR.lugar_libre(p, wid) if modo != "mochila" else ""
+			if lugar == "" and modo != "cambiar":
+				if LLEVAR.guardar(p, id, 1) > 0:
+					return "No entra: un arma larga ocupa 6 casillas" if not LLEVAR.es_pistola(wid) else "No entra en la mochila"
+				c.items.remove_at(i)
+				_tomado(c)
+				return "%s, a la mochila" % nom
+			var vieja: String = LLEVAR.empunar(p, lugar if lugar != "" else LLEVAR.lugar_a_cambiar(p, wid), id)
+			c.items.remove_at(i)
+			if vieja != "":
+				c.items.append([vieja, 1])
+			juego.vestir(p)
+			_tomado(c)
+			return nom
+		"equipo":
+			if modo == "mochila":
+				var q: Dictionary = LLEVAR.pieza_de(id, float(it[2]) if it.size() > 2 else -1.0)
+				if LLEVAR.guardar(p, LLEVAR.id_equipo(str(q.id), float(q.dur)), 1) > 0:
+					return "No entra en la mochila"
+				c.items.remove_at(i)
+				_tomado(c)
+				return "%s, a la mochila" % nom
+			return _ponerse(c, i)
 	var n := int(it[1])
-	var t: String = Inventory.apply_pickup(p, id, n)
-	var queda := Inventory.last_left
+	var queda: int = LLEVAR.guardar(p, id, n)
+	if queda >= n:
+		return "No entra: hacé lugar en la mochila"
 	if queda <= 0:
 		c.items.remove_at(i)
 	else:
 		it[1] = queda
-	if str(df.get("type", "")) == "llave":
-		aviso.emit("TENÉS LA %s" % str(df.name).to_upper(), Color(1.0, 0.8, 0.3))
+	if LLEVAR.tipo(id) == "llave":
+		aviso.emit("TENÉS LA %s" % nom.to_upper(), Color(1.0, 0.8, 0.3))
 		Sfx.play_ui("nf_tarjeta", -4.0)
 		conocidas[id] = "la tenés vos"
-	botin.vaciar(c)
-	_despues_de_tomar()
-	return t
+	_tomado(c)
+	return "%s%s" % [nom, "  ×%d" % (n - queda) if n - queda > 1 else ""]
 
-## Se pone un casco, un chaleco o una mochila; lo que llevaba queda en el lugar.
+func _tomado(c: Dictionary) -> void:
+	botin.vaciar(c)
+
+## Se pone un casco, un chaleco, una mochila…; lo que llevaba queda en el lugar, con lo que ya no entre.
 func _ponerse(c: Dictionary, i: int) -> String:
 	var it: Array = c.items[i]
-	var q := Gear.piece(str(Inventory.def(str(it[0])).gear))
-	if it.size() > 2:
-		q.dur = float(it[2])
+	var q: Dictionary = LLEVAR.pieza_de(str(it[0]), float(it[2]) if it.size() > 2 else -1.0)
 	var p = yo.a
-	var df := Gear.def(str(q.id))
-	var kind := str(df.kind)
-	var vieja = Profile.worn.get(kind)
-	if Carry.used(p) > Carry.capacity() - Gear.slots_of(vieja) + int(df.slots):
-		return "Lo que llevás no entra en: %s" % str(df.name)
+	if not LLEVAR.entra_todo_con(p, q):
+		return "Lo que llevás no entra en: %s" % str(Gear.def(str(q.id)).name)
 	c.items.remove_at(i)
+	var fuera := {}
+	var vieja = LLEVAR.vestir(p, q, fuera)
 	if vieja is Dictionary:
 		c.items.append(["eq_" + str(vieja.id), 1, float(vieja.dur)])
-	Profile.worn[kind] = q
-	if not kind in ["pack", "belt"]:
-		p.armor[kind] = q
-	Profile._fit_contents()
-	EQUIPO.vestir(p, EQUIPO.de_perfil())
+	for id in fuera:
+		c.items.append([id, fuera[id]])
 	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP, -6.0, 1.0, 3.0, p)
-	botin.vaciar(c)
-	_despues_de_tomar()
-	return "Te pusiste: %s" % str(df.name)
+	_tomado(c)
+	return "Te pusiste: %s" % str(Gear.def(str(q.id)).name)
 
 ## ¿Es mejor que lo puesto? (para TOMAR TODO y para el cartel del botón)
 static func mejora(it: Array) -> bool:
-	var df := Gear.def(str(Inventory.def(str(it[0])).gear))
+	var q: Dictionary = LLEVAR.pieza_de(str(it[0]), float(it[2]) if it.size() > 2 else -1.0)
+	var df := Gear.def(str(q.id))
 	var v = Profile.worn.get(str(df.kind))
 	if not (v is Dictionary):
 		return true
 	var va := Gear.def(str(v.id))
-	if str(df.kind) == "pack":
+	if str(df.kind) in ["pack", "belt"]:
 		return int(df.slots) > int(va.slots)
-	return float(df.prot) * minf((float(it[2]) if it.size() > 2 else float(df.dur)) / 30.0, 1.0) > float(va.prot) * minf(float(v.dur) / 30.0, 1.0)
+	return float(df.prot) * minf(float(q.dur) / 30.0, 1.0) > float(va.prot) * minf(float(v.dur) / 30.0, 1.0)
 
-func _despues_de_tomar() -> void:
-	Carry.sync_layout(yo.a)
+## Lleva todo lo que entra, primero lo que más vale por casilla. Las armas sólo si hay un lugar libre; el equipo, sólo si es mejor que lo puesto.
+func tomar_todo(c: Dictionary) -> String:
+	var l: Array = c.items.duplicate()
+	l.sort_custom(func(x, y): return _por_casilla(x) > _por_casilla(y))
+	var n := 0
+	var no := ""
+	for it in l:
+		var i: int = c.items.find(it)
+		var t: String = LLEVAR.tipo(str(it[0]))
+		if i < 0 or (t == "arma" and LLEVAR.lugar_libre(yo.a, str(it[0]).substr(2).get_slice("+", 0)) == "") or (t == "equipo" and not mejora(it)):
+			continue
+		var antes: int = c.items.size()
+		var tx := tomar(c, i)
+		if c.items.size() < antes or tx.begins_with("Te pusiste"):
+			n += 1
+		else:
+			no = tx
+	return no if no != "" else ("" if n > 0 else "No hay nada que te convenga")
+func _por_casilla(it: Array) -> float:
+	var t := REJ.tam(str(it[0]))
+	return 1e6 if LLEVAR.tipo(str(it[0])) in ["llave", "equipo", "arma"] else float(BOTIN.valor_de(str(it[0]))) * int(it[1]) / (t.x * t.y)
 
-## Deja en el piso lo de un espacio (desde la mochila).
-func tirar(id: String, n: int) -> void:
+## Deja en el piso (o en el mueble abierto) lo de una casilla.
+func tirar(id: String, n: int, c = null) -> void:
 	var p = yo.a
-	var df := Inventory.def(id)
-	if id.begins_with("ammo:"):
-		Carry._remove_ammo(p, id.substr(5), n)
-	elif str(df.get("type", "")) == "explosivo":
-		var g := str(df.grenade)
-		p.grenades[g] = maxi(int(p.grenades.get(g, 0)) - n, 0)
-		botin.soltar(p.global_position, [[id, n]])
-	elif id == "mine":
-		p.mines = maxi(p.mines - n, 0)
-		botin.soltar(p.global_position, [[id, n]])
+	LLEVAR._restar(p, id, n)
+	REJ.acomodar(p)
+	if c != null:
+		c.items.append([id, n])
+		botin.vaciar(c)
 	else:
-		p.inventory.remove(id, n)
 		botin.soltar(p.global_position, [[id, n]])
 	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP * 0.4, -8.0, 1.0, 3.0, p)
-	Carry.sync_layout(p)
+func soltar_arma(lugar: String, c = null) -> void:
+	var p = yo.a
+	var id: String = LLEVAR.soltar(p, lugar)
+	if id == "":
+		return
+	if c != null:
+		c.items.append([id, 1])
+		botin.vaciar(c)
+	else:
+		botin.soltar(p.global_position, [[id, 1]])
+	BackGear.update(p)
+	REJ.acomodar(p)
+	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP * 0.4, -8.0, 1.0, 3.0, p)
+
+## Montar o sacar una pieza lleva unos segundos con las manos ocupadas.
+func pieza_en(lugar: String, pieza: String, poner: bool, listo: Callable) -> void:
+	var p = yo.a
+	if p.busy():
+		return
+	ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -4.0, 1.0, 4.0, p)
+	p.loot(1.6, func():
+		var t: String = LLEVAR.montar(p, lugar, pieza) if poner else LLEVAR.desmontar(p, lugar, pieza)
+		juego.hud.toast(t)
+		ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -4.0, 1.1, 4.0, p)
+		listo.call(), "")
 
 ## Lo que vale lo que juntaste (sin contar lo que trajiste para usar).
 func valor_llevado() -> int:
-	var v := 0
-	var p = yo.a
-	for id in p.inventory.items:
-		if str(Inventory.def(str(id)).get("type", "")) in ["componente", "especial", "moneda", "arma"]:
-			v += BOTIN.valor_de(str(id)) * int(p.inventory.items[id])
-	for s in p.weapons:
-		if not (p.weapons[s] as Firearm).id in _armas_ini:
-			v += BOTIN.valor_de("w_" + (p.weapons[s] as Firearm).id)
-	return v
+	return LLEVAR.valor(yo.a, _armas_ini)
 
 ## Las computadoras y los archivadores a veces dicen dónde quedó una tarjeta.
 func _pista(c: Dictionary) -> void:
@@ -767,7 +790,14 @@ func _dejar_cuerpo(b) -> void:
 	var it := [[PZ.id_arma(b.arma, b.piezas), 1]]
 	it.append_array(b.bolsa)
 	if b.meds > 0:
-		it.append(["bandage", b.meds])
+		for _i in b.meds:                                        # cada uno lleva lo suyo: vendas, y de vez en cuando algo mejor
+			var x := _rng.randf()
+			var que := "bandage" if x < 0.5 else ("torniquete" if x < 0.68 else ("analgesico" if x < 0.82 else ("medkit" if x < 0.94 else "inj_life")))
+			var ya := it.filter(func(q): return q[0] == que)
+			if ya.is_empty():
+				it.append([que, 1])
+			else:
+				ya[0][1] += 1
 	if b.gran > 0:
 		it.append(["g_frag", mini(b.gran, 2)])
 	var k: String = "ammo_%s_%s" % [BOTIN.calibre(b.arma), b.bala]
@@ -775,9 +805,9 @@ func _dejar_cuerpo(b) -> void:
 		it.append([k, _rng.randi_range(1, 2)])
 	if b.has_meta("equipo") and not sin_premio:                  # lo que llevaba puesto, con el desgaste que tenga
 		var q: Dictionary = b.get_meta("equipo")
-		for k2 in ["helmet", "vest", "pack"]:
-			if q[k2] != null and float(q[k2].dur) >= float(Gear.def(str(q[k2].id)).dur) * 0.1:
-				it.append(["eq_" + str(q[k2].id), 1, float(q[k2].dur)])
+		for g in [q.helmet, q.vest, q.pack, q.belt] + q.extra:
+			if g != null and float(g.dur) >= float(Gear.def(str(g.id)).dur) * 0.1 and not str(g.id) in ["belt_1", "pack_1"]:
+				it.append(["eq_" + str(g.id), 1, float(g.dur)])
 	b._soltar_mueble()
 	b.set_meta("fin_t", transcurrido)
 	b.bolsa = []
@@ -800,6 +830,9 @@ func _process(dt: float) -> void:
 	if fin or yo == null:
 		return
 	transcurrido += dt
+	if yo.a.current != _en_mano:                               # las balas del mismo calibre las usa lo que tenés en la mano
+		_en_mano = yo.a.current
+		LLEVAR.repartir(yo.a)
 	for b in gente:
 		if b == yo:
 			continue
@@ -897,7 +930,7 @@ func _fin_inc(res: String, por = null) -> void:
 	var p = yo.a
 	var r := {"res": res, "gano": res == "extraido", "mapa": "nightfall", "modo": "incursion", "contrato": contrato, "bajas": yo.bajas, "cabezas": yo.cabezas, "revisados": revisados,
 		"segundos": int(transcurrido), "plantas": torre.plantas, "por": por.nombre if por != null else "", "arma": por.arma if por != null else "", "perso": por.perso if por != null else "",
-		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "extraidos": extraidos,
+		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "alijo": [], "cobro": 0, "lleno": false, "extraidos": extraidos,
 		"xp": 0, "cr": 0, "niveles": [], "contratos": []}
 	if sin_premio:
 		termino.emit(r)
@@ -905,10 +938,11 @@ func _fin_inc(res: String, por = null) -> void:
 	Profile.begin_batch()
 	var antes := Profile.credits
 	if res == "extraido":
-		_cobrar(p, r)
+		LLEVAR.volver(p, r, _armas_ini)
+		r.valor = r.botin.reduce(func(t, x): return t + int(x[2]), 0) + r.alijo.reduce(func(t, x): return t + int(x[2]), 0)
 		RIV.extrajo(yo.bajas)
 	else:
-		_perder(p, r)
+		LLEVAR.caer(p, r)
 		RIV.murio(por.perso if por != null else "")
 	Profile.end_raid(res)
 	var inf := Progression.record({"mode": "extraccion", "result": "extraido" if res == "extraido" else "muerto", "kills": yo.bajas, "loot": int(r.valor), "map": "nightfall"})
@@ -920,73 +954,3 @@ func _fin_inc(res: String, por = null) -> void:
 	r.contratos = inf.contracts
 	r.cr = Profile.credits - antes
 	termino.emit(r)
-
-func _cobrar(p, r: Dictionary) -> void:
-	var llevo := []
-	for s in p.weapons:
-		llevo.append((p.weapons[s] as Firearm).id)
-		Profile.store_weapon(p.weapons[s])
-	for s in ["primary", "secondary"]:                          # el arma con la que entró y no volvió, se perdió
-		var e := str(Profile.equipped.get(s, ""))
-		if e != "" and not e in llevo:
-			if not e in BASICAS:
-				Profile.owned.erase(e)
-				r.perdido.append(str(Firearm.all_stats()[e].name))
-			Profile.equipped[s] = ""
-	for id in p.inventory.items.keys():                         # cajas de munición guardadas: al depósito
-		var d := Inventory.def(str(id))
-		if str(d.get("type", "")) == "municion":
-			var k := str(id).trim_prefix("ammo_")
-			Profile.ammo[k] = int(Profile.ammo.get(k, 0)) + int(p.inventory.items[id]) * int(d.get("amount", 10))
-			p.inventory.items.erase(id)
-	var rep: Dictionary = Profile.keep_found_weapons(p)
-	for w in rep.kept:
-		r.armas.append(str(Firearm.all_stats()[w].name))
-	for w in rep.sold:
-		r.vendidas.append(str(Firearm.all_stats()[w].name))
-	for s in ["primary", "secondary"]:
-		if str(Profile.equipped.get(s, "")) == "":
-			for w in llevo:
-				if Profile.owned.has(w) and Profile.slot_for(w) == s:
-					Profile.equipped[s] = w
-					break
-			if str(Profile.equipped.get(s, "")) == "":
-				Profile.equipped[s] = "m4a1" if s == "primary" else "m1911"
-	Profile.undeploy(p)
-	for id in p.inventory.items:
-		var v := int(Inventory.def(str(id)).get("value", 0)) * int(p.inventory.items[id])
-		if v > 0:
-			r.botin.append([str(id), int(p.inventory.items[id]), v])
-			r.valor += v
-	r.botin.sort_custom(func(x, y): return x[2] > y[2])
-	Profile.credits += int(r.valor)
-
-## Se pierde lo que llevaba puesto y encima. Lo del cinturón vuelve al alijo, y el equipo básico se repone: siempre se puede volver a entrar.
-func _perder(p, r: Dictionary) -> void:
-	Carry.sync_layout(p)
-	for e in p.layout.get("belt", []):
-		if e is Dictionary:
-			var id := str(e.id)
-			var d := Inventory.def(id)
-			if id.begins_with("ammo:") or str(d.get("type", "")) in ["medico", "explosivo"]:
-				Profile._stash_add(id, int(e.n))
-			else:
-				var v := int(d.get("value", 0)) * int(e.n)
-				Profile.credits += v
-				r.valor += v
-			r.salvado.append([id, int(e.n)])
-	for s in ["primary", "secondary"]:
-		var e := str(Profile.equipped.get(s, ""))
-		if e != "" and not e in BASICAS:
-			Profile.owned.erase(e)
-			r.perdido.append(str(Firearm.all_stats()[e].name))
-		Profile.equipped[s] = "m4a1" if s == "primary" else "m1911"
-	for k in PROTE.KINDS + ["pack", "belt"]:
-		var q = Profile.worn.get(k)
-		if q is Dictionary and int(Gear.def(str(q.id)).lvl) > 1:
-			r.perdido.append(str(Gear.def(str(q.id)).name))
-		if not k in ["vest", "pack", "belt"]:
-			Profile.worn.erase(k)
-		else:
-			Profile.worn[k] = Gear.piece(k + "_1")
-	Profile._fit_contents()

@@ -8,6 +8,7 @@ extends "res://systems/ai/bot_tactico.gd"
 const PZ := preload("res://systems/actor/piezas.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const RIV := preload("res://systems/ai/rivales.gd")
+const REJ := preload("res://systems/inventory/rejilla.gd")
 
 var torre
 var perso := "tactico"
@@ -19,7 +20,7 @@ var extrajo := false
 var entra_t := 0.0
 # lo que lleva
 var bolsa: Array = []                   ## [[id, n], …]
-var lugares := 9                        ## espacios de su mochila
+var lugares := 20                       ## casillas de su mochila
 var meds := 2
 var gran := 1
 var entro := 0.0                        ## cuándo entró
@@ -58,8 +59,11 @@ func valor() -> int:
 func ocupados() -> int:
 	var n := 0
 	for it in bolsa:
-		n += ceili(float(it[1]) / maxf(Carry.stack_of(it[0]), 1.0)) if Carry.stack_of(it[0]) > 0 else 0
+		n += _casillas(str(it[0]), int(it[1]))
 	return n
+static func _casillas(id: String, n: int) -> int:
+	var t := REJ.tam(id)
+	return t.x * t.y * ceili(float(n) / REJ.apila(id))
 
 func tiene(id: String) -> bool:
 	for it in bolsa:
@@ -504,8 +508,13 @@ func _guardar_de(c: Dictionary) -> void:
 			continue
 		if m.botin.valor_de(id) < 20 or t == "municion":
 			continue
-		var st := maxi(Carry.stack_of(id), 1)
-		if ocupados() + ceili(float(it[1]) / st) <= lugares:
+		if t == "pieza" and PZ.admite(arma, id.substr(3)) and not piezas.has(str(PZ.ficha(id.substr(3)).s)):      # le sirve: la monta
+			piezas[str(PZ.ficha(id.substr(3)).s)] = id.substr(3)
+			l.erase(it)
+			if activo:
+				_armarse(arma)
+			continue
+		if ocupados() + _casillas(id, int(it[1])) <= lugares:
 			l.erase(it)
 			var puesto := false
 			for b in bolsa:
