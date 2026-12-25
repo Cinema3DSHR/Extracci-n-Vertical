@@ -60,8 +60,7 @@ func _process(dt: float) -> void:
 	_avisos = _avisos.filter(func(a): return a[2] > 0.0)
 	_lista = _lista.filter(func(a): return a[5] > 0.0)
 	if _med:
-		_med.bajo = not _caido.is_empty() or juego.player.apunta_mira > 0.5
-		juego.hud.subir_carteles(_med.visible)
+		juego.hud.alto_carteles(0.795 if not _med.visible else (0.69 if _caido.is_empty() else 0.56))
 	queue_redraw()
 
 func _reloj() -> String:
@@ -167,7 +166,7 @@ func _draw() -> void:
 		tx = "MANTENÉ USAR"
 		pr = 0.0
 	if pr >= 0.0:
-		var by := s.y * 0.62                                 # más abajo van las medallas
+		var by := s.y * 0.72
 		K.pinta(self, tx, Vector2(cx, by - 8), 18, K.TEXTO, 1, 600)
 		K.bloque(self, Rect2(cx - 110, by, 220, 5), Color(0, 0, 0, 0.6))
 		K.bloque(self, Rect2(cx - 110, by, 220 * pr, 5), K.AZUL if p.plantar <= 0.0 else K.FUERTE)

@@ -5,13 +5,12 @@ extends Control
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const MED := preload("res://systems/modes/medallas.gd")
-const ALTO := 95.0                       ## las que ya estaban
-const PASO := 79.0
+const ALTO := 48.0                       ## las que ya estaban (dueño 25/12/2026: «a la mitad»; eran 95)
+const PASO := 41.0
 const ULTIMA := 1.3                      ## la más nueva, cuánto más grande
 const VEN := 5                           ## a la vista; las más viejas quedan en un «+N»
 const SALE := 0.35
 
-var bajo := false                        ## apuntando por la mira o recién eliminado (está el cartel de quién fue): todas chicas y más abajo
 var _fila: Array = []                    ## {id, x, s, t}
 var _cola: Array = []
 var _prox := 0.0
@@ -52,23 +51,22 @@ func _process(dt: float) -> void:
 		return
 	var n := _fila.size()
 	var ven := mini(n, VEN)
-	var ult := 1.0 if bajo else ULTIMA
-	var extra := PASO * (ult - 1.0)
+	var extra := PASO * (ULTIMA - 1.0)
 	var x := -(PASO * (ven - 1) + extra) * 0.5
 	var k := 1.0 - exp(-dt * 16.0)
 	for i in n:
 		var m: Dictionary = _fila[i]
 		m.t += dt
-		var va := x + PASO * maxi(i - (n - ven), 0) + (extra * 0.5 + 4.0 if i == n - 1 and n > 1 else 0.0) + (extra * 0.5 if n == 1 else 0.0)
+		var va := x + PASO * maxi(i - (n - ven), 0) + (extra * 0.5 + 2.0 if i == n - 1 and n > 1 else 0.0) + (extra * 0.5 if n == 1 else 0.0)
 		m.x = va if is_nan(m.x) else lerpf(m.x, va, k)
-		m.s = lerpf(m.s, ult if i == n - 1 else 1.0, k)
+		m.s = lerpf(m.s, ULTIMA if i == n - 1 else 1.0, k)
 	queue_redraw()
 
 func _draw() -> void:
 	if _fila.is_empty():
 		return
 	var al := clampf(_queda / SALE, 0.0, 1.0)
-	var c := Vector2(size.x * 0.5, size.y - (102.0 if bajo else 120.0) + (1.0 - al) * 10.0)
+	var c := Vector2(size.x * 0.5, size.y - 108.0 + (1.0 - al) * 6.0)
 	var n := _fila.size()
 	for i in range(maxi(n - VEN - 1, 0), n):
 		var m: Dictionary = _fila[i]
@@ -81,15 +79,15 @@ func _draw() -> void:
 		var luz := 1.0 + 1.3 * (1.0 - e)                       # entra grande y con un destello
 		MED.dibuja(self, m.id, c + Vector2(m.x, 0), ALTO * m.s * (1.0 + 0.7 * pow(1.0 - e, 3.0)), Color(luz, luz, luz, a * clampf(m.t / 0.08, 0.0, 1.0)))
 	if n > VEN:
-		K.pinta(self, "+%d" % (n - VEN), c + Vector2(_fila[n - VEN].x - 58.0, -36), 24, Color(K.TEXTO, al), 1, 800)
+		K.pinta(self, "+%d" % (n - VEN), c + Vector2(_fila[n - VEN].x - 34.0, -18), 17, Color(K.TEXTO, al), 1, 800)
 	var f := K.letra(600)
 	var fn := K.letra(800)
 	var w := 0.0
 	for q in _partes:
-		w += (fn if q[1] == 1 else f).get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	var o := c + Vector2(-w * 0.5, 27)
+		w += (fn if q[1] == 1 else f).get_string_size(q[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	var o := c + Vector2(-w * 0.5, 21)
 	for q in _partes:
-		o.x += K.pinta(self, q[0], o, 22, Color([K.TEXTO, K.FUERTE, K.ROJO][q[1]], al), 0, 800 if q[1] == 1 else 600)
+		o.x += K.pinta(self, q[0], o, 18, Color([K.TEXTO, K.FUERTE, K.ROJO][q[1]], al), 0, 800 if q[1] == 1 else 600)
 
 # ------------------------------------------------------------------------------------------------ final de la partida
 

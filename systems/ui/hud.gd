@@ -298,9 +298,9 @@ func take_edge(n: String) -> bool:
 
 # ---------------------------------------------------------------- llamados desde el juego (grupo «hud»)
 
-## Con medallas en pantalla (partidas rápidas) los carteles suben para no pisarlas.
-func subir_carteles(si: bool) -> void:
-	_lbl.toast.position.y = get_viewport_rect().size.y * (0.56 if si else 0.795)
+## Con medallas en pantalla (partidas rápidas) los carteles suben para no pisarlas: `k` del alto.
+func alto_carteles(k: float) -> void:
+	_lbl.toast.position.y = get_viewport_rect().size.y * k
 
 func toast(msg: String) -> void:
 	if msg == "":

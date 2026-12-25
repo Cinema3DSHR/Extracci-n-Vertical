@@ -7,7 +7,7 @@ Pedido del dueño (25/12/2026): «hago una kill y se va agregando abajo… livia
 - **Cómo se gana cada una:** tabla en `docs/MAPAS_Y_MODOS.md`. El colateral y el tiro a través de una pared salen de la bala real (`c90_shots.fire` anota número de bala y paredes cruzadas).
 - **Resumen final:** TUS MEDALLAS (las tres mejores, el resto contado) con bajas, a la cabeza, mejor racha y daño.
 - **Extracción sin nada de esto:** ni medallas, ni cuadro en el resultado, ni el «+100 ABATIDO», que también salía ahí. Queda la lista chica de la derecha con a quién bajaste.
-- La barra de tomar zona subió (62 % de la pantalla) y los carteles suben mientras hay medallas, para no pisarse. Apuntando por la mira salen chicas y más abajo.
+- **Tamaño:** la primera versión medía el doble; el dueño la vio en foto y pidió la mitad (48 px de 720, la última 62). El cuadro del final quedó como estaba. Los carteles suben mientras hay medallas, para no pisarse.
 - **Verificado en el contenedor:** prueba nueva `tests/medallas.tscn` (cada medalla, tanda, racha, venganza, dos cabezas con una bala y una pared con tiros de verdad, resumen y extracción sin medallas), batería completa y fotos. Costo medido ahí: tres dibujos más mientras se ven (109 → 112 en PATIO 9) y ninguno cuando se van; 265 KB en el paquete y 3 MB de memoria de imagen. **Sin medir en el teléfono.**
 
 ## 0.99.7 Dos mundos separados: EXTRACCIÓN y PARTIDAS RÁPIDAS; preparar equipo, cargadores y tienda nueva
