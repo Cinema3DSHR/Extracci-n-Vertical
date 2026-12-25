@@ -31,6 +31,15 @@ def escaleras(M, sube=True, m="peldano_hormigon", estr="hormigon_claro", pared="
             M.caja(2.86 * s, -11.48 * s, 2.0 + 1.8, 0.08, 0.22, 1.2, "metal_pintado", False, 0, "luminaria"); M.caja(2.81 * s, -11.48 * s, 2.03 + 1.8, 0.03, 0.16, 1.1, "panel_luz", False, 0, "luminaria"); M.luz("foco", 2.5 * s, -11.48 * s, 3.2, e, list(luz), 7)
         # el hueco: baranda del lado del descanso donde empieza el tramo que baja (el de arriba ya no sigue)
         M.caja(-3.36 * s, -11.5 * s, 2.5, 0.06, 0.2, 0.9, "panel_luz", False, 0, "luminaria"); M.luz("foco", -3.1 * s, -11.5 * s, 2.4, e * 0.7, list(luz), 6)
+def bajo_escalera(M):
+    """Planta 0: no hay escalera que baje, así que el hueco lleva piso y queda un escondite bajo el segundo tramo (el primero, cerrado con una pared en diagonal)."""
+    for s in (1, -1):
+        q = lambda x0, z0, x1, z1: (min(x0 * s, x1 * s), min(z0 * s, z1 * s), max(x0 * s, x1 * s), max(z0 * s, z1 * s))
+        M.piso(*q(-1.55, -12.9, 2.92, -10.08), 0, "hormigon_piso", "Bajo escalera", 0.2, "hormigon_claro")
+        per = [(-1.10, 0.0), (2.92, 0.0), (2.92, 1.62), (1.55, 1.60)]; n = len(per)
+        M.malla([[x * s, y, -11.58 * s] for x, y in per] + [[x * s, y, -11.50 * s] for x, y in per], [list(range(n)), list(range(n, 2 * n))[::-1]] + [[(k + 1) % n, k, k + n, (k + 1) % n + n] for k in range(n)], "pared_gris", "pared")
+        for x0, x1, h in ((-0.6, 0.0, 0.33), (0.0, 0.6, 0.68), (0.6, 1.55, 1.03), (1.55, 2.92, 1.6)): M.bloque((x0 + x1) / 2 * s, -11.54 * s, 0, x1 - x0, h, 0.08)
+        M.caja(1.04 * s, -10.79 * s, 0, 0.08, 1.88, 1.42, "pared_gris", True, 0, "pared"); F.cajas(M, 0.62 * s, -10.5 * s, 0, 0 if s > 0 else 180, 1)
 def cabinas(M):
     """Interior de los dos ascensores, idéntico en todos los pisos: el viaje se hace con las puertas cerradas."""
     for s in (-1, 1):
@@ -83,7 +92,7 @@ def base():
     for a in ("Cochera oeste", "Cochera este"): P.abierto(a, "Paso norte"); P.abierto(a, "Paso sur")
     M.pv(4.6, -10, 1.1, "metal"); M.pv(-4.7, -10, 1.0, "metal"); M.pv(-4.6, 10, 1.1, "metal"); M.pv(4.7, 10, 1.0, "metal")
     M.paso(-28, -13, 4.4, 2.75); M.paso(-28, 13, 2.6, 2.6); M.pv(-28, 2.2, 1.2, "metal"); P.ventana(-28, -1.0, 2.8, "ventana", 2.1, 1.05); M.paso(19, -13, 2.0, 2.5); M.paso(19, 13, 4.0, 2.75); M.paso(19, 0, 1.8, 2.5); M.pv(22.5, 0, 1.8, "blindada", alto=2.4, llave="tarjeta_bunker"); M.pv(19, -5.6, 1.2, "metal"); M.pv(19, 5.6, 1.2, "metal"); M.pv(20.8, -8, 1.2, "metal"); M.pv(20.8, 8, 1.2, "metal")
-    P.armar(sin_piso=["Escalera A", "Escalera B"], sin_techo=["Escalera A", "Escalera B", "Ascensor A", "Ascensor B"]); escaleras(M); cabinas(M); H = M.H
+    P.armar(sin_piso=["Escalera A", "Escalera B"], sin_techo=["Escalera A", "Escalera B", "Ascensor A", "Ascensor B"]); escaleras(M); bajo_escalera(M); cabinas(M); H = M.H
     # columnas, autos y pintura
     for x in (-22.5, -15.0): [M.columna(x, z, 0, ALTO, 0.6, "hormigon_claro") for z in (-12, -4, 4, 12)]; [M.caja(x, z, 0.0, 0.64, 1.0, 0.64, "franja_peligro", False, 0, "columna") for z in (-12, -4, 4, 12)]
     [(M.columna(12.6, z, 0, ALTO, 0.6, "hormigon_claro"), M.caja(12.6, z, 0.0, 0.64, 1.0, 0.64, "franja_peligro", False, 0, "columna")) for z in (-12, -4, 4, 12)]
@@ -192,7 +201,7 @@ def puertas_mod():
             else: C(0, 0.95, w * 0.999, 0.05, 0.008, "acero_brillo", z)
         M.zona_(h, x - 1.6, -1.2, x + 1.6, 1.2, 0.0, 2.6); M.zf[-1]["ppm"] = 90
         for s in (-1, 1): M.luz("panel", x, s * 2.2, 2.9, 46, list(NEU), 6, largo=2.4); M.luz("foco", x, s * 2.6, 1.2, 12, list(NEU), 6)
-    M.portales = []; M.equipo("A", 0, 0, [(-10, 2)]); M.equipo("B", 0, 0, [(10, 2)]); M.foto("hojas", [0, 1.5, 5.6], [0, 1.1, 0], 16); M.cerrar(apagada=0, relleno=0.25); anillo(M, 10.5, 2.4, 60)
+    M.portales = []; M.equipo("A", 0, 0, [(-10, 2)]); M.equipo("B", 0, 0, [(10, 2)]); M.foto("hojas", [0, 1.5, 5.6], [0, 1.1, 0], 16); M.cerrar(apagada=0, relleno=0.25, filtrar=90); anillo(M, 10.5, 2.4, 60)
 def heli_mod():
     """El helicóptero: se hornea con la luz de la azotea y en el juego baja como un objeto (las palas las mueve el juego)."""
     from heli import helicoptero

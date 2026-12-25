@@ -4,6 +4,7 @@ extends RefCounted
 ## Lo usan igual el jugador y los bots. Sin class_name (paquete de código).
 
 static var _tabla := {}
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 var torre
 var rng := RandomNumberGenerator.new()
 var mult := 1.0
@@ -195,11 +196,14 @@ func _mostrar(c: Dictionary) -> void:
 		else:
 			otras = true
 	if otras:
-		var g = load("res://assets/props/items/pack_1_lp.glb")
-		if g != null:
-			var b: Node3D = g.instantiate()
-			b.rotation.x = -PI * 0.5
-			b.position = Vector3(-0.35, 0.12, 0)
+		var mo := "pack_2"
+		for it in c.items:
+			if str(it[0]).begins_with("eq_pack_"):
+				mo = str(it[0]).substr(3)
+		var b = EQUIPO.pieza(mo, "negro")                       # acostada sobre el respaldo
+		if b != null:
+			b.rotation.x = PI * 0.5
+			b.position = Vector3(-0.35, 0.01, 0)
 			n.add_child(b)
 	torre.suelto_nuevo.emit(n)
 

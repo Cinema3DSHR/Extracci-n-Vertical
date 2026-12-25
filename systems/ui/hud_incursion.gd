@@ -3,6 +3,7 @@ extends "res://systems/ui/hud_partida.gd"
 ## panel de lo que encontraste, mochila, tablero del ascensor y cierre. Todo líneas y texto: nada transparente a pantalla completa.
 ## Sin class_name (paquete de código).
 
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const BOT := preload("res://systems/torre/botin.gd")
 const PERSO := preload("res://systems/ai/rivales.gd").PERSO
 var _ruidos: Array = []                      ## [dónde, fuerza, tipo, s]
@@ -208,6 +209,8 @@ static func icono_de(id: String) -> Texture2D:
 	var d := Inventory.def("ammo_" + id.substr(5) if id.begins_with("ammo:") else id)
 	if str(d.get("type", "")) == "arma":
 		return K.arma(str(d.weapon))
+	if str(d.get("type", "")) == "equipo":
+		return EQUIPO.icono(str(d.gear))
 	var ic := str(d.get("icon", ""))
 	ic = {"cash_stack_small": "it_billetes", "bandage": "it_venda", "medkit": "it_botiquin", "surgical_kit": "it_botiquin", "inj_life": "it_inyeccion",
 		"inj_adrenaline": "it_inyeccion", "grenade_frag": "it_granada"}.get(ic, ic)
@@ -268,7 +271,11 @@ func _fila(c: Dictionary, i: int) -> Button:
 	n.clip_text = true
 	h.add_child(n)
 	var vl := BOT.valor_de(id) * int(it[1])
-	var tx := "CAMBIAR" if arma and _ocupada(str(df.weapon)) else ("$ %s" % p._miles(vl) if vl > 0 and str(df.get("type", "")) in ["componente", "especial", "moneda", "arma"] else "")
+	var eq: bool = str(df.get("type", "")) == "equipo"
+	if eq:
+		var gd := Gear.def(str(df.gear))
+		n.text += "  +%d esp." % int(gd.slots) if str(gd.kind) == "pack" else "  %d %%" % int(float(gd.prot) * 100.0)
+	var tx := ("PONERSE" if p.mejora(it) else "CAMBIAR") if eq else "CAMBIAR" if arma and _ocupada(str(df.weapon)) else ("$ %s" % p._miles(vl) if vl > 0 and str(df.get("type", "")) in ["componente", "especial", "moneda", "arma"] else "")
 	var x := K.texto(tx, 18, K.FUERTE, 600)
 	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(x)
@@ -293,6 +300,9 @@ func _tomar_todo(c: Dictionary) -> void:
 	while i < c.items.size():
 		var id := str(c.items[i][0])
 		if str(Inventory.def(id).get("type", "")) == "arma" and _ocupada(str(Inventory.def(id).weapon)):
+			i += 1
+			continue
+		if str(Inventory.def(id).get("type", "")) == "equipo" and not p.mejora(c.items[i]):
 			i += 1
 			continue
 		var n: int = c.items.size()

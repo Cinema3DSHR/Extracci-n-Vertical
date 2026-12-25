@@ -6,6 +6,7 @@ extends Control
 
 signal closed
 
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const DESC := {
 	"inj_life": "Cura 50 de vida en 1 s. No trata heridas.",
 	"inj_adrenaline": "Correr más rápido durante 15 s.",
@@ -231,7 +232,7 @@ func _supply_card(id: String) -> Control:
 		why = "FALTAN %d CR" % (pr - Profile.credits)
 	elif cell and Profile.stash_free() < 1:
 		why = "DEPÓSITO LLENO"
-	return _card(Gear.icon(id), str(Inventory.def(id).get("name", id)), str(DESC.get(id, "")), "tenés %d" % int(Profile.supplies.get(id, 0)),
+	return _card(EQUIPO.icono(id), str(Inventory.def(id).get("name", id)), str(DESC.get(id, "")), "tenés %d" % int(Profile.supplies.get(id, 0)),
 		why, ok, func(): Profile.buy_supply(id), ("−%d %% HOY" % off) if off > 0 else "", RED, ("antes %d CR" % base) if off > 0 else "")
 
 func _gear_card(id: String) -> Control:
@@ -263,7 +264,7 @@ func _gear_card(id: String) -> Control:
 	elif Profile.stash_free() < 1:
 		why = "DEPÓSITO LLENO"
 	var badge := ("−%d %% HOY" % off) if off > 0 else ("se desbloquea en el nivel %d" % need if not lvl_ok else "")
-	return _card(Gear.icon(id), str(d.name), " · ".join(info), status, why, Profile.can_buy_gear(id), func(): Profile.buy_gear(id), badge,
+	return _card(EQUIPO.icono(id), str(d.name), " · ".join(info), status, why, Profile.can_buy_gear(id), func(): Profile.buy_gear(id), badge,
 		RED if off > 0 else UiTheme.MUTED, ("antes %d CR" % int(d.price)) if off > 0 else "")
 
 func _bundle_card(b: Dictionary) -> Control:
@@ -277,14 +278,14 @@ func _bundle_card(b: Dictionary) -> Control:
 	var sum := 0
 	for id in b.items:
 		sum += Profile.supply_price(str(id)) * int(b.items[id])
-	return _card(Gear.icon(first), "PAQUETE · " + str(b.name), str(b.desc), "ahorrás %d CR" % (sum - pr), why, Progression.can_buy_bundle(b),
+	return _card(EQUIPO.icono(first), "PAQUETE · " + str(b.name), str(b.desc), "ahorrás %d CR" % (sum - pr), why, Progression.can_buy_bundle(b),
 		func(): Progression.buy_bundle(b), "−%d %% PAQUETE" % int(b.off), GREEN, "por separado %d CR" % sum)
 
 func _repair_card(kind: String) -> Control:
 	var p: Dictionary = Profile.worn[kind]
 	var d := Gear.def(str(p.id))
 	var c := Progression.repair_cost(kind)
-	return _card(Gear.icon(str(p.id)), "REPARAR " + str(d.name), "Vuelve a la vida útil completa. Una pieza gastada frena menos y rota no protege.",
+	return _card(EQUIPO.icono(str(p.id)), "REPARAR " + str(d.name), "Vuelve a la vida útil completa. Una pieza gastada frena menos y rota no protege.",
 		"vida útil %d de %d" % [int(p.dur), int(d.dur)], ("REPARAR · %d CR" % c) if Profile.credits >= c else "FALTAN %d CR" % (c - Profile.credits),
 		Profile.credits >= c, func(): Progression.repair(kind), "DESGASTADO", RED)
 
@@ -295,13 +296,13 @@ func _stash_card() -> Control:
 		why = "AL MÁXIMO"
 	elif Profile.credits < Profile.STASH_UPGRADE_PRICE:
 		why = "FALTAN %d CR" % (Profile.STASH_UPGRADE_PRICE - Profile.credits)
-	return _card(Gear.icon("pack_4"), "AMPLIAR DEPÓSITO +%d celdas" % Profile.STASH_STEP,
+	return _card(EQUIPO.icono("pack_4"), "AMPLIAR DEPÓSITO +%d celdas" % Profile.STASH_STEP,
 		"Más lugar para guardar armas encontradas, munición y equipo. Hasta %d celdas." % Profile.STASH_MAX,
 		"hoy %d celdas · usadas %d · libres %d" % [Profile.stash_cap, Profile.stash_used(), Profile.stash_free()], why, can, func(): Profile.buy_stash_space())
 
 func _premium_card(p: Dictionary) -> Control:
 	var owned := Progression.owns_premium(str(p.id))
-	var icon := Gear.icon("helmet_4") if str(p.kind) == "cosmetic" else Gear.icon("hard_drive")
+	var icon := EQUIPO.icono("helmet_4") if str(p.kind) == "cosmetic" else EQUIPO.icono("hard_drive")
 	return _card(icon, str(p.name), str(p.desc), "SÓLO ASPECTO" if str(p.kind) == "cosmetic" else "HISTORIA",
 		"YA ES TUYO" if owned else "%s · PRÓXIMAMENTE" % str(p.price), false, func(): pass, "PREMIUM", GOLD)
 
@@ -319,14 +320,14 @@ func _fill_sell() -> void:
 	for i in Profile.gear.size():
 		var gid := str(Profile.gear[i].id)
 		var e := {"t": "gear", "id": gid, "idx": i, "n": 1}
-		_grid.add_child(_sell_card(e, Gear.icon(gid), str(Gear.def(gid).name), "equipo sin usar (40 %)"))
+		_grid.add_child(_sell_card(e, EQUIPO.icono(gid), str(Gear.def(gid).name), "equipo sin usar (40 %)"))
 		any = true
 	for id in Profile.supplies.keys():
 		var n := int(Profile.supplies[id])
 		if n <= 0:
 			continue
 		var e := {"t": "supply", "id": str(id), "n": n}
-		_grid.add_child(_sell_card(e, Gear.icon(str(id)), "%s ×%d" % [str(Inventory.def(str(id)).get("name", id)), n], "consumible (50 %)"))
+		_grid.add_child(_sell_card(e, EQUIPO.icono(str(id)), "%s ×%d" % [str(Inventory.def(str(id)).get("name", id)), n], "consumible (50 %)"))
 		any = true
 	for k in Profile.ammo.keys():
 		var n := int(Profile.ammo[k])

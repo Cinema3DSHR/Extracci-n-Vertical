@@ -99,6 +99,7 @@ func _build_body() -> void:
 	skel.add_child(golpes)                        # último: la reacción a los impactos se suma a la pose final
 
 ## REACCIÓN A LOS IMPACTOS (vivo, cayendo o en el piso): el hueso golpeado se sacude con física (c90_golpes) y el cuerpo retrocede.
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const GOLPES := preload("res://systems/actor/c90_golpes.gd")
 const TRAPO := preload("res://systems/actor/c90_trapo.gd")
 const HERIDAS := preload("res://systems/actor/c90_heridas.gd")
@@ -1251,7 +1252,7 @@ static func _poner_cargador(n: Node3D, w: Firearm, base: Vector3, arriba: Vector
 
 ## Lo guardado se VE: el fusil cruzado en la espalda y la pistola en la funda del muslo (copias livianas del modelo).
 func _update_stowed() -> void:
-	for sl in ["primary", "secondary"]:
+	for sl in ["primary", "back", "secondary"]:
 		var w = weapons.get(sl)
 		var show: bool = w is Firearm and current != sl and state != State.DEAD and posture != "prone"
 		var n: Node3D = _stowed.get(sl)
@@ -1307,11 +1308,6 @@ func _prop_mesh(kind: String) -> MeshInstance3D:
 			c.radial_segments = 8
 			mi.mesh = c
 			m.albedo_color = Color(0.62, 0.12, 0.1)
-		"pack":
-			var b := BoxMesh.new()
-			b.size = Vector3(0.34, 0.46, 0.2)
-			mi.mesh = b
-			m.albedo_color = Color(0.3, 0.33, 0.24)
 		_:
 			var b2 := BoxMesh.new()
 			b2.size = Vector3(0.024, 0.11, 0.032) if kind == "mag_p" else Vector3(0.026, 0.17, 0.065)
@@ -1362,19 +1358,29 @@ func _update_props(pose: Dictionary) -> void:
 		n.visible = true
 	# mochila
 	var pk: MeshInstance3D = _props.get("pack")
-	if pose.has("pack_xf"):                # la mochila (cuadrada) sólo se ve mientras dura la acción MOCHILA; en reposo no se dibuja
+	var puesta: Node3D = skel.get_node_or_null("Equipo_pack")
+	if pose.has("pack_xf"):                # mientras dura la acción MOCHILA la lleva en las manos y no en la espalda
+		var que := str(puesta.get_meta("que")) if puesta else "pack_1"
+		if pk != null and str(pk.get_meta("que", "")) != que:
+			pk.queue_free()
+			pk = null
 		if pk == null:
-			pk = _prop_mesh("pack")
+			pk = EQUIPO.pieza(que.substr(0, 6), que.substr(6) if puesta else EQUIPO.tela())
+			if pk:
+				pk.top_level = true
+				pk.set_meta("que", que)
+				add_child(pk)
 			_props["pack"] = pk
-		pk.visible = true
-		if pose.has("pack_xf"):
-			pk.global_transform = pose.pack_xf
-		else:
-			var sp := skel.global_transform * skel.get_bone_global_pose(skel.find_bone(P + "Spine2"))
-			var back := -(model.global_basis.z.normalized())
-			pk.global_transform = Transform3D(sp.basis.orthonormalized(), sp.origin + back * 0.22 + Vector3.DOWN * 0.08)
-	elif pk:
-		pk.visible = false
+		if pk:
+			pk.visible = true
+			pk.global_transform = (pose.pack_xf as Transform3D) * Transform3D(Basis(), Vector3(0, 0, 0.06))
+		if puesta:
+			puesta.visible = false
+	else:
+		if pk:
+			pk.visible = false
+		if puesta and not puesta.visible:
+			puesta.visible = true
 
 ## Recarga de emergencia: el cargador vacío cae al piso (y queda unos segundos).
 func _drop_mag(w: Firearm, wxf: Transform3D) -> void:

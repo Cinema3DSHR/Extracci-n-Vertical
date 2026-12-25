@@ -2418,5 +2418,89 @@
   "type": "llave",
   "value": 0,
   "icon": "it_tarjeta_roja"
+ },
+ "eq_helmet_1": {
+  "name": "Casco ligero",
+  "type": "equipo",
+  "value": 0,
+  "gear": "helmet_1",
+  "icon": "helmet_1"
+ },
+ "eq_helmet_2": {
+  "name": "Casco balístico",
+  "type": "equipo",
+  "value": 0,
+  "gear": "helmet_2",
+  "icon": "helmet_2"
+ },
+ "eq_helmet_3": {
+  "name": "Casco táctico",
+  "type": "equipo",
+  "value": 0,
+  "gear": "helmet_3",
+  "icon": "helmet_3"
+ },
+ "eq_helmet_4": {
+  "name": "Casco pesado con visera",
+  "type": "equipo",
+  "value": 0,
+  "gear": "helmet_4",
+  "icon": "helmet_4"
+ },
+ "eq_vest_1": {
+  "name": "Chaleco blando",
+  "type": "equipo",
+  "value": 0,
+  "gear": "vest_1",
+  "icon": "vest_1"
+ },
+ "eq_vest_2": {
+  "name": "Portaplacas ligero",
+  "type": "equipo",
+  "value": 0,
+  "gear": "vest_2",
+  "icon": "vest_2"
+ },
+ "eq_vest_3": {
+  "name": "Portaplacas táctico",
+  "type": "equipo",
+  "value": 0,
+  "gear": "vest_3",
+  "icon": "vest_3"
+ },
+ "eq_vest_4": {
+  "name": "Portaplacas pesado",
+  "type": "equipo",
+  "value": 0,
+  "gear": "vest_4",
+  "icon": "vest_4"
+ },
+ "eq_pack_1": {
+  "name": "Mochila pequeña",
+  "type": "equipo",
+  "value": 0,
+  "gear": "pack_1",
+  "icon": "pack_1"
+ },
+ "eq_pack_2": {
+  "name": "Mochila de asalto",
+  "type": "equipo",
+  "value": 0,
+  "gear": "pack_2",
+  "icon": "pack_2"
+ },
+ "eq_pack_3": {
+  "name": "Mochila táctica",
+  "type": "equipo",
+  "value": 0,
+  "gear": "pack_3",
+  "icon": "pack_3"
+ },
+ "eq_pack_4": {
+  "name": "Mochila de expedición",
+  "type": "equipo",
+  "value": 0,
+  "gear": "pack_4",
+  "icon": "pack_4"
  }
 }

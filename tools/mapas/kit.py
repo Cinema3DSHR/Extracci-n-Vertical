@@ -570,6 +570,7 @@ class Mapa:
     def guardar(self, archivo="mapa.json"):
         for p in self.partes:                                   # comprobaciones baratas
             assert p["s"] == "seg" or p["s"] == "malla" or "c" in p
+            if p["s"] == "malla": al_derecho(p)
         inicio = self.equipos["A"]["puntos"][0]
         S = {"id": self.id, "nombre": self.nombre, "rect": self.rect, "niveles": self.niveles, "alto_nivel": self.alto,
              "inicio": inicio, "inicio_y": self.equipos["A"]["y"], "equipos": self.equipos, "ambientes": self.ambientes, "zonas": self.zonas_fijas if getattr(self, "zonas_fijas", None) else self.zonas(),
@@ -582,6 +583,20 @@ class Mapa:
         print(f"{self.id}: {len(self.partes)} piezas ({sum(1 for p in self.partes if p.get('solid'))} sólidas) · {len(self.pisos)} pisos · {len(self.rampas)} rampas · "
               f"{len(self.ambientes)} ambientes · {len(S['zonas'])} zonas · {len(self.luces)} luces · {os.path.getsize(ruta) // 1024} KB")
         return S
+
+
+def al_derecho(p):
+    """Una malla cerrada con las caras mirando para adentro sale negra o invisible: se dan vuelta todas (volumen con signo < 0)."""
+    from collections import Counter
+    bordes = Counter(tuple(sorted((c[i], c[(i + 1) % len(c)]))) for c in p["f"] for i in range(len(c)))
+    if any(n != 2 for n in bordes.values()): return False                     # abierta: no se sabe cuál es el lado de afuera
+    v = p["v"]; o = v[0]; vol = 0.0
+    for c in p["f"]:
+        for i in range(1, len(c) - 1):
+            a, b, d = ([v[k][j] - o[j] for j in range(3)] for k in (c[0], c[i], c[i + 1]))
+            vol += a[0] * (b[1] * d[2] - b[2] * d[1]) - a[1] * (b[0] * d[2] - b[2] * d[0]) + a[2] * (b[0] * d[1] - b[1] * d[0])
+    if vol < -1e-9: p["f"] = [c[::-1] for c in p["f"]]; return True
+    return False
 
 
 class Planta:

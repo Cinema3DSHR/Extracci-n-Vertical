@@ -8,6 +8,7 @@ extends Control
 
 signal closed
 
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const INK := Color(0.93, 0.95, 0.97)
 const MUTED := Color(0.62, 0.68, 0.75)
 const CELL := Color(0.055, 0.07, 0.09)
@@ -317,7 +318,7 @@ func _item_icon(id: String) -> Texture2D:
 	if id.begins_with("ammo:"):
 		var path := "res://assets/icons/ammo/%s.png" % id.substr(5)          # ícono de nuestro cartucho (tools: WeaponIcons.get_ammo_icon)
 		return load(path) if ResourceLoader.exists(path) else _icons.get_ammo_icon(id.substr(5))
-	return Gear.icon(id)
+	return EQUIPO.icono(id)
 
 func _fill_stash_cell(c: Cell, e: Dictionary) -> void:
 	c.payload = e
@@ -387,7 +388,7 @@ func _fill_slots() -> void:
 			var p = Profile.worn.get(k)
 			if p is Dictionary:
 				var d := Gear.def(str(p.id))
-				c.icon = Gear.icon(str(p.id))
+				c.icon = EQUIPO.icono(str(p.id))
 				c.level = int(d.lvl)
 				c.frac = float(p.dur) / float(d.dur) if float(d.dur) > 0.0 else -1.0
 				c.payload = {"t": "worn", "kind": k}
@@ -398,6 +399,9 @@ func _fill_slots() -> void:
 		w = str(Profile.equipped.get("secondary", ""))
 	if _stage and _stage.op and (_stage.op.weapons.is_empty() or (_stage.op.weapons.values()[0] as Firearm).id != w):
 		_stage.hold(w)
+	if _stage and _stage.op:
+		EQUIPO.vestir(_stage.op, EQUIPO.de_perfil())
+		_stage.girar(196.0 if sel == "pack" else 18.0)          # al tocar la mochila se lo ve de espaldas
 
 func _bar(label: String, frac: float, text: String, col: Color) -> Control:
 	var v := VBoxContainer.new()
@@ -458,7 +462,7 @@ func _fill_right() -> void:
 		else:
 			var d := Gear.def(str(p.id))
 			var tr2 := TextureRect.new()
-			tr2.texture = Gear.icon(str(p.id))
+			tr2.texture = EQUIPO.icono(str(p.id))
 			tr2.custom_minimum_size = Vector2(0, 100)
 			tr2.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr2.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -467,6 +471,8 @@ func _fill_right() -> void:
 			nm2.text = "%s · nivel %d" % [str(d.name), int(d.lvl)]
 			nm2.add_theme_font_size_override("font_size", 20)
 			_right.add_child(nm2)
+			if sel in ["pack", "helmet"]:
+				_right.add_child(_telas())
 			if float(d.prot) > 0.0:
 				_right.add_child(_bar("Protección", float(d.prot), "%d %%" % int(float(d.prot) * 100.0), Color(0.3, 0.5, 0.78)))
 				var fr := float(p.dur) / float(d.dur)
@@ -508,6 +514,60 @@ func _fill_right() -> void:
 		il.add_theme_font_size_override("font_size", 14)
 		il.add_theme_color_override("font_color", MUTED)
 		_right.add_child(il)
+
+## Tela del casco y la mochila: las libres y las que se compran (quedan tuyas).
+func _telas() -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", 14)
+	var act: String = EQUIPO.tela()
+	l.text = "Tela  %s" % str(EQUIPO.telas().telas[act].nombre)
+	v.add_child(l)
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 5)
+	f.add_theme_constant_override("v_separation", 5)
+	v.add_child(f)
+	for t in EQUIPO.telas().orden:
+		var id := str(t)
+		var mia: bool = EQUIPO.tiene_tela(id)
+		var c := Cell.new(Vector2(56, 44))
+		c.selected = id == act
+		var at := AtlasTexture.new()
+		at.atlas = load("res://assets/equipo/camo_%s.webp" % id)
+		at.region = Rect2(0, 0, 330, 250)
+		var tr := TextureRect.new()
+		tr.texture = at
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.modulate = Color.WHITE if mia else Color(0.45, 0.45, 0.45)
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+		c.add_child(tr)
+		if not mia:
+			var pr := Label.new()
+			pr.text = "%d" % int(EQUIPO.telas().telas[id].precio)
+			pr.add_theme_font_size_override("font_size", 14)
+			pr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			pr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			pr.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			c.add_child(pr)
+		c.tap = func():
+			var n := str(EQUIPO.telas().telas[id].nombre)
+			if EQUIPO.tiene_tela(id):
+				EQUIPO.elegir_tela(id)
+				_inspect = ""
+			elif _comprar == id:                                  # segundo toque: se compra
+				_comprar = ""
+				_inspect = "Compraste la tela %s." % n if EQUIPO.elegir_tela(id) else "No te alcanzan los créditos para %s." % n
+			else:
+				_comprar = id
+				_inspect = "%s: %d CR. Tocala otra vez para comprarla." % [n, int(EQUIPO.telas().telas[id].precio)]
+			_mark_dirty()
+		f.add_child(c)
+	return v
+
+var _comprar := ""
 
 func _hint(t: String) -> Label:
 	var l := Label.new()

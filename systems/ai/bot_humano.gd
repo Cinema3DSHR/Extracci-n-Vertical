@@ -461,6 +461,21 @@ func _guardar_de(c: Dictionary) -> void:
 				gran += int(it[1])
 				l.erase(it)
 			continue
+		if t == "equipo":                                          # casco, chaleco o mochila mejores que los suyos: se los cambia
+			var eqp: Dictionary = get_meta("equipo", {})
+			var gd := Gear.def(str(Inventory.def(id).gear))
+			var k := str(gd.kind)
+			if eqp.has(k) and int(gd.lvl) > (int(Gear.def(str(eqp[k].id)).lvl) if eqp[k] != null else 0):
+				var q := Gear.piece(id.trim_prefix("eq_"))
+				q.dur = float(it[2]) if it.size() > 2 else q.dur
+				l.erase(it)
+				if eqp[k] != null:
+					l.append(["eq_" + str(eqp[k].id), 1, float(eqp[k].dur)])
+				eqp[k] = q
+				if k == "pack":
+					lugares = int(gd.slots)
+				m._ponerle(self, m._tela_de(self))
+			continue
 		if m.botin.valor_de(id) < 20 or t == "municion":
 			continue
 		var st := maxi(Carry.stack_of(id), 1)

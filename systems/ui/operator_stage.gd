@@ -97,6 +97,17 @@ func hold(weapon_id: String) -> void:
 	op.inp.aim_snap = true
 	op.inp.aim = Vector2(1, 0.0)
 
+## Lo da vuelta de a poco hasta ese ángulo (sólo si cambió lo que se quiere mirar).
+var _giro := 18.0
+func girar(y: float) -> void:
+	if absf(y - _giro) < 1.0:
+		return
+	_giro = y
+	var t := create_tween()
+	t.tween_method(func(v: float):
+		_yaw = v
+		_update_cam(), _yaw, y, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
 func _update_cam() -> void:
 	if _cam == null:
 		return

@@ -130,15 +130,16 @@ jobs:
           if compgen -G "assets/laboratorio/horneado/*.webp" >/dev/null; then
             add_pack laboratorio_prerender "Paquete Laboratorio prerender" "mapa LAB-02 prerenderizado (zonas horneadas de Blender)" assets/laboratorio
           fi
-          # Mapas de Blender: PATIO 9 (el chico) viene con el juego; los demás se bajan de a uno desde el menú (systems/core/paquetes.gd)
+          # Mapas de Blender: PATIO 9 (el chico) y la torre NIGHTFALL (el modo principal) vienen con el juego; los demás se bajan de a uno desde el menú (systems/core/paquetes.gd)
           for m in contenedores nightfall represa petrolera tren barco hospital; do
-            [ -f "assets/mapas/$m/h/indice.json" ] || continue
-            if [ "$m" = contenedores ]; then REQ=true; else REQ=false; fi
+            [ -f "assets/mapas/$m/h/indice.json" ] || [ -f "assets/mapas/$m/modulos.json" ] || continue
+            case "$m" in contenedores|nightfall) REQ=true;; *) REQ=false;; esac
             add_pack "mapa_$m" "Paquete mapa $m" "mapa $m (horneado en Blender)" "assets/mapas/$m"
           done
           REQ=true
           add_pack brazos "Paquete brazos" "brazos y manos de la 1.ª persona" assets/brazos
           add_pack sonidos "Paquete sonidos" "disparos, impactos, recargas y pisadas (ElevenLabs)" assets/sonidos
+          add_pack equipo "Paquete equipo" "cascos, mochilas y telas camufladas" assets/equipo
           add_pack codigo "Paquete código" "código y datos del juego (actualizaciones sin reinstalar)" systems scenes data
           jq -n --argjson apk "$N" --argjson min "$MIN" --arg sig "$SIG" --argjson packs "$packs" --arg notes "$(git log -1 --pretty=%s | head -c 200)" \
             '{apk:$apk, min_apk:$min, apk_sig:$sig, notes:$notes, packs:$packs}' > out/manifest.json

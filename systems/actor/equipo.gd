@@ -127,13 +127,49 @@ static func _colgar(a, k: String, id: String, t: String) -> void:
 	var o: Vector3
 	if k == "pack":
 		var hips: Vector3 = de.call("Hips")
-		o = Vector3(hips.x, 0, hips.z) - fr * (ESPALDA - 0.02) + up * ALTO
-		if a.has_meta("espalda"):
-			o -= fr * float(a.get_meta("espalda"))
+		o = Vector3(hips.x, 0, hips.z) - fr * _espalda(sk, hips, fr, lat) + up * ALTO
 	else:
 		o = de.call("Head")
 	var rest := x * sk.get_bone_global_rest(hueso)
 	n.transform = rest.affine_inverse() * Transform3D(b, o)
+
+## De la cadera a la espalda (chaleco incluido), medido en la malla de cada operador en reposo.
+static var _espaldas := {}
+static func _espalda(sk: Skeleton3D, hips: Vector3, fr: Vector3, lat: Vector3) -> float:
+	var h := sk.find_bone(P + "Spine2")
+	for m: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		if m.skin == null or not m.mesh is ArrayMesh or m.mesh.surface_get_array_len(0) < 1500:
+			continue
+		var k := m.mesh.get_rid().get_id()
+		if not _espaldas.has(k):
+			var bi := -1
+			for i in m.skin.get_bind_count():
+				if m.skin.get_bind_bone(i) == h or str(m.skin.get_bind_name(i)) == P + "Spine2":
+					bi = i
+			if bi < 0:
+				continue
+			var x := sk.transform * sk.get_bone_global_rest(h) * m.skin.get_bind_pose(bi)
+			var fondo := PackedFloat32Array()
+			for s in m.mesh.get_surface_count():
+				for v in (m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					var q: Vector3 = x * v
+					if q.y > 1.02 and q.y < 1.42 and absf((q - hips).dot(lat)) < 0.12:
+						var d := -(q - hips).dot(fr)
+						if d > 0.05:
+							fondo.append(d)
+			fondo.sort()
+			_espaldas[k] = clampf(fondo[int(fondo.size() * 0.93)] - 0.004, 0.12, 0.24) if fondo.size() > 30 else ESPALDA - 0.02
+		return _espaldas[k]
+	return ESPALDA - 0.02
+
+## Dónde va un arma larga sujeta a la mochila (mundo): parada al costado, cañón arriba y cargador hacia atrás. lado 1 = derecha.
+static func al_costado(a, w: Firearm, lado: float) -> Transform3D:
+	var at: BoneAttachment3D = a.skel.get_node("Equipo_pack")
+	var t: Transform3D = a.skel.global_transform * a.skel.get_bone_global_pose(a.skel.find_bone(at.bone_name)) * (at.get_child(0) as Node3D).transform
+	t.basis = t.basis.orthonormalized()
+	var mo: Vector2 = a.get_meta("mochila_w")
+	var b := Basis.looking_at(Vector3(-0.06 * lado, 1.0, -0.06).normalized(), Vector3.BACK)          # local: +X = su izquierda, +Z = adelante
+	return t * Transform3D(b, Vector3(-(mo.x + 0.03) * lado, 0.0, -mo.y) - b * ((w.muzzle + w.butt) * 0.5))
 
 # ------------------------------------------------------------------------------------------------ lo que queda debajo del casco
 
@@ -206,7 +242,7 @@ static func _achicar(sk: Skeleton3D, m: MeshInstance3D, alto: bool) -> Mesh:
 
 # ------------------------------------------------------------------------------------------------ íconos
 
-## Foto de la pieza (assets/equipo/ic_<id>.webp); si no hay, el ícono de siempre.
+## Foto de la pieza (assets/equipo/ic_<id>.webp, tools/equipo/iconos.gd); si no hay, el ícono de siempre.
 static func icono(id: String) -> Texture2D:
 	if not _icono.has(id):
 		var r := "res://assets/equipo/ic_%s.webp" % id

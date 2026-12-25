@@ -55,6 +55,17 @@ func _ready() -> void:
 			m._abrir(q)
 			await _w(50 if q in ["armeria", "deposito"] else 20)
 			await _snap("4_" + q)
+			if q == "deposito":                                     # la espalda del operador con la mochila puesta y las telas
+				var dep = m.ui.get_child(m.ui.get_child_count() - 1)
+				Profile.worn["pack"] = Gear.piece("pack_4")
+				load("res://systems/actor/equipo.gd").elegir_tela("multi")
+				Profile.changed.emit()
+				await _w(70)
+				await _snap("4_deposito_mochila")
+				dep.sel = "helmet"
+				Profile.changed.emit()
+				await _w(60)
+				await _snap("4_deposito_casco")
 			if q == "ajustes":
 				var aj = m.ui.get_child(m.ui.get_child_count() - 1)
 				for sec in ["CÁMARA", "IMAGEN"]:

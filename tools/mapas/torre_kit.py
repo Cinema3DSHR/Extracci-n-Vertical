@@ -108,7 +108,7 @@ class Modulo(Mapa):
             c = l["color"]
             if max(c) - min(c) > 0.46 or l.get("sigue"): l["sigue"] = 1
         s.extra = {"apagada": 1, "sin_cielo": 1, "modulo": s.tipo, "tema": s.tema, "lema": "", "rutas_min": 1, "asimetrico": True, "jugadores": [1, 12], "botines": s.botines, "vivas": s.vivas, "llaves": s.llaves_luz, "portales": [list(p) for p in s.portales], "luz_amb": s.luz_amb, "enganches": s.enganches,
-                   "cielo": {"hdri": "qwantani_night_puresky", "fuerza": 0.16, "azimut": 140, "tope": 1.2, "tinte": [0.45, 0.72, 1.55]}, "relleno": 0.12, "expo": 0.9, "luz_k": 3.2, **extra}
+                   "cielo": {"hdri": "qwantani_night_puresky", "fuerza": 0.16, "azimut": 140, "tope": 1.2, "tinte": [0.45, 0.72, 1.55]}, "relleno": 0.15, "expo": 0.9, "expo_apagada": 1.3, "filtrar": 50, "luz_k": 3.2, **extra}
         s.guardar()
 
 def nuevo_ala(id, nombre, semilla, tema=""):

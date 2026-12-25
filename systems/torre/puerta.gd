@@ -170,8 +170,11 @@ func blow(actor: Node3D, explosive: bool) -> void:
 func _poner(x: float) -> void:
 	angle = x
 	leaf.rotation.y = deg_to_rad(x)
+	var capa := 16 if absf(x) > 60.0 else 1             # abierta: frena balas, vista y cámara, pero nadie queda trabado atrás de la hoja (16: como los pisos)
+	leaf.collision_layer = capa
 	if _hoja2:
 		_hoja2.rotation.y = -deg_to_rad(x)
+		(_hoja2.get_child(0) as StaticBody3D).collision_layer = capa
 
 func _rotate_to(deg: float, secs: float) -> void:
 	if _tw and _tw.is_running():

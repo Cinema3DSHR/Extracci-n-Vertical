@@ -4,6 +4,7 @@ extends RefCounted
 ##  · derecha: el corte de la torre y los contratos. Cada contrato pide un nivel y trae más pisos, más rivales, más tiempo y más botín.
 ## Sin class_name (paquete de código).
 
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const K := preload("res://systems/ui/kit_ui.gd")
 const PLAN := preload("res://systems/torre/plan.gd")
 const BASICO := [["bandage", 3], ["medkit", 1], ["inj_life", 1], ["g_frag", 1], ["g_smoke", 1]]
@@ -155,7 +156,7 @@ class Equipo extends Control:
 			K.pinta(self, str(Gear.KIND_NAME[k]), r.position + Vector2(64, 24), 14, K.SUAVE, 0, 600, false)
 			if p is Dictionary:
 				var d := Gear.def(str(p.id))
-				var ic := Gear.icon(str(p.id))
+				var ic := EQUIPO.icono(str(p.id))
 				_fotos.append(ic)
 				if ic:
 					draw_texture_rect(ic, Rect2(r.position + Vector2(8, 11), Vector2(50, 50)), false)

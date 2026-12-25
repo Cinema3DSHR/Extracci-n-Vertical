@@ -6,6 +6,7 @@ extends RefCounted
 ## Referencias de técnica: docs/CQB_REGLAS.md (recarga de emergencia y táctica, transición de hombro, porte de arma, arrastre de heridos).
 ## Sin class_name (paquete de código).
 
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const P := "mixamorig_"
 
 ## Pose devuelta: {"xf": Transform3D arma (mundo), "r": marco mano derecha ({} = en la empuñadura), "rw": peso, "l": marco mano izquierda
@@ -304,10 +305,13 @@ static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	var cr := (B.sr as Vector3) - (B.sl as Vector3)
 	cr = (cr - cu * cr.dot(cu)).normalized()
 	var cf := cu.cross(cr).normalized()
-	var dir := (cu * 0.93 + cr * 0.34).normalized()   # más vertical (~20°): la culata ya no asoma junto al brazo izquierdo con la pistola en la mano
-	var b := Basis.looking_at(dir, cf.cross(dir).normalized())
 	var mid := (w.muzzle + w.butt) * 0.5
-	var center := sp - cf * 0.19 - cu * 0.06   # el fusil va pegado a la espalda (la mochila ya no se ve en reposo: sólo durante la acción MOCHILA)
+	var lado := -1.0 if a.weapons.get("back") == w else 1.0      # la segunda arma larga va del otro lado
+	if a.has_meta("mochila_w") and a.skel.has_node("Equipo_pack"):
+		return EQUIPO.al_costado(a, w, lado)
+	var dir := (cu * 0.93 + cr * 0.34 * lado).normalized()   # más vertical (~20°): la culata ya no asoma junto al brazo izquierdo con la pistola en la mano
+	var b := Basis.looking_at(dir, cf.cross(dir).normalized())
+	var center := sp - cf * 0.19 - cu * 0.06   # el fusil va pegado a la espalda (sin mochila puesta)
 	return Transform3D(b, center - b * mid)
 
 ## Fusil colgado de la correa sobre el pecho (cañón abajo, cruzado): manos libres para otra tarea.

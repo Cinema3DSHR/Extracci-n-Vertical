@@ -10,6 +10,7 @@ signal match_over(result: Dictionary)
 
 const MapS := preload("res://systems/map/laboratorio_map.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const CamS := preload("res://systems/camera/c90_camera.gd")
 const BrazosS := preload("res://systems/actor/brazos_1p.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -275,6 +276,7 @@ func _spawn_player() -> void:
 	BackGear.update(player)
 	player.with_pack = true                             # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
+	EQUIPO.vestir(player, EQUIPO.de_perfil())
 	if partida and partida.has_method("equipar"):            # incursión: sale con lo que hay en el alijo
 		partida.equipar(player)
 	if partida:

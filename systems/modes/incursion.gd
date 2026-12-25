@@ -15,6 +15,7 @@ const RIV := preload("res://systems/ai/rivales.gd")
 const BOTIN := preload("res://systems/torre/botin.gd")
 const HELI := preload("res://systems/torre/helicoptero.gd")
 const MANO := preload("res://systems/torre/mano.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PLAN := preload("res://systems/torre/plan.gd")
 const BASICAS := ["m1911", "m4a1"]             ## siempre vuelven al alijo: nunca te quedás sin con qué salir
 const ULTIMO_S := 80.0                         ## s antes del final en que viene el último helicóptero
@@ -101,6 +102,7 @@ func equipar(p) -> void:
 				w.reserve = w.mag_cap() * 2
 			_armas_ini.append(w.id)
 	Profile.end_batch()
+	EQUIPO.vestir(p, EQUIPO.de_perfil())
 	equipado = true
 
 func armar(jugador) -> void:
@@ -130,6 +132,7 @@ func armar(jugador) -> void:
 	var personas: Array = RIV.elegir(n, torre.plantas, _rng)
 	var nombres: Array = RIV.nombres(n, _rng)
 	var niv := clampi(nivel + RIV.ajuste() + PLAN.CONTRATOS.find(contrato), 1, 10)
+	_tela0 = _rng.randi() % 100
 	var i := 0
 	var eq := 10
 	while i < n:
@@ -151,7 +154,10 @@ func armar(jugador) -> void:
 				b.cuerpo = "vigia"
 			b.destreza(niv)
 			b.contra_jugador *= clampf(2.0 - RIV.temple(), 0.8, 1.5)
-			b.lugares = [6, 9, 9, 12, 16][_rng.randi() % 5]
+			var mo: int = [1, 2, 2, 3, 4][_rng.randi() % 5]
+			b.lugares = Gear.def("pack_%d" % mo).slots
+			var ropa := _tela_de(b)
+			b.set_meta("equipo", {"pack": Gear.piece("pack_%d" % mo), "helmet": _proteccion("helmet", 0.0), "vest": _proteccion("vest", 0.35)})
 			b.meds = _rng.randi_range(1, 3)
 			b.gran = _rng.randi_range(0, 1) + (1 if b.q.granada > 0.6 else 0)
 			_ganas(b)
@@ -163,9 +169,33 @@ func armar(jugador) -> void:
 				b.guia = false
 			gente.append(b)
 			_crear_cuerpo(b)
+			_ponerle(b, ropa)
 			i += 1
 	_eq_max = eq
 	_repartir()
+
+## Casco y chaleco: en los contratos altos vienen mejor protegidos. Se ve: el casco dice con qué te vas a encontrar.
+func _proteccion(k: String, menos: float) -> Variant:
+	var n := clampi(int(PLAN.CONTRATOS.find(contrato) * 0.55 + _rng.randf() * 2.0 - menos), 0, 4)
+	if n == 0:
+		return null
+	var q := Gear.piece("%s_%d" % [k, n])
+	q.dur = roundf(float(q.dur) * _rng.randf_range(0.45, 1.0))
+	return q
+
+## Los que van juntos usan la misma tela.
+var _tela0 := 0
+func _tela_de(b) -> String:
+	var t: Array = EQUIPO.telas().orden
+	return str(t[(b.eq * 5 + _tela0) % t.size()])
+
+func _ponerle(b, t: String) -> void:
+	var q: Dictionary = b.get_meta("equipo")
+	EQUIPO.vestir(b.a, {"pack": str(q.pack.id), "helmet": str(q.helmet.id) if q.helmet != null else ""}, t)
+	b.a.armor.clear()
+	for k in ["helmet", "vest"]:
+		if q[k] != null:
+			b.a.armor[k] = q[k]
 
 func _arma_de(b) -> String:
 	var l := []
@@ -484,6 +514,8 @@ func tomar(c: Dictionary, i: int, cambiar := false) -> String:
 		botin.vaciar(c)
 		_despues_de_tomar()
 		return tx
+	if str(df.get("type", "")) == "equipo":
+		return _ponerse(c, i)
 	var n := int(it[1])
 	var t: String = Inventory.apply_pickup(p, id, n)
 	var queda := Inventory.last_left
@@ -498,6 +530,42 @@ func tomar(c: Dictionary, i: int, cambiar := false) -> String:
 	botin.vaciar(c)
 	_despues_de_tomar()
 	return t
+
+## Se pone un casco, un chaleco o una mochila; lo que llevaba queda en el lugar.
+func _ponerse(c: Dictionary, i: int) -> String:
+	var it: Array = c.items[i]
+	var q := Gear.piece(str(Inventory.def(str(it[0])).gear))
+	if it.size() > 2:
+		q.dur = float(it[2])
+	var p = yo.a
+	var df := Gear.def(str(q.id))
+	var kind := str(df.kind)
+	var vieja = Profile.worn.get(kind)
+	if Carry.used(p) > Carry.capacity() - Gear.slots_of(vieja) + int(df.slots):
+		return "Lo que llevás no entra en: %s" % str(df.name)
+	c.items.remove_at(i)
+	if vieja is Dictionary:
+		c.items.append(["eq_" + str(vieja.id), 1, float(vieja.dur)])
+	Profile.worn[kind] = q
+	if kind != "pack":
+		p.armor[kind] = q
+	Profile._fit_contents()
+	EQUIPO.vestir(p, EQUIPO.de_perfil())
+	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP, -6.0, 1.0, 3.0, p)
+	botin.vaciar(c)
+	_despues_de_tomar()
+	return "Te pusiste: %s" % str(df.name)
+
+## ¿Es mejor que lo puesto? (para TOMAR TODO y para el cartel del botón)
+static func mejora(it: Array) -> bool:
+	var df := Gear.def(str(Inventory.def(str(it[0])).gear))
+	var v = Profile.worn.get(str(df.kind))
+	if not (v is Dictionary):
+		return true
+	var va := Gear.def(str(v.id))
+	if str(df.kind) == "pack":
+		return int(df.slots) > int(va.slots)
+	return float(df.prot) * minf((float(it[2]) if it.size() > 2 else float(df.dur)) / 30.0, 1.0) > float(va.prot) * minf(float(v.dur) / 30.0, 1.0)
 
 func _despues_de_tomar() -> void:
 	Carry.sync_layout(yo.a)
@@ -682,6 +750,11 @@ func _dejar_cuerpo(b) -> void:
 	var k: String = "ammo_%s_std" % BOTIN.calibre(b.arma)
 	if Inventory.defs().has(k):
 		it.append([k, _rng.randi_range(1, 2)])
+	if b.has_meta("equipo") and not sin_premio:                  # lo que llevaba puesto, con el desgaste que tenga
+		var q: Dictionary = b.get_meta("equipo")
+		for k2 in ["helmet", "vest", "pack"]:
+			if q[k2] != null and float(q[k2].dur) >= float(Gear.def(str(q[k2].id)).dur) * 0.1:
+				it.append(["eq_" + str(q[k2].id), 1, float(q[k2].dur)])
 	b._soltar_mueble()
 	b.set_meta("fin_t", transcurrido)
 	b.bolsa = []
