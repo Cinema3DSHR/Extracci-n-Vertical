@@ -12,11 +12,8 @@ SAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "asse
 HP = butter(4, 70, "high", fs=SR, output="sos"); HP_CHICO = butter(3, 170, "high", fs=SR, output="sos"); OIDO = butter(2, [300, 5000], "band", fs=SR, output="sos")
 # nombre: (cuántas quedan, segundos, nivel, brillo buscado en Hz [desde, hasta], un solo golpe)   nivel = dB de lo que se oye en los primeros 90 ms
 R = {
- "tiro_556": (3, 1.10, -9, (300, 2600), 1), "tiro_762": (3, 1.25, -8.5, (250, 2200), 1), "tiro_9mm": (3, 0.85, -10, (350, 3000), 1), "tiro_pistola": (3, 0.95, -9.5, (350, 3000), 1),
- "tiro_magnum": (2, 1.4, -8, (200, 2200), 1), "tiro_escopeta": (3, 1.4, -8, (200, 2200), 1), "tiro_sniper": (2, 2.1, -7.5, (200, 2400), 1), "tiro_dmr": (3, 1.4, -8.5, (250, 2400), 1),
- "tiro_silenciado": (3, 0.55, -13, (200, 2500), 1), "tiro_lejos": (2, 2.2, -15, (80, 1200), 0),
- "impact_concrete": (3, 0.40, -14, (150, 2500), 1), "impact_metal": (3, 0.45, -14, (300, 3000), 1), "impact_wood": (2, 0.4, -14, (200, 2500), 1), "impact_dirt": (2, 0.4, -16, (100, 2000), 1), "impact_flesh": (3, 0.35, -13, (100, 1800), 1),
- "bullet_whoosh": (3, 0.35, -13, (400, 5000), 1), "casing": (2, 0.45, -20, (800, 3800), 0),
+ "tiro_lejos": (2, 2.2, -15, (80, 1200), 0),
+ "casing": (2, 0.45, -20, (800, 3800), 0),
  "rec_saca": (2, 0.4, -16, (800, 6000), 1), "rec_mete": (2, 0.35, -14, (600, 4500), 1), "rec_cerrojo": (2, 0.5, -14, (800, 6000), 0), "rec_p_saca": (2, 0.35, -17, (800, 8000), 1), "rec_p_mete": (2, 0.3, -15, (600, 6000), 1), "rec_p_corredera": (2, 0.3, -14, (800, 6000), 1),
  "shell_in": (3, 0.35, -16, (600, 6000), 1), "pump": (2, 0.6, -13, (600, 6500), 0), "bolt": (2, 0.9, -14, (600, 6500), 0), "dry_fire": (2, 0.2, -18, (800, 9000), 1),
  "equip": (2, 0.5, -20, (600, 9000), 0), "gear_rattle": (3, 0.5, -22, (600, 8000), 0), "body_fall": (3, 0.8, -14, (150, 2500), 0),
@@ -81,7 +78,7 @@ if __name__ == "__main__":
         if ver: continue
         for v in glob.glob(f"{SAL}/{n}_*.wav"): os.remove(v)
         for i, q in enumerate(el):
-            if n.startswith(("step_", "fs_", "impact_", "door_close")): q["x"] = sosfiltfilt(HP_CHICO, q["x"])       # pisadas e impactos: casi todo era grave que el teléfono no reproduce
+            if n.startswith("door_close"): q["x"] = sosfiltfilt(HP_CHICO, q["x"])       # casi todo era grave que el teléfono no reproduce
             a = max(q["on"] - int(SR * 0.002), 0); y = q["x"][a:a + int(SR * r[1])].copy()
             k = min(int(SR * (0.004 if q["sube"] < 60 else 0.012)), len(y)); y[:k // 4 + 1] *= np.linspace(0, 1, k // 4 + 1)
             c = min(int(SR * min(0.35 * r[1], 0.5)), len(y)); y[-c:] *= np.linspace(1, 0, c) ** 1.6

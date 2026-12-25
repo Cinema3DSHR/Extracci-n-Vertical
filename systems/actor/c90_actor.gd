@@ -1046,7 +1046,7 @@ func _update_laser(w: Firearm, on: bool) -> void:
 	var show := on and w != null and w.stats.has("pz_laser") and Settings.laser and state != State.DEAD and (is_player or Settings.laser_enemies) and not TimeFx.active
 	_punto_w = w if on and not show and is_player and state != State.DEAD else null
 	_laser_w = w if show else null
-	if show and is_player and (int(w.stats.pz_laser) == 2) != _laser_verde:
+	if show and is_player and PZ.rayo_verde(w.id, int(w.stats.pz_laser) == 2) != _laser_verde:
 		_laser_verde = not _laser_verde
 		for q in [laser, laser_dot]:
 			(q.material_override as StandardMaterial3D).albedo_color = Color(0.10, 1.0, 0.22, 0.8 if q == laser else 1.0) if _laser_verde else Color(1.0, 0.06, 0.03, 0.8 if q == laser else 1.0)

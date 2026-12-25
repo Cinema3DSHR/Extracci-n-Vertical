@@ -77,7 +77,9 @@ func _mapa(m: String) -> void:
 		if esp.has(IMP.ultimo): bien[IMP.ultimo] = int(bien.get(IMP.ultimo, 0)) + 1
 		else: mal["%s en vez de %s" % [IMP.ultimo, esp.keys()]] = int(mal.get("%s en vez de %s" % [IMP.ultimo, esp.keys()], 0)) + 1
 		if tiros % 12 == 0: await get_tree().physics_frame
-	ok(mal.is_empty() and bien.size() >= 5 and tiros > 200, "%s: %d tiros, %s %s" % [m, tiros, bien, "" if mal.is_empty() else "· MAL " + str(mal)])
+	var hay := {}                                               # materiales que frenan balas en este mapa (barandas y ventanas de sólo jugador no cuentan: la bala las cruza)
+	for o in P: hay[o[2]] = true
+	ok(mal.is_empty() and bien.size() >= mini(5, hay.size()) and tiros > 200, "%s: %d tiros, %s %s" % [m, tiros, bien, "" if mal.is_empty() else "· MAL " + str(mal)])
 	var pisos := {}
 	for i in 60:
 		var a: Vector3 = g.player.global_position + Vector3(randf_range(-9, 9), 1.2, randf_range(-9, 9))

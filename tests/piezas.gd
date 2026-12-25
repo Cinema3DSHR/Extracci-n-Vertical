@@ -91,6 +91,8 @@ func _ready() -> void:
 	ok(tq == {"boca": "silenciador"} and Profile._stash_have("pz_laser_v") == alijo + 1, "el que estaba en un fusil de precisión vuelve al alijo")
 	Profile._stash_take("pz_laser_v", 1)
 	Profile.selected = sel0
+	await _rayo()
+	Profile.selected = sel0.duplicate(true)
 	# una pieza que ya no entra en su arma vuelve al alijo
 	Profile.selected["pz:ak47"] = {"mira": "mira_larga", "boca": "silenciador"}
 	Profile.supplies["w_m4a1+mira_larga"] = 1
@@ -99,3 +101,42 @@ func _ready() -> void:
 	ok(TIENDA.piezas("ak47") == {"boca": "silenciador"} and not Profile.supplies.has("w_m4a1+mira_larga") and int(Profile.supplies.get("w_m4a1", 0)) >= 1 and int(Profile.supplies.get("pz_mira_larga", 0)) == antes + 2, "la larga que estaba en un fusil vuelve suelta al alijo")
 	print("PIEZAS %d fallas" % mal)
 	get_tree().quit()
+
+## El color del rayo lo elige el jugador, arma por arma: tocando el botón del banco cambia el rayo que sale en la partida.
+func _rayo() -> void:
+	var g = load("res://systems/core/c90_game.gd").new()
+	add_child(g)
+	for i in 30: await get_tree().physics_frame
+	g.controller.set_physics_process(false)
+	Settings.laser = true
+	var p = g.player
+	var r := {}
+	for x in ["m4a1", "mp7", "pistol_1", "shotgun_1"]:
+		var cl := str(Firearm.all_stats()[x]["class"])
+		if not Profile.owned.has(x): Profile.owned.append(x)
+		Profile.selected["pz:" + x] = {"laser": PZ.LASER[cl]}
+		Profile.selected.erase("rayo:" + x)
+		var ran := "secondary" if cl == "pistol" else "primary"
+		p.give_weapon(ran, x)
+		p.equip_now(ran)
+		PZ.poner(p.weapon(), Profile.selected["pz:" + x])
+		var c := []
+		for q in ["", "rojo", "verde", "rojo"]:
+			if q != "":
+				var b = load("res://systems/ui/banco_armas.gd").new()
+				b.arma = x
+				b.lugar = "laser"
+				add_child(b)
+				b.refrescar()
+				var bt := b.find_child("rayo_" + q, true, false) as Button
+				if bt != null: bt.pressed.emit()
+				b.queue_free()
+			for i in 6:
+				p._update_laser(p.weapon(), true)
+				await get_tree().physics_frame
+			var k: Color = (p.laser.material_override as StandardMaterial3D).albedo_color
+			c.append("verde" if k.g > k.r else "rojo")
+		r[x] = c
+	ok(r.values().all(func(c): return c.slice(1) == ["rojo", "verde", "rojo"]) and r.m4a1[0] == "verde" and r.mp7[0] == "rojo", "el rayo sale del color elegido en el banco: %s" % r)
+	g.queue_free()
+	for i in 4: await get_tree().process_frame

@@ -71,6 +71,7 @@ func _ready() -> void:
 						if u.z * v.z < 0.0 and lerpf(u.x, v.x, 0.5) > 0.05 and lerpf(u.x, v.x, 0.5) < float(q.reg.w) - 0.05:
 							cruza["%s %.1f s" % [b.nombre, p.transcurrido]] = "%s hoja %s a %.0f° activo %s anotada %s proc %s" % [q.reg.p.snapped(Vector3.ONE * 0.1), q.reg.hoja, q.angle, b.activo, q.reg.abierta, b.a._proc.get("name", b.a._proc.keys())]
 			antes[b] = y
+	_blindada()
 	print("%d cuadros · %d tiros · %d puertas que se abrieron" % [n, tiros, abiertas.size()])
 	for d in [["cruzaron una hoja cerrada", cruza], ["tiros desde el otro lado", raros], ["puertas mal anotadas", falsas], ["hojas cerradas sin choque", huecas]]:
 		print("  %s %s: %d" % ["bien " if d[1].is_empty() else "FALLA", d[0], d[1].size()])
@@ -78,6 +79,39 @@ func _ready() -> void:
 			print("      ", k, " → ", d[1][k])
 	print("PUERTAS: %d fallas" % (int(not cruza.is_empty()) + int(not raros.is_empty()) + int(not falsas.is_empty()) + int(not huecas.is_empty())))
 	get_tree().quit()
+
+## Un rival lejos del jugador (movido en modo liviano), sin la tarjeta, con el camino marcado a través de cada puerta con llave: no la pasa.
+func _blindada() -> void:
+	var b = null
+	for q in p.gente:
+		if q != p.yo and q.vivo and not q.afuera:
+			b = q
+	if b == null:
+		print("  (no queda nadie para probar la puerta con llave)")
+		return
+	for s in p.torre.insts:
+		for v in s.vivas:
+			if not v.has("llave") or v.rota:
+				continue
+			v.abierta = false
+			var e := 2 if str(v.ori) == "h" else 0
+			for lado in [-1.0, 1.0]:
+				var d := Vector3.ZERO
+				d[e] = lado * 1.3
+				b.a.global_position = v.p + d
+				b.activo = false
+				b.plan = {}
+				b.ruta = PackedVector3Array([v.p - d])
+				b.ri = 0
+				b._ocup = 0.0
+				b.ve = false
+				for i in 60:
+					b._piensa = 9.0
+					b.lejos(1.0 / 30.0)
+				var paso: bool = signf(b.pos()[e] - v.p[e]) != lado
+				if paso and not b.tiene(str(v.llave)):
+					cruza["sin la tarjeta, lado %d" % lado] = "%s %s" % [v.p.snapped(Vector3.ONE * 0.1), v.hoja]
+				print("        puerta con llave en %s, lado %d: %s" % [v.p.snapped(Vector3.ONE * 0.1), lado, "la pasó" if paso else "no la pasó"])
 
 ## Del centro del cuerpo (los pies, no la cabeza asomada) a la boca del arma no puede haber pared ni hoja.
 func _tiro(_n, w, b) -> void:

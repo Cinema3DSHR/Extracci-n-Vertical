@@ -838,11 +838,7 @@ func _puertas() -> void:
 		return
 	if v.has("llave") and n.locked:
 		if not tiene(str(v.llave)):
-			if plan.has("c"):
-				_vistos[plan.c] = true
-			_soltar_mueble()
-			plan = {}
-			ruta = PackedVector3Array()
+			_sin_tarjeta()
 			return
 		n.locked = false
 		torre.abrio_llave.emit(str(v.llave), a)
@@ -850,6 +846,14 @@ func _puertas() -> void:
 		a.door_kick(n)
 	elif not a.busy():
 		a.door_open(n)
+
+## Cerrada con llave y no la tiene: deja lo que iba a buscar ahí y piensa en otra cosa.
+func _sin_tarjeta() -> void:
+	if plan.has("c"):
+		_vistos[plan.c] = true
+	_soltar_mueble()
+	plan = {}
+	ruta = PackedVector3Array()
 
 ## Dobla una esquina despacio y asomándose, no de cuerpo entero.
 func _esquina(dt: float) -> void:
@@ -885,9 +889,15 @@ func lejos(dt: float) -> void:
 	if _prisa() < 0.7 and _huye_t <= 0.0:                        # el sigiloso tarda más también cuando no se lo ve
 		a.global_position = p0.lerp(a.global_position, 0.62)
 		d *= 0.62
-	if m.transcurrido > _puerta_t:
-		var v = torre.puerta_cerrada(pos(), 0.75)
-		if v != null and (not v.has("llave") or tiene(str(v.llave))):
+	var v = torre.puerta_cerrada(pos(), 0.75)
+	if v != null:
+		var cruza: bool = torre.cruza_puerta(p0, pos(), v)
+		if v.has("llave") and not tiene(str(v.llave)):
+			if cruza:                                                 # aunque nadie lo mire, sin la tarjeta la blindada no se pasa (0.99.4)
+				a.global_position = p0
+				_sin_tarjeta()
+				return
+		elif cruza or m.transcurrido > _puerta_t:
 			_puerta_t = m.transcurrido + 0.8
 			m.abre_lejos(self, v)
 	m.paso_lejos(self, d, _prisa())

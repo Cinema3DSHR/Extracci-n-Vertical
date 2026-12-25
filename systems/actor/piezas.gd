@@ -137,6 +137,11 @@ static func registrar(id: String) -> void:
 	df.piezas = true
 	Inventory.defs()[id] = df
 
+## Color del rayo de mi arma: el que elegí en el banco (dueño 25/12/2026: «¿puedo meterle rojo si quiero?»; gratis, para cada arma) o, si no toqué nada, el que trae el láser.
+static func rayo_verde(arma: String, de_fabrica: bool) -> bool:
+	var q = Profile.selected.get("rayo:" + arma.get_slice("+", 0))
+	return de_fabrica if q == null else str(q) == "verde"
+
 static func valor(pz: Dictionary) -> int:
 	var v := 0
 	for l in pz:

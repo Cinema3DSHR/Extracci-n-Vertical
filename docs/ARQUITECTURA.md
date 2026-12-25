@@ -43,7 +43,8 @@
 | `NoiseBus` | Ruido para la IA: radio por acción, atenuado por paredes | — |
 | `AnatomyBody` | Anatomía ajustada del personaje (mallas con su piel), trayectorias por dentro del cuerpo, heridas en espacio de enlace, shader de heridas, destello y toma de muerte | `assets/anatomy/fit` |
 | `BulletTime` | Cámara de muerte (lenta + acercamiento) y destellos de heridas graves | `AnatomyBody`, `Ballistics`, `TimeFx` |
-| `c90_sonidos` (paquete) | Sonidos nuevos (`assets/sonidos`), una voz de arma por operador, recarga por partes; si falta el paquete quedan los de `Sfx` | `Sfx`, `Firearm` |
+| `c90_sonidos` (paquete) | Sonidos nuevos (`assets/sonidos`), una voz de arma por operador, disparo por calibre con y sin silenciador (`familia`, `tono`), recarga por partes; si falta el paquete quedan los de `Sfx` | `Sfx`, `Firearm` |
+| `impactos` (paquete) | Qué suena y qué salta donde pega la bala: material de cada choque (`data/materiales.json`, meta `mat` del cuerpo: una letra por forma), piso, cuerpo por zona, rebote y la bala que pasa cerca | `espacio`, `c90_pasos`, `c90_shots` |
 | `Sfx` / `Fx` | Sonido 3D con reverberación por lugar; partículas y fragmentos reutilizables escalados por calidad | `Settings` |
 | `Settings` / `SettingsMenu` / `PerfProbe` | Calidad gráfica y efectos; captador de rendimiento | — |
 | `c90_camera` (paquete) | ÚNICA cámara, dos vistas (`Opt.vista`): 1.ª persona en los ojos (`_primera`) y táctica en 3.ª persona sobre el hombro del fusil (cambia de lado con HOMBRO), APUNTAR acerca y cierra el campo visual, asomarse e inclinarse, paso lateral, rayo contra paredes. Sin cámara lenta ni cámara de muerte | `c90_game`, `c90_options` |
@@ -69,7 +70,7 @@
 | `bot_humano`, `rivales` (paquete) | Rival de incursión que hereda `bot_tactico`; personalidades, nombres y dificultad que se acomoda | `torre_nav`, `botin` |
 | `rejilla`, `tienda`, `rejilla_ui`, `mochila_ui` (paquete) | Inventario por casillas, precios, trueque y sus pantallas | `Profile`, `Inventory` |
 | `equipo`, `proteccion`, `curar`, `piezas` (paquete) | Equipo a la vista con su tela, protección por lado del cuerpo, curación por herida y piezas de armas | `data/{camuflajes,gear,piezas,montajes}.json` |
-| `espacio` (paquete) | Sonido con lugar: libre, detrás de una pared o de otro piso | `Sfx` |
+| `espacio` (paquete) | Sonido con lugar: libre, detrás de una pared o de otro piso. `sonar` para pasos, puertas y cajones; `golpe` para impactos, con reproductores aparte | `Sfx` |
 | `rastro` (paquete) | Anota qué se estaba haciendo y con cuánta memoria; tras un cierre, el menú muestra lo último y el motivo de Android | `c90_game`, `main` |
 | `lamina` / `kit_ui` (paquete) | Todas las figuras e iconos de la interfaz en una textura. En la interfaz de la partida usar `K.bloque/marco/disco/aro/figura`, nunca `draw_rect/draw_circle/draw_line` (cada uno es un dibujo aparte), y los textos al final | `tools/ui/lamina_hud.gd` |
 | `lente` (paquete) | Miras con aumento vistas desde el arma: segunda cámara chica y su imagen en el vidrio (`docs/PRIMERA_PERSONA.md`) | `data/piezas.json` (`lente`) |

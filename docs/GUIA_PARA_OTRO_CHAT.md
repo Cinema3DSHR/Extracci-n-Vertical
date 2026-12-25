@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.3)
+# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.4)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/NIGHTFALL.md` (el modo principal) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -30,6 +30,8 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 ## 3. Reglas de licencias, seguridad y recursos
 * **Tripo3D:** la clave sólo por credencial del proxy (nunca en chat ni repo); comprobar el costo antes de operaciones pagas; anotar cada gasto en `docs/tripo/ledger.jsonl` (el saldo después de las mochilas quedó en ~65 créditos).
 * **ElevenLabs:** `tools/sfx/elevenlabs_sfx.py` anota cada gasto en `docs/audio/elevenlabs_ledger.jsonl`; la credencial la inyecta el proxy.
+* **Pedirle sonidos a ElevenLabs:** frases cortas que nombran la escena y grabaciones largas que después se cortan (`tomas_eleven.py` → `pasos.py`, `tiros.py`). No se puede escuchar desde el contenedor: se elige midiendo y con YAMNet, y se dice así.
+* **Mapa nuevo o cambiado:** `python3 tools/mapas/materiales.py` (de qué es cada choque, para los impactos) y `tests/impactos.tscn -- <mapa>`.
 * No modificar `mixamo-respaldo` ni Operación Nexus (sólo leer recursos). Anotar procedencia en `docs/RECURSOS.md`. Ningún secreto en el repo.
 
 ## 4. Preferencias y decisiones del dueño (no re-litigar)

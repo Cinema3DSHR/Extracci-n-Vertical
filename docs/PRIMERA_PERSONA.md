@@ -32,7 +32,7 @@ zonas de impacto pero no se dibuja en la pantalla propia. Se elige con VISTA (bo
 - Pieza nueva: modelo en `tools/objetos/piezas.py` → `objetos.py` (hornea) → `importar.py <carpeta> assets/piezas` → fila en `piezas.json` y en `items.json` → `iconos.tscn -- - piezas solo:<id> a:<carpeta>` → `tools/detalle/detalle.tscn`. Revisar en `tools/piezas/ver.tscn` (todas las armas) y `tests/piezas.tscn`.
 
 ## Láser y marca (0.99.3)
-- Es una pieza (`laser` en `PZ.LUGARES`): `PZ.LASER` dice cuál le toca a cada clase; precisión y revólveres no admiten. `st.pz_laser` = 1 rojo, 2 verde; sin eso `c90_actor._update_laser` no dibuja el rayo.
+- Es una pieza (`laser` en `PZ.LUGARES`): `PZ.LASER` dice cuál le toca a cada clase; precisión y revólveres no admiten. `st.pz_laser` = 1 rojo, 2 verde; sin eso `c90_actor._update_laser` no dibuja el rayo. El color lo elige el jugador para cada arma en el banco (`Profile.selected["rayo:<arma>"]`, `PZ.rayo_verde`); si no tocó nada, el de fábrica.
 - `tools/piezas/laser.py` busca en la malla de cada arma dónde apoya (`montajes.json`: `laser`, y `laser_d` para el otro lado). `PZ.armar` deja en la meta `laser` el punto del que sale el rayo y en `laser_i` el que corresponde con el arma en el hombro izquierdo (el conjunto se dibuja en espejo): el aparato no cambia de lado real. En 1.ª persona lo da `brazos.sale_laser()`.
 - Sin láser (o apagado), `hud._marca` dibuja `Opt.marca` (0 punto, 1 círculo, 2 cruz, 3 nada) en `c90_actor.punto_tiro()`: el lugar donde pega el tiro, no el centro de la pantalla. En 1.ª persona se esconde al apuntar con la mira.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """TOMAS de los sonidos del juego con ElevenLabs (dueño 24/12/2026: «no queremos más sonidos genéricos, usá ElevenLabs»).
-Uso: tomas_eleven.py <carpeta de tomas crudas> [nombre …]      Baja varias tomas de cada sonido (las que falten). Elegir, recortar y nivelar: procesar_tomas.py.
+Uso: tomas_eleven.py <carpeta de tomas crudas> [nombre …]      Baja varias tomas de cada sonido (las que falten). Elegir, recortar y nivelar: procesar_tomas.py (pasos: pasos.py; disparos, impactos y balas que pasan: tiros.py).
 La clave la pone el entorno. Cada tanda queda anotada en docs/audio/elevenlabs_ledger.jsonl (cuesta unos 10 créditos por segundo pedido)."""
 import concurrent.futures as cf, json, os, sys, time, urllib.request
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
@@ -10,22 +10,7 @@ F = ", close realistic foley, dry, no reverb, no music, no voices"
 P = "One single footstep of a heavy tactical combat boot "
 # nombre: (segundos, tomas, texto)
 S = {
-    "tiro_556": (1.4, 6, "Single gunshot of a 5.56 AR-15 assault rifle, hard crack with deep punch and mechanical bolt, short tail" + T),
-    "tiro_762": (1.5, 6, "Single gunshot of a 7.62 AK-47 battle rifle, heavy booming crack with strong low end, short tail" + T),
-    "tiro_9mm": (1.1, 6, "Single gunshot of a 9mm submachine gun, tight snappy crack, light punch, short tail" + T),
-    "tiro_pistola": (1.2, 6, "Single gunshot of a 9mm Glock pistol, sharp snappy crack with body, short tail" + T),
-    "tiro_magnum": (1.5, 5, "Single gunshot of a .44 magnum revolver, huge heavy boom, powerful" + T),
-    "tiro_escopeta": (1.6, 5, "Single 12 gauge shotgun blast, thick heavy boom, wide punch" + T),
-    "tiro_sniper": (2.2, 5, "Single gunshot of a .338 bolt action sniper rifle, enormous crack and boom with long rolling tail" + T),
-    "tiro_dmr": (1.6, 5, "Single gunshot of a 7.62 semi automatic marksman rifle, powerful crisp crack with deep boom" + T),
-    "tiro_silenciado": (0.9, 6, "Single gunshot of a suppressed assault rifle with silencer, muted dry thump with mechanical bolt click" + T),
     "tiro_lejos": (2.4, 5, "Single rifle gunshot heard from far away outdoors, distant dull boom with echo rolling across the valley, one shot only, realistic, no music"),
-    "impact_concrete": (0.6, 7, "Single rifle bullet hitting a concrete wall, dull hard smack with small debris crumbling, not glass" + F),
-    "impact_metal": (0.7, 6, "Single rifle bullet hitting a thick steel plate, short heavy metallic thunk" + F),
-    "impact_wood": (0.6, 5, "Single rifle bullet hitting a wooden plank, dry woody thwack with splinter" + F),
-    "impact_dirt": (0.6, 5, "Single rifle bullet hitting packed dirt, soft dull thud with dirt spray" + F),
-    "impact_flesh": (0.6, 7, "Single bullet impact into a body wearing a tactical vest, wet dull thud" + F),
-    "bullet_whoosh": (0.6, 7, "Single supersonic bullet passing right by the ear, very fast sharp whip crack and zip, near miss" + F),
     "casing": (0.7, 7, "One empty brass rifle cartridge case dropping on a concrete floor, small dull metallic clink with two short bounces, not glass, not coins" + F),
     "rec_saca": (0.6, 5, "Assault rifle magazine release: button click and magazine sliding out, polymer and metal" + F),
     "rec_mete": (0.6, 6, "Assault rifle magazine slammed into the magazine well, solid clack" + F),
@@ -114,6 +99,25 @@ for n, (seg, k, t) in {"ses2a_concreto_camina": (10.0, 2, B + "walking on a conc
         "ses_asfalto_camina": (14.0, 3, B0 + "walking slowly on outdoor asphalt with a little fine grit" + C0), "ses_asfalto_corre": (10.0, 3, B0 + "running on outdoor asphalt with a little fine grit" + R0),
         "ses_alfombra_camina": (14.0, 3, B0 + "walking slowly on thick office carpet, soft and muffled" + C0), "ses3b_alfombra_corre": (10.0, 3, B + "jogging on carpet, soft footfalls and light sole scuff, realistic foley, close up"),
         "ses2a_duro_sigilo": (10.0, 2, B + "sneaking slowly on a concrete floor, soft careful steps with light sole scuff, realistic foley, close up")}.items(): S[n] = (seg, k, t)
+
+# DISPAROS, IMPACTOS, CUERPOS Y BALAS QUE PASAN (dueño 25/12/2026: «con silenciador y sin, por tipo de arma, los que pasan cerca, pared, madera, chapas, suelo, cuerpos»). Se probaron 59 pedidos
+# (195 tomas); quedan los que usa tiros.py. Sirven las frases cortas que nombran la escena; «silenciado», «quieto» o «apagado» devolvía zumbidos: los silenciados se arman con los tiros de verdad.
+R, I = ", single shots with a pause between each, close recording, realistic, no music", ", one hit at a time with pauses, no gunshot heard, close up, realistic foley, no music"
+for n, (seg, k, t) in {"d_9mm_b": (8.0, 1, "9mm handgun shots, loud snappy pops" + R), "d_45_b": (8.0, 1, ".45 ACP handgun shots, deep loud booms" + R), "w_45_a": (8.0, 1, ".45 handgun shots, loud deep pops" + R),
+        "d_smg_b": (8.0, 1, "9mm submachine gun shots, tight loud cracks" + R), "w_556_b": (8.0, 2, "AR-15 rifle shots, loud sharp pops" + R), "w_762_a": (8.0, 1, "AK-47 rifle shots, loud heavy cracks" + R),
+        "w_dmr_a": (8.0, 1, ".308 battle rifle shots, loud powerful booms" + R), "w_mag_a": (8.0, 1, ".44 magnum handgun shots, loud heavy booms" + R), "w_esc_a": (8.0, 1, "12 gauge shotgun shots, loud deep booms" + R),
+        "w_snip_a": (8.0, 2, ".338 sniper rifle shots, loud heavy booms with long echo" + R), "d_50_a": (8.0, 1, "Barrett .50 caliber rifle firing at an outdoor shooting range, enormous blast" + R), "d_mag_b": (8.0, 1, "Desert Eagle handgun shots, huge loud blast" + R),
+        "j_horm_a": (1.0, 4, "Bullet impact on concrete wall with debris, sound effect"), "j_horm_b": (1.0, 4, "Single bullet hits brick wall, sharp smack, chips fall, realistic"),
+        "i_horm_b": (8.0, 1, "Rifle bullets striking a brick and concrete wall, hard smack and debris" + I), "i_yeso_a": (8.0, 1, "Bullets punching through a drywall plasterboard wall, dry hollow smack and crumbling plaster" + I),
+        "i_mad_a": (8.0, 1, "Bullets hitting a wooden plank, sharp thwack and splintering wood" + I), "j_chapa_a": (1.0, 4, "Bullet impact on car door, thin metal punch, sound effect"),
+        "j_chapa_b": (1.0, 4, "Single bullet pierces sheet metal, short tinny bang, realistic"), "j_acero_a": (1.0, 4, "Bullet impact on thick steel plate, metal clang, sound effect"),
+        "j_piso_a": (1.0, 4, "Bullet impact on ceramic tile, tile cracks and chips scatter, sound effect"), "j_tierra_a": (1.0, 4, "Bullet impact on dirt, thud and dirt spray, sound effect"),
+        "i_tierra_a": (8.0, 1, "Bullets hitting dirt ground, soft thud and dirt spray" + I), "i_tela_a": (8.0, 1, "Bullets hitting a sofa and thick carpet, soft muffled punch" + I), "i_vidrio_a": (8.0, 1, "Bullets punching holes through a thick glass window, sharp crack" + I),
+        "k_torso_a": (0.8, 4, "Bullet impact into body, wet thud, sound effect"), "c_torso_a": (8.0, 1, "Bullets hitting a human body, wet meaty thud" + I), "k_cabeza_a": (0.8, 4, "Headshot bullet impact, skull crack and splatter, sound effect"),
+        "c_cabeza_a": (8.0, 1, "Bullet hitting a skull, bone crack and wet splat" + I), "k_chaleco_a": (0.8, 4, "Bullet impact on body armor vest, heavy dull thud, sound effect"),
+        "p_super_a": (8.0, 1, "Supersonic bullets flying past the microphone, sharp whip crack, near miss, one at a time with pauses, realistic field recording, no music"), "q_super_b": (1.0, 4, "Bullet flyby, sharp whip crack and hiss, realistic"),
+        "q_sub_a": (1.0, 4, "Bullet whiz by, fast airy whoosh, sound effect"), "q_sub_b": (1.0, 4, "Arrow passes by very fast, short zip whoosh, realistic"),
+        "q_reb_a": (1.4, 4, "Bullet ricochet off metal, short zing whine, sound effect"), "q_reb_b": (1.4, 4, "Ricochet bullet off rock, whizzing away, realistic")}.items(): S[n] = (seg, k, t)
 
 def pedir(q):
     n, i, seg, txt, dst = q

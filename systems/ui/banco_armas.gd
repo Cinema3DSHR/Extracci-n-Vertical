@@ -167,6 +167,8 @@ func refrescar() -> void:
 		return
 	if lugar == "carg":
 		_op.add_child(_fila_resorte())
+	if lugar == "laser" and ver.has("laser"):
+		_op.add_child(_fila_rayo(str(ver.laser)))
 	var op := PZ.para(arma, lugar)
 	op.sort_custom(func(a, b): return [0 if str(pz.get(lugar, "")) == a else 1, 0 if Profile._stash_have("pz_" + a) > 0 else 1, int(PZ.ficha(a).precio)] < [0 if str(pz.get(lugar, "")) == b else 1, 0 if Profile._stash_have("pz_" + b) > 0 else 1, int(PZ.ficha(b).precio)])
 	for i in op:
@@ -351,6 +353,26 @@ func _fila_bala(t: String) -> Control:
 		func():
 			TIENDA.comprar("ammo:" + k)
 			Sfx.play_ui("nf_mochila", -8.0))
+
+## Con un láser puesto: de qué color tira el rayo en esta arma. No cuesta nada y se cambia cuando uno quiera.
+func _fila_rayo(pieza: String) -> Control:
+	var verde := PZ.rayo_verde(arma, str(PZ.ficha(pieza).get("rayo", "")) == "verde")
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	var t := K.texto("COLOR DEL RAYO", 15, K.SUAVE, 600)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(t)
+	for c in ["rojo", "verde"]:
+		var on: bool = (c == "verde") == verde
+		var b := K.boton("   " + c.to_upper(), "", Vector2(112, 44), "fuerte" if on else "", 16)
+		b.name = "rayo_" + c
+		b.draw.connect(func(): b.draw_rect(Rect2(9, b.size.y * 0.5 - 7, 14, 14), Color(0.93, 0.10, 0.06) if c == "rojo" else Color(0.10, 0.80, 0.24)))
+		b.pressed.connect(func():
+			Profile.selected["rayo:" + arma] = c
+			Profile.save()
+			refrescar())
+		h.add_child(b)
+	return h
 
 ## Los cargadores propios mejoran de a 20 % (tres niveles), aparte de la pieza.
 func _fila_resorte() -> Control:

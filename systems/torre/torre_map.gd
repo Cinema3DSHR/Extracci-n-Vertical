@@ -756,6 +756,15 @@ func puerta_cerrada(w: Vector3, r := 1.1) -> Variant:
 				return v
 	return null
 
+## ¿Ir de `a` a `b` atraviesa el vano de esa puerta? (en planta)
+func cruza_puerta(a: Vector3, b: Vector3, v: Dictionary) -> bool:
+	var e := 2 if str(v.ori) == "h" else 0                      # el eje que la atraviesa
+	var u: float = a[e] - v.p[e]
+	var w: float = b[e] - v.p[e]
+	if u * w > 0.0 or is_equal_approx(u, w):
+		return false
+	return absf(lerpf(a[2 - e], b[2 - e], u / (u - w)) - v.p[2 - e]) < float(v.w) * 0.5
+
 ## El nodo de esa puerta, si su piso está armado.
 func nodo_puerta(reg: Dictionary) -> Node:
 	for p in doors:

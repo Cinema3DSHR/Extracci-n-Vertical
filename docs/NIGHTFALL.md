@@ -65,7 +65,7 @@ adrenalina y placa de repuesto. Cada uno tarda lo suyo, se ve en la mano y se co
   cargador ampliado, tambor y culatas. El lugar en cada una de las 71 armas se midió sobre la malla (`data/montajes.json`) y toman el tono del metal de esa arma. El tambor **reemplaza** al cargador.
 * **Miras** (campos en el `_doc` de `piezas.json`; cómo se dibujan, `docs/PRIMERA_PERSONA.md`): sin aumento — mecánicas, mini RMR, tubo, compacta 25 mm, micro solar, reflex abierta, holográfica, panorámica HUD;
   con el aumento en la lente — prismática 4×, variable 1-6×, doble 3× con punto rojo, balística 5× con telémetro, nocturna y térmica; a pantalla completa — la larga, sólo en los nueve de precisión.
-* **Láser** (0.99.3): se compra o se encuentra, uno por tipo de arma — fusil (verde), subfusil (rojo), escopeta (verde), pistola (rojo) —. Los de precisión y los revólveres no llevan. Sale del aparato, no del caño, y no cambia de lado con el hombro. Sin láser, una marca chica que se elige en AJUSTES › CÁMARA.
+* **Láser** (0.99.3): se compra o se encuentra, uno por tipo de arma — fusil, subfusil, escopeta y pistola —, con el rayo rojo o verde a elección (0.99.4). Los de precisión y los revólveres no llevan. Sale del aparato, no del caño, y no cambia de lado con el hombro. Sin láser, una marca chica que se elige en AJUSTES › CÁMARA.
 * **Munición por niveles** y por calibre: estándar, trazante, punta hueca, flor, incendiaria y perforante. Cambia la fuerza contra la protección, el daño y el precio.
 * **Granadas:** salen de la mano en el cuadro en que la animación la suelta.
 * **Telas:** 16 camuflajes para traje, chaleco, casco, mochila y cinturón; algunos ayudan a que tarden más en verte en ciertos lugares.
