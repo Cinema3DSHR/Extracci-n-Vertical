@@ -87,7 +87,11 @@ func _ready() -> void:
 	# piezas
 	LLEVAR.guardar(a, "pz_mira_lpvo", 1)
 	LLEVAR.montar(a, "primary", "mira_lpvo")
-	ok(PZ.de(a.weapons.primary).mira == "mira_lpvo" and a.inventory.count("pz_mira_holo") == 1 and a.inventory.count("pz_mira_lpvo") == 0, "montar una mira devuelve la otra")
+	ok(PZ.de(a.weapons.primary).mira == "mira_lpvo" and a.inventory.count("pz_mira_holo") == 0 and "mira_holo" in LLEVAR.guardadas(a.weapons.primary) and a.inventory.count("pz_mira_lpvo") == 0, "montar una mira guarda la otra con el arma: no queda suelta")
+	LLEVAR.montar(a, "primary", "mira_holo")
+	LLEVAR.montar(a, "primary", "mira_lpvo")
+	ok(PZ.de(a.weapons.primary).mira == "mira_lpvo" and LLEVAR.guardadas(a.weapons.primary) == ["mira_holo"], "se puede volver a poner la guardada, las veces que uno quiera")
+	LLEVAR.guardar(a, "pz_mira_holo", 1)
 	var tot: int = a.weapons.primary.mag + a.weapons.primary.reserve
 	LLEVAR.desmontar(a, "primary", "carg")
 	ok(a.weapons.primary.mag + a.weapons.primary.reserve == tot, "sacar el tambor no pierde balas (%d)" % tot)
@@ -134,7 +138,7 @@ func _ready() -> void:
 	ok(Profile.credits - cr == int(r.cobro) and r.cobro >= 3 * int(Inventory.def("oro_lingote").value), "el oro se cobra ($ %d)" % r.cobro)
 	ok(int(Profile.supplies.get("joyas", 0)) == alijo_j + 1, "las joyas van al alijo")
 	ok(Profile.gear.any(func(g): return g.id == "helmet_4" and float(g.dur) == 33.0), "el casco va al alijo con su desgaste")
-	ok("vector" in Profile.owned and TIENDA.piezas("ak47").get("mira", "") == "mira_lpvo" and not TIENDA.piezas("ak47").has("carg"), "el fusil vuelve con las piezas que tiene ahora %s" % TIENDA.piezas("ak47"))
+	ok("vector" in Profile.owned and TIENDA.piezas("ak47").get("mira", "") == "mira_lpvo" and not TIENDA.piezas("ak47").has("carg") and "carg_tambor" in TIENDA.propias("ak47") and "mira_holo" in TIENDA.propias("ak47"), "el fusil vuelve con las piezas que tiene ahora, y lo que le sacaste sigue siendo de él %s" % TIENDA.piezas("ak47"))
 	var dentro := {}
 	for k in REJ.KINDS:
 		for e in Profile.contents[k]:
@@ -167,7 +171,7 @@ func _ready() -> void:
 	# tienda
 	Profile.credits = 20000
 	ok(TIENDA.comprar("pz_mira_punto") and TIENDA.montar("m4a1", "mira_punto") and TIENDA.piezas("m4a1").mira == "mira_punto", "comprar y montar una mira")
-	ok(TIENDA.desmontar("m4a1", "mira") and int(Profile.supplies.get("pz_mira_punto", 0)) == 1, "desmontarla la devuelve al alijo")
+	ok(TIENDA.desmontar("m4a1", "mira") and int(Profile.supplies.get("pz_mira_punto", 0)) == 0 and "mira_punto" in TIENDA.propias("m4a1"), "desmontarla la guarda con el arma")
 	for t in TIENDA.trueques():
 		for id in t.pide:
 			if not Inventory.defs().has(str(id)):

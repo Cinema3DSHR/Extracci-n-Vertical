@@ -8,6 +8,7 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const DOTACION := preload("res://systems/modes/dotacion.gd")
 const TIPOS := ["hp", "std", "fl", "tr", "in", "ap"]          ## por nivel
 
 var arma := ""
@@ -154,7 +155,7 @@ func refrescar() -> void:
 	_mostrar(ver)
 	var st: Dictionary = Firearm.all_stats()[arma]
 	_tit.text = str(st.name).to_upper()
-	_tit2.text = "%s · %s · %s" % [str(st.get("caliber", "")), Armory._cls_name(str(st.get("class", ""))), "%d piezas puestas" % pz.size() if pz.size() != 1 else "1 pieza puesta"]
+	_tit2.text = "%s · %s · %s" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", ""))), "%d piezas puestas" % pz.size() if pz.size() != 1 else "1 pieza puesta"]
 	for q in PZ.lugares(arma) + ["balas"]:
 		_lugares.add_child(_chip(str(q), pz))
 	_poner_cifras(pz, ver)
@@ -162,7 +163,8 @@ func refrescar() -> void:
 		lugar = str(PZ.lugares(arma)[0]) if not PZ.lugares(arma).is_empty() else "balas"
 	_op.add_child(K.texto("BALAS" if lugar == "balas" else PZ.nombre_lugar(lugar), 22, K.FUERTE, 700))
 	if lugar == "balas":
-		for t in TIPOS:
+		_op.add_child(_nota_balas())
+		for t in (["std", "hp", "tr", "in", "ap", "fl"] if Ammo.is_shotgun(arma) else TIPOS):
 			_op.add_child(_fila_bala(t))
 		return
 	if lugar == "carg":
@@ -170,7 +172,8 @@ func refrescar() -> void:
 	if lugar == "laser" and ver.has("laser"):
 		_op.add_child(_fila_rayo(str(ver.laser)))
 	var op := PZ.para(arma, lugar)
-	op.sort_custom(func(a, b): return [0 if str(pz.get(lugar, "")) == a else 1, 0 if Profile._stash_have("pz_" + a) > 0 else 1, int(PZ.ficha(a).precio)] < [0 if str(pz.get(lugar, "")) == b else 1, 0 if Profile._stash_have("pz_" + b) > 0 else 1, int(PZ.ficha(b).precio)])
+	var suyas: Array = TIENDA.propias(arma)
+	op.sort_custom(func(a, b): return [0 if str(pz.get(lugar, "")) == a else 1, 0 if a in suyas or Profile._stash_have("pz_" + a) > 0 else 1, int(PZ.ficha(a).precio)] < [0 if str(pz.get(lugar, "")) == b else 1, 0 if b in suyas or Profile._stash_have("pz_" + b) > 0 else 1, int(PZ.ficha(b).precio)])
 	for i in op:
 		_op.add_child(_fila_pieza(str(i), str(pz.get(lugar, "")) == i))
 
@@ -317,15 +320,16 @@ func _fila(ic: String, nom: String, txt: String, marca: String, bt: String, on: 
 		_tocable(p, toca)
 	return p
 
+## Cada arma lleva sus piezas: las que ya son de ésta se ponen y se sacan gratis; una suelta del depósito queda en ésta; comprarla es para ésta.
 func _fila_pieza(i: String, puesta: bool) -> Control:
 	var f := PZ.ficha(i)
+	var suya: bool = i in TIENDA.propias(arma)
 	var hay := Profile._stash_have("pz_" + i)
 	var pr: int = TIENDA.precio("pz_" + i)
 	var niv: int = TIENDA.nivel_pide("pz_" + i)
 	var no: bool = Progression.level() < niv
-	var lleno: bool = hay == 0 and not TIENDA.entra("pz_" + i)
-	var bt := "SACAR" if puesta else ("PONER" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else ("NO ENTRA: HACÉ LUGAR EN EL DEPÓSITO" if lleno else "COMPRAR Y PONER · %s CR" % Armory._fmt(pr))))
-	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("TENÉS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier)), bt, puesta or _prueba == i, puesta or hay > 0 or (Profile.credits >= pr and not no and not lleno), not puesta and hay > 0,
+	var bt := "SACAR" if puesta else ("PONER" if suya else ("PONER LA SUELTA · QUEDA EN ESTA ARMA" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR PARA ESTA ARMA · %s CR" % Armory._fmt(pr))))
+	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("DE ESTA ARMA" if suya else ("SUELTAS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier))), bt, puesta or _prueba == i, puesta or suya or hay > 0 or (Profile.credits >= pr and not no), not puesta and (suya or hay > 0),
 		func():
 			_prueba = "" if puesta or _prueba == i else i
 			_toco_lugar = true
@@ -334,8 +338,10 @@ func _fila_pieza(i: String, puesta: bool) -> Control:
 			_prueba = ""
 			if puesta:
 				TIENDA.desmontar(arma, lugar)
-			elif hay > 0 or TIENDA.comprar("pz_" + i):
+			elif suya or hay > 0:
 				TIENDA.montar(arma, i)
+			else:
+				TIENDA.comprar_para(arma, i)
 			Sfx.play_ui("nf_pieza", -5.0))
 
 func _fila_bala(t: String) -> Control:
@@ -347,12 +353,21 @@ func _fila_bala(t: String) -> Control:
 	var pr: int = TIENDA.precio("ammo:" + k)
 	var niv: int = TIENDA.nivel_pide("ammo:" + k)
 	var no: bool = Progression.level() < niv
-	return _fila("ammo:" + k, "%s · %d" % [str(d.name), hay], "Daño ×%.2f · atraviesa ×%.1f. %s" % [float(d.dmg), float(d.pen), str(d.text)], "NIVEL %d" % int(RUI.NIVEL_BALA[t]),
+	return _fila("ammo:" + k, "%s · %d" % [PZ.nombre_bala(arma, t), hay], "%s. %s" % [PZ.bala_dice(arma, t), str(d.text)], "NIVEL %d" % RUI.nivel("ammo:" + k),
 		"SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR %d · %s CR" % [int(it.get("box", 0)), Armory._fmt(pr)], on, Profile.credits >= pr and not no, false,
 		func(): Profile.select_ammo(arma, t),
 		func():
 			TIENDA.comprar("ammo:" + k)
 			Sfx.play_ui("nf_mochila", -8.0))
+
+## Las balas se pagan y se gastan sólo en INCURSIÓN; en las demás partidas la elegida es gratis, con tope por vida.
+func _nota_balas() -> Control:
+	var t := Profile.ammo_type(arma)
+	var sin: bool = not DOTACION.disponible(arma, t)
+	var n := K.texto("INCURSIÓN: llevás las que tenés. EN LAS DEMÁS PARTIDAS: gratis, %d %s por vida%s." % [maxi(DOTACION.tope(arma, DOTACION.bala(arma)), int(PZ.cifras(arma, TIENDA.piezas(arma)).mag)),
+		"cartuchos" if Ammo.is_shotgun(arma) else "balas", " (con la común: ésta todavía no la tenés)" if sin else ""], 14, K.VERDE, 500)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return n
 
 ## Con un láser puesto: de qué color tira el rayo en esta arma. No cuesta nada y se cambia cuando uno quiera.
 func _fila_rayo(pieza: String) -> Control:

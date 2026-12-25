@@ -229,7 +229,7 @@ func tick(dt: float) -> void:
 		a.equip("primary")
 	if w != null and w.mag == 0 and not w.reloading:
 		if w.reserve <= 0:
-			w.reserves["std"] = w.mag_cap() * 6
+			w.reserve = w.mag_cap() * 6                          # (iba a otra cuenta: el que gastaba todo no volvía a tirar)
 		inp.reload = true
 	elif w != null and not ve and perdido_t > 2.5 and w.mag < w.mag_cap() * 0.45 and not w.reloading:
 		inp.reload = true
@@ -408,7 +408,12 @@ func lejos(dt: float) -> void:
 	if blanco.activo or blanco.es_jugador:                     # el otro está a la vista del jugador: bala de verdad
 		var e := lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0))
 		var dd := dir.normalized().rotated(Vector3.UP, randfn(0.0, e)) + Vector3.UP * randfn(0.0, e * 0.6)
-		SHOTS.fire(a.get_tree(), ojo(), dd, float(w.stats.damage) if w else 28.0, a, a.hitbox_rids())
+		if w == null:
+			SHOTS.fire(a.get_tree(), ojo(), dd, 28.0, a, a.hitbox_rids())
+			return
+		var o: Dictionary = SHOTS.de_arma(w)
+		for _i in int(o.pellets):
+			SHOTS.fire(a.get_tree(), ojo(), dd if int(o.pellets) == 1 else dd.rotated(Vector3.UP, deg_to_rad(randfn(0.0, float(w.stats.spread) * 0.5))) + Vector3.UP * randfn(0.0, 0.02), float(w.stats.damage), a, a.hitbox_rids(), o)
 	elif randf() < clampf(0.62 - dist * 0.014, 0.12, 0.6) * (1.0 - err1 * 6.0):
 		blanco.herido_lejos(randf_range(26.0, 58.0), self)
 

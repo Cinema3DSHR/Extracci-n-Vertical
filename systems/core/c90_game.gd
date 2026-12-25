@@ -24,6 +24,7 @@ const SangreS := preload("res://systems/map/c90_sangre_lab.gd")
 const ManchasS := preload("res://systems/map/c90_blood.gd")
 const PartidaS := preload("res://systems/modes/partida.gd")
 const EspacioS := preload("res://systems/audio/espacio.gd")
+const DOTACION := preload("res://systems/modes/dotacion.gd")
 const RASTRO := preload("res://systems/core/rastro.gd")
 
 var map
@@ -67,6 +68,7 @@ var _keys_prev := {}
 ## La partida se arma en varios cuadros cuando la abre el menú (main.gd): todo quieto (PROCESS_MODE_DISABLED) hasta que está lista. En las pruebas, de una.
 var por_partes := false
 var armada := false
+var humo
 signal lista
 var _corte_t := 0
 
@@ -93,6 +95,9 @@ func _armar() -> void:
 	Opt.load_opts()
 	BakeOpt.load_opts()
 	Fx.attach(self)
+	humo = preload("res://systems/fx/humo.gd").new()          # estela de las balas y bocanada donde pegan
+	humo.name = "Humo"
+	add_child(humo)
 	_sangre_del_laboratorio()
 	child_entered_tree.connect(_hijo_nuevo)
 	_environment()
@@ -116,6 +121,7 @@ func _armar() -> void:
 	torre = map if map.has_method("planta") else null       # edificio por pisos (systems/torre/torre_map.gd): él responde qué hay bajo cada pie
 	if torre:
 		pasos.torre = map
+		humo.mapa = map
 		pasos.multinivel = true
 		ManchasS.torre = map
 		var lv = load("res://systems/torre/luz_viva.gd").new()       # la luz de cada ambiente sobre personas, armas y brazos
@@ -246,12 +252,17 @@ func volver_jugador() -> void:
 			b.a.add_collision_exception_with(player)
 	_poner_jugador(l[0], l[1])
 	vestir(player)
+	if modo != "incursion":                             # otra vida: protección entera y el tope de balas de nuevo
+		proteger(player)
+		DOTACION.cargar(player)
 	if hud_p:
 		hud_p.volvio()
 
-## En los modos que no son la incursión todos llevan lo mismo: casco balístico y portaplacas ligero, nuevos en cada aparición.
+## En los modos que no son la incursión todos llevan casco balístico y portaplacas ligero, nuevos en cada aparición; el jugador, lo suyo si es mejor.
 func proteger(a) -> void:
 	a.armor = {"helmet": Gear.piece("helmet_2"), "vest": Gear.piece("vest_2")}
+	if a == player:
+		DOTACION.proteger(a)
 
 func vestir(a) -> void:
 	EQUIPO.basico(a)
@@ -315,13 +326,6 @@ func _spawn_player() -> void:
 			wid = "m4a1" if slot == "primary" else "m1911"
 		var w: Firearm = player.give_weapon(slot, wid)
 		PZ.poner(w, TIENDA.piezas(wid))                 # las piezas que le pusiste en el banco de armas
-		w.mag = w.mag_cap()
-		w.reserves.clear()
-		w.ammo_type = "__ninguno"
-		w.reserves["std"] = w.mag_cap() * (8 if Ammo.is_shotgun(wid) else 12)
-		w.set_ammo("std")
-		PZ.al_dia(w)
-		w.reserves.erase("__ninguno")
 	BackGear.update(player)
 	player.with_pack = true                             # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
@@ -330,6 +334,7 @@ func _spawn_player() -> void:
 		partida.equipar(player)
 	else:
 		proteger(player)
+		DOTACION.cargar(player)
 	if partida:
 		player.team = 1
 		player.died.connect(func(info: Dictionary): partida.murio_jugador(info))

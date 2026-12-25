@@ -15,6 +15,7 @@ signal doble(q: Dictionary)
 ## Niveles, como la munición: 0 sin nivel · 1 gris · 2 verde · 3 azul · 4 violeta · 5 dorado.
 const COL := [Color(0.30, 0.35, 0.41), Color(0.52, 0.57, 0.62), Color(0.30, 0.66, 0.40), Color(0.25, 0.55, 0.90), Color(0.60, 0.38, 0.88), Color(0.92, 0.66, 0.18)]
 const NIVEL_BALA := {"hp": 1, "std": 2, "fl": 2, "tr": 3, "in": 4, "ap": 5}
+const NIVEL_12 := {"std": 1, "hp": 2, "tr": 3, "in": 4, "ap": 5, "fl": 5}      ## cartuchos de escopeta: postas, balón, dardos, aliento de dragón, balón perforante, explosiva
 
 var lugar := ""                         ## "alijo" · belt · vest · pack · caja · botin · slot:<lugar>
 var w := 6
@@ -84,7 +85,7 @@ static func nombre(id: String) -> String:
 
 static func nivel(id: String) -> int:
 	if id.begins_with("ammo:") or id.begins_with("ammo_"):
-		return int(NIVEL_BALA.get(id.get_slice("_", id.get_slice_count("_") - 1), 1))
+		return int((NIVEL_12 if "_12ga_" in id or ":12ga_" in id else NIVEL_BALA).get(id.get_slice("_", id.get_slice_count("_") - 1), 1))
 	if id.begins_with("pz_"):
 		return clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 1, 5)
 	if id.begins_with("eq_"):

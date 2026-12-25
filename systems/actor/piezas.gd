@@ -165,6 +165,14 @@ static func ef(w, k: String, base := 1.0) -> float:
 static func cifras(arma: String, pz: Dictionary, municion := "std") -> Dictionary:
 	var st: Dictionary = Ammo.apply(Firearm.all_stats()[arma], arma, municion if municion in Ammo.TYPE_ORDER else "std")
 	st["_pz"] = true
+	var m := Ammo.mods(arma, municion)                       # lo que cambia el cartucho además de lo que hace Ammo.apply (data/ammo.json, tools/ammo/gen_ammo.py)
+	if m.has("postas"):
+		st["pellets"] = maxi(roundi(float(Firearm.all_stats()[arma].get("pellets", 1)) * float(m.postas)), 1)
+	st["range"] = float(st.get("range", 40.0)) * float(m.get("alcance", 1.0))
+	st["recoil"] = float(st.get("recoil", 1.0)) * float(m.get("culata", 1.0))
+	for k in ["muro", "quema", "explota", "fuerza"]:
+		if m.has(k):
+			st[k] = m[k]
 	for l in pz:
 		var f := ficha(str(pz[l]))
 		for k in f:
@@ -181,18 +189,54 @@ static func cifras(arma: String, pz: Dictionary, municion := "std") -> Dictionar
 	st["mag"] = roundi(float(st.mag))
 	return st
 
+## Carga otro tipo de bala, con sus cifras. La reserva de cada tipo la lleva el arma.
+static func bala(w, tipo: String) -> void:
+	w.set_ammo(tipo)
+	al_dia(w)
+
+## Cambiar de bala con el arma en la mano: lo que estaba en el cargador vuelve a la reserva y hay que recargar (antes las cargadas se volvían de la otra gratis).
+static func cambiar_bala(w, tipo: String) -> bool:
+	if tipo == w.ammo_type or int(w.reserves.get(tipo, 0)) <= 0:
+		return false
+	w.cancel_reload()
+	w.reserve += w.mag
+	w.mag = 0
+	bala(w, tipo)
+	return true
+
+## Color de la vaina de cada cartucho de escopeta (el mismo del ícono) y nombre corto para el HUD.
+const COLOR_12 := {"std": Color(0.62, 0.10, 0.08), "hp": Color(0.17, 0.18, 0.19), "tr": Color(0.80, 0.33, 0.07), "in": Color(0.12, 0.27, 0.72), "fl": Color(0.05, 0.30, 0.12), "ap": Color(0.03, 0.03, 0.035)}
+static func color_bala(w) -> Color:
+	return COLOR_12.get(str(w.ammo_type), COLOR_12.std) if w != null and Ammo.is_shotgun(w.id) else Color("c79a45")
+
+static func nombre_bala(arma: String, tipo: String) -> String:
+	return str((Ammo.data().shotgun_types if Ammo.is_shotgun(arma) else Ammo.data().types).get(tipo, {}).get("name", tipo)).get_slice(" (", 0)
+
+## Lo que hace una bala en esa arma, en números y sin adornos (banco de armas, fichas).
+static func bala_dice(arma: String, tipo: String) -> String:
+	var st := cifras(arma, {}, tipo)
+	var o := ["%d %s de %.0f" % [int(st.pellets), "dardos" if tipo == "tr" else "postas", float(st.damage)] if int(st.pellets) > 1 else "Daño %.0f" % float(st.damage)]
+	if st.has("explota"):
+		o.append("explosión %.0f a %.1f m" % [float(st.explota[1]), float(st.explota[0])])
+	if st.has("quema"):
+		o.append("quema %.0f en %.0f s" % [float(st.quema[0]) * float(st.quema[1]), float(st.quema[0])])
+	if Ammo.is_shotgun(arma):
+		o.append("alcance %.0f m" % float(st.range))
+	return " · ".join(o)
+
 static func al_dia(w) -> void:
-	if w != null and not w.stats.has("_pz") and not de(w).is_empty():
+	if w != null and not w.stats.has("_pz"):
 		w.stats = cifras(w.id, de(w), w.ammo_type)
 
 ## Le pone estas piezas al arma (y le saca las que tenía): cifras, forma y boca del caño. Devuelve los cartuchos que ya no entran en el cargador.
 static func poner(w, pz: Dictionary) -> int:
 	pz = limpias(w.id, pz)
 	var antes := de(w)
-	if antes == pz and (pz.is_empty() or w.stats.has("_pz")) and (w.has_meta("n_piezas") or pz.is_empty()):
+	if antes == pz and (w.has_meta("n_piezas") or pz.is_empty()):
+		al_dia(w)
 		return 0
 	w.set_meta("piezas", pz)
-	w.stats = cifras(w.id, pz, w.ammo_type) if not pz.is_empty() else (Ammo.apply(Firearm.all_stats()[w.id], w.id, w.ammo_type) if w.ammo_type in Ammo.TYPE_ORDER else Firearm.all_stats()[w.id])
+	w.stats = cifras(w.id, pz, w.ammo_type)
 	var sobra := maxi(w.mag - w.mag_cap(), 0)
 	w.mag -= sobra
 	_forma(w, pz)

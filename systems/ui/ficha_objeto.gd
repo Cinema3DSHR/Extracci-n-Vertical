@@ -109,7 +109,12 @@ static func datos(e: Dictionary) -> Array:
 		var k := id.substr(5)
 		var it: Dictionary = Ammo.data().items.get(k, {})
 		var tp: Dictionary = (Ammo.data().shotgun_types if str(it.get("caliber", "")).begins_with("12") else Ammo.data().types).get(str(it.get("type", "std")), {})
-		return [str(it.get("name", k)), "NIVEL %d · daño ×%.2f · atraviesa ×%.1f" % [RUI.nivel(id), float(tp.get("dmg", 1)), float(tp.get("pen", 1))], str(tp.get("text", ""))]
+		var de := ""
+		for w in [str(Profile.equipped.get("primary", "")), str(Profile.equipped.get("secondary", ""))] + Profile.owned:      # con números de un arma tuya, si tenés
+			if Firearm.all_stats().has(w) and Ammo.item_id(w, "std").trim_suffix("_std") == k.trim_suffix("_" + str(it.get("type", "std"))):
+				de = "%s: %s" % [str(Firearm.all_stats()[w].name), PZ.bala_dice(w, str(it.get("type", "std")))]
+				break
+		return [str(it.get("name", k)), "NIVEL %d · %s" % [RUI.nivel(id), de if de != "" else "daño ×%.2f" % float(tp.get("dmg", 1))], str(tp.get("text", ""))]
 	if id.begins_with("pz_"):
 		var f := PZ.ficha(id.substr(3))
 		return [str(f.n), "%s · nivel %d" % [PZ.nombre_lugar(str(f.s)), int(f.tier)], str(f.d)]

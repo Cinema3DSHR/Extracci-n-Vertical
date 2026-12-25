@@ -279,12 +279,16 @@ func _acciones() -> Array:
 			for ty in ["hp", "std", "fl", "tr", "in", "ap"]:         # balas a mano para esta arma, por nivel
 				var n: int = w.reserve if ty == w.ammo_type else int(w.reserves.get(ty, 0))
 				if n > 0 or ty == w.ammo_type:
-					a.append(["N%d · %d" % [int(RUI.NIVEL_BALA[ty]), n], "municion", func():
-						w.set_ammo(ty)
-						PZ.al_dia(w)
+					a.append(["%s · %d" % [PZ.nombre_bala(w.id, ty).to_upper(), n], "municion", func():
+						if PZ.cambiar_bala(w, ty):              # las del cargador vuelven a la reserva y se recarga
+							REJ.acomodar(op)
+							if op.weapon() == w:
+								op.inp.reload = true
 						_marcar(), ty == w.ammo_type, true])
 			for l in PZ.de(w):
 				a.append(["SACAR %s" % PZ.nombre_lugar(str(l)), "ajustes", func(): inc.pieza_en(str(e.slot), str(l), false, _marcar), false, true])
+			for i in LLEVAR.guardadas(w):
+				a.append(["PONER %s" % PZ.nombre(str(i)).to_upper().left(14), "ajustes", func(): inc.pieza_en(str(e.slot), str(i), true, _marcar), false, true])
 			a.append(["SOLTAR", "bajar", func(): _llevar(e, "botin", 0), false, true])
 		"slot":
 			if t == "medico":

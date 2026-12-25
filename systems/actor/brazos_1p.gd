@@ -1050,6 +1050,11 @@ func _cartuchos(k: float, res: Dictionary) -> void:
 		elif u < 0.76: cx = _mezcla(boca_c, ent, _tramo(u, 0.56, 0.76))
 		else: cx = _mezcla(boca_c, cinto, _tramo(u, 0.78, 1.0))
 		var o := _mostrar_obj("cartucho", dentro and u < 0.75)
+		var ar = jugador.weapon()
+		if dentro and ar != null and o.get_meta("de", "") != ar.id + ar.ammo_type:              # del color del cartucho cargado; la bala del revólver, de bronce y más finita
+			o.set_meta("de", ar.id + ar.ammo_type)
+			((o.get_child(0) as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("color", PZ.color_bala(ar))
+			(o.get_child(0) as Node3D).scale = Vector3(0.6, 1.0, 0.6) if rev else Vector3.ONE
 		o.transform = cx
 		var m := [ESPEJO * (cx if u < 0.56 or u > 0.76 else boca_c.translated(boca_c.basis * Vector3(0, 0, -0.030) * _tramo(u, 0.56, 0.76))) * ESPEJO * (toma[0] as Transform3D), toma[1]]
 		if k < 0.10:

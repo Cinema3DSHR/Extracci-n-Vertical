@@ -11,6 +11,7 @@ const LENTE := preload("res://systems/actor/lente.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
+const HUMO := preload("res://systems/fx/humo.gd")
 const IKS := preload("res://systems/actor/c90_arm_ik.gd")
 const CLEAR := preload("res://systems/actor/c90_arm_clear.gd")
 const SET := preload("res://systems/actor/c90_anim_set.gd")
@@ -159,6 +160,8 @@ func _physics_process(delta: float) -> void:
 		health -= injuries.bleeding * delta
 		if health <= 0.0:
 			_die({"type": "bleed", "zone": "torso", "dir": Vector3.DOWN})
+	if fuego_t > 0.0 and state != State.DEAD:
+		_arde(delta)
 	stunned = maxf(stunned - delta, 0.0)
 	_combo_t = maxf(_combo_t - delta, 0.0)
 	recoil_angle = move_toward(recoil_angle, 0.0, delta * deg_to_rad(18.0))
@@ -534,12 +537,15 @@ func _shoot(w: Firearm) -> void:
 	var chaos := clampf(clampf(velocity.length() / 3.6, 0.0, 1.0) * 1.0 + clampf((_giro - 1.2) / 5.0, 0.0, 1.0) * 0.7 + calor * 0.75 + supresion * 0.5, 0.0, 1.8)
 	var firme := lerpf(0.7, 0.1, apunta_mira) * (0.55 if posture == "prone" else 1.0)     # quieto y apuntando, el primer tiro va donde marca la mira
 	var junta := lerpf(PZ.ef(w, "pz_cadera"), 1.0, apunta_mira) * (0.5 if apoyado(w) else 1.0)     # láser y empuñaduras: sin apuntar, más juntos; bípode apoyado, la mitad
+	var o := SHOTS.de_arma(w, boca if desde_ojos else null)
 	for n in int(st.pellets):
 		var spread := junta * deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * injuries.aim_penalty() * ((firme + chaos * lerpf(1.7, 0.75, apunta_mira)) if int(st.pellets) == 1 else 1.0 + chaos * 0.6)
 		var d := dirv.rotated(Vector3.UP, randf_range(-spread, spread) * 0.5)
 		d = d.rotated(d.cross(Vector3.UP).normalized(), randf_range(-spread, spread) * 0.35)        # un poco de dispersión vertical
-		SHOTS.fire(get_tree(), from, d, float(st.damage), self, exclude, {"penetration": st.penetration, "range": float(st.get("range", 0.0)),
-			"pellets": int(st.pellets), "ammo": w.ammo_type, "ammo_fx": w.ammo_fx, "speed": float(st.speed), "boca": boca if desde_ojos else null})
+		SHOTS.fire(get_tree(), from, d, float(st.damage), self, exclude, o)
+	if o.has("quema") and int(st.pellets) > 1:            # aliento de dragón: la llamarada sale del caño
+		for k in 4:
+			HUMO.llama(boca + dirv * (0.35 + 0.75 * k), dirv, 0.8 + 0.55 * k, 0.20 + 0.05 * k)
 	_patada(w)
 	if not desde_ojos and PZ.ef(w, "pz_fogonazo") > 0.2:
 		Fx.muzzle(w.muzzle_world(), dirv)                    # (en 1.ª persona el fogonazo lo dibuja brazos_1p en su propia arma)
@@ -1465,7 +1471,7 @@ func _prop_mesh(kind: String) -> MeshInstance3D:
 			c.height = 0.07
 			c.radial_segments = 8
 			mi.mesh = c
-			m.albedo_color = Color(0.62, 0.12, 0.1)
+			m.albedo_color = PZ.color_bala(weapon())
 		_:
 			var b2 := BoxMesh.new()
 			b2.size = Vector3(0.024, 0.11, 0.032) if kind == "mag_p" else Vector3(0.026, 0.17, 0.065)
@@ -1507,6 +1513,8 @@ func _update_props(pose: Dictionary) -> void:
 		if n == null:
 			n = _prop_mesh(k)
 			_props[k] = n
+		if k == "shell":
+			(n.material_override as StandardMaterial3D).albedo_color = PZ.color_bala(w)
 		var f: Dictionary = lleva
 		var pd := (f.palm as Vector3).normalized()
 		var fd := (f.finger as Vector3).normalized()
@@ -1832,18 +1840,49 @@ func _armor_absorb(zone: String, amount: float, info: Dictionary) -> float:
 	if fr == 2:
 		if Blood.instance and "muda" in Blood.instance:
 			Blood.instance.muda = true
-		Fx.emit("spark" if dura else "dust", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 0.45)
+		HUMO.pega("placa" if dura else "tela", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 0.9)      # (antes, chispas)
 		stunned = maxf(stunned, 0.45 if str(info.pieza) == "helmet" else 0.12)
 	if not is_player:
 		ESPACIO.sonar("casco_frena" if str(info.pieza) == "helmet" else ("placa_frena" if dura else "imp_chaleco"), p, -3.0 if fr == 2 else -9.0, 1.0, 6.0, self)
 	if info.has("rota"):
 		ESPACIO.sonar("placa_rota", p, 0.0, 1.0, 9.0, self)
-		Fx.emit("dust", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 1.0)
+		HUMO.pega("placa", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 1.8)
 		if is_player:
 			get_tree().call_group("hud", "toast", "%s ROTA" % PROTE.NOMBRE[info.rota] if not str(info.rota) in ["helmet", "vest", "cuello", "ingle"] else "%s ROTO" % PROTE.NOMBRE[info.rota])
 	return r
 
+## Fuego en la ropa (munición incendiaria, aliento de dragón): quema `dps` por segundo durante `seg`. Otro tiro igual lo renueva, no lo suma. Se apaga solo.
+var fuego_t := 0.0
+var _fuego_dps := 0.0
+var _fuego_de = null
+var _fuego_pulso := 0.0
+func arder(seg: float, dps: float, quien) -> void:
+	if state == State.DEAD or protegido > 0.0:
+		return
+	if fuego_t <= 0.0:
+		_fuego_pulso = 0.25
+		_fuego_dps = 0.0
+		if is_player:
+			get_tree().call_group("hud", "toast", "TE ESTÁS QUEMANDO")
+	fuego_t = maxf(fuego_t, seg)
+	_fuego_dps = maxf(_fuego_dps, dps)
+	_fuego_de = quien
+func _arde(delta: float) -> void:
+	fuego_t -= delta
+	_fuego_pulso -= delta
+	if _fuego_pulso > 0.0:
+		return
+	_fuego_pulso += 0.25
+	var alto := randf_range(0.35, 1.35) * (0.6 if crouching else 1.0)
+	var p := global_position + Vector3(randf_range(-0.2, 0.2), alto, randf_range(-0.2, 0.2))
+	if not (is_player and brazos != null and brazos.activo):      # en 1.ª persona taparía la vista: se siente en la vida y en el aviso
+		HUMO.llama(p, Vector3.UP, 1.1, 0.34)
+		if randf() < 0.5:
+			HUMO.pega("ropa", p + Vector3.UP * 0.3, Vector3.UP, 1.6)
+	take_damage({"damage": _fuego_dps * 0.25, "type": "fire", "zone": "torso", "point": p, "dir": Vector3.UP, "shooter": _fuego_de if is_instance_valid(_fuego_de) else null})
+
 func revivir(donde: Vector3) -> bool:
+	fuego_t = 0.0
 	shoulder_left = false                    # vuelve con el arma en el hombro de siempre
 	_hay_lado = false
 	_lado_mov = false

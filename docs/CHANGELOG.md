@@ -1,5 +1,28 @@
 # Registro de cambios
 
+## 0.99.5 Munición que hace lo que dice, humo en remolino, piezas de cada arma y munición gratis fuera de la extracción
+Pedido del dueño (25/12/2026): «Las escopetas no tiran el cartucho que dicen… ¿Todos esos tipos de municiones que tienen los fusiles hacen lo que dicen? auditá eso»; «en vez de ver fuegos de las balas… como un humo… Black Veil… hacen un remolino atrás de cada munición»; en las otras partidas «no se paga munición… hay un tope… si morís se reinicia»; «cada arma lleva sus elementos. Otra arma no la ocupa».
+
+**Auditoría: qué era cierto antes de esta versión**
+
+| Lo que decía | Lo que pasaba |
+|---|---|
+| Elegir la munición | Sólo valía en la incursión: en los otros nueve modos todas las armas salían con la común |
+| Cartuchos de escopeta | Las ocho escopetas tenían el mismo daño (14 por posta); el balón tenía el alcance de las postas y menos fuerza contra un chaleco que una sola; el balón perforante no vencía ni un chaleco liviano; explosivo no había |
+| Perforante «atraviesa paredes» | Falso: ninguna bala atravesaba nada |
+| Trazante | Se veía igual que las demás |
+| Incendiaria | No quemaba |
+| Punta hueca y flor | Cierto |
+| Cambiar de tipo en la mochila | Convertía gratis las balas ya cargadas |
+
+- **Cada bala hace lo suyo** (`piezas.cifras`, `c90_shots.fire`): la perforante atraviesa según material y espesor y pierde fuerza; la incendiaria y el aliento de dragón dejan al herido quemándose; la explosiva revienta con radio; la trazante deja su línea roja. La tabla está en `docs/NIGHTFALL.md` §8 y la tienda muestra las cifras reales del arma elegida.
+- **Ocho escopetas distintas** en daño, postas, alcance, apertura y cartuchos. La recortada, la semiautomática y la plana automática ya no hacen ruido de bomba. La vaina que salta y la que se carga tienen el color de su cartucho.
+- **Humo en vez de fuego** (`systems/fx/humo.gd`): dos hebras que giran detrás de cada bala y se deshacen en 0,75 s, y donde pega una bocanada del color del material con pedacitos, sin chispas. Toma la luz del lugar: a oscuras no brilla. El fogonazo del caño sigue, chico; fuego sólo en el aliento de dragón, la explosiva y lo que se quema.
+- **Fuera de la incursión, munición gratis con tope por vida** (`systems/modes/dotacion.gd`): se entra con las armas, piezas y protección propias sin arriesgarlas. Topes y reposición en `docs/MAPAS_Y_MODOS.md` §3.
+- **Las piezas son de cada arma** (`tienda.gd`, clave `pzt:<arma>`). Las que ya estaban puestas quedan en el arma que las tenía; las del alijo siguen sueltas hasta que se pongan en una.
+- **Dos errores encontrados al auditar:** un rival que gastaba toda su munición no volvía a tirar nunca (la recarga se escribía en otro lado); y, revisando un mueble con algo tirado al lado, a veces se abría el mueble en vez de lo tirado.
+- **Verificado en el contenedor:** `tests/municion.tscn` (nueva): munición por modo, topes, vuelta al morir, protección, doce casos de pared, puerta blindada, fuego, explosión, 300 tiros sin crear nodos y piezas por arma. Batería completa, siete mapas y torre en 0 fallas. El humo se miró en fotos (LAB-02 y torre). **No se probó en el teléfono**: falta ver cómo queda ahí y cuánto cuesta en un tiroteo con varios.
+
 ## 0.99.4 Sonidos de combate: cada calibre, cada material, los cuerpos y las balas que pasan; láser rojo o verde
 Pedido del dueño (25/12/2026): «¿pusiste que los fusiles llevan láser sólo verde? ¿O puedo meterle rojo si quiero? ¿Tenemos sonidos de las armas con silenciadores y sin, por tipo de arma? ¿Y los disparos que pasan cerca? ¿Los impactos en pared, madera, chapas, suelo, cuerpos? … hacelos bien, algunas armas usan los mismos sonidos así que podés reutilizar».
 - **Lo que había:** un solo sonido con silenciador para todas las armas; toda bala sonaba a hormigón, pegara donde pegara (los archivos de madera, metal y tierra estaban y nadie los usaba); un solo sonido para los cuerpos y uno para las que pasan. YAMNet (un analizador de sonido) tomaba los disparos de 5,56, 9 mm, pistola y magnum por «batería electrónica».

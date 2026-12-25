@@ -18,7 +18,7 @@ const BLANDO := 1.6                         ## la tela del chaleco en los costad
 const CALIBRE := {"380": [1.0, 0.020], "9x19": [1.25, 0.018], "40sw": [1.3, 0.018], "45acp": [1.35, 0.020], "38sp": [1.1, 0.020], "357": [1.75, 0.016], "44mag": [2.0, 0.016], "454": [2.3, 0.015],
 	"50ae": [2.15, 0.018], "46x30": [2.35, 0.020], "57x28": [2.35, 0.018], "556": [3.05, 0.010], "762x39": [3.15, 0.011], "762x51": [3.95, 0.007], "308": [4.0, 0.007], "300wm": [4.6, 0.005],
 	"338": [5.4, 0.004], "50bmg": [8.0, 0.002], "12ga": [1.2, 0.055]}
-const PUNTA := {"hp": -0.75, "fl": -0.55, "std": 0.0, "tr": 0.15, "in": 0.3, "ap": 1.25}
+const PUNTA := {"hp": -0.75, "fl": -0.55, "std": 0.0, "tr": 0.15, "in": 0.3, "ap": 1.25}      ## (de escopeta: «fuerza» de cada cartucho en data/ammo.json)
 const ROMPE := {"hp": 0.7, "fl": 0.8, "std": 1.0, "tr": 1.0, "in": 1.25, "ap": 1.3}
 ## Lo que cuesta no llevar nada ahí (multiplica el daño de la zona).
 const DESNUDO := {"torso": 1.30, "pelvis": 1.70, "neck": 1.25, "head": 1.15, "arm": 1.10}
@@ -26,12 +26,15 @@ const DESNUDO := {"torso": 1.30, "pelvis": 1.70, "neck": 1.25, "head": 1.15, "ar
 static func fuerza(info: Dictionary) -> float:
 	var c := [1.3, 0.02]
 	var q = info.get("shooter")
+	var propia := info.has("fuerza")                             # los cartuchos de escopeta traen la suya: un balón no es una posta (data/ammo.json)
 	if str(info.get("type", "")) != "fragment" and q is Node and is_instance_valid(q) and q.has_method("weapon"):
 		var w = q.weapon()
 		if w != null:
 			c = CALIBRE.get(_cal(w.id), c)
+	if propia:
+		c = info.fuerza
 	var afx: Dictionary = info.get("ammo_fx", {})
-	var f: float = c[0] + (float(PUNTA.get(str(afx.get("type", "std")), 0.0)) * (0.5 if c[0] < 2.0 else 1.0))
+	var f: float = c[0] + (0.0 if propia else float(PUNTA.get(str(afx.get("type", "std")), 0.0)) * (0.5 if c[0] < 2.0 else 1.0))
 	var d := float(info.get("distance", 10.0))
 	f -= maxf(d - 3.0, 0.0) * float(c[1])
 	return f - (0.8 if bool(info.get("ricochet", false)) else 0.0)
@@ -180,6 +183,8 @@ static func absorbe(a, zona: String, amount: float, info: Dictionary) -> float:
 static func simulada(a, w, d: float, dano: float) -> float:
 	var ar: Dictionary = a.armor
 	var c: Array = CALIBRE.get(_cal(w.id), [1.3, 0.02]) if w != null else [1.3, 0.02]
+	if w != null and w.stats.has("fuerza"):
+		c = w.stats.fuerza
 	var f: float = c[0] - maxf(d - 3.0, 0.0) * float(c[1])
 	var s := 0.0
 	for z in [["vest", 0.62], ["helmet", 0.16], ["ingle", 0.10], ["hombros", 0.12]]:

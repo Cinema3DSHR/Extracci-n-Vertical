@@ -266,7 +266,7 @@ static func desplegar(a) -> void:
 
 # ------------------------------------------------------------------------------------------------ volver
 
-## Un arma traída: tuya si no la tenías (con sus piezas); si ya la tenías, se cobra y las piezas van sueltas al alijo.
+## Un arma traída: tuya si no la tenías (con sus piezas); si ya la tenías, se cobra y las piezas que te faltaban quedan para la tuya (las repetidas también se cobran).
 static func _arma_a_casa(id: String, r: Dictionary) -> void:
 	var wid := id.substr(2).get_slice("+", 0)
 	var pz := PZ.de_id(id)
@@ -275,9 +275,10 @@ static func _arma_a_casa(id: String, r: Dictionary) -> void:
 		TIENDA._fijar(wid, pz)
 		r.armas.append(str(Firearm.all_stats()[wid].name))
 		return
-	for l in pz:
-		Profile._stash_add("pz_" + str(pz[l]), 1)
 	var v := int(Profile.weapon_price(wid) * 0.4)
+	for l in pz:
+		if not TIENDA.es_de(wid, str(pz[l])):
+			v += int(int(PZ.ficha(str(pz[l])).precio) * 0.4)
 	r.cobro += v
 	r.vendidas.append(str(Firearm.all_stats()[wid].name))
 
@@ -310,6 +311,8 @@ static func volver(a, r: Dictionary, iniciales: Array) -> void:
 		var w: Firearm = a.weapons[s]
 		if w.id in iniciales and Profile.owned.has(w.id):
 			TIENDA._fijar(w.id, PZ.de(w))
+			for i in guardadas(w):
+				TIENDA.es_de(w.id, str(i))
 		else:
 			_arma_a_casa(PZ.id_arma(w.id, PZ.de(w)), r)
 	var llevo: Array = a.weapons.values().map(func(w): return w.id)
@@ -369,9 +372,10 @@ const BASICAS := ["m4a1", "m1911"]
 static func _perder_arma(e: String, r: Dictionary) -> void:
 	if not e in BASICAS:
 		Profile.owned.erase(e)
-	if not e in BASICAS or not TIENDA.piezas(e).is_empty():
+	var puestas: Array = TIENDA.piezas(e).values()
+	if not e in BASICAS or not puestas.is_empty():
 		r.perdido.append(str(Firearm.all_stats()[e].name))
-	Profile.selected.erase("pz:" + e)
+	TIENDA.perder(e, puestas)
 
 ## Siempre se puede volver a entrar: dos armas, chaleco, mochila y cinturón básicos.
 static func _minimo() -> void:
@@ -387,20 +391,25 @@ static func _minimo() -> void:
 
 # ------------------------------------------------------------------------------------------------ piezas en plena partida
 
-## Monta una pieza de la mochila en un arma que lleva; la que estaba va a la mochila (si no entra, no se cambia).
+## Monta una pieza de la mochila en un arma que lleva: queda de esa arma. La que estaba se guarda con el arma (no pasa a otra: cada arma lleva las suyas).
+static func guardadas(w) -> Array:
+	return w.get_meta("guardadas") if w != null and w.has_meta("guardadas") else []
+static func _guardar_en(w, pieza: String) -> void:
+	w.set_meta("guardadas", guardadas(w).filter(func(i): return i != pieza) + [pieza])
 static func montar(a, lugar: String, pieza: String) -> String:
 	var w: Firearm = a.weapons.get(lugar)
 	var id := "pz_" + pieza
-	if w == null or a.inventory.count(id) < 1 or not PZ.admite(w.id, pieza):
+	var suya: bool = pieza in guardadas(w)
+	if w == null or (not suya and a.inventory.count(id) < 1) or not PZ.admite(w.id, pieza):
 		return "Esa pieza no va en esta arma"
 	var pz := PZ.de(w).duplicate()
 	var l := str(PZ.ficha(pieza).s)
-	a.inventory.remove(id, 1)
-	if pz.has(l):
-		if REJ.entran(a, "pz_" + str(pz[l]), 1) < 1:
-			a.inventory.add(id, 1)
-			return "No hay lugar para la pieza que sacás"
-		a.inventory.add("pz_" + str(pz[l]), 1)
+	if suya:
+		w.set_meta("guardadas", guardadas(w).filter(func(i): return i != pieza))
+	else:
+		a.inventory.remove(id, 1)
+	if pz.has(l) and str(pz[l]) != pieza:
+		_guardar_en(w, str(pz[l]))
 	pz[l] = pieza
 	_con_piezas(a, w, pz)
 	return "%s: %s" % [str(w.stats.get("name", w.id)), PZ.nombre(pieza)]
@@ -409,13 +418,11 @@ static func desmontar(a, lugar: String, l: String) -> String:
 	if w == null or not PZ.de(w).has(l):
 		return ""
 	var pz := PZ.de(w).duplicate()
-	var id := "pz_" + str(pz[l])
-	if REJ.entran(a, id, 1) < 1:
-		return "No hay lugar en la mochila"
+	var id := str(pz[l])
 	pz.erase(l)
-	a.inventory.add(id, 1)
+	_guardar_en(w, id)
 	_con_piezas(a, w, pz)
-	return "Sacaste: %s" % PZ.nombre(id.substr(3))
+	return "Sacaste: %s (queda con el arma)" % PZ.nombre(id)
 static func _con_piezas(a, w: Firearm, pz: Dictionary) -> void:
 	var sobra := PZ.poner(w, pz)
 	if sobra > 0:

@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const MenuS := preload("res://systems/ui/menu_principal.gd")
+const HUMO := preload("res://systems/fx/humo.gd")
 const CONSEJOS := [
 	"Apuntar con MIRA achica la dispersión a la mitad, pero caminás más lento.",
 	"Tirar en ráfagas cortas: el arma sube y se calienta si la dejás apretada.",
@@ -92,6 +93,10 @@ func listo() -> void:
 		for k in ks:
 			Fx.emit(k, p, Vector3.UP, 0.3)
 		Fx.muzzle(p, Vector3.UP)
+		HUMO.pega("hormigon", p, Vector3.UP)
+		HUMO.llama(p, Vector3.UP)
+		HUMO.estela(p - cam.global_basis.x, p + cam.global_basis.x, 1.0, 2)
+		HUMO.estela(p - cam.global_basis.x, p + cam.global_basis.x, 1.0, 0, true)
 		var br = cam.get_parent().get("brazos") if cam.get_parent() else null
 		if br != null:
 			br.calentar(true)
@@ -99,6 +104,8 @@ func listo() -> void:
 			await get_tree().process_frame
 		if br != null and is_instance_valid(br):
 			br.calentar(false)
+		if HUMO.yo != null:
+			HUMO.yo.limpiar()
 		for k in ks + ["muzzle"]:                                         # ya se dibujaron: se vacían antes de que la foto se vaya
 			for n in Fx._pools[k]:
 				if is_instance_valid(n) and n.emitting:

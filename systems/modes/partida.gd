@@ -187,6 +187,7 @@ func cargar_arma(b) -> void:
 
 func _poner(b, donde: Vector3) -> void:
 	b.vivo = true
+	b.set_meta("juntado", false)
 	b.reiniciar()
 	b.a.global_position = donde
 	b.a.visible = true
@@ -437,10 +438,27 @@ func _physics_process(dt: float) -> void:
 		if b.activo:
 			b.tick(dt)
 
+const DOTACION := preload("res://systems/modes/dotacion.gd")
+var _junta_t := 0.0
+## Pasar por encima de un caído te devuelve balas (una vez cada uno).
+func _juntar(dt: float) -> void:
+	_junta_t -= dt
+	if _junta_t > 0.0 or not yo.vivo or modo == "incursion":
+		return
+	_junta_t = 0.2
+	for b in gente:
+		if b == yo or b.vivo or b.get_meta("juntado", false) or not is_instance_valid(b.a) or b.a.global_position.distance_squared_to(yo.pos()) > 1.7:
+			continue
+		if DOTACION.recoger(yo.a):
+			b.set_meta("juntado", true)
+			preload("res://systems/audio/espacio.gd").sonar("nf_mochila", yo.pos() + Vector3.UP * 0.6, -9.0, 1.15, 3.0, yo.a)
+			juego.hud.toast("MUNICIÓN DEL CAÍDO")
+
 func _process(dt: float) -> void:
 	if fin or yo == null:
 		return
 	transcurrido += dt
+	_juntar(dt)
 	for b in gente:
 		if b == yo:
 			continue

@@ -75,12 +75,12 @@ Q = [
  ("bullpup_3", "Bullpup_3", "Bullpup 5,56",                 "rifle", "556",   0.70, 800, True, 30, 2.3, 80, 1.5, 1.4, 1),
  ("bullpup_1", "Bullpup_1", "Bullpup largo 5,56",           "rifle", "556",   0.76, 700, True, 30, 2.4, 95, 1.1, 1.2, 1),
  # --- Escopetas
- ("shotgun_sawed", "Shotgun_SawedOff", "Escopeta recortada de 2 cañones", "shotgun", "12ga", 0.55, 120, False, 2, 2.4, 8, 9.0, 9.0, 12),
- ("shotgun_short", "Shotgun_ShortStock", "Escopeta de corredera culata corta", "shotgun", "12ga", 0.85, 70, False, 5, 3.0, 12, 7.5, 6.5, 8),
+ ("shotgun_sawed", "Shotgun_SawedOff", "Escopeta recortada de 2 cañones", "shotgun", "12ga", 0.55, 120, False, 2, 2.4, 7, 9.5, 9.0, 12),
+ ("shotgun_short", "Shotgun_ShortStock", "Escopeta de corredera culata corta", "shotgun", "12ga", 0.85, 70, False, 5, 3.0, 10, 8.0, 6.5, 9),
  ("shotgun_1", "Shotgun_1", "Escopeta de corredera 12",     "shotgun", "12ga", 1.00, 70,  False, 6, 3.0, 15, 6.5, 6.0, 8),
- ("shotgun_2", "Shotgun_2", "Escopeta táctica de 8 cartuchos", "shotgun", "12ga", 1.10, 75, False, 8, 3.4, 16, 6.0, 5.6, 8),
- ("shotgun_3", "Shotgun_3", "Escopeta semiautomática",     "shotgun", "12ga", 1.10, 200, False, 6, 3.2, 15, 6.8, 6.4, 8),
- ("shotgun_4", "Shotgun_4", "Escopeta de caza",            "shotgun", "12ga", 1.05, 65,  False, 5, 3.0, 25, 4.2, 6.2, 9),
+ ("shotgun_2", "Shotgun_2", "Escopeta táctica de 8 cartuchos", "shotgun", "12ga", 1.10, 75, False, 8, 3.4, 17, 6.0, 5.6, 8),
+ ("shotgun_3", "Shotgun_3", "Escopeta semiautomática",     "shotgun", "12ga", 1.10, 200, False, 6, 3.2, 14, 6.8, 6.4, 8),
+ ("shotgun_4", "Shotgun_4", "Escopeta de caza",            "shotgun", "12ga", 1.05, 65,  False, 5, 3.0, 26, 4.2, 6.2, 9),
  # --- Francotiradores y tiradores
  ("sniper_6", "SniperRifle_6", "Fusil de precisión semiautomático .308", "dmr", "308", 1.20, 140, False, 10, 2.8, 220, 0.5, 3.4, 1),
  ("sniper_3", "SniperRifle_3", "Tirador semiautomático 7,62×51", "dmr", "762x51", 1.25, 180, False, 10, 2.8, 170, 0.6, 3.2, 1),
@@ -95,8 +95,8 @@ Q = [
  ("flat_smg_f", "Flat_SMG_Full", "Subfusil plano 9 mm", "smg", "9x19", 0.55, 750, True, 30, 2.1, 30, 3.0, 2.6, 1),
  ("flat_rifle_a", "Flat_Rifle_Assault", "Fusil de asalto plano 5,56", "rifle", "556", 0.95, 750, True, 30, 2.3, 85, 1.7, 1.5, 1),
  ("flat_rifle_b", "Flat_Rifle_Battle", "Fusil de batalla plano 7,62×51", "rifle", "762x51", 1.00, 600, True, 20, 2.6, 110, 1.8, 2.8, 1),
- ("flat_shotgun_p", "Flat_Shotgun_Pump", "Escopeta plana de corredera", "shotgun", "12ga", 1.00, 70, False, 7, 3.2, 15, 6.5, 6.2, 8),
- ("flat_shotgun_a", "Flat_Shotgun_Auto", "Escopeta plana automática", "shotgun", "12ga", 0.95, 180, False, 8, 3.0, 15, 6.8, 6.0, 8),
+ ("flat_shotgun_p", "Flat_Shotgun_Pump", "Escopeta plana de corredera", "shotgun", "12ga", 1.00, 70, False, 7, 3.2, 14, 6.6, 6.2, 9),
+ ("flat_shotgun_a", "Flat_Shotgun_Auto", "Escopeta plana automática", "shotgun", "12ga", 0.95, 180, False, 8, 3.0, 13, 7.2, 6.0, 9),
  ("flat_sniper_r", "Flat_Sniper_Rifle", "Fusil de cerrojo plano .308", "sniper", "308", 1.10, 40, False, 5, 3.2, 230, 0.3, 5.4, 1),
  ("flat_sniper_m", "Flat_Sniper_Material", "Fusil antimaterial plano .50 BMG", "sniper", "50bmg", 1.35, 55, False, 10, 4.0, 380, 0.3, 9.0, 1),
 ]
@@ -108,6 +108,8 @@ SOUND = {"pistol": ("bv_pistol_shot", "bv_pistol_reload", None), "smg": ("shot_s
          "rifle": ("bv_rifle_shot", "bv_rifle_reload", None), "dmr": ("bv_dmr_shot", "bv_rifle_reload", None),
          "sniper": ("bv_sniper_shot", "bv_bolt_reload", "bv_bolt_cycle"), "shotgun": ("shot_shotgun", "shell_in", "pump")}
 NOISE = {"pistol": 0, "smg": -2, "rifle": 0, "dmr": 4, "sniper": 8, "shotgun": 4}
+# escopetas: daño de cada posta según el largo y el choque del caño (cañones cortos queman menos pólvora adentro; la de caza junta y pega más)
+DANO_POSTA = {"shotgun_sawed": 11, "shotgun_short": 12, "shotgun_1": 14, "shotgun_2": 15, "shotgun_3": 12, "shotgun_4": 16, "flat_shotgun_p": 14, "flat_shotgun_a": 12}
 CLASSMUL = {"pistol": 0.5, "smg": 0.8, "rifle": 0.65, "dmr": 0.7, "sniper": 0.75, "shotgun": 0.7}
 
 def tier_of(price):
@@ -121,7 +123,7 @@ def entry(q):
     cname, energy, dmg, pen, ric, speed, noise = CAL[cal]
     d = dmg
     if cls == "shotgun":
-        d = 14 if wid != "shotgun_sawed" else 14
+        d = DANO_POSTA[wid]
     snd, rsnd, cyc = SOUND[cls]
     dps = d * pellets * rpm / 60.0
     metric = dps * (0.6 if pellets > 1 else 1.0) + 1.2 * d * (pellets ** 0.6)
@@ -131,7 +133,7 @@ def entry(q):
          "caliber": cname, "mag": mag, "reserve": mag * 3, "rpm": rpm, "auto": auto, "damage": d, "pellets": pellets, "speed": speed,
          "drag": 0.05 if cls != "shotgun" else 0.5, "spread": spread, "recoil": recoil, "reload": reload_, "sound": snd, "reload_sound": rsnd,
          "noise": noise + NOISE[cls], "penetration": pen, "ricochet": ric, "price": price, "range": rng, "tier": tier_of(price)}
-    if cyc:
+    if cyc and wid not in ("shotgun_sawed", "shotgun_3", "flat_shotgun_a"):      # las que no se bombean
         e["cycle_sound"] = cyc
     if cls == "sniper":
         e["scope"] = False

@@ -324,17 +324,17 @@ func _detalle() -> void:
 				tx = "EL ALIJO ESTÁ LLENO"
 			var si: bool = plata and lugar and not q.cerrado
 			a.append([tx, "tienda" if si else "candado", func(): _hacer(TIENDA.comprar(id), "Comprado: %s." % q.nom), si, si])
-			if id.begins_with("pz_") and si:
+			if id.begins_with("pz_") and plata and not q.cerrado:              # cada pieza queda en el arma donde se pone
 				for s in ["primary", "secondary"]:
 					var w := str(Profile.equipped.get(s, ""))
-					if w != "" and PZ.admite(w, id.substr(3)):
-						a.append(["COMPRAR Y PONER EN %s" % str(Firearm.all_stats()[w].name).to_upper(), "ajustes", func(): _hacer(TIENDA.comprar(id) and TIENDA.montar(w, id.substr(3)), "Puesta en tu %s." % str(Firearm.all_stats()[w].name)), false, true])
+					if w != "" and PZ.admite(w, id.substr(3)) and not id.substr(3) in TIENDA.propias(w):
+						a.append(["COMPRAR Y PONER EN %s" % str(Firearm.all_stats()[w].name).to_upper(), "ajustes", func(): _hacer(TIENDA.comprar_para(w, id.substr(3)), "Puesta en tu %s." % str(Firearm.all_stats()[w].name)), false, true])
 			if id.begins_with("ammo:"):
 				var l := Profile.owned.filter(func(w): return Ammo.item_id(str(w), "std").trim_suffix("_std") == id.substr(5, id.length() - 5 - id.get_slice("_", id.get_slice_count("_") - 1).length() - 1))
 				_pide.add_child(_nota("Para tu " + ", ".join(l.map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 3))))
 			elif id.begins_with("pz_"):
 				var l2 := Profile.owned.filter(func(w): return PZ.admite(str(w), id.substr(3)))
-				_pide.add_child(_nota("Va en tu " + ", ".join(l2.map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 4)) if not l2.is_empty() else "Ninguna de tus armas la admite."))
+				_pide.add_child(_nota("Queda en el arma donde la pongas. Va en tu " + ", ".join(l2.map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 4)) if not l2.is_empty() else "Ninguna de tus armas la admite."))
 		"paquete":
 			var sum := 0
 			for id in q.b.items:

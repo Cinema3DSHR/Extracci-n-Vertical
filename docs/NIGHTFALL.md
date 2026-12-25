@@ -66,7 +66,19 @@ adrenalina y placa de repuesto. Cada uno tarda lo suyo, se ve en la mano y se co
 * **Miras** (campos en el `_doc` de `piezas.json`; cómo se dibujan, `docs/PRIMERA_PERSONA.md`): sin aumento — mecánicas, mini RMR, tubo, compacta 25 mm, micro solar, reflex abierta, holográfica, panorámica HUD;
   con el aumento en la lente — prismática 4×, variable 1-6×, doble 3× con punto rojo, balística 5× con telémetro, nocturna y térmica; a pantalla completa — la larga, sólo en los nueve de precisión.
 * **Láser** (0.99.3): se compra o se encuentra, uno por tipo de arma — fusil, subfusil, escopeta y pistola —, con el rayo rojo o verde a elección (0.99.4). Los de precisión y los revólveres no llevan. Sale del aparato, no del caño, y no cambia de lado con el hombro. Sin láser, una marca chica que se elige en AJUSTES › CÁMARA.
-* **Munición por niveles** y por calibre: estándar, trazante, punta hueca, flor, incendiaria y perforante. Cambia la fuerza contra la protección, el daño y el precio.
+* **Cada arma tiene sus piezas** (0.99.5). La que se compra o se pone en un arma queda de esa arma: se saca y se vuelve a poner gratis, pero otra no la usa. Una pieza encontrada llega suelta y se elige en qué arma se pone, una sola vez. Vender o perder el arma se lleva las suyas (perderla en la torre, sólo las que tenía puestas).
+* **Munición de fusil, pistola y subfusil** (daño contra la estándar): trazante ×1, trazo rojo; punta hueca ×1,3, más sangrado, floja contra placa; flor ×1,55, quiebra hueso, peor contra placa; incendiaria ×1,1 y quema 15 en 3 s; perforante ×1,12, vence placas y atraviesa puertas, madera, durlock y chapa (con fusil, paredes finas). Las puertas blindadas no las atraviesa ninguna.
+* **Cartuchos del 12**, con la escopeta de corredera de ejemplo (cada una de las ocho tiene sus cifras):
+
+  | Cartucho | Qué hace | Alcance |
+  |---|---|---|
+  | Postas | 8 bolas de 14; se abre | 15 m |
+  | Balón | un plomo de 70 | 45 m |
+  | Dardos | 20 de 5, juntos; pasan chaleco liviano y casco | 24 m |
+  | Aliento de dragón | 8 de 8 y quema 36 en 4 s aunque haya chaleco | 10 m |
+  | Balón perforante | un plomo de acero de 50; vence placas, atraviesa puertas y tabiques | 60 m |
+  | Explosiva | 36 y revienta: hasta 62 a 2,2 m a la redonda, vos incluido | 45 m |
+* **La munición se paga sólo acá.** En los otros modos es gratis y con tope por vida (`docs/MAPAS_Y_MODOS.md` §3).
 * **Granadas:** salen de la mano en el cuadro en que la animación la suelta.
 * **Telas:** 16 camuflajes para traje, chaleco, casco, mochila y cinturón; algunos ayudan a que tarden más en verte en ciertos lugares.
 

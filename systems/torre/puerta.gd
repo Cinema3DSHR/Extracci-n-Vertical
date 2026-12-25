@@ -83,6 +83,8 @@ func armar(r: Dictionary, donde: Vector3, rot: float, t) -> void:
 	var w := float(r.w) - 0.06
 	setup(donde, w, rot, float(r.alto) - 0.03)
 	leaf.set_meta("surface", "wood" if _tipo == "madera" else "metal")
+	if _tipo in ["blindada", "ascensor"]:                 # ni la perforante la pasa
+		leaf.set_meta("blindado", true)
 	for c in leaf.get_children():
 		if c is MeshInstance3D:
 			leaf.remove_child(c)
@@ -101,6 +103,8 @@ func armar(r: Dictionary, donde: Vector3, rot: float, t) -> void:
 		sb.collision_layer = 1
 		sb.collision_mask = 0
 		sb.set_meta("surface", leaf.get_meta("surface"))
+		if leaf.has_meta("blindado"):
+			sb.set_meta("blindado", true)
 		sb.rotation.y = PI
 		_hoja2.add_child(sb)
 		var cs := CollisionShape3D.new()

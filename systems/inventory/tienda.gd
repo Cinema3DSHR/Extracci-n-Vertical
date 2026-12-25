@@ -33,6 +33,8 @@ static func nivel_pide(id: String) -> int:
 	if id.begins_with("eq_"):
 		return Progression.gear_min_level(id.substr(3))
 	if id.begins_with("ammo:"):
+		if id == "ammo:12ga_fl":
+			return 9
 		return {"in": 4, "ap": 7}.get(id.get_slice("_", id.get_slice_count("_") - 1), 1)
 	return 1
 ## ¿Hay lugar en el alijo para una más?
@@ -79,7 +81,11 @@ static func agrandar_caja() -> bool:
 static func vale(e: Dictionary) -> int:
 	var id := str(e.id)
 	match str(e.t):
-		"weapon": return int(Profile.weapon_price(id) * 0.4) + int(PZ.valor(piezas(id)) * 0.4)
+		"weapon":                                                # con todas sus piezas, puestas y guardadas: se van con ella
+			var v := 0
+			for i in propias(id):
+				v += int(PZ.ficha(str(i)).precio)
+			return int(Profile.weapon_price(id) * 0.4) + int(v * 0.4)
 		"gear":
 			var d := Gear.def(id)
 			return int(float(d.price) * 0.4 * (1.0 if float(d.get("dur", 0)) <= 0.0 else 0.25 + 0.75 * clampf(float(e.get("dur", d.dur)) / float(d.dur), 0.0, 1.0)))
@@ -99,6 +105,7 @@ static func vender(e: Dictionary) -> int:
 				return -1
 			Profile.owned.erase(id)
 			Profile.selected.erase("pz:" + id)
+			Profile.selected.erase("pzt:" + id)
 		"gear":
 			if int(e.idx) < 0 or int(e.idx) >= Profile.gear.size():
 				return -1
@@ -157,6 +164,10 @@ static func reparar(p) -> bool:
 	return true
 
 # ------------------------------------------------------------------------------------------------ piezas de las armas propias
+#
+# CADA ARMA LLEVA LAS SUYAS (dueño 25/12/2026: «cada arma se edita por separado… otra arma no la ocupa»). `selected["pz:"+arma]` = lo que tiene puesto;
+# `selected["pzt:"+arma]` = todas las que son de ella, puestas o guardadas. Una pieza suelta (comprada en la tienda o traída de la torre) se puede poner en cualquier
+# arma que la admita, una sola vez: desde ahí es de esa arma. Sacarla la guarda con el arma; volver a ponérsela no cuesta nada.
 
 static func piezas(arma: String) -> Dictionary:
 	var g: Dictionary = Profile.selected.get("pz:" + arma, {})
@@ -173,28 +184,66 @@ static func _fijar(arma: String, pz: Dictionary) -> void:
 		Profile.selected.erase("pz:" + arma)
 	else:
 		Profile.selected["pz:" + arma] = pz
-## Monta una pieza suelta del alijo; la que estaba vuelve al alijo.
+	for l in pz:
+		es_de(arma, str(pz[l]))
+
+## Todas las piezas de esa arma (las puestas también).
+static func propias(arma: String) -> Array:
+	var o: Array = (Profile.selected.get("pzt:" + arma, []) as Array).filter(func(i): return not PZ.ficha(str(i)).is_empty() and PZ.admite(arma, str(i)))
+	for i in piezas(arma).values():
+		if not i in o:
+			o.append(i)
+	return o
+## La pieza queda en esa arma. Falso si ya tenía una igual.
+static func es_de(arma: String, pieza: String) -> bool:
+	var l: Array = Profile.selected.get("pzt:" + arma, [])
+	if pieza in l:
+		return false
+	Profile.selected["pzt:" + arma] = l + [pieza]
+	return true
+## Se perdió el arma: se van las que tenía puestas; las guardadas esperan a que consigas otra igual.
+static func perder(arma: String, puestas: Array) -> void:
+	var l: Array = (Profile.selected.get("pzt:" + arma, []) as Array).filter(func(i): return not i in puestas)
+	Profile.selected.erase("pz:" + arma)
+	if l.is_empty():
+		Profile.selected.erase("pzt:" + arma)
+	else:
+		Profile.selected["pzt:" + arma] = l
+
+## Pone una pieza: propia del arma (gratis) o suelta del alijo (queda de esta arma). La que estaba se guarda con el arma.
 static func montar(arma: String, pieza: String) -> bool:
 	REJ.al_dia()
-	if Profile._stash_have("pz_" + pieza) < 1 or not PZ.admite(arma, pieza):
+	if not PZ.admite(arma, pieza):
 		return false
 	var pz := piezas(arma)
+	if not pieza in propias(arma):
+		if Profile._stash_have("pz_" + pieza) < 1:
+			return false
+		Profile._stash_take("pz_" + pieza, 1)
+	for i in pz.values():
+		es_de(arma, str(i))
 	var l := str(PZ.ficha(pieza).s)
-	Profile._stash_take("pz_" + pieza, 1)
-	if pz.has(l):
-		Profile._stash_add("pz_" + str(pz[l]), 1)
 	pz[l] = pieza
 	if l == "laser":
 		Settings.laser = true                           # recién puesto, prendido
 	_fijar(arma, pz)
 	_listo()
 	return true
+## Comprarla para un arma y dejarla puesta: no pasa por el alijo.
+static func comprar_para(arma: String, pieza: String) -> bool:
+	var id := "pz_" + pieza
+	var p := precio(id)
+	if p <= 0 or Profile.credits < p or Progression.level() < nivel_pide(id) or not PZ.admite(arma, pieza) or pieza in propias(arma):
+		return false
+	Profile.credits -= p
+	es_de(arma, pieza)
+	return montar(arma, pieza)
 static func desmontar(arma: String, lugar: String) -> bool:
 	REJ.al_dia()
 	var pz := piezas(arma)
 	if not pz.has(lugar):
 		return false
-	Profile._stash_add("pz_" + str(pz[lugar]), 1)
+	es_de(arma, str(pz[lugar]))
 	pz.erase(lugar)
 	_fijar(arma, pz)
 	_listo()

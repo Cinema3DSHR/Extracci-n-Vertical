@@ -10,6 +10,7 @@ signal boton(n: String)                    ## botones que resuelve la partida (c
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
 
 ## id → [icono, radio, leyenda, nombre largo (editor de controles), posición de fábrica en fracciones de pantalla]
 const BOTONES := {
@@ -422,7 +423,7 @@ func _draw() -> void:
 	if w:
 		var x := K.pinta(self, str(w.mag), Vector2(cx + 24, y), 32, K.ROJO if w.mag == 0 else (K.FUERTE if bajo else K.TEXTO), 0, 700)
 		K.pinta(self, "/ %d" % w.reserve, Vector2(cx + 32 + x, y), 19, K.SUAVE, 0, 500)
-		K.pinta(self, str(w.stats.get("name", "")).to_upper(), Vector2(cx + 24, y - 28), 14, K.SUAVE, 0, 500)
+		K.pinta(self, (str(w.stats.get("name", "")) + ("" if w.ammo_type == "std" else " · " + PZ.nombre_bala(w.id, w.ammo_type))).to_upper(), Vector2(cx + 24, y - 28), 14, K.SUAVE, 0, 500)
 	else:
 		K.pinta(self, "CUCHILLO" if player.current == "knife" else "PUÑOS", Vector2(cx + 24, y), 24, K.TEXTO, 0, 600)
 	# ---- sin láser en el arma: la marca de adónde va el tiro (AJUSTES › CÁMARA: punto, círculo, cruz o nada)

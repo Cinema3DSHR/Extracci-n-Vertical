@@ -26,7 +26,7 @@
    "spread": 0.95,
    "noise": 2,
    "price": 1.6,
-   "text": "Deja una estela luminosa: se ve adónde van los tiros.",
+   "text": "Deja un trazo rojo que se ve hasta el blanco: sabés adónde van tus tiros. Agrupa un poco mejor.",
    "bone": 1.0,
    "wound": 1.0,
    "blood": 1.0,
@@ -42,7 +42,7 @@
    "spread": 1.0,
    "noise": 0,
    "price": 1.3,
-   "text": "Se abre al impactar: más daño, orificio más grande y más sangre; atraviesa poco.",
+   "text": "Se abre al entrar: más daño y más sangrado. Una placa la frena fácil.",
    "bone": 1.25,
    "wound": 1.5,
    "blood": 1.5,
@@ -58,28 +58,33 @@
    "spread": 0.9,
    "noise": 2,
    "price": 4.2,
-   "text": "Núcleo de acero: atraviesa paredes y coberturas y rompe el hueso por el medio.",
+   "text": "Núcleo de acero: vence placas y atraviesa puertas, madera, durlock y chapa; con fusil, también paredes finas.",
    "bone": 1.45,
    "wound": 0.8,
    "blood": 0.9,
    "organ": 1.0,
-   "burst": false
+   "burst": false,
+   "muro": 1
   },
   "in": {
    "name": "Incendiaria",
-   "dmg": 1.25,
+   "dmg": 1.1,
    "pen": 0.7,
    "ric": 0.4,
    "speed": 0.98,
    "spread": 1.0,
    "noise": 4,
    "price": 3.0,
-   "text": "Estalla al entrar: revienta órganos y partes del cuerpo, quema y destroza la ropa.",
-   "bone": 1.7,
-   "wound": 2.1,
-   "blood": 2.0,
+   "text": "Prende la ropa: el herido sigue quemándose 3 segundos. Deja un trazo naranja.",
+   "bone": 1.2,
+   "wound": 1.5,
+   "blood": 1.2,
    "organ": 2.2,
-   "burst": true
+   "burst": true,
+   "quema": [
+    3.0,
+    5.0
+   ]
   },
   "fl": {
    "name": "Punta de flor",
@@ -90,7 +95,7 @@
    "spread": 1.0,
    "noise": 0,
    "price": 2.0,
-   "text": "Se abre en pétalos: el máximo daño, huesos astillados, orificio enorme y mucha sangre.",
+   "text": "Se abre en pétalos: el mayor daño, quiebra huesos y sangra mucho. Contra una placa rinde poco.",
    "bone": 1.9,
    "wound": 2.7,
    "blood": 2.5,
@@ -108,92 +113,140 @@
    "spread": 1.0,
    "noise": 0,
    "price": 1.0,
-   "text": "8-9 perdigones: devastadora de cerca.",
+   "text": "Un puñado de bolas de plomo que se abre: demoledora de cerca, poca cosa de lejos o contra una placa.",
    "bone": 1.0,
    "wound": 1.0,
    "blood": 1.0,
    "organ": 1.0,
-   "burst": false
-  },
-  "tr": {
-   "name": "Postas trazantes",
-   "dmg": 1.0,
-   "pen": 1.0,
-   "ric": 1.0,
-   "speed": 1.0,
-   "spread": 1.0,
-   "noise": 2,
-   "price": 1.6,
-   "text": "Perdigones con estela luminosa.",
-   "bone": 1.0,
-   "wound": 1.0,
-   "blood": 1.0,
-   "organ": 1.0,
-   "burst": false
+   "burst": false,
+   "postas": 1.0,
+   "fuerza": [
+    1.2,
+    0.055
+   ]
   },
   "hp": {
-   "name": "Balón (slug)",
+   "name": "Balón",
    "dmg": 5.0,
-   "pen": 1.4,
+   "pen": 3.0,
    "ric": 0.6,
    "speed": 1.2,
    "spread": 0.25,
    "noise": 0,
    "price": 1.3,
-   "text": "Un solo proyectil pesado: mucho daño y más alcance.",
-   "bone": 1.4,
+   "text": "Un solo plomo de 28 gramos: preciso, el triple de alcance y un golpe que se siente aunque lo frene el chaleco.",
+   "bone": 1.5,
    "wound": 1.6,
    "blood": 1.5,
    "organ": 1.2,
-   "burst": false
+   "burst": false,
+   "postas": 0,
+   "alcance": 3.0,
+   "culata": 1.15,
+   "fuerza": [
+    1.75,
+    0.012
+   ]
+  },
+  "tr": {
+   "name": "Dardos",
+   "dmg": 0.36,
+   "pen": 1.6,
+   "ric": 0.7,
+   "speed": 1.3,
+   "spread": 0.7,
+   "noise": 0,
+   "price": 2.2,
+   "text": "Veinte dardos de acero: vuelan más juntos, llegan más lejos y pasan chalecos livianos y cascos. Una placa los frena.",
+   "bone": 0.8,
+   "wound": 0.6,
+   "blood": 0.9,
+   "organ": 1.0,
+   "burst": false,
+   "postas": 2.5,
+   "alcance": 1.6,
+   "fuerza": [
+    2.15,
+    0.035
+   ]
+  },
+  "in": {
+   "name": "Aliento de dragón",
+   "dmg": 0.55,
+   "pen": 0.6,
+   "ric": 0.4,
+   "speed": 0.9,
+   "spread": 1.45,
+   "noise": 4,
+   "price": 3.0,
+   "text": "Una llamarada de magnesio: pega poco, pero prende la ropa 4 segundos aunque haya chaleco. Sólo de cerca.",
+   "bone": 1.0,
+   "wound": 1.4,
+   "blood": 0.8,
+   "organ": 2.2,
+   "burst": true,
+   "postas": 1.0,
+   "alcance": 0.7,
+   "culata": 0.85,
+   "fuerza": [
+    0.9,
+    0.06
+   ],
+   "quema": [
+    4.0,
+    9.0
+   ]
   },
   "ap": {
    "name": "Balón perforante",
-   "dmg": 4.5,
-   "pen": 3.5,
+   "dmg": 3.6,
+   "pen": 14.0,
    "ric": 0.5,
    "speed": 1.3,
    "spread": 0.22,
    "noise": 2,
    "price": 4.2,
-   "text": "Dardo de acero: atraviesa casi todo.",
-   "bone": 1.6,
+   "text": "Dardo de acero macizo: vence una placa de fusil y atraviesa puertas, muebles, chapa y paredes finas.",
+   "bone": 1.4,
    "wound": 0.8,
    "blood": 0.9,
    "organ": 1.0,
-   "burst": false
-  },
-  "in": {
-   "name": "Incendiaria",
-   "dmg": 0.95,
-   "pen": 0.8,
-   "ric": 0.6,
-   "speed": 0.95,
-   "spread": 1.1,
-   "noise": 4,
-   "price": 3.0,
-   "text": "Perdigones incandescentes: se ven, encienden y revientan lo que tocan.",
-   "bone": 1.6,
-   "wound": 2.1,
-   "blood": 2.0,
-   "organ": 2.2,
-   "burst": true
+   "burst": false,
+   "postas": 0,
+   "alcance": 4.0,
+   "culata": 1.1,
+   "fuerza": [
+    3.6,
+    0.012
+   ],
+   "muro": 1
   },
   "fl": {
-   "name": "Balón de pétalos",
-   "dmg": 6.0,
-   "pen": 0.6,
-   "ric": 0.3,
-   "speed": 1.1,
-   "spread": 0.25,
-   "noise": 0,
-   "price": 2.0,
-   "text": "Balón que se abre en pétalos: el mayor daño, huesos astillados.",
-   "bone": 2.0,
-   "wound": 2.8,
-   "blood": 2.5,
+   "name": "Explosiva",
+   "dmg": 2.6,
+   "pen": 1.0,
+   "ric": 0.0,
+   "speed": 0.95,
+   "spread": 0.3,
+   "noise": 8,
+   "price": 6.5,
+   "text": "Granada chica que revienta donde pega: alcanza a todo el que esté a menos de 2 metros, vos incluido.",
+   "bone": 1.6,
+   "wound": 1.8,
+   "blood": 1.2,
    "organ": 1.8,
-   "burst": false
+   "burst": false,
+   "postas": 0,
+   "alcance": 3.0,
+   "culata": 1.2,
+   "fuerza": [
+    1.4,
+    0.01
+   ],
+   "explota": [
+    2.2,
+    62.0
+   ]
   }
  },
  "calibers": {
@@ -1922,12 +1975,12 @@
     "flat_shotgun_a"
    ]
   },
-  "12ga_tr": {
+  "12ga_hp": {
    "caliber": "12ga",
-   "type": "tr",
-   "name": "12 ga · Postas trazantes",
+   "type": "hp",
+   "name": "12 ga · Balón",
    "box": 10,
-   "price": 95,
+   "price": 80,
    "weapons": [
     "shotgun_sawed",
     "shotgun_short",
@@ -1939,12 +1992,29 @@
     "flat_shotgun_a"
    ]
   },
-  "12ga_hp": {
+  "12ga_tr": {
    "caliber": "12ga",
-   "type": "hp",
-   "name": "12 ga · Balón (slug)",
+   "type": "tr",
+   "name": "12 ga · Dardos",
    "box": 10,
-   "price": 80,
+   "price": 130,
+   "weapons": [
+    "shotgun_sawed",
+    "shotgun_short",
+    "shotgun_1",
+    "shotgun_2",
+    "shotgun_3",
+    "shotgun_4",
+    "flat_shotgun_p",
+    "flat_shotgun_a"
+   ]
+  },
+  "12ga_in": {
+   "caliber": "12ga",
+   "type": "in",
+   "name": "12 ga · Aliento de dragón",
+   "box": 10,
+   "price": 180,
    "weapons": [
     "shotgun_sawed",
     "shotgun_short",
@@ -1973,29 +2043,12 @@
     "flat_shotgun_a"
    ]
   },
-  "12ga_in": {
-   "caliber": "12ga",
-   "type": "in",
-   "name": "12 ga · Incendiaria",
-   "box": 10,
-   "price": 180,
-   "weapons": [
-    "shotgun_sawed",
-    "shotgun_short",
-    "shotgun_1",
-    "shotgun_2",
-    "shotgun_3",
-    "shotgun_4",
-    "flat_shotgun_p",
-    "flat_shotgun_a"
-   ]
-  },
   "12ga_fl": {
    "caliber": "12ga",
    "type": "fl",
-   "name": "12 ga · Balón de pétalos",
+   "name": "12 ga · Explosiva",
    "box": 10,
-   "price": 120,
+   "price": 390,
    "weapons": [
     "shotgun_sawed",
     "shotgun_short",

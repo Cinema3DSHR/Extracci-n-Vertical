@@ -71,6 +71,8 @@
 | `rejilla`, `tienda`, `rejilla_ui`, `mochila_ui` (paquete) | Inventario por casillas, precios, trueque y sus pantallas | `Profile`, `Inventory` |
 | `equipo`, `proteccion`, `curar`, `piezas` (paquete) | Equipo a la vista con su tela, protección por lado del cuerpo, curación por herida y piezas de armas | `data/{camuflajes,gear,piezas,montajes}.json` |
 | `espacio` (paquete) | Sonido con lugar: libre, detrás de una pared o de otro piso. `sonar` para pasos, puertas y cajones; `golpe` para impactos, con reproductores aparte | `Sfx` |
+| `humo` (paquete, `systems/fx/`) | Estela en remolino, bocanada por material, pedacitos y llama corta: un MultiMesh por cosa, sin crear nodos. Los shaders no convierten color: en Compatibility un shader sin luz escribe ALBEDO tal cual en la pantalla | `c90_shots`, `c90_actor`, `c90_game` |
+| `dotacion` (paquete, `systems/modes/`) | Munición gratis con tope por vida y equipo propio sin riesgo fuera de la incursión | `partida`, `c90_game` |
 | `rastro` (paquete) | Anota qué se estaba haciendo y con cuánta memoria; tras un cierre, el menú muestra lo último y el motivo de Android | `c90_game`, `main` |
 | `lamina` / `kit_ui` (paquete) | Todas las figuras e iconos de la interfaz en una textura. En la interfaz de la partida usar `K.bloque/marco/disco/aro/figura`, nunca `draw_rect/draw_circle/draw_line` (cada uno es un dibujo aparte), y los textos al final | `tools/ui/lamina_hud.gd` |
 | `lente` (paquete) | Miras con aumento vistas desde el arma: segunda cámara chica y su imagen en el vidrio (`docs/PRIMERA_PERSONA.md`) | `data/piezas.json` (`lente`) |

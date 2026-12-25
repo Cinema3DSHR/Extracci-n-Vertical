@@ -41,6 +41,17 @@ anota los contratos del día (`data/economy.json`: bajas, victorias, tiros a la 
 humana, tiran ráfagas, se cubren para recargar y no atraviesan paredes con la vista. Lejos del jugador se simulan con cuentas simples: por eso
 entran 12. En duelo cada equipo empuja hacia el medio por caminos distintos.
 
+### Con qué se entra (0.99.5, `systems/modes/dotacion.gd`)
+| | NIGHTFALL (extracción) | Los otros nueve modos |
+|---|---|---|
+| Armas, piezas y equipo | los tuyos, y si no salís se pierden | los tuyos, nunca se pierden ni se gastan |
+| Munición | la del alijo: se compra, se encuentra y se gasta | gratis, del tipo elegido en ARMAS, con tope por vida |
+| Al morir | terminó la incursión | volvés con el tope completo |
+| Reponer | revisando muebles y cuerpos | pasando por encima de un caído: 25 % del tope, una vez por cuerpo |
+
+Topes de munición común: fusil y subfusil 120, tirador 60, precisión 30, escopeta 40, pistola 48. La especial, menos: flor e incendiaria 75 %, perforante 50 %; en escopeta, balón y dardos 60 %,
+aliento de dragón 50 %, balón perforante 40 %, explosiva 20 %. Una bala que todavía no se puede comprar por nivel y de la que no hay ninguna en el alijo se cambia por la común.
+
 ## 4. Cómo se hace un mapa
 
 1. **Trazado:** `tools/mapas/<id>.py` (usa `kit.py`, `piezas.py`, `catalogo.py`) escribe `assets/mapas/<id>/mapa.json`: una sola descripción para

@@ -140,7 +140,10 @@ func _sumar(out: Array, id: String, n: int, al: float) -> void:
 			return
 		"MUN", "MUNP":
 			var cal: String = municion[rng.randi() % municion.size()] if not municion.is_empty() and rng.randf() < 0.8 else ["9x19", "556", "762x39", "12ga"][rng.randi() % 4]
-			id = "ammo_%s_%s" % [cal, tipo_bala(suerte(al), id == "MUNP")]
+			var tb := tipo_bala(suerte(al), id == "MUNP")
+			if cal == "12ga" and tb == "ap" and rng.randf() < 0.5:
+				tb = "fl"                                         # la explosiva: tan rara como la perforante
+			id = "ammo_%s_%s" % [cal, tb]
 			if not Inventory.defs().has(id):
 				id = "ammo_%s_std" % cal if Inventory.defs().has("ammo_%s_std" % cal) else "ammo_556_std"
 	for q in out:
@@ -283,7 +286,7 @@ func a_mano(w: Vector3, fw: Vector3, alcance := 0.95) -> Variant:
 				continue
 			if am >= 0 and not c.t in ["cuerpo", "suelo", "entrega"] and torre.ambiente(frente(c))[1] != am:
 				continue
-			var v := g - m * 0.6 - (0.3 if c.t in ["entrega", "suelo", "cuerpo"] else 0.0)   # lo que está tirado al lado de un mueble va primero
+			var v := g - m * 0.6 - (0.5 if c.t in ["entrega", "suelo", "cuerpo"] else 0.0)   # lo que está tirado al lado de un mueble va primero
 			if v < mv:
 				mv = v
 				mejor = c
