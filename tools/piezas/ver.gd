@@ -30,7 +30,6 @@ func _ready() -> void:
 		for q in a[1].split(","):
 			if q != "" and PZ.admite(ids[i], q): pz[str(PZ.ficha(q).s)] = q
 			elif q != "" and PZ.ficha(q).get("s", "") == "mira" and PZ.admite(ids[i], "mira_rmr"): pz["mira"] = "mira_rmr"
-		PZ.con_laser(w)                                               # como la lleva el jugador
 		PZ.poner(w, pz)
 		for mi in w.model.find_children("*", "MeshInstance3D", true, false):      # sin la línea de contorno: con cámara ortogonal sale enorme
 			for k in mi.mesh.get_surface_count():

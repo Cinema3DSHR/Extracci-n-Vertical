@@ -694,7 +694,7 @@ func t_sonido() -> String:
 		if (son._lista.get(son.familia(w), []) as Array).size() < 2:
 			err = "%s no tiene disparo propio (%s)" % [id, son.familia(w)]
 		w.free()
-	for n in ["casing", "impact_concrete", "rec_saca", "rec_p_mete", "step_tile", "bv_dry_fire", "amb_mar", "explosion"]:
+	for n in ["casing", "impact_concrete", "rec_saca", "rec_p_mete", "paso_ceramica_corre_0", "bv_dry_fire", "amb_mar", "explosion"]:
 		if err == "" and not str((Sfx._variants(n)[0] as AudioStream).resource_path).begins_with(son.DIR):
 			err = "«%s» sigue siendo el sonido viejo" % n
 	var antes: int = Sfx._i3

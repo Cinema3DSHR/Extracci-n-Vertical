@@ -179,7 +179,7 @@ func _ver_botones() -> void:
 			"mine": v = on and player != null and player.mines > 0
 			"pack": v = on and con_mochila
 			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
-			"ctx", "ctx2", "linterna": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
+			"ctx", "ctx2", "linterna", "laser": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
 		var b: TouchButton = buttons[n]
 		if b.visible != v:
 			b.visible = v
@@ -368,6 +368,24 @@ func _process(delta: float) -> void:
 	_flash = move_toward(_flash, 0.0, rd * 0.5)
 	queue_redraw()
 
+## Chica, clara y con borde oscuro: se ve igual sobre una pared blanca que a oscuras.
+func _marca(c: Vector2) -> void:
+	var osc := Color(0, 0, 0, 0.55)
+	var cla := Color(1, 1, 1, 0.95)
+	match Opt.marca:
+		0:
+			draw_circle(c, 4.0, osc)
+			draw_circle(c, 2.5, cla)
+		1:
+			draw_arc(c, 11.0, 0.0, TAU, 28, osc, 4.0)
+			draw_arc(c, 11.0, 0.0, TAU, 28, cla, 1.8)
+			draw_circle(c, 2.6, osc)
+			draw_circle(c, 1.5, cla)
+		2:
+			for v in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
+				draw_line(c + v * 5.0, c + v * 14.0, osc, 4.0)
+				draw_line(c + v * 6.0, c + v * 13.0, cla, 1.8)
+
 func _draw() -> void:
 	var s := size
 	if player == null or not is_instance_valid(player) or oculto:
@@ -407,6 +425,11 @@ func _draw() -> void:
 		K.pinta(self, str(w.stats.get("name", "")).to_upper(), Vector2(cx + 24, y - 28), 14, K.SUAVE, 0, 500)
 	else:
 		K.pinta(self, "CUCHILLO" if player.current == "knife" else "PUÑOS", Vector2(cx + 24, y), 24, K.TEXTO, 0, 600)
+	# ---- sin láser en el arma: la marca de adónde va el tiro (AJUSTES › CÁMARA: punto, círculo, cruz o nada)
+	if Opt.marca < 3 and not hold.grenade:
+		var pt: Vector3 = player.punto_tiro()
+		if pt != Vector3.INF and not camera.is_position_behind(pt):
+			_marca(camera.unproject_position(pt))
 	# ---- arco de la granada
 	if hold.grenade or Input.is_action_pressed("grenade"):
 		var pts := Grenade.arc_points(player.grenade_origin(), player.grenade_velocity())

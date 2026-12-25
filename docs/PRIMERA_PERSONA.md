@@ -1,4 +1,4 @@
-# Vista en 1.ª persona (0.99.2)
+# Vista en 1.ª persona (0.99.3)
 
 El jugador ve brazos y armas propios (`systems/actor/brazos_1p.gd`); los demás siguen viendo el cuerpo entero de 3.ª persona, que sigue animado y con sus
 zonas de impacto pero no se dibuja en la pantalla propia. Se elige con VISTA (botón, tecla T o Ajustes → Cámara; `Opt.vista`: 1 o 3).
@@ -31,8 +31,10 @@ zonas de impacto pero no se dibuja en la pantalla propia. Se elige con VISTA (bo
 - `grande` = pantalla completa (`_telescopio`); `doble` = altura del punto rojo de arriba, que se usa si al empezar a apuntar hay algo a menos de `PZ.CERCA` (11 m); `z_cerca` = aumento de cerca de la variable.
 - Pieza nueva: modelo en `tools/objetos/piezas.py` → `objetos.py` (hornea) → `importar.py <carpeta> assets/piezas` → fila en `piezas.json` y en `items.json` → `iconos.tscn -- - piezas solo:<id> a:<carpeta>` → `tools/detalle/detalle.tscn`. Revisar en `tools/piezas/ver.tscn` (todas las armas) y `tests/piezas.tscn`.
 
-## Láser (0.99.2)
-`tools/piezas/laser.py` busca en la malla de cada arma dónde apoya el aparato. `PZ.con_laser(w)` se lo pone y deja en la meta `laser` el punto del que sale el rayo; en 1.ª persona lo da `brazos.sale_laser()`.
+## Láser y marca (0.99.3)
+- Es una pieza (`laser` en `PZ.LUGARES`): `PZ.LASER` dice cuál le toca a cada clase; precisión y revólveres no admiten. `st.pz_laser` = 1 rojo, 2 verde; sin eso `c90_actor._update_laser` no dibuja el rayo.
+- `tools/piezas/laser.py` busca en la malla de cada arma dónde apoya (`montajes.json`: `laser`, y `laser_d` para el otro lado). `PZ.armar` deja en la meta `laser` el punto del que sale el rayo y en `laser_i` el que corresponde con el arma en el hombro izquierdo (el conjunto se dibuja en espejo): el aparato no cambia de lado real. En 1.ª persona lo da `brazos.sale_laser()`.
+- Sin láser (o apagado), `hud._marca` dibuja `Opt.marca` (0 punto, 1 círculo, 2 cruz, 3 nada) en `c90_actor.punto_tiro()`: el lugar donde pega el tiro, no el centro de la pantalla. En 1.ª persona se esconde al apuntar con la mira.
 
 ## Cambio de hombro (0.97)
 - `_hombro` lleva el avance (`_cambio`, 0,62 s; espera a que termine la recarga, el cerrojo o el culatazo) y a la mitad da vuelta el conjunto (`_lado`, escala x).

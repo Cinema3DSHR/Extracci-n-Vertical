@@ -47,12 +47,12 @@ func _ready() -> void:
 			if str(id).begins_with("_") or (solo != "" and not id in solo.split(",")):
 				continue
 			var n := Node3D.new()
-			for q in ([["carg_cuello", 0.030], ["carg_tambor", 0.0]] if id == "carg_tambor" else [[id, 0.0]]):
+			for q in ([["carg_cuello", 0.030], ["carg_tambor", 0.0]] if id == "carg_tambor" else [[pd[id].get("m", id), 0.0]]):
 				var o := EQUIPO.objeto(q[0], false)
 				o.set_instance_shader_parameter("tono", Vector3(0.86, 0.86, 0.88))
 				o.position.y = q[1]
 				n.add_child(o)
-			await foto("pz_" + id, n, [Vector3(1.0, 0.35, 0.55) if str(pd[id].s) in ["mira", "boca", "cano", "culata"] else Vector3(1.0, 0.25, 0.75), 0.0], 0.94)
+			await foto("pz_" + id, n, [Vector3(1.0, 0.35, 0.55) if str(pd[id].s) in ["mira", "boca", "cano", "culata"] else (Vector3(-0.85, -0.10, -1.0) if str(pd[id].s) == "laser" and id != "laser_v" else Vector3(1.0, 0.25, 0.75)), 0.0], 0.94)
 	if "municion" in a:
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ammo.json"))
 		for c in d.calibers:

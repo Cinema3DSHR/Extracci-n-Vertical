@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.2)
+# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.3)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/NIGHTFALL.md` (el modo principal) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -6,7 +6,7 @@ viejo lo nombra, es historia. La versión larga de esta guía está en el histor
 
 ## 1. Qué es el juego hoy
 Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Una torre de extracción (NIGHTFALL) y siete mapas prerenderizados en Blender, nueve modos más contra
-bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara lenta ni anatomía. Teléfono del dueño: ZTE Blade V60 (Z2356, Mali-G57).
+bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o con una marca chica), sin cámara lenta ni anatomía. Teléfono del dueño: ZTE Blade V60 (Z2356, Mali-G57).
 
 * **Motor de la partida:** `systems/core/c90_game.gd` (el prefijo `c90_` es histórico) + `systems/modes/partida.gd` (modos) + `systems/ai/bot_tactico.gd`.
 * **Vistas:** `systems/camera/c90_camera.gd` (las dos) y `systems/actor/brazos_1p.gd` (brazos de la 1.ª).
@@ -19,7 +19,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
-2. **Probar de verdad:** `tools/run_tests.sh` (27 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`) y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
+2. **Probar de verdad:** `tools/run_tests.sh` (27 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`), `tests/puertas.tscn -- 120 <semilla>` (nadie ni ninguna bala cruza una hoja cerrada; `--fixed-fps 30`), `tests/pasos.tscn` y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
 3. Una prueba nueva debe **fallar sin el arreglo** (comprobarlo, como se hizo con el alcance de la bala).
 4. Actualizar la documentación del sistema tocado y `docs/CHANGELOG.md` en el mismo cambio.
 5. Reglas del proyecto (`CLAUDE.md`): `Actor.aim_dir` nunca lo cambia el movimiento; no destruir estructura (losas, paredes); efectos siempre desde los grupos fijos de `Fx`; nada de luces de Godot en los mapas.
@@ -36,7 +36,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 * Mapas prerenderizados: nunca luces, sombras, niebla ni brillo de Godot. Si algo se ve mal, se corrige en Blender.
 * No hornear lo que un jugador no puede ver; 70 px/m como el laboratorio (la torre, 50); exteriores más livianos; cielo y agua livianos.
 * Nada tapa una puerta o un paso salvo que sea a propósito; todo a escala real; se llega a todos lados desde las dos bases (reglas del 14/12).
-* Dos vistas: 1.ª persona (de fábrica, `docs/PRIMERA_PERSONA.md`) y 3.ª al hombro. Los clips de caminar no se tocan (0.95: «los pies se ven horribles»); para la izquierda se reflejan enteros. Sin cámara lenta. Sin rayos X. Muerte de trapo, con pasos hacia atrás. Sin mira blanca: se apunta con el láser.
+* Dos vistas: 1.ª persona (de fábrica, `docs/PRIMERA_PERSONA.md`) y 3.ª al hombro. Los clips de caminar no se tocan (0.95: «los pies se ven horribles»); para la izquierda se reflejan enteros. Sin cámara lenta. Sin rayos X. Muerte de trapo, con pasos hacia atrás. El láser se compra o se gana, uno por tipo de arma, nunca en los de precisión ni en los revólveres; sin láser, un puntito que se elige en Ajustes (0.99.3).
 * Desmembramiento sólo si se está muriendo o ya cayó.
 * Ajustes sin deslizadores: botones − y + («en el celu se movían solos»). Pocos y sólo los que el jugador necesita; lo que ayuda viene encendido y él lo apaga; el retroceso no se elige (0.98).
 * **Puntería:** el tiro sale por la línea del cañón. Prohibido un imán al centro del cuerpo.

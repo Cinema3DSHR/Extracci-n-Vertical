@@ -408,7 +408,7 @@ func lejos(dt: float) -> void:
 	if blanco.activo or blanco.es_jugador:                     # el otro está a la vista del jugador: bala de verdad
 		var e := lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0))
 		var dd := dir.normalized().rotated(Vector3.UP, randfn(0.0, e)) + Vector3.UP * randfn(0.0, e * 0.6)
-		SHOTS.fire(a.get_tree(), ojo() + dir.normalized() * 0.6, dd, float(w.stats.damage) if w else 28.0, a, a.hitbox_rids())
+		SHOTS.fire(a.get_tree(), ojo(), dd, float(w.stats.damage) if w else 28.0, a, a.hitbox_rids())
 	elif randf() < clampf(0.62 - dist * 0.014, 0.12, 0.6) * (1.0 - err1 * 6.0):
 		blanco.herido_lejos(randf_range(26.0, 58.0), self)
 

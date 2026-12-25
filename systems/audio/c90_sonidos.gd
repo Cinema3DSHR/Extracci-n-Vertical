@@ -30,6 +30,8 @@ static func cargar() -> void:
 		if not _lista.has(k):
 			_lista[k] = []
 		_lista[k].append(load(DIR + f))
+		if k.begins_with("paso_"):              # las pisadas se eligen de a una (c90_pasos.pisada)
+			Sfx._streams[n] = [_lista[k][-1]]
 	for k in _lista:
 		for q in [k] + ALIAS.get(k, []):
 			Sfx._streams[q] = _lista[k]

@@ -174,7 +174,7 @@ func _show(tab: String, sigue := false) -> void:
 	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
 	_filtro.visible = tab == "piezas"
 	if tab == "piezas":
-		for q in [["", "TODAS"]] + PZ.LUGARES.map(func(l): return [l, {"abajo": "AGARRE", "lado": "RIEL"}.get(l, PZ.nombre_lugar(l))]):
+		for q in [["", "TODAS"]] + PZ.LUGARES.map(func(l): return [l, {"abajo": "AGARRE", "lado": "LUZ", "carg": "CARGAD."}.get(l, PZ.nombre_lugar(l))]):
 			var b := K.boton(q[1], "", Vector2(0, 40), "fuerte" if q[0] == _lugar else "", 15)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.pressed.connect(func():

@@ -275,7 +275,8 @@ func _seguir_piso(delta: float) -> void:
 		return
 	global_position.y = y
 	if _vcae > 3.0:
-		Sfx.play(PASOS.sonido(global_position, false), global_position, 2.0, 0.8, 12.0, self)
+		Sfx.play(PASOS.pisada(global_position, "corre")[0], global_position, 4.0, 0.86, 12.0, self)       # los dos pies juntos, con todo el peso
+		ESPACIO.sonar(PASOS.pisada(global_position, "corre")[0], global_position, 1.0, 0.94, 0.0, self)
 		stunned = maxf(stunned, clampf((_vcae - 3.0) * 0.07, 0.05, 0.45))
 		_flinch += Vector3(0.12, 0.0, 0.0)
 		if is_player:
@@ -284,18 +285,51 @@ func _seguir_piso(delta: float) -> void:
 			take_damage({"type": "fall", "zone": "leg", "damage": (_vcae - 8.0) * 14.0, "dir": Vector3.DOWN, "point": global_position})
 	_vcae = 0.0
 
-## Pasos según el piso (sonidos de Black Veil; ver c90_pasos.gd). Correr se oye lejos (la IA lo escucha por NoiseBus); sigilo casi nada.
+## Cuándo apoya cada pie en cada clip de caminar o correr: {clip: [fase 0…1, …]} (tools/pisadas/medir.gd).
+static var _pisa := {}
+var pies := 0.0                          ## pisadas dadas, contando la que está en el aire (entero = un pie recién apoyado): brazos_1p.gd hamaca el arma con esto
+var _fase := -1.0
+var _fase_c := ""
+
+## ¿Apoyó un pie en este cuadro? El sonido sale con la pisada que se ve. Con las piernas quietas o en otra cosa (rival lejano sin animar, patada), por distancia.
+func _apoya(paso: float) -> bool:
+	if _pisa.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/pisadas.json")) if FileAccess.file_exists("res://data/pisadas.json") else null
+		_pisa = d if d is Dictionary else {"-": []}
+	var c := str(ap.current_animation) if ap != null else ""
+	var fs: Array = _pisa.get(c, [])
+	if fs.is_empty() or ap.current_animation_length <= 0.0:
+		_fase_c = ""
+		pies = floorf(pies) + minf(_step_t / paso, 0.999)
+		return _step_t >= paso
+	var f: float = fposmod(ap.current_animation_position / ap.current_animation_length, 1.0)
+	var antes := _fase if _fase_c == c else f
+	_fase = f
+	_fase_c = c
+	var n := fs.size()
+	var i := 0                                               # entre qué pisadas va
+	while i < n and f >= float(fs[i]): i += 1
+	var a := float(fs[i - 1]) if i > 0 else float(fs[n - 1]) - 1.0
+	var b := float(fs[i]) if i < n else float(fs[0]) + 1.0
+	pies = floorf(pies) + minf((f - a) / maxf(b - a, 0.05), 0.999)
+	for q in fs:
+		if fposmod(f - float(q), 1.0) < fposmod(f - antes, 1.0) and fposmod(f - antes, 1.0) < 0.5:
+			return _step_t > 0.2
+	return _step_t > paso * 1.8
+
+## Pasos según el piso (ver c90_pasos.gd). Correr se oye lejos (la IA lo escucha por NoiseBus); sigilo casi nada.
 func _pasos(delta: float) -> void:
 	var sp := Vector2(velocity.x, velocity.z).length()
 	if sp < 0.3 or posture == "prone":
 		noise_level = move_toward(noise_level, 0.0, delta * 10.0)
 		return
 	noise_level = lerpf(0.8, 16.0, clampf((sp - 0.5) / 4.7, 0.0, 1.0)) * (0.5 if crouching else 1.0)
-	_step_t -= delta * sp
-	if _step_t > 0.0:
+	_step_t += delta * sp                                    # metros desde la última pisada
+	if not _apoya(0.72 if gait != "run" else 0.95):
 		return
-	_step_t = 0.72 if gait != "run" else 0.95
-	sonar_paso(noise_level, clampf(sp / 5.0, 0.0, 1.0))
+	_step_t = 0.0
+	pies = floorf(pies) + 1.0
+	sonar_paso(noise_level, clampf(sp / 5.0, 0.0, 1.0), "corre" if gait == "run" else "camina")
 	if VIDRIOS.yo != null and VIDRIOS.yo.pisa(global_position):      # pedazos de vidrio: agachado cruje poco, corriendo se oye en todo el piso
 		var vr := lerpf(3.0, 13.0, clampf(sp / 4.0, 0.0, 1.0)) * (0.6 if crouching else 1.0)
 		ESPACIO.sonar("nf_vidrio_pisa", global_position, lerpf(-14.0, -3.0, clampf(sp / 4.0, 0.0, 1.0)), randf_range(0.92, 1.08), vr, self)
@@ -305,10 +339,14 @@ func _pasos(delta: float) -> void:
 
 ## El golpe del pie, con lugar (systems/audio/espacio.gd). Los de los demás se oyen más que los propios: son los que avisan (dueño 24/12: «escuchar toc, toc, toc»).
 ## fuerza 0 (agazapado) … 1 (corriendo). También lo usan los bots simulados que andan cerca (systems/modes/incursion.gd).
-func sonar_paso(_ruido: float, fuerza: float) -> void:
-	var bajo: bool = is_player and (crouching or gait == "sneak")
-	var vol := lerpf(-22.0, -7.0, fuerza) if is_player else lerpf(-11.0, 1.5, fuerza)
-	ESPACIO.sonar(PASOS.sonido(global_position, bajo), global_position, vol, randf_range(0.94, 1.06), 0.0, self)
+func sonar_paso(_ruido: float, fuerza: float, ritmo := "") -> void:
+	if ritmo == "":
+		ritmo = "corre" if fuerza > 0.55 else "camina"
+	if is_player and (crouching or gait == "sneak"):
+		ritmo = "sigilo"
+	var vol := (lerpf(-18.0, -4.0, fuerza) if is_player else lerpf(-8.0, 4.0, fuerza)) + randf_range(-1.2, 0.6)
+	var p: Array = PASOS.pisada(global_position, ritmo, get_instance_id())
+	ESPACIO.sonar(p[0], global_position, vol + float(p[1]), 1.0, 0.0, self)
 	if not is_player and fuerza > 0.75:                      # corriendo se le mueve el equipo
 		ESPACIO.sonar("gear_rattle", global_position + Vector3.UP, vol - 9.0, randf_range(0.9, 1.1), 0.0, self)
 
@@ -483,10 +521,14 @@ func _shoot(w: Firearm) -> void:
 	var desde_ojos: bool = is_player and brazos != null and brazos.activo
 	var from: Vector3 = brazos.camara.ojo if desde_ojos else w.muzzle_world()      # 1.ª persona: el tiro va al centro de la vista
 	var boca: Vector3 = brazos.boca() if desde_ojos else w.muzzle_world()
-	var chest := global_position + Vector3(0, 1.35 if not crouching else 0.95, 0) + _lean_vec()
-	var wall := _ray(chest, from, 1)
-	if not wall.is_empty() and not desde_ojos:
-		from = (wall.position as Vector3) - dirv * 0.05
+	if not desde_ojos:                                    # ni la cabeza asomada ni el caño pueden quedar del otro lado de una pared o de una hoja: el tiro sale de este lado
+		var centro := global_position + Vector3(0, 1.35 if not crouching else 0.95, 0)
+		var pecho := centro + _lean_vec()
+		var wall := _ray(centro, pecho, 1 | 16)
+		if wall.is_empty():
+			wall = _ray(pecho, from, 1 | 16)
+		if not wall.is_empty():
+			from = (wall.position as Vector3) - ((wall.position as Vector3) - centro).normalized() * 0.05
 	var exclude := hitbox_rids()
 	# qué abre los tiros: correr, girar la mira de golpe, la ráfaga larga y que te estén tirando; qué los junta: la mira, agacharse, el pecho a tierra
 	var chaos := clampf(clampf(velocity.length() / 3.6, 0.0, 1.0) * 1.0 + clampf((_giro - 1.2) / 5.0, 0.0, 1.0) * 0.7 + calor * 0.75 + supresion * 0.5, 0.0, 1.8)
@@ -1001,9 +1043,10 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		if is_player:                                         # por la lente de una mira se ve el retículo, no el rayo
 			laser.layers = LENTE.CAPA
 			laser_dot.layers = LENTE.CAPA
-	var show := on and w != null and Settings.laser and state != State.DEAD and (is_player or Settings.laser_enemies) and not TimeFx.active
+	var show := on and w != null and w.stats.has("pz_laser") and Settings.laser and state != State.DEAD and (is_player or Settings.laser_enemies) and not TimeFx.active
+	_punto_w = w if on and not show and is_player and state != State.DEAD else null
 	_laser_w = w if show else null
-	if show and is_player and w.stats.has("pz_laser") != _laser_verde:
+	if show and is_player and (int(w.stats.pz_laser) == 2) != _laser_verde:
 		_laser_verde = not _laser_verde
 		for q in [laser, laser_dot]:
 			(q.material_override as StandardMaterial3D).albedo_color = Color(0.10, 1.0, 0.22, 0.8 if q == laser else 1.0) if _laser_verde else Color(1.0, 0.06, 0.03, 0.8 if q == laser else 1.0)
@@ -1028,6 +1071,23 @@ func _modelo_sin_interp(on: bool) -> void:
 var _laser_w: Firearm = null
 var _laser_verde := false
 var _laser_hook := false
+var _punto_w: Firearm = null
+## Sin láser (o apagado), dónde va a pegar el tiro: ahí dibuja el HUD el puntito. Vector3.INF = no se muestra (corriendo, recargando, con la mira levantada…).
+func punto_tiro() -> Vector3:
+	var w := _punto_w
+	if w == null or not is_instance_valid(w) or w.reloading or not w.is_inside_tree():
+		return Vector3.INF
+	if brazos != null and brazos.activo:
+		return brazos.camara.ojo + fire_dir() * 20.0 if brazos.apunta_bien() and brazos.apuntar < 0.35 else Vector3.INF
+	var p0 := w.muzzle_world()
+	if rad_to_deg((-w.global_basis.z).angle_to(fire_dir())) > 14.0:
+		return Vector3.INF
+	var q := PhysicsRayQueryParameters3D.create(p0, p0 + fire_dir() * SHOTS.MAX_RANGE, SHOTS.MASK)
+	q.collide_with_areas = true
+	q.exclude = hitbox_rids()
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	return h.position if not h.is_empty() else q.to
+
 func _laser_tarde() -> void:
 	if _laser_w != null and is_instance_valid(_laser_w):
 		_dibujar_laser()
@@ -1210,7 +1270,6 @@ func give_weapon(slot_name: String, weapon_id: String) -> Firearm:
 		(weapons[slot_name] as Firearm).queue_free()
 	var f := Firearm.create(weapon_id)
 	ajustar_arma(f)
-	PZ.con_laser(f)
 	f.visible = false
 	slot.add_child(f)
 	weapons[slot_name] = f

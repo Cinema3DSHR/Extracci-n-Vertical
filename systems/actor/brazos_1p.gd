@@ -59,6 +59,7 @@ static var _partes := {}
 # ---- estado de la animación
 var _t := 0.0
 var _paso := 0.0                           ## fase del paso (vueltas)
+var _pies := 0.0
 var _anda := 0.0
 var _corre := 0.0
 var _baja := 1.0                           ## 1 = brazos abajo, fuera de la pantalla
@@ -320,7 +321,7 @@ func _armar(w: Firearm) -> Dictionary:
 	var n := Node3D.new()
 	_esp.add_child(n)
 	var pz := PZ.de(w)
-	var pa := PZ.armar(w.id, pz, true, true)
+	var pa := PZ.armar(w.id, pz, true)
 	n.add_child(pa.n)
 	for q in pa.n.get_children() + pa.carg.get_children():
 		if q != pa.carg:
@@ -433,7 +434,7 @@ func _armar(w: Firearm) -> Dictionary:
 		_preparar(vidrio)
 		n.add_child(vidrio)
 	var r := {"n": n, "movil": movil, "carg": carg, "n_carg": pa.carg, "tambor": tambor, "mats": mats, "sin": false, "parte": str(pt.get("tipo", "")), "viaje": float(pt.get("viaje", 0.0)), "caja": caja,
-		"grip": f.grip, "boca": f.muzzle + (pa.boca as Vector3), "fondo": f.butt + (pa.fondo as Vector3), "apoyo": f.support, "mira": Vector3(s0[0], s0[1], s0[2]), "ajuste": aj, "ojo": ojo, "vis": fm, "luz": pa.get("luz"), "piezas": pa.n,
+		"grip": f.grip, "boca": f.muzzle + (pa.boca as Vector3), "fondo": f.butt + (pa.fondo as Vector3), "apoyo": f.support, "mira": Vector3(s0[0], s0[1], s0[2]), "ajuste": aj, "ojo": ojo, "vis": fm, "luz": pa.get("luz"), "piezas": pa.n, "costado": pa.costado, "laser_i": pa.laser_i, "mano": 1.0,
 		"clase": clase, "pistola": f.is_pistol or clase == "pistol", "telescopio": clase in ["sniper", "dmr"] and not bool(aj.get("sin_telescopio", false)) if fm.is_empty() else bool(fm.get("grande", false)), "lente": vidrio, "laser": pa.laser,
 		"mira2": pa.mira2, "ojo2": clampf(ojo0 - (pa.mira2 as Vector3).z, 0.13, 0.42) if pa.mira2 != null else 0.0,
 		"ret": str(fm.get("ret", "")) if not fm.is_empty() else ("punto" if bool(aj.get("punto", false)) else "")}
@@ -538,7 +539,9 @@ func al_mundo(p: Vector3) -> Vector3:
 func boca() -> Vector3:
 	return al_mundo(wx * (_a.boca as Vector3)) if not _a.is_empty() else camara.global_position
 func sale_laser() -> Vector3:              ## el vidrio del aparato láser
-	return al_mundo(wx * (_a.laser as Vector3)) if not _a.is_empty() and _a.laser != null else boca()
+	if _a.is_empty() or _a.laser == null:
+		return boca()
+	return al_mundo(wx * (_a.laser_i if _lado < 0.0 and _a.laser_i != null else _a.laser) as Vector3)
 func apunta_bien() -> bool:                 ## el cañón mira al centro (no corriendo, ni recargando, ni bajando el arma)
 	return activo and not _a.is_empty() and _baja < 0.05 and _corre < 0.15 and _rec.is_empty() and _golpe_t < 0.0 and _cambio <= 0.0
 
@@ -697,6 +700,10 @@ func _hombro(w: Firearm, dt: float) -> void:
 			_cambio = 0.0
 	_lado = _de_lado if _cambio < 0.5 else -_de_lado
 	_esp.scale = Vector3(_lado, 1, 1)
+	if not _a.is_empty() and float(_a.get("mano", 1.0)) != _lado:         # el láser y la linterna no se reflejan: quedan del lado en que están puestos
+		_a.mano = _lado
+		for q in _a.costado:
+			(q[0] as Node3D).transform = q[1] if _lado > 0.0 else q[2]
 
 ## Las dos manos durante el cambio, en el espacio del arma y como si fueran derechas: [la que disparaba, la de apoyo]. `s`, `l` = agarres de la empuñadura y del guardamano.
 func _manos_cambio(s: Array, l: Array) -> Array:
@@ -717,7 +724,11 @@ func _ritmo(dt: float) -> void:
 	var v := Vector2(jugador.velocity.x, jugador.velocity.z).length()
 	var suelo: bool = jugador.state == Actor.State.GROUND
 	_anda = lerpf(_anda, clampf(v / 1.7, 0.0, 1.6) if suelo else 0.0, clampf(dt * 7.0, 0.0, 1.0))
-	_paso += dt * v / 1.45                                             # una vuelta = dos pasos
+	if v > 0.3:                                                        # una vuelta = dos pasos; el arma baja justo cuando apoya el pie (y suena la pisada)
+		var p: float = jugador.pies
+		_paso += clampf(p - _pies, 0.0, 0.5) * 0.5
+		_pies = p
+		_paso += wrapf(p * 0.5 - _paso, -0.25, 0.25) * clampf(dt * 8.0, 0.0, 1.0)
 	var corre: bool = str(jugador.gait) == "run" and v > 2.2 and not jugador.inp.fire and _rec.is_empty() and jugador._sin_tiro > 0.35 and apuntar < 0.1
 	_corre = move_toward(_corre, 1.0 if corre else 0.0, dt / 0.24)
 	var b := camara.global_basis.orthonormalized()

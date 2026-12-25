@@ -131,6 +131,17 @@ def laser_r():                                                       # láser ch
     cx((0, -.0190, -.0200), (.0140, .0032, .0100), "goma", .0012)
     for y in (-.012, 0, .012): cx((0, y, -.0312), (.0180, .0060, .0040), "arma", .0008)
 
+def laser_e():                                                       # el de escopeta: largo y grueso, con dos abrazaderas y botón al costado; se apoya como laser_r
+    garra(.046, -.010, .0200, .008, False); cx((0, -.002, -.0195), (.0215, .050, .0170), "arma2", .0050, seg=2); c = (0, 0, -.0200)
+    tubo_y([(.0088, .016), (.0104, .018), (.0104, .0285), (.0092, .0300), (.0072, .0296), (.0072, .0270)], "arma", c, 26, tapas=False); disco_y(.0074, .0276, "lente_v", c)
+    for y in (-.019, -.009, .001): cx((0, y, -.0195), (.0232, .0040, .0186), "arma", .0052, seg=2)
+    perilla((.0106, -.014, -.0200), (1, 0, 0), .0062, .0034); cx((-.0112, -.004, -.0200), (.0024, .0190, .0080), "goma", .0010); cx((0, -.0275, -.0195), (.0150, .0034, .0110), "goma", .0014); texto("12", .0050, T(0, -.0040, -.0284) @ G(180, "X"), "blanco")
+def laser_p():                                                       # el de pistola: chato, bajo el caño, con las palancas a los costados del guardamonte
+    garra(.030, -.0080, .0190, .0070, False); placa([(-.0108, -.0060), (.0108, -.0060), (.0108, -.0130), (.0070, -.0205), (-.0070, -.0205), (-.0108, -.0130)], .040, "arma2", T(0, 0, 0), .0016); c = (0, 0, -.0132)
+    tubo_y([(.0044, .017), (.0060, .018), (.0060, .0225), (.0052, .0234), (.0042, .0232), (.0042, .0215)], "arma", c, 22, tapas=False); disco_y(.0044, .0222, "lente_r", c)
+    for s in (-1, 1): cx((s * .0122, -.0190, -.0105), (.0034, .0110, .0056), "goma", .0012); cil((s * .0106, .006, -.0100), (s * .0116, .006, -.0100), .0030, "arma3", 6, .0003)
+    for k in range(4): cx((0, -.012 + k * .0070, -.0206), (.0100, .0030, .0012), "arma3", .0004, fina=True)
+
 # ------------------------------------------------------------------------------------------------ boca y caño
 def silencio(r, L, s):
     tubo_y([(.0080, -.014), (r * .86, -.013), (r, -.010), (r, .016), (r * .97, .018), (r * .97, .024), (r, .026), (r, L - .014), (r * .93, L - .012), (r * .93, L - .004), (r * .80, L), (.0052, L)], "arma", n=30, tapas=False); disco_y(.0052, L - .003, "hueco")
@@ -214,5 +225,5 @@ def culata_cant():
     for k in range(11): cx((0, -.0278, -.050 + k * .010), (.0300, .0016, .0040), "hueco", .0006, fina=True)
     for k in range(6):
         for s in (-1, 1): cx((s * .0192, -.0170, -.042 + k * .0168), (.0014, .0120, .0070), "hueco", .0005, fina=True)
-PIEZAS = "mira_hierro mira_hierro_f mira_abierta mira_solar mira_corta mira_pano mira_doble mira_balis laser_r mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant".split()
+PIEZAS = "mira_hierro mira_hierro_f mira_abierta mira_solar mira_corta mira_pano mira_doble mira_balis laser_r laser_e laser_p mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant".split()
 GRANDES.update({k: 384 for k in ("mira_pano", "mira_doble", "mira_balis", "mira_abierta", "mira_holo", "mira_noct", "mira_term", "mira_lpvo", "mira_larga", "silenciador", "carg_tambor")})

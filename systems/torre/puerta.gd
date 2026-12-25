@@ -115,7 +115,8 @@ func armar(r: Dictionary, donde: Vector3, rot: float, t) -> void:
 		width = wh
 	locked = llave != "" and not bool(r.get("abierta", false))
 	if bool(r.get("abierta", false)):
-		_poner(float(r.get("ang", 95.0)))
+		var x := float(r.get("ang", 95.0))
+		_poner(x if absf(x) > 60.0 else 95.0)               # la abrieron con el piso sin armar después de haberla cerrado: el ángulo anotado era 0
 	if bool(r.get("rota", false)):
 		destroyed = true
 		hinge.visible = false
@@ -166,7 +167,7 @@ func cerrar(quien) -> void:
 	_rotate_to(0.0, 0.55)
 
 func swing(actor: Node3D, violent: bool) -> void:
-	if destroyed or is_open():
+	if destroyed or bool(reg.get("abierta", false)):               # (por el registro: si justo se estaba cerrando, se vuelve a abrir)
 		return
 	if not locked or violent:
 		_sonar(true, actor, violent)

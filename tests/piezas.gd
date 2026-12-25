@@ -59,20 +59,38 @@ func _ready() -> void:
 	for i in con: ret[str(PZ.ficha(i).ret)] = i
 	ok(PZ.ids().filter(func(i): return i.begins_with("mira_") and float(PZ.ficha(i).z1) > 2.0).all(func(i): return PZ.ficha(i).has("lente") or bool(PZ.ficha(i).get("grande", false))), "todas las de aumento muestran el zoom en la lente")
 	ok(con.size() - ret.size() <= 1, "%d miras con retículo, %d retículos distintos" % [con.size(), ret.size()])
-	# el láser de fábrica: en todas las armas, con su aparato, y el rayo nace en su vidrio (adelante de la mano y nunca en la boca del caño)
+	# el láser: uno por tipo de arma, nunca en los de precisión ni en los revólveres; con su aparato, y el rayo nace en su vidrio (nunca en la boca del caño)
 	var mal_l := []
+	var cuantas := 0
 	for x in armas:
+		var cl := str(Firearm.all_stats()[x].get("class", ""))
+		var op := PZ.para(x, "laser")
+		var toca: Array = [] if cl in ["sniper", "dmr"] or x.begins_with("revolver") else [PZ.LASER.get(cl)]
+		if op != toca:
+			mal_l.append([x, cl, op])
 		var w := Firearm.create(x)
-		PZ.con_laser(w)
-		var p = w.get_meta("laser", null)
-		var hay: bool = w.has_meta("n_piezas") and not (w.get_meta("n_piezas") as Node).find_children("*", "MeshInstance3D", true, false).is_empty()
-		if p == null or not hay or (p as Vector3).distance_to(w.muzzle) < 0.012 or p.z < w.muzzle.z - 0.03:
-			mal_l.append([x, p, hay])
-		PZ.poner(w, {"mira": "mira_holo"} if PZ.admite(x, "mira_holo") else {})
-		if not w.has_meta("laser"):
-			mal_l.append([x, "se perdió al cambiar la mira"])
+		add_child(w)
+		PZ.poner(w, {})
+		if w.has_meta("laser") or w.stats.has("pz_laser"):
+			mal_l.append([x, "trae láser sin haberlo puesto"])
+		for i in op:
+			cuantas += 1
+			for otras in [{}, {"mira": "mira_holo"}, {"lado": "linterna_p" if cl == "pistol" else "linterna"}]:
+				var pz := PZ.limpias(x, {"laser": i}.merged(otras))
+				PZ.poner(w, pz)
+				var p = w.get_meta("laser", null)
+				if p == null or not pz.has("laser") or (p as Vector3).distance_to(w.muzzle) < 0.012 or p.z < w.muzzle.z - 0.03 or not w.stats.has("pz_laser"):
+					mal_l.append([x, p, pz])
 		w.free()
-	ok(mal_l.is_empty(), "%d armas con su láser %s" % [armas.size(), mal_l.slice(0, 4)])
+	ok(mal_l.is_empty(), "%d armas admiten láser, cada una el suyo %s" % [cuantas, mal_l.slice(0, 4)])
+	ok(PZ.limpias("mp7", {"lado": "laser_v"}) == {"laser": "laser_s"} and PZ.limpias("ak47", {"lado": "laser_v"}) == {"laser": "laser_v"} and PZ.limpias("sniper_1", {"lado": "laser_v"}).is_empty(), "los láser de antes pasan a su lugar nuevo")
+	var sel0: Dictionary = Profile.selected.duplicate(true)
+	var alijo: int = Profile._stash_have("pz_laser_v")
+	Profile.selected["pz:sniper_1"] = {"lado": "laser_v", "boca": "silenciador"}
+	var tq: Dictionary = preload("res://systems/inventory/tienda.gd").piezas("sniper_1")
+	ok(tq == {"boca": "silenciador"} and Profile._stash_have("pz_laser_v") == alijo + 1, "el que estaba en un fusil de precisión vuelve al alijo")
+	Profile._stash_take("pz_laser_v", 1)
+	Profile.selected = sel0
 	# una pieza que ya no entra en su arma vuelve al alijo
 	Profile.selected["pz:ak47"] = {"mira": "mira_larga", "boca": "silenciador"}
 	Profile.supplies["w_m4a1+mira_larga"] = 1

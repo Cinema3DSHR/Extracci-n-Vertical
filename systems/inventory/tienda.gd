@@ -159,7 +159,15 @@ static func reparar(p) -> bool:
 # ------------------------------------------------------------------------------------------------ piezas de las armas propias
 
 static func piezas(arma: String) -> Dictionary:
-	return PZ.limpias(arma, Profile.selected.get("pz:" + arma, {}))
+	var g: Dictionary = Profile.selected.get("pz:" + arma, {})
+	var pz := PZ.limpias(arma, g)
+	if pz.size() < g.size():                            # lo que ya no entra en esta arma (el láser en un fusil de precisión, desde la 0.99.3) vuelve al alijo
+		for l in g:
+			if not str(g[l]) in pz.values() and not (str(g[l]) == "laser_v" and pz.has("laser")) and not PZ.ficha(str(g[l])).is_empty():
+				Profile._stash_add("pz_" + str(g[l]), 1)
+		_fijar(arma, pz)
+		Profile.save()
+	return pz
 static func _fijar(arma: String, pz: Dictionary) -> void:
 	if pz.is_empty():
 		Profile.selected.erase("pz:" + arma)
@@ -176,6 +184,8 @@ static func montar(arma: String, pieza: String) -> bool:
 	if pz.has(l):
 		Profile._stash_add("pz_" + str(pz[l]), 1)
 	pz[l] = pieza
+	if l == "laser":
+		Settings.laser = true                           # recién puesto, prendido
 	_fijar(arma, pz)
 	_listo()
 	return true

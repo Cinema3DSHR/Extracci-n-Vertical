@@ -470,12 +470,11 @@ func _dormir_lejanos(dt: float) -> void:
 		var lejos: bool = a.global_position.distance_to(pp) > NPC_DESPIERTA_M + (4.0 if a.process_mode == Node.PROCESS_MODE_DISABLED else 0.0)
 		a.process_mode = Node.PROCESS_MODE_DISABLED if lejos else Node.PROCESS_MODE_INHERIT
 	camera.excluye.clear()
-	for dr in map.get("doors") if map.get("doors") != null else []:        # puertas vivas lejanas: sin física hasta que alguien se acerque
+	# Las puertas nunca se duermen: dormida, la hoja quedaba sin choque (se veía cerrada y pasaban las balas, la vista y la gente) y no giraba aunque la abrieran.
+	for dr in map.get("doors") if map.get("doors") != null else []:
 		if is_instance_valid(dr):
 			if dr.is_open() and dr.leaf != null and (dr as Node3D).global_position.distance_to(pp) < 3.5:
 				camera.excluye.append(dr.leaf.get_rid())       # la hoja abierta no empuja la cámara
-			var dl: bool = (dr as Node3D).global_position.distance_to(pp) > NPC_DESPIERTA_M + 6.0
-			dr.process_mode = Node.PROCESS_MODE_DISABLED if dl else Node.PROCESS_MODE_INHERIT
 
 ## 1.ª o 3.ª persona según Opt.vista (botón VISTA, tecla T o ajustes). Muerto, se mira el cuerpo desde afuera.
 func _vista() -> void:
@@ -714,6 +713,7 @@ func _update_ctx() -> void:
 	hud.contexto("ctx", ICONO_CTX.get(c[0], ""), c[0])
 	hud.contexto("ctx2", "reanimar" if c[0] == "ARRASTRAR" else "", "REANIMAR")
 	hud.marcar("ads", camera.apuntar)
+	hud.contexto("laser", "laser" if player.weapon() != null and player.weapon().stats.has("pz_laser") else "", "LÁSER")      # sólo si el arma lleva láser
 	hud.marcar("laser", Settings.laser)
 	hud.contexto("linterna", "linterna" if torre != null and player.weapon() != null and player.weapon().stats.has("pz_luz") else "", "LINTERNA")
 	hud.marcar("linterna", player.linterna)

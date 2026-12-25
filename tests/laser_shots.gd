@@ -6,6 +6,7 @@ extends Node
 const GameS := preload("res://systems/core/c90_game.gd")
 const LabMap := preload("res://systems/map/laboratorio_map.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
 var g
 var p
 var peor := 0.0
@@ -58,7 +59,7 @@ func _ready() -> void:
 	await get_tree().create_timer(1.0).timeout
 	g.controller.set_physics_process(false)
 	p = g.player
-	p.give_weapon("primary", id)
+	p.dar_arma("primary", id, PZ.limpias(id, {"laser": PZ.LASER.get(str(Firearm.all_stats()[id].get("class", "")), "")}))
 	p.equip_now("primary")
 	for vista in [1]:
 		var v := "3p"

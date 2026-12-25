@@ -1,5 +1,6 @@
 """DÓNDE VA EL LÁSER DE FÁBRICA (laser_r) EN CADA ARMA: busca en la malla un lugar plano, apoyado en todo el largo del aparato y con el frente despejado (el rayo sale de su
-vidrio). Agrega a data/montajes.json el campo  laser [x, y, z, 1 = colgado abajo · 0 = acostado en el costado izquierdo].
+vidrio). Agrega a data/montajes.json el campo  laser [x, y, z, 1 = colgado abajo · 0 = acostado en el costado izquierdo]  y, si va al costado,  laser_d = la x del mismo
+lugar en el costado derecho: en 1.ª persona el arma se dibuja en espejo con el hombro izquierdo y el aparato tiene que seguir viéndose de su lado.
   python3 tools/piezas/laser.py <carpeta de exportar_armas.tscn>          (montajes.py lo corre solo al terminar)"""
 import json, os, sys
 import numpy as np
@@ -33,11 +34,17 @@ def sitio(T, r, pist):
         z0 = r["abajo"][1] if "abajo" in r else mz + .04
         for z in np.arange(max(mz + LARGO / 2, z0 - .02), z0 + .03, .003): prueba(False, 0, z, abs(z - z0) * 4 + (0 if pist else .5))
     return mejor
+def otro_lado(T, y, z):
+    """La x (positiva) de apoyo a la misma altura y al mismo largo, pero en el costado derecho."""
+    DZ, DA = [q.ravel() for q in np.meshgrid(np.linspace(-LARGO / 2, LARGO / 2, 7), np.linspace(-ANCHO / 2, ANCHO / 2, 5))]; h = rayos(T * [-1, 1, 1], 0, y + DA, z + DZ); ok = np.isfinite(h) & (h < 0)
+    return -float(np.percentile(h[ok], 12)) if ok.mean() >= .3 else None
 def todas(R, src):
     A = json.load(open(os.path.join(src, "armas.json")))
     for i, r in R.items():
         if i == "_doc": continue
         T = np.fromfile(os.path.join(src, i + ".bin"), "<f4").reshape(-1, 3, 3).astype(float); m = sitio(T, r, A[i]["pistola"] or A[i]["clase"] == "pistol")
         if m is None: r.pop("laser", None); print("SIN LUGAR", i); continue
-        r["laser"] = [round(v, 4) for v in m[1]]; print("%-14s %s %-34s puntaje %.2f · en el aire %.1f mm" % (i, "abajo " if m[1][3] else "costado", r["laser"][:3], m[0], m[2] * 1000))
+        r["laser"] = [round(v, 4) for v in m[1]]; r.pop("laser_d", None); d = None if m[1][3] else otro_lado(T, m[1][1], m[1][2])
+        if d is not None and abs(d + m[1][0]) > .0015: r["laser_d"] = round(d, 4)                                    # (casi igual que el izquierdo: no hace falta anotarlo)
+        print("%-14s %s %-34s puntaje %.2f · en el aire %.1f mm" % (i, "abajo " if m[1][3] else "costado", r["laser"][:3], m[0], m[2] * 1000))
 if __name__ == "__main__": R = json.load(open(F)); todas(R, sys.argv[1]); json.dump(R, open(F, "w"), separators=(",", ":"))

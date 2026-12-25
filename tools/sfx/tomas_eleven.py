@@ -52,13 +52,6 @@ S = {
     "ui_click": (0.5, 6, "Short soft mechanical click of a military radio button, interface tap, very short, dry, no music"),
     "ui_confirm": (0.6, 5, "Short solid confirm sound, metallic rifle safety switch click with low thump, interface, no music"),
     "breath_fast": (2.6, 4, "Soldier breathing fast and tense, close male breaths through the nose and mouth, no words, no music"),
-    "step_concrete": (0.5, 8, P + "on a bare concrete floor, dull and dry" + F),
-    "step_tile": (0.5, 8, P + "on a polished tile floor indoors, firm heel" + F),
-    "step_wood": (0.5, 8, P + "on a wooden plank floor, hollow knock" + F),
-    "step_asphalt": (0.5, 8, P + "on rough asphalt with fine grit" + F),
-    "step_dirt": (0.5, 8, P + "on packed dirt and gravel, soft crunch" + F),
-    "step_grass": (0.5, 8, P + "on thick carpet and grass, very soft muffled" + F),
-    "fs_metal": (0.5, 8, P + "on a steel plate deck, dull hollow metallic thump" + F),
     # --- torre NIGHTFALL: puertas, cofres, ascensor, helicóptero (los rivales también los escuchan)
     "nf_puerta_madera": (1.1, 5, "Solid office wooden door opening: handle turned down, latch click, short soft hinge creak" + F),
     "nf_puerta_metal": (1.1, 5, "Heavy fire exit steel door opening: push bar clunk, thick latch and hinge" + F),
@@ -107,6 +100,20 @@ S = {
     "nf_placa_pone": (1.4, 4, "Sliding a ballistic plate into a plate carrier, velcro flap ripped open, dense plate pushed in and flap pressed closed" + F),
     "nf_pieza": (1.0, 4, "Mounting an optic on a rifle rail: metal clamp slides on and a small lever snaps locked" + F),
 }
+
+# SESIONES DE PASOS (dueño 25/12/2026: «los pasos se escuchan horribles… 100 % AAA»): nada de un golpe suelto por toma. Una grabación larga de la misma persona en el mismo piso, a ritmo
+# parejo; pasos.py la corta paso por paso y así las variantes suenan a la misma bota. Se probaron 36 pedidos (135 tomas, docs/audio/elevenlabs_ledger.jsonl): los que describen la escena con
+# pocas palabras dieron mejores pasos que los de estudio «seco y limpio». Quedan los que se usan. Una capa de roce de ropa se probó y se descartó: tapaba el paso.
+B, B0 = "Footsteps of a man in military combat boots ", "Studio foley recording of a soldier wearing heavy rubber-soled combat boots "
+C0 = ", steady even rhythm with a clear short silence between footsteps, each step has a full heel strike and toe roll, natural weight, close microphone, dry, clean, detailed, no reverb, no music, no voices, no background noise"
+R0 = ", steady running rhythm, every footfall separate and clear, strong weight and push off, close microphone, dry, clean, detailed, no reverb, no music, no voices, no breathing, no background noise"
+for n, (seg, k, t) in {"ses2a_concreto_camina": (10.0, 2, B + "walking on a concrete floor in an empty parking garage, realistic foley, close up"),
+        "ses2a_ceramica_camina": (10.0, 2, B + "walking on hard tile floor in an office hallway, realistic foley, close up"), "ses2a_ceramica_corre": (10.0, 2, B + "running on hard tile floor in an office hallway, realistic foley, close up"),
+        "ses3a_madera_camina": (10.0, 3, B + "walking on a wooden floor in an old house, realistic field recording, close up"), "ses3b_metal_corre": (10.0, 3, B + "running on a thick metal floor inside a ship corridor, realistic field recording, close up"),
+        "ses_metal_corre": (10.0, 3, B0 + "running on a thick solid steel deck plate" + R0), "ses3a_tierra_corre": (10.0, 3, B + "running on a dry dirt path with small gravel, crunchy, realistic foley, close up"),
+        "ses_asfalto_camina": (14.0, 3, B0 + "walking slowly on outdoor asphalt with a little fine grit" + C0), "ses_asfalto_corre": (10.0, 3, B0 + "running on outdoor asphalt with a little fine grit" + R0),
+        "ses_alfombra_camina": (14.0, 3, B0 + "walking slowly on thick office carpet, soft and muffled" + C0), "ses3b_alfombra_corre": (10.0, 3, B + "jogging on carpet, soft footfalls and light sole scuff, realistic foley, close up"),
+        "ses2a_duro_sigilo": (10.0, 2, B + "sneaking slowly on a concrete floor, soft careful steps with light sole scuff, realistic foley, close up")}.items(): S[n] = (seg, k, t)
 
 def pedir(q):
     n, i, seg, txt, dst = q

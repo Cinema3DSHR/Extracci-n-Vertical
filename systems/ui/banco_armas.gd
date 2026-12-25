@@ -183,7 +183,7 @@ func _mostrar(pz: Dictionary) -> void:
 		_hecho = k
 		if _mod:
 			_mod.queue_free()
-		_mod = PZ.copia_de(arma, pz, true)
+		_mod = PZ.copia_de(arma, pz)
 		_mod.rotation.y = PI * 0.5
 		_eje.add_child(_mod)
 		var box := AABB()
@@ -239,7 +239,7 @@ func _chip(q: String, pz: Dictionary) -> Control:
 			c.draw_rect(r, Color(0.045, 0.058, 0.075, 0.9))
 			c.draw_rect(r.grow(-0.5), Color(0.30, 0.37, 0.44, 0.5), false, 1.0)
 			K.pinta(c, "+", Vector2(r.size.x * 0.5, 56), 30, Color(K.SUAVE, 0.55), 1, 500, false)
-		K.pinta(c, "BALAS" if q == "balas" else {"abajo": "AGARRE", "lado": "RIEL", "carg": "CARGADOR"}.get(q, PZ.nombre_lugar(q)), Vector2(6, 16), 13, K.TEXTO, 0, 600)
+		K.pinta(c, "BALAS" if q == "balas" else {"abajo": "AGARRE", "lado": "LUZ", "carg": "CARGADOR"}.get(q, PZ.nombre_lugar(q)), Vector2(6, 16), 13, K.TEXTO, 0, 600)
 		if on:
 			c.draw_rect(r.grow(-1.0), K.FUERTE, false, 2.0))
 	_tocable(c, func():

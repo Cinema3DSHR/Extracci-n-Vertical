@@ -90,7 +90,8 @@ func _abrir(s: String) -> void:
 		"CÁMARA":
 			_lista_op("Vista", ["1.ª PERSONA", "3.ª PERSONA"], func(): return 0 if Opt.vista == 1 else 1, func(i): Opt.vista = 1 if i == 0 else 3)
 			_paso("Campo visual en 1.ª persona", 50.0, 80.0, 2.0, func(): return Opt.fov_1p, func(v): Opt.fov_1p = v, "%d °")
-			_si("Láser de tu arma", func(): return Settings.laser, func(v): Settings.laser = v)
+			_lista_op("Marca para apuntar sin láser", ["PUNTO", "CÍRCULO", "CRUZ", "NADA"], func(): return Opt.marca, func(i): Opt.marca = i)
+			_explica("El láser se compra en la tienda o se gana en la torre: hay uno para cada tipo de arma. Los de precisión y los revólveres no llevan. Con el láser puesto aparece el botón LÁSER para prenderlo y apagarlo; apagado, vuelve la marca.")
 		"IMAGEN":
 			var altos := [360, 480, 540, 720, 900, 0]
 			_lista_op("Resolución", ["360", "480", "540", "720", "900", "NATIVA"], func(): return maxi(altos.find(Opt.alto_3d), 0), func(i):

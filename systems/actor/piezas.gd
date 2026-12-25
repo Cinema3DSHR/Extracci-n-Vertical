@@ -4,7 +4,9 @@ extends RefCounted
 ## Las lleva puestas el arma en la meta «piezas» = {lugar: id}. Sin class_name (paquete de código).
 
 const EQUIPO := preload("res://systems/actor/equipo.gd")
-const LUGARES := ["mira", "boca", "cano", "abajo", "lado", "carg", "culata"]
+const LUGARES := ["mira", "boca", "cano", "abajo", "laser", "lado", "carg", "culata"]
+## El láser se compra o se encuentra, uno por tipo de arma (dueño 25/12/2026). Los de precisión y los revólveres no llevan.
+const LASER := {"rifle": "laser_v", "smg": "laser_s", "shotgun": "laser_e", "pistol": "laser_p"}
 const RIEL_ALTO := 0.0096
 const CERCA := 11.0                        ## m: más cerca que esto, la variable casi no aumenta y la doble usa su punto rojo
 static var _p := {}
@@ -58,6 +60,7 @@ static func admite(arma: String, id: String) -> bool:
 		"abajo":
 			if pist or bombeo or not m.has("abajo"): return false
 			return id != "bipode" or not arma in ["m4dmr", "sniper_5"] and clase in ["rifle", "sniper", "dmr"]
+		"laser": return not rev and id == str(LASER.get("pistol" if pist else clase, "")) and m.has("laser")
 		"lado":
 			if pist: return id == "linterna_p" and not rev and m.has("abajo")
 			return id != "linterna_p" and m.has("lado")
@@ -74,14 +77,20 @@ static func lugares(arma: String) -> Array:
 static func para(arma: String, lugar: String) -> Array:
 	return ids().filter(func(i: String) -> bool: return str(ficha(i).s) == lugar and admite(arma, i))
 
-## Sólo las que entran, cada una en su lugar.
+## Sólo las que entran, cada una en su lugar. (Hasta la 0.99.2 el láser verde iba en el riel, en cualquier arma larga: se cambia por el que le toca a ésta.)
 static func limpias(arma: String, pz) -> Dictionary:
 	var r := {}
 	if pz is Dictionary:
+		var hay := {}
+		for q in pz:
+			var i := str(pz[q])
+			if i == "laser_v" and not admite(arma, i):
+				i = str(LASER.get(str(Firearm.all_stats().get(arma, {}).get("class", "")), ""))
+			if i != "" and admite(arma, i):
+				hay[str(ficha(i).s)] = i
 		for l in LUGARES:
-			var i := str(pz.get(l, ""))
-			if i != "" and str(ficha(i).get("s", "")) == l and admite(arma, i):
-				r[l] = i
+			if hay.has(l):
+				r[l] = hay[l]
 	return r
 
 ## Un surtido al azar para armas encontradas y rivales: `suerte` 0…1 (más piezas y mejores con contratos más difíciles).
@@ -163,7 +172,7 @@ static func cifras(arma: String, pz: Dictionary, municion := "std") -> Dictionar
 				"bipode": st["pz_bipode"] = float(f[k])
 				"suppressed": st["suppressed"] = true
 				"luz": st["pz_luz"] = 1
-	if pz.get("lado", "") == "laser_v": st["pz_laser"] = 1
+	if pz.has("laser"): st["pz_laser"] = 2 if str(ficha(str(pz.laser)).get("rayo", "")) == "verde" else 1
 	st["mag"] = roundi(float(st.mag))
 	return st
 
@@ -175,7 +184,7 @@ static func al_dia(w) -> void:
 static func poner(w, pz: Dictionary) -> int:
 	pz = limpias(w.id, pz)
 	var antes := de(w)
-	if antes == pz and (pz.is_empty() or w.stats.has("_pz")) and (w.has_meta("n_piezas") or not w.has_meta("con_laser")):
+	if antes == pz and (pz.is_empty() or w.stats.has("_pz")) and (w.has_meta("n_piezas") or pz.is_empty()):
 		return 0
 	w.set_meta("piezas", pz)
 	w.stats = cifras(w.id, pz, w.ammo_type) if not pz.is_empty() else (Ammo.apply(Firearm.all_stats()[w.id], w.id, w.ammo_type) if w.ammo_type in Ammo.TYPE_ORDER else Firearm.all_stats()[w.id])
@@ -195,7 +204,7 @@ static func _forma(w, pz: Dictionary) -> void:
 	if v != null and is_instance_valid(v):
 		v.get_parent().remove_child(v)
 		v.free()
-	var a := armar(w.id, pz, false, w.has_meta("con_laser"))
+	var a := armar(w.id, pz, false)
 	w.muzzle = (w.get_meta("boca0") as Vector3) + (a.boca as Vector3)
 	w.butt = (w.get_meta("fondo0") as Vector3) + (a.fondo as Vector3)
 	w.extended = bool(w.get_meta("sin_culata0")) and not pz.has("culata")
@@ -216,12 +225,10 @@ static func _forma(w, pz: Dictionary) -> void:
 
 ## Copia del arma con sus piezas para mostrarla colgada, en el piso o en un menú (sin cifras).
 static func copia(w) -> Node3D:
-	return copia_de(w.id, de(w), w.has_meta("con_laser"))
-static func copia_de(arma: String, pz: Dictionary, laser := false) -> Node3D:
+	return copia_de(w.id, de(w))
+static func copia_de(arma: String, pz: Dictionary) -> Node3D:
 	var f := Firearm.create(arma)
-	if laser:
-		f.set_meta("con_laser", true)
-	if laser or not pz.is_empty():
+	if not pz.is_empty():
 		poner(f, pz)
 	var n := Node3D.new()
 	var m: Node3D = f.model
@@ -242,29 +249,28 @@ static func _en_arma(mi: Node3D, w: Node) -> Transform3D:
 		p = p.get_parent()
 	return x
 
-## El láser de fábrica (jugador y bots): un aparato chico de verdad, y el rayo sale de su vidrio (dueño 25/12/2026: «saliendo de su láser, no de la boca del
-## cañón»). En los fusiles, acostado contra el costado izquierdo del guardamanos (la linterna va a la derecha); en las pistolas y en las que no tienen lugar al costado,
-## colgado abajo. Si ya lleva el láser verde o la linterna con láser, sale de ése.
-static func con_laser(w) -> void:
-	if not w.has_meta("con_laser"):
-		w.set_meta("con_laser", true)
-		_forma(w, de(w))
-
-## Las piezas de `pz` acomodadas en el espacio del arma. {n, boca, fondo (cuánto se corren), mira (centro del visor), mira2 (el punto rojo de una doble), laser (de dónde sale el rayo)}
-static func armar(arma: String, pz: Dictionary, primera: bool, laser := false) -> Dictionary:
+const DEL_OTRO := Vector3(-1, 1, 1)
+## Las piezas de `pz` acomodadas en el espacio del arma. `costado` = las que van a un lado ([nodo, su lugar, su lugar con el arma en espejo]): en 1.ª persona, con el
+## hombro izquierdo el arma se dibuja reflejada y el láser o la linterna tienen que seguir viéndose del lado en que están puestos (`laser_i` = el rayo, ídem).
+## El rayo sale del vidrio del aparato (dueño: «saliendo de su láser, no de la boca del cañón»): en las armas largas, acostado contra el costado izquierdo del
+## guardamanos, donde midió tools/piezas/laser.py; en las pistolas, colgado abajo (con la linterna de pistola puesta, sale de la misma linterna).
+##  {n, boca, fondo (cuánto se corren), mira (centro del visor), mira2 (el punto rojo de una doble), laser (de dónde sale el rayo)}
+static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 	var n := Node3D.new()
 	n.name = "Piezas"
 	var m := montaje(arma)
 	var cg := Node3D.new()                                                  # lo que sale con el cargador al recargar
 	cg.name = "Cargador"
 	n.add_child(cg)
-	var r := {"n": n, "boca": Vector3.ZERO, "fondo": Vector3.ZERO, "mira": null, "mira2": null, "laser": null, "f": {}, "carg": cg}
+	var r := {"n": n, "boca": Vector3.ZERO, "fondo": Vector3.ZERO, "mira": null, "mira2": null, "laser": null, "f": {}, "carg": cg, "costado": [], "laser_i": null}
 	if m.is_empty():
 		return r
-	var pone := func(modelo: String, x: Transform3D) -> void:
+	var pone := func(modelo: String, x: Transform3D, zurdo = null) -> void:
 		var o := EQUIPO.objeto(modelo, primera)
 		if o == null:
 			return
+		if primera and zurdo is Transform3D:
+			r.costado.append([o, x, zurdo])
 		o.transform = x
 		if not primera:
 			o.visibility_range_end = 24.0                                # de lejos no se distinguen: no se dibujan
@@ -319,21 +325,30 @@ static func armar(arma: String, pz: Dictionary, primera: bool, laser := false) -
 			r.laser = r.luz
 		else:
 			var q: Array = m.lado
-			if pz.lado == "laser_v":                                    # acostado contra el costado izquierdo: arriba taparía la mira
-				pone.call("laser_v", Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(-float(q[0]) + 0.004, float(q[1]), float(q[2]))))
-				r.laser = Vector3(-float(q[0]) - 0.018, float(q[1]) - 0.0135, float(q[2]) - 0.055)
-			else:
-				pone.call("linterna", Transform3D(Basis(), Vector3(float(q[0]) - 0.001, float(q[1]), float(q[2]))))
-				r.luz = Vector3(float(q[0]) + 0.024, float(q[1]), float(q[2]) - 0.068)
-	if laser and r.laser == null and m.has("laser"):                       # el de fábrica: lugar medido en la malla de cada arma (tools/piezas/laser.py)
-		var q: Array = m.laser
-		if int(q[3]) == 0:
-			pone.call("laser_r", Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(float(q[0]) + 0.001, float(q[1]), float(q[2]))))
-			r.laser = Vector3(float(q[0]) - 0.0190, float(q[1]), float(q[2]) - 0.0226)
+			var o := Vector3(float(q[0]) - 0.001, float(q[1]), float(q[2]))
+			pone.call("linterna", Transform3D(Basis(), o), Transform3D(Basis(Vector3.BACK, PI), o * DEL_OTRO))
+			r.luz = Vector3(float(q[0]) + 0.024, float(q[1]), float(q[2]) - 0.068)
+	if pz.has("laser"):
+		var md := str(ficha(str(pz.laser)).get("m", pz.laser))
+		if pz.laser == "laser_v":                                          # el de fusil es grande: acostado contra el costado izquierdo (arriba taparía la mira)
+			var q: Array = m.lado
+			var o := Vector3(-float(q[0]) + 0.004, float(q[1]), float(q[2]))
+			pone.call(md, Transform3D(Basis(Vector3.BACK, PI * 0.5), o), Transform3D(Basis(Vector3.BACK, -PI * 0.5), o * DEL_OTRO))
+			r.laser = Vector3(-float(q[0]) - 0.018, float(q[1]) - 0.0135, float(q[2]) - 0.055)
+			r.laser_i = (r.laser as Vector3) * DEL_OTRO + Vector3(0, 0.027, 0)
+		elif int(m.laser[3]) == 0:
+			var q: Array = m.laser
+			var d := float(m.get("laser_d", -float(q[0])))
+			var ad := 0.0310 if md == "laser_e" else 0.0226
+			pone.call(md, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(float(q[0]) + 0.001, float(q[1]), float(q[2]))), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(d - 0.001, float(q[1]), float(q[2]))))
+			r.laser = Vector3(float(q[0]) - 0.0190, float(q[1]), float(q[2]) - ad)
+			r.laser_i = Vector3(d + 0.0190, float(q[1]), float(q[2]) - ad)
+		elif pz.get("lado", "") == "linterna_p":
+			r.laser = r.luz
 		else:
-			var o := Vector3(0, float(q[1]) + 0.001, float(q[2]) - (0.048 if pz.has("abajo") else 0.0))
-			pone.call("laser_r", Transform3D(Basis(), o))
-			r.laser = o + Vector3(0, -0.0200, -0.0226)
+			var o := Vector3(0, float(m.laser[1]) + 0.001, float(m.laser[2]) - (0.048 if pz.has("abajo") else 0.0))
+			pone.call(md, Transform3D(Basis(), o))
+			r.laser = o + Vector3(0, -0.0132 if md == "laser_p" else -0.0200, -0.0236)
 	if pz.has("carg") and pz.carg == "carg_tambor":                       # el tambor va EN LUGAR del cargador: un cuello corto en el brocal y el tambor abajo
 		var q: Array = m.pozo
 		var b := Basis(Vector3.RIGHT, deg_to_rad(float(q[5])))

@@ -1,6 +1,7 @@
 extends RefCounted
 ## PASOS de los mapas cenitales (LAB-02): el operador y los NPC suenan según el piso que pisan.
-## Sonidos: los de Black Veil (que vienen de Extraction Tactical): assets/sounds/step_<superficie>_0..3.wav; el metal usa fs_metal.
+## Sonidos (dueño 25/12/2026: «los pasos se escuchan horribles»): assets/sonidos/paso_<piso>_<camina|corre>_0..7 y paso_duro_sigilo, cortados de grabaciones largas
+## (tools/sfx/pasos.py): cada piso tiene su bota, con el talón, la punta y la cola del paso. Sin el paquete de sonidos suenan los de antes (assets/sounds/step_*).
 ## El piso sale de la descripción del mapa (lista «pisos» con su material «m»); el más alto que está debajo del pie gana.
 ## Sin class_name: viaja en el paquete de código.
 
@@ -51,11 +52,27 @@ static func superficie(pos: Vector3) -> String:
 			best = f[5]
 	return best
 
-static func sonido(pos: Vector3, agachado: bool) -> String:
-	if agachado:
-		return "fs_sneak"
+const PISO := {"concrete": "concreto", "tile": "ceramica", "wood": "madera", "metal": "metal", "dirt": "tierra", "grass": "alfombra", "asphalt": "asfalto"}
+static var _ult := {}                        ## quién → su última pisada (no se repite la misma dos veces seguidas)
+## Una pisada: [sonido, dB]. ritmo = «camina», «corre» o «sigilo».
+static func pisada(pos: Vector3, ritmo: String, quien := 0) -> Array:
 	var s := superficie(pos)
-	return "fs_metal" if s == "metal" else "step_" + s
+	var p: String = PISO.get(s, "concreto")
+	var db := 0.0
+	var n := "paso_%s_%s" % [p, ritmo]
+	if ritmo == "sigilo":
+		if p in ["concreto", "ceramica", "asfalto"]:
+			n = "paso_duro_sigilo"
+		else:                                       # chapa, madera, tierra, alfombra: la pisada de caminar, apoyada con cuidado
+			n = "paso_%s_camina" % p
+			db = -7.0
+	if not Sfx._streams.has(n + "_0"):              # sin el paquete de sonidos
+		return ["fs_sneak" if ritmo == "sigilo" else ("fs_metal" if s == "metal" else "step_" + s), -3.0]
+	var i := randi() % 8
+	if i == int(_ult.get(quien, -1)):
+		i = (i + 1 + randi() % 7) % 8
+	_ult[quien] = i
+	return ["%s_%d" % [n, i], db]
 
 ## Altura del piso bajo (x, z) para quien está a la altura y_ref: la rampa (escalera) si pisa una, si no el piso más alto que no queda
 ## más de 0,6 m por encima. Sin mapa multinivel, siempre 0.

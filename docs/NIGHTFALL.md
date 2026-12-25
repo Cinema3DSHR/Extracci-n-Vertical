@@ -61,11 +61,11 @@ Torniquete (corta el peor sangrado de un brazo o una pierna), venda (leve), boti
 adrenalina y placa de repuesto. Cada uno tarda lo suyo, se ve en la mano y se corta si disparás o corrés.
 
 ## 8. Armas, piezas y munición
-* **30 piezas** (`data/piezas.json`): 15 miras (abajo); silenciador, freno, apagallamas, cañones, empuñaduras, bípode, láser verde, linternas,
+* **33 piezas** (`data/piezas.json`): 15 miras (abajo); silenciador, freno, apagallamas, cañones, empuñaduras, bípode, cuatro láseres, linternas,
   cargador ampliado, tambor y culatas. El lugar en cada una de las 71 armas se midió sobre la malla (`data/montajes.json`) y toman el tono del metal de esa arma. El tambor **reemplaza** al cargador.
 * **Miras** (campos en el `_doc` de `piezas.json`; cómo se dibujan, `docs/PRIMERA_PERSONA.md`): sin aumento — mecánicas, mini RMR, tubo, compacta 25 mm, micro solar, reflex abierta, holográfica, panorámica HUD;
   con el aumento en la lente — prismática 4×, variable 1-6×, doble 3× con punto rojo, balística 5× con telémetro, nocturna y térmica; a pantalla completa — la larga, sólo en los nueve de precisión.
-* **Láser de fábrica** en todas las armas: sale del aparato, no del caño. El verde y la linterna con láser lo reemplazan.
+* **Láser** (0.99.3): se compra o se encuentra, uno por tipo de arma — fusil (verde), subfusil (rojo), escopeta (verde), pistola (rojo) —. Los de precisión y los revólveres no llevan. Sale del aparato, no del caño, y no cambia de lado con el hombro. Sin láser, una marca chica que se elige en AJUSTES › CÁMARA.
 * **Munición por niveles** y por calibre: estándar, trazante, punta hueca, flor, incendiaria y perforante. Cambia la fuerza contra la protección, el daño y el precio.
 * **Granadas:** salen de la mano en el cuadro en que la animación la suelta.
 * **Telas:** 16 camuflajes para traje, chaleco, casco, mochila y cinturón; algunos ayudan a que tarden más en verte en ciertos lugares.
