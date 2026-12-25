@@ -28,7 +28,7 @@ uniform sampler2D img : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 luz : source_color = vec3(1.0);
 void fragment() { ALBEDO = texture(img, UV).rgb * luz; }"""
 static var _sh: Shader
-## La hoja puesta en un vano: cada cara toma la luz del ambiente al que mira; abierta, la del ambiente en el que quedó.
+## La hoja puesta en un vano: cada cara toma la luz del ambiente de su lado (por posición: la malla no trae normales); abierta, la del ambiente en el que quedó.
 const DOS := """shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D img : source_color, filter_linear_mipmap, repeat_disable;
@@ -37,7 +37,7 @@ uniform vec3 luz_b : source_color = vec3(1.0);
 uniform vec3 vano;
 uniform vec3 mira;
 varying float lado;
-void vertex() { lado = dot(normalize(MODEL_NORMAL_MATRIX * NORMAL), mira) + 6.0 * dot((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - vano, mira); }
+void vertex() { lado = dot((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - vano, mira); }
 void fragment() { ALBEDO = texture(img, UV).rgb * (lado > 0.0 ? luz : luz_b); }"""
 static var _sh2: Shader
 static func material(tex: Texture2D) -> ShaderMaterial:

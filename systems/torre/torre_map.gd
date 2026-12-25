@@ -23,7 +23,7 @@ const SANGRE := preload("res://systems/map/c90_blood.gd")
 const ALTO := 3.6                        ## de piso a piso
 const NUC := 6.0                         ## medio ancho del núcleo
 const APAGADO := Vector4(1.0, 1.0, 1.0, 0.0)
-const EMERGENCIA := Vector4(1.55, 0.84, 0.66, 0.0)
+const EMERGENCIA := Vector4(1.30, 0.93, 0.80, 0.0)
 
 ## Un módulo puesto en un piso.
 class Inst extends RefCounted:
@@ -667,7 +667,12 @@ func _tenir_puerta(p) -> void:
 	var n := Vector3.BACK if str(p.reg.ori) == "h" else Vector3.RIGHT
 	var c: Vector3 = p.reg.p + Vector3.UP
 	var x := Color(0.30, 1.25, 0.42) if vision == 1 else Color(0.20, 0.23, 0.30)
-	p.tenir(x if vision > 0 else tinte(c + n * 0.5), x if vision > 0 else tinte(c - n * 0.5), n)
+	p.tenir(x if vision > 0 else _de_puerta(tinte(c + n * 0.5)), x if vision > 0 else _de_puerta(tinte(c - n * 0.5)), n)
+
+## El tono de un ambiente trae el color de sus paredes; una hoja blanca en un cuarto rojo recibe luz casi blanca: se le saca la mitad del color.
+static func _de_puerta(c: Color) -> Color:
+	var g := c.get_luminance()
+	return Color(lerpf(c.r, g, 0.55), lerpf(c.g, g, 0.55), lerpf(c.b, g, 0.55))
 
 # ------------------------------------------------------------------------------------------------ cuadro a cuadro
 

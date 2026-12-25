@@ -397,6 +397,13 @@ func _hacer(_dt: float) -> void:
 				_agacha = true
 				_oido = plan.get("mira", _oido)
 				return
+		"sale":
+			if cerca:                                                 # ya está lejos: para un momento a escuchar y sigue con lo suyo
+				_agacha = true
+				if not plan.has("ya"):
+					plan.ya = true
+					plan.hasta = minf(float(plan.hasta), m.transcurrido + randf_range(1.5, 4.5))
+				return
 		"bordo":
 			m.quiere_heli(self)
 			var p: Vector3 = m.punto_heli(self)

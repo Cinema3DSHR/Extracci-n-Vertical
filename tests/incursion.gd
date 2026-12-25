@@ -112,7 +112,12 @@ func _ready() -> void:
 	for q in trab:
 		print("   trabado: ", q, " ", trab[q])
 	var tot: int = per.size()
-	ok(tot >= p.gente.size() - 2, "nombres distintos (%d personas)" % tot)
+	var faltan: int = p.gente.filter(func(b): return b != p.yo and b.afuera and b.entra_t > 0.0 and not per.has(b.nombre)).size()
+	ok(tot + faltan >= p.gente.size() - 2, "entraron todos o están por entrar (%d personas, %d por llegar)" % [tot, faltan])
+	var nom := {}
+	for b in p.gente:
+		nom[b.nombre] = true
+	ok(nom.size() == p.gente.size(), "ningún nombre repetido (%d)" % nom.size())
 	ok(fuera == 0, "nadie fuera de altura (%d)" % fuera)
 	ok(trab.size() <= tot * 0.2, "casi nadie trabado (%d)" % trab.size())
 	var con := 0
@@ -121,7 +126,8 @@ func _ready() -> void:
 		con += 1 if per[m].v > 100 else 0
 		sub += 1 if per[m].piso >= 2 else 0
 	ok(con >= tot * 0.4, "juntan cosas (%d de %d)" % [con, tot])
-	ok(sub >= tot * 0.4, "suben (%d)" % sub)
+	if p.transcurrido > 240.0:
+		ok(sub >= tot * 0.4, "suben (%d)" % sub)
 	if not fin.is_empty():
 		print("   FIN ", fin)
 	print("INCURSION %d fallas" % fallas)

@@ -250,6 +250,8 @@ func _repartir() -> void:
 			grupos[b.eq].append(b)
 	var i := 0
 	var tot := grupos.size()
+	var tarde := 0                                             # los que llegan después se reparten parejo: nunca varios minutos sin que entre nadie
+	var tardan := maxi(range(tot).filter(func(k): return float(k) / tot >= 0.62).size(), 1)
 	var lugar_de := []
 	for e in grupos:
 		var l: Array = grupos[e]
@@ -275,7 +277,10 @@ func _repartir() -> void:
 					b.bolsa.append_array(out)
 				_poner(b, mejor if b == l[0] else nav.azar_cerca(mejor, 2.0))
 		else:
-			var t := _rng.randf_range(5.0, 16.0) if f < 0.62 else _rng.randf_range(45.0, dura * 0.5)
+			var t := _rng.randf_range(5.0, 16.0)
+			if f >= 0.62:
+				t = lerpf(45.0, dura * 0.42, (tarde + _rng.randf()) / tardan)
+				tarde += 1
 			for b in l:
 				b.entra_t = t
 				_afuera(b)
