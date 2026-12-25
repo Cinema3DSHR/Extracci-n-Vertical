@@ -283,7 +283,7 @@ func a_mano(w: Vector3, fw: Vector3, alcance := 0.95) -> Variant:
 				continue
 			if am >= 0 and not c.t in ["cuerpo", "suelo", "entrega"] and torre.ambiente(frente(c))[1] != am:
 				continue
-			var v := g - m * 0.6
+			var v := g - m * 0.6 - (0.3 if c.t in ["entrega", "suelo", "cuerpo"] else 0.0)   # lo que está tirado al lado de un mueble va primero
 			if v < mv:
 				mv = v
 				mejor = c

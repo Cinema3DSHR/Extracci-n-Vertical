@@ -57,6 +57,22 @@ func _ready() -> void:
 	var fw: Vector3 = c.p - m.yo.a.global_position
 	fw = Vector3(fw.x, 0, fw.z).normalized() if Vector2(fw.x, fw.z).length() > 0.05 else Vector3.FORWARD
 	ok(m.botin.a_mano(m.yo.a.global_position, fw) == c, "queda a mano")
+	var gana := 0                                               # al lado de un mueble, primero lo que está tirado
+	var hay := 0
+	for mu in m.torre.inst_en(m.yo.pos()).botines.slice(0, 12):
+		if mu.hecho:
+			continue
+		var fr: Vector3 = m.botin.frente(mu)
+		var hacia: Vector3 = ((mu.p - fr) * Vector3(1, 0, 1)).normalized()
+		if m.botin.a_mano(fr, hacia) != mu:
+			continue
+		var v: Dictionary = m.botin.cuerpo(fr + hacia.rotated(Vector3.UP, 0.7) * 0.5, "", [["cash", 1]])
+		v.t = "entrega"
+		v.d = [0.5, 0.4, 0.4]
+		hay += 1
+		gana += int(m.botin.a_mano(fr, hacia) == v)
+		m.botin.sueltos.erase(v)
+	ok(hay > 0 and gana == hay, "la valija le gana al mueble de al lado (%d de %d)" % [gana, hay])
 	var antes: int = m.valor_llevado()
 	m.revisar(c)
 	for i in 360: await get_tree().physics_frame
