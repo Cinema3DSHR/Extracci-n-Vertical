@@ -16,7 +16,9 @@ const MUTED := Color(0.62, 0.68, 0.75)
 
 var cls := "pistol"
 var rapida := false                    ## abierta desde MI EQUIPO de las partidas rápidas: EQUIPAR la pone ahí y no toca lo que llevás a la extracción
+var ambas := false                     ## abierta desde la portada: EQUIPAR la pone en los dos lados
 const DOT := preload("res://systems/modes/dotacion.gd")
+const BANCO := preload("res://systems/ui/banco_armas.gd")
 var sel := ""
 var _list: VBoxContainer
 var _tabs := {}
@@ -27,6 +29,10 @@ var _credits: Label
 var _bars: VBoxContainer
 var _btn_buy: Button
 var _btn_equip: Button
+var _btn_armada: Button
+var _btn_piezas: Button
+var _svc: SubViewportContainer
+var _hoja: Control                     ## el banco de piezas, encima
 var _ammo_cols := {}
 var _ammo_note: Label
 # escenario 3D del operador
@@ -67,7 +73,42 @@ func _weapons_of(c: String) -> Array:
 	return out
 
 func _puesta(id: String) -> bool:
-	return DOT.arma(Profile.slot_for(id)) == id if rapida else Profile.equipped.get(Profile.slot_for(id)) == id
+	var l := Profile.slot_for(id)
+	if rapida or (ambas and DOT.arma(l) != id):
+		return DOT.arma(l) == id
+	return Profile.equipped.get(l) == id
+func _poner() -> void:
+	if not rapida:
+		Profile.equip(sel)
+	if rapida or ambas:
+		DOT.elegir_arma(sel)
+
+## El banco, encima: con un arma tuya cambia piezas; con una que no compraste, se la arma y se compra ahí mismo (y queda puesta).
+func _abrir_banco() -> void:
+	if _hoja:
+		return
+	_hoja = BANCO.hoja(self, sel, rapida, 0)
+	var ba: Control = _hoja.get_node("Banco")
+	ba.offset_top = 82
+	ba.comprada.connect(func(id: String):
+		sel = id
+		_poner())
+	var top := K.cabeza("PIEZAS" if Profile.has_weapon(sel) else "ARMAR Y COMPRAR", _cerrar_banco)
+	top.anchor_right = 1.0
+	top.offset_left = 30
+	top.offset_right = -30
+	top.offset_top = 16
+	_hoja.add_child(top)
+	_svc.visible = false                          # tapados no se dibujan
+	_ammo_view.visible = false
+	_refresh()
+func _cerrar_banco() -> void:
+	var id: String = _hoja.get_node("Banco").arma
+	_hoja.queue_free()
+	_hoja = null
+	_svc.visible = true
+	_ammo_view.visible = true
+	_select(id if id != "" else sel)              # el operador la muestra como quedó
 
 static func _maxes() -> Dictionary:
 	var m := {"dmg": 1.0, "rpm": 1.0, "dps": 1.0, "range": 1.0, "mag": 1.0, "reload": 1.0, "recoil": 1.0, "spread": 1.0}
@@ -98,6 +139,7 @@ func _build_ui() -> void:
 	svc.offset_bottom = -244
 	svc.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(svc)
+	_svc = svc
 	_stage = SubViewport.new()
 	_stage.own_world_3d = true
 	_stage.transparent_bg = true
@@ -181,13 +223,21 @@ func _build_ui() -> void:
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_card.add_child(sp)
-	_btn_buy = K.boton("COMPRAR", "moneda", Vector2(0, 52), "fuerte", 21)
+	_btn_armada = K.boton("  ARMAR Y COMPRAR", "ajustes", Vector2(0, 50), "fuerte", 19)
+	_btn_armada.pressed.connect(_abrir_banco)
+	_card.add_child(_btn_armada)
+	_btn_buy = K.boton("COMPRAR", "moneda", Vector2(0, 48), "", 18)
 	_btn_buy.pressed.connect(func():
-		if Profile.buy_weapon(sel):
-			Sfx.play_ui("ui_confirm", -6.0))
+		if TIENDA.comprar_asi(sel, {}):
+			Sfx.play_ui("ui_confirm", -6.0)
+			_poner()
+			_abrir_banco())                         # recién comprada: sus piezas ahí mismo
 	_card.add_child(_btn_buy)
-	_btn_equip = K.boton("EQUIPAR", "listo", Vector2(0, 52), "fuerte", 21)
-	_btn_equip.pressed.connect(func(): DOT.elegir_arma(sel) if rapida else Profile.equip(sel))
+	_btn_piezas = K.boton("  CAMBIAR PIEZAS", "ajustes", Vector2(0, 48), "", 19)
+	_btn_piezas.pressed.connect(_abrir_banco)
+	_card.add_child(_btn_piezas)
+	_btn_equip = K.boton("EQUIPAR", "listo", Vector2(0, 48), "fuerte", 19)
+	_btn_equip.pressed.connect(_poner)
 	_card.add_child(_btn_equip)
 	# fondo: munición
 	var bottom := PanelContainer.new()
@@ -265,9 +315,13 @@ func _build_ui() -> void:
 		_tight(buy)
 		_ammo_cols[ty] = {"name": nm, "info": info, "use": use, "buy": buy}
 		use.pressed.connect(func():
-			Profile.select_ammo(sel, str(ty)))
+			if rapida:
+				DOT.elegir_bala(sel, str(ty))
+			else:
+				Profile.select_ammo(sel, str(ty)))
 		buy.pressed.connect(func():
-			if Profile.buy_ammo(sel, str(ty)):
+			var pq: Array = DOT.paquete_bala(sel, str(ty)) if rapida else []
+			if DOT.comprar({DOT.id_bala(sel, str(ty)): int(pq[0])}, int(pq[1])) if rapida else Profile.buy_ammo(sel, str(ty)):
 				Sfx.play_ui("ui_confirm", -8.0))
 	_ammo_view.resized.connect(_layout_ammo)
 
@@ -461,9 +515,10 @@ func _refresh() -> void:
 		["Control", "%.1f°" % float(s2.recoil), 1.0 - float(s2.recoil) / float(m.recoil) * 0.9],
 		["Precisión", "%.1f°" % float(s2.spread), 1.0 - float(s2.spread) / float(m.spread) * 0.9],
 	]
-	var e2: Dictionary = Firearm.all_stats().get(str(Profile.equipped.get(Profile.slot_for(sel), "")), {})
+	var lleva := DOT.arma(Profile.slot_for(sel)) if rapida else str(Profile.equipped.get(Profile.slot_for(sel), ""))
+	var e2: Dictionary = Firearm.all_stats().get(lleva, {})
 	var ref := []                                     # las mismas barras del arma que llevás puesta en ese lugar
-	if not e2.is_empty() and str(Profile.equipped.get(Profile.slot_for(sel))) != sel:
+	if not e2.is_empty() and lleva != sel:
 		var pe := maxf(float(e2.pellets), 1.0)
 		ref = [float(e2.damage) * pe / float(m.dmg), float(e2.rpm) / float(m.rpm), float(e2.damage) * pe * float(e2.rpm) / 60.0 / float(m.dps),
 			float(e2.range) / float(m.range), float(e2.mag) / float(m.mag), 1.0 - float(e2.reload) / float(m.reload) * 0.8,
@@ -472,10 +527,17 @@ func _refresh() -> void:
 		_bars.add_child(_bar_row(str(rows[k][0]), str(rows[k][1]), clampf(float(rows[k][2]), 0.02, 1.0), clampf(float(ref[k]), 0.02, 1.0) if not ref.is_empty() else -1.0))
 	var owned := Profile.has_weapon(sel)
 	_btn_buy.visible = not owned
-	_btn_buy.text = ("  COMPRAR · %s CR" if Profile.credits >= int(s2.price) else "  CUESTA %s CR") % _fmt(int(s2.price))
+	_btn_buy.text = ("  COMPRAR SOLA · %s CR" if Profile.credits >= int(s2.price) else "  SOLA CUESTA %s CR") % _fmt(int(s2.price))
 	_btn_buy.disabled = not Profile.can_buy_weapon(sel)
+	_btn_armada.visible = not owned
+	if not owned and Profile.stash_free() < 1:
+		_btn_buy.text = "  EL ALIJO ESTÁ LLENO"
+	_btn_piezas.visible = owned
 	_btn_equip.visible = owned
 	var eq: bool = _puesta(sel)
+	if _hoja:
+		_hoja.get_node("Banco").refrescar()
+		(_hoja.find_child("Creditos", true, false) as Label).text = _credits.text
 	_btn_equip.text = "  EQUIPADA" if eq else "  EQUIPAR"
 	_btn_equip.disabled = eq
 	_fill_tags(s2)
@@ -582,7 +644,7 @@ static func _fmt(n: int) -> String:
 func _refresh_ammo() -> void:
 	var owned := Profile.has_weapon(sel)
 	var cal := Ammo.caliber_key(sel)
-	_ammo_note.text = ("MUNICIÓN · %s" % str(Ammo.data().calibers[cal].name)) + ("" if owned else "   —   Comprá el arma para poder comprar su munición")
+	_ammo_note.text = ("MUNICIÓN PARA %s · %s" % ["PARTIDAS RÁPIDAS" if rapida else "LA EXTRACCIÓN", str(Ammo.data().calibers[cal].name)]) + ("" if owned else "   —   Comprá el arma para poder comprar su munición")
 	for t in Ammo.TYPE_ORDER:
 		var c: Dictionary = _ammo_cols[t]
 		var it := Ammo.item(sel, t)
@@ -592,11 +654,16 @@ func _refresh_ammo() -> void:
 		var buy := c.buy as Button
 		buy.text = "COMPRAR"
 		buy.disabled = not Profile.can_buy_ammo(sel, t)
+		if rapida:                                    # la bolsa de las partidas rápidas es otra cuenta
+			var pq: Array = DOT.paquete_bala(sel, t)
+			buy.visible = t != "std"
+			buy.disabled = not owned or Profile.credits < int(pq[1])
+			(c.info as Label).text = "de siempre\nno se acaba" if t == "std" else "%s CR · %d balas\ntenés %d" % [_fmt(int(pq[1])), int(pq[0]), DOT.hay(DOT.id_bala(sel, t))]
 		buy.tooltip_text = str(m.text)
 		var use := c.use as Button
-		var chosen: bool = Profile.ammo_type(sel) == t
+		var chosen: bool = (DOT.bala(sel, false) if rapida else Profile.ammo_type(sel)) == t
 		use.text = "EN USO" if chosen else "USAR"
-		use.disabled = chosen or not owned
+		use.disabled = chosen or not owned or (rapida and t != "std" and DOT.hay(DOT.id_bala(sel, t)) < 1)
 		(c.name as Label).tooltip_text = str(m.text)
 	_load_cartridges(cal)
 

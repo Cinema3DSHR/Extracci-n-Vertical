@@ -238,6 +238,47 @@ static func comprar_para(arma: String, pieza: String) -> bool:
 	Profile.credits -= p
 	es_de(arma, pieza)
 	return montar(arma, pieza)
+## COMPRARLA YA EQUIPADA (dueño 25/12/2026: «revisá cómo hace Black Veil para comprar armas equipadas en el momento»): en el banco se arma antes de pagar y se
+## compra todo junto. `RECOM` = lo que se propone para cada tipo de arma, lo que más se nota primero y, por lugar, de lo mejor a lo más barato.
+const RECOM := {
+	"pistol": [["mira_rmr"], ["carg_amp"], ["laser_p"]],
+	"smg": [["mira_holo", "mira_abierta", "mira_rmr"], ["grip_v"], ["carg_amp"], ["laser_s"], ["silenciador", "apagallamas"]],
+	"rifle": [["mira_holo", "mira_punto", "mira_rmr"], ["grip_a", "grip_v"], ["carg_amp"], ["freno", "apagallamas"]],
+	"shotgun": [["mira_rmr"], ["culata_cant"], ["carg_amp"], ["laser_e"]],
+	"dmr": [["mira_prisma", "mira_punto"], ["freno", "apagallamas"], ["bipode", "grip_v"], ["carg_amp"]],
+	"sniper": [["mira_larga", "mira_prisma"], ["bipode"], ["freno"], ["culata_cant"]]}
+## Lo que cuesta ponerle esa pieza a esa arma: nada si ya era de ella o si hay una suelta en el alijo.
+static func cuesta(arma: String, pieza: String) -> int:
+	return 0 if pieza in propias(arma) or Profile._stash_have("pz_" + pieza) > 0 else precio("pz_" + pieza)
+static func se_puede(arma: String, pieza: String) -> bool:
+	return PZ.admite(arma, pieza) and (cuesta(arma, pieza) == 0 or Progression.level() >= nivel_pide("pz_" + pieza))
+static func recomendada(arma: String, plata: int) -> Dictionary:
+	var o := {}
+	for l in RECOM.get(str(Firearm.all_stats()[arma].get("class", "rifle")), []):
+		for i in l:
+			if se_puede(arma, i) and cuesta(arma, i) <= plata:
+				plata -= cuesta(arma, i)
+				o[str(PZ.ficha(i).s)] = i
+				break
+	return o
+static func precio_asi(arma: String, pz: Dictionary) -> int:
+	var v := Profile.weapon_price(arma)
+	for l in pz:
+		v += cuesta(arma, str(pz[l]))
+	return v
+## Compra el arma con esas piezas puestas. Falso si no alcanza, no hay lugar o alguna no se puede: no se cobra nada.
+static func comprar_asi(arma: String, pz: Dictionary) -> bool:
+	if Profile.credits < precio_asi(arma, pz) or not pz.values().all(func(i): return se_puede(arma, str(i))) or not Profile.buy_weapon(arma):
+		return false
+	for l in pz:
+		if cuesta(arma, str(pz[l])) == 0:
+			montar(arma, str(pz[l]))
+		else:
+			comprar_para(arma, str(pz[l]))
+	for i in piezas(arma).keys():                       # una que ya tenía de antes y en esta compra no se eligió queda guardada con el arma
+		if not pz.has(i):
+			desmontar(arma, i)
+	return true
 static func desmontar(arma: String, lugar: String) -> bool:
 	REJ.al_dia()
 	var pz := piezas(arma)

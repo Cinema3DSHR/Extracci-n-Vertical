@@ -39,6 +39,7 @@ var _aviso_t := 0.0
 var _escena: OperatorStage
 var _centro: Control
 var _banco: Control
+var _hoja: Control
 var _sucio := false
 var _lado_tela := "traje"
 var _en_mano := "?"
@@ -230,6 +231,14 @@ func _izquierda() -> void:
 			K.pinta(c, PZ.nombre_bala(w, t).to_upper().left(16) + ("" if hay < 0 else " · %d" % hay), Vector2(24, 19), 14, K.ROJO if hay == 0 else K.TEXTO, 0, 600, false)
 		b.pressed.connect(func(): elegir("balas:" + l))
 		_izq.add_child(b)
+		var np: int = TIENDA.piezas(w).size()                    # y sus piezas, de un toque
+		var bp := Celda.new()
+		bp.size = Vector2(80, 30)
+		bp.position = Vector2(IZQ - 81, y + 1)
+		bp.dibuja = func(c: Control):
+			K.pinta(c, "PIEZAS" + (" %d" % np if np > 0 else ""), Vector2(40, 20), 14, K.AZUL, 1, 700, false)
+		bp.pressed.connect(func(): _abrir_banco(w))
+		_izq.add_child(bp)
 		y += alto + 7.0
 	var x := 0.0
 	var an := (IZQ - 14.0) / 3.0
@@ -481,25 +490,15 @@ func _telas() -> void:
 # ------------------------------------------------------------------------------------------------ piezas y balas del arma
 
 func _abrir_banco(w: String) -> void:
-	_banco = BANCO.new()
-	_banco.rapida = true
-	_banco.arma = w
-	_banco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_banco.offset_left = 30
-	_banco.offset_right = -30
-	_banco.offset_top = 82
-	_banco.offset_bottom = -20
-	var f := ColorRect.new()
-	f.color = K.NOCHE
-	f.name = "FondoBanco"
-	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	f.offset_top = 76
-	add_child(f)
-	add_child(_banco)
+	if _banco:
+		return
+	_hoja = BANCO.hoja(self, w, true, 76)
+	_banco = _hoja.get_node("Banco")
+	_centro.visible = false                      # tapado no se dibuja
 func _cerrar_banco() -> void:
-	_banco.queue_free()
 	_banco = null
-	get_node("FondoBanco").queue_free()
+	_hoja.queue_free()
+	_centro.visible = true
 	refrescar()
 
 # ================================================================================================ dibujos
