@@ -5,12 +5,15 @@ extends Node
 
 const CANALES := {"Libre": 0.0, "Pared": 1500.0, "Piso": 620.0}       ## corte del filtro en Hz (0 = sin filtro)
 const N := 20
+const G := 14                            ## los impactos tienen los suyos: en un tiroteo no cortan los pasos
 
 static var yo = null                    ## este nodo
 var oyente                              ## c90_actor del jugador
 var torre = null
 var _p: Array = []
 var _i := 0
+var _g: Array = []
+var _ig := 0
 
 func _enter_tree() -> void:
 	yo = self
@@ -32,7 +35,7 @@ func _ready() -> void:
 				f.cutoff_hz = CANALES[c]
 				f.resonance = 0.4
 				AudioServer.add_bus_effect(i, f)
-	for k in N:
+	for k in N + G:
 		var p := AudioStreamPlayer3D.new()
 		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 		p.unit_size = 5.0
@@ -41,10 +44,10 @@ func _ready() -> void:
 		p.attenuation_filter_cutoff_hz = 20500.0
 		p.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_DISABLED
 		add_child(p)
-		_p.append(p)
+		(_p if k < N else _g).append(p)
 
 ## [canal, decibeles que se suman] para un sonido en `pos`.
-func _por_donde(pos: Vector3, fuente) -> Array:
+func _por_donde(pos: Vector3, fuente, alza := 0.5) -> Array:
 	if oyente == null or not is_instance_valid(oyente) or fuente == oyente:
 		return ["Libre", 0.0]
 	var o: Vector3 = oyente.global_position + Vector3(0, 1.5, 0)
@@ -54,7 +57,7 @@ func _por_donde(pos: Vector3, fuente) -> Array:
 			return ["Piso", 5.0 - 7.0 * (dp - 1)]
 	elif absf(pos.y - o.y) > 3.4:
 		return ["Piso", 4.0]
-	var q := PhysicsRayQueryParameters3D.create(o, pos + Vector3(0, 0.5, 0), 1 | 16)
+	var q := PhysicsRayQueryParameters3D.create(o, pos + Vector3(0, alza, 0), 1 | 16)
 	if oyente.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 		return ["Libre", 0.0]
 	return ["Pared", 2.0]
@@ -68,15 +71,27 @@ static func sonar(nombre: String, pos: Vector3, vol := 0.0, tono := 1.0, ruido :
 		NoiseBus.emit_noise(pos, ruido, fuente)
 	yo._tocar(nombre, pos, vol, tono, fuente)
 
-func _tocar(nombre: String, pos: Vector3, vol: float, tono: float, fuente) -> void:
+## Igual que sonar(), para impactos y balas que pasan (systems/audio/impactos.gd): reproductores aparte.
+static func golpe(nombre: String, pos: Vector3, vol := 0.0, tono := 1.0, ruido := 0.0, fuente: Node = null) -> void:
+	if yo == null:
+		Sfx.play(nombre, pos, vol, tono, ruido, fuente)
+		return
+	if ruido > 0.0:
+		NoiseBus.emit_noise(pos, ruido, fuente)
+	yo._tocar(nombre, pos, vol, tono, null, true)
+
+func _tocar(nombre: String, pos: Vector3, vol: float, tono: float, fuente, impacto := false) -> void:
 	if oyente != null and is_instance_valid(oyente) and oyente.global_position.distance_to(pos) > 45.0:
 		return
 	var s: AudioStream = Sfx._pick(nombre)
 	if s == null:
 		return
-	var c := _por_donde(pos, fuente)
-	var p: AudioStreamPlayer3D = _p[_i]
-	_i = (_i + 1) % N
+	var c := _por_donde(pos, fuente, 0.0 if impacto else 0.5)
+	var p: AudioStreamPlayer3D = _g[_ig] if impacto else _p[_i]
+	if impacto:
+		_ig = (_ig + 1) % G
+	else:
+		_i = (_i + 1) % N
 	p.stream = s
 	p.bus = c[0]
 	p.global_position = pos

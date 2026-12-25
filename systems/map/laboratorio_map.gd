@@ -16,6 +16,7 @@ extends "res://systems/map/c90_map.gd"
 ##  · Al armar el mapa los mallados se leen en paralelo (WorkerThreadPool) con bytes_to_var: no se recorre JSON en el teléfono.
 ## Sin class_name (paquete de código).
 
+const IMP := preload("res://systems/audio/impactos.gd")
 const DIR_Z := "res://assets/laboratorio/horneado/"
 const ALTO_N := 4.6
 const VER_MAX := 40.0
@@ -88,17 +89,22 @@ func _build_collisions() -> void:
 	sb.collision_mask = 0
 	sb.set_meta("surface", "concrete")
 	add_child(sb)
+	var letras: String = IMP.tabla("laboratorio")
+	var k := -1
 	for p in d.partes:
 		if not bool(p.solid):
 			continue
 		var tag := str(p.get("tag", ""))
 		if tag == "losa" or tag == "descanso" or tag == "techo_losa":
 			continue
+		k += 1
 		var t: Array = p.t
 		var h := float(t[1])
 		var c: Array = p.c
 		var basis := Basis(Vector3.UP, -deg_to_rad(float(p.rot)))
 		var origin := Vector3(float(c[0]), float(p.y0) + h * 0.5, float(c[1]))
+		if str(p.s) in ["box", "cyl"]:
+			IMP.anota(sb, letras, k)
 		match str(p.s):
 			"box":
 				_shape(sb, BoxShape3D.new(), Transform3D(basis, origin), Vector3(maxf(float(t[0]), 0.1), h, maxf(float(t[2]), 0.1)))

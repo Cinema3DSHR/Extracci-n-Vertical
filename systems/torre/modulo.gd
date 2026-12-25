@@ -5,6 +5,7 @@ extends RefCounted
 
 const RAIZ := "res://assets/mapas/nightfall/"
 const PASOS := preload("res://systems/audio/c90_pasos.gd")
+const IMP := preload("res://systems/audio/impactos.gd")
 const MAX_AMB := 32
 
 static var _todos := {}                 ## id → módulo ya leído
@@ -16,7 +17,7 @@ var pisos: Array = []                   ## [x0, z0, x1, z1, y, superficie]
 var rampas: Array = []
 var zonas := {}                         ## zona → {n, malla, on, off, on_b, pedido}
 var orden_z: Array = []
-var choques: Array = []                 ## [capa, superficie, forma, transformación]
+var choques: Array = []                 ## [capa, superficie, forma, transformación, letra del material]
 var nav: Dictionary = {}                ## {a: AStar3D, p, c, l, celdas, q}
 var frentes := {}                       ## mueble → desde dónde se lo revisa (botin.frente)
 var _dir := ""
@@ -53,6 +54,7 @@ func _leer(mid: String) -> void:
 # ------------------------------------------------------------------------------------------------ choques
 
 func _leer_choques() -> void:
+	var letras: String = IMP.tabla(id)
 	for p in d.choques:                                 # [x, z, y0, ancho, alto, fondo, giro, cilindro, sólo personas, superficie, muro]
 		var h := float(p[4])
 		var xf := Transform3D(Basis(Vector3.UP, -deg_to_rad(float(p[6]))), Vector3(float(p[0]), float(p[2]) + h * 0.5, float(p[1])))
@@ -64,7 +66,7 @@ func _leer_choques() -> void:
 		else:
 			forma = BoxShape3D.new()
 			forma.size = Vector3(maxf(float(p[3]), 0.04), h, maxf(float(p[5]), 0.04))
-		choques.append([2 if int(p[8]) == 1 else 1, str(p[9]), forma, xf])
+		choques.append([2 if int(p[8]) == 1 else 1, str(p[9]), forma, xf, letras[choques.size()] if choques.size() < letras.length() else "-"])
 	for f in d.pisos:
 		var b := BoxShape3D.new()
 		b.size = Vector3(float(f.w), 0.12, float(f.d))
@@ -103,6 +105,8 @@ func cuerpos() -> Node3D:
 		var o := s.create_shape_owner(s)
 		s.shape_owner_set_transform(o, q[3])
 		s.shape_owner_add_shape(o, q[2])
+		if q.size() > 4:
+			IMP.anota(s, q[4], 0)
 	return n
 
 ## Cajas para la sangre y los cuerpos (mismo formato que c90_blood): celda de 2 m → [[cx, cz, hx, hz, y0, y1, cos, sin, es_muro]].

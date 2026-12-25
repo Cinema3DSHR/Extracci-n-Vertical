@@ -101,13 +101,17 @@ func _superficie(p: Dictionary) -> String:
 
 func _build_collisions() -> void:
 	var cuerpos := {}
+	var letras: String = IMP.tabla(id_mapa + variante)
+	var k := -1
 	for p in d.partes:
 		if not bool(p.get("solid", false)) or str(p.s) == "seg":
 			continue
+		k += 1
 		var t: Array = p.t
 		var h := float(t[1])
 		var c: Array = p.c
 		var sb := _cuerpo(cuerpos, BARANDA_LAYER if bool(p.get("solo_jugador", false)) else WORLD_LAYER, _superficie(p))
+		IMP.anota(sb, letras, k)
 		var xf := Transform3D(Basis(Vector3.UP, -deg_to_rad(float(p.get("rot", 0.0)))), Vector3(float(c[0]), float(p.y0) + h * 0.5, float(c[1])))
 		if str(p.s) == "cyl" or str(p.get("col", "")) == "cyl":
 			var cs := CylinderShape3D.new()

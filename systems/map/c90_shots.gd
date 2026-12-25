@@ -8,6 +8,7 @@ const MASK := 1 | 4 | 8 | 16              ## 16 = pisos y escaleras
 const MAX_RANGE := 130.0            ## el mapa más largo de punta a punta
 const VIDRIOS := preload("res://systems/torre/vidrios.gd")
 const LENTE := preload("res://systems/actor/lente.gd")
+const IMP := preload("res://systems/audio/impactos.gd")
 static var _mat: StandardMaterial3D
 static var oyente                   ## el jugador (c90_game): escucha las balas que le pasan cerca
 static var baked := false
@@ -63,7 +64,7 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 			Blood3.splat(root, point, dir, dmg)
 			if inclinado:
 				Blood3.wall_spray(root, space, point, dir, dmg)
-			Sfx.play("impact_flesh", point, -2.0)
+			IMP.cuerpo(str(info.zone), point, shooter)
 			var thin: bool = str(info.zone) in ["head", "neck", "arm", "leg", "hand", "foot"]
 			if thin and pen >= 2.5:
 				pen -= 2.5
@@ -73,17 +74,19 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 				continue
 			end = point
 			break
-		var surface := "concrete"
-		if col is Node and (col as Node).has_meta("surface"):
-			surface = str((col as Node).get_meta("surface"))
+		var mat: String = IMP.material(col, int(hit.shape), point)
 		if absf(normal.y) < 0.6 and not inclinado:
 			# pared: desde arriba sólo se ve su borde. La marca va sobre el borde superior (a ras del plano que dibuja el render), no a 1 m de altura
 			var foot := Vector3(point.x, 0.0, point.z)
 			Fx.emit("dust", foot + Vector3(0, 0.25, 0), Vector3.UP, 0.6)
 			Fx.mark(foot + Vector3(0, 0.02, 0), Vector3.UP)
 		else:
-			Fx.impact(point, normal, surface)
-		Sfx.play("impact_concrete", point, -6.0, 1.0, 6.0)
+			if IMP.efecto(mat) == "suave":                    # tela, tierra: polvo y nada de chispas
+				Fx.emit("dust", point, normal)
+				Fx.mark(point, normal)
+			else:
+				Fx.impact(point, normal, IMP.efecto(mat))
+		IMP.pega(mat, point, normal, dir, shooter)
 		end = point
 		break
 	if VIDRIOS.yo != null:                                    # las ventanas que cruzó (Nightfall)
@@ -95,9 +98,10 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 		var cab: Vector3 = oyente.global_position + Vector3(0, 1.55 if oyente.posture == "stand" else 0.95, 0)
 		var cerca := Geometry3D.get_closest_point_to_segment(cab, from, end)
 		var dc := cerca.distance_to(cab)
-		if dc < 1.4 and dc > 0.18 and cerca.distance_to(from) > 1.5:
-			Sfx.play("bullet_whoosh", cerca, -3.0, randf_range(0.9, 1.25))
-			oyente.rozo(dc)
+		if dc < IMP.PASA_M and dc > 0.18 and cerca.distance_to(from) > 1.5:
+			IMP.pasa(cerca, dc, shooter)
+			if dc < 1.4:
+				oyente.rozo(dc)
 
 static func _trace(tree: SceneTree, a: Vector3, b: Vector3, propia := false) -> void:
 	if _mat == null:

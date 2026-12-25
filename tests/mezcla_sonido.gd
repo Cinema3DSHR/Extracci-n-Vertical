@@ -1,6 +1,6 @@
 extends Node
 ## Graba lo que se oye en un tiroteo (ráfaga del jugador + todos los bots tirando) para medir cortes, volumen y saturación: <salida.wav> [arma] [solo]
-##   godot --headless --fixed-fps 60 --audio-driver Dummy --path . tests/mezcla_sonido.tscn -- /ruta/salida.wav m4a1
+##   godot --headless --audio-driver Dummy --path . tests/mezcla_sonido.tscn -- /ruta/salida.wav m4a1
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var g = load("res://systems/core/c90_game.gd").new()

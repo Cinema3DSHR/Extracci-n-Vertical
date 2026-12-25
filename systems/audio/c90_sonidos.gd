@@ -4,11 +4,12 @@ extends Node
 ##  * DISPAROS: cada arma tiene su voz propia, que nadie le puede robar. Antes todo (tiros, impactos, vainas, pisadas de todos) salía de la misma rueda de 28
 ##    reproductores: en un tiroteo la rueda daba la vuelta en menos de un segundo y cortaba los disparos por la mitad.
 ##  * RECARGA por partes (sacar el cargador, clavarlo, cerrojo), en el momento en que lo hace la mano.
-## Sin class_name (paquete de código). Procedencia y método: docs/RECURSOS.md, tools/sfx/tomas_eleven.py y procesar_tomas.py.
+## Sin class_name (paquete de código). Procedencia y método: docs/RECURSOS.md, tools/sfx/tomas_eleven.py y procesar_tomas.py; disparos, impactos y balas que pasan: tiros.py.
 
 const ESPACIO := preload("res://systems/audio/espacio.gd")
 const DIR := "res://assets/sonidos/"
-const ALIAS := {"dry_fire": ["bv_dry_fire"], "bolt": ["bv_bolt_cycle"], "tiro_lejos": ["shot_distant"]}
+const ALIAS := {"dry_fire": ["bv_dry_fire"], "bolt": ["bv_bolt_cycle"], "tiro_lejos": ["shot_distant"], "imp_hormigon": ["impact_concrete"], "imp_madera": ["impact_wood"], "imp_chapa": ["impact_metal"],
+	"imp_tierra": ["impact_dirt"], "imp_cuerpo": ["impact_flesh"], "pasa_super": ["bullet_whoosh"]}
 const LEJOS_M := 32.0                         ## más lejos que esto se oye el eco, no el chasquido
 const PROPIO_DB := -3.0
 
@@ -46,19 +47,35 @@ func _exit_tree() -> void:
 	if yo == self:
 		yo = null
 
-## Qué disparo le corresponde a cada arma.
+## Qué disparo le corresponde a cada arma, por su calibre real (data/weapons.json): las que tiran lo mismo comparten las grabaciones, y cada una las suena en su propio tono (tono()).
+## Con silenciador puesto (o de fábrica) es otro juego, también por tipo de arma.
 static func familia(w: Firearm) -> String:
-	if bool(w.stats.get("suppressed", false)):
-		return "tiro_silenciado"
-	if w.id.begins_with("revolver") or w.id == "deagle":
-		return "tiro_magnum"
-	match str(w.stats.get("class", "rifle")):
-		"pistol": return "tiro_pistola"
-		"smg": return "tiro_9mm"
-		"shotgun": return "tiro_escopeta"
-		"sniper": return "tiro_sniper"
-		"dmr": return "tiro_dmr"
-	return "tiro_762" if w.id in ["ak47", "scarh"] or w.id.begins_with("ar_") else "tiro_556"
+	var c := str(w.stats.get("caliber", ""))
+	var clase := str(w.stats.get("class", "rifle"))
+	var sil := bool(w.stats.get("suppressed", false))
+	if clase == "shotgun":
+		return "sil_escopeta" if sil else "tiro_escopeta"
+	if clase == "sniper":
+		return "sil_sniper" if sil else ("tiro_50" if c.begins_with(".50") else "tiro_sniper")
+	if clase in ["pistol", "smg"]:
+		if sil:
+			return "sil_pistola" if clase == "pistol" else "sil_9mm"
+		if c.begins_with(".45 A"):
+			return "tiro_45"
+		if c.begins_with("4,6") or c.begins_with("5,7"):
+			return "tiro_57"
+		if c.begins_with(".357") or c.begins_with(".44") or c.begins_with(".454") or c.begins_with(".50"):
+			return "tiro_magnum"
+		return "tiro_pistola" if clase == "pistol" else "tiro_9mm"
+	if c.begins_with("5,56"):
+		return "sil_556" if sil else "tiro_556"
+	if sil:
+		return "sil_762"
+	return "tiro_762" if c.begins_with("7,62×39") else "tiro_dmr"
+
+## El tono propio de cada arma (±5 %, siempre el mismo): dos fusiles del mismo calibre no suenan calcados.
+static func tono(w: Firearm) -> float:
+	return 0.95 + 0.0125 * float(absi(w.id.hash()) % 9)
 
 ## Un disparo. `quien` = el que tira; el ruido para los rivales sale igual.
 static func disparo(quien: Node3D, w: Firearm, desde: Vector3, propio := false) -> void:
@@ -66,21 +83,22 @@ static func disparo(quien: Node3D, w: Firearm, desde: Vector3, propio := false) 
 		Sfx.play(str(w.stats.sound), desde, -14.0 if w.stats.get("suppressed", false) else 0.0, randf_range(0.97, 1.03), float(w.stats.noise), quien)
 		return
 	NoiseBus.emit_noise(desde, float(w.stats.noise), quien)
-	yo._tirar(quien, familia(w), desde, propio)
+	yo._tirar(quien, familia(w), desde, propio, tono(w))
 
-func _tirar(quien: Node3D, n: String, desde: Vector3, propio: bool) -> void:
+func _tirar(quien: Node3D, n: String, desde: Vector3, propio: bool, t := 1.0) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var d := cam.global_position.distance_to(desde) if cam else 0.0
 	if not propio:
-		if d > 110.0:
+		if d > (55.0 if n.begins_with("sil_") else 110.0):
 			return
-		if d > LEJOS_M and n != "tiro_silenciado":
+		if d > LEJOS_M and not n.begins_with("sil_"):
 			n = "tiro_lejos"
 	var k := "%d:%s" % [quien.get_instance_id(), n]
 	var p = _voz.get(k)
 	if p == null:
 		p = _nueva(n, propio)
 		_voz[k] = p
+	p.pitch_scale = t
 	if not propio:
 		p.global_position = desde
 		var ya := Time.get_ticks_msec()
@@ -110,7 +128,7 @@ func _nueva(n: String, propio: bool):
 	b.stream = r
 	b.bus = "SFX"
 	b.max_polyphony = 4
-	b.unit_size = 9.0 if n != "tiro_lejos" else 40.0
+	b.unit_size = 40.0 if n == "tiro_lejos" else (5.0 if n.begins_with("sil_") else 9.0)
 	b.max_distance = 120.0
 	b.max_db = 0.0
 	b.volume_db = -2.0

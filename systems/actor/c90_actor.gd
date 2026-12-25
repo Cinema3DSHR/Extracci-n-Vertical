@@ -1835,7 +1835,7 @@ func _armor_absorb(zone: String, amount: float, info: Dictionary) -> float:
 		Fx.emit("spark" if dura else "dust", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 0.45)
 		stunned = maxf(stunned, 0.45 if str(info.pieza) == "helmet" else 0.12)
 	if not is_player:
-		ESPACIO.sonar("casco_frena" if str(info.pieza) == "helmet" else ("placa_frena" if dura else "me_dan"), p, -3.0 if fr == 2 else -9.0, 1.0, 6.0, self)
+		ESPACIO.sonar("casco_frena" if str(info.pieza) == "helmet" else ("placa_frena" if dura else "imp_chaleco"), p, -3.0 if fr == 2 else -9.0, 1.0, 6.0, self)
 	if info.has("rota"):
 		ESPACIO.sonar("placa_rota", p, 0.0, 1.0, 9.0, self)
 		Fx.emit("dust", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 1.0)
