@@ -213,6 +213,16 @@ func oir_de(donde: Vector3, fuerza: float, quien) -> void:
 					_irse(_oido)
 			return
 
+## Le pasaron el dato de por dónde anda el que más lleva: si no está ocupado con otra cosa, va a buscarlo.
+func soplo(donde: Vector3) -> void:
+	if ve or not vivo or afuera or _huye_t > 0.0 or not _viaje.is_empty() or plan.get("t", "") == "bordo" or vida() < 0.5:
+		return
+	_soltar_manos()
+	_soltar_mueble()
+	var p: Vector3 = m.nav.azar_cerca(donde, 3.0)
+	plan = {"t": "ver", "pos": p, "hasta": m.transcurrido + 40.0 + absf(donde.y - pos().y) * 2.5}
+	_oido = donde
+
 func oir(donde: Vector3, fuerza: float) -> void:
 	oir_de(donde, fuerza, null)
 
@@ -284,6 +294,10 @@ func _que_hago() -> Dictionary:
 		var c = m.mueble_con_llave(0, self)
 		if c != null:
 			return {"t": "mueble", "c": c, "pos": m.botin.frente(c)}
+	var va = m.sucesos.quiere(self) if m.sucesos != null and not lleno else null
+	if va != null and falta > viaje + absi(k - va.inst.piso) * 7.5 + 40.0:
+		va.quien = self
+		return {"t": "mueble", "c": va, "pos": m.botin.frente(va), "hasta": m.transcurrido + 60.0 + absi(k - va.inst.piso) * 9.0}
 	if k < arriba and (_hechos < _cupo or lleno):
 		var c = _elegir_mueble(k)
 		if c != null:
@@ -356,7 +370,7 @@ func _hacer(_dt: float) -> void:
 			if cerca or (piso() == int(plan.k) and int(plan.k) <= torre.plantas and randf() < 0.25):
 				plan = {}
 				return
-			if absi(int(plan.k) - piso()) >= 3 and not plan.has("a_pie"):
+			if absi(int(plan.k) - piso()) >= 3 and not plan.has("a_pie") and torre.ascensores[0].clausurado <= 0.0:
 				if randf() < (0.75 if absi(int(plan.k) - piso()) > 6 else 0.45) - q.sigilo * 0.35:
 					var asc = torre.ascensores[randi() % torre.ascensores.size()]
 					_viaje = {"asc": asc, "k": int(plan.k), "fase": "ir", "t": 0.0}
@@ -888,7 +902,7 @@ func _en_ascensor(dt: float) -> void:
 	v.t += dt
 	var k := piso()
 	var frente: Vector3 = asc.puerta_en(k) + Vector3(0, 0, asc.lado * 1.15)
-	if v.t > 60.0 or (ve and v.fase in ["ir", "espera"]):
+	if v.t > 60.0 or (v.fase in ["ir", "espera"] and (ve or asc.clausurado > 0.0)):
 		_viaje = {}
 		plan.a_pie = true
 		return

@@ -97,6 +97,12 @@ func _draw() -> void:
 	var cap: int = _llevo[2]
 	K.pinta(self, "%d / %d" % [us, cap], Vector2(cx + 198, 34), 20, K.TEXTO if us < cap else K.ROJO, 2, 600)
 	K.pinta_icono(self, "mochila", Vector2(cx + 198 - 76, 27), 22, K.SUAVE)
+	if p.sucesos != null and p.sucesos.riesgo > 0:                # cuánto se corrió la voz: tres rayas al lado de la plata
+		for i in 3:
+			draw_rect(Rect2(cx - 198 + i * 16, 43, 12, 5), K.ROJO if i < p.sucesos.riesgo else Color(1, 1, 1, 0.16))
+	if p.sucesos != null:
+		for v in p.sucesos.cerradas(p.torre.piso):                  # la valija, si está en este piso
+			_marca(cam, v.p + Vector3(0, 0.7, 0), "", K.FUERTE, {}, "maletin")
 	# ---- helicóptero
 	var h = p.heli
 	if h.estado != "lejos":
@@ -338,6 +344,8 @@ func _termino(r: Dictionary) -> void:
 	_final.add_child(der)
 	der.add_child(K.texto("%s$ %s" % ["+" if r.cr >= 0 else "", p._miles(int(r.cr))], 46, K.FUERTE if ok else K.TEXTO, 800))
 	der.add_child(K.texto("+%d XP   ·   nivel %d" % [r.xp, Progression.level()], 22, K.TEXTO, 600))
+	if ok and int(r.get("pedido", [0, 0])[0]) > 0:
+		der.add_child(K.texto("Pedido del día   +$ %s" % p._miles(int(r.pedido[1])), 20, K.VERDE, 600))
 	if not r.niveles.is_empty():
 		der.add_child(K.texto("SUBISTE AL NIVEL %d" % int(r.niveles.back()), 22, K.VERDE, 700))
 	for q in r.contratos:

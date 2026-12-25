@@ -85,5 +85,15 @@ begin
 		+ (select count(*) from public.room_members where user_id = u1) + (select count(*) from public.account_bans where user_id = u1) into n;
 	assert n = 0, 'quedaron datos del usuario borrado: ' || n;
 	assert (select count(*) from public.profiles where id = u2) = 1, 'no debía tocar a otros usuarios';
+
+	-- el día en Nightfall: sin fila para hoy no devuelve nada; con fila, los datos con la fecha; el jugador no puede leer ni escribir la tabla
+	delete from public.nightfall_dias;
+	assert public.nightfall_dia() is null, 'sin fila debía ser nulo';
+	insert into public.nightfall_dias (dia, datos) values ((now() at time zone 'utc')::date, '{"id":"oro","valijas":5}');
+	perform pg_temp.as_user(u2);
+	assert public.nightfall_dia()->>'id' = 'oro' and public.nightfall_dia()->>'dia' = to_char((now() at time zone 'utc')::date, 'YYYY-MM-DD'), 'el día no llegó';
+	perform pg_temp.fails($q$select * from public.nightfall_dias$q$, 'permission denied');
+	reset role;
+	delete from public.nightfall_dias;
 	raise notice 'SQL_TEST OK';
 end $$;

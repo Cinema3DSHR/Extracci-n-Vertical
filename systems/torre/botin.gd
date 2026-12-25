@@ -14,6 +14,7 @@ var sueltos: Array = []            ## cuerpos y cosas en el piso: mismas claves 
 var municion: Array = []           ## calibres que sirven (los de las armas en juego): "556", "9x19"…
 var tarjetas := {}                 ## id → mueble donde se escondió
 var armas_por := {}
+var dia := {"peso": {}, "mult": 1.0}  ## qué abunda hoy (systems/modes/dia.gd)
 
 static func tabla() -> Dictionary:
 	if _tabla.is_empty():
@@ -101,14 +102,18 @@ func llenar(c: Dictionary) -> Array:
 			else:
 				out.append([p[0], maxi(int(round(p[1] * mult * rng.randf_range(0.8, 1.2))), 1)])
 	var total := 0.0
+	var ps := []
 	for e in m.l:
-		total += float(e[1]) + (float(e[4]) * al if e.size() > 4 else 0.0) * mult
-	var n := rng.randi_range(int(m.r[0]), int(m.r[1])) + (1 if rng.randf() < (mult - 1.0) * 0.3 else 0)
+		var w: float = (float(e[1]) + (float(e[4]) * al if e.size() > 4 else 0.0) * mult) * float(dia.peso.get(e[0], 1.0))
+		ps.append(w)
+		total += w
+	var n := rng.randi_range(int(m.r[0]), int(m.r[1])) + (1 if rng.randf() < (mult * float(dia.mult) - 1.0) * 0.3 + (float(dia.mult) - 1.0) else 0)
 	for _i in n:
 		var x := rng.randf() * total
-		for e in m.l:
-			x -= float(e[1]) + (float(e[4]) * al if e.size() > 4 else 0.0) * mult
+		for j in ps.size():
+			x -= ps[j]
 			if x <= 0.0:
+				var e: Array = m.l[j]
 				_sumar(out, str(e[0]), rng.randi_range(int(e[2]), int(e[3])), al)
 				break
 	c.items = out
@@ -276,7 +281,7 @@ func a_mano(w: Vector3, fw: Vector3, alcance := 0.95) -> Variant:
 			var m := a.normalized().dot(fw) if a.length() > 0.45 else 1.0
 			if g > alcance or m < 0.25:
 				continue
-			if am >= 0 and c.t != "cuerpo" and c.t != "suelo" and torre.ambiente(frente(c))[1] != am:
+			if am >= 0 and not c.t in ["cuerpo", "suelo", "entrega"] and torre.ambiente(frente(c))[1] != am:
 				continue
 			var v := g - m * 0.6
 			if v < mv:
@@ -288,7 +293,7 @@ func a_mano(w: Vector3, fw: Vector3, alcance := 0.95) -> Variant:
 func frente(c: Dictionary) -> Vector3:
 	if not c.has("f"):
 		var mod = c.inst.mod
-		var suelto: bool = c.t == "cuerpo" or c.t == "suelo"
+		var suelto: bool = c.t in ["cuerpo", "suelo", "entrega"]
 		if suelto or not mod.frentes.has(c.i):
 			var l: Vector3 = c.inst.inv * (c.p as Vector3)
 			var yaw: float = float(c.yaw) - (PI if c.inst.giro else 0.0)

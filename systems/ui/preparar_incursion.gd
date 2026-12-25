@@ -6,6 +6,7 @@ extends RefCounted
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const PLAN := preload("res://systems/torre/plan.gd")
+const DIA := preload("res://systems/modes/dia.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
@@ -184,7 +185,7 @@ static func panel(menu, v: VBoxContainer) -> void:
 	v.add_child(h)
 	var t := Corte.new()
 	t.plantas = int(PLAN.CONTRATOS[cual][1])
-	t.custom_minimum_size = Vector2(74, 356)
+	t.custom_minimum_size = Vector2(74, 301)
 	h.add_child(t)
 	t.create_tween().tween_property(t, "k", 1.0, 0.45).from(0.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var l := VBoxContainer.new()
@@ -196,17 +197,45 @@ static func panel(menu, v: VBoxContainer) -> void:
 		f.c = PLAN.CONTRATOS[i]
 		f.act = i == cual
 		f.puede = niv >= int(PLAN.CONTRATOS[i][0])
-		f.custom_minimum_size = Vector2(300, 55)
+		f.custom_minimum_size = Vector2(300, 46)
 		f.disabled = not f.puede
 		f.pressed.connect(func():
 			menu.sel["contrato"] = i
 			menu._armar_panel())
 		l.add_child(f)
-	var c: Array = PLAN.CONTRATOS[cual]
-	var d := K.texto("Entrás por el estacionamiento con otros %d. El helicóptero sale de la azotea: si no te subís, perdés lo que llevás." % int(c[2]), 16, K.SUAVE, 500)
-	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size = Vector2(400, 44)
-	v.add_child(d)
+	var hoy := Hoy.new()
+	hoy.d = DIA.hoy()
+	hoy.pedido = DIA.texto_pedido()
+	hoy.custom_minimum_size = Vector2(400, 100)
+	v.add_child(hoy)
+	if Online.signed:
+		_pedir_dia(hoy)
+
+static func _pedir_dia(hoy: Hoy) -> void:
+	await DIA.pedir()
+	if is_instance_valid(hoy):
+		hoy.d = DIA.hoy()
+		hoy.pedido = DIA.texto_pedido()
+		hoy.queue_redraw()
+
+## Cómo amaneció la torre y qué está comprando alguien hoy (systems/modes/dia.gd).
+class Hoy extends Control:
+	var d := {}
+	var pedido := ""
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.9))
+		draw_rect(Rect2(0, 0, 3, size.y), K.FUERTE)
+		var w := K.pinta(self, "HOY", Vector2(14, 22), 15, K.SUAVE, 0, 700, false)
+		K.pinta(self, str(d.n), Vector2(14 + w + 10, 22), 18, K.FUERTE, 0, 700, false)
+		K.pinta(self, str(d.t), Vector2(14, 43), 15, K.TEXTO, 0, 500, false)
+		draw_line(Vector2(14, 54), Vector2(size.x - 12, 54), K.LINEA, 1.0)
+		var i: Texture2D = RUI.icono(str(d.pedido[0]))
+		if i != null:
+			var k := minf(44.0 / i.get_width(), 38.0 / i.get_height())
+			var t := i.get_size() * k
+			draw_texture_rect(i, Rect2(Vector2(34, 77) - t * 0.5, t), false)
+		K.pinta(self, "PEDIDO DEL DÍA", Vector2(64, 71), 13, K.SUAVE, 0, 600, false)
+		K.pinta(self, pedido, Vector2(64, 90), 15, K.VERDE, 0, 600, false)
 
 ## Un contrato: nombre, pisos, rivales, minutos y cuánto multiplica el botín.
 class Fila extends BaseButton:
@@ -222,13 +251,13 @@ class Fila extends BaseButton:
 		var col := K.TEXTO if puede else Color(K.SUAVE, 0.5)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(K.FUERTE, 0.16) if act else Color(K.PIZARRA, 0.9 if puede else 0.4))
 		draw_rect(Rect2(Vector2.ZERO, size), K.FUERTE if act else Color(K.LINEA, 0.2), false, 2.0 if act else 1.0)
-		K.pinta(self, str(c[5]), Vector2(12, 22), 19, K.FUERTE if act else col, 0, 700, false)
-		K.pinta(self, "%d pisos · %d rivales · %d min" % [c[1], c[2], c[3]], Vector2(12, 44), 15, K.SUAVE if puede else col, 0, 500, false)
+		K.pinta(self, str(c[5]), Vector2(12, 19), 18, K.FUERTE if act else col, 0, 700, false)
+		K.pinta(self, "%d pisos · %d rivales · %d min" % [c[1], c[2], c[3]], Vector2(12, 38), 14, K.SUAVE if puede else col, 0, 500, false)
 		if puede:
-			K.pinta(self, "BOTÍN ×%s" % str(c[4]).replace(".", ","), Vector2(size.x - 12, 33), 17, K.FUERTE, 2, 700, false)
+			K.pinta(self, "BOTÍN ×%s" % str(c[4]).replace(".", ","), Vector2(size.x - 12, 29), 17, K.FUERTE, 2, 700, false)
 		else:
-			K.pinta_icono(self, "candado", Vector2(size.x - 86, 27), 18, col)
-			K.pinta(self, "NIVEL %d" % int(c[0]), Vector2(size.x - 12, 33), 17, col, 2, 600, false)
+			K.pinta_icono(self, "candado", Vector2(size.x - 86, 23), 18, col)
+			K.pinta(self, "NIVEL %d" % int(c[0]), Vector2(size.x - 12, 29), 17, col, 2, 600, false)
 
 ## La torre de costado: un renglón por piso, ventanas prendidas al azar, el estacionamiento abajo y el helicóptero arriba.
 class Corte extends Control:

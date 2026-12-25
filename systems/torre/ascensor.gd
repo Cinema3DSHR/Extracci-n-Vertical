@@ -21,6 +21,7 @@ var _t := 0.0
 var _hojas: Array = []                   ## [StaticBody3D izquierda, derecha] de la puerta del piso que se ve
 var _mats: Array = []
 var _ficha: Node3D                       ## puerta dibujada (sigue al piso del jugador)
+var clausurado := 0.0                    ## s que falta para que vuelva a andar (sucesos.gd)
 var _quieta := {}                        ## ya se avisó
 ## lo que lee el menú (hud.show_elevator_menu)
 var stops: Array = []
@@ -74,7 +75,11 @@ func _mover() -> void:
 	_hojas[1].position = Vector3(x, 0, 0.004)
 
 ## Llamarlo a un piso (o mandarlo, desde adentro).
-func pedir(k: int, _quien = null) -> void:
+func pedir(k: int, quien = null) -> void:
+	if clausurado > 0.0:
+		if quien is Actor and quien.is_player:
+			torre.sin_ascensor.emit()
+		return
 	if k == piso and estado in ["quieto", "abre", "abierto", "cierra"]:
 		if estado != "abierto":
 			estado = "abre"
@@ -83,7 +88,15 @@ func pedir(k: int, _quien = null) -> void:
 	if not k in cola:
 		cola.append(k)
 
+## Fuera de servicio: termina el viaje que está haciendo, abre y se queda.
+func clausurar(seg: float) -> void:
+	clausurado = seg
+	cola.clear()
+
 func go_to(i: int) -> void:
+	if clausurado > 0.0:
+		torre.sin_ascensor.emit()
+		return
 	pedir(int(stops[i]))
 	if estado == "abierto":
 		_t = ESPERA_S                                    # eligió piso: no espera más
@@ -110,6 +123,7 @@ func _en_el_vano() -> bool:
 
 func _process(dt: float) -> void:
 	_t += dt
+	clausurado = maxf(clausurado - dt, 0.0)
 	match estado:
 		"quieto":
 			if not cola.is_empty():

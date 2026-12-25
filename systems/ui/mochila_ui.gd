@@ -82,7 +82,8 @@ func _ready() -> void:
 		_cont[q[0]] = g
 		q[1].add_child(g)
 	for id in inc.conocidas:
-		b.add_child(K.texto("%s: %s" % [str(REJ.def(id).name), inc.conocidas[id]], 15, K.FUERTE, 500))
+		var que: String = "Valija con dinero" if id.begins_with("valija") else ("Caja fuerte sin abrir" if id.begins_with("caja ") else str(REJ.def(id).name))
+		b.add_child(K.texto("%s: %s" % [que, inc.conocidas[id]], 15, K.FUERTE, 500))
 	refrescar()
 
 func _conectar(g) -> void:

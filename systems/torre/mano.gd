@@ -31,7 +31,7 @@ func _process(dt: float) -> void:
 	# ---- ascensores: adentro, el tablero; afuera, el botón
 	for asc in torre.ascensores:
 		if asc.adentro(w) and asc.piso == torre.piso_de(w.y):
-			if asc.estado != "viaja":
+			if asc.estado != "viaja" and asc.clausurado <= 0.0:
 				_poner("pisos", w + fw * 0.4 + Vector3.UP)
 				_asc = asc
 			return
@@ -88,7 +88,7 @@ func prompt_for(_a: Actor) -> String:
 				return "Levantar"
 			return ("Abrir %s" if c.hecho else "Revisar %s") % n.to_lower()
 		"luz": return "Apagar la luz" if _llave.s.on[_llave.a] == 1 else "Prender la luz"
-		"llamar": return "Llamar el ascensor"
+		"llamar": return "Llamar el ascensor" if _asc.clausurado <= 0.0 else "Ascensor fuera de servicio"
 		"pisos": return "Elegir piso"
 		"radio": return "Llamar al helicóptero"
 	return ""

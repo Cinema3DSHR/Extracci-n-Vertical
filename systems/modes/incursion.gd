@@ -21,6 +21,8 @@ const PLAN := preload("res://systems/torre/plan.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const LLEVAR := preload("res://systems/torre/llevar.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const DIA := preload("res://systems/modes/dia.gd")
+const SUCESOS := preload("res://systems/modes/sucesos.gd")
 const ULTIMO_S := 80.0                         ## s antes del final en que viene el último helicóptero
 
 var torre
@@ -34,7 +36,8 @@ var bordo := {}                                ## quién → s al lado del helic
 var extraidos: Array = []
 var conocidas := {}                            ## tarjetas que ya sabés dónde están: id → texto
 var revisados := 0
-var _corte_t := 0.0
+var sucesos                                    ## lo que pasa en esta partida (sucesos.gd)
+var dia := {}
 var _interes := {}
 var _escondites := {}
 var _armas_ini: Array = []                     ## con qué entró el jugador
@@ -57,6 +60,8 @@ func preparar(j) -> void:
 	dura = tiempo
 	nav = torre.nav
 	botin = BOTIN.new(torre, torre.semilla * 31 + 7, mult)
+	dia = DIA.hoy()
+	botin.dia = dia
 	botin.esconder_tarjetas()
 	for slot in ["primary", "secondary"]:
 		var w := str(Profile.equipped.get(slot, ""))
@@ -70,7 +75,9 @@ func preparar(j) -> void:
 	torre.cambio_piso.connect(_cambio_piso)
 	torre.abrio_llave.connect(_abrio_llave)
 	torre.corte.connect(func(on: bool): aviso.emit("SE CORTÓ LA LUZ" if on else "VOLVIÓ LA LUZ", Color(1.0, 0.75, 0.35)))
-	_corte_t = dura * _rng.randf_range(0.28, 0.6)
+	torre.sin_ascensor.connect(func(): aviso.emit("EL ASCENSOR NO ANDA: POR LA ESCALERA", Color(1.0, 0.75, 0.35)))
+	if float(dia.oscuro) > 0.0:
+		torre.a_media_luz(float(dia.oscuro), _rng)
 	NoiseBus.heard.connect(_ruido)
 
 func equipos() -> bool:
@@ -262,7 +269,7 @@ func _repartir() -> void:
 			var k: int = torre.piso_de(mejor.y)
 			for b in l:
 				b.entro = -_rng.randf_range(0.0, 60.0)
-				for _j in _rng.randi_range(0, 2 + k / 4):
+				for _j in roundi(_rng.randi_range(0, 2 + k / 4) * float(dia.bolsas)):
 					var out := []
 					botin._sumar(out, ["cash", "reloj", "telefono", "electronics", "usb_drive", "documentos"][_rng.randi() % 6], 1, 0.3)
 					b.bolsa.append_array(out)
@@ -498,6 +505,8 @@ func revisar(c: Dictionary) -> void:
 		botin.llenar(c)
 		c.hecho = true
 		revisados += 1
+		if c.t == "entrega":
+			_sin_valija(c)
 		_pista(c)
 		abrir_botin.emit(c)
 		, "tapa" if not mu.pie and c.t != "cuerpo" else ("piso" if c.t == "suelo" else ""))
@@ -647,24 +656,45 @@ func pieza_en(lugar: String, pieza: String, poner: bool, listo: Callable) -> voi
 func valor_llevado() -> int:
 	return LLEVAR.valor(yo.a, _armas_ini)
 
-## Las computadoras y los archivadores a veces dicen dónde quedó una tarjeta.
+func _sin_valija(c: Dictionary) -> void:
+	for k in conocidas.keys():
+		if str(k) == "valija %d" % (sucesos.valijas.find(c) + 1):
+			conocidas.erase(k)
+
+## Las computadoras y los archivadores a veces dicen dónde quedó una tarjeta… o qué caja fuerte sigue cerrada un par de pisos más allá.
 func _pista(c: Dictionary) -> void:
-	if not c.t in ["computadora", "archivador", "servidor", "escritorio"] or _rng.randf() > (0.30 if c.t == "computadora" else 0.10):
+	if not c.t in ["computadora", "archivador", "servidor", "escritorio"] or _rng.randf() > (0.42 if c.t == "computadora" else 0.14):
 		return
-	for id in botin.tarjetas:
-		if conocidas.has(id) or botin.tarjetas[id] == c:
-			continue
-		var d: Dictionary = botin.tarjetas[id]
-		if d.hecho:
-			continue
-		var a: int = d.inst.mod.ambiente(d.inst.inv * botin.frente(d))
-		var tx := "Piso %d · %s" % [d.inst.piso, str(d.inst.mod.ambientes[a][6]) if a >= 0 else str(d.inst.mod.d.nombre)]
-		conocidas[id] = tx
-		pista.emit("REGISTRO DE SEGURIDAD: %s → %s" % [str(Inventory.def(id).name), tx])
+	if _rng.randf() < 0.7:
+		for id in botin.tarjetas:
+			if conocidas.has(id) or botin.tarjetas[id] == c or botin.tarjetas[id].hecho:
+				continue
+			var tx := _donde(botin.tarjetas[id])
+			conocidas[id] = tx
+			pista.emit("REGISTRO DE SEGURIDAD: %s → %s" % [str(Inventory.def(id).name), tx])
+			return
+	var k: int = yo.piso()
+	var l := []
+	for j in range(maxi(k - 2, 1), mini(k + 3, torre.plantas) + 1):
+		if j != k:
+			for s in torre.planta(j):
+				for q in s.botines:
+					if q.t == "caja_fuerte" and not q.hecho and not botin.en_llave(q) and not conocidas.values().has(_donde(q)):
+						l.append(q)
+	if l.is_empty():
 		return
+	var e: Dictionary = l[_rng.randi() % l.size()]
+	conocidas["caja %d" % conocidas.size()] = _donde(e)
+	pista.emit("CÁMARA DE SEGURIDAD: caja fuerte sin abrir → %s" % _donde(e))
+
+func _donde(d: Dictionary) -> String:
+	var a: int = d.inst.mod.ambiente(d.inst.inv * botin.frente(d))
+	return "Piso %d · %s" % [d.inst.piso, str(d.inst.mod.ambientes[a][6]) if a >= 0 else str(d.inst.mod.d.nombre)]
 
 func _abrio_llave(llave: String, quien) -> void:
 	var soy: bool = yo != null and quien == yo.a
+	if sucesos != null and is_instance_valid(quien):
+		sucesos.alarma(quien.global_position, 26.0, quien)
 	if llave == "tarjeta_bunker":
 		aviso.emit("ABRISTE EL BÚNKER" if soy else "ALGUIEN ABRIÓ EL BÚNKER", Color(1.0, 0.8, 0.3))
 	elif soy:
@@ -848,10 +878,9 @@ func _process(dt: float) -> void:
 		heli.ultimo = true
 		heli.llamar()
 		aviso.emit("VIENE EL ÚLTIMO HELICÓPTERO", Color(1.0, 0.55, 0.35))
-	if _corte_t > 0.0 and transcurrido > _corte_t:
-		_corte_t = 0.0
-		torre.cortar_luz(_rng.randf_range(35.0, 60.0))
-		Sfx.play_ui("nf_corte", -2.0)
+	if sucesos == null:
+		sucesos = SUCESOS.new(self, dia, _rng.randi())
+	sucesos.tic(dt)
 	if tiempo <= 0.0 and yo.vivo:
 		yo.vivo = false
 		_fin_inc("perdido")
@@ -939,6 +968,10 @@ func _fin_inc(res: String, por = null) -> void:
 	var antes := Profile.credits
 	if res == "extraido":
 		LLEVAR.volver(p, r, _armas_ini)
+		var pe := DIA.entregar(r.botin + r.alijo)                     # el comprador del día paga de más
+		r.pedido = pe
+		if int(pe[0]) > 0:
+			Profile.credits += int(pe[1])
 		r.valor = r.botin.reduce(func(t, x): return t + int(x[2]), 0) + r.alijo.reduce(func(t, x): return t + int(x[2]), 0)
 		RIV.extrajo(yo.bajas)
 	else:

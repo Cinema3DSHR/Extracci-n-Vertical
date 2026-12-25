@@ -9,6 +9,7 @@ extends "res://systems/map/c90_map.gd"
 
 signal abrio_llave(llave: String, quien)
 signal cambio_piso(k: int)
+signal sin_ascensor                        ## quisiste usarlo y no anda
 signal cambio_luz(inst, amb: int, on: bool, quien)
 signal suelto_nuevo(nodo: Node3D)        ## apareció algo en el piso: hay que darle el estilo de dibujo
 
@@ -752,6 +753,17 @@ func cortar_luz(seg: float) -> void:
 				s.luz[a] = Vector4(e.x, e.y, e.z, 0.0)
 		_repintar(s)
 	corte.emit(true)
+
+## Media torre a oscuras desde el arranque (el día APAGÓN): son las mismas llaves de siempre, se pueden prender.
+func a_media_luz(parte: float, rng: RandomNumberGenerator) -> void:
+	for s in insts:
+		for q in s.llaves:
+			var nom: String = s.mod.ambientes[q.amb][6]
+			if s.piso > 0 and s.on[q.amb] == 1 and not nom.begins_with("Ascensor") and not s.junto[q.amb].any(func(o): return o < q.amb) and rng.randf() < parte:
+				for a in s.junto[q.amb]:
+					s.on[a] = 0
+					s.luz[a] = APAGADO
+		_repintar(s)
 
 func _volvio_la_luz() -> void:
 	apagon = 0.0
