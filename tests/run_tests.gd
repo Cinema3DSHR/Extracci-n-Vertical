@@ -957,6 +957,7 @@ func g_apuntado(p: Actor) -> String:
 	await _place(p, Vector3(5, 0.05, 0))
 	p.aim_dir = Vector2(1, 0.3).normalized()
 	var keep := p.aim_dir
+	var x0 := p.global_position.x
 	p.inp.move = Vector2(-0.7, 0)
 	await _wait_phys(60)
 	p.inp.move = Vector2.ZERO
@@ -964,8 +965,8 @@ func g_apuntado(p: Actor) -> String:
 		return "el movimiento cambió el apuntado"
 	if p.facing != 1.0:
 		return "el cuerpo no mira hacia donde apunta"
-	if p.global_position.x > 4.5:
-		return "no retrocedió"
+	if x0 - p.global_position.x < 0.35:                         # contra lo que se movió: el lugar de partida cambia unos centímetros (la pared lo acomoda)
+		return "no retrocedió (%.2f m)" % (x0 - p.global_position.x)
 	return ""
 
 func g_balistica(p: Actor) -> String:
