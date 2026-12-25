@@ -6,6 +6,7 @@ extends Node
 ##  * RECARGA por partes (sacar el cargador, clavarlo, cerrojo), en el momento en que lo hace la mano.
 ## Sin class_name (paquete de código). Procedencia y método: docs/RECURSOS.md, tools/sfx/tomas_eleven.py y procesar_tomas.py.
 
+const ESPACIO := preload("res://systems/audio/espacio.gd")
 const DIR := "res://assets/sonidos/"
 const ALIAS := {"dry_fire": ["bv_dry_fire"], "bolt": ["bv_bolt_cycle"], "tiro_lejos": ["shot_distant"]}
 const LEJOS_M := 32.0                         ## más lejos que esto se oye el eco, no el chasquido
@@ -80,6 +81,12 @@ func _tirar(quien: Node3D, n: String, desde: Vector3, propio: bool) -> void:
 		_voz[k] = p
 	if not propio:
 		p.global_position = desde
+		var ya := Time.get_ticks_msec()
+		if ESPACIO.yo != null and ya > int(p.get_meta("por", 0)):       # en otro piso o detrás de una pared, sordo (se mira cuatro veces por segundo)
+			p.set_meta("por", ya + 250)
+			var q: Array = ESPACIO.yo._por_donde(desde, quien)
+			p.bus = q[0]
+			p.volume_db = -2.0 + maxf(float(q[1]), -9.0)
 	p.play()
 
 func _nueva(n: String, propio: bool):

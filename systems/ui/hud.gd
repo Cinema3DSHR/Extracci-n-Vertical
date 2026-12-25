@@ -337,6 +337,8 @@ func _process(delta: float) -> void:
 	var tx := (it as Interactable).prompt_for(player) if it else ""
 	if player.action_progress >= 0.0:
 		tx = tarea
+	elif player.apunta_mira > 0.5:                    # mirando por la mira no se tapa con carteles
+		tx = ""
 	_lbl.prompt.text = tx
 	var lines := PackedStringArray()
 	for t in _toasts:

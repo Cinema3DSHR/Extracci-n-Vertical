@@ -597,7 +597,8 @@ func _inclinar(side: int) -> void:
 
 ## ASOMARSE SOLO (dueño 24/12/2026): dos o tres pasos lentos de costado = estás por mirar por el borde de algo, así que se inclina hacia ese lado. Se queda asomado
 ## mientras no te muevas y se endereza al caminar para otro lado, correr o a los pocos segundos. El botón de inclinarse manda siempre.
-const ASOMA_M := 1.05                  ## m de costado para que se incline
+const ASOMA_M := 1.7                     ## al descubierto, unos tres pasos lentos de costado
+const ASOMA_ESQUINA_M := 0.6             ## con una esquina al lado alcanza con uno: está por mirar del otro lado
 var _asoma_d := 0.0                    ## m recorridos de costado (con signo: + derecha)
 var _asoma_s := 0.0
 var _asoma_t := 0.0
@@ -605,7 +606,8 @@ func _asomarse_solo(dt: float) -> float:
 	var v: Vector3 = player.velocity
 	v.y = 0.0
 	var f: Vector3 = player.aim_world()
-	var lat := v.dot(f.cross(Vector3.UP).normalized())
+	var der := f.cross(Vector3.UP).normalized()
+	var lat := v.dot(der)
 	var ade := v.dot(f)
 	if player.gait == "run" or player.posture == "prone" or absf(ade) > maxf(0.5, absf(lat) * 0.75) or v.length() > 2.6 or player.busy():
 		_asoma_d = 0.0
@@ -616,16 +618,25 @@ func _asomarse_solo(dt: float) -> float:
 			_asoma_s = 0.0
 		_asoma_d += lat * dt
 		_asoma_t = 2.8
-		if absf(_asoma_d) > ASOMA_M:
+		if absf(_asoma_d) > (ASOMA_ESQUINA_M if _esquina(f, der * signf(lat)) else ASOMA_M):
 			_asoma_s = signf(_asoma_d)
 	else:
 		_asoma_t -= dt
+		if _asoma_s != 0.0 and _asoma_t < 0.4 and _esquina(f, der * _asoma_s):      # sigue pegado a la esquina: se queda asomado
+			_asoma_t = 0.4
 		if _asoma_t < 2.3 and _asoma_s == 0.0:
 			_asoma_d = 0.0
 		if _asoma_t <= 0.0:
 			_asoma_d = 0.0
 			_asoma_s = 0.0
 	return _asoma_s
+
+## ¿Tiene una pared adelante que se termina para ese lado? (el canto de una puerta, una columna, un pasillo que dobla)
+func _esquina(f: Vector3, lado: Vector3) -> bool:
+	var o: Vector3 = player.global_position + Vector3.UP * (1.35 if player.posture == "stand" else 0.95)
+	var e: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var libre := func(p: Vector3, d: Vector3) -> bool: return e.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + d, 1)).is_empty()
+	return libre.call(o, lado * 0.75) and libre.call(o + lado * 0.75, f * 2.2) and not (libre.call(o - lado * 0.1, f * 1.8) and libre.call(o - lado * 0.45, f * 1.8))
 
 func _toggle_prone() -> void:
 	if player and is_instance_valid(player):
