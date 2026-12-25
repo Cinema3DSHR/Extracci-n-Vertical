@@ -77,6 +77,9 @@ Dos o tres pasos lentos de costado y el operador se inclina para ese lado; con u
 4. `cd tools/mapas && python3 torre_juego.py` (datos livianos) y `python3 tools/mapas/preparar_torre.py <carpeta con nf_*.tar> [módulo…]` (texturas y tonos).
 5. `godot --headless --path . --import` y mirar: `tests/torre_shots.tscn -- <carpeta> <módulo>`.
 
+**Antes de dar por bueno un módulo:** recorrerlo mirando de cerca los muebles nuevos. El horneado descarta lo que cree que nadie ve y se equivoca con (1) piezas con las caras hacia adentro (tornos acostados: ruedas) y
+(2) caras grandes tapadas justo en el centro y las puntas (trompa del auto): darles una pieza propia en la parte que se ve. `preparar_torre.py` saca además las caras enterradas (`enterradas.py`).
+
 ## 11. Pruebas
 `tests/torre` (edificio y caminos) · `tests/incursion.tscn -- <plantas> <segundos> <quieto|juega> <semilla>` (una incursión entera) · `tests/sucesos` · `tests/vidrios` · `tests/llevar` · `tests/curar` ·
 `tests/proteccion` · `tests/piezas` · `tests/granada` · `tests/asomarse` · `tools/test_mapas.sh nightfall` (la descarga). Fotos: `tests/torre_shots`, `tests/alijo`, `tests/tienda_fotos`, `tests/armeria_shots`.

@@ -311,6 +311,7 @@ def auto(M, x, z, y=0, rot=0, m="auto_gris", tipo="sedan", luces=False):
                   T_(u, sg * 0.922 - 0.008, 0.33, [[0, 0], [0.036, 0], [0.036, 0.016], [0, 0.016]], "metal_negro", "z", 8)]
             s += [SG((u + math.cos(k * 1.2566) * 0.085, 0.33 + math.sin(k * 1.2566) * 0.085, sg * 0.918), (u + math.cos(k * 1.2566) * 0.175, 0.33 + math.sin(k * 1.2566) * 0.175, sg * 0.926), 0.045, "metal_negro", q=True) for k in range(5)]
     for sg in (-1, 1): s += [B(2.17, sg * 0.62, 0.62, 0.06, 0.12, 0.36, "farol_on" if luces else "equipo_blanco"), B(-2.21, sg * 0.66, 0.72, 0.05, 0.14, 0.3, "luz_trasera")]
+    s += [B(2.172, 0, 0.555, 0.03, 0.115 + al * 0.3, 0.88, "metal_negro")] + [B(2.165, sg * 0.848, 0.555, 0.03, 0.115 + al * 0.3, 0.1, m) for sg in (-1, 1)]       # parrilla y puntas: la cara de la trompa tiene el centro detrás del paragolpes y el horneado la descarta
     s += [B(2.2, 0, 0.36, 0.06, 0.2, 1.7, "metal_negro"), B(-2.22, 0, 0.36, 0.06, 0.2, 1.7, "metal_negro"), B(2.215, 0, 0.45, 0.012, 0.1, 0.46, "papel")]
     g = M.mueble(s, x, z, y, rot, True, "auto"); r = math.radians(rot); M.botin("baul", x - math.cos(r) * 1.95, z - math.sin(r) * 1.95, y + 0.5, rot + 90, (1.3, 0.5, 0.5), arriba=True)
     if luces: M.luz("spot", x + math.cos(r) * 2.35, z + math.sin(r) * 2.35, y + 0.68, 70, [1.0, 0.95, 0.85], 14, a=[x + math.cos(r) * 10, y, z + math.sin(r) * 10], cono=60)

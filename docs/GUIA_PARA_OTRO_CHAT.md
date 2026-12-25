@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99)
+# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.1)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/NIGHTFALL.md` (el modo principal) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -40,6 +40,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 * Desmembramiento sólo si se está muriendo o ya cayó.
 * Ajustes sin deslizadores: botones − y + («en el celu se movían solos»). Pocos y sólo los que el jugador necesita; lo que ayuda viene encendido y él lo apaga; el retroceso no se elige (0.98).
 * **Puntería:** el tiro sale por la línea del cañón. Prohibido un imán al centro del cuerpo.
+* **Nunca** dibujar en una pantalla aparte y traer la imagen (`get_image`) mientras se juega ni en el menú: el juego se cerró en el Z2356 las tres veces que lo hacía (0.99.1).
 * Los renders se hacen en Cinema3DSHR (Actions), nunca en el contenedor de la sesión.
 * No hacer cambios que no pidió; si algo es dudoso, proponer. Las ideas van a `docs/PENDIENTES.md`.
 
@@ -50,4 +51,5 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 4. Propuestas sin respuesta del dueño: normales más livianas en armas largas, archivar documentos viejos, puntos P5–P8 de `docs/AUDITORIA_LIMPIEZA.md`.
 5. **Analizar el barco y la petrolera** con 12 bots: el dueño los sintió pesados. No está hecho.
 6. **Día de la torre por servidor:** falta aplicar `supabase/migrations/20261225000000_nightfall_dia.sql`; el proyecto del juego está pausado (ver `docs/ONLINE.md`).
-7. Tráiler de la incursión y jugar en línea: el dueño los nombró para después.
+7. **Hornear de nuevo** las zonas con ambulancias (HOSPITAL) y con ruedas de tren (EXPRESO 47): les faltan por la falla corregida en la 0.99.1 (`hornear.py`, tornos en eje z).
+8. Tráiler de la incursión y jugar en línea: el dueño los nombró para después.

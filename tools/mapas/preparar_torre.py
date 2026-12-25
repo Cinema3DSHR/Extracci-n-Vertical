@@ -32,7 +32,7 @@ def pie(im, a):
     c = np.asarray(im.convert("RGB"), float); L = np.maximum((c * (0.30, 0.59, 0.11)).sum(2), 1.0); r = L / 30; return Image.fromarray(np.clip(c * ((L + a * r * np.exp(1 - r)) / L)[..., None], 0, 255).astype("u1"))
 
 def modulo(mod, tar):
-    sys.path.insert(0, AQUI); import coplanares
+    sys.path.insert(0, AQUI); import coplanares, enterradas
     tmp = tempfile.mkdtemp(); subprocess.run(["tar", "-xf", tar, "-C", tmp], check=True)
     dst = os.path.join(RAIZ, mod, "h"); shutil.rmtree(dst, ignore_errors=True); os.makedirs(dst)
     Z, crudo = {}, {}
@@ -42,9 +42,12 @@ def modulo(mod, tar):
         m = d["malla"]; crudo[zid] = d; Z[zid] = (np.array(m["v"], float).reshape(-1, 3), np.array(m["uv"], float).reshape(-1, 2), np.array(Image.open(os.path.join(tmp, zid + ".webp")).convert("RGB")))
     MAPA = json.load(open(os.path.join(JUEGO, "assets", "mapas", "nf_" + mod, "mapa.json"))); AMB = json.load(open(os.path.join(RAIZ, mod, "modulo.json")))["ambientes"]
     sanas, nh, m2, rep = coplanares.corregir(Z, [p for p in MAPA["partes"] if p["s"] == "box" and not p.get("invis")])
-    R = np.array([a["rect"] for a in AMB], float); Y = np.array([a["y"] for a in AMB], float); suma = np.zeros((len(AMB), 2, 4)); idx = {}; px = tri = 0
+    R = np.array([a["rect"] for a in AMB], float); Y = np.array([a["y"] for a in AMB], float); suma = np.zeros((len(AMB), 2, 4)); idx = {}; px = tri = ent = 0
     for zid, d in crudo.items():
-        d.pop("malla"); d.pop("det", None); V = np.asarray(sanas[zid]).reshape(-1, 3, 3); UV = Z[zid][1].reshape(-1, 3, 2); n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); ar = np.linalg.norm(n, axis=1) / 2; n /= np.maximum(ar * 2, 1e-9)[:, None]
+        d.pop("malla"); d.pop("det", None); V = np.asarray(sanas[zid]).reshape(-1, 3, 3); UV = Z[zid][1].reshape(-1, 3, 2)
+        a = Z[zid][2]; c = UV.mean(1); osc = a[np.clip((c[:, 1] * a.shape[0]).astype(int), 0, a.shape[0] - 1), np.clip((c[:, 0] * a.shape[1]).astype(int), 0, a.shape[1] - 1)].max(1) < 24      # enterrada en una pared y horneada en negro: afuera
+        v_ = ~(enterradas.buscar(V, MAPA["partes"]) & osc); ent += int((~v_).sum()); V, UV = V[v_], UV[v_]
+        n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); ar = np.linalg.norm(n, axis=1) / 2; n /= np.maximum(ar * 2, 1e-9)[:, None]
         q = V.mean(1) + n * 0.10; quien = np.zeros(len(V), int); mejor = np.full(len(V), 1e9)
         for i in range(len(AMB)):                                       # el ambiente que contiene el frente de la cara; si ninguno, el más cercano
             dx = np.maximum(np.maximum(R[i, 0] - q[:, 0], q[:, 0] - R[i, 2]), 0); dz = np.maximum(np.maximum(R[i, 1] - q[:, 2], q[:, 2] - R[i, 3]), 0)
@@ -75,7 +78,7 @@ def modulo(mod, tar):
             t.append([round(float(x), 3) for x in np.clip(h * k, 0.05, 1.25)])
         tonos[str(i)] = t
     idx["tonos"] = tonos; json.dump(idx, open(os.path.join(dst, "indice.json"), "w"), separators=(",", ":"), ensure_ascii=False); shutil.rmtree(tmp)
-    print("%-12s %2d zonas · %6d triángulos · %5.1f Mpx ≈ %4.1f MB en la placa · corregidos %.1f m²" % (mod, len(idx) - 1, tri, px / 1e6, px / 1e6 * 0.667, m2), flush=True)
+    print("%-12s %2d zonas · %6d triángulos · %5.1f Mpx ≈ %4.1f MB en la placa · corregidos %.1f m² · %d caras enterradas afuera" % (mod, len(idx) - 1, tri, px / 1e6, px / 1e6 * 0.667, m2, ent), flush=True)
 
 if __name__ == "__main__":
     if sys.argv[1] == "--ciudad":

@@ -1353,7 +1353,7 @@ static func _poner_cargador(n: Node3D, w: Firearm, base: Vector3, arriba: Vector
 func _update_stowed() -> void:
 	for sl in ["primary", "back", "secondary"]:
 		var w = weapons.get(sl)
-		var show: bool = w is Firearm and current != sl and state != State.DEAD and posture != "prone"
+		var show: bool = w is Firearm and current != sl and state != State.DEAD and posture != "prone" and model.visible       # en 1.ª persona el cuerpo no se dibuja: lo colgado tampoco
 		var n: Node3D = _stowed.get(sl)
 		if not show:
 			if n:
@@ -1430,7 +1430,7 @@ func _update_props(pose: Dictionary) -> void:
 		var fd := (fl.finger as Vector3).normalized()
 		# la mano toma el cargador por la base: la base apoyada en la palma y el cargador saliendo hacia afuera de la palma
 		_poner_cargador(real, w, (fl.wrist as Vector3) + fd * 0.075 + pd * 0.012, pd, fd)
-		real.visible = true
+		real.visible = model.visible
 		want = ""
 	elif real:
 		real.visible = false
@@ -1450,7 +1450,7 @@ func _update_props(pose: Dictionary) -> void:
 		var half := 0.07 if k == "mag" else (0.045 if k == "mag_p" else 0.0)
 		var b := Basis.looking_at(-fd, pd)
 		n.global_transform = Transform3D(b, palm_pos + pd * (half + 0.012))
-		n.visible = true
+		n.visible = model.visible
 	# mochila
 	var pk: MeshInstance3D = _props.get("pack")
 	var puesta: Node3D = skel.get_node_or_null("Equipo_pack")
@@ -1467,7 +1467,7 @@ func _update_props(pose: Dictionary) -> void:
 				add_child(pk)
 			_props["pack"] = pk
 		if pk:
-			pk.visible = true
+			pk.visible = model.visible
 			pk.global_transform = (pose.pack_xf as Transform3D) * Transform3D(Basis(), Vector3(0, 0, 0.06))
 		if puesta:
 			puesta.visible = false

@@ -80,12 +80,12 @@ static func motivo_android() -> String:
 	if act == null:
 		return ""
 	var am = act.call("getSystemService", "activity")
-	if am == null or not am.has_method("getHistoricalProcessExitReasons"):
+	if am == null or not am.has_java_method("getHistoricalProcessExitReasons"):
 		return ""
 	var l = am.call("getHistoricalProcessExitReasons", act.call("getPackageName"), 0, 1)
 	if l == null or int(l.call("size")) < 1:
 		return ""
-	var e = l.call("iterator").call("next")
+	var e = l.call("get", 0)
 	if e == null:
 		return ""
 	var k := int(e.call("getReason"))

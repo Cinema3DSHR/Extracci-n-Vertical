@@ -112,7 +112,7 @@ func _abrir(s: String) -> void:
 				if i > 0:
 					Opt.fps_lugar = i - 1)
 			_si("Todo el mapa en alta calidad (se aplica al volver a entrar)", func(): return Opt.mapa_todo_alta, func(v): Opt.mapa_todo_alta = v)
-			_explica("Las paredes, pisos y muebles son imágenes. Prendido: todas quedan cargadas nítidas y nunca se ve una pared borrosa, pero ocupa más memoria (LAB-02: unos 240 MB). Apagado: nítidas sólo las más cercanas; las de lejos se ven borrosas hasta que te acercás (unos 70 MB). Es para gastar menos memoria, no para ganar cuadros por segundo: apagalo si el juego se cierra o el teléfono anda corto de memoria. La torre NIGHTFALL no lo usa: carga siempre tu piso y los de al lado.")
+			_explica("Las paredes, pisos y muebles son imágenes comprimidas para la placa de video (GPU). Prendido: se carga el mapa entero nítido en la placa; al moverte no hay nada que cargar (LAB-02: unos 240 MB). Apagado: nítidas sólo las más cercanas y el resto se va cargando mientras avanzás; hasta que llega se ve borroso (unos 70 MB). No cambia los cuadros por segundo: apagalo sólo si el teléfono anda corto de memoria. NIGHTFALL hace siempre lo mismo que prendido, por piso: el tuyo entero, y después el de arriba y el de abajo.")
 		"SONIDO":
 			_paso("General", 0.0, 1.0, 0.05, func(): return Settings.vol_master, func(v): Settings.set_value("vol_master", v), "%d %%", 100.0)
 			_paso("Disparos y golpes", 0.0, 1.0, 0.05, func(): return Settings.vol_sfx, func(v): Settings.set_value("vol_sfx", v), "%d %%", 100.0)
