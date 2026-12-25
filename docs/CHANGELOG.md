@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.99.6 Estela en una sola línea, la mitad de humo y niebla roja en los cuerpos
+Pedido del dueño (25/12/2026) después de probar la 0.99.5: «hay que hacer más juntas esas dos líneas… se debe ver como una línea de humo que deja la bala; juntalas más que la apertura de la boca del cañón que sea»; «bajá a la mitad el efecto de humo»; «te faltó la de impactos al cuerpo… como fumigación… lo mismo que humo pero rojo, como que la bala levanta el polvo de sangre».
+- **Estela** (`estela.gdshader`): una línea con el remolino adentro. Las dos hebras van a 0,84 del diámetro de la bala (4,8 mm en un 5,56; antes se abrían hasta 12 cm) y se funden en una. El ancho sale del calibre real de cada arma (`SHOTS.de_arma` → `cal`). Es una cinta en vez de dos: menos de la mitad de los triángulos.
+- **Humo de impacto a la mitad** (`LADO` y `TAPA` en `humo.gd`): nubes 22 % más chicas y 20 % más transparentes; superficie × opacidad = 0,49 de antes.
+- **Niebla roja** (`HUMO.sangre`, lámina propia `assets/piezas/niebla.png`, `tools/fx/humo.py sangre`): el balazo en un cuerpo pulveriza la sangre hacia el que tiró y, si lo atraviesa, otra nube más larga por atrás. Reemplaza las gotas del impacto. Si la placa o el casco frenan la bala no sale: ahí hay humo gris. Las manchas en piso y pared y lo que gotea una herida siguen igual. Hasta dos por cuadro y 18 a la vez, en un solo dibujo.
+- **Verificado en el contenedor:** `tests/municion.tscn` comprueba las 71 armas, la niebla sin gotas y la placa sin sangre; fotos en LAB-02 de frente y de costado. **Sin probar en el teléfono.**
+
 ## 0.99.5 Munición que hace lo que dice, humo en remolino, piezas de cada arma y munición gratis fuera de la extracción
 Pedido del dueño (25/12/2026): «Las escopetas no tiran el cartucho que dicen… ¿Todos esos tipos de municiones que tienen los fusiles hacen lo que dicen? auditá eso»; «en vez de ver fuegos de las balas… como un humo… Black Veil… hacen un remolino atrás de cada munición»; en las otras partidas «no se paga munición… hay un tope… si morís se reinicia»; «cada arma lleva sus elementos. Otra arma no la ocupa».
 

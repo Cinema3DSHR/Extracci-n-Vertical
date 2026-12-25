@@ -39,7 +39,8 @@ static func _cupo(quien: Node) -> bool:
 static func de_arma(w, boca = null) -> Dictionary:
 	var st: Dictionary = w.stats
 	var o := {"penetration": st.penetration, "range": float(st.get("range", 0.0)), "pellets": int(st.pellets), "ammo": w.ammo_type, "ammo_fx": w.ammo_fx, "speed": float(st.speed),
-		"boca": boca, "grueso": 0.55 if int(st.pellets) > 1 else clampf(sqrt(float(st.damage) / 32.0), 0.75, 1.5)}
+		"boca": boca, "grueso": 0.55 if int(st.pellets) > 1 else clampf(sqrt(float(st.damage) / 32.0), 0.75, 1.5),
+		"cal": 8.0 if int(st.pellets) > 1 else float(Ammo.data().calibers.get(Ammo.caliber_key(w.id), {}).get("d_bullet", 5.7))}
 	for k in ["muro", "quema", "explota", "fuerza"]:      # lo que la munición hace de más (data/ammo.json)
 		if st.has(k):
 			o[k] = st[k]
@@ -102,7 +103,6 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 			if int(info.get("freno", -1)) == 2:                   # la placa o el casco la frenó: sin sangre y no sigue hacia el que está atrás
 				end = point
 				break
-			Fx.impact(point, -dir, "flesh")
 			var root: Node = tree.current_scene if tree.current_scene else tree.root
 			Blood3.splat(root, point, dir, dmg)
 			if inclinado:
@@ -143,7 +143,7 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 		VIDRIOS.yo.tiro(from, end, damage, shooter)
 	var boca = opts.get("boca")
 	if se_ve:
-		HUMO.estela(boca if boca is Vector3 else from, end, esc, 2 if tipo == "in" else (1 if tipo == "tr" and not opts.has("fuerza") else 0), boca is Vector3)
+		HUMO.estela(boca if boca is Vector3 else from, end, float(opts.get("cal", 5.7)), 2 if tipo == "in" else (1 if tipo == "tr" and not opts.has("fuerza") else 0), boca is Vector3)
 	# la que te pasa cerca: silbido y susto (sólo si no te dio y no es de tu equipo)
 	if oyente != null and is_instance_valid(oyente) and shooter != oyente and oyente.state != Actor.State.DEAD and not (shooter is Actor and (shooter as Actor).team == oyente.team):
 		var cab: Vector3 = oyente.global_position + Vector3(0, 1.55 if oyente.posture == "stand" else 0.95, 0)

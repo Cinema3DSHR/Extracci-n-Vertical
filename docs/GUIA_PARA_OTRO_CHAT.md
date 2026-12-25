@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.5)
+# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.6)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/NIGHTFALL.md` (el modo principal) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -12,7 +12,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Vistas:** `systems/camera/c90_camera.gd` (las dos) y `systems/actor/brazos_1p.gd` (brazos de la 1.ª).
 * **Mapas:** `systems/map/laboratorio_map.gd` (LAB-02) y `systems/map/mapa_horneado.gd` (los seis nuevos, `assets/mapas/<id>/`).
 * **NIGHTFALL (la torre, modo principal):** `systems/torre/` (edificio), `systems/modes/incursion.gd`, `sucesos.gd` y `dia.gd`, `systems/ai/bot_humano.gd` y `rivales.gd`, `systems/inventory/rejilla.gd`, `systems/actor/{equipo,proteccion,curar,piezas}.gd`, `data/{torre,piezas,montajes,camuflajes,gear}.json`. Todo en `docs/NIGHTFALL.md`.
-* **Munición y humo:** `systems/actor/piezas.gd` (cifras del arma según bala y piezas; `bala_dice` = lo que muestra la tienda), `systems/map/c90_shots.gd` (qué hace cada bala al pegar), `systems/fx/humo.gd` (estela y bocanada), `systems/modes/dotacion.gd` (munición gratis fuera de la incursión). Prueba: `tests/municion.tscn` (`--fixed-fps 60`).
+* **Munición y humo:** `systems/actor/piezas.gd` (cifras del arma según bala y piezas; `bala_dice` = lo que muestra la tienda), `systems/map/c90_shots.gd` (qué hace cada bala al pegar), `systems/fx/humo.gd` (estela, bocanada y niebla roja en los cuerpos), `systems/modes/dotacion.gd` (munición gratis fuera de la incursión). Prueba: `tests/municion.tscn` (`--fixed-fps 60`).
 * **Piezas por arma:** `Profile.selected["pzt:<arma>"]` es la lista de piezas de esa arma (`systems/inventory/tienda.gd`: `comprar_para`, `montar`, `desmontar`, `perder`). Ninguna otra arma las usa.
 * **Menú:** `systems/ui/menu_principal.gd`, piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
 * **Paquetes:** el lanzador de la APK está congelado; los mapas grandes los baja `systems/core/paquetes.gd` desde el menú.

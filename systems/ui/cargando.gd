@@ -95,8 +95,9 @@ func listo() -> void:
 		Fx.muzzle(p, Vector3.UP)
 		HUMO.pega("hormigon", p, Vector3.UP)
 		HUMO.llama(p, Vector3.UP)
-		HUMO.estela(p - cam.global_basis.x, p + cam.global_basis.x, 1.0, 2)
-		HUMO.estela(p - cam.global_basis.x, p + cam.global_basis.x, 1.0, 0, true)
+		HUMO.sangre(p, Vector3.UP, true)
+		HUMO.estela(p - cam.global_basis.x, p + cam.global_basis.x, 5.7, 2)
+		HUMO.estela(p - cam.global_basis.x, p + cam.global_basis.x, 5.7, 0, true)
 		var br = cam.get_parent().get("brazos") if cam.get_parent() else null
 		if br != null:
 			br.calentar(true)

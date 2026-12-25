@@ -295,6 +295,30 @@ func _humo() -> void:
 		var chispas := _particulas()
 		_tira(O + Vector3(0, 1.2, -6))
 		ok(h.cuenta.estela == c0.estela + 1 and h.cuenta.boca == c0.boca + 1 and h.cuenta.luz - c0.luz == q[2] and _particulas() == chispas, "%s %s: remolino y bocanada, %s, sin chispas" % [q[0], q[1], "con línea que brilla" if q[2] else "sin línea"])
+	# el remolino, más cerrado que la boca del caño de cada arma
+	var sh := FileAccess.get_file_as_string("res://systems/render/estela.gdshader")
+	var radio := float(sh.get_slice("const float RADIO = ", 1).get_slice(";", 0))
+	var mal := []
+	for id in Firearm.all_stats():
+		_arma(id, "std")
+		var boca := float(Ammo.data().calibers[Ammo.caliber_key(id)].d_bullet)
+		if not p.weapon() or float(SHOTS.de_arma(p.weapon()).cal) * radio * 2.0 >= boca:
+			mal.append(id)
+	ok(radio > 0.0 and mal.is_empty(), "las dos hebras van más juntas que la boca del caño en las %d armas %s" % [Firearm.all_stats().size(), mal])
+	# un balazo en un cuerpo: niebla roja y ninguna gota; si lo frena el chaleco, no hay sangre
+	_arma("m4a1", "std")
+	for q in [[{}, true], [{"vest": {"id": "vest_4", "dur": 400.0}}, false]]:
+		var a := _blanco(O + Vector3(0, 0.02, -3))
+		a.max_health = 900.0
+		a.health = 900.0
+		a.armor = q[0]
+		for i in 3: await get_tree().physics_frame
+		var c1: Dictionary = h.cuenta.duplicate()
+		var gotas := _particulas()
+		_tira(O + Vector3(0, 1.25, -6))
+		ok(a.health < 900.0 and (h.cuenta.sangre > c1.sangre) == q[1] and _particulas() == gotas, "balazo %s: %d nubes rojas, sin gotas" % ["sin chaleco" if q[1] else "frenado por la placa", h.cuenta.sangre - c1.sangre])
+		a.queue_free()
+		await get_tree().physics_frame
 	var n: int = h.get_child_count()
 	for k in 300:
 		_tira(O + Vector3(randf_range(-1, 1), 1.2, -6))
@@ -302,7 +326,7 @@ func _humo() -> void:
 			await get_tree().physics_frame
 	ok(h.get_child_count() == n and h.vivas("boca") <= HUMO.N_BOCA and h.vivas("estela") <= HUMO.N_ESTELA, "300 tiros: los mismos %d dibujos (%d estelas, %d bocanadas a la vez)" % [n, h.vivas("estela"), h.vivas("boca")])
 	await get_tree().create_timer(2.5).timeout
-	ok(h.vivas("boca") + h.vivas("estela") + h.vivas("pedazos") == 0 and not h.is_processing(), "a los dos segundos no queda nada dibujándose")
+	ok(h.vivas("boca") + h.vivas("estela") + h.vivas("pedazos") + h.vivas("sangre") == 0 and not h.is_processing(), "a los dos segundos no queda nada dibujándose")
 	_sin_paredes()
 func _particulas() -> int:
 	var n := 0
@@ -310,6 +334,8 @@ func _particulas() -> int:
 		for x in Fx._pools.get(k, []):
 			if is_instance_valid(x) and x.emitting:
 				n += 1
+	for x in Blood.instance._em:                                # las gotas de antes
+		n += int(x.emitting)
 	return n
 
 func _cambio() -> void:

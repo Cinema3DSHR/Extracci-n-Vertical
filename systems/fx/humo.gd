@@ -1,7 +1,9 @@
 extends Node3D
 ## HUMO EN VEZ DE FUEGO (dueño 25/12/2026: «en vez de ver fuegos de las balas… como un humo… Black Veil… súper fina», «hacen un remolino atrás de cada munición»):
-##   * ESTELA: la de Black Veil, dos hebras de humo que giran en remolino por donde pasó la bala y se deshacen en 0,75 s. Sólo la trazante y la incendiaria brillan.
+##   * ESTELA: una línea de humo con el remolino adentro, más angosto que la boca del caño por la que salió; se deshace en 0,75 s. Sólo la trazante y la incendiaria brillan.
 ##   * BOCANADA: en pared, suelo o mueble sale humo del color del material (lámina simulada, tools/fx/humo.py) y saltan pedacitos. Sin chispas ni fuego.
+##   * NIEBLA ROJA: el balazo en un cuerpo pulveriza la sangre («como fumigación… lo mismo que humo pero rojo»): una nube finita hacia el que tiró y otra, más larga, por donde sale la bala.
+##     Reemplaza las gotas del impacto; las manchas en piso y pared y lo que gotea una herida siguen igual.
 ## Grupos fijos: cada cosa es un MultiMesh, o sea un dibujo en total por más que tiren ocho personas; cuando no hay nada vivo no se dibuja ni se procesa nada.
 ## El reloj da la vuelta cada 16 s (los datos por instancia son de media precisión: con un reloj largo el humo iba a los saltos), por eso lo que terminó se apaga.
 ## El color toma la luz del ambiente (NIGHTFALL a oscuras: humo oscuro). Sin class_name (paquete de código). Lo crea c90_game.
@@ -9,6 +11,9 @@ extends Node3D
 const LENTE := preload("res://systems/actor/lente.gd")
 const N_BOCA := 40
 const N_ESTELA := 24
+const N_SANGRE := 18
+const LADO := 0.78                           ## «bajá a la mitad el humo» (dueño 25/12/2026): lado × lado × lo que tapa = 0,49 de lo que era
+const TAPA := 0.80
 const N_PEDAZOS := 28
 ## material → [color del humo, cuánto tapa, lado (m), duración (s), color de los pedacitos, velocidad de los pedacitos (0 = no salta nada)]
 const MAT := {
@@ -29,7 +34,7 @@ var _mm := {}                                ## nombre → [MultiMeshInstance3D,
 var _ahora := 0.0
 var _reloj := 0.0
 var mapa = null                              ## para preguntar la luz del lugar (torre_map.tinte)
-var cuenta := {"boca": 0, "estela": 0, "luz": 0, "pedazos": 0, "llama": 0}      ## lo mira tests/municion.gd
+var cuenta := {"sangre": 0, "boca": 0, "estela": 0, "luz": 0, "pedazos": 0, "llama": 0}      ## lo mira tests/municion.gd
 
 func _ready() -> void:
 	yo = self
@@ -43,6 +48,12 @@ func _ready() -> void:
 	_mm.propia[0].layers = LENTE.CAPA                # la de tu propia arma en 1.ª persona no se ve por la lente: ampliada tapaba el blanco
 	_grupo("boca", q, "humo", N_BOCA if lam != null else 0, 2)
 	_mm.boca[1].set_shader_parameter("lamina", lam)
+	var nie: Texture2D = load("res://assets/piezas/niebla.png") if ResourceLoader.exists("res://assets/piezas/niebla.png") else null
+	_grupo("sangre", q, "humo", N_SANGRE if nie != null else 0, 2)
+	_mm.sangre[1].set_shader_parameter("lamina", nie)
+	_mm.sangre[1].set_shader_parameter("sube", -0.10)
+	_mm.sangre[1].set_shader_parameter("punta", 1.6)
+	_mm.sangre[1].set_shader_parameter("aplana", 0.42)
 	set_process(false)
 
 func _exit_tree() -> void:
@@ -72,14 +83,14 @@ func _grupo(n: String, malla: Mesh, sh: String, k: int, orden: int) -> void:
 	add_child(mi)
 	_mm[n] = [mi, m, 0, k, []]
 
-## Tres cintas a lo largo del recorrido: las dos hebras del remolino y lo que va pegado a la bala. El shader reparte los cortes: más donde pasa cerca de la cámara.
+## Dos cintas a lo largo del recorrido: el humo (el remolino lo dibuja el shader adentro) y lo que va pegado a la bala. El shader reparte los cortes: más donde pasa cerca de la cámara.
 static func _tira() -> ArrayMesh:
 	var v := PackedVector3Array()
 	var u := PackedVector2Array()
 	var u2 := PackedVector2Array()
 	var ix := PackedInt32Array()
-	for h in 3:
-		var k := 190 if h < 2 else 40
+	for h in 2:
+		var k := 150 if h == 0 else 40
 		var base := v.size()
 		for i in k + 1:
 			var x := float(i) / k
@@ -199,12 +210,34 @@ static func pega(mat: String, p: Vector3, normal: Vector3, esc := 1.0) -> void:
 	var l: Color = yo._luz(p + normal * 0.15)
 	var x := _hacia(normal, p)
 	var c: Color = d[0] * l
-	c.a = float(d[1]) * randf_range(0.8, 1.0) * clampf(0.55 + 0.45 * esc, 0.5, 1.15)
-	yo._pon("boca", x, c, float(d[3]) * randf_range(0.85, 1.2) * lerpf(0.75, 1.0, minf(esc, 1.0)), float(d[2]) * esc * randf_range(0.82, 1.2), yo._azar())
+	c.a = float(d[1]) * TAPA * randf_range(0.8, 1.0) * clampf(0.55 + 0.45 * esc, 0.5, 1.15)
+	yo._pon("boca", x, c, float(d[3]) * randf_range(0.85, 1.2) * lerpf(0.75, 1.0, minf(esc, 1.0)), float(d[2]) * LADO * esc * randf_range(0.82, 1.2), yo._azar())
 	yo.cuenta.boca += 1
 	if float(d[5]) > 0.0 and Settings.level_mult(Settings.particles) >= 0.4:
 		yo._pon("pedazos", x, (d[4] as Color) * l, randf_range(0.45, 0.7), float(d[5]) * lerpf(0.7, 1.0, minf(esc, 1.0)), yo._azar())
 		yo.cuenta.pedazos += 1
+
+## Un balazo en un cuerpo. `dir`: hacia dónde iba la bala; `sale`: lo atravesó; `fuerza` 1 = fusil. Hasta dos por cuadro (escopetazo, o la bala que cruza el brazo y sigue al pecho).
+static var _cuadro := -1
+static var _nubes := 0
+static func sangre(p: Vector3, dir: Vector3, sale := false, fuerza := 1.0) -> void:
+	if yo == null or not is_instance_valid(yo):
+		return
+	if Engine.get_physics_frames() != _cuadro:
+		_cuadro = Engine.get_physics_frames()
+		_nubes = 0
+	_nubes += 1
+	if _nubes > 2:
+		return
+	dir = dir.normalized() if dir.length_squared() > 1e-6 else Vector3.FORWARD
+	var k := clampf(pow(maxf(fuerza, 0.1), 0.35), 0.7, 1.45)
+	var c: Color = Color(0.50, 0.035, 0.028) * yo._luz(p)
+	c.a = 0.72 if _nubes == 1 else 0.34
+	yo._pon("sangre", _hacia(-dir, p + dir * 0.08), c, randf_range(0.55, 0.75), 0.78 * k * randf_range(0.88, 1.15), yo._azar())
+	yo.cuenta.sangre += 1
+	if sale:
+		yo._pon("sangre", _hacia(dir, p + dir * 0.12), c, randf_range(0.70, 0.95), 1.10 * k * randf_range(0.88, 1.15), yo._azar())
+		yo.cuenta.sangre += 1
 
 ## Fuego de verdad: sólo lo que quema o explota (munición incendiaria, cartucho explosivo). Sale rápido y deja humo oscuro.
 static func llama(p: Vector3, normal: Vector3, esc := 1.0, dura := 0.32) -> void:
@@ -213,13 +246,13 @@ static func llama(p: Vector3, normal: Vector3, esc := 1.0, dura := 0.32) -> void
 	yo._pon("boca", _hacia(normal, p), Color(1.0, randf_range(0.50, 0.62), 0.20, 0.95), dura * randf_range(0.85, 1.2), 0.42 * esc, 10.0 + yo._azar())
 	yo.cuenta.llama += 1
 
-## El camino de la bala. `brilla`: 0 humo solo · 1 trazante · 2 incendiaria. `propia`: sale de tu arma en 1.ª persona. `grueso`: 1 = fusil.
-static func estela(a: Vector3, b: Vector3, grueso := 1.0, brilla := 0, propia := false) -> void:
+## El camino de la bala. `brilla`: 0 humo solo · 1 trazante · 2 incendiaria. `propia`: sale de tu arma en 1.ª persona. `cal`: diámetro de la bala en mm; de ahí sale el ancho.
+static func estela(a: Vector3, b: Vector3, cal := 5.7, brilla := 0, propia := false) -> void:
 	if yo == null or not is_instance_valid(yo) or a.distance_squared_to(b) < 0.25:
 		return
 	var c: Color = Color(0.93, 0.95, 0.98) * yo._luz(a.lerp(b, 0.5))
 	c.a = 0.85
-	yo._pon("propia" if propia else "estela", Transform3D(Basis(Vector3.RIGHT, Vector3.UP, b - a), a), c, 0.80 + a.distance_to(b) / 320.0, grueso, brilla + yo._azar())
+	yo._pon("propia" if propia else "estela", Transform3D(Basis(Vector3.RIGHT, Vector3.UP, b - a), a), c, 0.80 + a.distance_to(b) / 320.0, cal, brilla + yo._azar())
 	yo.cuenta.estela += 1
 	if brilla > 0:
 		yo.cuenta.luz += 1

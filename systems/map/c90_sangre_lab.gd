@@ -2,6 +2,7 @@ extends Blood
 ## La sangre del juego (Blood, congelada en la APK) adaptada al laboratorio: las gotas y los charcos usan las mismas superficies reales que
 ## C90Blood (nunca flotando). El charco no se hace donde el cuerpo estaba al morir: lo pone c90_actor debajo de la cadera cuando ya cayó.
 const Manchas := preload("res://systems/map/c90_blood.gd")
+const HUMO := preload("res://systems/fx/humo.gd")
 
 ## La protección frenó la bala: ese tiro no salpica ni deja orificio (c90_actor._armor_absorb).
 var muda := false
@@ -29,17 +30,14 @@ func _herida(tex: Texture2D, color: Color, orden: int) -> StandardMaterial3D:
 	m.billboard_keep_scale = true
 	return m
 
-## Salpicadura pegada a la cámara (te dieron a vos, en 3.ª persona): sin esto eran bolas rojas gigantes tapando la pantalla.
-func spray(point: Vector3, dir: Vector3, through: bool, heavy := false, power := 1.0) -> void:
+## El balazo: niebla roja en vez de gotas (systems/fx/humo.gd). Pegada a la cámara (te dieron a vos) no se dibuja: taparía la pantalla.
+func spray(point: Vector3, dir: Vector3, through: bool, _heavy := false, power := 1.0) -> void:
 	if muda:
 		return
 	var cam := get_viewport().get_camera_3d()
-	var d := cam.global_position.distance_to(point) if cam else 9.0
-	if d < 2.6:
-		if d > 1.2 and randf() < 0.5:
-			super.spray(point, dir, false, false, minf(power, 1.0) * 0.4)
+	if cam and cam.global_position.distance_to(point) < 1.0:
 		return
-	super.spray(point, dir, through, heavy, power)
+	HUMO.sangre(point, dir, through, power)
 
 func stain(pos: Vector3, normal: Vector3, size: float, grow := false, mat: Material = null) -> MeshInstance3D:
 	if mat == null:                                   # gotas: por las reglas de C90Blood
