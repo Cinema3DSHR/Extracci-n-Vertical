@@ -8,7 +8,7 @@ extends "res://systems/map/laboratorio_map.gd"
 ##  · mallas repetidas: los vagones del tren se hornearon UNA vez por tipo y se dibujan tantas veces como haga falta (5, 7, 9 u 11 vagones);
 ##  · paisaje en marcha (el tren está quieto y el mundo pasa) y nieve de cuadraditos opacos;
 ##  · tamaños: `tam` = "chico" cierra pasos con persianas para partidas de pocos jugadores.
-## Son mapas chicos (36–75 mil triángulos): se dibuja todo siempre y la placa descarta lo que no entra en cámara.
+##  · se dibuja sólo lo que se puede ver desde donde está la cámara (ver_celdas.gd, calculado por tools/mapas/ver_rapidas.py).
 ## Sin class_name (paquete de código).
 
 const RAIZ := "res://assets/mapas/"
@@ -66,6 +66,7 @@ func build() -> void:
 	_build_flare()
 	if d.has("nieve"):
 		_build_snow()
+	_cargar_vista(dir_de(id_mapa) + "h/ve%s%s.bin" % [variante, "_" + tam if tam != "" else ""])
 	baked = not piezas.is_empty()
 	has_bake = baked
 	process_priority = 1000
@@ -278,13 +279,14 @@ func _crear_pieza(dirh: String, id: String) -> void:
 		var largo := float(d.marcha.largo)
 		var n := int(d.marcha.get("copias", 2))
 		for j in range(-n, n + 1):
-			_poner_pieza(_movil, mesh, float(j) * largo)
+			_poner_pieza(_movil, mesh, float(j) * largo, "P_%s_%d" % [id, j + n])
 	else:
-		for dx in q.dx:
-			_poner_pieza(self, mesh, dx)
+		for j in q.dx.size():
+			_poner_pieza(self, mesh, q.dx[j], "P_%s_%d" % [id, j])
 
-func _poner_pieza(padre: Node3D, mesh: Mesh, dx: float) -> void:
+func _poner_pieza(padre: Node3D, mesh: Mesh, dx: float, nombre: String) -> void:
 	var mi := MeshInstance3D.new()
+	mi.name = nombre
 	mi.mesh = mesh
 	mi.position.x = dx
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -333,6 +335,7 @@ func _process(dt: float) -> void:
 		_movil.position.x = -fmod(Time.get_ticks_msec() * 0.001 * float(d.marcha.vel), float(d.marcha.largo))
 	if not has_bake:
 		return
+	_ver_celda()
 	_t += dt
 	for id in piezas:
 		if piezas[id].pedido and _recibir(id, false):
@@ -570,7 +573,7 @@ func _build_water() -> void:
 		else:
 			mesh = _quad(float(r[0]), float(r[2]), float(r[1]), float(r[3]))
 		var mi := MeshInstance3D.new()
-		mi.name = "Agua_" + tipo
+		mi.name = "Agua_%s_%d" % [tipo, aguas.find(a)]
 		mi.mesh = mesh
 		mi.material_override = m
 		mi.position.y = float(a.y)

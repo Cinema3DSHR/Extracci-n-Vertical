@@ -50,6 +50,25 @@ var _pend_n := 0
 var _mallas := {}               ## id → [PackedVector3Array, PackedVector2Array] (lo arman los hilos al empezar)
 var _mutex := Mutex.new()
 
+const VER := preload("res://systems/map/ver_celdas.gd")
+var por_vista := true           ## se dibuja sólo lo que se puede ver desde donde está la cámara (false: como antes de la 0.99.9; para medir)
+var ver = null                  ## systems/map/ver_celdas.gd, o null si el mapa no trae el archivo (entonces, como antes)
+
+func _cargar_vista(ruta: String) -> void:
+	var v = VER.new()
+	if v.cargar(ruta, self):
+		ver = v
+
+## Cada cuadro, después de la cámara (process_priority 1000). Si no cambió de celda, no hace nada.
+func _ver_celda() -> void:
+	if ver == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if por_vista and cam:
+		ver.mirar(cam.global_position)
+	else:
+		ver.todo()
+
 func _init() -> void:
 	data_path = "res://data/maps/laboratorio.json"
 	pref = "lab_"
@@ -75,6 +94,7 @@ func build() -> void:
 	max_alta = Opt.zonas_alta
 	todo_alta = Opt.mapa_todo_alta
 	await _load_zones()
+	_cargar_vista(DIR_Z + "ve.bin")
 	baked = not zonas.is_empty()
 	has_bake = baked
 	process_priority = 1000
@@ -396,6 +416,7 @@ func loaded_count() -> int:
 func _process(dt: float) -> void:
 	if not has_bake:
 		return
+	_ver_celda()
 	_t += dt
 	_un_pedido_listo()
 	if _t < 0.1 and not _first:
@@ -421,10 +442,11 @@ func _actualizar(sync: bool) -> void:
 	for id in zonas:
 		var z: Dictionary = zonas[id]
 		var cerca := _dist_to_rect(Vector2(_focus.x, _focus.z), z.rect) <= 6.0 and absf(_focus.y - float(z.y)) < ALTO_N + 0.5
-		var ver: bool = dib.has(id) or cerca or zona_actual == ""
+		var a_mano: bool = dib.has(id) or cerca or zona_actual == ""          # sin lista de lo que se ve: por cantidad de puertas
 		if z.mi != null:
-			(z.mi as MeshInstance3D).visible = ver
-			if ver:
+			if ver == null or not por_vista:
+				(z.mi as MeshInstance3D).visible = a_mano
+			if z.mi.visible:
 				dibujadas += 1
 		var pr := prioridad(id, _focus, saltos, z.alta or z.pedido, _cam_fwd, _cam_fov)
 		if todo_alta:

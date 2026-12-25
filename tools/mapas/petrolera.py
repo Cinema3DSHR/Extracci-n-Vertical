@@ -137,7 +137,10 @@ M.objetivo("A", "Playa de tubos", -14.6, 11.6, -7.6, 13.2, 0); M.captura[-1]["re
 M.objetivo("D", "Piso de perforación", -6.8, -6.8, 6.8, 6.8, 4); M.objetivo("E", "Cubierta inferior", -5, -6, 5, 6, -4)
 M.bomba("A", 6.0, 0.4, 0); M.bomba("B", 3.0, -3.0, 4)
 M.aparicion((-23.6, 4.6, 0), (23.6, -4.6, 0), (-19, -13.2, 4), (19, 13.2, 4), (-7.0, -12.4, 0), (7.0, 12.4, 0), (-12.4, -3.0, -4), (12.4, 3.0, -4), (0, -8.6, 0), (0, 8.6, 0), (-19.8, -12.6, 0), (19.8, 12.6, 0), (-5.6, 1.6, 4), (5.6, -1.6, 4), (-9.6, 16.0, 0), (9.6, -16.0, 0))
-M.tamano("chico", "Sólo la torre", [(-14.9, 0, 0, 14.0, 3, "v"), (14.9, 0, 0, 14.0, 3, "v")], [-15, -17, 15, 17], 6, ["B", "D", "E"])
+# cerrada de verdad por los cuatro costados: la explanada, las dos puertas del módulo y el paso junto a la baranda (0.99.9: por ahí se salía caminando). A la cubierta
+# inferior (E) no se llega: sus dos escaleras arrancan afuera
+M.tamano("chico", "Sólo la torre", [(-14.9, 0, 0, 14.0, 3, "v"), (14.9, 0, 0, 14.0, 3, "v")] + [(x * s, z * s, 0, w, h, "v") for s in (1, -1) for (x, z, w, h) in ((-14.9, 11.95, 9.9, 3), (-15, -13.6, 1.6, 2.3), (-15, -8.5, 1.6, 2.3), (-15, -16.45, 0.94, 3))],
+         [-15, -17, 15, 17], 6, ["A", "B", "C", "D"])
 M.extra = {"centro": "B", "rutas_min": 4, "jugadores": [4, 12], "cielo": {"hdri": "belfast_sunset_puresky", "fuerza": 1.1, "azimut": 250, "tope": 6.0, "tinte": [1.16, 0.95, 0.80]}, "sol": {"az": 236, "alt": 13, "e": 9.0, "color": [1.0, 0.64, 0.38], "tam": 1.5}, "agua_color": [0.06, 0.16, 0.20], "expo": 0.4, "luz_k": 3.2, "relleno": 0.16,
            "tema": "Plataforma en el mar", "lema": "Tres alturas sobre el mar: la torre manda, la rejilla de abajo sorprende.", "luz_personaje": {"sol": [1.12, 0.88, 0.68], "sombra": [0.58, 0.54, 0.62]}, "sonido": "mar",
            "agua": [{"tipo": "mar", "rect": [-260, -260, 260, 260], "y": -14.0}], "llama": [48.2, 11.3, -31.8], "patas": [[-21, -15], [21, -15], [-21, 15], [21, 15]]}

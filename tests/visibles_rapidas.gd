@@ -33,7 +33,7 @@ func _ready() -> void:
 	g.set_process(false); g.hud_layer.visible = false; g.player.visible = false
 	var cam := Camera3D.new(); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cam.fov = 75; cam.near = .05; cam.far = g.camera.far; add_child(cam); cam.make_current()
 	var m = g.map
-	m._pedir_alta(true)
+	if m.has_method("_pedir_alta"): m._pedir_alta(true)
 	var en := []
 	for b in g.partida.gente:
 		if b.a == g.player: continue
@@ -41,7 +41,10 @@ func _ready() -> void:
 		b.a.global_position = Vector3(0, -500, 0)
 		if b.eq == 2: en.append(b.a)
 		else: b.a.visible = false
-	Engine.time_scale = 0.0001                                  # agua, nieve y paisaje quietos: las dos fotos son del mismo instante
+	if "_shaders" in m:
+		for c in m._shaders: m._shaders[c].code = str(c).replace("TIME", "7.0")
+	m.set_process(false)
+	Engine.time_scale = 0.0                                  # agua, nieve y paisaje quietos: las dos fotos son del mismo instante
 	var nav = g.partida.nav
 	var rg := RandomNumberGenerator.new(); rg.seed = 100 + sem
 	var lug := []
@@ -57,21 +60,23 @@ func _ready() -> void:
 		var i: int = nav.cerca(l[1])
 		if i < 0: continue
 		var p: Vector3 = nav.p[i]
-		m.set_focus(p); m._first = true; m._process(0.2)
+		m.set_focus(p); m._first = true
 		for giro in 4:
 			cam.global_position = p + Vector3(0, 1.62, 0); cam.rotation = Vector3(rg.randf_range(-.2, .1), giro * PI * .5 + (rg.randf() * TAU if sem > 0 else 0.0), 0)
 			var cer := []
 			for w in nav.p:
 				var d := Vector2(w.x - p.x, w.z - p.z).length()
 				if d > 2.0 and d < 20.0 and absf(w.y - p.y) < 4.5 and (w - p).normalized().dot(-cam.global_basis.z) > .7: cer.append(w)
+			m._process(0.2)                                        # cielo y paisaje en su lugar, texturas en alta: no cambian entre las fotos
 			var f := []; var im := []
 			for q in 4:                                            # antes sin rivales, después sin rivales, antes con, después con
 				if q == 2:
 					for a in en: a.global_position = cer[rg.randi() % cer.size()] if cer.size() else Vector3(0, -500, 0)
-					await get_tree().physics_frame; await get_tree().physics_frame
+					await _w(2)
 				if "por_vista" in m:
 					m.por_vista = q % 2 == 1
 					m._ver_celda()
+					if q % 2 == 0 and id == "lab": m._actualizar(false)
 				if q >= 2:
 					for a in en: a.set_meta("vis_t", -99999); a.visible = false; a.set_meta("tapado", false)
 					g._update_vision(); g._update_vision()
