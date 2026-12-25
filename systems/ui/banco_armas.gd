@@ -183,7 +183,7 @@ func _mostrar(pz: Dictionary) -> void:
 		_hecho = k
 		if _mod:
 			_mod.queue_free()
-		_mod = PZ.copia_de(arma, pz)
+		_mod = PZ.copia_de(arma, pz, true)
 		_mod.rotation.y = PI * 0.5
 		_eje.add_child(_mod)
 		var box := AABB()

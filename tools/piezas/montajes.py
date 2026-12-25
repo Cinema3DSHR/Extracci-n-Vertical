@@ -157,5 +157,6 @@ for i, a in A.items():
         if q: r["tono_c"] = q
     r.update(MANO.get(i, {})); R[i] = r
 red = lambda v: [red(q) for q in v] if isinstance(v, list) else (round(v, 4) if isinstance(v, float) else v)
+sys.path.insert(0, AQUI); import laser; laser.todas(R, SRC)
 json.dump({"_doc": "tools/piezas/montajes.py: dónde va cada pieza en cada arma (metros, espacio del arma).", **{i: {k: red(v) for k, v in r.items()} for i, r in R.items()}}, open(SAL, "w"), separators=(",", ":"))
 print(len(R), "armas ·", sum("abajo" in r for r in R.values()), "con empuñadura ·", sum("frente" in r for r in R.values()), "láser ·", sum("carg" in r for r in R.values()), "cargador ·", sum(bool(r["saca"]) for r in R.values()), "con mira para sacar ·", sum(r["riel"][3] for r in R.values()), "con riel")

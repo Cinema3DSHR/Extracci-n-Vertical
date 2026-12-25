@@ -64,6 +64,73 @@ def mira_term():
     for k in range(7): cx((-.0302, .020 + k * .0055, .0400), (.0016, .0022, .0340), "arma3", .0004, fina=True)
     perilla((.0295, .030, .0420), (1, 0, 0), .0120, .0090, "arma2"); cx((.0300, -.018, .0400), (.0050, .040, .0300), "arma2", .0020); texto("TERMICA", .0068, T(-.0304, -.022, .0470) @ G(-90), "blanco"); texto("640 x 480", .0044, T(-.0304, -.022, .0390) @ G(-90), "blanco"); texto("+", .008, T(-.0304, -.022, .0300) @ G(-90), "lente_r")
 
+# Segunda tanda (dueño 25/12/2026, con fotos): mecánicas, reflex abierta, micro solar, compacta de 25 mm, panorámica tipo visor de caza, doble (3× con punto rojo arriba) y balística; y el láser chico
+def rect(w, h, z, ra, rb, n=4):
+    """Contorno redondeado (x, z) centrado en z: ra = radio de las esquinas de arriba, rb = de las de abajo."""
+    P = []
+    for sx, sz, r, a0 in ((1, 1, ra, 0), (-1, 1, ra, 90), (-1, -1, rb, 180), (1, -1, rb, 270)):
+        for k in range(n + 1): a = math.radians(a0 + 90 * k / n); P.append((sx * (w / 2 - r) + r * math.cos(a), z + sz * (h / 2 - r) + r * math.sin(a)))
+    return P
+def marco(E, I, esp, mat, M=None):
+    """Marco de ventana: contorno de afuera E y de adentro I (mismos puntos, plano x-z), con espesor en y."""
+    n = len(E); bm = bmesh.new(); A = [[bm.verts.new((x, y, z)) for x, z in q] for q, y in ((E, -esp / 2), (I, -esp / 2), (I, esp / 2), (E, esp / 2))]
+    for a, b in zip(A, A[1:] + A[:1]):
+        for i in range(n): j = (i + 1) % n; bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new("m"); bm.to_mesh(me); bm.free(); o = obj(me, mat)
+    if M is not None: o.data.transform(M)
+    return o
+def mira_hierro():                                                   # alza abatible: el anillo de atrás
+    garra(.022, 0, .0225, .010, False); placa([(-.0100, .010), (.0100, .010), (.0092, .0235), (.0060, .0262), (-.0060, .0262), (-.0092, .0235)], .0050, "arma", None, .0007); hueco_y(.0092, .0064, -.0026, .0026, "arma", (0, 0, .0330), 28)
+    perilla((.0098, 0, .0175), (1, 0, 0), .0052, .0036, "arma3", False); cx((0, .0075, .0118), (.0150, .0070, .0040), "arma3", .0008); cil((-.0128, .0075, .0118), (.0128, .0075, .0118), .0022, "arma3", 10)
+def mira_hierro_f():                                                 # guion: poste entre dos orejas
+    garra(.020, 0, .0225, .010, False); cx((0, 0, .0135), (.0180, .0085, .0070), "arma", .0010); cil((0, 0, .0160), (0, 0, .0265), .0021, "arma", 10); cx((0, 0, .0290), (.0017, .0017, .0080), "arma3", .0002)
+    for s in (-1, 1): placa([(-.0042, .0150), (.0042, .0150), (.0034, .0370), (-.0034, .0370)], .0022, "arma", T(s * .0082, 0, 0) @ G(90), .0005); cx((s * .0071, 0, .0372), (.0036, .0066, .0018), "arma", .0006)
+    cil((-.0128, .0060, .0118), (.0128, .0060, .0118), .0022, "arma3", 10)
+def mira_abierta():                                                  # reflex abierta: base larga, ventana grande echada hacia atrás y rueda de retículos
+    garra(.072, 0, .0225, .011); cx((0, -.002, .0150), (.0290, .088, .0080), "arma", .0022, seg=2); M = T(0, .026, .0190) @ G(9, "X") @ T(0, 0, -.0190); marco(rect(.0400, .0330, .0350, .0100, .0030), rect(.0338, .0262, .0352, .0078, .0016), .0060, "arma", M)
+    for s in (-1, 1): placa([(.029, .018), (-.012, .018), (.006, .0235), (.021, .0410)], .0026, "arma", T(s * .0182, 0, 0) @ G(90), .0006)
+    cx((0, -.034, .0205), (.0200, .016, .0060), "arma", .0018); disco_y(.0022, -.0255, "lente_r", (0, 0, .0208)); cil((0, -.010, .0190), (0, -.010, .0235), .0108, "arma3", 24); perilla((0, -.010, .0235), (0, 0, 1), .0098, .0030, "arma2", False)
+    for k, m in enumerate(("rojo", "verde", "rojo", "verde")): a = math.radians(45 + 90 * k); cil((.0068 * math.cos(a), -.010 + .0068 * math.sin(a), .0266), (.0068 * math.cos(a), -.010 + .0068 * math.sin(a), .0269), .0014, m, 10, .0002, True)
+    texto("REFLEX 33", .0042, T(-.0146, .004, .0150) @ G(-90), "blanco"); texto("4 RET", .0038, T(.0146, .004, .0150) @ G(90), "blanco")
+def mira_solar():                                                    # micro con panel solar arriba: ventana de hombros altos, cerrada atrás
+    cx((0, -.003, .0048), (.0285, .048, .0096), "arma", .0018, seg=2); cx((0, -.018, .0112), (.0250, .016, .0044), "arma", .0014); marco(rect(.0310, .0262, .0212, .0052, .0014), rect(.0252, .0200, .0208, .0034, .0010), .0150, "arma", T(0, .0110, 0))
+    cx((0, .0110, .0348), (.0218, .0130, .0016), "arma3", .0004); cx((0, .0110, .0358), (.0200, .0114, .0006), "vidrio", .0001, fina=True)
+    for k in range(6): cx((-.0082 + k * .00328, .0110, .0362), (.0004, .0112, .0003), "plata", .0001, fina=True)
+    cx((0, .0110, .0362), (.0200, .0004, .0003), "plata", .0001, fina=True)
+    for y in (-.012, -.001): cil((-.0142, y, .0052), (-.0156, y, .0052), .0034, "goma", 14)
+    cil((.0142, -.006, .0052), (.0152, -.006, .0052), .0058, "arma3", 18); texto("SOLAR", .0036, T(-.0156, .0110, .0130) @ G(-90), "blanco")
+def mira_corta():                                                    # compacta de 25 mm: tubo corto, boca ancha y rueda de brillo arriba
+    garra(.032, 0, .0225, .012); placa([(-.0100, .011), (.0100, .011), (.0072, .0240), (-.0072, .0240)], .026, "arma", None, .0012); c = (0, 0, .0365)
+    tubo_y([(.0132, -.0245), (.0152, -.0250), (.0162, -.0225), (.0162, -.006), (.0196, .010), (.0202, .013), (.0202, .0265), (.0194, .0280), (.0178, .0280), (.0172, .0270), (.0172, .010), (.0132, -.008), (.0132, -.0245)], "arma", c, 34, tapas=False)
+    cil((0, -.0040, .0505), (0, -.0040, .0540), .0128, "arma", 28); perilla((0, -.0040, .0540), (0, 0, 1), .0118, .0066)
+    for k in range(7): texto(str(k), .0032, T(0, 0, 0), "blanco").data.transform(T(0, -.0040, .0574) @ G(-78 + k * 26) @ T(0, -.0124, 0))
+    cil((.0160, -.006, .0365), (.0212, -.006, .0365), .0078, "arma", 20); cx((.0214, -.006, .0365), (.0008, .0100, .0014), "arma3", .0002, fina=True); texto("R", .0036, T(.0214, -.0100, .0400) @ G(90), "blanco"); texto("25 mm", .0036, T(-.0202, .0195, .0365) @ G(-90), "blanco"); hueco_y(.0207, .0196, .0150, .0170, "arma3", c)
+def mira_pano():                                                     # panorámica: el vidrio ancho de un visor de avión de caza
+    garra(.070, 0, .0225, .011); cx((0, -.004, .0150), (.0430, .084, .0090), "arma2", .0026, seg=2); M = T(0, .020, .0180) @ G(11, "X") @ T(0, 0, -.0180)
+    E = [(-.0270, .0175), (.0270, .0175), (.0345, .0290), (.0345, .0500), (.0255, .0660), (-.0255, .0660), (-.0345, .0500), (-.0345, .0290)]; I = [(-.0244, .0212), (.0244, .0212), (.0305, .0305), (.0305, .0490), (.0232, .0622), (-.0232, .0622), (-.0305, .0490), (-.0305, .0305)]
+    marco(E, I, .0085, "arma2", M)
+    for s in (-1, 1): placa([(.026, .017), (-.030, .017), (-.020, .0225), (.012, .0330)], .0040, "arma2", T(s * .0245, 0, 0) @ G(90), .0009); perilla((s * .0210, -.018, .0160), (s, 0, 0), .0085, .0090, "arma3")
+    cx((0, -.028, .0215), (.0300, .024, .0060), "arma2", .0016); cx((0, -.024, .0248), (.0200, .012, .0008), "lente_v", .0002, fina=True); texto("HUD-9", .0050, T(0, -.0405, .0215), "blanco"); texto("NF HUD-9", .0046, T(-.0217, .010, .0150) @ G(-90), "blanco")
+def mira_doble():                                                    # 3× con una reflex montada arriba
+    c = (0, 0, .0400); garra(.124, 0, .0225, .012); ym = anteojo(c, .0160, .0210, .0198, -.100, .118, .070, .048, "lente_r", .0075); anillo(c, .0160, -.032); anillo(c, .0160, .036)
+    for k in range(9): hueco_y(.0216, .0200, .062 + k * .0058, .0650 + k * .0058, "arma", c)
+    cx((0, .012, .0640), (.0200, .066, .0050), "arma", .0010)
+    for y in (-.032, .036): cx((0, y, .0605), (.0180, .014, .0090), "arma", .0012)
+    cx((0, .012, .0698), (.0250, .050, .0080), "arma", .0018); cx((0, -.006, .0750), (.0215, .016, .0040), "arma", .0012); marco(rect(.0310, .0250, .0855, .0080, .0014), rect(.0258, .0196, .0855, .0060, .0010), .0110, "arma", T(0, .0270, 0))
+    cil((-.0126, .004, .0700), (-.0142, .004, .0700), .0040, "goma", 14); texto("3x28", .0048, T(-.0170, .016, .0400) @ G(-90), "blanco"); texto("DUO", .0040, T(-.0127, .018, .0698) @ G(-90), "blanco")
+def mira_balis():                                                    # visor balístico: mide la distancia y la muestra adentro
+    c = (0, 0, .0430); garra(.112, 0, .0225, .012); ym = anteojo(c, .0165, .0235, .0205, -.112, .116, .060, .050, "lente_t", .0060); anillo(c, .0165, -.030); anillo(c, .0165, .034)
+    cx((0, .004, .0700), (.0360, .066, .0200), "arma2", .0032, seg=2); cx((0, -.0294, .0705), (.0250, .0012, .0120), "pantalla", .0004); texto("214 m", .0058, T(0, -.0301, .0705), "lente_v")
+    tubo_y([(.0072, .030), (.0082, .032), (.0082, .046), (.0074, .047)], "arma2", (-.0088, 0, .0710)); disco_y(.0062, .0474, "lente_r", (-.0088, 0, .0710)); tubo_y([(.0072, .030), (.0082, .032), (.0082, .046), (.0074, .047)], "arma2", (.0088, 0, .0710)); disco_y(.0062, .0474, "vidrio", (.0088, 0, .0710))
+    for k, m in enumerate(("naranja", "goma", "goma")): cx((-.0182, -.014 + k * .014, .0710), (.0016, .0090, .0070), m, .0006)
+    for k in range(5): cx((.0182, -.012 + k * .0070, .0700), (.0012, .0036, .0130), "arma3", .0004, fina=True)
+    texto("BALLISTIC 5x", .0040, T(-.0238, .096, .0430) @ G(-90), "blanco")
+def laser_r():                                                       # láser chico de riel (el de fábrica): cuelga hacia -z; de costado, acostado contra el arma
+    garra(.026, -.010, .0200, .008, False); cx((0, 0, -.0200), (.0230, .036, .0190), "arma2", .0020); cx((0, .0165, -.0200), (.0205, .0050, .0165), "arma", .0010); tubo_y([(.0046, .018), (.0054, .019), (.0054, .0215), (.0048, .0222)], "arma", (0, 0, -.0200), 20); disco_y(.0036, .0224, "lente_r", (0, 0, -.0200), 16)
+    cil((.0114, .005, -.0200), (.0128, .005, -.0200), .0058, "arma3", 20); cil((.0128, .005, -.0200), (.0132, .005, -.0200), .0030, "hueco", 6, .0002, True); cil((-.0114, .002, -.0200), (-.0124, .002, -.0200), .0040, "arma3", 16); cil((.0114, -.010, -.0160), (.0124, -.010, -.0160), .0026, "hueco", 10, .0002, True)
+    cx((0, -.0190, -.0200), (.0140, .0032, .0100), "goma", .0012)
+    for y in (-.012, 0, .012): cx((0, y, -.0312), (.0180, .0060, .0040), "arma", .0008)
+
 # ------------------------------------------------------------------------------------------------ boca y caño
 def silencio(r, L, s):
     tubo_y([(.0080, -.014), (r * .86, -.013), (r, -.010), (r, .016), (r * .97, .018), (r * .97, .024), (r, .026), (r, L - .014), (r * .93, L - .012), (r * .93, L - .004), (r * .80, L), (.0052, L)], "arma", n=30, tapas=False); disco_y(.0052, L - .003, "hueco")
@@ -147,5 +214,5 @@ def culata_cant():
     for k in range(11): cx((0, -.0278, -.050 + k * .010), (.0300, .0016, .0040), "hueco", .0006, fina=True)
     for k in range(6):
         for s in (-1, 1): cx((s * .0192, -.0170, -.042 + k * .0168), (.0014, .0120, .0070), "hueco", .0005, fina=True)
-PIEZAS = "mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant".split()
-GRANDES.update({k: 384 for k in ("mira_holo", "mira_noct", "mira_term", "mira_lpvo", "mira_larga", "silenciador", "carg_tambor")})
+PIEZAS = "mira_hierro mira_hierro_f mira_abierta mira_solar mira_corta mira_pano mira_doble mira_balis laser_r mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant".split()
+GRANDES.update({k: 384 for k in ("mira_pano", "mira_doble", "mira_balis", "mira_abierta", "mira_holo", "mira_noct", "mira_term", "mira_lpvo", "mira_larga", "silenciador", "carg_tambor")})

@@ -72,6 +72,7 @@
 | `espacio` (paquete) | Sonido con lugar: libre, detrás de una pared o de otro piso | `Sfx` |
 | `rastro` (paquete) | Anota qué se estaba haciendo y con cuánta memoria; tras un cierre, el menú muestra lo último y el motivo de Android | `c90_game`, `main` |
 | `lamina` / `kit_ui` (paquete) | Todas las figuras e iconos de la interfaz en una textura. En la interfaz de la partida usar `K.bloque/marco/disco/aro/figura`, nunca `draw_rect/draw_circle/draw_line` (cada uno es un dibujo aparte), y los textos al final | `tools/ui/lamina_hud.gd` |
+| `lente` (paquete) | Miras con aumento vistas desde el arma: segunda cámara chica y su imagen en el vidrio (`docs/PRIMERA_PERSONA.md`) | `data/piezas.json` (`lente`) |
 | `detalle` (paquete) | Versiones con menos triángulos de operadores, brazos y equipo (`data/detalle.json`); el umbral lo pone AJUSTES › IMAGEN (`c90_options.imagen`) | `tools/detalle` |
 | `paquetes` (paquete) | Baja los mapas opcionales desde el menú (partes de 16 MB, retoma, SHA-256) y los monta sin reiniciar | manifiesto de la Release |
 | `menu_principal`, `cargando`, `hud_partida`, `golpes_hud`, `kit_ui` (paquete) | Portada y elección de mapa/modo, pantalla de carga (precarga sonidos y efectos), marcador y mapa chico, marcas de impacto, letra/colores/íconos comunes | `data/mapas.json` |

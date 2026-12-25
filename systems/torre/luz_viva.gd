@@ -30,7 +30,8 @@ static func preparar_shaders() -> void:
 		sh.code = c.substr(0, i) + "\n#include \"res://systems/render/luz_sala.gdshaderinc\"" + c.substr(i, f - i) + ("\tALBEDO = mix(alumbrar(ALBEDO, NORMAL, VIEW), ALBEDO, plano);\n}\n" if "uniform float plano" in c else "\tALBEDO = alumbrar(ALBEDO, NORMAL, VIEW);\n}\n")
 
 var _sueltos: Array = []
-var vision := 0                    ## 0 a simple vista · 1 mira nocturna · 2 mira térmica
+var vision := 0                    ## 0 a simple vista · 1 mira nocturna · 2 mira térmica (toda la pantalla)
+var en_lente := 0                  ## lo mismo, sólo adentro de la lente de la mira (1.ª persona)
 
 func _ready() -> void:
 	preparar_shaders()
@@ -45,21 +46,26 @@ func _tinte(w: Vector3) -> Color:
 
 func _pintar_suelto(n: Node3D) -> void:
 	var c := _tinte(n.global_position)
-	_poner(n.find_children("*", "GeometryInstance3D", true, false), [Vector3(c.r, c.g, c.b), Vector3(-2, 1.0, 0), Vector3(-1, 0.16, 0)][vision])
+	var l := n.find_children("*", "GeometryInstance3D", true, false)
+	_poner(l, [Vector3(c.r, c.g, c.b), Vector3(-2, 1.0, 0), Vector3(-1, 0.16, 0)][vision])
+	_poner(l, Vector2(en_lente, 1.0 if en_lente == 1 else 0.16), "por_lente")
 
-static func _poner(l: Array, v: Vector3) -> void:
+static func _poner(l: Array, v, cual := "luz_sala") -> void:
 	for m in l:
 		if is_instance_valid(m):
-			(m as GeometryInstance3D).set_instance_shader_parameter("luz_sala", v)
+			(m as GeometryInstance3D).set_instance_shader_parameter(cual, v)
 
 ## Mirar por la nocturna o la térmica (o dejar de hacerlo).
-func mirar_con(v: int) -> void:
-	if v == vision:
+func mirar_con(v: int, lente := false) -> void:
+	var a := [0 if lente else v, v if lente else 0]
+	if a == [vision, en_lente]:
 		return
-	vision = v
+	vision = a[0]
+	en_lente = a[1]
 	_t = 0.0
 	for k in _de:
 		_de[k][1] = Color(-9, -9, -9)
+		_de[k][3] = -1.0
 	for n in _sueltos:
 		if is_instance_valid(n):
 			_pintar_suelto(n)
@@ -95,7 +101,7 @@ func _process(dt: float) -> void:
 
 func _uno(k, donde: Vector3, raiz: Node) -> void:
 	if not _de.has(k):
-		_de[k] = [[], Color(-1, -1, -1), 0.0]
+		_de[k] = [[], Color(-1, -1, -1), 0.0, 0.0]
 	var e: Array = _de[k]
 	e[2] -= 0.066
 	var nuevas := false
@@ -104,12 +110,18 @@ func _uno(k, donde: Vector3, raiz: Node) -> void:
 		var n := raiz.find_children("*", "GeometryInstance3D", true, false)
 		nuevas = n.size() != e[0].size()
 		e[0] = n
-	if vision > 0 and k is Actor and k != juego.player:       # por la térmica, un cuerpo se enfría en un minuto y medio
+	var frio := 0.0
+	if k is Actor and k != juego.player:                      # por la térmica, un cuerpo se enfría en un minuto y medio
+		frio = clampf(float(k.get_meta("frio", 0.0)), 0.0, 1.0)
+		if k.is_dead() and maxi(vision, en_lente) == 2:
+			frio = minf(frio + 0.066 / 90.0, 0.86)
+			k.set_meta("frio", frio)
+		var g := 0.0 if en_lente == 0 else (1.05 if en_lente == 1 else 1.0 - frio)
+		if nuevas or absf(g - float(e[3])) > 0.004:
+			e[3] = g
+			_poner(e[0], Vector2(en_lente, g), "por_lente")
+	if vision > 0 and k is Actor and k != juego.player:
 		if nuevas or e[1].r != -vision or (vision == 2 and k.is_dead()):
-			var frio := clampf(float(k.get_meta("frio", 0.0)), 0.0, 1.0)
-			if k.is_dead():
-				frio = minf(frio + 0.066 / 90.0, 0.86)
-				k.set_meta("frio", frio)
 			e[1] = Color(-vision, 0, 0)
 			_poner(e[0], Vector3(-2, 1.05, 0) if vision == 1 else Vector3(-1, 1.0 - frio, 0))
 		return

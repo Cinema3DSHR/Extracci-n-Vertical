@@ -249,6 +249,8 @@ func _medir_lejos(on: bool) -> void:
 func _fov_1p() -> float:
 	var w = target.weapon()
 	var au: float = PZ.aumento(w, true, _lejos)
+	if PZ.en_la_lente(w, _lejos):                                     # el aumento está en la lente (lente.gd): alrededor se ve casi como siempre
+		au = 1.2
 	if au > 0.0:
 		return rad_to_deg(atan(tan(deg_to_rad(Opt.fov_1p) * 0.5) / au) * 2.0)
 	var cls := str(w.stats.get("class", "")) if w else ""

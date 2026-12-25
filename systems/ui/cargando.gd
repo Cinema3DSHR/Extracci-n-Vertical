@@ -92,8 +92,13 @@ func listo() -> void:
 		for k in ks:
 			Fx.emit(k, p, Vector3.UP, 0.3)
 		Fx.muzzle(p, Vector3.UP)
+		var br = cam.get_parent().get("brazos") if cam.get_parent() else null
+		if br != null:
+			br.calentar(true)
 		for i in 10:
 			await get_tree().process_frame
+		if br != null and is_instance_valid(br):
+			br.calentar(false)
 		for k in ks + ["muzzle"]:                                         # ya se dibujaron: se vacían antes de que la foto se vaya
 			for n in Fx._pools[k]:
 				if is_instance_valid(n) and n.emitting:

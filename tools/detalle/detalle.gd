@@ -18,12 +18,13 @@ func _ready() -> void:
 	for m in b.find_children("*", "MeshInstance3D", true, false):
 		_mallar(out, "brazo/" + str(m.name), m.mesh, 3)
 	b.free()
-	for f in ResourceLoader.list_directory("res://assets/equipo/"):
-		if f.ends_with(".glb"):
-			var e: Node = (load("res://assets/equipo/" + f) as PackedScene).instantiate()
-			for m in e.find_children("*", "MeshInstance3D", true, false):
-				_mallar(out, "%s/%s" % [f.get_basename(), m.name], m.mesh, 3)
-			e.free()
+	for d in ["res://assets/equipo/", "res://assets/piezas/"]:
+		for f in ResourceLoader.list_directory(d):
+			if f.ends_with(".glb"):
+				var e: Node = (load(d + f) as PackedScene).instantiate()
+				for m in e.find_children("*", "MeshInstance3D", true, false):
+					_mallar(out, "%s/%s" % [f.get_basename(), m.name], m.mesh, 3)
+				e.free()
 	var fo := FileAccess.open("res://data/detalle.json", FileAccess.WRITE)
 	fo.store_string(JSON.stringify(out))
 	fo.close()

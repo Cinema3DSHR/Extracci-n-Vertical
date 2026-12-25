@@ -80,6 +80,18 @@ static func caja_lado() -> Vector2i:
 	return [Vector2i(2, 2), Vector2i(3, 2), Vector2i(3, 3)][clampi(int(Profile.selected.get("caja", 0)), 0, 2)]
 const CAJA_PRECIO := [0, 9000, 24000]
 
+## Una pieza que dejó de entrar en su arma (25/12/2026: la mira larga en los fusiles) no se pierde: vuelve suelta al alijo.
+static func _sueltas(arma: String, pz, n: int) -> void:
+	if pz is Dictionary:
+		var q := PZ.limpias(arma, pz)
+		for l in pz:
+			if not q.has(l) and not PZ.ficha(str(pz[l])).is_empty():
+				Profile.supplies["pz_" + str(pz[l])] = int(Profile.supplies.get("pz_" + str(pz[l]), 0)) + n
+static func _sin_lo_que_no_va(id: String, n: int) -> String:
+	var a := id.substr(2).get_slice("+", 0)
+	var pz := PZ.de_id(id)
+	_sueltas(a, pz, n)
+	return PZ.id_arma(a, PZ.limpias(a, pz))
 ## El perfil al día: lugares del largo que corresponde, la caja, y el alijo contado en casillas (antes eran 30 lugares).
 static func al_dia() -> void:
 	if Profile.stash_cap < 100:
@@ -91,6 +103,22 @@ static func al_dia() -> void:
 	for id in Profile.supplies.keys():
 		if "+" in str(id):
 			PZ.registrar(str(id))
+			var otra := _sin_lo_que_no_va(str(id), int(Profile.supplies[id]))
+			if otra != str(id):
+				Profile.supplies[otra] = int(Profile.supplies.get(otra, 0)) + int(Profile.supplies[id])
+				Profile.supplies.erase(id)
+	for k in KINDS:
+		for e in Profile.contents[k]:
+			if e is Dictionary and "+" in str(e.id):
+				e.id = _sin_lo_que_no_va(str(e.id), int(e.n))
+	for k in Profile.selected.keys():
+		if str(k).begins_with("pz:"):
+			var a := str(k).substr(3)
+			var t = Profile.selected[k]
+			_sueltas(a, t, 1)
+			Profile.selected[k] = PZ.limpias(a, t)
+			if Profile.selected[k].is_empty():
+				Profile.selected.erase(k)
 	for k in KINDS:                                            # lo guardado con el sistema viejo (o tras cambiar de mochila) se reacomoda; lo que no entra vuelve al alijo
 		var v: Array = Profile.contents[k]
 		var l := []

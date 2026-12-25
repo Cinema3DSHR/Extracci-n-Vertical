@@ -1,4 +1,4 @@
-# Vista en 1.ª persona (0.97)
+# Vista en 1.ª persona (0.99.2)
 
 El jugador ve brazos y armas propios (`systems/actor/brazos_1p.gd`); los demás siguen viendo el cuerpo entero de 3.ª persona, que sigue animado y con sus
 zonas de impacto pero no se dibuja en la pantalla propia. Se elige con VISTA (botón, tecla T o Ajustes → Cámara; `Opt.vista`: 1 o 3).
@@ -23,6 +23,16 @@ zonas de impacto pero no se dibuja en la pantalla propia. Se elige con VISTA (bo
 - La marca `Sight` de cada modelo está en el borde de arriba del aparato. `ajuste.mira_d` = [x, y] en cm la lleva al centro del visor o del anillo. `ajuste.punto` = true dibuja el punto rojo con aro (miras de reflejo).
 - Para buscar el valor: `tests/primera.tscn -- <carpeta> <arma> mira,alza:-0.3,alza:-0.6,…` y elegir la foto donde el punto cae en el centro del visor.
 - `ajuste.apoyo_d` = [x, y, z] en cm corre la mano de apoyo a lo largo del guardamano sin volver a resolver los dedos.
+
+## Miras con aumento, por la lente (0.99.2)
+- `piezas.json` → `lente` = [m desde el centro del riel hasta el vidrio de atrás, radio del vidrio, radio de afuera del ocular]. `brazos_1p._armar` arrima el ojo hasta que el vidrio mide `h` (0,42 medias pantallas) y pone ahí la malla de `lente.gd`: vidrio, aro de goma y retículo (`_marcas`).
+- La segunda cámara (`lente.gd`) copia la del jugador con un campo angosto. No ve lo que está en `LENTE.CAPA` (brazos, arma y láser propios). El centro de la lente es siempre el centro de la vista, que es adonde va la bala.
+- Es la única vista cuadrada: los shaders la reconocen porque ancho = alto, y así la nocturna y la térmica (`ve`) aclaran o marcan cuerpos sólo ahí adentro.
+- `grande` = pantalla completa (`_telescopio`); `doble` = altura del punto rojo de arriba, que se usa si al empezar a apuntar hay algo a menos de `PZ.CERCA` (11 m); `z_cerca` = aumento de cerca de la variable.
+- Pieza nueva: modelo en `tools/objetos/piezas.py` → `objetos.py` (hornea) → `importar.py <carpeta> assets/piezas` → fila en `piezas.json` y en `items.json` → `iconos.tscn -- - piezas solo:<id> a:<carpeta>` → `tools/detalle/detalle.tscn`. Revisar en `tools/piezas/ver.tscn` (todas las armas) y `tests/piezas.tscn`.
+
+## Láser (0.99.2)
+`tools/piezas/laser.py` busca en la malla de cada arma dónde apoya el aparato. `PZ.con_laser(w)` se lo pone y deja en la meta `laser` el punto del que sale el rayo; en 1.ª persona lo da `brazos.sale_laser()`.
 
 ## Cambio de hombro (0.97)
 - `_hombro` lleva el avance (`_cambio`, 0,62 s; espera a que termine la recarga, el cerrojo o el culatazo) y a la mitad da vuelta el conjunto (`_lado`, escala x).

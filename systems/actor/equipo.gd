@@ -102,7 +102,8 @@ static var _obj := {}
 ## Granadas, botiquines, jeringas…: modelos de tools/objetos/objetos.py (o_<id>). `primera` = para las manos de la 1.ª persona. null = no tiene modelo.
 static func objeto(id: String, primera := false) -> MeshInstance3D:
 	if not _obj.has(id):
-		var r := "res://assets/equipo/o_%s.glb" % id
+		var dir := "res://assets/equipo/" if ResourceLoader.exists("res://assets/equipo/o_%s.glb" % id) else "res://assets/piezas/"      # la segunda tanda de miras viaja aparte
+		var r := dir + "o_%s.glb" % id
 		if not ResourceLoader.exists(r):
 			return null
 		var e := (load(r) as PackedScene).instantiate()
@@ -112,7 +113,7 @@ static func objeto(id: String, primera := false) -> MeshInstance3D:
 			var m := ShaderMaterial.new()
 			m.shader = sh
 			for q in ["c", "n"]:
-				m.set_shader_parameter("tex_" + q, load("res://assets/equipo/o_%s_%s.webp" % [id, q]))
+				m.set_shader_parameter("tex_" + q, load(dir + "o_%s_%s.webp" % [id, q]))
 			ms.append(m)
 		_obj[id] = [DET.con(mi.mesh, "o_%s/%s" % [id, mi.name]), ms]
 		e.free()
@@ -457,5 +458,7 @@ static func _achicar(sk: Skeleton3D, m: MeshInstance3D, alto: bool) -> Mesh:
 static func icono(id: String) -> Texture2D:
 	if not _icono.has(id):
 		var r := "res://assets/equipo/ic_%s.webp" % id
+		if not ResourceLoader.exists(r):
+			r = "res://assets/piezas/ic_%s.webp" % id
 		_icono[id] = load(r) if ResourceLoader.exists(r) else Gear.icon(id)
 	return _icono[id]

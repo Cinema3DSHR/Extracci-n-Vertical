@@ -15,6 +15,9 @@ const MV := preload("res://systems/actor/c90_moves.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const LENTE := preload("res://systems/actor/lente.gd")
+const RASTRO := preload("res://systems/core/rastro.gd")
+const SHOTS := preload("res://systems/map/c90_shots.gd")
 const SH_BRAZO := preload("res://systems/render/brazo_1p.gdshader")
 const SH_ARMA := preload("res://systems/render/arma_1p.gdshader")
 const SH_CLIP := preload("res://systems/render/arma_1p_clip.gdshader")
@@ -91,6 +94,7 @@ var _vainas: Array = []
 var _vaina_i := 0
 var _objs := {}
 var _mira: Node3D                          ## máscara de la mira telescópica
+var _lupa: LENTE                           ## la cámara de las miras con aumento que se ven desde el arma
 var _punto: MeshInstance3D                 ## punto rojo de las miras de reflejo (no depende del láser)
 
 # ================================================================ BRAZO
@@ -262,6 +266,7 @@ static func _preparar(mi: GeometryInstance3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = TODO
 	mi.lod_bias = 32.0
+	mi.layers = LENTE.CAPA                                             # la lente de una mira con aumento no ve el arma ni las manos propias
 	mi.set_meta("no_tech", true)
 
 func vestir() -> void:
@@ -315,7 +320,7 @@ func _armar(w: Firearm) -> Dictionary:
 	var n := Node3D.new()
 	_esp.add_child(n)
 	var pz := PZ.de(w)
-	var pa := PZ.armar(w.id, pz, true)
+	var pa := PZ.armar(w.id, pz, true, true)
 	n.add_child(pa.n)
 	for q in pa.n.get_children() + pa.carg.get_children():
 		if q != pa.carg:
@@ -407,12 +412,30 @@ func _armar(w: Firearm) -> Dictionary:
 	var clase := str(w.stats.get("class", "rifle"))
 	var ojo := float(datos().get(w.id, {}).get("ojo", 0.30))
 	var fm: Dictionary = pa.f
+	var ojo0 := float(s0[2]) + ojo                                     # dónde queda el ojo con la mira de fábrica
 	if pa.mira != null:                                                # con otra mira, el ojo queda donde estaba y apunta por el centro del visor nuevo
-		ojo = clampf(float(s0[2]) + ojo - (pa.mira as Vector3).z, 0.13, 0.42)
+		ojo = clampf(ojo0 - (pa.mira as Vector3).z, 0.13, 0.42)
 		s0 = [pa.mira.x, pa.mira.y, pa.mira.z]
+	var vidrio: MeshInstance3D = null
+	if fm.has("lente") and not bool(fm.get("grande", false)):          # el zoom va en el vidrio de atrás: el ojo se arrima hasta que la lente mide `h` medias pantallas
+		var rl := float(fm.lente[1])
+		ojo = float(fm.lente[0]) + rl * FOCO / float(fm.get("h", LUPA_H))
+		_con_lupa()
+		vidrio = MeshInstance3D.new()
+		vidrio.mesh = LENTE.vidrio(_marcas(str(fm.ret)), float(fm.lente[2]) / rl)
+		var ml := ShaderMaterial.new()
+		ml.shader = LENTE.SH
+		ml.set_shader_parameter("img", _lupa.vp.get_texture())
+		ml.set_shader_parameter("modo", float(fm.get("ve", 0)))
+		vidrio.material_override = ml
+		vidrio.scale = Vector3(rl, rl, rl)
+		vidrio.position = (pa.mira as Vector3) + Vector3(0, 0, float(fm.lente[0]))
+		_preparar(vidrio)
+		n.add_child(vidrio)
 	var r := {"n": n, "movil": movil, "carg": carg, "n_carg": pa.carg, "tambor": tambor, "mats": mats, "sin": false, "parte": str(pt.get("tipo", "")), "viaje": float(pt.get("viaje", 0.0)), "caja": caja,
 		"grip": f.grip, "boca": f.muzzle + (pa.boca as Vector3), "fondo": f.butt + (pa.fondo as Vector3), "apoyo": f.support, "mira": Vector3(s0[0], s0[1], s0[2]), "ajuste": aj, "ojo": ojo, "vis": fm, "luz": pa.get("luz"), "piezas": pa.n,
-		"clase": clase, "pistola": f.is_pistol or clase == "pistol", "telescopio": clase in ["sniper", "dmr"] and not bool(aj.get("sin_telescopio", false)) if fm.is_empty() else str(fm.v) == "lente",
+		"clase": clase, "pistola": f.is_pistol or clase == "pistol", "telescopio": clase in ["sniper", "dmr"] and not bool(aj.get("sin_telescopio", false)) if fm.is_empty() else bool(fm.get("grande", false)), "lente": vidrio, "laser": pa.laser,
+		"mira2": pa.mira2, "ojo2": clampf(ojo0 - (pa.mira2 as Vector3).z, 0.13, 0.42) if pa.mira2 != null else 0.0,
 		"ret": str(fm.get("ret", "")) if not fm.is_empty() else ("punto" if bool(aj.get("punto", false)) else "")}
 	f.free()
 	_armas[clave] = r
@@ -466,6 +489,7 @@ func _tomar_arma(w: Firearm) -> void:
 		_a.carg.visible = false
 	_wid = w.id if w else ""
 	_clave = PZ.clave(w)
+	_reflex = false
 	_a = _armar(w) if w else {}
 	_ag = {}
 	if w:
@@ -513,6 +537,8 @@ func al_mundo(p: Vector3) -> Vector3:
 
 func boca() -> Vector3:
 	return al_mundo(wx * (_a.boca as Vector3)) if not _a.is_empty() else camara.global_position
+func sale_laser() -> Vector3:              ## el vidrio del aparato láser
+	return al_mundo(wx * (_a.laser as Vector3)) if not _a.is_empty() and _a.laser != null else boca()
 func apunta_bien() -> bool:                 ## el cañón mira al centro (no corriendo, ni recargando, ni bajando el arma)
 	return activo and not _a.is_empty() and _baja < 0.05 and _corre < 0.15 and _rec.is_empty() and _golpe_t < 0.0 and _cambio <= 0.0
 
@@ -735,8 +761,8 @@ func _posturas() -> Array:
 		cad = Vector3(aj.cadera[0], aj.cadera[1], aj.cadera[2])
 	var bc := Basis.from_euler(giro * PI / 180.0)
 	var x_cad := Transform3D(bc, cad - bc * g)
-	var m: Vector3 = _a.mira
-	var d: float = _a.ojo
+	var m: Vector3 = _a.mira2 if _reflex else _a.mira                  # la doble: de cerca, por el punto rojo de arriba
+	var d: float = _a.ojo2 if _reflex else _a.ojo
 	var x_mir := Transform3D(Basis(), Vector3(0, 0, -d) - m)
 	var br := Basis.from_euler(Vector3(-24, 46, 16) * PI / 180.0)
 	var x_cor := Transform3D(br, Vector3(0.125, -0.085 - ((_a.boca as Vector3).y - g.y), -0.330) - br * g)
@@ -769,6 +795,8 @@ func _con_arma(w: Firearm, bj: float, dt: float) -> void:
 	var fz := Vector3(sin(tb * 1.13) * 0.4, sin(tb + 0.8), sin(tb * 0.83 + 2.0)) * pe
 	o += Vector3(_rp.x + fz.y * 0.0030, _rp.y + pe * 0.006, _rp.z + pe * 0.024) * Vector3(lerpf(1.0, 0.35, ka), lerpf(1.0, 0.30, ka), 1.0) * lerpf(1.0, 0.62, ka)
 	o.z = minf(o.z, lerpf(0.080, 0.028, minf(ka * 2.5, 1.0)))                          # apuntando, el arma nunca llega a la cara
+	if _a.lente != null and not _reflex:                               # con el ojo pegado al ocular, lo mismo se ve cuatro veces más grande
+		o *= Vector3(lerpf(1.0, 0.45, ka), lerpf(1.0, 0.45, ka), lerpf(1.0, 0.42, ka))
 	r += _rr * Vector3(lerpf(1.0, 0.20, ka), lerpf(1.0, 0.20, ka), lerpf(1.0, 0.55, ka))
 	r += Vector3(pe * 0.026 + fz.x * 0.006, fz.y * 0.010, fz.z * 0.022) * Vector3(lerpf(1.0, 0.12, ka), lerpf(1.0, 0.22, ka), lerpf(1.0, 0.7, ka))
 	o.y -= _cae
@@ -1230,33 +1258,38 @@ func _efectos(dt: float) -> void:
 			if v.t >= 0.55:
 				v.n.visible = false
 	_telescopio()
+	_por_la_lente()
 	_punto_rojo()
 
 ## Mira de reflejo: el punto está siempre en el centro de la vista, que es adonde va la bala (sin importar cómo se mueva el arma por el retroceso), y sólo se ve
 ## con el ojo detrás del visor. Las de hierro no lo llevan: apuntan con el guion. Cada mira tiene su retículo (data/piezas.json → ret).
 var _puntos := {}                          ## retículo → nodo
 func _punto_rojo() -> void:
-	var on: bool = not _a.is_empty() and not _a.telescopio and str(_a.ret) != "" and apuntar > 0.8 and _baja < 0.1 and _rec.is_empty()
+	var on: bool = not _a.is_empty() and not _a.telescopio and (_a.lente == null or _reflex) and str(_a.ret) != "" and apuntar > 0.8 and _baja < 0.1 and _rec.is_empty()
 	if not on:
 		if _punto != null:
 			_punto.visible = false
 		return
-	var cual: String = str(_a.ret) if not (_a.vis as Dictionary).is_empty() else "fabrica"
+	var cual: String = "punto" if _reflex else (str(_a.ret) if not (_a.vis as Dictionary).is_empty() else "fabrica")
 	if not _puntos.has(cual):
-		var rojo := liso(Color("ff2418"), 0.0, 1.0)
+		var rojo := liso(Color("2dff5a") if cual in ["aro_v", "hud"] else Color("ff2418"), 0.0, 1.0)
 		var p := MeshInstance3D.new()
-		p.mesh = _aro(0.0, {"holo": 0.0022, "fabrica": 0.0042}.get(cual, 0.0034), 14)
+		p.mesh = _aro(0.0, {"holo": 0.0022, "fabrica": 0.0042, "fino": 0.0024, "aro_v": 0.0028, "cruz_r": 0.0020, "hud": 0.0022}.get(cual, 0.0034), 14)
 		p.material_override = rojo
 		_preparar(p)
-		if cual != "punto":
+		if not cual in ["punto", "fino", "cruz_r", "hud"]:
 			var aro := MeshInstance3D.new()
-			aro.mesh = _aro(0.0215, 0.0232, 36) if cual == "fabrica" else _aro(0.0330, 0.0348, 44)
+			aro.mesh = {"fabrica": _aro(0.0215, 0.0232, 36), "aro_v": _aro(0.0190, 0.0205, 36)}.get(cual, _aro(0.0330, 0.0348, 44))
 			aro.material_override = rojo
 			_preparar(aro)
 			p.add_child(aro)
-		if cual == "holo":                                             # las cuatro marcas del aro
+		var bar: Array = {"holo": [[-0.0410, -0.0011, -0.0330, 0.0011], [0.0330, -0.0011, 0.0410, 0.0011], [-0.0011, -0.0410, 0.0011, -0.0330], [-0.0011, 0.0330, 0.0011, 0.0410]],      # las cuatro marcas del aro
+			"cruz_r": [[-0.0300, -0.0009, -0.0090, 0.0009], [0.0090, -0.0009, 0.0300, 0.0009], [-0.0009, -0.0300, 0.0009, -0.0090], [-0.0009, 0.0090, 0.0009, 0.0300]],
+			"hud": [[-0.0750, -0.0009, -0.0420, 0.0009], [0.0420, -0.0009, 0.0750, 0.0009], [-0.0750, -0.0070, -0.0732, 0.0009], [0.0732, -0.0070, 0.0750, 0.0009], [-0.0280, 0.0400, 0.0280, 0.0415], [-0.0280, 0.0355, -0.0264, 0.0415], [0.0264, 0.0355, 0.0280, 0.0415],
+				[-0.0200, -0.0300, -0.0070, -0.0286], [0.0070, -0.0300, 0.0200, -0.0286], [-0.0150, -0.0440, -0.0050, -0.0426], [0.0050, -0.0440, 0.0150, -0.0426], [-0.0180, -0.0008, -0.0070, 0.0008], [0.0070, -0.0008, 0.0180, 0.0008], [-0.0008, 0.0070, 0.0008, 0.0160]]}.get(cual, [])
+		if not bar.is_empty():
 			var mk := MeshInstance3D.new()
-			mk.mesh = _barras([[-0.0410, -0.0011, -0.0330, 0.0011], [0.0330, -0.0011, 0.0410, 0.0011], [-0.0011, -0.0410, 0.0011, -0.0330], [-0.0011, 0.0330, 0.0011, 0.0410]])
+			mk.mesh = _barras(bar)
 			mk.material_override = rojo
 			_preparar(mk)
 			p.add_child(mk)
@@ -1273,6 +1306,130 @@ func _punto_rojo() -> void:
 ## Mira telescópica: con el ojo en la lente se ve el retículo y el negro alrededor (malla opaca pegada a la cámara: además le ahorra trabajo a la placa).
 func con_telescopio() -> bool:
 	return _mira != null and _mira.visible
+
+## Mira con aumento en el arma: la imagen de la segunda cámara, sólo mientras el ojo está llegando o ya llegó.
+const LUPA_H := 0.42                       ## radio de la lente en la pantalla (medias alturas) con el ojo en su lugar
+var _anotada := ""
+var _reflex := false                       ## con una mira doble: se está usando el punto rojo de arriba
+func con_lente() -> bool:
+	return _lupa != null and _lupa.on and _tibio == null
+func aumento_lente() -> float:
+	return PZ.aumento(jugador.weapon(), true, camara._lejos)
+## Detrás de la pantalla de carga: se dibuja una vez la lente (su shader y su imagen quedan preparados y la primera vez que se apunta no hay tirón).
+var _tibio: MeshInstance3D
+func calentar(si: bool) -> void:
+	if not si:
+		if _tibio:
+			_tibio.queue_free()
+			_tibio = null
+		if _lupa:
+			_lupa.apagar()
+		return
+	_con_lupa()
+	_tibio = MeshInstance3D.new()
+	_tibio.mesh = LENTE.vidrio([], 1.2)
+	var m := ShaderMaterial.new()
+	m.shader = LENTE.SH
+	m.set_shader_parameter("img", _lupa.vp.get_texture())
+	m.set_shader_parameter("k", 1.0)
+	_tibio.material_override = m
+	_tibio.scale = Vector3.ONE * 0.001
+	_tibio.position = Vector3(0, 0, -0.5)
+	camara.add_child(_tibio)
+	_lupa.mirar(camara, LUPA_H, 4.0, Opt.fov_1p)
+func _con_lupa() -> void:
+	if _lupa == null:
+		_lupa = LENTE.new()
+		add_child(_lupa)
+func _por_la_lente() -> void:
+	if _lupa == null or _tibio != null:
+		return
+	if apuntar < 0.12:                                                 # se elige al empezar a apuntar y no cambia hasta soltar
+		_reflex = _a.get("mira2") != null and camara._lejos < PZ.CERCA
+	var l = _a.get("lente")
+	if l == null or _reflex or apuntar < 0.30 or _baja > 0.4 or not visible:
+		_lupa.apagar()
+		if l != null:
+			(l.material_override as ShaderMaterial).set_shader_parameter("k", 0.0)
+		return
+	var f: Dictionary = _a.vis
+	if _anotada != _clave:                                             # si el juego se cierra, que se sepa que se estaba mirando por una lente
+		_anotada = _clave
+		RASTRO.anota("lente " + str(PZ.de(jugador.weapon()).get("mira", "")))
+	_lupa.mirar(camara, float(f.get("h", LUPA_H)), aumento_lente(), Opt.fov_1p)
+	var m := l.material_override as ShaderMaterial
+	var c: Vector3 = wx * (l.position as Vector3)
+	var des := Vector2(c.x, c.y) / maxf(-c.z, 0.01) * FOCO / float(f.get("h", LUPA_H))
+	m.set_shader_parameter("k", smoothstep(0.35, 0.85, apuntar))
+	m.set_shader_parameter("corre", des * 0.8)
+	if str(f.ret) == "balis":
+		_telemetro(l)
+
+## Visor balístico: cuántos metros hay hasta lo que está en el centro (se mide 6 veces por segundo).
+var _cifra: MeshInstance3D
+var _cifra_n := -2
+var _cifra_t := 0.0
+func _telemetro(l: MeshInstance3D) -> void:
+	if _cifra == null or not is_instance_valid(_cifra) or _cifra.get_parent() != l:
+		_cifra = MeshInstance3D.new()
+		_cifra.material_override = l.material_override
+		_preparar(_cifra)
+		l.add_child(_cifra)
+		_cifra_n = -2
+	if _t < _cifra_t:
+		return
+	_cifra_t = _t + 0.16
+	var o: Vector3 = camara.global_position
+	var q := PhysicsRayQueryParameters3D.create(o, o - camara.global_basis.z * 400.0, SHOTS.MASK)
+	q.collide_with_areas = true
+	q.exclude = jugador.hitbox_rids()
+	var h := get_world_3d().direct_space_state.intersect_ray(q)
+	var n := -1 if h.is_empty() else roundi(o.distance_to(h.position))
+	if n != _cifra_n:
+		_cifra_n = n
+		_cifra.mesh = LENTE.cifras("---" if n < 0 else str(n), Vector2(0, -0.61), 0.11, Color("ff8a1e"))
+
+## Los retículos de las miras con aumento, en radios de lente (1 = el borde).
+static func _marcas(cual: String) -> Array:
+	var ti := Color("050505")
+	var ro := Color("ff2418")
+	match cual:
+		"chevron":                                                    # flecha roja y marcas de caída
+			return [[[Vector2(0, 0), Vector2(0.056, -0.072), Vector2(0.036, -0.072), Vector2(0, 0), Vector2(0.036, -0.072), Vector2(0, -0.026), Vector2(0, 0), Vector2(0, -0.026), Vector2(-0.036, -0.072), Vector2(0, 0), Vector2(-0.036, -0.072), Vector2(-0.056, -0.072)], ro],
+				[[-0.0035, -0.62, 0.0035, -0.10], ti], [[-0.055, -0.185, 0.055, -0.176], ti], [[-0.042, -0.285, 0.042, -0.276], ti], [[-0.030, -0.40, 0.030, -0.391], ti], [[-0.95, -0.0035, -0.30, 0.0035], ti], [[0.30, -0.0035, 0.95, 0.0035], ti]]
+		"noct":
+			var v := Color("d8ffe0")
+			return [[[-0.36, -0.004, -0.06, 0.004], v], [[0.06, -0.004, 0.36, 0.004], v], [[-0.004, -0.36, 0.004, -0.06], v], [[-0.004, 0.06, 0.004, 0.20], v], [["aro", 0.0, 0.012, 10], ro]]
+		"term":
+			var b := Color("f4f6f8")
+			var r := [[[-0.22, -0.005, -0.06, 0.005], b], [[0.06, -0.005, 0.22, 0.005], b], [[-0.005, -0.22, 0.005, -0.06], b], [[-0.005, 0.06, 0.005, 0.22], b], [["aro", 0.0, 0.013, 10], ro]]
+			for q in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:                   # esquinas del cuadro
+				var x := 0.58 * float(q[0])
+				var y := 0.50 * float(q[1])
+				r.append([[minf(x, x - 0.13 * q[0]), y - 0.007, maxf(x, x - 0.13 * q[0]), y + 0.007], b])
+				r.append([[x - 0.007, minf(y, y - 0.13 * q[1]), x + 0.007, maxf(y, y - 0.13 * q[1])], b])
+			return r
+		"herradura":                                                   # doble: herradura abierta abajo, punto y dos marcas
+			return [[["aro", 0.085, 0.108, 22, -0.75, PI + 0.75], ro], [["aro", 0.0, 0.017, 12], ro], [[-0.0035, -0.55, 0.0035, -0.17], ti], [[-0.040, -0.26, 0.040, -0.251], ti], [[-0.030, -0.39, 0.030, -0.381], ti]]
+		"balis":                                                       # balístico: cruz naranja abierta, escalones a los lados y corchetes; abajo va la distancia
+			var na := Color("ff8a1e")
+			var r := [[["aro", 0.0, 0.0125, 10], na], [[-0.34, -0.0035, -0.07, 0.0035], na], [[0.07, -0.0035, 0.34, 0.0035], na], [[-0.0035, -0.34, 0.0035, -0.07], na]]
+			for k in range(1, 4):
+				for q in [-1, 1]:
+					r.append([[q * (0.07 + k * 0.09) - 0.0032, -0.020, q * (0.07 + k * 0.09) + 0.0032, 0.020], na])
+				r.append([[-0.028 + k * 0.004, -0.07 - k * 0.09 - 0.0032, 0.028 - k * 0.004, -0.07 - k * 0.09 + 0.0032], na])
+			for q in [-1, 1]:                                             # corchetes del telémetro
+				r.append([[q * 0.26 - 0.006, -0.70, q * 0.26 + 0.006, -0.52], na])
+				r.append([[minf(q * 0.26, q * 0.21), -0.70, maxf(q * 0.26, q * 0.21), -0.688], na])
+				r.append([[minf(q * 0.26, q * 0.21), -0.532, maxf(q * 0.26, q * 0.21), -0.52], na])
+			return r
+		_:                                                             # variable: cruz fina, aro partido y punto encendido
+			var r := [[["aro", 0.0, 0.0105, 10], ro], [["aro", 0.105, 0.117, 14, 0.5, PI - 0.5], ro], [["aro", 0.105, 0.117, 14, PI + 0.5, TAU - 0.5], ro],
+				[[-0.95, -0.003, -0.16, 0.003], ti], [[0.16, -0.003, 0.95, 0.003], ti], [[-0.003, -0.95, 0.003, -0.16], ti], [[-0.95, -0.011, -0.62, 0.011], ti], [[0.62, -0.011, 0.95, 0.011], ti], [[-0.011, -0.95, 0.011, -0.62], ti]]
+			for k in range(1, 5):
+				var y := -0.16 - k * 0.095
+				r.append([[-0.030 + k * 0.003, y - 0.003, 0.030 - k * 0.003, y + 0.003], ti])
+			return r
 
 var _lentes := {}                          ## retículo → nodo
 func _telescopio() -> void:

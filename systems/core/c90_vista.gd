@@ -16,7 +16,8 @@ func _process(dt: float) -> void:
 	var p = juego.player
 	if p == null or not is_instance_valid(p):
 		return
-	_mirar(_por_la_mira(p))
+	var v := _por_la_mira(p)
+	_mirar(v, v > 0 and juego.brazos != null and juego.brazos.activo and juego.brazos.con_lente())
 	if juego.torre == null:
 		return
 	var w = p.weapon()
@@ -53,22 +54,24 @@ func _por_la_mira(p) -> int:
 	var v := int(PZ.mira_de(p.weapon()).get("ve", 0))
 	if v == 0 or p.is_dead():
 		return 0
-	var on: bool = juego.brazos.con_telescopio() if juego.brazos != null and juego.brazos.activo else juego.camera.aim_k > 0.72
+	var on: bool = (juego.brazos.con_telescopio() or juego.brazos.con_lente()) if juego.brazos != null and juego.brazos.activo else juego.camera.aim_k > 0.72
 	return v if on else 0
 
-func _mirar(v: int) -> void:
-	if v == vision:
+## `lente` = sólo adentro del vidrio de la mira (1.ª persona); si no, toda la pantalla (3.ª persona).
+func _mirar(v: int, lente := false) -> void:
+	var q := v + (10 if lente else 0)
+	if q == vision:
 		return
-	vision = v
+	vision = q
 	if viva == null:
 		viva = juego.get("luz_viva")
 		if viva == null:
 			viva = load("res://systems/torre/luz_viva.gd").new()
 			viva.juego = juego
 			juego.add_child(viva)
-	viva.mirar_con(v)
+	viva.mirar_con(v, lente)
 	if juego.map.has_method("mirar_con"):
-		juego.map.mirar_con(v)
+		juego.map.mirar_con(v, lente)
 
 ## El destello del foco del otro cuando te apunta: un disco chico que crece cuanto más de frente te da.
 func _encandila(o: Vector3, d: Vector3) -> void:

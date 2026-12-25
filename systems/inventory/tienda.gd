@@ -167,6 +167,7 @@ static func _fijar(arma: String, pz: Dictionary) -> void:
 		Profile.selected["pz:" + arma] = pz
 ## Monta una pieza suelta del alijo; la que estaba vuelve al alijo.
 static func montar(arma: String, pieza: String) -> bool:
+	REJ.al_dia()
 	if Profile._stash_have("pz_" + pieza) < 1 or not PZ.admite(arma, pieza):
 		return false
 	var pz := piezas(arma)
@@ -179,6 +180,7 @@ static func montar(arma: String, pieza: String) -> bool:
 	_listo()
 	return true
 static func desmontar(arma: String, lugar: String) -> bool:
+	REJ.al_dia()
 	var pz := piezas(arma)
 	if not pz.has(lugar):
 		return false

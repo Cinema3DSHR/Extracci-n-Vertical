@@ -439,7 +439,10 @@ void fragment() {
 	vec3 c = mix(texture(apagada, UV).rgb * l.rgb, on, l.w);
 	float h = min(haz(haz_p0, haz_d0) + haz(haz_p1, haz_d1), 1.15);
 	c = mix(c, max(on * vec3(1.16, 1.15, 1.08), c), h);
-	if (vista_x.x > 0.5) {
+	if (vista_x.y > 0.5) {                          // sólo adentro de la lente de la mira (la única vista cuadrada): el color lo pone lente_1p.gdshader
+		if (VIEWPORT_SIZE.x == VIEWPORT_SIZE.y) { c = vista_x.x < 1.5 ? mix(c, on, 0.34) : on; }
+	}
+	else if (vista_x.x > 0.5) {
 		if (vista_x.x < 1.5) { c = mix(vec3(0.010, 0.055, 0.022), vec3(0.46, 1.0, 0.52), clamp(pow(dot(mix(c, on, 0.34), vec3(0.30, 0.59, 0.11)), 0.95) * 0.86, 0.0, 1.0)); }
 		else { c = mix(vec3(0.040, 0.050, 0.085), vec3(0.27, 0.31, 0.40), dot(on, vec3(0.30, 0.59, 0.11))); }
 	}
@@ -448,6 +451,7 @@ void fragment() {
 static var _shx: Shader
 static var _hechas := false
 var vision := 0
+var _en_lente := false
 ## Linternas prendidas: [de dónde, hacia dónde, alcance]. La primera es la del jugador; la otra, la del rival más cercano que la lleve prendida.
 var haces := [[Vector3.ZERO, Vector3.FORWARD, 0.0], [Vector3.ZERO, Vector3.FORWARD, 0.0]]
 var _con_x := false
@@ -467,11 +471,14 @@ func alumbra(k: int, p: Vector3, d: Vector3, alcance: float) -> void:
 		RenderingServer.global_shader_parameter_set("haz_d%d" % k, Vector4(d.x, d.y, d.z, 1.0 if alcance > 0.0 else 0.0))
 	_elegir_dibujo()
 
-func mirar_con(v: int) -> void:
-	if v == vision:
+func mirar_con(v: int, lente := false) -> void:
+	if v == vision and lente == _en_lente:
 		return
 	vision = v
-	RenderingServer.global_shader_parameter_set("vista_x", Vector4(v, 0, 0, 0))
+	_en_lente = lente
+	RenderingServer.global_shader_parameter_set("vista_x", Vector4(v, 1.0 if lente and v > 0 else 0.0, 0, 0))
+	if lente:
+		v = 0                                                          # las puertas y la ciudad las pinta la lente
 	if ciudad != null:
 		((ciudad as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("tono", [Vector3.ONE, Vector3(0.3, 1.5, 0.45), Vector3(0.22, 0.26, 0.34)][v])
 	_elegir_dibujo()
@@ -682,7 +689,8 @@ func _tenir_puerta(p) -> void:
 	var n := Vector3.BACK if str(p.reg.ori) == "h" else Vector3.RIGHT
 	var c: Vector3 = p.reg.p + Vector3.UP
 	var x := Color(0.30, 1.25, 0.42) if vision == 1 else Color(0.20, 0.23, 0.30)
-	p.tenir(x if vision > 0 else _de_puerta(tinte(c + n * 0.5)), x if vision > 0 else _de_puerta(tinte(c - n * 0.5)), n)
+	var toda := vision > 0 and not _en_lente
+	p.tenir(x if toda else _de_puerta(tinte(c + n * 0.5)), x if toda else _de_puerta(tinte(c - n * 0.5)), n)
 
 ## El tono de un ambiente trae el color de sus paredes; una hoja blanca en un cuarto rojo recibe luz casi blanca: se le saca la mitad del color.
 static func _de_puerta(c: Color) -> Color:

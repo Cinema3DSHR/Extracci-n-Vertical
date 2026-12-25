@@ -7,6 +7,7 @@ extends Actor
 ## Sin class_name (se carga con preload): viaja en el paquete de código, sin APK nueva.
 
 const PZ := preload("res://systems/actor/piezas.gd")
+const LENTE := preload("res://systems/actor/lente.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -997,6 +998,9 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		laser_dot.top_level = true
 		laser_dot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(laser_dot)
+		if is_player:                                         # por la lente de una mira se ve el retículo, no el rayo
+			laser.layers = LENTE.CAPA
+			laser_dot.layers = LENTE.CAPA
 	var show := on and w != null and Settings.laser and state != State.DEAD and (is_player or Settings.laser_enemies) and not TimeFx.active
 	_laser_w = w if show else null
 	if show and is_player and w.stats.has("pz_laser") != _laser_verde:
@@ -1044,13 +1048,13 @@ func _dibujar_laser() -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		to = hit.position
-	# origen: la boca del arma TAL COMO SE DIBUJA (el operador se dibuja interpolado)
+	# origen: el vidrio del aparato láser (piezas.gd) TAL COMO SE DIBUJA (el operador se dibuja interpolado)
 	var vis := get_global_transform_interpolated() * global_transform.affine_inverse()
-	var from := vis * p0
+	var from := vis * (w.global_transform * (w.get_meta("laser") as Vector3) if w.has_meta("laser") else w.muzzle_world())
 	var cano := (vis.basis * -w.global_basis.z).normalized()
 	to = vis * to if hit.is_empty() and not ojos else to
-	if ojos:                                                 # 1.ª persona: el haz nace en la boca que se ve
-		from = brazos.boca()
+	if ojos:                                                 # 1.ª persona: el haz nace en el aparato que se ve
+		from = brazos.sale_laser()
 		cano = (to - from).normalized() if brazos.apunta_bien() else Vector3.DOWN
 	var seg := to - from
 	var l := maxf(seg.length(), 0.01)
@@ -1206,6 +1210,7 @@ func give_weapon(slot_name: String, weapon_id: String) -> Firearm:
 		(weapons[slot_name] as Firearm).queue_free()
 	var f := Firearm.create(weapon_id)
 	ajustar_arma(f)
+	PZ.con_laser(f)
 	f.visible = false
 	slot.add_child(f)
 	weapons[slot_name] = f

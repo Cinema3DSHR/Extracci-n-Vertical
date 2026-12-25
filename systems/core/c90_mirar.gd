@@ -46,10 +46,13 @@ func _giro(rel: Vector2, k := 1.0) -> void:
 	player.aim_dir = Vector2.from_angle(player.aim_dir.angle() - rel.x * k * Settings.aim_sens_h)
 	player.pitch = clampf(player.pitch - rel.y * k * Settings.aim_sens_v * (-1.0 if Opt.invertir_y else 1.0), deg_to_rad(PITCH_MIN), deg_to_rad(PITCH_MAX))
 
-## Con la mira puesta el mundo se ve más grande: el mismo arrastre tiene que mover lo mismo en la pantalla, no lo mismo en grados.
+## Con la mira puesta el mundo se ve más grande: el mismo arrastre tiene que mover lo mismo en la pantalla, no lo mismo en grados. Con el aumento adentro de la lente se busca
+## el medio entre lo que se ve por la lente (rapidísimo) y lo que se ve alrededor (lento).
 func _aumento() -> float:
 	var base: float = Opt.fov_1p if camera.en_ojos else Opt.fov_3p
 	var z := clampf(tan(deg_to_rad(camera.fov) * 0.5) / tan(deg_to_rad(base) * 0.5), 0.1, 1.0)
+	if camera.en_ojos and player.brazos != null and player.brazos.con_lente():
+		z *= lerpf(1.0, pow(1.2 / maxf(player.brazos.aumento_lente(), 1.2), 0.65), camera.aim_k)
 	return z * lerpf(1.0, Opt.sens_mira, camera.aim_k)
 
 func _input(event: InputEvent) -> void:

@@ -24,12 +24,12 @@ func _ready() -> void:
 		for f in DirAccess.get_files_at(a[0]):
 			if f.ends_with(".glb") and f.begins_with("o_"):
 				var id := f.trim_prefix("o_").trim_suffix(".glb")
-				if solo == "" or solo == id:
+				if solo == "" or id in solo.split(","):
 					await foto(id, suelto(a[0], id), VISTAS.get(id, VISTAS._), 0.95)
 	if "equipo" in a:
 		for id in ["pack_1", "pack_2", "pack_3", "pack_4", "helmet_1", "helmet_2", "helmet_3", "helmet_4", "belt_1", "belt_2", "belt_3", "vest_1", "vest_2", "vest_3", "vest_4"]:
 			var n := EQUIPO.pieza(id, "coyote")
-			if n and (solo == "" or solo == id):
+			if n and (solo == "" or id in solo.split(",")):
 				await foto(id, n, [Vector3(-0.55, 0.32, -0.8) if id.begins_with("pack") else (Vector3(0.5, 0.55, 1.0) if id.begins_with("belt") else Vector3(0.75, 0.28, 0.8)), 0.0], 0.98)
 		for q in [["lateral_1", "placa_4", Vector3(0.75, 0.35, 0.9)], ["cuello_1", "placa_3", Vector3(0.45, 0.35, -0.9)], ["hombros_1", "placa_2", Vector3(0.35, 0.65, 0.9)], ["ingle_1", "placa_1", Vector3(0.45, 0.12, 0.9)]]:
 			if solo == "" or solo == q[0]:
@@ -44,7 +44,7 @@ func _ready() -> void:
 	if "piezas" in a:
 		var pd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/piezas.json"))
 		for id in pd:
-			if str(id).begins_with("_") or (solo != "" and solo != id):
+			if str(id).begins_with("_") or (solo != "" and not id in solo.split(",")):
 				continue
 			var n := Node3D.new()
 			for q in ([["carg_cuello", 0.030], ["carg_tambor", 0.0]] if id == "carg_tambor" else [[id, 0.0]]):

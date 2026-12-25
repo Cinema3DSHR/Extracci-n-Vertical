@@ -207,6 +207,6 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 
 ## NIGHTFALL (0.99 · 25/12/2026)
 - **Edificio, muebles, plantas, autos y helicóptero:** propios, hechos por código (`tools/mapas/torre*.py`, `muebles.py`, `kit.py`) más modelos CC0 de Poly Haven anotados en `tools/mapas/modelos.json`. Horneado en Cinema3DSHR.
-- **Cascos, chalecos, cinturones, pistolera, piezas de armas, curación, granadas y objetos de valor:** propios (`tools/equipo/equipo.py`, `tools/objetos/objetos.py`, `tools/objetos/piezas.py`). Telas: `tools/equipo/camuflajes.py`.
+- **Cascos, chalecos, cinturones, pistolera, piezas de armas, curación, granadas y objetos de valor:** propios (`tools/equipo/equipo.py`, `tools/objetos/objetos.py`, `tools/objetos/piezas.py`; las siete miras y el láser de la 0.99.2, según fotos del dueño, sin copiar marcas). Telas: `tools/equipo/camuflajes.py`.
 - **Mochilas:** base de Tripo3D (autorizada por el dueño; gasto en `docs/tripo/ledger.jsonl`), retocada y con nuestras telas (`tools/equipo/tripo_mochila.py`).
 - **Sonidos `nf_*`:** ElevenLabs, 40 pedidos y 2312 créditos (`docs/audio/elevenlabs_ledger.jsonl`). Elegidos por mediciones, no de oído.

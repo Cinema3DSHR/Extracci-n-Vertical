@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.1)
+# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.2)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/NIGHTFALL.md` (el modo principal) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -45,7 +45,7 @@ bots, cámara al hombro sin mira blanca (se apunta con el láser), sin cámara l
 * No hacer cambios que no pidió; si algo es dudoso, proponer. Las ideas van a `docs/PENDIENTES.md`.
 
 ## 5. Qué falta
-1. **Medir en el Z2356** NIGHTFALL (0.99), la 1.ª persona (0.96) y los seis mapas (memoria, cuadros por segundo, zonas en baja al girar), la bajada desde el menú y el peso nuevo del arma.
+1. **Medir en el Z2356** las miras con aumento (0.99.2: segunda cámara mientras se apunta), NIGHTFALL (0.99), la 1.ª persona (0.96) y los seis mapas (memoria, cuadros por segundo, zonas en baja al girar), la bajada desde el menú y el peso nuevo del arma.
 2. Multijugador real: sólo hay diseño (`docs/MULTIJUGADOR.md`); hoy son bots.
 3. Poses que todavía marca el auditor (`tests/anim_audit.tscn`): patada a la puerta (7,5 cm), golpe con la pistola (6,5 cm), recarga de pistola (5 cm).
 4. Propuestas sin respuesta del dueño: normales más livianas en armas largas, archivar documentos viejos, puntos P5–P8 de `docs/AUDITORIA_LIMPIEZA.md`.

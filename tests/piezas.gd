@@ -50,5 +50,34 @@ func _ready() -> void:
 	for _k in 200:
 		tam2 += PZ.al_azar("m4a1", 1.0).size()
 	ok(tam < tam2 * 0.4 and tam > 0, "las encontradas traen más piezas cuanto más difícil (%.1f → %.1f por arma)" % [tam / 200.0, tam2 / 200.0])
+	# las miras (25/12/2026): pantalla completa sólo en los de precisión; las otras con aumento, por la lente y sin repetir retículo
+	var prec := armas.filter(func(x): return str(Firearm.all_stats()[x].get("class", "")) in ["sniper", "dmr"])
+	ok(armas.all(func(x): return PZ.admite(x, "mira_larga") == (x in prec)), "la larga (pantalla completa) entra sólo en los %d de precisión" % prec.size())
+	ok(prec.all(func(x): return ["mira_holo", "mira_corta", "mira_punto", "mira_doble"].all(func(i): return PZ.admite(x, i))), "los de precisión también admiten holográfica, puntos rojos y doble")
+	var ret := {}
+	var con := PZ.ids().filter(func(i): return i.begins_with("mira_") and str(PZ.ficha(i).ret) != "")
+	for i in con: ret[str(PZ.ficha(i).ret)] = i
+	ok(PZ.ids().filter(func(i): return i.begins_with("mira_") and float(PZ.ficha(i).z1) > 2.0).all(func(i): return PZ.ficha(i).has("lente") or bool(PZ.ficha(i).get("grande", false))), "todas las de aumento muestran el zoom en la lente")
+	ok(con.size() - ret.size() <= 1, "%d miras con retículo, %d retículos distintos" % [con.size(), ret.size()])
+	# el láser de fábrica: en todas las armas, con su aparato, y el rayo nace en su vidrio (adelante de la mano y nunca en la boca del caño)
+	var mal_l := []
+	for x in armas:
+		var w := Firearm.create(x)
+		PZ.con_laser(w)
+		var p = w.get_meta("laser", null)
+		var hay: bool = w.has_meta("n_piezas") and not (w.get_meta("n_piezas") as Node).find_children("*", "MeshInstance3D", true, false).is_empty()
+		if p == null or not hay or (p as Vector3).distance_to(w.muzzle) < 0.012 or p.z < w.muzzle.z - 0.03:
+			mal_l.append([x, p, hay])
+		PZ.poner(w, {"mira": "mira_holo"} if PZ.admite(x, "mira_holo") else {})
+		if not w.has_meta("laser"):
+			mal_l.append([x, "se perdió al cambiar la mira"])
+		w.free()
+	ok(mal_l.is_empty(), "%d armas con su láser %s" % [armas.size(), mal_l.slice(0, 4)])
+	# una pieza que ya no entra en su arma vuelve al alijo
+	Profile.selected["pz:ak47"] = {"mira": "mira_larga", "boca": "silenciador"}
+	Profile.supplies["w_m4a1+mira_larga"] = 1
+	var antes := int(Profile.supplies.get("pz_mira_larga", 0))
+	preload("res://systems/inventory/rejilla.gd").al_dia()
+	ok(TIENDA.piezas("ak47") == {"boca": "silenciador"} and not Profile.supplies.has("w_m4a1+mira_larga") and int(Profile.supplies.get("w_m4a1", 0)) >= 1 and int(Profile.supplies.get("pz_mira_larga", 0)) == antes + 2, "la larga que estaba en un fusil vuelve suelta al alijo")
 	print("PIEZAS %d fallas" % mal)
 	get_tree().quit()

@@ -493,7 +493,9 @@ func _soltar(id: String) -> void:
 		cargadas -= 1
 
 ## Mira nocturna (1) o térmica (2): el mapa entero cambia de color (los cuerpos, en luz_viva.gd).
-func mirar_con(v: int) -> void:
+func mirar_con(v: int, lente := false) -> void:
+	if lente:                                                        # adentro de la lente el color lo pone lente_1p.gdshader
+		v = 0
 	for id in zonas:
 		if zonas[id].get("mat") is StandardMaterial3D:
 			(zonas[id].mat as StandardMaterial3D).albedo_color = [Color.WHITE, Color(0.24, 1.35, 0.40), Color(0.20, 0.23, 0.31)][v]

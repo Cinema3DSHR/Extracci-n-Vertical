@@ -7,6 +7,7 @@ const Opt := preload("res://systems/map/c90_options.gd")
 const MASK := 1 | 4 | 8 | 16              ## 16 = pisos y escaleras
 const MAX_RANGE := 130.0            ## el mapa más largo de punta a punta
 const VIDRIOS := preload("res://systems/torre/vidrios.gd")
+const LENTE := preload("res://systems/actor/lente.gd")
 static var _mat: StandardMaterial3D
 static var oyente                   ## el jugador (c90_game): escucha las balas que le pasan cerca
 static var baked := false
@@ -88,7 +89,7 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 	if VIDRIOS.yo != null:                                    # las ventanas que cruzó (Nightfall)
 		VIDRIOS.yo.tiro(from, end, damage, shooter)
 	var boca = opts.get("boca")
-	_trace(tree, boca if boca is Vector3 else from, end)
+	_trace(tree, boca if boca is Vector3 else from, end, boca is Vector3)
 	# la que te pasa cerca: silbido y susto (sólo si no te dio y no es de tu equipo)
 	if oyente != null and is_instance_valid(oyente) and shooter != oyente and oyente.state != Actor.State.DEAD and not (shooter is Actor and (shooter as Actor).team == oyente.team):
 		var cab: Vector3 = oyente.global_position + Vector3(0, 1.55 if oyente.posture == "stand" else 0.95, 0)
@@ -98,7 +99,7 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 			Sfx.play("bullet_whoosh", cerca, -3.0, randf_range(0.9, 1.25))
 			oyente.rozo(dc)
 
-static func _trace(tree: SceneTree, a: Vector3, b: Vector3) -> void:
+static func _trace(tree: SceneTree, a: Vector3, b: Vector3, propia := false) -> void:
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
 		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -113,6 +114,8 @@ static func _trace(tree: SceneTree, a: Vector3, b: Vector3) -> void:
 	mi.material_override = _mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.set_meta("no_tech", true)
+	if propia:                                                  # la que sale de tu arma en 1.ª persona no se ve por la lente de la mira: ampliada tapaba el blanco
+		mi.layers = LENTE.CAPA
 	tree.current_scene.add_child(mi) if tree.current_scene else tree.root.add_child(mi)
 	mi.global_transform = Transform3D(Basis.looking_at((b - a) / l, Vector3.UP), (a + b) * 0.5)
 	var tw := tree.create_tween()

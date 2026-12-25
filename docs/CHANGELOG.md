@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.99.2 Miras vistas desde el arma, siete miras nuevas y el láser saliendo de su aparato
+Pedido del dueño (25/12/2026) con fotos: el zoom a pantalla completa «debe ser para el sniper nomás»; las demás «de lejos y viendo por su agujero con su zoom»; «faltan más miras», sin repetir y livianas; «el láser saliendo de su láser, no de la boca del cañón».
+- **El aumento va adentro de la lente** (`systems/actor/lente.gd`, `systems/render/lente_1p.gdshader`): una segunda cámara dibuja sólo lo que entra en el vidrio (como mucho 512 px, con las mallas livianas y sólo mientras se apunta). Prismática 4×, variable 1-6×, nocturna, térmica, doble 3× y balística 5×. Alrededor se sigue viendo todo. La visión nocturna y la térmica ya no tiñen la pantalla: están en la lente.
+- **Pantalla completa sólo en los nueve de precisión:** su mira de fábrica y la larga, que ya no entra en fusiles (la que estaba puesta vuelve sola al alijo). Los de precisión también admiten holográfica, puntos rojos y todas las demás.
+- **Siete miras nuevas**, cada una con su modelo y su retículo: mecánicas (alza y guion), compacta 25 mm, micro solar (aro verde, entra en pistolas), reflex abierta 33 mm (cruz roja), panorámica HUD (visor de avión, verde), doble 3× con punto rojo arriba (elige sola según la distancia al empezar a apuntar) y balística 5× (mide la distancia y la muestra en la lente). Total: 15 miras y 30 piezas.
+- **Láser de fábrica** (`laser_r`): un aparato chico en las 71 armas, para el jugador y los bots; el rayo nace en su vidrio. El lugar se midió en la malla de cada arma (`tools/piezas/laser.py` → `montajes.json`, campo `laser`): apoyado y con el frente libre. En los fusiles, a la izquierda; en las pistolas, abajo. Con el láser verde o la linterna con láser, sale de ésos.
+- Con la lente puesta el dedo mueve más despacio (`c90_mirar._aumento`). El shader y la imagen de la lente se preparan detrás de la pantalla de carga.
+- Paquete nuevo `piezas` (`assets/piezas`, 1,5 MB): `equipo` queda igual y no se vuelve a bajar.
+- **Medido en el contenedor, no en el teléfono:** LAB-02 con tres rivales a la vista, apuntando: 105 dibujos sin lente → 150 con lente; NIGHTFALL, garaje: 199 → 205–212.
+
 ## 0.99.1 Cierres, tirones de la carga, interfaz liviana y ajustes de imagen
 Pedido del dueño (25/12/2026) después de probar la 0.99 en el Z2356: el juego se cerró al abrir un baúl, al revisar un cuerpo y al comprar una mira; manchas negras al empezar; tirón en la carga; autos sin ruedas; no se veían los FPS.
 - **Cierres.** Las tres veces el juego estaba haciendo lo mismo: armar el arma con sus piezas, dibujarla en una pantalla aparte y traer esa imagen de la placa para el icono (`weapon_icons.gd`). Eso se sacó: va la foto de fábrica con los iconos de las piezas encima. **Es la causa más probable, no está probada**: en el contenedor nunca se cerró. No volver a sacar fotos en el teléfono.
