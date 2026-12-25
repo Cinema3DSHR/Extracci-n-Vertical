@@ -67,6 +67,9 @@ func show_menu(notice := "", en := "") -> void:
 		notas.append("La partida anterior se interrumpió (el juego se cerró o se cortó): se perdió lo que llevabas, como si hubieras abandonado.")
 		Online.report_interrupted(Profile.recovered)
 		Profile.recovered = {}
+	var ra: String = preload("res://systems/core/rastro.gd").informe()
+	if ra != "":
+		notas.append(ra)
 	menu = MenuS.new()
 	menu.paquetes = paquetes
 	menu.aviso = "\n".join(notas)

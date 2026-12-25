@@ -62,8 +62,6 @@ class Puesto extends Control:
 		lugar = l
 		titulo = t
 		custom_minimum_size = s
-	func _ready() -> void:
-		WeaponIcons.comun().ready_icon.connect(func(_i): queue_redraw())
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		if e.is_empty():

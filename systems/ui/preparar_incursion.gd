@@ -130,8 +130,6 @@ class Equipo extends Control:
 	const P := preload("res://systems/ui/preparar_incursion.gd")
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _ready() -> void:
-		WeaponIcons.comun().ready_icon.connect(func(_i): queue_redraw())
 	func _draw() -> void:
 		var x := 0.0
 		for s in ["primary", "secondary"]:

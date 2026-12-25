@@ -88,11 +88,18 @@ func listo() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		var p := cam.global_position - cam.global_basis.z * 5.0
-		for k in ["spark", "dust", "splinter", "glass", "blood", "smoke"]:
+		var ks := ["spark", "dust", "splinter", "glass", "blood"]        # (el humo usa lo mismo que el polvo, y duraba 6 s: quedaba una mancha negra al empezar)
+		for k in ks:
 			Fx.emit(k, p, Vector3.UP, 0.3)
 		Fx.muzzle(p, Vector3.UP)
-	for i in 10:
-		await get_tree().process_frame
+		for i in 10:
+			await get_tree().process_frame
+		for k in ks + ["muzzle"]:                                         # ya se dibujaron: se vacían antes de que la foto se vaya
+			for n in Fx._pools[k]:
+				if is_instance_valid(n) and n.emitting:
+					n.emitting = false
+					n.amount += 1                                 # cambiar la cantidad borra las partículas vivas (el próximo uso la vuelve a poner)
+	await get_tree().process_frame
 	var tw := create_tween()
 	tw.tween_property(_c, "modulate:a", 0.0, 0.35)
 	tw.tween_callback(queue_free)

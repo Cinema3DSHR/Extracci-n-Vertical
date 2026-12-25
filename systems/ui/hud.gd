@@ -50,6 +50,7 @@ var right_stick: TouchStick
 var buttons := {}                  ## nombre → TouchButton
 var _touch_owner := {}             ## índice de toque → control que lo tomó
 var _lbl := {}
+var _ley: Leyendas
 var _toasts: Array = []
 var _flash := 0.0
 var _fps_t := 0.0
@@ -99,6 +100,13 @@ func _ready() -> void:
 		b.name = "Btn_" + str(n)
 		add_child(b)
 		buttons[n] = b
+	_ley = Leyendas.new()                                  # los textos de todos los botones, juntos y después: la placa los hace de una
+	_ley.h = self
+	_ley.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ley.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_ley)
+	for n in buttons:
+		buttons[n].ley = _ley
 	for k in ["prompt", "toast", "fps"]:
 		var l := K.texto("", 18)
 		l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
@@ -107,7 +115,9 @@ func _ready() -> void:
 		add_child(l)
 		_lbl[k] = l
 	_lbl.prompt.add_theme_color_override("font_color", K.FUERTE)
-	_lbl.fps.add_theme_font_size_override("font_size", 14)
+	_lbl.fps.add_theme_font_size_override("font_size", 19)
+	_lbl.fps.add_theme_color_override("font_color", K.VERDE)
+	(_lbl.fps as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for k in ["prompt", "toast"]:
 		(_lbl[k] as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		(_lbl[k] as Label).size = Vector2(700, 30)
@@ -146,9 +156,12 @@ func _layout() -> void:
 		b.size = Vector2(e, e)
 		b.position = ctl_pos(n) * s - b.size * 0.5
 		b.queue_redraw()
+	_ley.modulate.a = Settings.ctl_opacity
+	_ley.queue_redraw()
 	_lbl.prompt.position = Vector2(s.x * 0.5 - 350, s.y * 0.64)
 	_lbl.toast.position = Vector2(s.x * 0.5 - 350, s.y * 0.795)
-	_lbl.fps.position = Vector2(14, s.y - 24)
+	_lbl.fps.position = Vector2(s.x * 0.5 - 420, 10)          # arriba, al lado del reloj: abajo a la izquierda lo tapaba la mano
+	_lbl.fps.size = Vector2(196, 24)
 	_ver_botones()
 
 ## Qué botones se ven ahora.
@@ -169,6 +182,7 @@ func _ver_botones() -> void:
 		var b: TouchButton = buttons[n]
 		if b.visible != v:
 			b.visible = v
+			_ley.queue_redraw()
 			if not v and b.pressed:
 				_button(n, false)
 
@@ -364,33 +378,34 @@ func _draw() -> void:
 	var cv: Color = K.TEXTO if v > 0.5 else (K.FUERTE if v > 0.25 else K.ROJO)
 	if _baja_t > 0.0:
 		cv = cv.lerp(K.ROJO, _baja_t / 0.35)
-	K.pinta(self, str(int(ceil(maxf(player.health, 0.0)))), Vector2(cx - 24, y), 32, cv, 2, 700)
+	# (primero las formas, que salen de la lámina en un solo dibujo; los textos, todos al final)
 	K.pinta_icono(self, "curar", Vector2(cx - 92, y - 11), 20, Color(cv, 0.9))
-	draw_rect(Rect2(cx - 164, y + 8, 140, 4), Color(0, 0, 0, 0.55))
-	draw_rect(Rect2(cx - 164 + 140 * (1.0 - v), y + 8, 140 * v, 4), cv)
+	K.bloque(self, Rect2(cx - 164, y + 8, 140, 4), Color(0, 0, 0, 0.55))
+	K.bloque(self, Rect2(cx - 164 + 140 * (1.0 - v), y + 8, 140 * v, 4), cv)
 	# ruido que hacés: rayitas (los rivales lo oyen)
 	var nl := int(clampf(player.noise_level / 2.5, 0.0, 6.0))
 	for i in nl:
-		draw_line(Vector2(cx - 162 + i * 7, y - 2), Vector2(cx - 162 + i * 7, y - 7 - i * 2.5), Color(K.SUAVE, 0.95), 2.5)
+		K.bloque(self, Rect2(cx - 163 + i * 7, y - 7 - i * 2.5, 2.5, 5.0 + i * 2.5), Color(K.SUAVE, 0.95))
 	# ---- munición
 	var w := player.weapon()
+	var bajo: bool = w != null and w.mag <= w.mag_cap() / 4
 	if w:
-		var bajo: bool = w.mag <= w.mag_cap() / 4
+		K.bloque(self, Rect2(cx + 24, y + 8, 140, 4), Color(0, 0, 0, 0.55))
+		if w.reloading:
+			var k := 1.0 - clampf(w.reload_t / maxf(float(w.stats.reload), 0.1), 0.0, 1.0)
+			K.bloque(self, Rect2(cx + 24, y + 8, 140 * k, 4), K.FUERTE)
+		else:
+			K.bloque(self, Rect2(cx + 24, y + 8, 140.0 * w.mag / maxf(w.mag_cap(), 1.0), 4), K.FUERTE if bajo else K.TEXTO)
+	if player.action_progress >= 0.0:                      # acción en curso (forzar un cajón)
+		K.bloque(self, Rect2(cx - 110, s.y * 0.64 + 30, 220, 5), Color(0, 0, 0, 0.6))
+		K.bloque(self, Rect2(cx - 110, s.y * 0.64 + 30, 220 * player.action_progress, 5), K.FUERTE)
+	K.pinta(self, str(int(ceil(maxf(player.health, 0.0)))), Vector2(cx - 24, y), 32, cv, 2, 700)
+	if w:
 		var x := K.pinta(self, str(w.mag), Vector2(cx + 24, y), 32, K.ROJO if w.mag == 0 else (K.FUERTE if bajo else K.TEXTO), 0, 700)
 		K.pinta(self, "/ %d" % w.reserve, Vector2(cx + 32 + x, y), 19, K.SUAVE, 0, 500)
 		K.pinta(self, str(w.stats.get("name", "")).to_upper(), Vector2(cx + 24, y - 28), 14, K.SUAVE, 0, 500)
-		draw_rect(Rect2(cx + 24, y + 8, 140, 4), Color(0, 0, 0, 0.55))
-		if w.reloading:
-			var k := 1.0 - clampf(w.reload_t / maxf(float(w.stats.reload), 0.1), 0.0, 1.0)
-			draw_rect(Rect2(cx + 24, y + 8, 140 * k, 4), K.FUERTE)
-		else:
-			draw_rect(Rect2(cx + 24, y + 8, 140.0 * w.mag / maxf(w.mag_cap(), 1.0), 4), K.FUERTE if bajo else K.TEXTO)
 	else:
 		K.pinta(self, "CUCHILLO" if player.current == "knife" else "PUÑOS", Vector2(cx + 24, y), 24, K.TEXTO, 0, 600)
-	# ---- acción en curso (forzar un cajón)
-	if player.action_progress >= 0.0:
-		draw_rect(Rect2(cx - 110, s.y * 0.64 + 30, 220, 5), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(cx - 110, s.y * 0.64 + 30, 220 * player.action_progress, 5), K.FUERTE)
 	# ---- arco de la granada
 	if hold.grenade or Input.is_action_pressed("grenade"):
 		var pts := Grenade.arc_points(player.grenade_origin(), player.grenade_velocity())
@@ -407,10 +422,31 @@ func _draw() -> void:
 	if _flash > 0.01:
 		draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, _flash))
 
+## Leyenda y número de cada botón. Se redibuja sólo cuando alguno cambia.
+class Leyendas extends Control:
+	const KU := preload("res://systems/ui/kit_ui.gd")
+	const OP := preload("res://systems/map/c90_options.gd")
+	var h
+	func _draw() -> void:
+		for n in h.buttons:
+			var b: TouchButton = h.buttons[n]
+			if b.visible and b._n != "":
+				KU.disco(self, b.position + b.size * 0.5 + Vector2(1, -1) * b.radius * b.scale_k * 0.72, 9.5, Color(KU.NOCHE, 0.95))
+		for n in h.buttons:
+			var b: TouchButton = h.buttons[n]
+			if b.visible and b._n != "":
+				KU.pinta(self, b._n, b.position + b.size * 0.5 + Vector2(1, -1) * b.radius * b.scale_k * 0.72 + Vector2(0, 5), 14, KU.FUERTE, 1, 700, false)
+		if OP.leyendas:
+			for n in h.buttons:
+				var b: TouchButton = h.buttons[n]
+				if b.visible and b.leyenda != "":
+					KU.pinta(self, b.leyenda, b.position + b.size * 0.5 + Vector2(0, b.radius * b.scale_k + 12.0), 11, Color(KU.TEXTO, 0.85), 1, 600)
+
 ## Botón redondo chico con dibujo (lo maneja el HUD para que funcione el multitáctil junto con los joysticks).
 class TouchButton extends Control:
 	const KU := preload("res://systems/ui/kit_ui.gd")
 	const OP := preload("res://systems/map/c90_options.gd")
+	var ley: Control = null                ## quién escribe la leyenda y el número (null = el botón mismo: editor de controles)
 	var icono := ""
 	var leyenda := ""
 	var radius := 27.0
@@ -434,10 +470,14 @@ class TouchButton extends Control:
 			icono = i
 			leyenda = l
 			queue_redraw()
+			if ley:
+				ley.queue_redraw()
 	func cuenta(n: String) -> void:
 		if n != _n:
 			_n = n
 			queue_redraw()
+			if ley:
+				ley.queue_redraw()
 	func apagar(on: bool) -> void:
 		if on != _off:
 			_off = on
@@ -457,13 +497,14 @@ class TouchButton extends Control:
 		if _urge:
 			col = KU.FUERTE.lerp(KU.ROJO, 0.5 + 0.5 * sin(_t * 7.0))
 		var lleno := pressed or activo
-		draw_circle(c, r, Color(col, 0.92) if pressed else (Color(KU.FUERTE, 0.30) if activo else Color(KU.NOCHE, 0.50)))
-		draw_arc(c, r, 0, TAU, 40, Color(0, 0, 0, 0.45), 3.6, true)
-		draw_arc(c, r, 0, TAU, 40, Color(col, 0.35 if _off else (1.0 if lleno or _urge else 0.75)), 1.7, true)
+		KU.disco(self, c, r, Color(col, 0.92) if pressed else (Color(KU.FUERTE, 0.30) if activo else Color(KU.NOCHE, 0.50)))
+		KU.aro(self, c, r, Color(col, 0.35 if _off else (1.0 if lleno or _urge else 0.75)), 0.45)
 		KU.pinta_icono(self, icono, c, r * 1.22, Color(KU.NOCHE if pressed else col, 0.4 if _off else 1.0))
+		if ley:
+			return
 		if _n != "":
 			var q := c + Vector2(r, -r) * 0.72
-			draw_circle(q, 9.5, Color(KU.NOCHE, 0.95))
+			KU.disco(self, q, 9.5, Color(KU.NOCHE, 0.95))
 			KU.pinta(self, _n, q + Vector2(0, 5), 14, KU.FUERTE, 1, 700, false)
 		if OP.leyendas and leyenda != "":
 			KU.pinta(self, leyenda, c + Vector2(0, r + 12.0), 11, Color(KU.TEXTO, 0.85), 1, 600)

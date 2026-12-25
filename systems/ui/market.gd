@@ -45,8 +45,6 @@ class Casilla extends Control:
 		custom_minimum_size = Vector2(158, 140)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		mouse_filter = Control.MOUSE_FILTER_PASS
-	func _ready() -> void:
-		WeaponIcons.comun().ready_icon.connect(func(_i): queue_redraw())
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
 		var no: bool = q.get("cerrado", false)
@@ -142,7 +140,6 @@ func _ready() -> void:
 	v.add_child(_ficha)
 	v.add_child(_pide)
 	v.move_child(_pide, 1)
-	WeaponIcons.comun().ready_icon.connect(func(_i): _foto.queue_redraw())
 	Profile.changed.connect(func(): _dirty = true)
 	resized.connect(func(): _dirty = true)
 	_show(last_tab if _tabs.has(last_tab) else "ofertas")

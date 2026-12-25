@@ -73,11 +73,11 @@ func _draw() -> void:
 	var r := radius()
 	var c := _center if active else _rest
 	var k := c + (_knob if active else (value * r * 0.6 if persist else Vector2.ZERO))
-	draw_circle(c, r, Color(0.035, 0.047, 0.062, 0.34))
-	draw_arc(c, r, 0, TAU, 56, Color(0, 0, 0, 0.45), 3.6, true)
-	draw_arc(c, r, 0, TAU, 56, Color(tint, 0.8 if active else 0.5), 1.7, true)
+	const K := preload("res://systems/ui/kit_ui.gd")
+	K.disco(self, c, r, Color(0.035, 0.047, 0.062, 0.34))
+	K.aro(self, c, r, Color(tint, 0.8 if active else 0.5), 0.45)
 	for i in 4:                                                   # cuatro marcas: para dónde y, cerca del borde, correr
 		var u := Vector2.from_angle(i * PI * 0.5)
-		draw_line(c + u * (r - 9.0), c + u * (r - 3.0), Color(tint, 0.7), 2.0)
-	draw_circle(k, r * 0.36, Color(0.035, 0.047, 0.062, 0.75))
-	draw_circle(k, r * 0.31, Color(tint, 0.85 if active else 0.42))
+		K.bloque(self, Rect2(c + u * (r - 6.0) - Vector2.ONE - u.abs() * 2.0, Vector2(2, 2) + u.abs() * 4.0), Color(tint, 0.7))
+	K.disco(self, k, r * 0.36, Color(0.035, 0.047, 0.062, 0.75))
+	K.disco(self, k, r * 0.31, Color(tint, 0.85 if active else 0.42))

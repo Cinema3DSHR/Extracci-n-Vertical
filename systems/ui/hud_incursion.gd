@@ -9,6 +9,7 @@ const PERSO := preload("res://systems/ai/rivales.gd").PERSO
 const MOCHILA := preload("res://systems/ui/mochila_ui.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const RASTRO := preload("res://systems/core/rastro.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 var _ruidos: Array = []                      ## [dónde, fuerza, tipo, s]
 var _ojo := 0.0                              ## destello «te vieron»
@@ -88,18 +89,18 @@ func _draw() -> void:
 	var cx := s.x * 0.5
 	var cam: Camera3D = juego.camera
 	# ---- arriba: reloj, piso, lo que llevás
-	draw_rect(Rect2(cx - 210, 8, 420, 52), Color(K.NOCHE, 0.62))
-	draw_line(Vector2(cx - 210, 60), Vector2(cx + 210, 60), K.LINEA, 1.0)
+	K.bloque(self, Rect2(cx - 210, 8, 420, 52), Color(K.NOCHE, 0.62))
+	K.bloque(self, Rect2(cx - 210, 60, 420, 1), K.LINEA)
+	K.pinta_icono(self, "mochila", Vector2(cx + 198 - 76, 27), 22, K.SUAVE)
+	if p.sucesos != null and p.sucesos.riesgo > 0:                # cuánto se corrió la voz: tres rayas al lado de la plata
+		for i in 3:
+			K.bloque(self, Rect2(cx - 198 + i * 16, 43, 12, 5), K.ROJO if i < p.sucesos.riesgo else Color(1, 1, 1, 0.16))
 	K.pinta(self, _reloj(), Vector2(cx, 33), 25, K.TEXTO if p.tiempo > 120.0 else K.ROJO, 1, 700)
 	K.pinta(self, _amb, Vector2(cx, 53), 15, K.SUAVE, 1, 500)
 	K.pinta(self, "$ %s" % p._miles(_llevo[0]), Vector2(cx - 198, 34), 22, K.FUERTE, 0, 700)
 	var us: int = _llevo[1]
 	var cap: int = _llevo[2]
 	K.pinta(self, "%d / %d" % [us, cap], Vector2(cx + 198, 34), 20, K.TEXTO if us < cap else K.ROJO, 2, 600)
-	K.pinta_icono(self, "mochila", Vector2(cx + 198 - 76, 27), 22, K.SUAVE)
-	if p.sucesos != null and p.sucesos.riesgo > 0:                # cuánto se corrió la voz: tres rayas al lado de la plata
-		for i in 3:
-			draw_rect(Rect2(cx - 198 + i * 16, 43, 12, 5), K.ROJO if i < p.sucesos.riesgo else Color(1, 1, 1, 0.16))
 	if p.sucesos != null:
 		for v in p.sucesos.cerradas(p.torre.piso):                  # la valija, si está en este piso
 			_marca(cam, v.p + Vector3(0, 0.7, 0), "", K.FUERTE, {}, "maletin")
@@ -116,8 +117,8 @@ func _draw() -> void:
 	if p.bordo.has(p.yo):
 		var by := s.y * 0.70
 		K.pinta(self, "SUBIENDO", Vector2(cx, by - 8), 20, K.VERDE, 1, 700)
-		draw_rect(Rect2(cx - 120, by, 240, 6), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(cx - 120, by, 240 * clampf(p.bordo[p.yo] / 4.5, 0.0, 1.0), 6), K.VERDE)
+		K.bloque(self, Rect2(cx - 120, by, 240, 6), Color(0, 0, 0, 0.6))
+		K.bloque(self, Rect2(cx - 120, by, 240 * clampf(p.bordo[p.yo] / 4.5, 0.0, 1.0), 6), K.VERDE)
 	# ---- de dónde viene el ruido: un arco alrededor del centro; ▲ arriba, ▼ abajo
 	var o := Vector2(cx, s.y * 0.5)
 	var ad: Vector2 = p.yo.a.aim_dir
@@ -134,7 +135,7 @@ func _draw() -> void:
 		if dp != 0:
 			var q := o + Vector2.from_angle(ang) * (rad + 18.0)
 			var u := -1.0 if dp > 0 else 1.0
-			draw_colored_polygon(PackedVector2Array([q + Vector2(-8, -5 * u), q + Vector2(8, -5 * u), q + Vector2(0, 7 * u)]), Color(col, al))
+			K.figura(self, "_punta", Rect2(q - Vector2(9, 7 * u), Vector2(18, 14 * u)), Color(col, al))
 	# ---- lo que hay a mano se está revisando
 	var pr: float = p.yo.a.action_progress
 	if pr >= 0.0:
@@ -147,8 +148,8 @@ func _draw() -> void:
 		K.pinta(self, "OCULTO" if quieto and p.yo.a.posture != "stand" else "A OSCURAS", Vector2(cx, s.y - 76), 16, Color(K.AZUL, 0.9 if quieto else 0.55), 1, 600)
 	_bajas_y_avisos(s, cx)
 	if not _caido.is_empty():
-		draw_rect(Rect2(cx - 220, s.y * 0.60, 440, 84), Color(K.NOCHE, 0.8))
-		draw_line(Vector2(cx - 220, s.y * 0.60), Vector2(cx + 220, s.y * 0.60), K.ROJO, 2.0)
+		K.bloque(self, Rect2(cx - 220, s.y * 0.60, 440, 84), Color(K.NOCHE, 0.8))
+		K.bloque(self, Rect2(cx - 220, s.y * 0.60 - 1, 440, 2), K.ROJO)
 		K.pinta(self, "TE BAJÓ %s" % str(_caido.por).to_upper(), Vector2(cx, s.y * 0.60 + 32), 26, K.TEXTO, 1, 700)
 		var q2: String = str(Firearm.all_stats().get(_caido.arma, {}).get("name", "")) if str(_caido.arma) != "" else ""
 		K.pinta(self, q2 + ("   ·   perdiste $ %s" % p._miles(p.valor_llevado())), Vector2(cx, s.y * 0.60 + 62), 19, K.SUAVE, 1, 500)
@@ -173,7 +174,7 @@ func _bajas_y_avisos(s: Vector2, cx: float) -> void:
 		var al := clampf(a[2] * 2.0, 0.0, 1.0)
 		var t := 30 if str(a[0]).length() < 34 else 21
 		var w := K.pinta(self, a[0], Vector2(cx, 128), t, Color(a[1], al), 1, 700)
-		draw_line(Vector2(cx - w * 0.5, 137), Vector2(cx + w * 0.5, 137), Color(a[1], al * 0.7), 1.5)
+		K.bloque(self, Rect2(cx - w * 0.5, 136, w, 1.5), Color(a[1], al * 0.7))
 
 # ------------------------------------------------------------------------------------------------ paneles
 
@@ -249,6 +250,11 @@ func _ver_mochila(c, t: String) -> void:
 	m.cerrar.connect(cerrar_panel)
 	v.add_child(m)
 	_acomodar()
+	RASTRO.anota("panel %s" % _que)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	RASTRO.anota("panel a la vista")
 
 # ---- tablero del ascensor
 
@@ -410,21 +416,46 @@ class Cuerpo extends Control:
 		queue_redraw()
 	static func _tono(k: float) -> Color:
 		return K.ROJO.lerp(K.FUERTE, clampf(k / 0.4, 0.0, 1.0)) if k < 0.4 else K.FUERTE.lerp(Color("c9d6e2"), clampf((k - 0.4) / 0.45, 0.0, 1.0))
+	# todas las partes van en una sola malla: un dibujo de la placa en vez de cuarenta
+	var _mp := PackedVector2Array()
+	var _mc := PackedColorArray()
+	var _mi := PackedInt32Array()
+	func _parte(pt: PackedVector2Array, col: Color) -> void:
+		var b := _mp.size()
+		_mp.append_array(pt)
+		for i in pt.size():
+			_mc.append(col)
+		for i in range(1, pt.size() - 1):
+			_mi.append_array([b, b + i, b + i + 1])
+	## Línea de borde suave: opaca en el centro y transparente en los costados.
+	func _borde(pt: PackedVector2Array, col: Color, w: float) -> void:
+		var nada := Color(col, 0.0)
+		for i in pt.size():
+			var a := pt[i]
+			var z := pt[(i + 1) % pt.size()]
+			var n := (z - a).orthogonal().normalized() * w
+			var b := _mp.size()
+			_mp.append_array([a - n, z - n, a, z, a + n, z + n])
+			_mc.append_array([nada, nada, col, col, nada, nada])
+			_mi.append_array([b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4, b + 3, b + 5, b + 4])
 	func _draw() -> void:
 		var m := Vector2(size.x * 0.5, 4)
+		_mp.clear()
+		_mc.clear()
+		_mi.clear()
 		for n in COS:
 			var pt := PackedVector2Array()
 			for q in COS[n]:
 				pt.append(m + Vector2(q[0], q[1]))
 			var v := float(_e.get(VA[n], -1.0)) if VA.has(n) else -1.0
-			draw_colored_polygon(pt, Color(_tono(v), 0.92) if v > 0.0 else Color(K.NOCHE, 0.60))
-			pt.append(pt[0])
+			_parte(pt, Color(_tono(v), 0.92) if v > 0.0 else Color(K.NOCHE, 0.60))
 			if v <= 0.0:
-				draw_polyline(pt, Color(K.ROJO, 0.95) if v == 0.0 else Color(K.TEXTO, 0.42), 1.3, true)
+				_borde(pt, Color(K.ROJO, 0.95) if v == 0.0 else Color(K.TEXTO, 0.42), 1.3)
+		RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _mi, _mp, _mc)
 		var at := float(_e.get("dt", -1.0))
 		if at >= 0.0:                                             # la placa de la espalda: filo debajo de la de adelante
-			draw_rect(Rect2(m + Vector2(-13, 50), Vector2(26, 3.5)), Color(K.NOCHE, 0.85))
-			draw_rect(Rect2(m + Vector2(-13, 50), Vector2(26.0 * maxf(at, 0.04), 3.5)), _tono(at))
+			K.bloque(self, Rect2(m + Vector2(-13, 50), Vector2(26, 3.5)), Color(K.NOCHE, 0.85))
+			K.bloque(self, Rect2(m + Vector2(-13, 50), Vector2(26.0 * maxf(at, 0.04), 3.5)), _tono(at))
 		for q in [[_rota, Vector2(-9, 104)], [_brazo, Vector2(26, 60)]]:
 			if q[0]:
 				var o: Vector2 = m + q[1]
@@ -432,9 +463,8 @@ class Cuerpo extends Control:
 		for h in _her:
 			var o: Vector2 = m + GOTA.get(h[0], Vector2(0, 42))
 			var g := (7.0 if h[1] else 4.6) * (1.0 + (0.18 if h[1] else 0.08) * sin(_t * (9.0 if h[1] else 4.0)))
-			draw_circle(o + Vector2(0, g * 0.35), g + 1.6, Color(K.NOCHE, 0.9))
-			draw_circle(o + Vector2(0, g * 0.35), g, K.ROJO)
-			draw_colored_polygon(PackedVector2Array([o + Vector2(-g * 0.80, -g * 0.10), o + Vector2(0, -g * 1.6), o + Vector2(g * 0.80, -g * 0.10)]), K.ROJO)
+			K.disco(self, o, g + 3.0, Color(K.NOCHE, 0.85))
+			K.pinta_icono(self, "agua", o, g * 2.6, K.ROJO)
 
 class Plano extends Control:
 	var h
@@ -455,26 +485,30 @@ class Plano extends Control:
 		var k := size.x / (M * 2.0)
 		var yaw := atan2(yo.a.aim_dir.x, yo.a.aim_dir.y)
 		var o := size * Vector2(0.5, 0.62)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(C.NOCHE, 0.66))
+		C.bloque(self, Rect2(Vector2.ZERO, size), Color(C.NOCHE, 0.66))
 		draw_set_transform_matrix(Transform2D(-yaw, Vector2(k, k), 0.0, o) * Transform2D(0.0, Vector2(-c.x, -c.z)))
+		var cerca := Rect2(c.x - M * 1.3, c.z - M * 1.3, M * 2.6, M * 2.6)
 		for s in t.planta(t.piso_de(c.y)):
 			var g := -1.0 if s.giro else 1.0
 			for i in s.mod.ambientes.size():
 				var a: Array = s.mod.ambientes[i]
 				var r := Rect2(minf(a[0] * g, a[2] * g), minf(a[1] * g, a[3] * g), a[2] - a[0], a[3] - a[1])
 				var esc: bool = str(a[6]).begins_with("Escalera") or str(a[6]).begins_with("Ascensor")
-				draw_rect(r, Color(1.0, 0.66, 0.2, 0.55) if esc else Color(0.55, 0.64, 0.74, lerpf(0.14, 0.46, s.luz[i].w)))
-				draw_rect(r, Color(0.93, 0.95, 0.97, 0.55), false, 0.14)
+				if not cerca.intersects(r):
+					continue
+				C.bloque(self, r, Color(1.0, 0.66, 0.2, 0.55) if esc else Color(0.55, 0.64, 0.74, lerpf(0.14, 0.46, s.luz[i].w)))
+				C.marco(self, r, Color(0.93, 0.95, 0.97, 0.55), 0.14)
 			for v in s.vivas:
-				var e := Vector2(0.55, 0) if str(v.ori) == "h" else Vector2(0, 0.55)
+				var e := Vector2(0.55, 0.15) if str(v.ori) == "h" else Vector2(0.15, 0.55)
 				var q := Vector2(v.p.x, v.p.z)
-				draw_line(q - e, q + e, C.ROJO if v.has("llave") and not v.abierta else (C.NOCHE if v.abierta else C.TEXTO), 0.3)
+				if cerca.has_point(q):
+					C.bloque(self, Rect2(q - e, e * 2.0), C.ROJO if v.has("llave") and not v.abierta else (C.NOCHE if v.abierta else C.TEXTO))
 		for q in h.p.botin.sueltos:
 			if q.inst.piso == t.piso_de(c.y) and not (q.items is Array and q.items.is_empty()):
-				draw_circle(Vector2(q.p.x, q.p.z), 0.4, C.FUERTE)
+				C.disco(self, Vector2(q.p.x, q.p.z), 0.4, C.FUERTE)
 		for b in h.p.gente:
 			if b != yo and b.vivo and b.activo and b.a.visible and absf(b.pos().y - c.y) < 1.8 and h.visto(b):
-				draw_circle(Vector2(b.pos().x, b.pos().z), 0.55, C.ROJO)
+				C.disco(self, Vector2(b.pos().x, b.pos().z), 0.55, C.ROJO)
 		draw_set_transform_matrix(Transform2D())
-		draw_colored_polygon(PackedVector2Array([o + Vector2(0, -8), o + Vector2(6, 6), o + Vector2(0, 3), o + Vector2(-6, 6)]), C.FUERTE)
-		draw_rect(Rect2(Vector2.ZERO, size), C.LINEA, false, 1.0)
+		C.figura(self, "_flecha", Rect2(o - Vector2(8, 8), Vector2(16, 16)), C.FUERTE)
+		C.marco(self, Rect2(Vector2.ZERO, size), C.LINEA)

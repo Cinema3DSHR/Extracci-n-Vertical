@@ -60,7 +60,33 @@ static func pinta(c: CanvasItem, t: String, p: Vector2, tam := 18, col := TEXTO,
 	c.draw_string(f, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, col)
 	return w
 
+## LÁMINA (tools/ui/lamina_hud.gd): iconos y formas en una sola imagen. Todo lo que se dibuja seguido desde la misma imagen sale en UN dibujo de la placa:
+## en pantalla de juego no se usan draw_circle / draw_arc / draw_line / draw_rect sueltos (cada uno es un dibujo más) sino estas cuatro.
+const LAM := preload("res://systems/ui/lamina.gd").R
+static var _lam: Texture2D
+static func figura(c: CanvasItem, n: String, r: Rect2, col := TEXTO) -> void:
+	if _lam == null:
+		_lam = load("res://systems/ui/lamina.webp")
+	c.draw_texture_rect_region(_lam, r, LAM[n], col)
+static func bloque(c: CanvasItem, r: Rect2, col: Color) -> void:
+	figura(c, "_bloque", r, col)
+static func marco(c: CanvasItem, r: Rect2, col: Color, w := 1.0) -> void:
+	for q in [Rect2(r.position, Vector2(r.size.x, w)), Rect2(r.position.x, r.end.y - w, r.size.x, w), Rect2(r.position.x, r.position.y + w, w, r.size.y - w * 2.0), Rect2(r.end.x - w, r.position.y + w, w, r.size.y - w * 2.0)]:
+		figura(c, "_bloque", q, col)
+static func disco(c: CanvasItem, o: Vector2, r: float, col: Color) -> void:
+	figura(c, "disco", Rect2(o - Vector2(r, r), Vector2(r, r) * 2.0), col)
+## Aro de línea fina con su sombra (sombra = alfa del negro de atrás).
+static func aro(c: CanvasItem, o: Vector2, r: float, col: Color, sombra := 0.0) -> void:
+	var n := "aro_ch" if r < 36.0 else ("aro_md" if r < 66.0 else "aro_gr")
+	if sombra > 0.0:
+		var g := r + 1.0
+		figura(c, n + "_s", Rect2(o - Vector2(g, g), Vector2(g, g) * 2.0), Color(0, 0, 0, sombra))
+	figura(c, n, Rect2(o - Vector2(r, r), Vector2(r, r) * 2.0), col)
+
 static func pinta_icono(c: CanvasItem, n: String, centro: Vector2, lado: float, col := TEXTO) -> void:
+	if LAM.has(n):
+		figura(c, n, Rect2(centro - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), col)
+		return
 	var t := icono(n)
 	if t:
 		c.draw_texture_rect(t, Rect2(centro - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false, col)

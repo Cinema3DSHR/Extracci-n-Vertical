@@ -69,9 +69,9 @@ func _draw() -> void:
 	var cx := s.x * 0.5
 	# ---- marcador de arriba
 	if p.modo != "practica":
-		draw_rect(Rect2(cx - 132, 8, 264, 34), Color(K.NOCHE, 0.62))
-		draw_line(Vector2(cx - 132, 42), Vector2(cx - 40, 42), K.AZUL, 2.0)
-		draw_line(Vector2(cx + 40, 42), Vector2(cx + 132, 42), K.ROJO, 2.0)
+		K.bloque(self, Rect2(cx - 132, 8, 264, 34), Color(K.NOCHE, 0.62))
+		K.bloque(self, Rect2(cx - 132, 41, 92, 2), K.AZUL)
+		K.bloque(self, Rect2(cx + 40, 41, 92, 2), K.ROJO)
 		K.pinta(self, _reloj(), Vector2(cx, 33), 24, K.TEXTO if p.tiempo > 30.0 else K.ROJO, 1, 600)
 		if p.equipos():
 			K.pinta(self, str(int(p.puntos[1])), Vector2(cx - 86, 35), 28, K.AZUL, 1, 700)
@@ -108,6 +108,7 @@ func _draw() -> void:
 	elif p.modo == "caza" and p.presa != null and p.presa != p.yo and p.presa.vivo:
 		_marca(cam, p.presa.pos() + Vector3(0, 2.1, 0), "", K.FUERTE, {}, "mira")
 	# ---- compañeros
+	var cerca := []
 	for b in p.gente:
 		if b == p.yo or b.eq != 1 or not b.vivo:
 			continue
@@ -117,9 +118,11 @@ func _draw() -> void:
 		var q := cam.unproject_position(w)
 		var d: float = w.distance_to(cam.global_position)
 		var a := clampf(1.4 - d / 40.0, 0.35, 0.95)
-		draw_colored_polygon(PackedVector2Array([q + Vector2(-5, -7), q + Vector2(5, -7), q]), Color(K.AZUL, a))
+		K.figura(self, "_punta", Rect2(q - Vector2(6, 8), Vector2(12, 9)), Color(K.AZUL, a))
 		if d < 16.0:
-			K.pinta(self, b.nombre, q + Vector2(0, -11), 14, Color(K.AZUL, a), 1, 500)
+			cerca.append([b.nombre, q + Vector2(0, -11), Color(K.AZUL, a)])
+	for q in cerca:
+		K.pinta(self, q[0], q[1], 14, q[2], 1, 500)
 	# ---- quién bajó a quién (arriba a la derecha, debajo del mapa)
 	var y := 196.0
 	for l in _lista:
@@ -128,7 +131,7 @@ func _draw() -> void:
 		var wv := K.letra(600).get_string_size(l[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		var wq := K.letra(600).get_string_size(l[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		if l[6]:
-			draw_rect(Rect2(x - wv - wq - 46, y - 16, wv + wq + 54, 22), Color(K.NOCHE, 0.6 * al))
+			K.bloque(self, Rect2(x - wv - wq - 46, y - 16, wv + wq + 54, 22), Color(K.NOCHE, 0.6 * al))
 		K.pinta(self, l[2], Vector2(x, y), 16, Color(l[3], al), 2, 600)
 		K.pinta_icono(self, "calavera" if l[4] else "fusil", Vector2(x - wv - 18, y - 6), 20, Color(1, 1, 1, al))
 		K.pinta(self, l[0], Vector2(x - wv - 36, y), 16, Color(l[1], al), 2, 600)
@@ -137,7 +140,7 @@ func _draw() -> void:
 	for a in _avisos:
 		var al := clampf(a[2] * 2.0, 0.0, 1.0)
 		var w := K.pinta(self, a[0], Vector2(cx, 128), 30, Color(a[1], al), 1, 700)
-		draw_line(Vector2(cx - w * 0.5, 137), Vector2(cx + w * 0.5, 137), Color(a[1], al * 0.7), 1.5)
+		K.bloque(self, Rect2(cx - w * 0.5, 136, w, 1.5), Color(a[1], al * 0.7))
 	if p.modo == "maletin" and p.maletin.get("lleva") == p.yo:
 		K.pinta(self, "LLEVÁS EL MALETÍN · VOLVÉ A TU BASE", Vector2(cx, 96), 18, K.FUERTE, 1, 600)
 	elif p.modo == "caza" and p.presa == p.yo:
@@ -158,12 +161,12 @@ func _draw() -> void:
 	if pr >= 0.0:
 		var by := s.y * 0.72
 		K.pinta(self, tx, Vector2(cx, by - 8), 18, K.TEXTO, 1, 600)
-		draw_rect(Rect2(cx - 110, by, 220, 5), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(cx - 110, by, 220 * pr, 5), K.AZUL if p.plantar <= 0.0 else K.FUERTE)
+		K.bloque(self, Rect2(cx - 110, by, 220, 5), Color(0, 0, 0, 0.6))
+		K.bloque(self, Rect2(cx - 110, by, 220 * pr, 5), K.AZUL if p.plantar <= 0.0 else K.FUERTE)
 	# ---- caído
 	if not _caido.is_empty():
-		draw_rect(Rect2(cx - 190, s.y * 0.60, 380, 84), Color(K.NOCHE, 0.78))
-		draw_line(Vector2(cx - 190, s.y * 0.60), Vector2(cx + 190, s.y * 0.60), K.ROJO, 2.0)
+		K.bloque(self, Rect2(cx - 190, s.y * 0.60, 380, 84), Color(K.NOCHE, 0.78))
+		K.bloque(self, Rect2(cx - 190, s.y * 0.60 - 1, 380, 2), K.ROJO)
 		K.pinta(self, "TE BAJÓ %s" % str(_caido.por).to_upper(), Vector2(cx, s.y * 0.60 + 32), 26, K.TEXTO, 1, 700)
 		var q2: String = "ESPERÁ LA PRÓXIMA RONDA" if p.modo == "bomba" else "VOLVÉS EN %d" % maxi(int(ceil(p.yo.reaparece_t)), 0)
 		if str(_caido.arma) != "":
@@ -174,14 +177,13 @@ func _draw() -> void:
 
 func _rombo(c: Vector2, r: float, z: Dictionary, viva: bool) -> void:
 	var col: Color = K.AZUL if z.duenio == 1 else (K.ROJO if z.duenio == 2 else Color(0.75, 0.8, 0.85))
-	var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
-	draw_colored_polygon(pts, Color(col, 0.78 if z.duenio != 0 else 0.0) if z.duenio != 0 else Color(K.NOCHE, 0.6))
-	pts.append(pts[0])
-	draw_polyline(pts, Color(col, 1.0 if viva else 0.45), 2.0, true)
+	var q := Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+	K.figura(self, "_rombo", q, Color(col, 0.78) if z.duenio != 0 else Color(K.NOCHE, 0.6))
+	K.figura(self, "_rombo_l", q, Color(col, 1.0 if viva else 0.45))
 	if viva and z.duenio == 0 and absf(z.prog) > 0.02:
-		draw_rect(Rect2(c.x - r, c.y + r + 3, r * 2.0 * absf(z.prog), 3), K.AZUL if z.prog > 0.0 else K.ROJO)
+		K.bloque(self, Rect2(c.x - r, c.y + r + 3, r * 2.0 * absf(z.prog), 3), K.AZUL if z.prog > 0.0 else K.ROJO)
 	if z.pelea and fmod(_t, 0.5) < 0.25:
-		draw_polyline(pts, K.FUERTE, 3.0, true)
+		K.figura(self, "_rombo_l", q.grow(1.5), K.FUERTE)
 	K.pinta(self, str(z.id), c + Vector2(0, 6), 17, Color.WHITE if viva else Color(1, 1, 1, 0.6), 1, 700)
 
 ## Marca de un objetivo: donde está, o pegada al borde de la pantalla si queda fuera de cuadro.
@@ -204,8 +206,8 @@ func _marca(cam: Camera3D, w: Vector3, letra: String, col: Color, z := {}, icono
 	if not z.is_empty():
 		_rombo(q, 14.0, z, true)
 	else:
-		draw_circle(q, 15.0, Color(K.NOCHE, 0.6))
-		draw_arc(q, 15.0, 0, TAU, 28, col, 2.0, true)
+		K.disco(self, q, 15.0, Color(K.NOCHE, 0.6))
+		K.aro(self, q, 15.0, col)
 		if icono != "":
 			K.pinta_icono(self, icono, q, 20, col)
 		else:
@@ -299,34 +301,41 @@ class Mapita extends Control:
 		var k := size.x / (M * 2.0)
 		var yaw := atan2(yo.a.aim_dir.x, yo.a.aim_dir.y)          # la vista siempre hacia arriba
 		var o := size * Vector2(0.5, 0.62)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K2.NOCHE, 0.62))
+		K2.bloque(self, Rect2(Vector2.ZERO, size), Color(K2.NOCHE, 0.62))
 		draw_set_transform_matrix(Transform2D(-yaw, Vector2(k, k), 0.0, o) * Transform2D(0.0, Vector2(-c.x, -c.z)))
 		for a in h.juego.map.d.pisos:
 			if a.get("invis", false) or absf(float(a.y) - c.y) > 1.6:
 				continue
 			if absf(float(a.x) + float(a.w) * 0.5 - c.x) > M * 1.5 + float(a.w) * 0.5 or absf(float(a.z) + float(a.d) * 0.5 - c.z) > M * 1.5 + float(a.d) * 0.5:
 				continue
-			draw_rect(Rect2(a.x, a.z, a.w, a.d), Color(0.55, 0.64, 0.74, 0.5))
+			K2.bloque(self, Rect2(a.x, a.z, a.w, a.d), Color(0.55, 0.64, 0.74, 0.5))
 		for r in h.juego.map.d.rampas:
 			var y0 := minf(r.desde[1], r.hasta[1])
 			var y1 := maxf(r.desde[1], r.hasta[1])
 			if c.y > y0 - 1.0 and c.y < y1 + 1.0:
-				draw_rect(Rect2(r.rect[0], r.rect[1], r.rect[2] - r.rect[0], r.rect[3] - r.rect[1]), Color(1.0, 0.66, 0.2, 0.75))
+				K2.bloque(self, Rect2(r.rect[0], r.rect[1], r.rect[2] - r.rect[0], r.rect[3] - r.rect[1]), Color(1.0, 0.66, 0.2, 0.75))
+		var cerca := Rect2(c.x - M * 1.3, c.z - M * 1.3, M * 2.6, M * 2.6)
 		for w in h.muros(c.y):
-			draw_line(w[0], w[1], Color(0.93, 0.95, 0.97, 0.85), 0.16)
+			var t: Rect2 = Rect2(w[0], Vector2.ZERO).expand(w[1]).grow(0.08)
+			if not cerca.intersects(t):
+				continue
+			if minf(t.size.x, t.size.y) < 0.3:                 # casi todas son derechas
+				K2.bloque(self, t, Color(0.93, 0.95, 0.97, 0.85))
+			else:
+				draw_line(w[0], w[1], Color(0.93, 0.95, 0.97, 0.85), 0.16)
 		for z in h.p.zonas_vivas():
-			draw_rect(Rect2(z.rect[0], z.rect[1], z.rect[2] - z.rect[0], z.rect[3] - z.rect[1]), Color(K2.AZUL if z.duenio == 1 else (K2.ROJO if z.duenio == 2 else K2.TEXTO), 0.9), false, 0.25)
+			K2.marco(self, Rect2(z.rect[0], z.rect[1], z.rect[2] - z.rect[0], z.rect[3] - z.rect[1]), Color(K2.AZUL if z.duenio == 1 else (K2.ROJO if z.duenio == 2 else K2.TEXTO), 0.9), 0.25)
 		for b in h.p.gente:
 			if not b.vivo or b == yo:
 				continue
 			var q := Vector2(b.pos().x, b.pos().z)
 			if b.eq == 1:
-				draw_circle(q, 0.5, K2.AZUL)
+				K2.disco(self, q, 0.5, K2.AZUL)
 			elif is_instance_valid(b.a) and b.activo and b.a.visible and b.pos().distance_to(c) < 30.0 and h.visto(b):
-				draw_circle(q, 0.55, K2.ROJO)
+				K2.disco(self, q, 0.55, K2.ROJO)
 		draw_set_transform_matrix(Transform2D())
-		draw_colored_polygon(PackedVector2Array([o + Vector2(0, -8), o + Vector2(6, 6), o + Vector2(0, 3), o + Vector2(-6, 6)]), K2.FUERTE)
-		draw_rect(Rect2(Vector2.ZERO, size), K2.LINEA, false, 1.0)
+		K2.figura(self, "_flecha", Rect2(o - Vector2(8, 8), Vector2(16, 16)), K2.FUERTE)
+		K2.marco(self, Rect2(Vector2.ZERO, size), K2.LINEA)
 
 ## Rival en el mapa chico: lo ve un compañero, lo tenés a la vista vos (sin pared de por medio) o acaba de tirar. Nunca a través de las paredes.
 func visto(b) -> bool:

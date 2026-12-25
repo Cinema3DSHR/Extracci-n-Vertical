@@ -268,13 +268,10 @@ func _fila_arma(id: String) -> Control:
 		var r := Rect2(Vector2.ZERO, c.size)
 		RUI.pinta_objeto(c, r, e, false, id == arma)
 		K.pinta(c, str(Firearm.all_stats()[id].name), Vector2(7, 17), 15, K.TEXTO, 0, 600)
-		if not pz.is_empty():
-			K.pinta(c, "%d pz" % pz.size(), Vector2(r.size.x - 7, r.size.y - 8), 14, K.FUERTE, 2, 700)
 		if Profile.equipped.get("primary") == id or Profile.equipped.get("secondary") == id:
 			K.pinta(c, "PUESTA", Vector2(7, r.size.y - 8), 13, K.VERDE, 0, 700)
 		if id == arma:
 			c.draw_rect(r.grow(-1.0), K.FUERTE, false, 2.0))
-	WeaponIcons.comun().ready_icon.connect(func(_i): c.queue_redraw())
 	_tocable(c, func(): elegir(id))
 	return c
 

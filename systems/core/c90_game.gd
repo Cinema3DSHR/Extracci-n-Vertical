@@ -24,6 +24,7 @@ const SangreS := preload("res://systems/map/c90_sangre_lab.gd")
 const ManchasS := preload("res://systems/map/c90_blood.gd")
 const PartidaS := preload("res://systems/modes/partida.gd")
 const EspacioS := preload("res://systems/audio/espacio.gd")
+const RASTRO := preload("res://systems/core/rastro.gd")
 
 var map
 var map_script: Script = MapS          ## otro mapa con la misma interfaz (hereda de systems/map/c90_map.gd); se fija antes de agregar el nodo
@@ -64,6 +65,10 @@ var _styled := {}
 var _keys_prev := {}
 
 func _ready() -> void:
+	var ra = RASTRO.new()
+	ra.name = "Rastro"
+	ra.d = {"mapa": map_id if map_id != "" else "laboratorio", "modo": modo}
+	add_child(ra)
 	PlayerController.setup_input_map()
 	Opt.load_opts()
 	BakeOpt.load_opts()
@@ -262,6 +267,7 @@ func _apply_clean() -> void:
 func _mute(l: Light3D) -> void:
 	l.light_cull_mask = 0
 	l.shadow_enabled = false
+	l.visible = false
 
 func _spawn_player() -> void:
 	player = ActorS.new()

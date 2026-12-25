@@ -23,6 +23,7 @@ const LLEVAR := preload("res://systems/torre/llevar.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const DIA := preload("res://systems/modes/dia.gd")
 const SUCESOS := preload("res://systems/modes/sucesos.gd")
+const RASTRO := preload("res://systems/core/rastro.gd")
 const ULTIMO_S := 80.0                         ## s antes del final en que viene el último helicóptero
 
 var torre
@@ -506,6 +507,7 @@ func revisar(c: Dictionary) -> void:
 		return
 	var mu: Dictionary = botin.mueble(c.t)
 	suena_mueble(c, yo.a, yo)
+	RASTRO.anota("abre %s" % c.t)
 	yo.a.loot(float(mu.s), func():
 		botin.llenar(c)
 		c.hecho = true

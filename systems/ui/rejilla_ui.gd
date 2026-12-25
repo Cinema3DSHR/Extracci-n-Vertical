@@ -38,9 +38,6 @@ func _init(lug := "", ancho_ := 6, total_ := 0, celda := 42.0) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	poner(ancho_, total_, [], celda)
 
-func _ready() -> void:
-	WeaponIcons.comun().ready_icon.connect(func(_i): queue_redraw())
-
 func poner(ancho_: int, total_: int, l: Array, celda := 0.0) -> void:
 	w = maxi(ancho_, 1)
 	total = total_
@@ -70,7 +67,7 @@ static func icono(id: String) -> Texture2D:
 	if id.begins_with("ammo:") or id.begins_with("ammo_"):
 		return EQUIPO.icono("mun_" + id.substr(5))
 	if id.begins_with("w_"):
-		return WeaponIcons.comun().get_icon(id.substr(2)) if "+" in id else K.arma(id.substr(2))
+		return WeaponIcons.get_icon(id.substr(2))
 	if id.begins_with("eq_"):
 		return EQUIPO.icono(id.substr(3).get_slice("@", 0))
 	return EQUIPO.icono(id)
@@ -118,8 +115,8 @@ static func vida(e: Dictionary) -> float:
 static func pinta_objeto(ci: CanvasItem, r: Rect2, e: Dictionary, girado := false, fuerte := false, apagado := false) -> void:
 	var col: Color = COL[nivel_e(e)]
 	var al := 0.35 if apagado else 1.0
-	ci.draw_rect(r, K.NOCHE.lerp(col, 0.24 if fuerte else 0.17))
-	ci.draw_rect(Rect2(r.position + Vector2(0, r.size.y - 2), Vector2(r.size.x, 2)), Color(col, 0.9 * al))
+	K.bloque(ci, r, K.NOCHE.lerp(col, 0.24 if fuerte else 0.17))
+	K.bloque(ci, Rect2(r.position + Vector2(0, r.size.y - 2), Vector2(r.size.x, 2)), Color(col, 0.9 * al))
 	var t := icono_e(e)
 	var v := vida(e)
 	if t:
@@ -135,9 +132,13 @@ static func pinta_objeto(ci: CanvasItem, r: Rect2, e: Dictionary, girado := fals
 		else:
 			var k2 := minf(caja.size.x / ts.x, caja.size.y / ts.y)
 			ci.draw_texture_rect(t, Rect2(caja.get_center() - ts * k2 * 0.5, ts * k2), false, Color(1, 1, 1, al))
+		if str(e.get("t", "")) in ["weapon", "wslot"]:
+			WeaponIcons.piezas(ci, r, PZ.id_arma(str(e.id), TIENDA.piezas(str(e.id))), girado, al)
+		elif "+" in str(e.id):
+			WeaponIcons.piezas(ci, r, str(e.id), girado, al)
 	if v >= 0.0:
-		ci.draw_rect(Rect2(r.position + Vector2(4, r.size.y - 8), Vector2(r.size.x - 8, 3)), Color(0, 0, 0, 0.6))
-		ci.draw_rect(Rect2(r.position + Vector2(4, r.size.y - 8), Vector2((r.size.x - 8) * v, 3)), K.VERDE.lerp(K.ROJO, 1.0 - clampf(v * 1.6, 0.0, 1.0)))
+		K.bloque(ci, Rect2(r.position + Vector2(4, r.size.y - 8), Vector2(r.size.x - 8, 3)), Color(0, 0, 0, 0.6))
+		K.bloque(ci, Rect2(r.position + Vector2(4, r.size.y - 8), Vector2((r.size.x - 8) * v, 3)), K.VERDE.lerp(K.ROJO, 1.0 - clampf(v * 1.6, 0.0, 1.0)))
 	if int(e.get("n", 1)) > 1:
 		K.pinta(ci, str(int(e.n)), r.end - Vector2(4, 5), 15, Color(K.TEXTO, al), 2, 700)
 
@@ -145,9 +146,9 @@ func _draw() -> void:
 	var filas := ceili(float(total) / w)
 	for j in filas:
 		var n := mini(w, total - j * w)
-		draw_rect(Rect2(0, j * c, n * c, c), Color(0.045, 0.058, 0.075))
+		K.bloque(self, Rect2(0, j * c, n * c, c), Color(0.045, 0.058, 0.075))
 	for i in total:
-		draw_rect(Rect2((i % w) * c + 0.5, (i / w) * c + 0.5, c - 1.0, c - 1.0), Color(0.30, 0.37, 0.44, 0.30), false, 1.0)
+		K.marco(self, Rect2((i % w) * c, (i / w) * c, c, c), Color(0.30, 0.37, 0.44, 0.30))
 	if vacia != "" and cosas.is_empty():
 		K.pinta(self, vacia, Vector2(size.x * 0.5, size.y * 0.5 + 5), 13, Color(K.SUAVE, 0.75), 1, 600, false)
 	for q in cosas:
@@ -155,7 +156,7 @@ func _draw() -> void:
 		var si: bool = elegida != "" and clave(q.e) == elegida
 		pinta_objeto(self, r, q.e, int(q.e.get("r", 0)) == 1, si, tenue.has(clave(q.e)))
 		if si:
-			draw_rect(r, K.FUERTE, false, 2.0)
+			K.marco(self, r, K.FUERTE, 2.0)
 	if _sobre >= 0:
 		draw_rect(Rect2((_sobre % w) * c, (_sobre / w) * c, mini(_sobre_t.x, w - _sobre % w) * c, _sobre_t.y * c), Color(K.VERDE if _sobre_ok else K.ROJO, 0.28))
 
