@@ -1,5 +1,24 @@
 # Registro de cambios
 
+## 0.99.9 La torre dibuja sólo lo que se ve por las puertas
+Pedido del dueño (25/12/2026): «analizá y aplicá para nuestra torre y quiero saber si ganamos algo… si ganamos, ¿podríamos tener una torre con más detalles y objetos?», con el informe `NIGHTFALL_TECNICAS_PARA_EV.md` de Operación Nexus. Se aplicó el paso 1 (`torre_por_puertas.patch`); los demás no se tocaron.
+- **Por las puertas** (`systems/torre/torre_visibles.gd`): desde el cuarto donde está la cámara se pasa de cuarto en cuarto por puertas abiertas, vidrios y pasos; lo que no se alcanza no se dibuja. En la escalera, afuera del edificio o muerto se dibuja el piso entero, como antes.
+- **Agregado sobre el parche:** si nada cambió no se vuelve a repartir (`_rehacer`, `_corte_ve`), y **un rival a menos de 7 m en un cuarto que no se ve** tampoco se dibuja (`puede_verse` en `c90_game._update_vision`); aparece en el mismo cuadro en que su cuarto entra en la vista. Antes, de cerca se dibujaba siempre: un rival son unos 30.000 triángulos, más que todo el piso.
+- **Puertas:** se sacó el pedazo de piso de la sala de horneado que arrastraba cada hoja y, cerradas, ya no dejan ver por la rendija.
+- **MEDIR** (`systems/core/medir.gd`, AJUSTES › IMAGEN, desde el menú): recorre sola cinco lugares de una torre fija y compara antes, ahora y «el doble» (cada pieza dibujada dos veces). Tres minutos, no usa ni toca lo guardado. Es una herramienta: se saca cuando no haga falta.
+
+| Contado en el contenedor (dibujos por cuadro) | Antes | Ahora |
+|---|---|---|
+| Sólo el piso, 56 vistas en 4 pisos | 29,8 | 13,9 |
+| Partida con arma y botones, sin rivales cerca: pisos 3 y 6 | 59 | 41 |
+| Igual, cocheras | 47 | 42 |
+| Cinco rivales a menos de 7 m: pisos 3, 6 y 12 | 108 (241 mil triángulos) | 64 (163 mil) |
+
+- **La imagen no cambia:** 112 vistas comparadas punto por punto, con y sin rivales; la peor difiere en 11 puntos de 288.000.
+- **Peso de la torre:** 146 MB; 132 son imágenes y 5 las formas. Cada m² de superficie pesa 2,9 KB. Los muebles suman unos 10.400 m²: duplicarlos serían unos 30 MB. Sobran 7 MB de planos de trabajo (`nf_*/mapa.json`) que entran al paquete sin usarse: sacarlos la próxima vez que haya que rehacerlo.
+- **Densidad:** nuestras oficinas tienen 45 triángulos por m² y el hotel 32; la oficina de PRUEBA NIGHTFALL, 117. Es lo que el dueño ve vacío.
+- **Sin medir en el teléfono:** los FPS los tiene que decir MEDIR en el Z2356.
+
 ## 0.99.8 Medallas en las partidas rápidas
 Pedido del dueño (25/12/2026): «hago una kill y se va agregando abajo… liviana y bonita, y si no hacés otra eliminación desaparece en un momento»; eligió el estilo Placa entre tres; «sólo partidas rápidas; extracción es más realista y no van estos rellenos».
 - **16 medallas** (`systems/modes/medallas.gd` decide cuál, `systems/ui/medallas_ui.gd` la dibuja): placa de blindaje con esmalte y relieve hecha por código (`tools/medallas/medallas.py lamina`), con el operador, la escopeta y la granada del juego. Todas en una imagen.

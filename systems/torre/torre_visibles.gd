@@ -1,0 +1,206 @@
+extends RefCounted
+## QUÉ SE VE DEL PISO (para systems/torre/ de Extracción Vertical). Sigue la mirada de la cámara de ambiente en ambiente por los huecos: puertas abiertas, vidrios y
+## pasos sin puerta. Lo que no se alcanza no se dibuja. No necesita hornear ni archivos nuevos: los huecos salen de los ambientes, los choques y las puertas del
+## módulo. Ante la duda, se ve: nunca falta nada; a lo sumo sobra. Probado con los módulos reales: imagen idéntica punto por punto (prueba_visibles.gd). Sin class_name.
+
+const PASA := ["vidriada", "vidrio", "reja"]          ## hojas por las que se ve aunque estén cerradas
+var amb: Array = []                                    ## [instancia, índice en su módulo, Rect2 (x, z) en el mundo, piso, techo]
+var huecos: Array = []                                 ## {a, b, q: esquinas en el mundo, n: normal de a hacia b, r: registro de la puerta o null, pared: no se pasa}
+var ve := PackedByteArray()                            ## ambiente → 0 no se ve · 1 se ve · 2 sólo su pared, desde el otro lado
+var _de: Array = []                                    ## ambiente → sus huecos
+var _base := {}                                        ## instancia → número de su primer ambiente
+var _inv := Transform3D()
+var _ojo := Vector3.ZERO
+var _tx := 1.0
+var _ty := 1.0
+
+## `insts`: las instancias de UN piso (núcleo y alas), con su xf y sus puertas (`vivas`). Una vez al armar el piso.
+func armar(insts: Array) -> void:
+	var muros: Array = []
+	var hojas: Array = []
+	for s in insts:
+		_base[s] = amb.size()
+		for i in s.mod.ambientes.size():
+			var a: Array = s.mod.ambientes[i]
+			var p: Vector3 = s.xf * Vector3(a[0], a[4], a[1])
+			var q: Vector3 = s.xf * Vector3(a[2], a[4] + a[5], a[3])
+			amb.append([s, i, Rect2(minf(p.x, q.x), minf(p.z, q.z), absf(q.x - p.x), absf(q.z - p.z)), p.y, q.y])
+			_de.append([])
+		for c in s.mod.d.choques:                      # sólo tapan las paredes enteras: del piso a más de 2,2 m y que no sean de vidrio
+			if str(c[9]) == "glass" or float(c[2]) > 0.1 or float(c[2]) + float(c[4]) < 2.2 or int(c[7]) == 1:
+				continue
+			var g := fposmod(float(c[6]), 180.0)
+			if absf(g - 90.0) > 1.0 and minf(g, 180.0 - g) > 1.0:
+				continue                                # en diagonal: no tapa
+			var m: Vector3 = s.xf * Vector3(float(c[0]), 0, float(c[1]))
+			var t := Vector2(float(c[5]), float(c[3])) if absf(g - 90.0) < 1.0 else Vector2(float(c[3]), float(c[5]))
+			muros.append(Rect2(m.x - t.x * 0.5, m.z - t.y * 0.5, t.x, t.y))
+		for r in s.vivas:
+			r.lados = []
+			hojas.append([s.xf * Vector3(float(r.c[0]), 0, float(r.c[1])), str(r.ori) == "h", float(r.w) * 0.5, float(r.alto), r])
+	for i in amb.size():
+		for j in range(i + 1, amb.size()):
+			_borde(i, j, muros, hojas)
+	ve.resize(amb.size())
+
+## Los huecos entre dos ambientes que se tocan: el borde común, menos las paredes; cada puerta, aparte.
+func _borde(i: int, j: int, muros: Array, hojas: Array) -> void:
+	var a: Rect2 = amb[i][2]
+	var b: Rect2 = amb[j][2]
+	var c := a.intersection(b)
+	if c.size.x > 0.3 and c.size.y > 0.3:              # uno adentro del otro: el mismo espacio
+		_hueco(i, j, [], null, Vector3.ZERO, false)
+		return
+	for x: bool in [true, false]:                      # x: se tocan por una línea a lo largo de z
+		var a0 := a.position.x if x else a.position.y
+		var a1 := a.end.x if x else a.end.y
+		var b0 := b.position.x if x else b.position.y
+		var b1 := b.end.x if x else b.end.y
+		var u0 := maxf(a.position.y, b.position.y) if x else maxf(a.position.x, b.position.x)
+		var u1 := minf(a.end.y, b.end.y) if x else minf(a.end.x, b.end.x)
+		var k := NAN
+		var s := 1.0
+		if absf(a1 - b0) < 0.35:
+			k = (a1 + b0) * 0.5
+		elif absf(b1 - a0) < 0.35:
+			k = (b1 + a0) * 0.5
+			s = -1.0
+		if u1 - u0 < 0.08 or is_nan(k):
+			continue
+		var libre: Array = [[u0, u1]]
+		for m: Rect2 in muros:
+			if (m.position.x if x else m.position.y) < k + 0.12 and (m.end.x if x else m.end.y) > k - 0.12:
+				libre = _sacar(libre, m.position.y if x else m.position.x, m.end.y if x else m.end.x)
+		var n := Vector3(s, 0, 0) if x else Vector3(0, 0, s)
+		var y0: float = maxf(amb[i][3], amb[j][3])
+		var y1: float = minf(amb[i][4], amb[j][4])
+		for h in hojas:
+			var u: float = h[0].z if x else h[0].x
+			if h[1] == x or absf((h[0].x if x else h[0].z) - k) > 0.35 or u < u0 - 0.1 or u > u1 + 0.1:
+				continue
+			h[4].lados.append_array([i, j])
+			if str(h[4].hoja) in PASA:
+				continue
+			libre = _sacar(libre, u - h[2] - 0.03, u + h[2] + 0.03)
+			_hueco(i, j, _esquinas(x, k, maxf(u - h[2], u0), minf(u + h[2], u1), y0, y0 + h[3]), h[4], n, false)
+		for l in libre:
+			if l[1] - l[0] > 0.06:
+				_hueco(i, j, _esquinas(x, k, l[0], l[1], y0, y1), null, n, false)
+		_hueco(i, j, _esquinas(x, k, u0, u1, y0, y1), null, n, true)      # la pared común: la cara que se ve de este lado puede estar en la pieza del otro
+
+static func _esquinas(x: bool, k: float, d: float, h: float, y0: float, y1: float) -> Array:
+	var q := []
+	for e in [[d, y0], [h, y0], [h, y1], [d, y1]]:
+		q.append(Vector3(k, e[1], e[0]) if x else Vector3(e[0], e[1], k))
+	return q
+
+static func _sacar(l: Array, d: float, h: float) -> Array:
+	var r := []
+	for q in l:
+		if h <= q[0] or d >= q[1]:
+			r.append(q)
+			continue
+		if d > q[0]:
+			r.append([q[0], d])
+		if h < q[1]:
+			r.append([h, q[1]])
+	return r
+
+func _hueco(a: int, b: int, q: Array, r, n: Vector3, pared: bool) -> void:
+	_de[a].append(huecos.size())
+	_de[b].append(huecos.size())
+	huecos.append({"a": a, "b": b, "q": q, "n": n, "r": r, "pared": pared})
+
+static func abierta(r) -> bool:                       # `giro`: la hoja se está moviendo (lo pone la puerta mientras dura el movimiento)
+	return r == null or r.abierta or r.rota or r.get("giro", false)
+
+## Una vez por cuadro, con la cámara ya en su lugar. false = la cámara no está en ningún ambiente: dibujar todo, como siempre.
+func mirar(cam: Camera3D, tam: Vector2) -> bool:
+	var t := cam.get_global_transform_interpolated()   # la que de verdad usa el dibujo (el proyecto interpola la física)
+	_ojo = t.origin
+	_inv = t.affine_inverse()
+	_ty = tan(deg_to_rad(cam.fov) * 0.5)
+	_tx = _ty * tam.x / maxf(tam.y, 1.0)
+	ve.fill(0)
+	var hay := false
+	for i in amb.size():                               # 20 cm de margen: parado en un vano, se está en los dos
+		if (amb[i][2] as Rect2).grow(0.2).has_point(Vector2(_ojo.x, _ojo.z)) and _ojo.y > amb[i][3] - 0.3 and _ojo.y < amb[i][4] + 0.5:
+			hay = true
+			_paso(i, Rect2(-1, -1, 2, 2), 0, -1)
+	return hay
+
+func _paso(i: int, r: Rect2, n: int, vino: int) -> void:
+	ve[i] = 1
+	if n > 10:
+		return
+	for k: int in _de[i]:
+		if k == vino:
+			continue
+		var h: Dictionary = huecos[k]
+		if not abierta(h.r):
+			continue
+		var otro: int = h.b if h.a == i else h.a
+		if h.q.is_empty():
+			if ve[otro] != 1:
+				_paso(otro, r, n + 1, k)
+			continue
+		var s: Vector3 = h.n if h.a == i else -h.n
+		if s.dot(h.q[0] - _ojo) < -0.25:               # ya quedó atrás: la mirada no vuelve
+			continue
+		var m := _marco(h.q).intersection(r)
+		if m.size.x <= 0.0005 or m.size.y <= 0.0005:
+			continue
+		if not h.pared:
+			_paso(otro, m, n + 1, k)
+		elif ve[otro] == 0:
+			ve[otro] = 2
+
+## El hueco en la pantalla (−1…1). Lo que queda detrás de la cámara se corta en un plano a 2 cm.
+func _marco(q: Array) -> Rect2:
+	var l := []
+	for i in 4:
+		var a: Vector3 = _inv * q[i]
+		var b: Vector3 = _inv * q[(i + 1) % 4]
+		if a.z < -0.02:
+			l.append(a)
+		if (a.z < -0.02) != (b.z < -0.02):
+			l.append(a.lerp(b, (-0.02 - a.z) / (b.z - a.z)))
+	if l.is_empty():
+		return Rect2(5, 5, 0, 0)
+	var r := Rect2(l[0].x / (-l[0].z * _tx), l[0].y / (-l[0].z * _ty), 0, 0)
+	for v in l:
+		r = r.expand(Vector2(v.x / (-v.z * _tx), v.y / (-v.z * _ty)))
+	return r
+
+# ------------------------------------------------------------------------------------------------ preguntas
+
+## Los ambientes que tiene una pieza horneada (el rojo de sus vértices). Una vez por pieza, al leer el módulo (en el mismo hilo).
+static func ambientes_de(colores: PackedColorArray) -> PackedInt32Array:
+	var hay := PackedByteArray()
+	hay.resize(32)
+	for c in colores:
+		hay[int(c.r * 255.0 + 0.5) & 31] = 1
+	var r := PackedInt32Array()
+	for a in 32:
+		if hay[a] == 1:
+			r.append(a)
+	return r
+
+func pieza(s, ambs: PackedInt32Array) -> bool:
+	for a in ambs:
+		if ve[_base[s] + a]:
+			return true
+	return false
+
+func puerta(r: Dictionary) -> bool:                   # sin ambientes conocidos: se dibuja
+	return r.get("lados", []).is_empty() or r.lados.any(func(a: int): return ve[a] == 1)
+
+## ¿Se ve el lugar donde está p (una persona, algo tirado)? `aire`: cuánto puede asomar de su ambiente.
+func punto(p: Vector3, aire := 0.6) -> bool:
+	var adentro := false
+	for i in amb.size():
+		if p.y > amb[i][3] - 0.5 and p.y < amb[i][4] + 0.5 and (amb[i][2] as Rect2).grow(aire).has_point(Vector2(p.x, p.z)):
+			if ve[i] == 1:
+				return true
+			adentro = true
+	return not adentro

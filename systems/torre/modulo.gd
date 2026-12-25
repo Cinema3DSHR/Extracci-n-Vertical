@@ -190,7 +190,7 @@ func _leer_zonas() -> void:
 		var zid := str(z.id)
 		if not idx.has(zid):
 			continue
-		zonas[zid] = {"n": str(z.n), "cab": idx[zid], "rect": z.rect, "malla": null, "on": null, "off": null, "on_b": null, "off_b": null, "pedido": false}
+		zonas[zid] = {"n": str(z.n), "cab": idx[zid], "rect": z.rect, "malla": null, "on": null, "off": null, "on_b": null, "off_b": null, "pedido": false, "ambs": PackedInt32Array()}
 		orden_z.append(zid)
 	if zonas.is_empty():
 		return
@@ -198,6 +198,7 @@ func _leer_zonas() -> void:
 	var mx := Mutex.new()
 	var t := WorkerThreadPool.add_group_task(func(i: int):
 		var r = _leer_bin(orden_z[i])
+		zonas[orden_z[i]].ambs = load("res://systems/torre/torre_visibles.gd").ambientes_de(r[2]) if r.size() > 2 else PackedInt32Array()
 		mx.lock()
 		crudo[orden_z[i]] = r
 		mx.unlock(), orden_z.size())

@@ -20,7 +20,26 @@ static func malla(tipo: String) -> Array:
 	if m == null or m.orden_z.is_empty():
 		return []
 	var i: int = HOJA.get(tipo, 1)
-	return [m.zonas[m.orden_z[i]].malla, m.zonas[m.orden_z[i]].on_b, m.orden_z[i], Vector3(-8.0 + 4.0 * i, 0, 0)]
+	return [_sola(m, i), m.zonas[m.orden_z[i]].on_b, m.orden_z[i], Vector3(-8.0 + 4.0 * i, 0, 0)]
+
+## La hoja sin el piso de la sala de horneado que quedó pegado abajo (tapado, pero de hasta 4,6 × 6 m: la puerta contaba como «en cuadro» estando al costado).
+static var _solas := {}
+static func _sola(m, i: int) -> ArrayMesh:
+	if not _solas.has(i):
+		var a: Array = m.zonas[m.orden_z[i]].malla.surface_get_arrays(0)
+		var b := []
+		b.resize(Mesh.ARRAY_MAX)
+		for c in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+			if a[c] != null:
+				b[c] = a[c].slice(0, 0)
+		for t in range(0, a[0].size(), 3):
+			if maxf(a[0][t].y, maxf(a[0][t + 1].y, a[0][t + 2].y)) > 0.0:
+				for c in b.size():
+					if b[c] != null:
+						b[c].append_array(a[c].slice(t, t + 3))
+		_solas[i] = ArrayMesh.new()
+		_solas[i].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b)
+	return _solas[i]
 
 const TINTE := """shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -91,6 +110,7 @@ func armar(r: Dictionary, donde: Vector3, rot: float, t) -> void:
 			c.free()
 	var wh := w / n
 	var mi := hoja(_tipo, wh, height)
+	_cierre(mi, wh, n)
 	leaf.add_child(mi)
 	_mats.append(mi.material_override)
 	if n == 2:                                          # doble: la otra hoja, en espejo, gira al revés
@@ -114,6 +134,7 @@ func armar(r: Dictionary, donde: Vector3, rot: float, t) -> void:
 		cs.position = Vector3(wh * 0.5, height * 0.5, 0)
 		sb.add_child(cs)
 		var m2 := hoja(_tipo, wh, height)
+		_cierre(m2, wh, n)
 		sb.add_child(m2)
 		_mats.append(m2.material_override)
 		width = wh
@@ -127,6 +148,15 @@ func armar(r: Dictionary, donde: Vector3, rot: float, t) -> void:
 		for c in leaf.get_children():
 			if c is CollisionShape3D:
 				c.disabled = true
+
+## Cerrada, el dibujo se mete 5 cm en el marco de cada lado (el choque no cambia): la hoja es 6 cm más angosta que el vano y por la rendija se veía el otro cuarto.
+var _dibujos: Array = []                ## [hoja, transformación abierta, transformación cerrada]
+func _cierre(mi: MeshInstance3D, w: float, n: int) -> void:
+	var der := 0.08 if n == 1 else 0.0
+	var k := Vector3((w + 0.08 + der) / w, (height + 0.06) / height, 1.0)
+	_dibujos.append([mi, mi.transform, Transform3D(Basis.from_scale(k), Vector3(-0.08, 0, 0)) * mi.transform])
+	if absf(angle) < 1.0:
+		mi.transform = _dibujos[-1][2]
 
 func tenir(a: Color, b: Color, mira: Vector3) -> void:
 	if _sh2 == null:
@@ -194,6 +224,8 @@ func blow(actor: Node3D, explosive: bool) -> void:
 func _poner(x: float) -> void:
 	angle = x
 	leaf.rotation.y = deg_to_rad(x)
+	for q in _dibujos:
+		q[0].transform = q[2] if absf(x) < 1.0 else q[1]
 	var capa := 16 if absf(x) > 60.0 else 1             # abierta: frena balas, vista y cámara, pero nadie queda trabado atrás de la hoja (16: como los pisos)
 	leaf.collision_layer = capa
 	if _hoja2:
@@ -205,5 +237,7 @@ func _rotate_to(deg: float, secs: float) -> void:
 		_tw.kill()
 	reg.abierta = absf(deg) > 20.0
 	reg.ang = deg
+	reg.giro = true                                      # mientras se mueve se ve por el vano (torre_visibles.gd), aunque se esté cerrando
 	_tw = create_tween()
+	_tw.finished.connect(func(): reg.giro = false)
 	_tw.tween_method(_poner, angle, deg, secs).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)

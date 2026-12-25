@@ -1,0 +1,188 @@
+extends CanvasLayer
+## MEDIR LA TORRE EN EL TELÉFONO (0.99.9, AJUSTES › IMAGEN). Cinco lugares fijos de una torre siempre igual (12 plantas, semilla 77), con tres rivales quietos en
+## cada uno, y tres maneras de dibujar: como antes (el piso entero), como ahora (torre_visibles.gd) y como ahora con cada pieza dibujada dos veces, que dice
+## cuánto aguanta el teléfono una torre con el doble de cosas. Cada medida: 1 s para asentar y 4 s contando; ida y vuelta (A B C, C B A), para que el calor no
+## favorezca a ninguna. FPS = cuadros dibujados ÷ segundos. No usa ni toca lo guardado del jugador. Es una herramienta: se saca cuando no haga falta. Sin class_name.
+
+const K := preload("res://systems/ui/kit_ui.gd")
+const Opt := preload("res://systems/map/c90_options.gd")
+const CFG := {"mapa": "nightfall", "modo": "incursion", "n": 0, "tam": "", "variante": "", "plantas": 12, "semilla": 77, "nombre": "NIGHTFALL", "lema": "", "fotos": [], "medir": true}
+## [nombre, piso, módulo, dónde, hacia dónde, rivales, con mira, puertas cerradas] (coordenadas del módulo)
+const LUGARES := [
+	["Pasillo largo", 3, "hotel", Vector3(10.2, 0, 0), Vector3(29, 0, 0), [Vector3(17, 0, 0.8), Vector3(25, 0, -0.8), Vector3(20, 0, -5)], false, false],
+	["Suite cerrada", 3, "hotel", Vector3(13, 0, -7.5), Vector3(13, 0, 3), [Vector3(12, 0, 0.5), Vector3(13, 0, 5), Vector3(15.5, 0, 0)], false, true],
+	["Servidores", 3, "datos", Vector3(13, 0, 0), Vector3(29, 0, -11), [Vector3(20, 0, -4), Vector3(27, 0, -9), Vector3(18, 0, 7)], false, false],
+	["Cocheras", 0, "base", Vector3(-8, 0, 15), Vector3(-26, 0, -12), [Vector3(-14, 0, 6), Vector3(-21, 0, -5), Vector3(9, 0, 8)], false, false],
+	["Con la mira", 3, "hotel", Vector3(10.2, 0, 0), Vector3(29, 0, 0), [Vector3(17, 0, 0.8), Vector3(25, 0, -0.8), Vector3(20, 0, -5)], true, false]]
+const MODOS := ["ANTES", "AHORA", "EL DOBLE"]
+signal fin
+static var asienta := 1.0
+static var mide := 4.0
+static var vueltas := 2
+var juego
+var datos := {}                          ## "lugar:modo" → [[fps, ms p95, dibujos, triángulos], …]
+var _t: Label
+var _corta := false
+var _copias: Array = []
+
+func _ready() -> void:
+	layer = 50
+	var tapa := Control.new()                               # nada de toques mientras mide
+	tapa.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(tapa)
+	_t = K.texto("", 22, K.TEXTO, 700)
+	_t.position = Vector2(300, 64)
+	tapa.add_child(_t)
+	var b := K.boton("CANCELAR", "salir", Vector2(180, 48))
+	b.position = Vector2(100, 56)
+	b.pressed.connect(func(): _corta = true)
+	tapa.add_child(b)
+	_medir()
+
+func _medir() -> void:
+	var g = juego
+	g.controller.set_physics_process(false)
+	g.partida.set_process(false)
+	g.partida.set_physics_process(false)
+	g.player.max_health = 1e6
+	g.player.health = 1e6
+	var quietos := []
+	for b in g.partida.gente:
+		if b == g.partida.yo:
+			continue
+		if quietos.size() < 3:
+			quietos.append(b.a)
+			b.a.process_mode = Node.PROCESS_MODE_INHERIT
+		else:
+			b.a.process_mode = Node.PROCESS_MODE_DISABLED
+			b.a.global_position = Vector3(0, -500, 0)
+	Engine.max_fps = 0
+	var n := 0
+	for vuelta in vueltas:
+		for i in LUGARES.size():
+			_modo(1)                                        # (las copias son hijas de piezas que se van con el piso)
+			await _ir(LUGARES[i], quietos)
+			for q in ([0, 1, 2] if vuelta == 0 else [2, 1, 0]):
+				n += 1
+				_t.text = "MIDIENDO %d DE %d · %s · no toques la pantalla" % [n, LUGARES.size() * 3 * vueltas, str(LUGARES[i][0]).to_upper()]
+				_modo(q)
+				var r: Array = await _contar()
+				if _corta or not is_instance_valid(g):
+					Settings.apply()
+					fin.emit()
+					return
+				var k := "%d:%d" % [i, q]
+				datos[k] = datos.get(k, []) + [r]
+	_modo(1)
+	Settings.apply()                                        # vuelve el tope de cuadros elegido
+	_mostrar()
+
+func _ir(l: Array, quietos: Array) -> void:
+	var g = juego
+	var m = g.map
+	var s = null
+	for x in m.planta(l[1]):
+		if x.mod.id == l[2]:
+			s = x
+	var pisa := func(q: Vector3) -> Vector3:
+		var j: int = s.mod.cerca(q)
+		return s.xf * (s.mod.nav.p[j] if j >= 0 else q) + Vector3.UP * 0.05
+	var p: Vector3 = pisa.call(l[3])
+	g._ads = false
+	g._poner_jugador(p, s.xf * (l[4] as Vector3) - p)
+	g.player.velocity = Vector3.ZERO
+	m.enfocar(l[1], true)
+	for x in s.puertas:
+		if l[7] and x.is_open():
+			x._rotate_to(0.0, 0.1)
+	for i in 3:
+		quietos[i].global_position = pisa.call(l[5][i])
+		quietos[i].velocity = Vector3.ZERO
+		var d: Vector3 = p - quietos[i].global_position
+		quietos[i].aim_dir = Vector2(d.x, -d.z).normalized()
+	if l[6]:
+		preload("res://systems/actor/piezas.gd").poner(g.player.weapon(), {"mira": "mira_prisma"})
+		g._ads = true
+	await get_tree().create_timer(1.5).timeout
+
+func _modo(q: int) -> void:
+	var m = juego.map
+	for c in _copias:
+		if is_instance_valid(c):
+			c.queue_free()
+	_copias.clear()
+	m.por_puertas = q > 0
+	m._rehacer = true
+	if q == 2:
+		for s in m.planta(m.piso):
+			for x in s.mallas:
+				var c := MeshInstance3D.new()
+				c.mesh = x[0].mesh
+				c.material_override = x[0].material_override
+				c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+				x[0].add_child(c)                            # hija de la pieza: se ve cuando se ve ella
+				_copias.append(c)
+
+func _contar() -> Array:
+	await get_tree().create_timer(asienta, true, false, true).timeout
+	var ms: Array[float] = []
+	var dib := 0
+	var tri := 0
+	var t0 := Time.get_ticks_usec()
+	var n0 := Engine.get_frames_drawn()
+	var antes := t0
+	while Time.get_ticks_usec() - t0 < int(mide * 1e6) and not _corta:
+		await RenderingServer.frame_post_draw
+		var u := Time.get_ticks_usec()
+		ms.append((u - antes) / 1000.0)
+		antes = u
+		dib += int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+		tri += int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+	var fps := (Engine.get_frames_drawn() - n0) * 1e6 / maxf(Time.get_ticks_usec() - t0, 1.0)
+	ms.sort()
+	var c := maxi(ms.size(), 1)
+	return [fps, ms[int(ms.size() * 0.95)] if ms.size() else 0.0, float(dib) / c, float(tri) / c]
+
+## Promedio de las dos vueltas de un lugar y un modo.
+func prom(i: int, q: int, c: int) -> float:
+	var l: Array = datos.get("%d:%d" % [i, q], [])
+	return l.reduce(func(a, r): return a + r[c], 0.0) / maxi(l.size(), 1)
+
+func _mostrar() -> void:
+	for c in get_children():
+		c.queue_free()
+	var f := PanelContainer.new()
+	f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	f.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.97), 0, Color(), 0, 100, 30))
+	add_child(f)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	f.add_child(v)
+	v.add_child(K.texto("TU TELÉFONO EN LA TORRE", 44, K.TEXTO, 800))
+	v.add_child(K.texto("Cuadros por segundo (tope: %d) y, al lado, dibujos por cuadro. 3D a %s · detalle %d %% · %s" % [maxi(int(DisplayServer.screen_get_refresh_rate()), 60), "%d×%d" % [Opt.tam_3d().x, Opt.tam_3d().y], Opt.detalle, OS.get_model_name()], 19, K.SUAVE, 500))
+	var t := GridContainer.new()
+	t.columns = 4
+	t.add_theme_constant_override("h_separation", 70)
+	t.add_theme_constant_override("v_separation", 8)
+	v.add_child(t)
+	t.add_child(K.texto("", 20))
+	for m in MODOS:
+		t.add_child(K.texto(m, 20, K.FUERTE, 700))
+	var tot := [0.0, 0.0, 0.0]
+	for i in LUGARES.size():
+		t.add_child(K.texto(LUGARES[i][0], 26, K.TEXTO, 600))
+		for q in 3:
+			tot[q] += prom(i, q, 0) / LUGARES.size()
+			t.add_child(K.texto(("%.1f   ·   %d" % [prom(i, q, 0), roundi(prom(i, q, 2))]).replace(".", ","), 26, K.TEXTO, 500))
+	t.add_child(K.texto("Promedio", 26, K.TEXTO, 800))
+	for q in 3:
+		t.add_child(K.texto(("%.1f" % tot[q]).replace(".", ","), 30, K.VERDE if q == 1 else K.TEXTO, 800))
+	var peor := []
+	for q in 3:
+		peor.append(roundi(range(LUGARES.size()).map(func(i): return prom(i, q, 1)).max()))
+	v.add_child(K.texto("El peor tironcito: %d · %d · %d milésimas de segundo.  EL DOBLE = lo de ahora con todas las paredes y muebles dibujados dos veces." % peor, 19, K.SUAVE, 500))
+	v.add_child(K.texto("Sacale una captura a esta pantalla y mandala por el chat.", 24, K.FUERTE, 700))
+	var b := K.boton("VOLVER AL MENÚ", "atras", Vector2(280, 56), "fuerte", 22)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	b.pressed.connect(func(): fin.emit())
+	v.add_child(b)

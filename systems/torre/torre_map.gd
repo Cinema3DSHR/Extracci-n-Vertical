@@ -70,6 +70,12 @@ var _cola: Array = []                    ## instancias a medio armar
 var _escalera := false
 var ciudad: Node3D
 const VIDRIOS := preload("res://systems/torre/vidrios.gd")
+const VISIBLES := preload("res://systems/torre/torre_visibles.gd")
+var por_puertas := true                  ## se dibuja sólo lo que se ve por las puertas y los vidrios (false: el piso entero, como antes; para medir)
+var _ver := {}                           ## piso → torre_visibles.gd
+var _corte = null                        ## el torre_visibles que está recortando ahora (null: se dibuja el piso entero)
+var _corte_ve := PackedByteArray()       ## lo que dio la última vez: si no cambió, no se toca nada
+var _rehacer := true
 var vidrios
 var dibujadas := 0
 
@@ -80,6 +86,11 @@ func dir_nav() -> String:
 	return "res://assets/mapas/nightfall/"
 
 func build() -> void:
+	var u := Node.new()                                  # va último: si mirara antes que la cámara se mueva, al girar rápido faltaría un pedazo por un cuadro
+	u.set_script(load("res://systems/torre/ultimo.gd"))
+	u.process_priority = 1000
+	u.que = _recortar
+	add_child(u)
 	var v := variante.split(":")
 	plantas = int(v[0]) if v[0] != "" else 4
 	semilla = int(v[1]) if v.size() > 1 else 1
@@ -372,6 +383,7 @@ func _desmontar(k: int) -> void:
 ## Un paso de armado de la primera instancia de la cola (choques · piezas · puertas de a una).
 func _avanzar() -> void:
 	var s: Inst = _cola[0]
+	_rehacer = true
 	match s.paso_:
 		0:
 			s.choques = s.mod.cuerpos()
@@ -606,6 +618,7 @@ func _mostrar() -> void:
 			_mostrar_inst(s)
 
 func _mostrar_inst(s: Inst) -> void:
+	_rehacer = true
 	var otro: bool = _escalera and (s.piso == piso + 1 and _focus.y - piso * ALTO > 0.9)
 	for q in s.mallas:
 		q[0].visible = s.piso == piso or otro or (_escalera and q[2])
@@ -614,6 +627,50 @@ func _mostrar_inst(s: Inst) -> void:
 	vidrios.ver(s, s.piso == piso or otro)
 	for p in s.puertas:
 		_ver_puerta(p, s)
+
+## Último de todos en el cuadro, con la cámara ya en su lugar: deja prendidas sólo las piezas, las hojas y los vidrios que se ven desde ahí.
+func _recortar() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or not _montados.has(piso):
+		return
+	for j in [piso, piso + 1, piso - 1]:                  # los huecos de tu piso y, de a uno por cuadro, los de al lado: al llegar ya están
+		if _montados.has(j) and not _ver.has(j):
+			_ver[j] = VISIBLES.new()
+			_ver[j].armar(_pisos[j])
+			break
+	var v = _ver[piso]
+	var o := cam.global_position
+	var caja: bool = absf(o.x) < 3.6 and absf(o.z) > 9.6    # la cámara en la escalera: por el hueco se ve de un piso a otro, no se recorta
+	var hay: bool = por_puertas and not _escalera and not caja and v.mirar(cam, get_viewport().get_visible_rect().size)
+	if not _rehacer and (_corte == v) == hay and (not hay or v.ve == _corte_ve):
+		return
+	_rehacer = false
+	_corte = v if hay else null
+	_corte_ve = v.ve.duplicate()
+	for a in get_tree().get_nodes_in_group("enemies") if hay else []:          # el que estaba tapado de cerca (c90_game._update_vision) aparece en este mismo cuadro
+		if a.get_meta("tapado", false) and v.punto(a.global_position, 1.0):
+			a.visible = true
+			a.set_meta("tapado", false)
+	dibujadas = 0
+	for s: Inst in _pisos[piso]:
+		var algo := false
+		for q in s.mallas:
+			var m: MeshInstance3D = q[0]
+			var on: bool = not hay or v.pieza(s, s.mod.zonas[q[1]].ambs)
+			algo = algo or on
+			dibujadas += int(on)
+			if m.visible != on:
+				m.visible = on
+		vidrios.ver(s, algo)
+		for p in s.puertas:
+			if not p.destroyed:
+				var on: bool = not hay or v.puerta(p.reg)
+				if p.hinge.visible != on:
+					p.hinge.visible = on
+
+## ¿Puede verse desde la cámara lo que está en p? (falso sólo si está en un ambiente que no se alcanza a ver por ningún vano)
+func puede_verse(p: Vector3) -> bool:
+	return _corte == null or piso_de(p.y) != piso or _corte.punto(p, 1.0)
 
 func _ver_puerta(p, s: Inst) -> void:
 	p.visible = s.piso == piso or _escalera

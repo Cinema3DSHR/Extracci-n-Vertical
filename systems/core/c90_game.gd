@@ -68,6 +68,7 @@ var _keys_prev := {}
 ## La partida se arma en varios cuadros cuando la abre el menú (main.gd): todo quieto (PROCESS_MODE_DISABLED) hasta que está lista. En las pruebas, de una.
 var por_partes := false
 var armada := false
+var medir := false                      ## sólo para medir el teléfono (medir.gd): la incursión no usa ni toca lo guardado
 var humo
 signal lista
 var _corte_t := 0
@@ -142,6 +143,7 @@ func _armar() -> void:
 		partida.modo = modo
 		partida.por_equipo = modo_n
 		partida.nivel = Progression.bot_level()
+		partida.sin_premio = medir
 		partida.preparar(self)
 	await respiro()
 	_spawn_player()
@@ -583,7 +585,10 @@ func _update_vision() -> void:
 			n.set_meta("vis_t", ahora)
 		n.set_meta("asoma", libre >= 0)
 		var d2 := n.global_position - ojo
-		n.visible = libre >= 0 or ahora - int(n.get_meta("vis_t", -9999)) < 300 or (absf(d2.y) < 3.0 and Vector2(d2.x, d2.z).length() < CERCA_M)
+		var cerca: bool = absf(d2.y) < 3.0 and Vector2(d2.x, d2.z).length() < CERCA_M
+		var tapado: bool = cerca and torre != null and not torre.puede_verse(n.global_position)      # al lado, pero en un cuarto que no se ve por ningún vano
+		n.visible = libre >= 0 or ahora - int(n.get_meta("vis_t", -9999)) < 300 or (cerca and not tapado)
+		n.set_meta("tapado", tapado and not n.visible)
 
 ## Puntos del contorno de un rival, visto desde `ojo`.
 func _contorno(n: Node3D, ojo: Vector3) -> PackedVector3Array:

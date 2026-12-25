@@ -6,6 +6,7 @@ extends PanelContainer
 
 signal closed
 signal salir
+signal medir
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -114,6 +115,8 @@ func _abrir(s: String) -> void:
 					Opt.fps_lugar = i - 1)
 			_si("Todo el mapa en alta calidad (se aplica al volver a entrar)", func(): return Opt.mapa_todo_alta, func(v): Opt.mapa_todo_alta = v)
 			_explica("Las paredes, pisos y muebles son imágenes comprimidas para la placa de video (GPU). Prendido: se carga el mapa entero nítido en la placa; al moverte no hay nada que cargar (LAB-02: unos 240 MB). Apagado: nítidas sólo las más cercanas y el resto se va cargando mientras avanzás; hasta que llega se ve borroso (unos 70 MB). No cambia los cuadros por segundo: apagalo sólo si el teléfono anda corto de memoria. NIGHTFALL hace siempre lo mismo que prendido, por piso: el tuyo entero, y después el de arriba y el de abajo.")
+			if juego == null and load("res://systems/torre/torre_map.gd").instalado():
+				_accion("Medir la torre en este teléfono (3 minutos, juega solo)", "MEDIR", "radar", func(): medir.emit())
 		"SONIDO":
 			_paso("General", 0.0, 1.0, 0.05, func(): return Settings.vol_master, func(v): Settings.set_value("vol_master", v), "%d %%", 100.0)
 			_paso("Disparos y golpes", 0.0, 1.0, 0.05, func(): return Settings.vol_sfx, func(v): Settings.set_value("vol_sfx", v), "%d %%", 100.0)

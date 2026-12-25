@@ -159,11 +159,17 @@ func start_partida(cfg := {}) -> void:
 		partida.modo = str(cfg.modo)
 		partida.modo_n = int(cfg.n)
 	partida.por_partes = true
+	partida.medir = bool(cfg.get("medir", false))
 	add_child(partida)
 	if not partida.armada:
 		await partida.lista
 	partida.match_over.connect(_fin_partida)
 	carga.listo()
+	if partida.medir:
+		var m = load("res://systems/core/medir.gd").new()
+		m.juego = partida
+		partida.add_child(m)
+		m.fin.connect(func(): _fin_partida({"result": "menu"}))
 
 func _fin_partida(r: Dictionary) -> void:
 	get_tree().paused = false
@@ -254,3 +260,6 @@ func _settings() -> void:
 	var sm := SettingsMenu.new()
 	ui.add_child(sm)
 	sm.closed.connect(sm.queue_free)
+	sm.medir.connect(func():
+		sm.queue_free()
+		start_partida(load("res://systems/core/medir.gd").CFG))

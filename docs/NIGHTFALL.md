@@ -11,6 +11,7 @@ y oro, y para quedártelo subís a la azotea y te vas en helicóptero. Si te baj
   siempre el mismo edificio (sirve para jugar en línea después).
 * **Medidas:** 60 × 26 m por planta; 3,6 m de piso a piso; ala de 24 × 26 m. Un pasillo del núcleo une las dos alas: por ahí mismo se le puede enchufar otro edificio.
 * **Se dibuja sólo tu piso** y la escalera que uses; en memoria están el tuyo, el de arriba y el de abajo. 30 plantas cuestan lo mismo que 4. Horneado a 50 px/m, WebP para
+* **Y del piso, sólo lo que se alcanza a ver por las puertas** (0.99.9, `systems/torre/torre_visibles.gd`): desde el cuarto de la cámara se pasa de cuarto en cuarto por puertas abiertas, vidrios y pasos; el resto no se dibuja, ni los rivales a menos de 7 m que estén ahí. En el contenedor baja los dibujos del piso de 29,8 a 13,9 sin cambiar la imagen. Con una puerta viva nueva no hay que hacer nada: sale de `vivas` y `accesos` del módulo. **Medir en el teléfono:** AJUSTES › IMAGEN › MEDIR LA TORRE (`systems/core/medir.gd`).
   la descarga y textura comprimida para la GPU. Sin luces ni sombras de Godot. Afuera, una mini ciudad liviana: dos imágenes (pisos bajos y altos).
 * **Luz:** cada ambiente está horneado prendido y apagado; el juego elige y mezcla. Llaves de luz en las paredes, tubos que fallan, cortes, luz de emergencia. Lo vivo (personas,
   armas, puertas, cosas del piso) toma el color del ambiente en el que está (`luz_viva.gd`): **a oscuras te ven menos de verdad**, y vos a ellos.
