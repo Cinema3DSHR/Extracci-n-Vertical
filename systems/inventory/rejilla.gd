@@ -464,3 +464,41 @@ static func sacar(kind: String, i: int) -> bool:
 	Profile.save()
 	Profile.changed.emit()
 	return true
+
+# ------------------------------------------------------------------------------------------------ equipo puesto
+
+## Cambia una pieza del cuerpo por la `idx` del alijo; lo que guardaba la vieja pasa a la nueva y lo que no entra, al alijo.
+static func vestir(idx: int) -> bool:
+	if idx < 0 or idx >= Profile.gear.size():
+		return false
+	var p: Dictionary = Profile.gear[idx]
+	var k := str(Gear.def(str(p.id)).kind)
+	Profile.gear.remove_at(idx)
+	if Profile.worn.get(k) is Dictionary:
+		Profile.gear.append(Profile.worn[k])
+	Profile.worn[k] = p
+	_reacomodar(k)
+	return true
+static func desvestir(k: String) -> bool:
+	if not (Profile.worn.get(k) is Dictionary):
+		return false
+	Profile.gear.append(Profile.worn[k])
+	Profile.worn.erase(k)
+	_reacomodar(k)
+	return true
+static func _reacomodar(k: String) -> void:
+	if k in KINDS:
+		var viejo := []
+		for e in Profile.contents.get(k, []):
+			if e is Dictionary:
+				viejo.append(e)
+		var arr := []
+		arr.resize(casillas(k))
+		Profile.contents[k] = arr
+		viejo.sort_custom(func(x, y): return tam(str(x.id)).x * tam(str(x.id)).y > tam(str(y.id)).x * tam(str(y.id)).y)
+		for e in viejo:
+			var q := meter(Profile.contents, str(e.id), int(e.n), [k])
+			if q > 0:
+				Profile._stash_add(str(e.id), q)
+	Profile.save()
+	Profile.changed.emit()

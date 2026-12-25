@@ -1,0 +1,390 @@
+extends HBoxContainer
+## BANCO DE ARMAS (hoja ARMAS del alijo): a la izquierda tus armas, en el medio el arma tal como queda y sus lugares (mira, boca, cañón, empuñadura, riel, cargador,
+## culata y balas), a la derecha qué hay para ese lugar. Tocar una pieza la prueba puesta y muestra qué cambia; el botón la compra, la pone o la saca.
+## Sin class_name (paquete de código).
+
+const K := preload("res://systems/ui/kit_ui.gd")
+const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
+const TIENDA := preload("res://systems/inventory/tienda.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
+const TIPOS := ["hp", "std", "fl", "tr", "in", "ap"]          ## por nivel
+
+var arma := ""
+var lugar := "mira"
+var _prueba := ""                    ## pieza que se está probando
+var _lista: VBoxContainer
+var _op: VBoxContainer
+var _lugares: HBoxContainer
+var _cifras: GridContainer
+var _tit: Label
+var _tit2: Label
+var _vp: SubViewport
+var _cam: Camera3D
+var _mod: Node3D
+var _eje: Node3D
+var _hecho := ""
+var _yaw := 0.0
+var _alto := 0.0
+var _toca := false
+var _foco := Vector3.ZERO
+var _foco_a := Vector3.ZERO
+var _zoom := 1.0
+var _zoom_a := 1.0
+var _largo := 0.8
+
+func _ready() -> void:
+	add_theme_constant_override("separation", 10)
+	if arma == "" or not Profile.owned.has(arma):
+		arma = str(Profile.equipped.get("primary", ""))
+	if arma == "":
+		arma = str(Profile.equipped.get("secondary", ""))
+	if arma == "" and not Profile.owned.is_empty():
+		arma = str(Profile.owned[0])
+	# --- tus armas
+	var p := _panel()
+	add_child(p)
+	var sc := SafeScroll.new()
+	sc.custom_minimum_size = Vector2(228, 0)
+	p.add_child(sc)
+	_lista = VBoxContainer.new()
+	_lista.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_lista.add_theme_constant_override("separation", 6)
+	sc.add_child(_lista)
+	# --- el arma
+	var m := VBoxContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.add_theme_constant_override("separation", 8)
+	add_child(m)
+	_tit = K.texto("", 30, K.TEXTO, 800)
+	m.add_child(_tit)
+	_tit2 = K.texto("", 16, K.SUAVE, 500)
+	m.add_child(_tit2)
+	var svc := SubViewportContainer.new()
+	svc.stretch = true
+	svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	svc.gui_input.connect(_girar)
+	m.add_child(svc)
+	_vp = SubViewport.new()
+	_vp.own_world_3d = true
+	_vp.transparent_bg = true
+	_vp.msaa_3d = Viewport.MSAA_4X
+	svc.add_child(_vp)
+	_cam = Camera3D.new()
+	_cam.fov = 16.0
+	_cam.near = 0.05
+	_cam.position = Vector3(0, 0, 3.6)
+	_vp.add_child(_cam)
+	_eje = Node3D.new()
+	_vp.add_child(_eje)
+	_lugares = HBoxContainer.new()
+	_lugares.add_theme_constant_override("separation", 6)
+	m.add_child(_lugares)
+	_cifras = GridContainer.new()
+	_cifras.columns = 2
+	_cifras.add_theme_constant_override("h_separation", 22)
+	_cifras.add_theme_constant_override("v_separation", 3)
+	m.add_child(_cifras)
+	# --- qué hay para ese lugar
+	var q := _panel()
+	add_child(q)
+	var sc2 := SafeScroll.new()
+	sc2.custom_minimum_size = Vector2(372, 0)
+	q.add_child(sc2)
+	_op = VBoxContainer.new()
+	_op.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_op.add_theme_constant_override("separation", 6)
+	sc2.add_child(_op)
+
+func _panel() -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.88), 2, K.LINEA, 1, 10, 10))
+	return p
+
+func elegir(id: String) -> void:
+	arma = id
+	_prueba = ""
+	refrescar()
+
+func _process(dt: float) -> void:
+	if not is_visible_in_tree():
+		return
+	if not _toca and _prueba == "":
+		_yaw = lerpf(_yaw, sin(Time.get_ticks_msec() * 0.0004) * 0.22, minf(dt * 1.6, 1.0))
+		_alto = lerpf(_alto, 0.10, minf(dt * 1.6, 1.0))
+	_foco = _foco.lerp(_foco_a, minf(dt * 5.0, 1.0))
+	_zoom = lerpf(_zoom, _zoom_a, minf(dt * 5.0, 1.0))
+	_eje.rotation = Vector3(_alto, _yaw, 0)
+	var asp := float(_vp.size.x) / maxf(_vp.size.y, 1.0)
+	var ancho := _largo * 1.12 / _zoom
+	_cam.position = Vector3(0, 0, maxf(ancho / asp, ancho * 0.32) * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)))
+	_eje.position = -(_eje.basis * _foco)
+
+func _girar(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		_toca = ev.pressed
+	elif ev is InputEventMouseMotion and _toca:
+		_yaw += ev.relative.x * 0.008
+		_alto = clampf(_alto + ev.relative.y * 0.006, -0.9, 0.9)
+
+# ------------------------------------------------------------------------------------------------ dibujo
+
+func refrescar() -> void:
+	if _lista == null:
+		return
+	if not Profile.owned.has(arma):
+		arma = str(Profile.owned[0]) if not Profile.owned.is_empty() else ""
+	for c in _lista.get_children() + _op.get_children() + _lugares.get_children() + _cifras.get_children():
+		c.queue_free()
+	if arma == "":
+		_tit.text = "SIN ARMAS"
+		return
+	var l: Array = Profile.owned.duplicate()
+	l.sort_custom(func(a, b): return _orden(a) < _orden(b))
+	for id in l:
+		_lista.add_child(_fila_arma(str(id)))
+	var pz: Dictionary = TIENDA.piezas(arma)
+	var ver := pz.duplicate()
+	if _prueba != "":
+		if str(ver.get(lugar, "")) == _prueba:
+			_prueba = ""
+		else:
+			ver[lugar] = _prueba
+	ver = PZ.limpias(arma, ver)
+	_mostrar(ver)
+	var st: Dictionary = Firearm.all_stats()[arma]
+	_tit.text = str(st.name).to_upper()
+	_tit2.text = "%s · %s · %s" % [str(st.get("caliber", "")), Armory._cls_name(str(st.get("class", ""))), "%d piezas puestas" % pz.size() if pz.size() != 1 else "1 pieza puesta"]
+	for q in PZ.lugares(arma) + ["balas"]:
+		_lugares.add_child(_chip(str(q), pz))
+	_poner_cifras(pz, ver)
+	if lugar != "balas" and not lugar in PZ.lugares(arma):
+		lugar = str(PZ.lugares(arma)[0]) if not PZ.lugares(arma).is_empty() else "balas"
+	_op.add_child(K.texto("BALAS" if lugar == "balas" else PZ.nombre_lugar(lugar), 22, K.FUERTE, 700))
+	if lugar == "balas":
+		for t in TIPOS:
+			_op.add_child(_fila_bala(t))
+		return
+	if lugar == "carg":
+		_op.add_child(_fila_resorte())
+	var op := PZ.para(arma, lugar)
+	op.sort_custom(func(a, b): return [0 if str(pz.get(lugar, "")) == a else 1, 0 if Profile._stash_have("pz_" + a) > 0 else 1, int(PZ.ficha(a).precio)] < [0 if str(pz.get(lugar, "")) == b else 1, 0 if Profile._stash_have("pz_" + b) > 0 else 1, int(PZ.ficha(b).precio)])
+	for i in op:
+		_op.add_child(_fila_pieza(str(i), str(pz.get(lugar, "")) == i))
+
+func _orden(id) -> Array:
+	return [0 if Profile.equipped.get("primary") == id else (1 if Profile.equipped.get("secondary") == id else 2), str(Firearm.all_stats()[id].get("class", "")), str(id)]
+
+func _mostrar(pz: Dictionary) -> void:
+	var k := PZ.id_arma(arma, pz)
+	var m: Dictionary = PZ.montaje(arma)
+	if k != _hecho:
+		var otra := _hecho.get_slice("+", 0) != k.get_slice("+", 0)
+		_hecho = k
+		if _mod:
+			_mod.queue_free()
+		_mod = PZ.copia_de(arma, pz)
+		_mod.rotation.y = PI * 0.5
+		_eje.add_child(_mod)
+		var box := AABB()
+		var uno := true
+		for mi: MeshInstance3D in _mod.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh == null or not mi.visible:
+				continue
+			var x := _mod.transform
+			var p: Node = mi
+			var y := Transform3D()
+			while p != _mod:
+				y = (p as Node3D).transform * y
+				p = p.get_parent()
+			var bb: AABB = x * y * mi.get_aabb()
+			box = bb if uno else box.merge(bb)
+			uno = false
+		_largo = maxf(box.size.x, 0.25)
+		_mod.set_meta("centro", box.get_center())
+		if otra:
+			_foco = box.get_center()
+	var c: Vector3 = _mod.get_meta("centro")
+	_foco_a = c
+	_zoom_a = 1.0
+	if _prueba != "" or (lugar in pz and _toco_lugar):                 # se acerca a lo que se está mirando
+		var v := Vector3(0, 0, 0)
+		match lugar:
+			"mira": v = Vector3(0, float(m.riel[0]) + 0.03, (float(m.riel[1]) + float(m.riel[2])) * 0.5) if m.has("riel") else v
+			"boca", "cano": v = Vector3(0, float(m[lugar if m.has(lugar) else "boca"][0]), float(m[lugar if m.has(lugar) else "boca"][1]))
+			"abajo": v = Vector3(0, float(m.abajo[0]) - 0.03, float(m.abajo[1])) if m.has("abajo") else v
+			"lado": v = Vector3(0, float(m.lado[1]), float(m.lado[2])) if m.has("lado") else v
+			"carg": v = Vector3(float(m.carg[0]), float(m.carg[1]), float(m.carg[2])) if m.has("carg") else v
+			"culata": v = Vector3(0, float(m.culata[0]), float(m.culata[1])) if m.has("culata") else v
+		if v != Vector3.ZERO:
+			_foco_a = (_mod.basis * v).lerp(c, 0.35)
+			_zoom_a = 1.7
+var _toco_lugar := false
+
+func _chip(q: String, pz: Dictionary) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 84)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var on := q == lugar
+	var id := ""
+	if q == "balas":
+		id = "ammo:" + Ammo.item_id(arma, Profile.ammo_type(arma))
+	elif pz.has(q):
+		id = "pz_" + str(pz[q])
+	c.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, c.size)
+		if id != "":
+			RUI.pinta_objeto(c, r, {"t": "supply", "id": id, "n": 1}, false, on)
+		else:
+			c.draw_rect(r, Color(0.045, 0.058, 0.075, 0.9))
+			c.draw_rect(r.grow(-0.5), Color(0.30, 0.37, 0.44, 0.5), false, 1.0)
+			K.pinta(c, "+", Vector2(r.size.x * 0.5, 56), 30, Color(K.SUAVE, 0.55), 1, 500, false)
+		K.pinta(c, "BALAS" if q == "balas" else {"abajo": "AGARRE", "lado": "RIEL", "carg": "CARGADOR"}.get(q, PZ.nombre_lugar(q)), Vector2(6, 16), 13, K.TEXTO, 0, 600)
+		if on:
+			c.draw_rect(r.grow(-1.0), K.FUERTE, false, 2.0))
+	_tocable(c, func():
+		lugar = q
+		_prueba = ""
+		_toco_lugar = true
+		refrescar())
+	return c
+
+func _tocable(c: Control, f: Callable) -> void:
+	c.mouse_filter = Control.MOUSE_FILTER_PASS
+	c.gui_input.connect(func(ev: InputEvent):
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+			if ev.pressed:
+				c.set_meta("p", ev.position)
+			elif c.has_meta("p") and ev.position.distance_to(c.get_meta("p")) < 14.0:
+				Sfx.play_ui("ui_click", -14.0)
+				f.call())
+
+func _fila_arma(id: String) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(220, 82)
+	var pz: Dictionary = TIENDA.piezas(id)
+	var e := {"t": "weapon", "id": id, "n": 1}
+	c.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, c.size)
+		RUI.pinta_objeto(c, r, e, false, id == arma)
+		K.pinta(c, str(Firearm.all_stats()[id].name), Vector2(7, 17), 15, K.TEXTO, 0, 600)
+		if not pz.is_empty():
+			K.pinta(c, "%d pz" % pz.size(), Vector2(r.size.x - 7, r.size.y - 8), 14, K.FUERTE, 2, 700)
+		if Profile.equipped.get("primary") == id or Profile.equipped.get("secondary") == id:
+			K.pinta(c, "PUESTA", Vector2(7, r.size.y - 8), 13, K.VERDE, 0, 700)
+		if id == arma:
+			c.draw_rect(r.grow(-1.0), K.FUERTE, false, 2.0))
+	WeaponIcons.comun().ready_icon.connect(func(_i): c.queue_redraw())
+	_tocable(c, func(): elegir(id))
+	return c
+
+## Fila de la derecha: foto, nombre, qué hace, y el botón.
+func _fila(ic: String, nom: String, txt: String, marca: String, bt: String, on: bool, puede: bool, fuerte: bool, toca: Callable, hace: Callable) -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", K.caja(Color(0.05, 0.065, 0.084), 2, K.FUERTE if on else Color(K.LINEA, 0.22), 2 if on else 1, 8, 7))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	var f := Control.new()
+	f.custom_minimum_size = Vector2(76, 76)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	f.draw.connect(func(): RUI.pinta_objeto(f, Rect2(Vector2.ZERO, f.size), {"t": "supply", "id": ic, "n": 1}))
+	h.add_child(f)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 2)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(v)
+	var h2 := HBoxContainer.new()
+	h2.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_child(h2)
+	var n := K.texto(nom, 18, K.TEXTO, 700)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	n.clip_text = true
+	h2.add_child(n)
+	h2.add_child(K.texto(marca, 14, RUI.COL[RUI.nivel(ic)].lightened(0.25), 700))
+	var t := K.texto(txt, 14, K.SUAVE, 500)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.add_theme_constant_override("line_spacing", -2)
+	v.add_child(t)
+	if bt != "":
+		var b := K.boton(bt, "", Vector2(0, 38), "fuerte" if fuerte else "", 15)
+		b.disabled = not puede
+		b.pressed.connect(hace)
+		v.add_child(b)
+	if toca.is_valid():
+		_tocable(p, toca)
+	return p
+
+func _fila_pieza(i: String, puesta: bool) -> Control:
+	var f := PZ.ficha(i)
+	var hay := Profile._stash_have("pz_" + i)
+	var pr := int(f.precio)
+	var bt := "SACAR" if puesta else ("PONER" if hay > 0 else ("COMPRAR Y PONER · %s CR" % Armory._fmt(pr)))
+	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("TENÉS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier)), bt, puesta or _prueba == i, puesta or hay > 0 or Profile.credits >= pr, not puesta and hay > 0,
+		func():
+			_prueba = "" if puesta or _prueba == i else i
+			_toco_lugar = true
+			refrescar(),
+		func():
+			_prueba = ""
+			if puesta:
+				TIENDA.desmontar(arma, lugar)
+			elif hay > 0 or TIENDA.comprar("pz_" + i):
+				TIENDA.montar(arma, i)
+			Sfx.play_ui("nf_pieza", -5.0))
+
+func _fila_bala(t: String) -> Control:
+	var k := Ammo.item_id(arma, t)
+	var it := Ammo.item(arma, t)
+	var d: Dictionary = (Ammo.data().shotgun_types if Ammo.is_shotgun(arma) else Ammo.data().types)[t]
+	var hay := Profile.rounds(arma, t)
+	var on := Profile.ammo_type(arma) == t
+	var pr := int(it.get("price", 0))
+	return _fila("ammo:" + k, "%s · %d" % [str(d.name), hay], "Daño ×%.2f · atraviesa ×%.1f. %s" % [float(d.dmg), float(d.pen), str(d.text)], "NIVEL %d" % int(RUI.NIVEL_BALA[t]),
+		"COMPRAR %d · %s CR" % [int(it.get("box", 0)), Armory._fmt(pr)], on, Profile.credits >= pr, false,
+		func(): Profile.select_ammo(arma, t),
+		func():
+			TIENDA.comprar("ammo:" + k)
+			Sfx.play_ui("nf_mochila", -8.0))
+
+## Los cargadores propios mejoran de a 20 % (tres niveles), aparte de la pieza.
+func _fila_resorte() -> Control:
+	var lv := Profile.mag_level(arma)
+	var al := lv >= 3
+	var pr := int(Profile.MAG_PRICE[mini(lv + 1, 3)])
+	return _fila("pz_carg_amp", "Cargadores reforzados · %d de 3" % lv, "Cada nivel suma un 20 %% de tiros. Hoy entran %d." % roundi(float(PZ.cifras(arma, TIENDA.piezas(arma)).mag) * (1.0 + 0.2 * lv)), "+%d %%" % (lv * 20),
+		"AL MÁXIMO" if al else "MEJORAR · %s CR" % Armory._fmt(pr), false, not al and Profile.credits >= pr, false, Callable(), func(): Profile.buy_mag(arma))
+
+func _poner_cifras(pz: Dictionary, ver: Dictionary) -> void:
+	var t := Profile.ammo_type(arma)
+	var a := PZ.cifras(arma, pz, t)
+	var b := PZ.cifras(arma, ver, t)
+	var mx := Armory._maxes()
+	var filas := [
+		["Daño", float(a.damage) * maxf(float(a.pellets), 1), float(b.damage) * maxf(float(b.pellets), 1), mx.dmg, "%d", false],
+		["Firmeza", float(a.recoil), float(b.recoil), mx.recoil, "%.1f°", true],
+		["Precisión", float(a.spread), float(b.spread), mx.spread, "%.1f°", true],
+		["Sin apuntar", float(a.spread) * float(a.get("pz_cadera", 1.0)), float(b.spread) * float(b.get("pz_cadera", 1.0)), mx.spread, "%.1f°", true],
+		["Apuntar rápido", 100.0 * float(a.get("pz_mira", 1.0)), 100.0 * float(b.get("pz_mira", 1.0)), 130.0, "%d %%", false],
+		["Alcance", float(a.range), float(b.range), mx.range, "%d m", false],
+		["Tiros", float(a.mag), float(b.mag), mx.mag, "%d", false],
+		["Se oye a", float(a.get("noise", 40)), float(b.get("noise", 40)), 80.0, "%d m", true]]
+	for f in filas:
+		var c := Control.new()
+		c.custom_minimum_size = Vector2(0, 25)
+		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var k0 := clampf((1.0 - float(f[1]) / float(f[3]) * 0.9) if f[5] else float(f[1]) / float(f[3]), 0.02, 1.0)
+		var k1 := clampf((1.0 - float(f[2]) / float(f[3]) * 0.9) if f[5] else float(f[2]) / float(f[3]), 0.02, 1.0)
+		c.draw.connect(func():
+			var x := 108.0
+			var an := c.size.x - x - 66.0
+			K.pinta(c, f[0], Vector2(0, 17), 15, K.SUAVE, 0, 500, false)
+			c.draw_rect(Rect2(x, 10, an, 5), Color(1, 1, 1, 0.10))
+			c.draw_rect(Rect2(x, 10, an * minf(k0, k1), 5), K.TEXTO)
+			if absf(k1 - k0) > 0.002:
+				c.draw_rect(Rect2(x + an * minf(k0, k1), 10, an * absf(k1 - k0), 5), K.VERDE if k1 > k0 else K.ROJO)
+			K.pinta(c, f[4] % f[2], Vector2(c.size.x, 17), 16, K.TEXTO if absf(k1 - k0) < 0.002 else (K.VERDE if k1 > k0 else K.ROJO), 2, 700, false))
+		_cifras.add_child(c)

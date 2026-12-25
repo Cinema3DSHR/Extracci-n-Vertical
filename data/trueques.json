@@ -1,0 +1,20 @@
+{
+ "_doc": "TRUEQUE: lo que se trae de una incursión y no es dinero se cambia por equipo. da = objeto (id de items.json, «ammo:<calibre>_<tipo>», «eq_…», «pz_…» o «caja» = la caja de seguridad más grande) · n = cuántos (en caja: nivel) · pide = {objeto: cantidad}",
+ "lista": [
+  {"da": "caja", "n": 1, "pide": {"herramienta": 2, "hard_drive": 1, "cobre": 4}},
+  {"da": "caja", "n": 2, "pide": {"prototipo": 1, "documentos": 2, "hard_drive": 2}},
+  {"da": "pz_mira_term", "n": 1, "pide": {"placa_video": 2, "hard_drive": 1, "ram": 4}},
+  {"da": "pz_mira_noct", "n": 1, "pide": {"placa_video": 1, "telefono": 2, "battery": 4}},
+  {"da": "pz_silenciador", "n": 1, "pide": {"herramienta": 2, "cobre": 3}},
+  {"da": "pz_carg_tambor", "n": 1, "pide": {"screws": 10, "herramienta": 1, "cobre": 2}},
+  {"da": "eq_vest_4", "n": 1, "pide": {"placa_rep": 3, "cuadro": 1, "herramienta": 2}},
+  {"da": "eq_helmet_4", "n": 1, "pide": {"notebook": 2, "electronics": 5, "reloj": 1}},
+  {"da": "eq_pack_4", "n": 1, "pide": {"joyas": 1, "whisky": 2, "cigarros": 4}},
+  {"da": "eq_ingle_1", "n": 1, "pide": {"documentos": 2, "reloj": 1}},
+  {"da": "ammo:556_ap", "n": 120, "pide": {"cobre": 3, "screws": 5}},
+  {"da": "ammo:762x39_ap", "n": 120, "pide": {"cobre": 3, "battery": 2}},
+  {"da": "ammo:9x19_ap", "n": 120, "pide": {"cobre": 2, "cigarros": 2}},
+  {"da": "surgical_kit", "n": 2, "pide": {"whisky": 1, "comida": 5}},
+  {"da": "medkit", "n": 2, "pide": {"comida": 6}}
+ ]
+}

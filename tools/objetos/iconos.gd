@@ -31,6 +31,28 @@ func _ready() -> void:
 			var n := EQUIPO.pieza(id, "coyote")
 			if n and (solo == "" or solo == id):
 				await foto(id, n, [Vector3(-0.55, 0.32, -0.8) if id.begins_with("pack") else (Vector3(0.5, 0.55, 1.0) if id.begins_with("belt") else Vector3(0.75, 0.28, 0.8)), 0.0], 0.98)
+		for q in [["lateral_1", "placa_4", Vector3(0.75, 0.35, 0.9)], ["cuello_1", "placa_3", Vector3(0.45, 0.35, -0.9)], ["hombros_1", "placa_2", Vector3(0.35, 0.65, 0.9)], ["ingle_1", "placa_1", Vector3(0.45, 0.12, 0.9)]]:
+			if solo == "" or solo == q[0]:
+				var n := Node3D.new()
+				n.add_child(EQUIPO.pieza(q[1], "coyote"))
+				if q[0] == "hombros_1":                               # el par
+					var o := EQUIPO.pieza(q[1], "coyote")
+					o.transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0.10, 0, -0.10))
+					(n.get_child(0) as Node3D).transform = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-0.13, 0, 0.02))
+					n.add_child(o)
+				await foto(q[0], n, [q[2], 0.0], 0.96)
+	if "piezas" in a:
+		var pd: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/piezas.json"))
+		for id in pd:
+			if str(id).begins_with("_") or (solo != "" and solo != id):
+				continue
+			var n := Node3D.new()
+			for q in ([["carg_cuello", 0.030], ["carg_tambor", 0.0]] if id == "carg_tambor" else [[id, 0.0]]):
+				var o := EQUIPO.objeto(q[0], false)
+				o.set_instance_shader_parameter("tono", Vector3(0.86, 0.86, 0.88))
+				o.position.y = q[1]
+				n.add_child(o)
+			await foto("pz_" + id, n, [Vector3(1.0, 0.35, 0.55) if str(pd[id].s) in ["mira", "boca", "cano", "culata"] else Vector3(1.0, 0.25, 0.75), 0.0], 0.94)
 	if "municion" in a:
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ammo.json"))
 		for c in d.calibers:

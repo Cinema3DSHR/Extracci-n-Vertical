@@ -549,7 +549,7 @@ func _tight(b: Button) -> void:
 			sb.content_margin_right = 3
 			b.add_theme_stylebox_override(st, sb)
 
-func _cls_name(c: String) -> String:
+static func _cls_name(c: String) -> String:
 	for x in CLASSES:
 		if x[0] == c:
 			return str(x[1]).capitalize()

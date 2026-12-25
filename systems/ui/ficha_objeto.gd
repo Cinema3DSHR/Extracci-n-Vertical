@@ -1,0 +1,113 @@
+extends VBoxContainer
+## FICHA de lo elegido (alijo, mochila en partida): nombre, para qué sirve, sus números y los botones de lo que se puede hacer. Sin class_name.
+
+const K := preload("res://systems/ui/kit_ui.gd")
+const REJ := preload("res://systems/inventory/rejilla.gd")
+const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
+const TIENDA := preload("res://systems/inventory/tienda.gd")
+const QUE := {
+	"bandage": "Corta un sangrado leve y repone un poco de vida.", "torniquete": "Corta al instante un sangrado fuerte de brazo o pierna. Es lo más rápido que hay.",
+	"medkit": "Repone mucha vida y cierra heridas. Tarda: buscá dónde cubrirte.", "surgical_kit": "Opera heridas graves. Lento, pero te deja entero.",
+	"inj_life": "Repone 50 de vida en un segundo, de pie y corriendo.", "inj_adrenaline": "Corrés más rápido y sin cansarte durante 15 segundos.",
+	"analgesico": "Quita el dolor: el pulso firme y sin rengueo durante un minuto.", "placa_rep": "Cambia la placa rota del chaleco sin salir del edificio.",
+	"g_frag": "Explota a los 3,5 s: esquirlas a 8 m.", "g_smoke": "Tapa la vista unos 15 s.", "g_stun": "Aturde y encandila al que la mire.", "g_incendiary": "Cierra un paso con fuego.",
+	"mine": "Se activa al pasarle cerca.", "comida": "Se cambia o se vende.", "keycard": "Abre una puerta."}
+
+var _av := ""
+var _av_t := 0.0
+var _e := {}
+var _a := []
+
+func _init() -> void:
+	add_theme_constant_override("separation", 4)
+	custom_minimum_size.x = 384
+
+## Mensaje corto que ocupa la ficha un momento.
+func aviso(t: String) -> void:
+	_av = t
+	_av_t = 2.6
+	_armar()
+func _process(dt: float) -> void:
+	if _av_t > 0.0:
+		_av_t -= dt
+		if _av_t <= 0.0:
+			_av = ""
+			_armar()
+
+func mostrar(e: Dictionary, acciones: Array) -> void:
+	_e = e
+	_a = acciones
+	_armar()
+
+func _armar() -> void:
+	for c in get_children():
+		c.queue_free()
+	if _av != "":
+		add_child(_parrafo(_av, K.FUERTE, 18))
+	if _e.is_empty():
+		if _av == "":
+			add_child(_parrafo("Tocá algo para ver qué es. Dos toques: lo llevás o lo guardás. Manteniendo apretado, lo arrastrás.", K.SUAVE, 16))
+		return
+	var d := datos(_e)
+	var t := K.texto(d[0], 21, K.TEXTO, 700)
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	add_child(t)
+	if d[1] != "":
+		add_child(_parrafo(d[1], RUI.COL[RUI.nivel_e(_e)].lightened(0.25), 15))
+	if d[2] != "" and _av == "":
+		add_child(_parrafo(d[2], K.SUAVE, 15))
+	var aire := Control.new()
+	aire.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(aire)
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 6)
+	f.add_theme_constant_override("v_separation", 6)
+	add_child(f)
+	for q in _a:
+		var b := K.boton(q[0], q[1], Vector2(0, 42), "fuerte" if q[3] else "", 16)
+		b.disabled = not q[4]
+		b.pressed.connect(q[2])
+		f.add_child(b)
+
+func _parrafo(t: String, c: Color, n: int) -> Label:
+	var l := K.texto(t, n, c, 500)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_constant_override("line_spacing", -2)
+	return l
+
+## [nombre, números, para qué sirve]
+static func datos(e: Dictionary) -> Array:
+	var id := str(e.id)
+	if str(e.t) in ["weapon", "wslot"]:
+		id = PZ.id_arma(id, TIENDA.piezas(id))
+	elif str(e.t) in ["gear", "worn"]:
+		id = "eq_" + id
+	if id.begins_with("w_"):
+		var ar := id.substr(2).get_slice("+", 0)
+		var pz := PZ.de_id(id)
+		var s := PZ.cifras(ar, pz)
+		return [str(Firearm.all_stats()[ar].name), "%s · %d de daño · %d tiros · patada %.1f°" % [str(s.get("caliber", "")), int(s.damage), int(s.mag), float(s.recoil)],
+			" · ".join(pz.values().map(func(i): return PZ.nombre(i))) if not pz.is_empty() else "Sin piezas: se le ponen en ARMAS."]
+	if id.begins_with("eq_"):
+		var g := Gear.def(id.substr(3))
+		var p := []
+		if float(g.get("prot", 0)) > 0.0:
+			p.append("frena %d %%" % int(float(g.prot) * 100.0))
+		if float(g.get("dur", 0)) > 0.0:
+			p.append("aguanta %d de %d" % [int(e.get("dur", g.dur)), int(g.dur)])
+		if int(g.get("slots", 0)) > 0:
+			p.append("%d casillas" % int(g.slots))
+		return [str(g.name), " · ".join(p), str(g.get("d", ""))]
+	if id.begins_with("ammo:") or id.begins_with("ammo_"):
+		var k := id.substr(5)
+		var it: Dictionary = Ammo.data().items.get(k, {})
+		var tp: Dictionary = (Ammo.data().shotgun_types if str(it.get("caliber", "")).begins_with("12") else Ammo.data().types).get(str(it.get("type", "std")), {})
+		return [str(it.get("name", k)), "NIVEL %d · daño ×%.2f · atraviesa ×%.1f" % [RUI.nivel(id), float(tp.get("dmg", 1)), float(tp.get("pen", 1))], str(tp.get("text", ""))]
+	if id.begins_with("pz_"):
+		var f := PZ.ficha(id.substr(3))
+		return [str(f.n), "%s · nivel %d" % [PZ.nombre_lugar(str(f.s)), int(f.tier)], str(f.d)]
+	var df := REJ.def(id)
+	var v := int(df.get("value", 0))
+	return ["%s%s" % [str(df.get("name", id)), "  ×%d" % int(e.n) if int(e.get("n", 1)) > 1 else ""], "vale %s CR%s" % [Armory._fmt(v), " cada uno" if int(e.get("n", 1)) > 1 else ""] if v > 0 and not QUE.has(id) else "", str(QUE.get(id, df.get("d", "Se vende o se cambia en el trueque de la tienda.")))]

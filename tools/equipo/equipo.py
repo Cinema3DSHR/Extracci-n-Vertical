@@ -1,6 +1,6 @@
 """MOCHILAS, CASCOS, CINTURONES Y PLACAS del operador, hechos en Blender: tela simulada (se infla y se arruga entre costuras), cintas MOLLE, hebillas, cierres → malla liviana + dibujo
 de detalle y relieve. Sin render: el detalle se hornea con rayos sobre la malla fina (BVH), en segundos.
-  blender -b --factory-startup --python tools/equipo/equipo.py -- <pack_1…4 | helmet_1…4 | belt_1…3 | placa_1…3 | funda_1> <carpeta de salida> [malla]
+  blender -b --factory-startup --python tools/equipo/equipo.py -- <pack_1…4 | helmet_1…4 | belt_1…3 | placa_1…4 | vest_1…4 | funda_1> <carpeta de salida> [malla]
 Sale <id>.glb (una superficie; UV = detalle, UV2 = tela en metros), <id>_d.png (R tono, 0,5 = neutro · G qué es tela de camuflaje · B brillo) y <id>_n.png (relieve).
 La tela la pinta el juego (systems/actor/equipo.gd + tela.gdshader) con el camuflaje elegido. Ejes de Blender: x = izquierda-derecha, -y = adelante, z = arriba."""
 import bpy, bmesh, sys, math, random, os
@@ -222,6 +222,40 @@ def placa(n):
     if n == 3:                                                           # cuello alto por atrás y a los costados (origen = la base del cuello)
         def f(u, v): a = math.radians(62 + 236 * u); c = math.cos(a); h = 0.058 * (0.55 + 0.45 * rampa(62, 120, min(62 + 236 * u, 298 - 236 * u))); r = 0.093 + 0.012 * v; return Vector((r * 1.02 * math.sin(a), -r * c + 0.004, 0.018 + h * v - 0.012 * c)), Vector((math.sin(a), -c, 0))
         o = cascaron(f, 80, 18, 0.015); borde(f)
+    if n == 4:                                                           # placas laterales, debajo de los brazos (origen = el eje del cuerpo a 1,17 m)
+        for s in (-1, 1):
+            def f(u, v): a = math.radians(s * (57 + 66 * u)); x = math.sin(a); y = -math.cos(a); c = 0.012 * max(0, abs(u - 0.5) * 2 - 0.7) / 0.3; z = 0.085 - c - (0.170 - 2 * c) * v; return Vector((0.186 * x, 0.156 * y, z)), Vector((x / 0.186, y / 0.156, 0)).normalized()
+            o = cascaron(f, 26, 26, 0.020); borde(f)
+            for v in (0.24, 0.50, 0.76): banda([f(u / 24, v)[0] + f(u / 24, v)[1] * (0.0150 + 0.0024 * abs(math.sin(math.pi * u / 4))) for u in range(1, 24)], 0.024, 0.003, CINTA, (0, 0, 1), False, 3)
+            for v in (0.24, 0.76):                                       # correas que la atan al chaleco, adelante y atrás
+                for a0, a1 in ((34, 60), (120, 146)): banda([Vector((0.180 * math.sin(math.radians(s * a)), -0.152 * math.cos(math.radians(a)), 0.085 - 0.17 * v)) for a in range(a0, a1 + 1, 6)], 0.024, 0.004, CINTA, (0, 0, 1), False, 3)
+
+# ================================================================================================ CHALECOS (los puestos vienen con cada operador; éste es el de la foto y el que queda en el piso)
+def chaleco(n):
+    global BA, BB
+    BA, BB = 0.168, 0.128; e = {1: 0.016, 2: 0.024, 3: 0.028, 4: 0.034}[n]; alto = {1: 0.40, 2: 0.33, 3: 0.35, 4: 0.40}[n]; ab = {1: 74, 2: 56, 3: 58, 4: 62}[n]; Z = 0.175
+    def pano(s):
+        def f(u, v):
+            a = math.radians((u * 2 - 1) * ab); h = abs(u * 2 - 1); esc = 0.075 * max(0, 1 - (h / 0.52) ** 2) ** 0.5 if s < 0 else 0.030 * max(0, 1 - (h / 0.52) ** 2) ** 0.5; sis = 0.125 * rampa(0.60, 1.0, h) ** 1.5; z1 = Z - esc - sis; z0 = Z - alto + 0.018 * rampa(0.80, 1.0, h)
+            z = z1 + (z0 - z1) * v; x, y = math.sin(a), math.cos(a); return Vector((BA * x, s * BB * y, z)), Vector((x / BA, s * y / BB, 0)).normalized()
+        cascaron(f, 44, 46, e); tubo([f(u, v)[0] for u, v in [(k / 16, 0) for k in range(16)] + [(1, k / 12) for k in range(12)] + [(1 - k / 16, 1) for k in range(16)] + [(0, 1 - k / 12) for k in range(12)]], 0.0055, CINTA, True, 3)
+        return f
+    F, D = pano(-1), pano(1); al = e / 2 + 0.006
+    for s in (-1, 1): banda([(s * 0.098, -BB * 0.86 - 0.006, Z - 0.055), (s * 0.100, -BB * 0.74, Z + 0.010), (s * 0.102, -0.050, Z + 0.052), (s * 0.103, 0.0, Z + 0.060), (s * 0.102, 0.050, Z + 0.052), (s * 0.100, BB * 0.76, Z + 0.010), (s * 0.098, BB * 0.88 + 0.006, Z - 0.050)], 0.058, 0.016 if n > 1 else 0.012, TELA, (1, 0, 0)); caja((s * 0.102, 0, Z + 0.070), (0.046, 0.070, 0.006), CINTA, 0.002)
+    zc = Z - alto + 0.085                                                # faja lateral
+    for s in (-1, 1):
+        banda([Vector((BA * 1.03 * math.sin(math.radians(s * a)), -BB * 1.05 * math.cos(math.radians(a)), zc)) for a in range(int(ab) - 10, 191 - int(ab), 8)], 0.125 if n > 2 else 0.080, 0.010, TELA, (0, 0, 1), False, 3)
+        if n > 1:
+            for z in ((-0.036, 0.0, 0.036) if n > 2 else (-0.020, 0.020)): banda([Vector((BA * 1.075 * math.sin(math.radians(s * a)), -BB * 1.09 * math.cos(math.radians(a)), zc + z)) for a in range(int(ab) - 8, 189 - int(ab), 8)], 0.022, 0.003, CINTA, (0, 0, 1), False, 3)
+    filas = {1: (), 2: (0.52,), 3: (0.42, 0.56), 4: (0.36, 0.48, 0.60)}[n]
+    for v in filas: banda([F(u / 28, v)[0] + F(u / 28, v)[1] * (al + 0.0024 * abs(math.sin(math.pi * u / 4))) for u in range(3, 26)], 0.024, 0.003, CINTA, (0, 0, 1), False, 3)
+    if n == 1:
+        for v in (0.44, 0.60): banda([F(u / 28, v)[0] + F(u / 28, v)[1] * al for u in range(4, 25)], 0.036, 0.003, CINTA, (0, 0, 1), False, 3)
+    p, q = F(0.5, 0.20); caja(p + q * al, (0.100, 0.004, 0.038), GOMA, 0.001)                      # velcro del nombre
+    zb = Z - alto + 0.082
+    if n == 2: [grupo(cargador, a, al, zb) for a in (-28, 0, 28)]
+    if n == 3: [grupo(cargador, a, al, zb) for a in (-42, -15, 12)]; grupo(botiquin, 47, al + 0.002, zb + 0.004); grupo(radio, -52, al, zb + 0.115)
+    if n == 4: [grupo(cargador, a, al, zb) for a in (-50, -25, 0, 25)]; grupo(botiquin, 56, al + 0.002, zb + 0.004); grupo(radio, -50, al, zb + 0.150); grupo(granada, 42, al, zb + 0.140); grupo(torniquete, 0, al, zb + 0.100)
 
 # ================================================================================================ HORNEADO
 def ordenar_uv(f, uv):
@@ -310,12 +344,13 @@ n = int(QUE[-1])
 if QUE.startswith("pack"): mochila(n); LADO = 512; CARAS = {1: 1300, 2: 1700, 3: 2100, 4: 2300}[n]
 elif QUE.startswith("belt"): cinturon(n); LADO = 512; CARAS = {1: 1100, 2: 1600, 3: 2100}[n]
 elif QUE.startswith("funda"): funda(); LADO = 256; CARAS = 900
-elif QUE.startswith("placa"): placa(n); LADO = 256; CARAS = {1: 260, 2: 420, 3: 380}[n]
+elif QUE.startswith("placa"): placa(n); LADO = 256; CARAS = {1: 260, 2: 420, 3: 380, 4: 460}[n]
+elif QUE.startswith("vest"): chaleco(n); LADO = 512; CARAS = {1: 1300, 2: 1700, 3: 2200, 4: 2500}[n]
 else: casco(n); LADO = 512; CARAS = {1: 900, 2: 1300, 3: 1700, 4: 1700}[n]
 if "malla" in sys.argv:                                                 # sólo mirar la malla fina (Workbench, sin render)
     ESC.render.engine = "BLENDER_WORKBENCH"; ESC.display.shading.light = "STUDIO"; ESC.display.shading.show_cavity = True; ESC.display.shading.color_type = "OBJECT"; ESC.render.resolution_x = 1500; ESC.render.resolution_y = 560
     COL = {TELA: (0.42, 0.44, 0.34, 1), CINTA: (0.33, 0.35, 0.27, 1), PLAST: (0.05, 0.05, 0.06, 1), METAL: (0.5, 0.5, 0.5, 1), GOMA: (0.09, 0.09, 0.1, 1), COLCHON: (0.25, 0.3, 0.25, 1), VIDRIO: (0.1, 0.25, 0.4, 1), ROJO: (0.7, 0.03, 0.03, 1), BLANCO: (0.9, 0.9, 0.9, 1)}
-    base = list(ALTAS); centro = Vector({"pa": (0, 0.08, 0), "he": (0, OY, 0.10), "be": (0, 0, 0), "fu": (-0.05, 0, -0.09), "pl": ((0, -0.15, -0.05), (0.09, 0, 0), (0, 0, 0.04))[n - 1] if QUE[0] == "p" and QUE[1] == "l" else 0}[QUE[:2]]); T_ = {"pa": 0.85, "he": 0.42, "be": 0.56, "fu": 0.42, "pl": 0.30}[QUE[:2]]
+    base = list(ALTAS); centro = Vector({"pa": (0, 0.08, 0), "he": (0, OY, 0.10), "be": (0, 0, 0), "fu": (-0.05, 0, -0.09), "pl": ((0, -0.15, -0.05), (0.09, 0, 0), (0, 0, 0.04), (0, 0, 0))[n - 1] if QUE[0] == "p" and QUE[1] == "l" else (0, 0, 0), "ve": (0, 0, 0)}[QUE[:2]]); T_ = {"pa": 0.85, "he": 0.42, "be": 0.56, "fu": 0.42, "pl": 0.30 if n < 4 else 0.52, "ve": 0.62}[QUE[:2]]
     for k, g in enumerate((160, 215, 270, 20) if QUE[:2] == "pa" else (-35, 60, 150, 0)):
         for o in base:
             c = o.copy(); c.data = o.data.copy(); c.data.transform(Matrix.Translation(Vector((k * T_ - 1.5 * T_, 0, 0))) @ Matrix.Rotation(math.radians(g), 4, "Z") @ Matrix.Translation(-centro)); c.color = COL[o["mat"]]; ESC.collection.objects.link(c)

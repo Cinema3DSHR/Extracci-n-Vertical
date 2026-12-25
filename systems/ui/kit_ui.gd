@@ -116,8 +116,11 @@ static func fondo(padre: Control, foto := "contenedores_adentro", luz := 0.3) ->
 
 ## Foto de costado de un arma (tools/ui/iconos_armas.gd); null si no hay.
 static func arma(id: String) -> Texture2D:
-	var r := "res://systems/ui/armas/%s.webp" % id
-	return load(r) if ResourceLoader.exists(r) else null
+	var k := "arma:" + id                             # guardada: lo que se dibuja a mano (draw_texture_rect) no retiene la textura
+	if not _i.has(k):
+		var r := "res://systems/ui/armas/%s.webp" % id
+		_i[k] = load(r) if ResourceLoader.exists(r) else null
+	return _i[k]
 
 ## Encabezado común: volver · título · créditos y nivel a la derecha. Devuelve la fila (para agregarle cosas).
 static func cabeza(titulo: String, volver: Callable, creditos := true) -> HBoxContainer:
