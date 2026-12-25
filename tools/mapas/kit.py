@@ -7,6 +7,7 @@ Ejes: x al este, z al sur, y arriba (m). Rot en grados, sentido horario visto de
 PIEZAS («partes»): {"s": forma, "m": material, "tag", "solid", ...}
   box · cyl · sph   "c": [x, z], "y0", "t": [ancho_x, alto, fondo_z], "rot", opcional "r3": [grados_x, grados_z] (inclinación alrededor del centro)
   cartel            como box, con "texto" y "sub"
+  dib               una cara con un dibujo de Cinema3DSHR/prerender/mapas/dibujos.py ("dib": nombre): "cara" f = de frente (mira al sur) · t = acostado; "uv" = recorte
   seg               barra entre "a": [x,y,z] y "b": [x,y,z], "d": diámetro ("q": true = sección cuadrada)
   prisma            "pts": [[x,z]...] extruido desde "y0" con alto "h"
   torno             perfil [[radio, y]...] girado alrededor de (c, y0); "eje": "y" (vertical) | "x" | "z" (acostado)
@@ -19,6 +20,8 @@ import json, math, os, random, sys
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.join(AQUI, "..", "..")
 MODELOS = json.load(open(os.path.join(AQUI, "modelos.json")))
+try: sys.path.insert(0, os.path.join(RAIZ, "..", "Cinema3DSHR", "prerender", "mapas")); from dibujos import DIB as DIBUJOS      # medidas de los dibujos (viven con el horneado)
+except ImportError: DIBUJOS = {}
 PELDANO = 0.177                 # alto de escalón
 HUELLA_MIN = 0.26               # huella mínima (pendiente ≤ 34°)
 
@@ -112,6 +115,11 @@ class Mapa:
     def cartel(self, texto, x, z, y, rot, w=1.6, h=0.42, m="cartel", sub=""):
         """Cartel en una pared: rot 0 = mira al sur (+z), 90 = mira al oeste, 180 = al norte, −90 = al este."""
         return self.P("cartel", x, z, y, w, h, 0.03, m, False, rot, "cartel", texto=texto, sub=sub)
+
+    def dib(self, n, x, z, y, rot=0.0, w=None, h=None, cara="f", tag="dibujo", **kw):
+        """Dibujo pegado (libros, pantallas, afiches, alfombras). Sin medidas toma las reales del dibujo; rot como en cartel."""
+        a, b = DIBUJOS[n][:2]; w, h = w or a, h or b
+        return self.P("dib", x, z, y, w, h if cara == "f" else 0.004, 0.004 if cara == "f" else h, "dib", False, rot, tag, dib=n, cara=cara, **kw)
 
     def pintado(self, texto, x, z, y, w, h, rot=0.0, m="pintura_blanca"):
         """Texto pintado en el piso (se lee mirando al norte con rot 0)."""
@@ -660,5 +668,5 @@ class Planta:
         for r in self.rooms:
             n, x0, z0, x1, z1, mp = r[:6]
             if n not in sin_piso: M.piso(x0, z0, x1, z1, self.y, mp, n, self.losa, self.m_losa)
-            if self.techo and n not in sin_techo: M.techo(x0, z0, x1, z1, self.y + self.h, self.cielo, 0.1, self.m_techo)
+            if self.techo and n not in sin_techo: M.techo(x0, z0, x1, z1, self.y + self.h, getattr(M, "cielos", {}).get(n, self.cielo), 0.1, self.m_techo)
             if ambientes: M.ambiente(n, x0, z0, x1, z1, self.y, alto_amb or (self.h + 0.2))

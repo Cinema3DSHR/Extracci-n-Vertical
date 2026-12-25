@@ -102,7 +102,7 @@ class Modulo(Mapa):
             k = min(3.0, max(1.0, (1.35 + 1.15 * sp) / E))
             for q in l: q["e"] = _r(q["e"] * k, 1)
     def cerrar(s, **extra):
-        s.interruptores(); s.sin_pisadas(); s.nivelar()
+        s.interruptores(); __import__("vestir").vestir(s); s.sin_pisadas(); s.nivelar()
         if s.zf: s.zonas_fijas = s.zf
         for l in s.luces:                                       # al cortar la luz siguen pantallas, neones y emergencia; las lámparas (blancas y cálidas) no
             c = l["color"]

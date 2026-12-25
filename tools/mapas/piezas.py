@@ -4,6 +4,11 @@ import math, random
 B = lambda x, z, y0, w, h, d, m, solid=False, rot=0.0, **k: dict({"s": "box", "c": [x, z], "y0": y0, "t": [w, h, d], "rot": rot, "m": m, "solid": solid, "tag": ""}, **k)
 C = lambda x, z, y0, dia, h, m, solid=False, **k: dict({"s": "cyl", "c": [x, z], "y0": y0, "t": [dia, h, dia], "rot": 0.0, "m": m, "solid": solid, "tag": ""}, **k)
 E = lambda x, z, y0, w, h, d, m, **k: dict({"s": "sph", "c": [x, z], "y0": y0, "t": [w, h, d], "rot": 0.0, "m": m, "solid": False, "tag": ""}, **k)
+def DB(n, x, z, y0, w=None, h=None, cara="f", rot=0.0, **k):
+    """Dibujo en un mueble (dibujos.py): «f» de frente, mira a +z · «t» acostado, se lee desde +z."""
+    from kit import DIBUJOS
+    a, b = DIBUJOS[n][:2]; w, h = w or a, h or b
+    return dict({"s": "dib", "dib": n, "cara": cara, "c": [x, z], "y0": y0, "t": [w, h if cara == "f" else 0.004, 0.004 if cara == "f" else h], "rot": rot, "m": "dib", "solid": False, "tag": ""}, **k)
 SG = lambda a, b, d, m, **k: dict({"s": "seg", "a": list(a), "b": list(b), "d": d, "m": m, "solid": False, "tag": ""}, **k)
 T_ = lambda x, z, y0, perfil, m, eje="y", lados=24, **k: dict({"s": "torno", "c": [x, z], "y0": y0, "perfil": perfil, "eje": eje, "lados": lados, "m": m, "solid": False, "tag": ""}, **k)
 INV = lambda x, z, y0, w, h, d, **k: dict({"s": "box", "c": [x, z], "y0": y0, "t": [w, h, d], "rot": 0.0, "m": "", "solid": True, "invis": True, "tag": ""}, **k)
