@@ -376,7 +376,7 @@ func _avanzar() -> void:
 				p.set_meta("inst", s)
 				s.puertas.append(p)
 				doors.append(p)
-				p.tenir(_luz_puerta(p))
+				_tenir_puerta(p)
 				_ver_puerta(p, s)
 			else:
 				_cola.pop_front()
@@ -463,7 +463,7 @@ func mirar_con(v: int) -> void:
 	for s in insts:
 		if s.nodo != null:
 			for p in s.puertas:
-				p.tenir(_luz_puerta(p))
+				_tenir_puerta(p)
 
 func _elegir_dibujo() -> void:
 	var x: bool = vision > 0 or haces[0][2] > 0.0 or haces[1][2] > 0.0
@@ -662,15 +662,12 @@ func _poner_luz(s: Inst, a: int, w: float) -> void:
 	s.luz[a] = Vector4(l.x, l.y, l.z, w)
 	_repintar(s)
 
-## Una puerta está entre dos ambientes: se tiñe con el más claro… del lado de quien mira no se distingue y así nunca queda una hoja negra contra una luz.
-func _luz_puerta(p) -> Color:
-	var n: Vector3 = p.hinge.global_basis.z * 0.5
-	var c: Vector3 = p.reg.p + Vector3(0, 1, 0)
-	var a := tinte(c + n)
-	var b := tinte(c - n)
-	if vision == 1: return Color(0.30, 1.25, 0.42)
-	if vision == 2: return Color(0.20, 0.23, 0.30)
-	return a if a.get_luminance() > b.get_luminance() else b
+## Una puerta está entre dos ambientes: cada cara lleva la luz del suyo.
+func _tenir_puerta(p) -> void:
+	var n := Vector3.BACK if str(p.reg.ori) == "h" else Vector3.RIGHT
+	var c: Vector3 = p.reg.p + Vector3.UP
+	var x := Color(0.30, 1.25, 0.42) if vision == 1 else Color(0.20, 0.23, 0.30)
+	p.tenir(x if vision > 0 else tinte(c + n * 0.5), x if vision > 0 else tinte(c - n * 0.5), n)
 
 # ------------------------------------------------------------------------------------------------ cuadro a cuadro
 
@@ -781,7 +778,7 @@ func _repintar(s: Inst) -> void:
 	for q in s.mats:
 		q[0].set_shader_parameter("luz", s.luz)
 	for p in s.puertas:
-		p.tenir(_luz_puerta(p))
+		_tenir_puerta(p)
 
 func transparentes() -> Array[RID]:
 	return []

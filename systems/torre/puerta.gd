@@ -28,6 +28,18 @@ uniform sampler2D img : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 luz : source_color = vec3(1.0);
 void fragment() { ALBEDO = texture(img, UV).rgb * luz; }"""
 static var _sh: Shader
+## La hoja puesta en un vano: cada cara toma la luz del ambiente al que mira; abierta, la del ambiente en el que quedó.
+const DOS := """shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D img : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec3 luz : source_color = vec3(1.0);
+uniform vec3 luz_b : source_color = vec3(1.0);
+uniform vec3 vano;
+uniform vec3 mira;
+varying float lado;
+void vertex() { lado = dot(normalize(MODEL_NORMAL_MATRIX * NORMAL), mira) + 6.0 * dot((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - vano, mira); }
+void fragment() { ALBEDO = texture(img, UV).rgb * (lado > 0.0 ? luz : luz_b); }"""
+static var _sh2: Shader
 static func material(tex: Texture2D) -> ShaderMaterial:
 	if _sh == null:
 		_sh = Shader.new()
@@ -111,10 +123,17 @@ func armar(r: Dictionary, donde: Vector3, rot: float, t) -> void:
 			if c is CollisionShape3D:
 				c.disabled = true
 
-func tenir(c: Color) -> void:
+func tenir(a: Color, b: Color, mira: Vector3) -> void:
+	if _sh2 == null:
+		_sh2 = Shader.new()
+		_sh2.code = DOS
 	for m in _mats:
 		if m is ShaderMaterial:
-			m.set_shader_parameter("luz", c)
+			m.shader = _sh2
+			m.set_shader_parameter("luz", a)
+			m.set_shader_parameter("luz_b", b)
+			m.set_shader_parameter("vano", reg.p)
+			m.set_shader_parameter("mira", mira)
 
 func prompt_for(a: Actor) -> String:
 	if llave != "" and locked:

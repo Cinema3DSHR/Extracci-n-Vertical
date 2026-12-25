@@ -59,6 +59,7 @@ func _ready() -> void:
 	for h in hitboxes:
 		h.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 	damaged.connect(_impacto)
+	dismembered.connect(func(j: String, _i: Dictionary): EQUIPO.sin_miembro(self, j))       # la funda o la hombrera se van con lo que se pierde
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	wall_min_slide_angle = 0.0                    # de fábrica son 15°: chocar casi de frente un canto (marco, columna, contenedor) lo dejaba clavado; así siempre resbala
 	collision_mask = 1 | 8 | 2
