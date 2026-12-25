@@ -11,6 +11,7 @@ extends Node3D
 
 const MV := preload("res://systems/actor/c90_moves.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const SH_BRAZO := preload("res://systems/render/brazo_1p.gdshader")
 const SH_ARMA := preload("res://systems/render/arma_1p.gdshader")
 const SH_CLIP := preload("res://systems/render/arma_1p_clip.gdshader")
@@ -578,8 +579,10 @@ func _process(dt: float) -> void:
 		_sin_arma(bj, cuerpo_a_cuerpo, acc)
 	if _granada > 0.0:
 		_lanzar(acc)
-	elif _objs.has("granada"):
-		_objs.granada.visible = false
+	else:
+		for n in _objs:
+			if str(n).begins_with("g_"):
+				_objs[n].visible = false
 	_efectos(dt)
 
 ## CAMBIO DE HOMBRO (dueño 24/12/2026: «las manos cambian de agarre: la izquierda pasa al agarre de la derecha y la derecha al revés»). El arma cruza por delante
@@ -1022,27 +1025,43 @@ func _sin_arma(bj: float, pega: bool, acc: String) -> void:
 	_der.poner(de[0], de[1], Vector3(0.20, -0.27, 0.05), Vector3(0.6, -1.0, 0.1))
 	_izq.poner(iz[0], iz[1], Vector3(0.20, -0.27, 0.05), Vector3(0.6, -1.0, 0.1))
 
-## La derecha muestra la granada, la lleva atrás y la suelta a los 0,42 s del clip (c90_actor la crea en ese momento).
+## La derecha muestra la granada, la izquierda le saca el seguro, la lleva atrás y la suelta en el mismo instante en que c90_actor la crea (ActorS.SUELTA).
 func _lanzar(acc: String) -> void:
 	var t := _toma(datos().get("_granada", {}), "m")
 	if t.is_empty():
 		return
 	var k := 0.0
+	var tc := 0.0
 	if acc == "throw_grenade" and jugador._stow_hold <= 0.0 and jugador.ap.current_animation == "throw_grenade":
-		k = clampf(float(jugador.ap.current_animation_position) / 0.42, 0.0, 3.0)
+		tc = float(jugador.ap.current_animation_position) / maxf(float(jugador.ap.current_animation_length), 0.01)
+		k = clampf((tc - 0.30) / (ActorS.SUELTA - 0.30), 0.0, 3.0)
 	var ent := _suave(_granada)
 	var p := Vector3(0.135, -0.120, -0.330).lerp(Vector3(0.215, 0.020, -0.180), _tramo(k, 0.0, 0.62)).lerp(Vector3(0.050, 0.035, -0.560), _tramo(k, 0.66, 1.0)).lerp(Vector3(0.02, -0.38, -0.42), _tramo(k, 1.05, 1.9))
 	p.y -= (1.0 - ent) * 0.32
 	var b := Basis.from_euler((Vector3(20, 14, -10).lerp(Vector3(62, 6, -4), _tramo(k, 0.0, 0.62)).lerp(Vector3(-46, 16, 0), _tramo(k, 0.66, 1.0))) * G)
 	var x := Transform3D(b, p)
-	var o := _mostrar_obj("granada", k < 1.0)
+	var que := "g_" + str(jugador.grenade_kind)
+	for n in _objs:
+		if str(n).begins_with("g_") and n != que:
+			_objs[n].visible = false
+	var o := _mostrar_obj(que, k < 1.0)
 	o.transform = x
+	if tc > 0.02 and tc < 0.36:                                         # la izquierda toma la anilla y la arranca
+		var ll := _tramo(tc, 0.03, 0.14)
+		var tira := _tramo(tc, 0.20, 0.34)
+		var iz := _libre(Vector3(0.19, -0.42, -0.26).lerp(Vector3(0.075 - p.x, p.y + 0.045, p.z + 0.030), ll) + Vector3(0.26, -0.20, 0.06) * tira, Vector3(-0.50, 0.40, -0.77), Vector3(-0.90, -0.25, 0.20), 0.85)      # (la izquierda se da espejada)
+		_izq.nodo.visible = true
+		_izq.poner(iz[0], iz[1], Vector3(0.20, -0.27, 0.05), Vector3(0.6, -1.0, 0.1))
 	var ab: PackedFloat32Array = _libre(Vector3.ZERO, Vector3.UP, Vector3.FORWARD, 0.05)[1]
 	var d: PackedFloat32Array = t[1]
 	if k > 0.96:
 		d = _mano_mezcla(t, [t[0], ab], _tramo(k, 0.96, 1.15))[1]
 	_der.nodo.visible = true
 	_der.poner(x * (t[0] as Transform3D), d, Vector3(0.20, -0.22, 0.05), Vector3(0.8, -0.8, 0.1))
+
+## De dónde sale la granada (mundo): donde se la vio por última vez en la mano.
+func sale_granada() -> Vector3:
+	return al_mundo(Vector3(0.050, 0.055, -0.560))
 
 # ================================================================ PIEZAS Y EFECTOS
 
@@ -1178,15 +1197,12 @@ func _mostrar_obj(n: String, on: bool) -> Node3D:
 			"cartucho":
 				pon.call(_cil(0.0102, 0.0102, 0.054), Vector3(0, 0, -0.007), Color("a32018"), 0.35, Vector3(PI * 0.5, 0, 0))
 				pon.call(_cil(0.0108, 0.0104, 0.014), Vector3(0, 0, 0.027), Color("c79a45"), 0.9, Vector3(PI * 0.5, 0, 0))
-			"granada":
-				var s := SphereMesh.new()
-				s.radius = 0.031
-				s.height = 0.080
-				s.radial_segments = 20
-				s.rings = 10
-				pon.call(s, Vector3.ZERO, Color("3c452c"), 0.25)
-				pon.call(_cil(0.011, 0.012, 0.022), Vector3(0, 0.046, 0), Color("55585a"), 0.6)
-				pon.call(_caja(0.010, 0.056, 0.004), Vector3(0, 0.026, 0.034), Color("6c7072"), 0.6, Vector3(-0.16, 0, 0))
+			_ when n.begins_with("g_"):
+				var mi := EQUIPO.objeto(n, true)
+				if mi:
+					_preparar(mi)
+					mi.position = -mi.mesh.get_aabb().get_center() + Vector3(0, 0.012 if n == "g_frag" else 0.0, 0)
+					r.add_child(mi)
 			"cuchillo":
 				pon.call(_cil(0.0125, 0.0145, 0.115), Vector3(0, -0.0025, 0), Color("1c1d1f"), 0.15)
 				pon.call(_caja(0.022, 0.008, 0.052), Vector3(0, 0.059, 0), Color("2b2d30"), 0.5)

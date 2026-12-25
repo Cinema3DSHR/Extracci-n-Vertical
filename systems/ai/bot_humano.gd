@@ -635,8 +635,8 @@ static func _pitch_granada(d: float) -> float:
 	for i in 14:
 		var e := -0.55 + i * 0.1
 		var vy := 3.2 + 9.0 * sin(e)
-		var t := (vy + sqrt(vy * vy + 2.0 * 9.8 * 1.5)) / 9.8
-		var x := 9.0 * cos(e) * t + 1.2                          # rueda un poco
+		var t := (vy + sqrt(vy * vy + 2.0 * 9.8 * 1.65)) / 9.8
+		var x := 9.0 * cos(e) * t + 1.45                         # sale de la mano, adelante, y rueda un poco
 		if absf(x - d) < md:
 			md = absf(x - d)
 			mejor = e

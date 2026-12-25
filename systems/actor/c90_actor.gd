@@ -844,11 +844,49 @@ func _action(anim_name: String, speed := 1.0, done := Callable(), events := []) 
 
 ## Granada: el Actor base escondía el arma durante el lanzamiento; acá el fusil se ve y va primero a la espalda (throw_grenade es
 ## «espalda» en c90_anim_set.ARMA: el brazo derecho lanza, el izquierdo equilibra; ninguno puede sostener el fusil).
+## La granada va en la mano desde que la saca del cinturón y sale en el cuadro en que la mano va más rápido hacia adelante (SUELTA, medido con
+## tests/granada.tscn). Antes salía al 42 % del clip, con el brazo todavía atrás (dueño 25/12: «a veces tira la granada antes»).
+const SUELTA := 0.578
+const SACA := 0.13
 func _throw_grenade() -> void:
 	super._throw_grenade()
-	var w := weapon()
-	if w and _action_anim == "throw_grenade":
-		w.visible = true
+	if _action_anim != "throw_grenade":
+		return
+	if weapon():
+		weapon().visible = true
+	for e in _action_events:
+		e[0] = SUELTA
+	_objeto_mano("g_" + grenade_kind)
+
+var _mano_obj: BoneAttachment3D = null
+var _mano_clip := ""
+
+## Pone un objeto en la mano derecha mientras dure la acción en curso ("" = nada).
+func _objeto_mano(id: String) -> void:
+	if _mano_obj != null and is_instance_valid(_mano_obj):
+		_mano_obj.queue_free()
+	_mano_obj = EQUIPO.en_mano(self, id) if id != "" and skel != null else null
+	_mano_clip = _action_anim
+	if _mano_obj:
+		_mano_obj.visible = false
+
+func _ver_objeto() -> void:
+	if _mano_obj == null:
+		return
+	if state == State.DEAD or (_action_anim != _mano_clip and state != State.ACTION):
+		_objeto_mano("")
+		return
+	var t := ap.current_animation_position / maxf(ap.current_animation_length, 0.01) if ap.current_animation != "" else 0.0
+	_mano_obj.visible = not (is_player and brazos != null and brazos.activo) and _stow_hold <= 0.0 and (_mano_clip != "throw_grenade" or t > SACA)
+
+## Vendas, botiquín, inyecciones: se ven en la mano mientras se usan.
+func use_medical(item := "", target := -1) -> bool:
+	if item == "":
+		item = _pick_medical()
+	if not super.use_medical(item, target):
+		return false
+	_objeto_mano(item)
+	return true
 
 func _update_action(delta: float) -> void:
 	if _stow_hold > 0.0 and _action_anim != "":
@@ -1321,6 +1359,7 @@ func _prop_mesh(kind: String) -> MeshInstance3D:
 	return mi
 
 func _update_props(pose: Dictionary) -> void:
+	_ver_objeto()
 	# lo que tiene la mano izquierda (cargador nuevo / cartucho): en la palma, a lo largo de la palma
 	var want := str(pose.get("prop", ""))
 	var w := weapon()
@@ -1413,15 +1452,41 @@ func grenade_velocity() -> Vector3:
 	return aim_world() * 9.0 * cos(e) + Vector3(velocity.x * 0.5, 3.2 + 9.0 * sin(e), velocity.z * 0.5)
 
 func grenade_origin() -> Vector3:
-	return global_position + aim_world() * 0.3 + Vector3(0, 1.6 if posture == "stand" else 1.0, 0)
+	var f := aim_world()                                                 # donde está la mano en el momento de soltarla
+	return global_position + f * 0.28 + f.cross(Vector3.UP) * 0.2 + Vector3(0, 1.7, 0)
 
 func _release_grenade(kind: String) -> void:
 	Sfx.play("grenade_throw", global_position + Vector3.UP * 1.5, -4.0, 1.0, 6.0, self)
-	var g := Grenade.spawn(get_parent(), kind, grenade_origin(), grenade_velocity(), self)
+	var p := grenade_origin()
+	var giro := Basis()
+	var luz = null
+	if is_player and brazos != null and brazos.activo:
+		p = brazos.sale_granada()
+	elif _mano_obj != null and is_instance_valid(_mano_obj):
+		var o: MeshInstance3D = _mano_obj.get_child(0)
+		p = o.global_transform * o.mesh.get_aabb().get_center()
+		giro = o.global_basis.orthonormalized()
+		luz = o.get_instance_shader_parameter("luz_sala")
+	_objeto_mano("")
+	var pecho := Vector3(global_position.x, p.y, global_position.z)
+	var tapa := _ray(pecho, p + (p - pecho).normalized() * 0.08, 17)       # pegado a una pared: no aparece del otro lado
+	if not tapa.is_empty():
+		p = (tapa.position as Vector3) - (p - pecho).normalized() * 0.1
+	var g := Grenade.spawn(get_parent(), kind, p, grenade_velocity(), self)
 	if g:
+		var o2 := EQUIPO.objeto("g_" + kind)
+		if o2:                                    # la de verdad en lugar de la cápsula
+			for c in g.get_children():
+				if c is MeshInstance3D:
+					c.queue_free()
+			g.add_child(o2)
+			o2.transform = Transform3D(giro, -(giro * o2.mesh.get_aabb().get_center()))
+			if luz != null:
+				o2.set_instance_shader_parameter("luz_sala", luz)
+		g.add_to_group("granadas")
 		g.collision_mask |= 16                    # pisos y escaleras de los mapas de varios niveles
 		g.axis_lock_linear_z = false              # vista cenital: la granada vuela en el plano del piso (x, z), no en el plano del 2.5D
-		g.global_position = grenade_origin()
+		g.global_position = p
 		g.linear_velocity = grenade_velocity()
 		g.angular_velocity = aim_world().cross(Vector3.UP) * -10.0
 

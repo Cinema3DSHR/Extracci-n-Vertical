@@ -70,6 +70,64 @@ static func pieza(id: String, t: String) -> MeshInstance3D:
 	o.set_meta("no_tech", true)
 	return o
 
+# ------------------------------------------------------------------------------------------------ objetos que se llevan en la mano o quedan en el piso
+
+const SH_OBJ := preload("res://systems/render/objeto.gdshader")
+const SH_OBJ_1P := preload("res://systems/render/objeto_1p.gdshader")
+static var _obj := {}
+
+## Granadas, botiquines, jeringas…: modelos de tools/objetos/objetos.py (o_<id>). `primera` = para las manos de la 1.ª persona. null = no tiene modelo.
+static func objeto(id: String, primera := false) -> MeshInstance3D:
+	if not _obj.has(id):
+		var r := "res://assets/equipo/o_%s.glb" % id
+		if not ResourceLoader.exists(r):
+			return null
+		var e := (load(r) as PackedScene).instantiate()
+		var mi: MeshInstance3D = e if e is MeshInstance3D else e.find_children("*", "MeshInstance3D", true, false)[0]
+		var ms := []
+		for sh in [SH_OBJ, SH_OBJ_1P]:
+			var m := ShaderMaterial.new()
+			m.shader = sh
+			for q in ["c", "n"]:
+				m.set_shader_parameter("tex_" + q, load("res://assets/equipo/o_%s_%s.webp" % [id, q]))
+			ms.append(m)
+		_obj[id] = [mi.mesh, ms]
+		e.free()
+	var o := MeshInstance3D.new()
+	o.mesh = _obj[id][0]
+	o.name = id
+	o.material_override = _obj[id][1][1 if primera else 0]
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.set_meta("no_tech", true)
+	return o
+
+## En el puño derecho de `a`: el objeto parado (su alto a lo largo del pulgar), apoyado contra la palma.
+static func en_mano(a, id: String) -> BoneAttachment3D:
+	var sk: Skeleton3D = a.skel
+	var n := objeto(id)
+	var h := sk.find_bone(P + "RightHand")
+	if n == null or h < 0:
+		return null
+	var at := BoneAttachment3D.new()
+	at.name = "En_mano"
+	at.bone_name = sk.get_bone_name(h)
+	at.set_meta("que", id)
+	sk.add_child(at)
+	at.add_child(n)
+	var inv := sk.get_bone_global_rest(h).affine_inverse()
+	var de := func(b: String) -> Vector3: return inv * sk.get_bone_global_rest(sk.find_bone(P + b)).origin
+	var esc := sk.transform.basis.get_scale().x
+	var medio: Vector3 = de.call("RightHandMiddle1")
+	var dedos := medio.normalized()
+	var lado: Vector3 = de.call("RightHandIndex1") - de.call("RightHandPinky1")
+	lado = (lado - dedos * lado.dot(dedos)).normalized()          # hacia el índice
+	var palma := lado.cross(dedos).normalized()
+	var c := n.mesh.get_aabb()
+	var grueso := clampf(minf(c.size.x, c.size.z) * 0.5, 0.012, 0.05)
+	var b := Basis(lado.cross(palma), lado, palma)
+	n.transform = Transform3D(b.scaled(Vector3.ONE / esc), medio * 0.95 + (palma * (grueso + 0.012) + dedos * 0.012) / esc - b * c.get_center() / esc)
+	return at
+
 # ------------------------------------------------------------------------------------------------ puesto
 
 ## Viste a `a` con lo que diga `w` {pack: id o "", helmet: id o ""}. Se puede llamar las veces que haga falta: sólo cambia lo que cambió.
