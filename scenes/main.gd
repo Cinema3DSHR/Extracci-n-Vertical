@@ -23,6 +23,10 @@ func _ready() -> void:
 	for lv in ["baja", "media", "alta"]:
 		if "--" + lv in args:
 			Settings.preset(["baja", "media", "alta"].find(lv))
+	var opt = preload("res://systems/map/c90_options.gd")
+	opt.load_opts()
+	opt.imagen()                                 # resolución, detalle y bordes elegidos en AJUSTES › IMAGEN
+	get_window().size_changed.connect(opt.imagen)
 	if "--laboratorio" in args or "--c90" in args:
 		start_partida()
 		return
@@ -146,7 +150,10 @@ func start_partida(cfg := {}) -> void:
 	if not cfg.is_empty():
 		partida.modo = str(cfg.modo)
 		partida.modo_n = int(cfg.n)
+	partida.por_partes = true
 	add_child(partida)
+	if not partida.armada:
+		await partida.lista
 	partida.match_over.connect(_fin_partida)
 	carga.listo()
 

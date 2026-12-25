@@ -4,6 +4,7 @@ extends RefCounted
 ## Se cuelgan del hueso del pecho y de la cabeza, midiendo la pose de descanso de cada operador: no importa hacia dónde mire su esqueleto. El fusil guardado va al
 ## costado de la mochila (c90_moves.stowed_xf lee la meta «mochila_w»). La tela elegida y las compradas se guardan en Profile.selected. Sin class_name.
 
+const DET := preload("res://systems/render/detalle.gd")
 const SH := preload("res://systems/render/tela.gdshader")
 const P := "mixamorig_"
 const ANCHO := {"pack_1": 0.15, "pack_2": 0.17, "pack_3": 0.225, "pack_4": 0.24}      ## medio ancho, con los bolsillos de los costados
@@ -73,16 +74,19 @@ static func material(id: String, t: String) -> ShaderMaterial:
 		_mat[k] = m
 	return _mat[k]
 
+static var _colgadas := {}
 ## La pieza suelta (para la espalda, el piso o la pantalla de equipo).
 static func pieza(id: String, t: String) -> MeshInstance3D:
-	var r := "res://assets/equipo/%s.glb" % id
-	if not ResourceLoader.exists(r):
-		return null
-	var e := (load(r) as PackedScene).instantiate()
-	var mi: MeshInstance3D = e if e is MeshInstance3D else e.find_children("*", "MeshInstance3D", true, false)[0]
+	if not _colgadas.has(id):
+		var r := "res://assets/equipo/%s.glb" % id
+		if not ResourceLoader.exists(r):
+			return null
+		var e := (load(r) as PackedScene).instantiate()
+		var mi: MeshInstance3D = e if e is MeshInstance3D else e.find_children("*", "MeshInstance3D", true, false)[0]
+		_colgadas[id] = DET.con(mi.mesh, "%s/%s" % [id, mi.name])
+		e.free()
 	var o := MeshInstance3D.new()
-	o.mesh = mi.mesh
-	e.free()
+	o.mesh = _colgadas[id]
 	o.name = id
 	o.material_override = material(id, t)
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -110,7 +114,7 @@ static func objeto(id: String, primera := false) -> MeshInstance3D:
 			for q in ["c", "n"]:
 				m.set_shader_parameter("tex_" + q, load("res://assets/equipo/o_%s_%s.webp" % [id, q]))
 			ms.append(m)
-		_obj[id] = [mi.mesh, ms]
+		_obj[id] = [DET.con(mi.mesh, "o_%s/%s" % [id, mi.name]), ms]
 		e.free()
 	var o := MeshInstance3D.new()
 	o.mesh = _obj[id][0]
@@ -273,7 +277,7 @@ static func _sin_pistolera(m: MeshInstance3D, id: String) -> void:
 					no[ix[i]] = Vector3(ns[i * 3], ns[i * 3 + 1], ns[i * 3 + 2])
 				ar[Mesh.ARRAY_VERTEX] = vs
 				ar[Mesh.ARRAY_NORMAL] = no
-			o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, m.mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], DET.lods("%s/%s" % [str(m.name).trim_suffix("_cuerpo"), m.name], m.mesh, s), m.mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 			o.surface_set_material(s, m.mesh.surface_get_material(s))
 		o.custom_aabb = m.mesh.get_aabb()
 		_piernas[k] = o
@@ -442,7 +446,7 @@ static func _achicar(sk: Skeleton3D, m: MeshInstance3D, alto: bool) -> Mesh:
 			if f > 0.93:
 				vs[i] = vuelve * (p / f * 0.93 + c)
 		ar[Mesh.ARRAY_VERTEX] = vs
-		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, m.mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], DET.lods("%s/%s" % [str(m.name).trim_suffix("_cuerpo"), m.name], m.mesh, s), m.mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		o.surface_set_material(s, m.mesh.surface_get_material(s))
 	o.custom_aabb = m.mesh.get_aabb()
 	return o

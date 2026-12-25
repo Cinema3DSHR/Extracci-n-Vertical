@@ -244,6 +244,9 @@ func pedir(cupo: int) -> int:
 			n += 1
 	return n
 
+func leyendo() -> bool:
+	return orden_z.any(func(zid): return zonas[zid].pedido)
+
 ## Recibe lo que ya se leyó. `esperar` = hasta que esté todo. Devuelve las zonas que quedaron listas.
 func recibir(esperar := false) -> Array:
 	var listas := []

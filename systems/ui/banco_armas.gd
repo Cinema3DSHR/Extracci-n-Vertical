@@ -321,8 +321,9 @@ func _fila_pieza(i: String, puesta: bool) -> Control:
 	var pr: int = TIENDA.precio("pz_" + i)
 	var niv: int = TIENDA.nivel_pide("pz_" + i)
 	var no: bool = Progression.level() < niv
-	var bt := "SACAR" if puesta else ("PONER" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR Y PONER · %s CR" % Armory._fmt(pr)))
-	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("TENÉS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier)), bt, puesta or _prueba == i, puesta or hay > 0 or (Profile.credits >= pr and not no), not puesta and hay > 0,
+	var lleno: bool = hay == 0 and not TIENDA.entra("pz_" + i)
+	var bt := "SACAR" if puesta else ("PONER" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else ("NO ENTRA: HACÉ LUGAR EN EL DEPÓSITO" if lleno else "COMPRAR Y PONER · %s CR" % Armory._fmt(pr))))
+	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("TENÉS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier)), bt, puesta or _prueba == i, puesta or hay > 0 or (Profile.credits >= pr and not no and not lleno), not puesta and hay > 0,
 		func():
 			_prueba = "" if puesta or _prueba == i else i
 			_toco_lugar = true

@@ -134,6 +134,7 @@ func armar(jugador) -> void:
 		b.destreza(nivel if modo != "practica" else 1)
 		gente.append(b)
 		_crear_cuerpo(b)
+		await juego.respiro()
 	for b in gente:
 		if b != yo:
 			_poner(b, _lugar(b))

@@ -115,7 +115,7 @@ func _ready() -> void:
 		add_child(l)
 		_lbl[k] = l
 	_lbl.prompt.add_theme_color_override("font_color", K.FUERTE)
-	_lbl.fps.add_theme_font_size_override("font_size", 19)
+	_lbl.fps.add_theme_font_size_override("font_size", 21)
 	_lbl.fps.add_theme_color_override("font_color", K.VERDE)
 	(_lbl.fps as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	for k in ["prompt", "toast"]:
@@ -160,8 +160,9 @@ func _layout() -> void:
 	_ley.queue_redraw()
 	_lbl.prompt.position = Vector2(s.x * 0.5 - 350, s.y * 0.64)
 	_lbl.toast.position = Vector2(s.x * 0.5 - 350, s.y * 0.795)
-	_lbl.fps.position = Vector2(s.x * 0.5 - 420, 10)          # arriba, al lado del reloj: abajo a la izquierda lo tapaba la mano
-	_lbl.fps.size = Vector2(196, 24)
+	_lbl.fps.size = Vector2(230, 28)                          # dónde, lo elige en AJUSTES › IMAGEN: arriba (al lado del reloj), izquierda (bajo la pausa), derecha (bajo el mapa chico) o abajo
+	_lbl.fps.position = [Vector2(s.x * 0.5 - 454, 10), Vector2(24, 106), Vector2(s.x - 24 - 230, 150), Vector2(s.x * 0.5 + 178, s.y - 36)][Opt.fps_lugar]
+	(_lbl.fps as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if Opt.fps_lugar in [0, 2] else HORIZONTAL_ALIGNMENT_LEFT
 	_ver_botones()
 
 ## Qué botones se ven ahora.

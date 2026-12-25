@@ -176,7 +176,9 @@ func armar(jugador) -> void:
 				b.guia = false
 			gente.append(b)
 			_crear_cuerpo(b)
+			await juego.respiro()
 			_ponerle(b, ropa)
+			await juego.respiro()
 			i += 1
 	_eq_max = eq
 	_repartir()

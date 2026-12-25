@@ -64,7 +64,27 @@ var _style_t := 0.0
 var _styled := {}
 var _keys_prev := {}
 
+## La partida se arma en varios cuadros cuando la abre el menú (main.gd): todo quieto (PROCESS_MODE_DISABLED) hasta que está lista. En las pruebas, de una.
+var por_partes := false
+var armada := false
+signal lista
+var _corte_t := 0
+
+func respiro() -> void:
+	if por_partes and Time.get_ticks_msec() - _corte_t > 12:
+		await get_tree().process_frame
+		_corte_t = Time.get_ticks_msec()
+
 func _ready() -> void:
+	if por_partes:
+		process_mode = Node.PROCESS_MODE_DISABLED
+	await _armar()
+	if por_partes:
+		process_mode = Node.PROCESS_MODE_INHERIT
+	armada = true
+	lista.emit()
+
+func _armar() -> void:
 	var ra = RASTRO.new()
 	ra.name = "Rastro"
 	ra.d = {"mapa": map_id if map_id != "" else "laboratorio", "modo": modo}
@@ -85,8 +105,10 @@ func _ready() -> void:
 		map.id_mapa = map_id
 		map.variante = map_variante
 		map.tam = map_tam
+	map.por_partes = por_partes
 	add_child(map)
-	map.build()
+	await respiro()
+	await map.build()
 	ManchasS.clear()
 	ManchasS.set_mapa(map.d)
 	var pasos = preload("res://systems/audio/c90_pasos.gd")
@@ -106,6 +128,7 @@ func _ready() -> void:
 	add_child(espacio_s)
 	map.radius = Opt.radio
 	_apply_clean()
+	await respiro()
 	if modo != "":
 		partida = (load("res://systems/modes/incursion.gd") if modo == "incursion" else PartidaS).new()
 		partida.name = "Partida"
@@ -113,7 +136,9 @@ func _ready() -> void:
 		partida.por_equipo = modo_n
 		partida.nivel = Progression.bot_level()
 		partida.preparar(self)
+	await respiro()
 	_spawn_player()
+	await respiro()
 	preload("res://systems/actor/c90_heridas.gd").real = modo == "incursion"
 	if modo == "":
 		for n in map.npcs:
@@ -140,6 +165,7 @@ func _ready() -> void:
 	hud.camera = camera
 	hud.game = self
 	hud_layer.add_child(hud)
+	await respiro()
 	hud.con_mochila = modo == ""
 	hud.pause_pressed.connect(_toggle_panel)
 	hud.boton.connect(_boton)
@@ -161,6 +187,7 @@ func _ready() -> void:
 	brazos.camara = camera
 	add_child(brazos)
 	player.brazos = brazos
+	await respiro()
 	var vs = preload("res://systems/core/c90_vista.gd").new()       # miras nocturna y térmica, linternas
 	vs.juego = self
 	add_child(vs)
@@ -169,11 +196,12 @@ func _ready() -> void:
 	_sonido_ambiente()
 	if partida:
 		add_child(partida)
-		partida.armar(player)
+		await partida.armar(player)
 		var l: Array = partida.lugar_jugador()
 		_poner_jugador(l[0], l[1])
 		for a in npcs:
 			vestir(a)
+			await respiro()
 		hud_p = (load("res://systems/ui/hud_incursion.gd") if modo == "incursion" else preload("res://systems/ui/hud_partida.gd")).new()
 		hud_p.juego = self
 		hud_p.p = partida

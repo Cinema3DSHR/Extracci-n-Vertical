@@ -92,10 +92,27 @@ func _abrir(s: String) -> void:
 			_paso("Campo visual en 1.ª persona", 50.0, 80.0, 2.0, func(): return Opt.fov_1p, func(v): Opt.fov_1p = v, "%d °")
 			_si("Láser de tu arma", func(): return Settings.laser, func(v): Settings.laser = v)
 		"IMAGEN":
+			var altos := [360, 480, 540, 720, 900, 0]
+			_lista_op("Resolución", ["360", "480", "540", "720", "900", "NATIVA"], func(): return maxi(altos.find(Opt.alto_3d), 0), func(i):
+				Opt.alto_3d = altos[i]
+				_imagen())
+			var det := [25, 50, 75, 100]
+			_lista_op("Detalle de personajes y armas", ["25 %", "50 %", "75 %", "100 %"], func(): return maxi(det.find(Opt.detalle), 0), func(i):
+				Opt.detalle = det[i]
+				_imagen())
+			_lista_op("Suavizado de bordes", ["NO", "2×", "4×"], func(): return Opt.bordes, func(i):
+				Opt.bordes = i
+				_imagen())
+			_nota = _explica("")
+			_imagen()
 			_lista_op("Cuadros por segundo", ["30", "60"], func(): return 0 if Settings.fps_target <= 30 else 1, func(i): Settings.set_value("fps_target", 30 if i == 0 else 60))
 			_lista_op("Sangre, chispas y polvo", ["BAJA", "MEDIA", "ALTA"], func(): return clampi(Settings.quality_preset, 0, 2), func(i): Settings.preset(i))
+			_lista_op("Mostrar cuadros por segundo", ["NO", "ARRIBA", "IZQUIERDA", "DERECHA", "ABAJO"], func(): return Opt.fps_lugar + 1 if Settings.show_fps else 0, func(i):
+				Settings.show_fps = i > 0
+				if i > 0:
+					Opt.fps_lugar = i - 1)
 			_si("Todo el mapa en alta calidad (se aplica al volver a entrar)", func(): return Opt.mapa_todo_alta, func(v): Opt.mapa_todo_alta = v)
-			_si("Mostrar cuadros por segundo", func(): return Settings.show_fps, func(v): Settings.show_fps = v)
+			_explica("Las paredes, pisos y muebles son imágenes. Prendido: todas quedan cargadas nítidas y nunca se ve una pared borrosa, pero ocupa más memoria (LAB-02: unos 240 MB). Apagado: nítidas sólo las más cercanas; las de lejos se ven borrosas hasta que te acercás (unos 70 MB). Es para gastar menos memoria, no para ganar cuadros por segundo: apagalo si el juego se cierra o el teléfono anda corto de memoria. La torre NIGHTFALL no lo usa: carga siempre tu piso y los de al lado.")
 		"SONIDO":
 			_paso("General", 0.0, 1.0, 0.05, func(): return Settings.vol_master, func(v): Settings.set_value("vol_master", v), "%d %%", 100.0)
 			_paso("Disparos y golpes", 0.0, 1.0, 0.05, func(): return Settings.vol_sfx, func(v): Settings.set_value("vol_sfx", v), "%d %%", 100.0)
@@ -172,6 +189,20 @@ func _lista_op(t: String, ops: Array, lee: Callable, pone: Callable) -> void:
 		bs.append(b)
 		h.add_child(b)
 	ver.call()
+
+## Renglón chico que explica la opción de arriba.
+func _explica(t: String) -> Label:
+	var l := K.texto(t, 17, K.SUAVE, 500)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lista.add_child(l)
+	return l
+
+var _nota: Label
+func _imagen() -> void:
+	Opt.imagen()
+	var a: Vector2i = Opt.tam_3d()
+	var w := DisplayServer.window_get_size()
+	_nota.text = "El juego se dibuja a %d × %d y tu pantalla es de %d × %d. Más baja = más rápido y más borroso. Los botones y textos no cambian." % [a.x, a.y, w.x, w.y]
 
 func _accion(t: String, b_t: String, ic: String, cb: Callable) -> void:
 	var b := K.boton(b_t, ic, Vector2(180, 46))

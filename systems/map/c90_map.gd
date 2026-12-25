@@ -26,6 +26,15 @@ var data_path := ""              ## lo fija cada mapa en _init
 var pref := ""                   ## prefijo de los archivos horneados
 var estilo := ""
 
+## Con `por_partes` el mapa se arma repartido en varios cuadros (la barra de carga se sigue moviendo y el teléfono no parece colgado); sin eso, de una (pruebas).
+var por_partes := false
+var _corte_t := 0
+
+func respiro() -> void:
+	if por_partes and Time.get_ticks_msec() - _corte_t > 12:
+		await get_tree().process_frame
+		_corte_t = Time.get_ticks_msec()
+
 ## Cada mapa arma colisiones, horneado y lo vivo.
 func build() -> void:
 	push_error("c90_map: build() lo implementa cada mapa (laboratorio_map.gd)")

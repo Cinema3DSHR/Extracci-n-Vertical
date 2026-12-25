@@ -63,15 +63,17 @@ func build() -> void:
 	_niveles = d.niveles
 	Opt.load_opts()
 	_build_collisions()
+	await respiro()
 	_build_floors()
 	_build_border()
 	_build_glass()
+	await respiro()
 	_mat_proto = _material()
 	_mat_proto.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 	_mat_proto.render_priority = 0
 	max_alta = Opt.zonas_alta
 	todo_alta = Opt.mapa_todo_alta
-	_load_zones()
+	await _load_zones()
 	baked = not zonas.is_empty()
 	has_bake = baked
 	process_priority = 1000
@@ -219,9 +221,11 @@ func _load_zones() -> void:
 	var tarea := WorkerThreadPool.add_group_task(func(i: int): _leer_malla(ids[i]), ids.size())
 	for id in ids:
 		zonas[id].baja = load(DIR_Z + pref + id + "_b.webp") as Texture2D
+		await respiro()
 	WorkerThreadPool.wait_for_group_task_completion(tarea)
 	for id in ids:
 		_crear_zona(id)
+		await respiro()
 
 ## (hilo) mallado binario: gzip con dos Variant seguidos (vértices y UV), ver tools/laboratorio/preparar_horneado.py
 func _leer_malla(id: String) -> void:

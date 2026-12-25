@@ -9,6 +9,8 @@ extends Node3D
 ##  * Corredera de las pistolas y bombeo de las escopetas se mueven de verdad (data/partes_1p.json); el cargador sale y entra en la mano.
 ## Sin class_name (se carga con preload): viaja en el paquete de código; la malla y las texturas, en el paquete «brazos».
 
+const DET := preload("res://systems/render/detalle.gd")
+const Opt := preload("res://systems/map/c90_options.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
@@ -220,6 +222,7 @@ func _ready() -> void:
 		_mats_brazo.append(m)
 	for b in [_der, _izq]:
 		for mi in b.nodo.find_children("*", "MeshInstance3D", true, false):
+			mi.set_meta("entera", mi.mesh)
 			_preparar(mi)
 			mi.material_override = _mats_brazo[0 if str(mi.name).begins_with("guante") else 1]
 	_fuego = MeshInstance3D.new()
@@ -233,7 +236,27 @@ func _ready() -> void:
 	_preparar(_fuego)
 	_esp.add_child(_fuego)
 	vestir()
+	_detalle()
+	Settings.changed.connect(_detalle)
 	visible = false
+
+## AJUSTES › IMAGEN › Detalle: los brazos ocupan media pantalla y son más de la mitad de los triángulos de la 1.ª persona. Están siempre a la misma distancia, así
+## que la versión se elige directo por el porcentaje.
+var _det := 100
+static var _mallas_det := {}
+func _detalle() -> void:
+	if _det == Opt.detalle:
+		return
+	_det = Opt.detalle
+	var n: int = {75: 1, 50: 2, 25: 3}.get(_det, 0)
+	for b in [_der, _izq]:
+		for mi in b.nodo.find_children("*", "MeshInstance3D", true, false):
+			if not mi.has_meta("entera"):
+				continue
+			var k := "%s/%d" % [mi.name, n]
+			if not _mallas_det.has(k):
+				_mallas_det[k] = DET.fija(mi.get_meta("entera"), "brazo/" + str(mi.name), n)
+			mi.mesh = _mallas_det[k]
 
 static func _preparar(mi: GeometryInstance3D) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

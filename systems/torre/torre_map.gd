@@ -93,6 +93,7 @@ func build() -> void:
 		var l := []
 		for m in plano[k].mods:
 			l.append(_inst(k, m[0], m[1], rng))
+			await respiro()
 		_pisos.append(l)
 	nav = NAVT.new(self)
 	start = Vector3(0, 0, -5)
@@ -107,11 +108,25 @@ func build() -> void:
 	has_bake = baked
 	doors = []
 	_hacer_ciudad()
+	await respiro()
 	vidrios = VIDRIOS.new()
 	vidrios.torre = self
 	add_child(vidrios)
 	if _shx == null:
 		_globales()
+	if por_partes:
+		enfocar(0)
+		if has_bake:                                           # las imágenes se leen en otro hilo mientras se arman choques, piezas y puertas
+			for s in _pisos[0]:
+				s.mod.pedir(99)
+		while not _cola.is_empty():
+			_avanzar()
+			await respiro()
+		var hasta := Time.get_ticks_msec() + 8000
+		while has_bake and _pisos[0].any(func(s): return s.mod.leyendo()) and Time.get_ticks_msec() < hasta:
+			for s in _pisos[0]:
+				s.mod.recibir()
+			await get_tree().process_frame
 	enfocar(0, true)
 
 func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:

@@ -18,11 +18,29 @@ static var fov_3p := 62.0        ## campo visual de la cámara (°)
 static var dist_3p := 2.4        ## distancia de la cámara detrás del operador (m)
 static var lado_3p := 0.62        ## corrimiento de la cámara hacia el hombro (m)
 static var invertir_y := false        ## mirar libre: arrastrar hacia arriba baja la mira
-static var mapa_todo_alta := true        ## LAB-02: todo el mapa en alta (comprimido para la placa); false = alta sólo cerca y delante
+static var mapa_todo_alta := true        ## todas las imágenes del mapa en alta (LAB-02: 236 MB); false = sólo las 14 más cercanas (70 MB). La torre no lo usa: carga por piso
 static var zonas_alta := 14        ## zonas del mapa en alta calidad a la vez (más = más memoria)
 static var leyendas := true        ## nombre chico debajo de cada botón de la pantalla
 static var hud_v := 0        ## versión de la disposición de los botones (2 = botones chicos con dibujos, 24/12/2026)
+static var alto_3d := 720        ## alto en píxeles con que se dibuja el 3D (0 = el de la pantalla). Los botones y textos van siempre a la resolución de la pantalla
+static var detalle := 100        ## % de detalle de personajes y armas: menos = versiones con menos polígonos desde más cerca
+static var fps_lugar := 0        ## dónde se escriben los cuadros por segundo: 0 arriba · 1 izquierda · 2 derecha · 3 abajo
+static var bordes := 0        ## suavizado de bordes (MSAA): 0 no · 1 = 2× · 2 = 4×
 static var _loaded := false
+
+## Lleva a la pantalla las opciones de IMAGEN. Settings (viaja en la APK) las tiene fijas al arrancar: acá mandan éstas.
+static func imagen() -> void:
+	Settings.render_scale = 100.0 if alto_3d <= 0 else alto_3d / 720.0
+	Settings.msaa = bordes
+	Settings.apply()                         # avisa con `changed`: los brazos de 1.ª persona cambian ahí de versión (brazos_1p._detalle)
+	var vp := Settings.get_viewport()
+	if vp:
+		vp.mesh_lod_threshold = {100: 1.0, 75: 3.0, 50: 6.0, 25: 14.0}.get(detalle, 1.0)
+
+## Tamaño real con que se está dibujando el 3D, para mostrarlo.
+static func tam_3d() -> Vector2i:
+	var w := DisplayServer.window_get_size()
+	return Vector2i(Vector2(w) * Settings.effective_scale())
 
 ## Vuelve todas las opciones a su valor de fábrica (y guarda).
 static func reset() -> void:
@@ -62,12 +80,17 @@ static func load_opts() -> void:
 	fov_1p = clampf(float(cf.get_value("c90", "fov_1p", fov_1p)), 50.0, 80.0)
 	invertir_y = bool(cf.get_value("c90", "invertir_y", invertir_y))
 	mapa_todo_alta = bool(cf.get_value("c90", "mapa_todo_alta", mapa_todo_alta))
+	alto_3d = int(cf.get_value("c90", "alto_3d", alto_3d))
+	fps_lugar = clampi(int(cf.get_value("c90", "fps_lugar", fps_lugar)), 0, 3)
+	detalle = int(cf.get_value("c90", "detalle", detalle))
+	bordes = clampi(int(cf.get_value("c90", "bordes", bordes)), 0, 2)
 
 static func save() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("c90", "ver", 3)
 	var d := {"leyendas": leyendas, "hud_v": hud_v, "fire2": fire2, "fire_mira": fire_mira, "sens_mira": sens_mira, "sens_tiro": sens_tiro, "vista": vista,
-		"fov_1p": fov_1p, "lado_andar": lado_andar, "invertir_y": invertir_y, "mapa_todo_alta": mapa_todo_alta}
+		"fov_1p": fov_1p, "lado_andar": lado_andar, "invertir_y": invertir_y, "mapa_todo_alta": mapa_todo_alta,
+		"alto_3d": alto_3d, "detalle": detalle, "bordes": bordes, "fps_lugar": fps_lugar}
 	for k in d:
 		cf.set_value("c90", k, d[k])
 	cf.save(PATH)

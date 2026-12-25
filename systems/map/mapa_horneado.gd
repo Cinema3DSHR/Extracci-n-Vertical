@@ -47,17 +47,21 @@ func build() -> void:
 		if str(a.tipo) == "mar":
 			alcance = LEJOS.mar
 	Opt.load_opts()
+	await respiro()
 	_build_collisions()
+	await respiro()
 	_build_floors()
 	_cerrar_pasos()
 	_build_glass()
+	await respiro()
 	_mat_proto = _material()
 	_mat_proto.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 	_mat_proto.render_priority = 0
 	todo_alta = Opt.mapa_todo_alta
 	max_alta = Opt.zonas_alta
-	_cargar_piezas()
+	await _cargar_piezas()
 	_build_sky()
+	await respiro()
 	_build_water()
 	_build_flare()
 	if d.has("nieve"):
@@ -209,9 +213,11 @@ func _cargar_piezas() -> void:
 	var tarea := WorkerThreadPool.add_group_task(func(i: int): _leer_pieza(dirh, ids[i]), ids.size())
 	for id in ids:
 		piezas[id].baja = load(dirh + id + "_b.webp") as Texture2D
+		await respiro()
 	WorkerThreadPool.wait_for_group_task_completion(tarea)
 	for id in ids:
 		_crear_pieza(dirh, id)
+		await respiro()
 
 func _leer_pieza(dirh: String, id: String) -> void:
 	var fa := FileAccess.open(dirh + id + ".bin", FileAccess.READ)
