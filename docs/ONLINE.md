@@ -61,3 +61,12 @@ Validar partidas en el servidor (anti-trampa), ver a los demás con el modelo re
 * **Aviso honesto:** el relleno sin etiqueta y el contador ficticio pueden considerarse engañosos (tiendas de apps, consumidor). Los resultados los informa el cliente (se puede hacer trampa; hay topes). Humano contra humano: el daño aún no se sincroniza.
 * **Supabase Pro** aporta: sin pausa por inactividad, más mensajes y conexiones simultáneas de Realtime (Free: 100 msg/s, 200 conexiones), copias de seguridad diarias, más base de datos y ancho de banda. Hasta ~10 jugadores simultáneos Free alcanza; salas de 20 o varias salas a la vez, pasar a Pro.
 * **Historia:** sólo un botón deshabilitado; falta diseñar escenas y la colaboración francotirador-operador.
+
+## El día de NIGHTFALL (0.99)
+* **Qué hace:** una fila por fecha en `public.nightfall_dias` dice qué abunda ese día en la torre, cuántas valijas caen, si los ascensores andan y qué paga de más un comprador. El juego la pide con la
+  función `nightfall_dia()` sólo si hay sesión iniciada; si no hay red, sesión o fila, el día sale de la fecha y es el mismo para todos (`systems/modes/dia.gd`). Los valores fuera de rango se recortan en el teléfono.
+* **Cómo se carga un día** (panel de Supabase → SQL):
+  `insert into public.nightfall_dias (dia, datos) values ('2026-12-31', '{"id":"oro","n":"FIN DE AÑO","t":"El banco quedó sin custodia.","valijas":5,"mult":1.3,"pedido":["whisky",3,3.0]}');`
+  Las claves están explicadas en la cabecera de `supabase/migrations/20261225000000_nightfall_dia.sql`. La tabla no se lee directo: sólo por la función.
+* **Estado:** migración escrita y probada en un Postgres local (`tools/online/sql_test.sql`). **No está aplicada:** el proyecto del juego está pausado y el plan gratis admite dos proyectos activos, que hoy son los de
+  Black Veil. Lo decide el dueño.

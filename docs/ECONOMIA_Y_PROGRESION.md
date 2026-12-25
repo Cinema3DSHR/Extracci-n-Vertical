@@ -126,3 +126,9 @@ Reglas para que sea **justo y se venda**:
 3. Pieles (cosméticos) usando las paletas del estilo de líneas.
 4. Contratos semanales y una temporada de ranking con recompensas de aspecto.
 5. Contenido de la campaña (lo define el dueño).
+
+## 9. NIGHTFALL (0.99)
+* **Qué se arriesga:** lo que llevás puesto y cargado. La pantalla de preparación muestra cuánto vale antes de entrar. Al caer se salvan el cinturón y la caja de seguridad.
+* **De dónde sale la plata:** el dinero se cobra al extraer; el resto va al alijo y se vende o se cambia (`data/trueques.json`, `systems/inventory/tienda.gd`). Los contratos más altos multiplican el botín (×1,0 a ×2,5).
+* **Pedido del día:** un comprador paga entre 1,5 y 3 veces por algo puntual; se cobra al extraer con lo pedido encima (`systems/modes/dia.gd`).
+* **Sin medir todavía:** cuánto gana un jugador real por incursión. En las simulaciones los rivales salen con $ 7.000–25.000 en los contratos chicos y medianos; hay que ajustarlo con partidas del dueño.

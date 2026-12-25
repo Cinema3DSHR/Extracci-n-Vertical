@@ -1,0 +1,86 @@
+# NIGHTFALL · la torre de extracción (0.99 · 25/12/2026)
+
+El modo principal del juego: una torre nocturna de 4 a 30 plantas, contra rivales que hacen lo mismo que vos. Entrás por el estacionamiento, revisás, juntás dinero
+y oro, y para quedártelo subís a la azotea y te vas en helicóptero. Si te bajan perdés lo que llevabas, salvo la caja de seguridad y el cinturón.
+
+**Verificado** en este documento quiere decir *en el contenedor* (pruebas automáticas y fotos). **Nada de esto se midió todavía en el Z2356.**
+
+## 1. La torre
+* **Módulos, no pisos dibujados uno por uno.** Tres núcleos (escaleras, ascensores, hall, baños), diez alas (depósito, obra, club, clínica, oficinas, departamentos,
+  hotel, datos, banco, presidencia), estacionamiento con búnker y azotea con helipuerto. `systems/torre/plan.gd` arma el edificio con una semilla: la misma semilla da
+  siempre el mismo edificio (sirve para jugar en línea después).
+* **Medidas:** 60 × 26 m por planta; 3,6 m de piso a piso; ala de 24 × 26 m. Un pasillo del núcleo une las dos alas: por ahí mismo se le puede enchufar otro edificio.
+* **Se dibuja sólo tu piso** y la escalera que uses; en memoria están el tuyo, el de arriba y el de abajo. 30 plantas cuestan lo mismo que 4. Horneado a 50 px/m, WebP para
+  la descarga y textura comprimida para la GPU. Sin luces ni sombras de Godot. Afuera, una mini ciudad liviana: dos imágenes (pisos bajos y altos).
+* **Luz:** cada ambiente está horneado prendido y apagado; el juego elige y mezcla. Llaves de luz en las paredes, tubos que fallan, cortes, luz de emergencia. Lo vivo (personas,
+  armas, puertas, cosas del piso) toma el color del ambiente en el que está (`luz_viva.gd`): **a oscuras te ven menos de verdad**, y vos a ellos.
+* **Ascensor** rápido pero delata (campana al llegar, que oyen todos); escalera más lenta y callada. **Vidrios** (`vidrios.gd`): se rajan, se rompen con tiros, culatazos o explosiones, y los
+  pedazos crujen al pisarlos. Roto un vidrio interior, se salta por el hueco. Las ventanas a la calle nunca dejan salir.
+* **Dos cuartos con tarjeta:** la bóveda del banco y el búnker del estacionamiento. La tarjeta aparece en un mueble de otro piso: hay que decidir si vale la pena volver a bajar.
+
+## 2. Contratos (`plan.gd CONTRATOS`)
+| Nivel | Contrato | Plantas | Rivales | Minutos | Botín |
+|---|---|---|---|---|---|
+| 1 | RECONOCIMIENTO | 4 | 5 | 12 | ×1,0 |
+| 5 | INCURSIÓN | 8 | 7 | 16 | ×1,25 |
+| 10 | ASALTO | 12 | 9 | 20 | ×1,5 |
+| 15 | TORRE MEDIA | 18 | 11 | 24 | ×1,8 |
+| 20 | TORRE ALTA | 24 | 12 | 28 | ×2,1 |
+| 25 | NIGHTFALL TOTAL | 30 | 14 | 34 | ×2,5 |
+
+Los rivales no entran todos juntos: unos ya andan adentro, otros entran con vos por la otra punta y el resto llega repartido a lo largo de la incursión. Si quedan pocos, entra gente nueva.
+
+## 3. Los rivales (`systems/ai/bot_humano.gd`, `systems/ai/rivales.gd`)
+* **Hacen lo que harías vos:** revisan muebles, se llevan lo que vale, cambian el arma si encuentran una mejor, se curan, llaman el ascensor, prenden y apagan luces, escuchan pasos y puertas de
+  su piso y de los de al lado, y cuando les alcanza lo que juntaron suben y se extraen.
+* **Ocho personalidades** (agresivo, táctico, prudente, oculto, saqueador, fantasma, emboscador, corredor) con desvío propio: dos agresivos no juegan igual. **Parejas:** uno revisa y el otro cubre.
+* **Pelean con esquina:** se agachan, asoman el cuerpo, tiran y se esconden; se retiran, escuchan un momento y siguen; el fantasma tira una granada y desaparece.
+* **Emboscador en la azotea:** a lo sumo uno por incursión y sólo desde los contratos de 8 plantas.
+* **Los que no ves se simulan** (caminan, revisan, pelean y se extraen sin costo de dibujo). Al acercarte ya están donde tenían que estar, con lo que juntaron.
+* **Dificultad que se acomoda:** si una clase de rival te mata seguido, aparece menos y con menos filo; si extraés, vuelve de a poco. Nunca se te avisa.
+* **Nombres:** miles de apodos armados con 14 estilos; los que ya salieron quedan anotados (`user://rivales.json`) y no vuelven.
+
+## 4. Botín y tentación
+* 32 clases de mueble revisables (`data/torre.json`), con su tiempo, su sonido y sus probabilidades según la altura. Los pisos altos y los contratos grandes traen mejores cosas.
+* **Sucesos** (`systems/modes/sucesos.gd`), nunca dos partidas iguales: valijas con dinero que todos ven caer, alarmas, ascensor fuera de servicio, cortes de luz, teléfonos.
+* **La voz se corre:** tres marcas al lado del dinero. Cuanto más vale lo que llevás, más seguido alguien sabe por dónde andás. A oscuras, agachado y en silencio, te pierden.
+* **El día de la torre y el pedido del día** (`systems/modes/dia.gd`): diez días distintos y quince pedidos. Los puede mandar el servidor; sin red salen de la fecha (`docs/ONLINE.md`).
+
+## 5. Lo que llevás (`systems/inventory/rejilla.gd`, `systems/torre/llevar.gd`)
+* Rejilla con tamaños reales: fusil 3×2, pistola y piezas más chicas, casco 2×2, maletín 3×2. **Cinturón** 4/5/6 casillas (curación y granadas), **chaleco** 4/8/10/12, **mochila** 16/20/30/36,
+  **caja de seguridad** 2×2 (cualquier cosa menos armas y equipo; no se pierde nunca). No se puede salir con todas las armas del edificio: ocupan.
+* Lo del cinturón y el chaleco se usa enseguida; lo de la mochila tarda 1,2 s más. Lo que se saca del alijo se arriesga; lo que se extrae va al alijo, se vende o se cambia (trueque).
+
+## 6. Protección real por lado del cuerpo (`systems/actor/proteccion.gd`)
+Casco (la cabeza, no la cara), placa delantera, placa trasera, placas laterales, cuello, hombreras y cubre ingle. La bala tiene fuerza (calibre + punta − distancia) y la pieza una clase que baja
+a medida que se rompe: la frena y duele, pasa frenada, o pasa. Sin nada en esa zona el daño es completo. Las cuentas son las mismas para vos y para ellos. La silueta de la pantalla muestra qué
+tenés, cuánto le queda y dónde sangrás.
+
+## 7. Curarse (`systems/actor/curar.gd`)
+Torniquete (corta el peor sangrado de un brazo o una pierna), venda (leve), botiquín (100 puntos: sangrados y vida), quirúrgico (también huesos), analgésico (60 s sin renguear), inyección de vida,
+adrenalina y placa de repuesto. Cada uno tarda lo suyo, se ve en la mano y se corta si disparás o corrés.
+
+## 8. Armas, piezas y munición
+* **23 piezas** (`data/piezas.json`): miras de punto, holográfica, prismática, variable, larga, nocturna y térmica; silenciador, freno, apagallamas, cañones, empuñaduras, bípode, láser verde, linternas,
+  cargador ampliado, tambor y culatas. El lugar en cada una de las 71 armas se midió sobre la malla (`data/montajes.json`) y toman el tono del metal de esa arma. El tambor **reemplaza** al cargador.
+* **Munición por niveles** y por calibre: estándar, trazante, punta hueca, flor, incendiaria y perforante. Cambia la fuerza contra la protección, el daño y el precio.
+* **Granadas:** salen de la mano en el cuadro en que la animación la suelta.
+* **Telas:** 16 camuflajes para traje, chaleco, casco, mochila y cinturón; algunos ayudan a que tarden más en verte en ciertos lugares.
+
+## 9. Se asoma solo (`systems/core/c90_game.gd`)
+Dos o tres pasos lentos de costado y el operador se inclina para ese lado; con una esquina al lado, con uno alcanza. No lo hace al avanzar ni corriendo. Se puede inclinar a mano como siempre.
+
+## 10. Cómo se hace o se cambia un módulo
+1. `cd tools/mapas && python3 torre.py [módulo…]` → `assets/mapas/nf_<módulo>/mapa.json`. Los muebles salen de `muebles.py`, `kit.py` y `modelos.json`.
+2. `python3 tools/mapas/validar.py nf_<módulo> --nav` → 0 fallas (nada tapa un paso, escala real, cupo). `nf_puertas` y `nf_heli` no se caminan: 2 fallas esperadas en `nf_puertas`.
+3. Copiar el `mapa.json` a `Cinema3DSHR/prerender/mapas/datos/`, anotarlo en `orden.json` y subir: `hornear_mapas.yml` deja una Release `mapas-<n>`. **Nunca Cycles en el contenedor.**
+4. `cd tools/mapas && python3 torre_juego.py` (datos livianos) y `python3 tools/mapas/preparar_torre.py <carpeta con nf_*.tar> [módulo…]` (texturas y tonos).
+5. `godot --headless --path . --import` y mirar: `tests/torre_shots.tscn -- <carpeta> <módulo>`.
+
+## 11. Pruebas
+`tests/torre` (edificio y caminos) · `tests/incursion.tscn -- <plantas> <segundos> <quieto|juega> <semilla>` (una incursión entera) · `tests/sucesos` · `tests/vidrios` · `tests/llevar` · `tests/curar` ·
+`tests/proteccion` · `tests/piezas` · `tests/granada` · `tests/asomarse` · `tools/test_mapas.sh nightfall` (la descarga). Fotos: `tests/torre_shots`, `tests/alijo`, `tests/tienda_fotos`, `tests/armeria_shots`.
+
+## 12. Qué falta
+Medir en el Z2356 (cuadros por segundo, memoria, carga entre pisos) · ajustar precios y botín con partidas reales · que los rivales usen humo y aturdidoras (hoy sólo fragmentación) · segundo edificio unido por
+el pasillo · tráiler · jugar con gente de verdad.

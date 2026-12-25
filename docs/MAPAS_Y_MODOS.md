@@ -1,5 +1,7 @@
 # Mapas y modos (0.94 · 24/12/2026)
 
+> El modo principal desde la 0.99 es **NIGHTFALL**, la torre de extracción: está en `docs/NIGHTFALL.md`. Acá siguen los otros siete mapas y sus nueve modos.
+
 Siete mapas prerenderizados y nueve modos, todos jugables contra bots. Pedido del dueño (23/12): seis mapas nuevos con el estilo y la compresión
 del laboratorio, «frenéticos, muy intuitivos, con varias opciones», sin trabas ni lugares inaccesibles; modos de juego; menú con fotos.
 
@@ -57,7 +59,7 @@ En el juego los carga `systems/map/mapa_horneado.gd` (hereda de `laboratorio_map
 
 ## 5. Descarga
 
-El lanzador de la APK baja sólo lo imprescindible (código, personajes, laboratorio y PATIO 9). Los otros mapas son paquetes `mapa_<id>` con
+El lanzador de la APK baja sólo lo imprescindible (código, personajes, laboratorio, PATIO 9 y la torre NIGHTFALL). Los otros mapas son paquetes `mapa_<id>` con
 `required: false`: se bajan de a uno desde el menú (`systems/core/paquetes.gd`), por partes de 16 MB que se retoman si se corta, con verificación
 SHA-256. Prueba local: `tools/test_mapas.sh <id>`.
 

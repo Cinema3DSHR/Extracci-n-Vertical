@@ -1,5 +1,20 @@
 # Registro de cambios
 
+## 0.99 NIGHTFALL: la torre de extracción contra rivales que juegan como personas
+Pedido del dueño (24 y 25/12/2026): edificio modular nocturno, botín, helicóptero, bots humanos, inventario por casillas, piezas, munición, protección y curación reales. Todo explicado en `docs/NIGHTFALL.md`.
+- **Mapa nuevo NIGHTFALL**, el principal: 17 módulos horneados a 50 px/m que se apilan de 4 a 30 plantas, con estacionamiento, búnker, bóveda, dos ascensores, escaleras y azotea con helicóptero. Se dibuja sólo el piso propio. Seis contratos por nivel.
+- **Rivales con comportamiento humano:** ocho personalidades, parejas, revisan, cambian de arma, se curan, escuchan otros pisos, se esconden en lo oscuro, tienden emboscadas y se extraen. Los que no se ven se simulan. La dificultad se acomoda a cómo te va y los nombres no se repiten.
+- **Riesgo y tentación:** valijas que todos ven, alarmas, cortes, ascensor fuera de servicio, «la voz se corre» según lo que cargás, día de la torre y pedido del día (servidor o fecha).
+- **Vidrios** que se rajan, se rompen y crujen al pisarlos. Tiros de otros pisos apagados por la losa. Pasos y puertas se oyen desde su lugar y según lo que haya en el medio.
+- **Inventario por casillas**: cinturón, chaleco, mochila, caja de seguridad y alijo; tienda por rubros con trueque y reparación.
+- **Protección real por lado del cuerpo** (casco, placas delantera, trasera y laterales, cuello, hombreras, cubre ingle), con las mismas cuentas para vos y para ellos. **Curación** por herida con ocho objetos.
+- **23 piezas de armas** puestas en las 71 armas con el tono de cada una; el tambor reemplaza al cargador. Miras nocturna y térmica. Munición por niveles.
+- **Equipo nuevo** a la vista: cuatro cascos, cuatro mochilas, chalecos, cinturones y pistolera enganchada al cinturón y al muslo; 16 telas para traje y equipo, siete pensadas para edificios. Objetos modelados y sus fotos en el inventario.
+- **Granadas** con modelo real que salen de la mano cuando la animación la suelta.
+- **Se asoma solo** al ir despacio de costado.
+- Los otros mapas usan lo nuevo que corresponde: protección, piezas, equipo a la vista, granadas, asomarse y sonidos con lugar.
+- Verificado en el contenedor: 27 pruebas, 0 fallas; flujo, cliente liviano (4 OK), descarga de la torre (3 OK) y once pruebas propias de Nightfall con 0 fallas; incursiones enteras de 4, 8, 12 y 20 plantas con distintas semillas. **Falta probarlo en el Z2356.** La tabla del servidor para el día de la torre no está aplicada: el proyecto de Supabase del juego está pausado.
+
 ## 0.98 Primero la animación de muerte y después el cuerpo flojo · ajustes más cortos · sin laboratorio de animaciones
 Pedido del dueño (24/12/2026), con tres fotos de AJUSTES.
 - **Muerte** (dueño: «cae muy de golpe, los brazos se le entrecruzan con las piernas»). Antes se aflojaba todo en el instante del tiro. Ahora arranca la animación que corresponde y el cuerpo se afloja recién cuando la cadera se viene abajo (`systems/actor/c90_trapo.gd`):

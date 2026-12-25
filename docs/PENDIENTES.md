@@ -1,5 +1,13 @@
 # Pendientes (se hacen cuando se pidan)
 
+## Al 25/12/2026 (0.99) — lo vigente; lo de más abajo es historia
+* **Barco (EL AUSTRAL) y PLATAFORMA TIFÓN con 12 bots:** el dueño los sintió pesados. Medir en el teléfono dibujos, triángulos y memoria por zona y comparar con LAB-02.
+* **NIGHTFALL en el Z2356:** cuadros por segundo, memoria, cambio de piso, volumen de pasos y ambientes, tamaño de los botones del inventario.
+* **Servidor:** el proyecto de Supabase del juego está pausado y el plan gratis permite dos activos (están los dos de Black Veil). Decide el dueño: pausar uno o pasar de plan. Mientras tanto el día sale de la fecha.
+* Rivales con humo y aturdidoras; segundo edificio unido por el pasillo; caminar por la cornisa (el dueño dijo que no importa si no está).
+* Tráiler de una incursión · jugar en línea.
+* Cámara de la 3.ª persona: cambiar sola de hombro sólo si del otro lado hay 25 % más de lugar durante 0,25 s, nunca apuntando; ignorar objetos finos (del estudio NIGHTFALL).
+
 **02/12/2026: el juego es SOLO el modo lateral vertical (Torre Alfa y Abismo Vertical). Se quitó por completo el modo de 1.ª y 3.ª persona (Torre explorable).** Se mantienen las mejoras gráficas: armas al 35 %, personajes de color, colores tenues, sonidos nuevos.
 
 * Dirección vigente: `docs/DIRECCION_LINEAS_Y_EDIFICIOS.md` (piel en línea con color, armas simples). Láser como accesorio comprable y mira de punto por defecto siguen anotados.

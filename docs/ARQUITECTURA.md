@@ -64,6 +64,12 @@
 | `partida` (paquete, `systems/modes/`) | Los nueve modos: equipos, reaparición, zonas, bomba, maletín, presa, puntaje y final. Activa cerca del jugador hasta `MAX_ACTIVOS` bots completos; el resto se simula. `premios` paga XP, créditos y contratos | `c90_game`, `bot_tactico`, `data/modos.json` |
 | `bot_tactico` / `nav_mapa` (paquete) | Cabeza de los bots y red de caminos del mapa (`nav.json`: puntos, conexiones y coberturas; A* propio) | `partida`, `c90_shots` |
 | `mapa_horneado` (paquete) | Los seis mapas de Blender: zonas con atlas en alta/baja por cercanía, texturas de detalle, cielo, agua, nieve en movimiento (tren), tamaño chico y variantes | `laboratorio_map` |
+| `torre/*` (paquete) | NIGHTFALL: `plan` (qué módulo va en cada piso), `modulo` (horneado compartido), `torre_map` (dibuja sólo tu piso, luces por ambiente), `torre_nav` (caminos entre pisos), `puerta`, `ascensor`, `vidrios`, `botin`, `llevar`, `helicoptero`, `mano`, `luz_viva` | `c90_game`, `data/torre.json` |
+| `incursion`, `sucesos`, `dia` (paquete, `systems/modes/`) | La incursión: contratos, entradas, relevos, riesgo, sucesos, día de la torre, extracción y pago | `partida`, `torre/*` |
+| `bot_humano`, `rivales` (paquete) | Rival de incursión que hereda `bot_tactico`; personalidades, nombres y dificultad que se acomoda | `torre_nav`, `botin` |
+| `rejilla`, `tienda`, `rejilla_ui`, `mochila_ui` (paquete) | Inventario por casillas, precios, trueque y sus pantallas | `Profile`, `Inventory` |
+| `equipo`, `proteccion`, `curar`, `piezas` (paquete) | Equipo a la vista con su tela, protección por lado del cuerpo, curación por herida y piezas de armas | `data/{camuflajes,gear,piezas,montajes}.json` |
+| `espacio` (paquete) | Sonido con lugar: libre, detrás de una pared o de otro piso | `Sfx` |
 | `paquetes` (paquete) | Baja los mapas opcionales desde el menú (partes de 16 MB, retoma, SHA-256) y los monta sin reiniciar | manifiesto de la Release |
 | `menu_principal`, `cargando`, `hud_partida`, `golpes_hud`, `kit_ui` (paquete) | Portada y elección de mapa/modo, pantalla de carga (precarga sonidos y efectos), marcador y mapa chico, marcas de impacto, letra/colores/íconos comunes | `data/mapas.json` |
 
