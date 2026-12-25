@@ -58,6 +58,21 @@ cada otra. Sólo se descuenta lo usado. PRÁCTICA no gasta nada. La jeringa devu
 Topes de munición común: fusil y subfusil 120, tirador 60, precisión 30, escopeta 40, pistola 48. La especial, menos: flor e incendiaria 75 %, perforante 50 %; en escopeta, balón y dardos 60 %,
 aliento de dragón 50 %, balón perforante 40 %, explosiva 20 %.
 
+### Medallas (0.99.8, `systems/modes/medallas.gd`)
+Sólo en las partidas rápidas; en la extracción no hay (regla del dueño: es más realista). Si una baja vale por varias cosas sale la de más galones; en el resumen se cuentan todas.
+
+| Galones | Medalla | Cómo se gana |
+|---|---|---|
+| 1 | KILL | cualquier baja |
+| 2 | HEADSHOT · QUEMARROPA · TIRO LEJANO | bala a la cabeza · a menos de 3 m · a más de 35 m |
+| 2 | GRANADA · FUEGO | onda o esquirlas · quemado o con bala incendiaria |
+| 2 | SILENCIOSO | con cuchillo o a golpes, o a quien llevaba 6 s sin ver a nadie y no llegó a verte |
+| 2 | TRASPASADO | la bala cruzó una pared, un mueble o una puerta |
+| 2 · 3 · 4 | DOBLE · TRIPLE · MULTI KILL | dos, tres y cuatro seguidas, con menos de 4 s entre una y otra |
+| 3 | PRIMERA SANGRE · VENGANZA | la primera baja de la partida · al último que te eliminó |
+| 4 | RACHA DE 5 · RACHA DE 10 | sin morir (la de 10, cada diez) |
+| 4 | COLATERAL | dos con la misma bala |
+
 ## 4. Cómo se hace un mapa
 
 1. **Trazado:** `tools/mapas/<id>.py` (usa `kit.py`, `piezas.py`, `catalogo.py`) escribe `assets/mapas/<id>/mapa.json`: una sola descripción para

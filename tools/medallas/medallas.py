@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Medallas de kill en relieve, hechas por código. Uso: medallas.py <carpeta salida> [nombre ...]"""
+"""MEDALLAS de las partidas rápidas, en relieve y hechas por código (dueño 25/12/2026: estilo A «Placa»).
+  medallas.py lamina                      → systems/ui/medallas.webp, la única imagen que usa el juego
+  medallas.py <carpeta> [nombre ...]      → cada medalla suelta a 256 px (a_ placa · b_ chapa · c_ plano, los otros dos estilos presentados)
+rel/: normales del operador, la escopeta y la granada del juego. Necesita numpy, scipy y Pillow."""
 import sys, os, numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
@@ -261,7 +264,18 @@ def haz(q, sal):
     ti = np.where((x.ico > ico)[..., None], np.array((.93, .95, .97)), np.array((.95, .96, .98)) if tono == "acero" else lin * .55 + .45); c = mez(c, ti, t[..., None]); al = np.maximum(al, t)
     for j in range(niv): k = borde(caja(X - (j - (niv - 1) / 2) * .13, Y + .73, .045, .016)); c = mez(c, lin, k[..., None]); al = np.maximum(al, k)
     guarda(c, al, f'{sal}/c_{i}.png'); print(i, flush=True)
+CELDA = (176, 212)                                                  # de los 220 px de la medalla entera; 4 × 4 en el orden de LISTA (systems/modes/medallas.gd, ORDEN)
+def celda(q):
+    i, nom, tono, niv = q; l = Lienzo(); cuerpo_a(l, tono, niv, nom); globals()['d_' + i](l, 0, .265, .95); c = sombrea(l)
+    im = np.dstack([c * l.a[..., None], l.a]); im = np.stack([np.asarray(Image.fromarray(im[..., k].astype('f4')).resize((220, 220), Image.LANCZOS)) for k in range(4)], -1)
+    im = np.clip(im[4:216, 22:198], 0, 1); al = im[..., 3]; som = np.clip(nd.gaussian_filter(nd.shift(al, (2, 0)), 2.6) * .62, 0, 1); a2 = al + som * (1 - al)      # sombra finita: se lee sobre fondos claros
+    return np.dstack([np.where(a2[..., None] > .003, im[..., :3] / np.maximum(a2, .003)[..., None], 0), a2])
+def lamina(ruta):
+    from multiprocessing import Pool
+    with Pool(4) as p: t = p.map(celda, LISTA, chunksize=1)
+    f = np.vstack([np.hstack(t[k:k + 4]) for k in range(0, 16, 4)]); Image.fromarray((np.clip(f, 0, 1) * 255 + .5).astype('u1')).save(ruta, quality=94, method=6, exact=False); print(ruta, f.shape)
 if __name__ == '__main__':
+    if sys.argv[1] == 'lamina': lamina(AQ + '/../../systems/ui/medallas.webp'); sys.exit()
     sal = sys.argv[1]; os.makedirs(sal, exist_ok=True); pide = sys.argv[2:]
     from multiprocessing import Pool
     with Pool(4) as p: p.starmap(haz, [(q, sal) for q in LISTA if not pide or q[0] in pide], chunksize=1)

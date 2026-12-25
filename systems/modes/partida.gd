@@ -7,10 +7,12 @@ extends Node
 signal termino(resultado: Dictionary)
 signal aviso(texto: String, color: Color)
 signal baja(quien, victima, cabeza: bool)
+signal medalla(q: Dictionary)                ## bajaste a uno (sólo partidas rápidas): systems/modes/medallas.gd
 
 const NAV := preload("res://systems/ai/nav_mapa.gd")
 const BOT := preload("res://systems/ai/bot_tactico.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
+const MED := preload("res://systems/modes/medallas.gd")
 const NOMBRES := ["Rulo", "Tano", "Negra", "Flaco", "Chispa", "Turco", "Vasco", "Pampa", "Lince", "Bagual", "Zorro", "Cóndor", "Puma", "Ñandú", "Sombra", "Rayo", "Yarará", "Mate", "Tigra", "Halcón"]
 const ARMAS := ["m4a1", "ak47", "mp5_1", "g36c", "scarh", "p90"]
 const COLOR := {0: Color(0.86, 0.88, 0.9), 1: Color(0.36, 0.72, 1.0), 2: Color(1.0, 0.42, 0.32)}
@@ -39,6 +41,7 @@ var colina_t := 0.0
 var maletin := {}
 var presa = null
 var transcurrido := 0.0
+var medallas = null                          ## null en la extracción
 var _seg := 0.0
 var _lod_t := 0.0
 var _rng := RandomNumberGenerator.new()
@@ -114,6 +117,9 @@ func armar(jugador) -> void:
 	yo.eq = 1
 	jugador.team = 1
 	gente.append(yo)
+	if modo != "incursion":
+		medallas = MED.new()
+		medallas.yo = yo
 	var nombres := NOMBRES.duplicate()
 	nombres.shuffle()
 	var total := por_equipo * 2
@@ -164,6 +170,8 @@ func _crear_cuerpo(b) -> void:
 	if b.eq != 1:
 		a.add_to_group("enemies")
 	a.died.connect(func(info: Dictionary): _murio(b, info))
+	if medallas != null:
+		a.damaged.connect(func(info: Dictionary): medallas.pego(b, info, transcurrido))
 	juego.npcs.append(a)
 	juego.proteger(a)
 	for o in gente:                                # los compañeros se atraviesan: nadie tapa una puerta
@@ -373,7 +381,7 @@ func _murio(b, info: Dictionary) -> void:
 	if not b.vivo:
 		return
 	_usados.append([b.pos(), transcurrido, b])
-	_contar(b, _de(info.get("shooter")), str(info.get("zone", "")) == "head")
+	_contar(b, _de(info.get("shooter")), str(info.get("zone", "")) == "head", info)
 	b.reaparece_t = maxf(float(cfg.reaparece), 0.1)
 	b.set_meta("cuerpo_t", CUERPO_S)
 
@@ -389,10 +397,10 @@ func baja_lejos(b, por) -> void:
 
 func murio_jugador(info: Dictionary) -> void:
 	_usados.append([yo.pos(), transcurrido, yo])
-	_contar(yo, _de(info.get("shooter")), str(info.get("zone", "")) == "head")
+	_contar(yo, _de(info.get("shooter")), str(info.get("zone", "")) == "head", info)
 	yo.reaparece_t = maxf(float(cfg.reaparece), 0.1)
 
-func _contar(b, por, cabeza: bool) -> void:
+func _contar(b, por, cabeza: bool, info := {}) -> void:
 	b.vivo = false
 	b.muertes += 1
 	if por != null and por != b and por.eq != b.eq:
@@ -416,6 +424,10 @@ func _contar(b, por, cabeza: bool) -> void:
 	if modo == "bomba" and ronda.get("lleva") == b:
 		ronda.lleva = null
 	baja.emit(por, b, cabeza)
+	if medallas != null:
+		var q: Dictionary = medallas.baja(por, b, info, transcurrido)
+		if not q.is_empty():
+			medalla.emit(q)
 
 func _volver(b) -> void:
 	var p := _lugar(b)
@@ -663,6 +675,8 @@ func _cerrar(r: Dictionary) -> void:
 	if modo != "incursion":
 		DOTACION.anotar(yo.a)
 		r["gasto"] = DOTACION.gasto.duplicate()
+	if medallas != null:
+		r.merge({"medallas": medallas.ganadas.duplicate(), "racha": medallas.racha_max, "dano": roundi(medallas.dano)})
 	if modo != "practica" and not sin_premio:
 		preload("res://systems/modes/premios.gd").cobrar(r)
 	termino.emit(r)

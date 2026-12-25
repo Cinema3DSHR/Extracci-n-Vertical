@@ -21,6 +21,7 @@ static var oyente                   ## el jugador (c90_game): escucha las balas 
 static var baked := false
 static var inclinado := false       ## cámara inclinada (mapa horneado): las paredes se ven de costado, impactos y sangre van en su cara real
 static var atraveso := 0            ## paredes y muebles cruzados por el último tiro (lo mira tests/municion.gd)
+static var tiro := 0                ## número de bala: dos caídos con el mismo son un colateral (systems/modes/medallas.gd)
 static var _quien := 0
 static var _cuadro := -1
 static var _n := 0
@@ -50,6 +51,7 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 	dir = dir.normalized()
 	inclinado = baked
 	atraveso = 0
+	tiro += 1
 	var se_ve := int(opts.get("pellets", 1)) == 1 or _cupo(shooter)
 	var esc := float(opts.get("grueso", 1.0))
 	var tipo := str(opts.get("ammo", "std"))
@@ -76,7 +78,7 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 				dmg *= lerpf(1.0, 0.5, clampf((dd - rng) / rng, 0.0, 1.0))
 				rng = 0.0
 		var info := {"distance": point.distance_to(from), "pellets": int(opts.get("pellets", 1)), "point": point, "normal": normal, "dir": dir, "damage": dmg,
-			"shooter": shooter, "kind": "bullet", "ammo": str(opts.get("ammo", "std")), "ammo_fx": opts.get("ammo_fx", {}), "speed": float(opts.get("speed", 900.0)), "index": -1}
+			"shooter": shooter, "kind": "bullet", "ammo": str(opts.get("ammo", "std")), "ammo_fx": opts.get("ammo_fx", {}), "speed": float(opts.get("speed", 900.0)), "index": -1, "muros": atraveso, "tiro": tiro}
 		if opts.has("fuerza"):
 			info["fuerza"] = opts.fuerza
 		if col is Area3D and (col as Area3D).has_meta("actor"):

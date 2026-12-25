@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.7)
+# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.8)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/NIGHTFALL.md` (el modo principal) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -14,6 +14,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **NIGHTFALL (la torre, modo principal):** `systems/torre/` (edificio), `systems/modes/incursion.gd`, `sucesos.gd` y `dia.gd`, `systems/ai/bot_humano.gd` y `rivales.gd`, `systems/inventory/rejilla.gd`, `systems/actor/{equipo,proteccion,curar,piezas}.gd`, `data/{torre,piezas,montajes,camuflajes,gear}.json`. Todo en `docs/NIGHTFALL.md`.
 * **Munición y humo:** `systems/actor/piezas.gd` (cifras del arma según bala y piezas; `bala_dice` = lo que muestra la tienda), `systems/map/c90_shots.gd` (qué hace cada bala al pegar), `systems/fx/humo.gd` (estela, bocanada y niebla roja en los cuerpos), `systems/fx/granadas.gd` (humo, aturdidora e incendiaria). Prueba: `tests/municion.tscn` (`--fixed-fps 60`).
 * **Dos mundos (0.99.7):** PARTIDAS RÁPIDAS = `systems/modes/dotacion.gd` (reglas y bolsa) + `systems/ui/preparar_rapida.gd` (MI EQUIPO); lo guardado, en `Profile.selected.rap` (bolsa) y `rap_eq` (qué se pone). EXTRACCIÓN = `stash_screen.gd` (PREPARAR EQUIPO) + `cargadores_ui.gd` + `avisos_salida.gd`, con `Profile.contents`. Nunca mezclar sus menús. Pruebas: `tests/rapidas`, `tests/preparar`.
+* **Medallas (0.99.8, sólo partidas rápidas):** `systems/modes/medallas.gd` (cuál toca) + `systems/ui/medallas_ui.gd` (fila y cuadro del final); imagen `systems/ui/medallas.webp`, hecha por `tools/medallas/medallas.py`. Prueba: `tests/medallas.tscn`.
 * **Cargadores:** `systems/inventory/cargadores.gd`. Objeto `carg:<calibre>:<clase>:<tipo>`, uno por casilla. En el alijo sólo hay balas sueltas. Chaleco y cinturón = reserva del arma; mochila y caja = no recarga.
 * **Piezas por arma:** `Profile.selected["pzt:<arma>"]` es la lista de piezas de esa arma (`systems/inventory/tienda.gd`: `comprar_para`, `montar`, `desmontar`, `perder`). Ninguna otra arma las usa.
 * **Menú:** `systems/ui/menu_principal.gd`, piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
@@ -44,6 +45,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * Nada tapa una puerta o un paso salvo que sea a propósito; todo a escala real; se llega a todos lados desde las dos bases (reglas del 14/12).
 * Dos vistas: 1.ª persona (de fábrica, `docs/PRIMERA_PERSONA.md`) y 3.ª al hombro. Los clips de caminar no se tocan (0.95: «los pies se ven horribles»); para la izquierda se reflejan enteros. Sin cámara lenta. Sin rayos X. Muerte de trapo, con pasos hacia atrás. El láser se compra o se gana, uno por tipo de arma, nunca en los de precisión ni en los revólveres; sin láser, un puntito que se elige en Ajustes (0.99.3).
 * **Extracción y partidas rápidas son mundos aparte** (0.99.7): cada una con su menú. En las rápidas nada se pierde salvo jeringas, granadas y balas especiales, que salen de una bolsa propia; siempre hay un arma de fábrica. En la extracción se prepara el equipo paso a paso y el aviso de los cargadores en la mochila sale en todas las partidas.
+* **La extracción es realista: sin medallas, carteles de puntos ni rellenos** (0.99.8). Las medallas son de las partidas rápidas.
 * Una sola moneda (CR) para los dos mundos. Con dinero real se compran créditos (sin cobro todavía) y aspecto.
 * Desmembramiento sólo si se está muriendo o ya cayó.
 * Ajustes sin deslizadores: botones − y + («en el celu se movían solos»). Pocos y sólo los que el jugador necesita; lo que ayuda viene encendido y él lo apaga; el retroceso no se elige (0.98).

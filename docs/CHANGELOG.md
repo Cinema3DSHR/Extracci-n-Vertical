@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.99.8 Medallas en las partidas rápidas
+Pedido del dueño (25/12/2026): «hago una kill y se va agregando abajo… liviana y bonita, y si no hacés otra eliminación desaparece en un momento»; eligió el estilo Placa entre tres; «sólo partidas rápidas; extracción es más realista y no van estos rellenos».
+- **16 medallas** (`systems/modes/medallas.gd` decide cuál, `systems/ui/medallas_ui.gd` la dibuja): placa de blindaje con esmalte y relieve hecha por código (`tools/medallas/medallas.py lamina`), con el operador, la escopeta y la granada del juego. Todas en una imagen.
+- **Una baja, una medalla:** sale la de más galones y un renglón dice a quién y cómo. La última va más grande; con más de cinco, las viejas quedan en un número. A los 4 s sin otra baja se van. Reemplazan el cartel «+100 ABATIDO».
+- **Cómo se gana cada una:** tabla en `docs/MAPAS_Y_MODOS.md`. El colateral y el tiro a través de una pared salen de la bala real (`c90_shots.fire` anota número de bala y paredes cruzadas).
+- **Resumen final:** TUS MEDALLAS (las tres mejores, el resto contado) con bajas, a la cabeza, mejor racha y daño.
+- **Extracción sin nada de esto:** ni medallas, ni cuadro en el resultado, ni el «+100 ABATIDO», que también salía ahí. Queda la lista chica de la derecha con a quién bajaste.
+- La barra de tomar zona subió (62 % de la pantalla) y los carteles suben mientras hay medallas, para no pisarse. Apuntando por la mira salen chicas y más abajo.
+- **Verificado en el contenedor:** prueba nueva `tests/medallas.tscn` (cada medalla, tanda, racha, venganza, dos cabezas con una bala y una pared con tiros de verdad, resumen y extracción sin medallas), batería completa y fotos. Costo medido ahí: tres dibujos más mientras se ven (109 → 112 en PATIO 9) y ninguno cuando se van; 265 KB en el paquete y 3 MB de memoria de imagen. **Sin medir en el teléfono.**
+
 ## 0.99.7 Dos mundos separados: EXTRACCIÓN y PARTIDAS RÁPIDAS; preparar equipo, cargadores y tienda nueva
 Pedido del dueño (25/12/2026): «separar extracción de los otros modos, es un mundo aparte»; «el menú para prepararme para una partida normal, un menú distinto»; jeringas «unas 100 de bienvenida, esas se gastan sólo en partidas rápidas»; «que yo cargue los cargadores… 5, 6, 7 cargadores… si los tengo en el cinturón o en el chaleco anda el botón de recargar, si lo tengo en la mochila no»; «elijo la extracción, preparo el equipo, le doy a OK, si tengo errores corrijo y después me deja pasar»; «bien vistosa la tienda».
 - **La portada tiene dos puertas.** PARTIDAS RÁPIDAS (mapas y modos) y EXTRACCIÓN (la torre). Cada una con su preparación; no se mezclan.

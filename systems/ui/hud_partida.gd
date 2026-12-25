@@ -7,6 +7,7 @@ signal cerrar(que: String)
 
 const DOT := preload("res://systems/modes/dotacion.gd")
 const K := preload("res://systems/ui/kit_ui.gd")
+const MEDUI := preload("res://systems/ui/medallas_ui.gd")
 var juego
 var p                                        ## partida.gd
 var _avisos: Array = []                      ## [texto, color, segundos]
@@ -15,6 +16,7 @@ var _mapa: Mapita
 var _t := 0.0
 var _caido := {}                             ## {por, arma, t}
 var _final: Control
+var _med                                      ## medallas de las bajas (sólo partidas rápidas)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -28,6 +30,10 @@ func _ready() -> void:
 	_mapa.clip_contents = true
 	add_child(_mapa)
 	_avisos = [[str(p.cfg.n), K.FUERTE, 4.0]]
+	if p.medallas != null:
+		_med = MEDUI.new()
+		add_child(_med)
+		p.medalla.connect(_med.suma)
 
 func _baja(quien, victima, cabeza: bool) -> void:
 	var cq: Color = _col(quien) if quien != null else K.SUAVE
@@ -36,8 +42,6 @@ func _baja(quien, victima, cabeza: bool) -> void:
 		_lista.pop_back()
 	if victima == p.yo:
 		_caido = {"por": quien.nombre if quien != null else "la caída", "arma": quien.arma if quien != null and quien != p.yo else "", "q": quien}
-	if quien == p.yo and victima != p.yo:
-		_avisos = [["+%d  %s" % [125 if cabeza else 100, "TIRO A LA CABEZA" if cabeza else "ABATIDO"], K.FUERTE if cabeza else K.TEXTO, 1.4]]
 
 func volvio() -> void:
 	_caido = {}
@@ -55,6 +59,9 @@ func _process(dt: float) -> void:
 		l[5] -= dt
 	_avisos = _avisos.filter(func(a): return a[2] > 0.0)
 	_lista = _lista.filter(func(a): return a[5] > 0.0)
+	if _med:
+		_med.bajo = not _caido.is_empty() or juego.player.apunta_mira > 0.5
+		juego.hud.subir_carteles(_med.visible)
 	queue_redraw()
 
 func _reloj() -> String:
@@ -160,7 +167,7 @@ func _draw() -> void:
 		tx = "MANTENÉ USAR"
 		pr = 0.0
 	if pr >= 0.0:
-		var by := s.y * 0.72
+		var by := s.y * 0.62                                 # más abajo van las medallas
 		K.pinta(self, tx, Vector2(cx, by - 8), 18, K.TEXTO, 1, 600)
 		K.bloque(self, Rect2(cx - 110, by, 220, 5), Color(0, 0, 0, 0.6))
 		K.bloque(self, Rect2(cx - 110, by, 220 * pr, 5), K.AZUL if p.plantar <= 0.0 else K.FUERTE)
@@ -226,6 +233,8 @@ static func _de_bolsa(id: String) -> String:
 func _termino(r: Dictionary) -> void:
 	_caido = {}
 	_mapa.visible = false
+	if _med:
+		_med.visible = false
 	Sfx.play_ui("cine_win" if r.gano else "mission_fail", -6.0)
 	_final = Control.new()
 	_final.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -255,6 +264,12 @@ func _termino(r: Dictionary) -> void:
 		var cb := _col(b)
 		for v in [b.nombre, ("AZUL" if b.eq == 1 else "ROJO") if p.equipos() else "—", str(b.bajas), str(b.muertes), str(b.puntos)]:
 			tab.add_child(K.texto(v, 20, cb if v == b.nombre else K.TEXTO, 700 if b == p.yo else 500))
+	if r.has("medallas"):
+		var v := MEDUI.Vitrina.new()
+		v.r = r
+		v.position = Vector2(size.x - 420 - 30 - 560, 160)
+		v.size = Vector2(560, size.y - 160 - 30)
+		_final.add_child(v)
 	var der := VBoxContainer.new()
 	der.position = Vector2(size.x - 420, 160)
 	der.custom_minimum_size = Vector2(360, 0)
