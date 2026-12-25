@@ -27,6 +27,10 @@ def cielo_parejo(im):
         c = int((i + 0.49) * w / 8); z = a[:n, c - 45:c + 45]; y = int(z.mean((1, 2))[:int(h * 0.24)].argmax()); y0, y1 = max(y - 14, 0), y + 14; a[y0:y1, c - 45:c + 45] = np.minimum(a[y0:y1, c - 45:c + 45], q[y0:y1])
     return Image.fromarray(np.clip(a, 0, 255).astype("u1"))
 
+def pie(im, a):
+    """Levanta sólo lo oscuro (pasillo del hotel, club): por luminancia, para no lavar el color, y con la misma curva en todas las zonas, para que no se note dónde se juntan. 20 → 34, 40 → 54, 80 → 87, 120 → 123 con a = 15."""
+    c = np.asarray(im.convert("RGB"), float); L = np.maximum((c * (0.30, 0.59, 0.11)).sum(2), 1.0); r = L / 30; return Image.fromarray(np.clip(c * ((L + a * r * np.exp(1 - r)) / L)[..., None], 0, 255).astype("u1"))
+
 def modulo(mod, tar):
     sys.path.insert(0, AQUI); import coplanares
     tmp = tempfile.mkdtemp(); subprocess.run(["tar", "-xf", tar, "-C", tmp], check=True)
@@ -48,11 +52,13 @@ def modulo(mod, tar):
         col = np.zeros((len(V) * 3, 4)); col[:, 0] = np.repeat(quien, 3) / 255.0; col[:, 3] = 1.0
         partes = [var(36, V.reshape(-1), 3), var(35, UV.reshape(-1), 2), var(37, col.reshape(-1), 4)]; raw = b"".join(partes)
         open(os.path.join(dst, zid + ".bin"), "wb").write(gzip.compress(raw, 6, mtime=0)); d["bytes"] = len(raw); d["cortes"] = [len(p) for p in partes]; d["tri"] = len(V); tri += len(V)
-        im = Image.fromarray(Z[zid][2]).point(LUT); px += im.width * im.height; o = os.path.join(dst, zid + ".webp"); im.save(o, "WEBP", quality=90, method=4); importar(o, 2)
+        im = pie(Image.fromarray(Z[zid][2]).point(LUT), 15); px += im.width * im.height; o = os.path.join(dst, zid + ".webp"); im.save(o, "WEBP", quality=90, method=4); importar(o, 2)
         chica = lambda i, f, k: (i.resize((max(64, i.width // k), max(64, i.height // k)), Image.LANCZOS).save(f, "WEBP", quality=88, method=6), importar(f, 1)); chica(im, os.path.join(dst, zid + "_b.webp"), 8)
         fx = os.path.join(tmp, zid + "_x.webp"); caras = [im]
         if os.path.exists(fx):
-            ix = Image.open(fx).convert("RGB").point(LUTX); px += ix.width * ix.height; o = os.path.join(dst, zid + "_x.webp"); ix.save(o, "WEBP", quality=88, method=4); importar(o, 2); chica(ix, os.path.join(dst, zid + "_xb.webp"), 4); caras.append(ix)
+            ix = pie(Image.open(fx).convert("RGB").point(LUTX), 7)
+            b = np.asarray(im.resize(ix.size, Image.BOX), float).min(2); c = np.asarray(ix, float); ix = Image.fromarray((c * (1 - 0.62 * np.clip((b - 236) / 16, 0, 1))[..., None]).astype("u1"))        # el vidrio de la lámpara apagada no brilla
+            px += ix.width * ix.height; o = os.path.join(dst, zid + "_x.webp"); ix.save(o, "WEBP", quality=88, method=4); importar(o, 2); chica(ix, os.path.join(dst, zid + "_xb.webp"), 4); caras.append(ix)
         util = (q[:, 1] < 2.2) & (ar > 0.004)                           # la luz que le llega a una persona: piso, paredes y muebles hasta la cabeza
         for e, i_ in enumerate(caras):
             a = np.asarray(i_, float) / 255; c = UV.mean(1); y_ = np.clip((c[:, 1] * a.shape[0]).astype(int), 0, a.shape[0] - 1); x_ = np.clip((c[:, 0] * a.shape[1]).astype(int), 0, a.shape[1] - 1); C = a[y_, x_]
