@@ -40,9 +40,15 @@ func _ready() -> void:
 	g.controller.set_physics_process(false)
 	g.hud.oculto = true
 	g.hud._layout()
+	var queda = null                                       # «rival» entre las situaciones: deja uno parado adelante
 	for e in get_tree().get_nodes_in_group("enemies"):
-		e.queue_free()
-	g.npcs.clear()
+		if queda == null and a.size() > 2 and "rival" in a[2].split(","):
+			queda = e
+		else:
+			e.queue_free()
+	g.npcs = g.npcs.filter(func(n): return n == queda)
+	if g.partida:
+		g.partida.gente = [g.partida.yo]
 	var p = g.player
 	p.global_position = Vector3(37, 0, 15)
 	p.aim_dir = Vector2(-1, 0)
@@ -57,6 +63,12 @@ func _ready() -> void:
 				g.map.enfocar(g.map.piso_de(p.global_position.y), true)
 				if q.size() > 3: g.map.llave_luz(i, int(q[2]), p)
 				break
+	if queda != null:
+		queda.visible = true
+		queda.process_mode = Node.PROCESS_MODE_INHERIT
+		queda.global_position = p.global_position + p.aim_world() * 6.0 + Vector3(0.9, 0, 0.9)
+		queda.aim_dir = -p.aim_dir
+		for k in 20: await get_tree().physics_frame
 	var ids: Array = Firearm.all_stats().keys() if a[1] == "todas" else Array(a[1].split(","))
 	ids = ids.filter(func(q): return Firearm.all_stats().has(str(q).get_slice("+", 0)))
 	if a.size() > 3:
@@ -95,6 +107,11 @@ func _situacion(s: String, id: String, w: Firearm) -> void:
 		"cadera":
 			await _cuadros(6)
 			await _foto(nom)
+		"luz":                                           # la linterna prendida
+			p.linterna = true
+			await _cuadros(10)
+			await _foto(nom)
+			p.linterna = false
 		"mira":
 			g._ads = true
 			await _cuadros(26)

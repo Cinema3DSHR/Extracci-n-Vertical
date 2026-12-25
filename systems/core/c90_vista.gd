@@ -1,0 +1,94 @@
+extends Node
+## LO QUE SE VE POR LA MIRA NOCTURNA Y LA TÉRMICA, Y LAS LINTERNAS (dueño 25/12/2026). No hay capas transparentes ni luces del motor: por la nocturna y la térmica se
+## cambia el dibujo del mapa y el color de los cuerpos (luz_sala.gdshaderinc); la linterna deja asomar, adentro del haz, la imagen del ambiente con la luz prendida.
+## Dos haces a la vez: el tuyo y el del rival más cercano que la lleve prendida. En los mapas de equipos (siempre iluminados) no hay linterna. Sin class_name.
+
+const PZ := preload("res://systems/actor/piezas.gd")
+const ALCANCE := 17.0
+var juego
+var viva = null                      ## luz_viva.gd (en los mapas sin pisos se crea la primera vez que hace falta)
+var vision := 0
+var _brillo: MeshInstance3D
+var _t := 0.0
+var _otro = null
+
+func _process(dt: float) -> void:
+	var p = juego.player
+	if p == null or not is_instance_valid(p):
+		return
+	_mirar(_por_la_mira(p))
+	if juego.torre == null:
+		return
+	var w = p.weapon()
+	var con: bool = p.linterna and w != null and w.stats.has("pz_luz") and not p.is_dead()
+	if con:
+		var ojos: bool = juego.brazos != null and juego.brazos.activo
+		var o: Vector3 = juego.camera.global_position + juego.camera.global_basis * Vector3(0.10, -0.12, -0.1) if ojos else p.lente(w)
+		var d: Vector3 = (-juego.camera.global_basis.z * 0.999 if ojos else p.fire_dir()) as Vector3
+		juego.torre.alumbra(0, o, d.normalized(), ALCANCE * (0.7 if w.is_pistol else 1.0))
+	elif juego.torre.haces[0][2] > 0.0:
+		juego.torre.alumbra(0, Vector3.ZERO, Vector3.FORWARD, 0.0)
+	_t -= dt
+	if _t <= 0.0:
+		_t = 0.2
+		_otro = null
+		var dm := 26.0
+		for a in juego.npcs:
+			if is_instance_valid(a) and a.visible and a.linterna and not a.is_dead() and a.weapon() != null and a.weapon().stats.has("pz_luz"):
+				var d2: float = a.global_position.distance_to(p.global_position)
+				if d2 < dm and absf(a.global_position.y - p.global_position.y) < 3.0:
+					dm = d2
+					_otro = a
+	if _otro != null and is_instance_valid(_otro) and not _otro.is_dead() and _otro.weapon() != null:
+		var o: Vector3 = _otro.lente(_otro.weapon())
+		var d: Vector3 = -_otro.weapon().global_basis.z
+		juego.torre.alumbra(1, o, d, ALCANCE)
+		_encandila(o, d)
+	elif juego.torre.haces[1][2] > 0.0:
+		juego.torre.alumbra(1, Vector3.ZERO, Vector3.FORWARD, 0.0)
+		if _brillo: _brillo.visible = false
+
+## 1 o 2 si el jugador está mirando por una mira que ve a oscuras o el calor.
+func _por_la_mira(p) -> int:
+	var v := int(PZ.mira_de(p.weapon()).get("ve", 0))
+	if v == 0 or p.is_dead():
+		return 0
+	var on: bool = juego.brazos.con_telescopio() if juego.brazos != null and juego.brazos.activo else juego.camera.aim_k > 0.72
+	return v if on else 0
+
+func _mirar(v: int) -> void:
+	if v == vision:
+		return
+	vision = v
+	if viva == null:
+		viva = juego.get("luz_viva")
+		if viva == null:
+			viva = load("res://systems/torre/luz_viva.gd").new()
+			viva.juego = juego
+			juego.add_child(viva)
+	viva.mirar_con(v)
+	if juego.map.has_method("mirar_con"):
+		juego.map.mirar_con(v)
+
+## El destello del foco del otro cuando te apunta: un disco chico que crece cuanto más de frente te da.
+func _encandila(o: Vector3, d: Vector3) -> void:
+	if _brillo == null:
+		_brillo = MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2.ONE
+		_brillo.mesh = q
+		var m := ShaderMaterial.new()
+		m.shader = Shader.new()
+		m.shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+void vertex() { MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0]), INV_VIEW_MATRIX[1] * length(MODEL_MATRIX[0]), INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); }
+void fragment() { float r = length(UV - 0.5) * 2.0; float k = max(1.0 - r, 0.0); ALBEDO = vec3(1.0, 0.98, 0.90) * (pow(k, 3.0) * 0.8 + smoothstep(0.16, 0.10, r)); }"""
+		_brillo.material_override = m
+		_brillo.set_meta("no_tech", true)
+		_brillo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_brillo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_brillo)
+	var a: Vector3 = juego.camera.global_position - o
+	var k := clampf((a.normalized().dot(d) - 0.35) / 0.65, 0.0, 1.0)
+	_brillo.visible = k > 0.0
+	_brillo.global_transform = Transform3D(Basis().scaled(Vector3.ONE * lerpf(0.10, 0.75, k * k)), o + d * 0.03)

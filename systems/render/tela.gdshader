@@ -2,7 +2,7 @@
 // tex_d: R tono (0,5 = neutro: pliegues, costuras, oclusión) · G qué es tela y qué es hebilla, goma o vidrio · B brillo · A 0 = la cruz del botiquín (rojo o blanco según G). Sin luces del motor: la luz fija de los personajes.
 shader_type spatial;
 render_mode unshaded, cull_back;
-instance uniform vec3 luz_sala = vec3(1.0);
+#include "res://systems/render/luz_sala.gdshaderinc"
 uniform sampler2D tex_d : filter_linear_mipmap_anisotropic;
 uniform sampler2D tex_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D camo : source_color, filter_linear_mipmap, repeat_enable;
@@ -28,5 +28,5 @@ void fragment() {
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	float sh = 0.52 + 0.50 * smoothstep(-0.7, 0.9, dot(n, l));
 	float s = pow(max(dot(reflect(-l, n), v), 0.0), mix(8.0, 40.0, d.b)) * d.b * 0.5;
-	ALBEDO = (c * sh + vec3(s)) * luz_sala;
+	ALBEDO = alumbrar((c * sh + vec3(s)), NORMAL, VIEW);
 }

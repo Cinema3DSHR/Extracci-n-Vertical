@@ -37,6 +37,8 @@ var contra_jugador := 1.7
 
 # lo que sabe
 var blanco = null                       ## otro bot (o el del jugador)
+var piezas := {}                       ## las que trae puestas su arma (systems/actor/piezas.gd)
+var bala := "std"                      ## tipo de munición que usa
 var ve := false
 var visto_t := 0.0
 var perdido_t := 99.0
@@ -59,6 +61,7 @@ var _raf := 0.0
 var _pausa := 0.0
 var _err := Vector2.ZERO
 var _err_t := 0.0
+var encandilado := 1.0                 ## > 1: le están dando con una linterna en la cara
 var _trabado := 0.0
 var _pos0 := Vector3.ZERO
 var _mira_t := 0.0
@@ -238,7 +241,7 @@ func tick(dt: float) -> void:
 		_err_t -= dt
 		if _err_t <= 0.0:
 			_err_t = randf_range(0.18, 0.34)
-			var e: float = lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0)) * (1.0 + a.velocity.length() * 0.18 + blanco.a.velocity.length() * 0.10)
+			var e: float = lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0)) * (1.0 + a.velocity.length() * 0.18 + blanco.a.velocity.length() * 0.10) * encandilado
 			if blanco.es_jugador:
 				e *= contra_jugador                                  # contra una persona, más errático: se puede pelear
 			_err = Vector2(randfn(0.0, 0.6), randfn(0.0, 0.45)) * e

@@ -185,9 +185,10 @@ const DETALLE := """shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D det : filter_linear_mipmap, repeat_enable;
+uniform vec3 tono = vec3(1.0);
 void fragment() {
 	float g = texture(det, UV2).r;
-	ALBEDO = texture(atlas, UV).rgb * g * g * 4.0;
+	ALBEDO = texture(atlas, UV).rgb * g * g * 4.0 * tono;
 }"""
 
 func _cargar_piezas() -> void:
@@ -289,6 +290,16 @@ static func _shader(code: String) -> Shader:
 		s.code = code
 		_shaders[code] = s
 	return _shaders[code]
+
+## Mira nocturna (1) o térmica (2): el mapa entero cambia de color (los cuerpos, en luz_viva.gd).
+func mirar_con(v: int) -> void:
+	var c: Color = [Color.WHITE, Color(0.24, 1.35, 0.40), Color(0.20, 0.23, 0.31)][v]
+	for id in piezas:
+		for m in piezas[id].mats:
+			if m is StandardMaterial3D:
+				(m as StandardMaterial3D).albedo_color = c
+			else:
+				(m as ShaderMaterial).set_shader_parameter("tono", Vector3(c.r, c.g, c.b))
 
 func _tex(id: String, t: Texture2D) -> void:
 	for m in piezas[id].mats:

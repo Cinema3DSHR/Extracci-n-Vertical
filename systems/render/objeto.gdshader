@@ -2,6 +2,6 @@
 shader_type spatial;
 render_mode unshaded, cull_back;
 #include "res://systems/render/objeto.gdshaderinc"
-instance uniform vec3 luz_sala = vec3(1.0);
+#include "res://systems/render/luz_sala.gdshaderinc"
 void vertex() { EJES }
-void fragment() { ALBEDO = pintar(UV, CAMERA_POSITION_WORLD) * luz_sala; }
+void fragment() { ALBEDO = alumbrar(pintar(UV, CAMERA_POSITION_WORLD), NORMAL, VIEW); }

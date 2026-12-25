@@ -152,7 +152,7 @@ func armar(jugador) -> void:
 			b.perso = personas[i]
 			b.eq = eq
 			b.q = RIV.rasgos(b.perso, _rng)
-			b.arma = _arma_de(b)
+			_armar_a(b)
 			b.cuerpo = ["vigia", "fantasma", "mortero", "alfa", "doc"][_rng.randi() % 5]
 			if not _existe(b.cuerpo):
 				b.cuerpo = "vigia"
@@ -211,6 +211,14 @@ func _ponerle(b, t: String) -> void:
 		if k != null:
 			b.a.armor[str(Gear.def(str(k.id)).kind)] = k
 	EQUIPO.vestir(b.a, EQUIPO.de_piezas(b.a.armor.values() + [q.pack, q.belt], t if (b.eq + _tela0) % 5 < 3 else ""), t)
+
+## Arma, piezas y balas: en los contratos altos vienen mejor puestos y tiran con munición que perfora.
+func _armar_a(b) -> void:
+	var c: int = PLAN.CONTRATOS.find(contrato)
+	b.arma = _arma_de(b)
+	b.piezas = PZ.al_azar(b.arma, clampf(0.10 + c * 0.16, 0.0, 0.95), _rng)
+	var x := _rng.randf() * (1.0 + c * 0.55)
+	b.bala = "std" if x < 0.80 else ("hp" if x < 1.0 else ("tr" if x < 1.6 else ("in" if x < 2.5 else "ap")))
 
 func _arma_de(b) -> String:
 	var l := []
@@ -300,7 +308,7 @@ func _relevos() -> void:
 	b.nombre = RIV.nombres(1, _rng)[0]
 	b.perso = RIV.elegir(1, torre.plantas, _rng)[0]
 	b.q = RIV.rasgos(b.perso, _rng)
-	b.arma = _arma_de(b)
+	_armar_a(b)
 	b.bolsa = []
 	b.bajas = 0
 	b.extrajo = false
@@ -756,13 +764,13 @@ func baja_lejos(b, por) -> void:
 
 ## El caído deja todo: su arma, lo que juntó, vendas y granadas.
 func _dejar_cuerpo(b) -> void:
-	var it := [["w_" + b.arma, 1]]
+	var it := [[PZ.id_arma(b.arma, b.piezas), 1]]
 	it.append_array(b.bolsa)
 	if b.meds > 0:
 		it.append(["bandage", b.meds])
 	if b.gran > 0:
 		it.append(["g_frag", mini(b.gran, 2)])
-	var k: String = "ammo_%s_std" % BOTIN.calibre(b.arma)
+	var k: String = "ammo_%s_%s" % [BOTIN.calibre(b.arma), b.bala]
 	if Inventory.defs().has(k):
 		it.append([k, _rng.randi_range(1, 2)])
 	if b.has_meta("equipo") and not sin_premio:                  # lo que llevaba puesto, con el desgaste que tenga

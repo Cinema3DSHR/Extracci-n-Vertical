@@ -156,8 +156,8 @@ func _crear_cuerpo(b) -> void:
 	a.vista_persona = true                         # el arma también apunta arriba y abajo
 	juego.add_child(a)
 	b.a = a
-	var w: Firearm = a.give_weapon("primary", b.arma)
-	w.mag = w.mag_cap()
+	b.a.give_weapon("primary", b.arma)
+	cargar_arma(b)
 	a.equip_now("primary")
 	if b.eq != 1:
 		a.add_to_group("enemies")
@@ -168,6 +168,21 @@ func _crear_cuerpo(b) -> void:
 		if o != b and o.a != null and is_instance_valid(o.a) and o.eq == b.eq:
 			a.add_collision_exception_with(o.a)
 			o.a.add_collision_exception_with(a)
+
+const PZ := preload("res://systems/actor/piezas.gd")
+## El arma del bot con sus piezas y su tipo de bala.
+func cargar_arma(b) -> void:
+	var w: Firearm = b.a.weapons.primary
+	if b.piezas.is_empty() and modo != "incursion":
+		b.piezas = PZ.al_azar(b.arma, 0.30, _rng)
+	PZ.poner(w, b.piezas)
+	if b.bala != "std":
+		w.reserves.clear()
+		w.reserve = 0
+		w.reserves[b.bala] = w.mag_cap() * 6
+		w.set_ammo(b.bala)
+		PZ.al_dia(w)
+	w.mag = w.mag_cap()
 
 func _poner(b, donde: Vector3) -> void:
 	b.vivo = true

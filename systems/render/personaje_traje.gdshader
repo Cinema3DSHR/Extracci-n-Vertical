@@ -12,7 +12,7 @@ uniform float con_u = 0.0;
 uniform float con_e = 0.0;
 uniform float brillo = 0.05;
 uniform float dureza = 10.0;
-instance uniform vec3 luz_sala = vec3(1.0);
+#include "res://systems/render/luz_sala.gdshaderinc"
 varying vec3 wn;
 varying vec3 wt;
 varying vec3 wb;
@@ -38,5 +38,5 @@ void fragment() {
 	float sh = 0.6 + 0.4 * smoothstep(-0.7, 0.9, dot(n, l));
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	float s = max(dot(reflect(-l, n), v), 0.0);
-	ALBEDO = (c * sh + vec3(pow(s, dureza) * brillo)) * luz_sala;
+	ALBEDO = alumbrar((c * sh + vec3(pow(s, dureza) * brillo)), NORMAL, VIEW);
 }

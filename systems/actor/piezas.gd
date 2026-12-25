@@ -62,7 +62,7 @@ static func admite(arma: String, id: String) -> bool:
 			return id != "linterna_p" and m.has("lado")
 		"carg":
 			if not m.has("carg") or rev: return false
-			return id == "carg_amp" or (not pist and not clase in ["sniper", "dmr"] and arma != "p90")
+			return id == "carg_amp" or (m.has("pozo") and not clase in ["sniper", "dmr"] and not arma in ["flat_shotgun_a", "flat_smg_c", "mp7"])
 		"culata":
 			if pist: return false
 			return (id == "culata_pleg") == bool(int(m.get("sin_culata", 0)))
@@ -101,6 +101,31 @@ static func al_azar(arma: String, suerte: float, rng: RandomNumberGenerator = nu
 				r[l] = op[k]
 				break
 	return r
+
+## Un arma con sus piezas, como objeto de inventario: «w_ak47+mira_holo+silenciador». Así viaja entera por muebles, cuerpos, mochilas y el alijo.
+static func id_arma(arma: String, pz := {}) -> String:
+	var id := "w_" + arma
+	for l in LUGARES:
+		if pz.has(l):
+			id += "+" + str(pz[l])
+	registrar(id)
+	return id
+static func de_id(id: String) -> Dictionary:
+	var r := {}
+	for q in id.split("+").slice(1):
+		r[str(ficha(q).get("s", ""))] = q
+	return r
+## Da de alta el objeto para que el inventario lo conozca (nombre, valor…). También sirve con uno recién leído del perfil.
+static func registrar(id: String) -> void:
+	if not "+" in id or Inventory.defs().has(id):
+		return
+	var base: Dictionary = Inventory.defs().get(id.get_slice("+", 0), {})
+	if base.is_empty():
+		return
+	var df := base.duplicate()
+	df.value = int(base.get("value", 0)) + int(valor(de_id(id)) * 0.4)
+	df.piezas = true
+	Inventory.defs()[id] = df
 
 static func valor(pz: Dictionary) -> int:
 	var v := 0
@@ -174,12 +199,15 @@ static func _forma(w, pz: Dictionary) -> void:
 	w.butt = (w.get_meta("fondo0") as Vector3) + (a.fondo as Vector3)
 	w.extended = bool(w.get_meta("sin_culata0")) and not pz.has("culata")
 	w.set_meta("n_piezas", a.n)
+	w.set_meta("n_carg", a.carg)
+	if a.has("luz"): w.set_meta("luz", a.luz)
+	elif w.has_meta("luz"): w.remove_meta("luz")
 	w.add_child(a.n)
 	for mi in w.model.find_children("*", "MeshInstance3D", true, false):
 		if not mi.has_meta("malla0"):
 			mi.set_meta("malla0", mi.mesh)
 		var m0: Mesh = mi.get_meta("malla0")
-		mi.mesh = sin_mira(m0, w.id, _en_arma(mi, w)) if pz.has("mira") else m0
+		mi.mesh = recortar(m0, w.id, _en_arma(mi, w), pz)
 	for k in ["clip_mats_dentro", "clip_mats_fuera"]:
 		if w.has_meta(k): w.remove_meta(k)
 
@@ -214,7 +242,10 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 	var n := Node3D.new()
 	n.name = "Piezas"
 	var m := montaje(arma)
-	var r := {"n": n, "boca": Vector3.ZERO, "fondo": Vector3.ZERO, "mira": null, "f": {}}
+	var cg := Node3D.new()                                                  # lo que sale con el cargador al recargar
+	cg.name = "Cargador"
+	n.add_child(cg)
+	var r := {"n": n, "boca": Vector3.ZERO, "fondo": Vector3.ZERO, "mira": null, "f": {}, "carg": cg}
 	if m.is_empty():
 		return r
 	var pone := func(modelo: String, x: Transform3D) -> void:
@@ -225,8 +256,11 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 		if not primera:
 			o.visibility_range_end = 24.0                                # de lejos no se distinguen: no se dibujan
 		var t: Array = m.get("tono_c" if modelo.begins_with("carg") else "tono", m.get("tono", [0.5, 0.5, 0.5]))
-		o.set_instance_shader_parameter("tono", Vector3(t[0], t[1], t[2]))
-		n.add_child(o)
+		var tv := Vector3(t[0], t[1], t[2])
+		if modelo in ["carg_tambor", "carg_cuello"] and m.has("tono"):      # el tambor es del metal del arma, no del color de su cargador
+			tv = tv.lerp(Vector3(m.tono[0], m.tono[1], m.tono[2]), 0.7)
+		o.set_instance_shader_parameter("tono", tv)
+		(cg if modelo.begins_with("carg") else n).add_child(o)
 	var pist := es_pistola(arma)
 	var by := float(m.boca[0])
 	var bz := float(m.boca[1])
@@ -269,12 +303,16 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 			else:
 				pone.call("linterna", Transform3D(Basis(), Vector3(float(q[0]) - 0.001, float(q[1]), float(q[2]))))
 				r.luz = Vector3(float(q[0]) + 0.024, float(q[1]), float(q[2]) - 0.068)
-	if pz.has("carg"):
+	if pz.has("carg") and pz.carg == "carg_tambor":                       # el tambor va EN LUGAR del cargador: un cuello corto en el brocal y el tambor abajo
+		var q: Array = m.pozo
+		var b := Basis(Vector3.RIGHT, deg_to_rad(float(q[5])))
+		var pos := Vector3(float(q[0]), float(q[1]), float(q[2]))
+		pone.call("carg_cuello", Transform3D(b * Basis().scaled(Vector3(clampf(float(q[3]) / 0.0128, 0.6, 1.7), 1.0, clampf(float(q[4]) / 0.0325, 0.5, 1.5))), pos))
+		pone.call("carg_tambor", Transform3D(b, pos - b.y * 0.030))
+	elif pz.has("carg"):
 		var q: Array = m.carg
-		var tam: bool = pz.carg == "carg_tambor"
 		var e := Vector3(clampf(float(q[3]) / 0.0128, 0.7, 1.5), 1.0, clampf(float(q[4]) / 0.0325, 0.45, 1.5))
-		if tam: e = Vector3(e.x, 1.0, 1.0)
-		elif pist: e.y = 0.62
+		if pist: e.y = 0.62
 		var b := Basis(Vector3.RIGHT, deg_to_rad(float(q[5])))
 		var pos := Vector3(float(q[0]), float(q[1]), float(q[2])) + b.y * 0.004
 		pone.call(str(pz.carg), Transform3D(b * Basis().scaled(e), pos))
@@ -288,13 +326,21 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 			r.fondo = Vector3(0, 0, 0.026)
 	return r
 
-## La malla sin la mira que traía de fábrica (los triángulos que caen enteros adentro de las cajas medidas).
-static func sin_mira(m: Mesh, arma: String, x: Transform3D) -> Mesh:
-	var cajas: Array = montaje(arma).get("saca", [])
-	var quita: Array = montaje(arma).get("quita", [])           # [desde, cuántos] triángulos, contando todas las superficies de corrido
-	if (cajas.is_empty() and quita.is_empty()) or m == null:
+## La malla sin lo de fábrica que estas piezas reemplazan: la mira (los triángulos que caen enteros en las cajas medidas) y, con el tambor, el cargador.
+static func recortar(m: Mesh, arma: String, x: Transform3D, pz: Dictionary) -> Mesh:
+	var mj := montaje(arma)
+	var mira := pz.has("mira")
+	var tam: bool = pz.get("carg", "") == "carg_tambor" and mj.has("caja")
+	var cajas: Array = mj.get("saca", []) if mira else []
+	var quita: Array = mj.get("quita", []) if mira else []           # [desde, cuántos] triángulos, contando todas las superficies de corrido
+	if (cajas.is_empty() and quita.is_empty() and not tam) or m == null:
 		return m
-	var k := "%d|%s" % [m.get_instance_id(), arma]
+	var cj := AABB()
+	if tam:
+		var c: Array = mj.caja[0]
+		var h: Array = mj.caja[1]
+		cj = AABB(Vector3(c[0] - h[0], c[1] - h[1] - 0.01, c[2] - h[2]), Vector3(h[0], h[1], h[2]) * 2.0 + Vector3(0, 0.01 - 0.003, 0))
+	var k := "%d|%s|%d%d" % [m.get_instance_id(), arma, int(mira), int(tam)]
 	if _cortes.has(k):
 		return _cortes[k]
 	var bs: Array[AABB] = []
@@ -306,12 +352,16 @@ static func sin_mira(m: Mesh, arma: String, x: Transform3D) -> Mesh:
 		var arr := m.surface_get_arrays(s)
 		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 		var den := PackedByteArray()
+		var car := PackedByteArray()                                    # 0 lejos del cargador · 1 arriba o abajo de su caja · 2 adentro
 		den.resize(v.size())
+		car.resize(v.size())
 		for i in v.size():
 			var p := x * v[i]
 			for b in bs:
 				if b.has_point(p):
 					den[i] = 1
+			if tam:
+				car[i] = 2 if cj.has_point(p) else (1 if cj.has_point(Vector3(p.x, cj.position.y + 0.001, p.z)) else 0)
 		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 		var no := PackedInt32Array()
 		for i in range(0, ix.size(), 3):
@@ -320,6 +370,11 @@ static func sin_mira(m: Mesh, arma: String, x: Transform3D) -> Mesh:
 				if van >= int(q[0]) and van < int(q[0]) + int(q[1]):
 					fuera = true
 			van += 1
+			if tam:                                                        # del cargador se va todo, también lo que entra en el cajón (no se ve)
+				var c0 := car[ix[i]]
+				var c1 := car[ix[i + 1]]
+				var c2 := car[ix[i + 2]]
+				fuera = fuera or (c0 > 0 and c1 > 0 and c2 > 0 and maxi(c0, maxi(c1, c2)) == 2)
 			if not fuera:
 				no.append_array([ix[i], ix[i + 1], ix[i + 2]])
 		arr[Mesh.ARRAY_INDEX] = no if no.size() > 0 else PackedInt32Array([0, 0, 0])

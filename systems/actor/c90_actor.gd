@@ -221,6 +221,10 @@ func _peso_arma(delta: float) -> void:
 		_sube -= b
 		pitch -= b * 0.8
 
+var linterna := false                    ## prendida (sólo alumbra si el arma la lleva puesta)
+func lente(w: Firearm) -> Vector3:
+	return w.global_transform * (w.get_meta("luz") as Vector3) if w.has_meta("luz") else w.muzzle_world()
+
 ## Bípode apoyado: agachado o cuerpo a tierra, quieto.
 func apoyado(w: Firearm) -> bool:
 	return w.stats.has("pz_bipode") and posture != "stand" and Vector2(velocity.x, velocity.z).length() < 0.35
@@ -1258,6 +1262,8 @@ func _cargador_oculto(w: Firearm, on: bool) -> void:
 	if not w.has_meta("mag_box") or bool(w.get_meta("mag_fuera", false)) == on:
 		return
 	w.set_meta("mag_fuera", on)
+	if w.has_meta("n_carg") and is_instance_valid(w.get_meta("n_carg")):       # el ampliado o el tambor salen con él
+		(w.get_meta("n_carg") as Node3D).visible = not on
 	for e in _clip_mats(w, 1.0):
 		var m: MeshInstance3D = e[0]
 		var mats: Array = e[1]
@@ -1268,7 +1274,7 @@ func _cargador_oculto(w: Firearm, on: bool) -> void:
 func _cargador_suelto(w: Firearm) -> Node3D:
 	var key := "mag_mano"
 	var n: Node3D = _props.get(key)
-	if n != null and str(n.get_meta("wid", "")) == w.id:
+	if n != null and str(n.get_meta("wid", "")) == PZ.clave(w):
 		return n
 	if n:
 		n.queue_free()
@@ -1284,9 +1290,14 @@ func _nuevo_cargador(w: Firearm) -> Node3D:
 	var cc := Vector3(float(c[0]), float(c[1]), float(c[2]))
 	var n := Node3D.new()
 	n.top_level = true
-	n.set_meta("wid", w.id)
+	n.set_meta("wid", PZ.clave(w))
 	n.set_meta("no_tech", true)
-	for e in _clip_mats(w, -1.0):
+	if w.has_meta("n_carg") and is_instance_valid(w.get_meta("n_carg")) and (w.get_meta("n_carg") as Node3D).get_child_count() > 0:
+		var q := (w.get_meta("n_carg") as Node3D).duplicate() as Node3D
+		q.visible = true
+		q.position = -cc
+		n.add_child(q)
+	for e in _clip_mats(w, -1.0) if PZ.de(w).get("carg", "") != "carg_tambor" else []:      # el tambor va en lugar del cargador
 		var src: MeshInstance3D = e[0]
 		var mi := MeshInstance3D.new()
 		mi.mesh = src.mesh

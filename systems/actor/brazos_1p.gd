@@ -294,8 +294,9 @@ func _armar(w: Firearm) -> Dictionary:
 	var pz := PZ.de(w)
 	var pa := PZ.armar(w.id, pz, true)
 	n.add_child(pa.n)
-	for q in pa.n.get_children():
-		_preparar(q)
+	for q in pa.n.get_children() + pa.carg.get_children():
+		if q != pa.carg:
+			_preparar(q)
 		if str(_partes.get(w.id, {}).get("tipo", "")) == "corredera" and str(q.name).begins_with("mira"):      # atornillada a la corredera: va y viene con ella
 			q.set_meta("corredera", true)
 	var pt: Dictionary = _partes.get(w.id, {})
@@ -304,6 +305,12 @@ func _armar(w: Firearm) -> Dictionary:
 	var carg := Node3D.new()
 	n.add_child(movil)
 	_esp.add_child(carg)
+	var tambor: bool = pz.get("carg", "") == "carg_tambor"
+	if pa.carg.get_child_count() > 0:                                 # el ampliado o el tambor también van en la mano
+		var q: Node3D = pa.carg.duplicate()
+		for h in q.get_children():
+			_preparar(h)
+		carg.add_child(q)
 	carg.visible = false
 	for q in pa.n.get_children():
 		if q.has_meta("corredera"):
@@ -316,7 +323,7 @@ func _armar(w: Firearm) -> Dictionary:
 			x = (p as Node3D).transform * x
 			p = p.get_parent()
 		var quieta := MeshInstance3D.new()
-		var malla: Mesh = PZ.sin_mira(src.mesh, w.id, x) if pz.has("mira") and not pt.has("tramos") else src.mesh
+		var malla: Mesh = PZ.recortar(src.mesh, w.id, x, pz) if not pt.has("tramos") else src.mesh
 		quieta.mesh = malla
 		var mov: MeshInstance3D = null
 		if pt.has("tramos"):
@@ -331,7 +338,7 @@ func _armar(w: Firearm) -> Dictionary:
 		_preparar(quieta)
 		n.add_child(quieta)
 		var car: MeshInstance3D = null
-		if caja != null:
+		if caja != null and not tambor:
 			car = MeshInstance3D.new()
 			car.mesh = src.mesh
 			car.transform = x
@@ -351,7 +358,8 @@ func _armar(w: Firearm) -> Dictionary:
 					q[0].set_shader_parameter("clip_c", Vector3(caja.c[0], caja.c[1], caja.c[2]))
 					q[0].set_shader_parameter("clip_h", Vector3(caja.h[0], caja.h[1], caja.h[2]))
 					q[0].set_shader_parameter("clip_modo", q[1])
-				car.set_surface_override_material(s, con)
+				if car:
+					car.set_surface_override_material(s, con)
 			mats.append([quieta, s, m, sin_c])
 	var tp: Array = datos().get(w.id, {}).get("tapa", [])
 	if caja != null and tp.size() == 5:                              # la punta del cargador (el modelo la trae cortada en el brocal) y su primer cartucho
@@ -379,7 +387,7 @@ func _armar(w: Firearm) -> Dictionary:
 	if pa.mira != null:                                                # con otra mira, el ojo queda donde estaba y apunta por el centro del visor nuevo
 		ojo = clampf(float(s0[2]) + ojo - (pa.mira as Vector3).z, 0.13, 0.42)
 		s0 = [pa.mira.x, pa.mira.y, pa.mira.z]
-	var r := {"n": n, "movil": movil, "carg": carg, "mats": mats, "sin": false, "parte": str(pt.get("tipo", "")), "viaje": float(pt.get("viaje", 0.0)), "caja": caja,
+	var r := {"n": n, "movil": movil, "carg": carg, "n_carg": pa.carg, "tambor": tambor, "mats": mats, "sin": false, "parte": str(pt.get("tipo", "")), "viaje": float(pt.get("viaje", 0.0)), "caja": caja,
 		"grip": f.grip, "boca": f.muzzle + (pa.boca as Vector3), "fondo": f.butt + (pa.fondo as Vector3), "apoyo": f.support, "mira": Vector3(s0[0], s0[1], s0[2]), "ajuste": aj, "ojo": ojo, "vis": fm, "luz": pa.get("luz"), "piezas": pa.n,
 		"clase": clase, "pistola": f.is_pistol or clase == "pistol", "telescopio": clase in ["sniper", "dmr"] and not bool(aj.get("sin_telescopio", false)) if fm.is_empty() else str(fm.v) == "lente",
 		"ret": str(fm.get("ret", "")) if not fm.is_empty() else ("punto" if bool(aj.get("punto", false)) else "")}
@@ -419,9 +427,12 @@ static func _partir(m: Mesh, tramos: Array) -> Array:
 	return [a, b]
 
 func _sin_cargador(on: bool) -> void:
-	if _a.is_empty() or _a.sin == on or _a.caja == null:
+	if _a.is_empty() or _a.sin == on:
 		return
 	_a.sin = on
+	_a.n_carg.visible = not on
+	if _a.caja == null:
+		return
 	for q in _a.mats:
 		(q[0] as MeshInstance3D).set_surface_override_material(q[1], q[3] if on else q[2])
 
@@ -889,7 +900,8 @@ func _recarga(w: Firearm, k: float, res: Dictionary) -> bool:
 		var giro := Basis.from_euler(Vector3(-0.5, 0.25, 0.5) * lejos)
 		var cx := x * Transform3D(Basis(), baja * afuera) * c0                # cargador en la cámara
 		cx = Transform3D(giro * cx.basis, cx.origin + des)
-		var mano := [ESPEJO * cx * ESPEJO * (toma[0] as Transform3D), toma[1]]
+		var cm := cx * Transform3D(Basis(), Vector3(-0.013, -0.004, -0.012)) if _a.tambor else cx      # el tambor es más gordo que el cargador
+		var mano := [ESPEJO * cm * ESPEJO * (toma[0] as Transform3D), toma[1]]
 		if gen and k > mete[1]:                                            # al clavarlo, la mano abre y empuja la base con la palma
 			var emp := _tramo(k, mete[1], mete[2])
 			var bs := x * c0 * Vector3(0, 0.0, 0.0) + x.basis * baja * (0.012 + largo * (1.0 - emp))

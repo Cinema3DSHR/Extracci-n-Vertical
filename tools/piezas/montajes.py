@@ -4,7 +4,7 @@
 Espacio del arma: −Z adelante, +X derecha, +Y arriba. Por arma:
   riel [y de arriba, z de adelante, z de atrás, 1 = trae picatinny] · saca [cajas x0 y0 z0 x1 y1 z1: la mira que traía y que se quita al poner otra]
   boca [y, z, radio de la punta] · abajo [y, z] (empuñadura, delante de la mano) · frente [y, z] (láser, arriba del guardamanos) · lado [x, y, z] (linterna)
-  carg [x, y, z, medio ancho, medio largo, inclinación en grados] (el fondo del cargador) · culata [y, z, medio alto] · cano [y, z, radio] (caño a la vista) · sin_culata"""
+  carg [x, y, z, medio ancho, medio largo, inclinación en grados] (el fondo del cargador) · pozo [lo mismo, en la boca del brocal] + caja [c, h] del cargador de fábrica: con el tambor se saca entero · culata [y, z, medio alto] · cano [y, z, radio] (caño a la vista) · sin_culata"""
 import json, os, sys
 import numpy as np
 AQUI = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(AQUI, "..", "..", "data"); SRC = sys.argv[1]; SAL = sys.argv[2] if len(sys.argv) > 2 else os.path.join(D, "montajes.json")
@@ -122,6 +122,15 @@ for i, a in A.items():
                 v_ = min(l, 0.05) * 2.0 - ((p[1] + q[1]) / 2 - Q[:, 1].min()) * 2.2
                 if mejor is None or v_ > mejor[0]: mejor = (v_, p, q, -n_, l)
             _, p, q, u, l = mejor; c = (p + q) / 2; x = S_[((S_[:, [2, 1]] - c) @ u) < 0.02][:, 0]; w = np.array([0, l])
+            def corte(y):                                                                 # la sección del cargador a esa altura
+                t = T[(np.abs(T.mean(1) - np.array(mb["c"])) <= np.array(mb["h"]) + .012).all(1)]; s = []
+                for a_, b_ in ((0, 1), (1, 2), (2, 0)):
+                    p_, q_ = t[:, a_], t[:, b_]; k = (p_[:, 1] - y) * (q_[:, 1] - y) < 0; f_ = (y - p_[k, 1]) / (q_[k, 1] - p_[k, 1]); s.append(p_[k] + (q_[k] - p_[k]) * f_[:, None])
+                s = np.concatenate(s); return s[np.abs(s[:, 2] - mb["c"][2]) < mb["h"][2] + .002]
+            yb = mb["c"][1] + mb["h"][1]; s1, s2 = corte(yb - .014), corte(yb - .040)
+            if len(s1) > 3 and len(s2) > 3 and not pist:
+                m1, m2 = [(s[:, 2].min() + s[:, 2].max()) / 2 for s in (s1, s2)]; inc = float(np.degrees(np.arctan2(m1 - m2, .026)))
+                r["pozo"] = [float((s1[:, 0].min() + s1[:, 0].max()) / 2), float(yb), float(m1 + (m1 - m2) * .5), float(np.ptp(s1[:, 0]) / 2), float(np.ptp(s1[:, 2]) / 2), float(np.clip(inc, -20, 20))]; r["caja"] = [list(map(float, mb["c"])), list(map(float, mb["h"]))]
             r["carg"] = [float((x.min() + x.max()) / 2), float(c[1]), float(c[0]), float(np.ptp(x) / 2), float(l / 2), float(np.degrees(np.arctan2(u[0], u[1])))]
     zf = P[:, 2].max(); at = P[P[:, 2] > zf - 0.02]; r["culata"] = [float((at[:, 1].min() + at[:, 1].max()) / 2), float(zf), float(np.ptp(at[:, 1]) / 2), float(np.abs(at[:, 0]).max())]; r["sin_culata"] = int(not pist and zf - gz < 0.13)
     # caño a la vista: desde la boca hacia atrás mientras siga fino

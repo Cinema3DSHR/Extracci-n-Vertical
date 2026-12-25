@@ -16,6 +16,7 @@ const BOTONES := {
 	"fire": ["disparo", 44.0, "", "Disparar", Vector2(0.15, 0.50)],
 	"fire2": ["disparo", 42.0, "", "Segundo botón de disparo", Vector2(0.80, 0.52)],
 	"laser": ["laser", 24.0, "LÁSER", "Prender / apagar el láser", Vector2(0.873, 0.36)],
+	"linterna": ["linterna", 24.0, "LINTERNA", "Prender / apagar la linterna", Vector2(0.873, 0.22)],
 	"lean_l": ["inclinar_i", 27.0, "INCLINAR", "Inclinarse a la izquierda", Vector2(0.056, 0.44)],
 	"lean_r": ["inclinar_d", 27.0, "INCLINAR", "Inclinarse a la derecha", Vector2(0.244, 0.44)],
 	"ads": ["apuntar", 34.0, "MIRA", "Apuntar con la mira", Vector2(0.945, 0.46)],
@@ -164,7 +165,7 @@ func _ver_botones() -> void:
 			"mine": v = on and player != null and player.mines > 0
 			"pack": v = on and con_mochila
 			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
-			"ctx", "ctx2": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
+			"ctx", "ctx2", "linterna": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
 		var b: TouchButton = buttons[n]
 		if b.visible != v:
 			b.visible = v
@@ -259,7 +260,7 @@ func _button(n: String, down: bool) -> void:
 				boton.emit("prone")
 			else:
 				crouch_toggle = not crouch_toggle
-		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "laser", "ctx", "ctx2": boton.emit(n)
+		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "laser", "linterna", "ctx", "ctx2": boton.emit(n)
 
 func take_edge(n: String) -> bool:
 	var v: bool = edge.get(n, false)

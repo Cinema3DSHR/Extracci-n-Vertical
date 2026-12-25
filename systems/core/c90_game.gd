@@ -31,6 +31,7 @@ var map_variante := ""                 ## tren: "_5" / "_7" / "_9" / "_11"
 var map_tam := ""                      ## "" = completo · "chico" = con pasos cerrados
 var modo := ""                         ## modo de juego (data/modos.json); "" = recorrido libre del laboratorio
 var modo_n := 5                        ## jugadores por equipo
+var luz_viva = null                    ## la luz del ambiente sobre lo vivo (systems/torre/luz_viva.gd)
 var torre                              ## el mapa, si es un edificio por pisos (NIGHTFALL)
 var espacio_s                          ## sonido con lugar (systems/audio/espacio.gd)
 var partida                            ## árbitro (systems/modes/partida.gd) cuando hay modo
@@ -92,6 +93,7 @@ func _ready() -> void:
 		lv.torre = map
 		lv.juego = self
 		add_child(lv)
+		luz_viva = lv
 	espacio_s = EspacioS.new()
 	espacio_s.torre = torre
 	add_child(espacio_s)
@@ -151,6 +153,9 @@ func _ready() -> void:
 	brazos.camara = camera
 	add_child(brazos)
 	player.brazos = brazos
+	var vs = preload("res://systems/core/c90_vista.gd").new()       # miras nocturna y térmica, linternas
+	vs.juego = self
+	add_child(vs)
 	_vista()
 	map.set_focus(player.global_position)
 	_sonido_ambiente()
@@ -568,6 +573,7 @@ func _boton(n: String) -> void:
 		"vista":
 			Opt.vista = 3 if Opt.vista == 1 else 1
 			Opt.save()
+		"linterna": player.linterna = not player.linterna
 		"pack": _mochila()
 		"ctx": _ctx_action()
 		"ctx2":
@@ -657,6 +663,8 @@ func _update_ctx() -> void:
 	hud.contexto("ctx2", "reanimar" if c[0] == "ARRASTRAR" else "", "REANIMAR")
 	hud.marcar("ads", camera.apuntar)
 	hud.marcar("laser", Settings.laser)
+	hud.contexto("linterna", "linterna" if torre != null and player.weapon() != null and player.weapon().stats.has("pz_luz") else "", "LINTERNA")
+	hud.marcar("linterna", player.linterna)
 	hud.marcar("prone", player.prone_in)
 	hud.marcar("shoulder", player._izq)
 	hud.marcar("lean_l", _lean_val < -0.5)

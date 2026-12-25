@@ -5,6 +5,7 @@ extends "res://systems/ai/bot_tactico.gd"
 ## Sigue la misma simulación aunque nadie lo mire: lejos del jugador se mueve con cuentas (lejos()); cerca, con el cuerpo de verdad (tick()).
 ## Lo maneja systems/modes/incursion.gd. Sin class_name (paquete de código).
 
+const PZ := preload("res://systems/actor/piezas.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const RIV := preload("res://systems/ai/rivales.gd")
 
@@ -79,14 +80,33 @@ func reiniciar() -> void:
 
 # ------------------------------------------------------------------------------------------------ ver y oír
 
+static func alumbra(r) -> bool:
+	return r.a.linterna and r.a.weapon() != null and r.a.weapon().stats.has("pz_luz")
+
+## A oscuras prende la suya si no está escondido (el sigiloso, sólo cuando ya sabe que hay alguien). Y si le alumbran la cara de cerca, apunta peor.
+func _linternas() -> void:
+	var cl: float = torre.claridad(pos())
+	a.linterna = cl < (0.55 if a.linterna else 0.42) and not str(plan.get("t", "")) in ["acecha", "cuida"] and (q.sigilo < 0.62 or ve)
+	encandilado = 1.0
+	var h: Array = torre.haces[0]
+	if h[2] > 0.0 and cl < 0.6 and yo_eq() != eq:
+		var d: Vector3 = ojo() - h[0]
+		if d.length() < 9.0 and (d.normalized() as Vector3).dot(h[1]) > 0.95 and a.aim_world().dot(-d.normalized()) > 0.4:
+			encandilado = 1.9
+
+func yo_eq() -> int:
+	return m.yo.eq if m.yo != null else -1
+
 ## Lo que se ve depende de la luz: a oscuras y quieto casi no te distinguen hasta tenerte encima.
 func se_nota(r, d: float) -> float:
 	var cl: float = torre.claridad(r.pos())
 	var k := lerpf(0.13, 1.0, clampf((cl - 0.18) / 0.82, 0.0, 1.0))
 	var vel: float = Vector2(r.a.velocity.x, r.a.velocity.z).length() if r.activo or r.es_jugador else 1.6
 	k += clampf(vel / 5.0, 0.0, 1.0) * 0.30
-	if r.a.calor > 0.05:                                     # el fogonazo lo delata
+	if r.a.calor > 0.05 and PZ.ef(r.a.weapon(), "pz_fogonazo") > 0.4 or alumbra(r):      # el fogonazo lo delata (con apagallamas o silenciador, no) y la linterna también
 		k = 1.0
+	elif k < 1.0 and alumbra(self) and d < 15.0 and a.aim_world().dot((r.pos() - pos()).normalized()) > 0.90:
+		k = 1.0                                              # lo tiene adentro de su haz
 	if r.a.posture != "stand" and vel < 0.6:
 		k *= 0.72
 	k *= EQUIPO.disimula(r.a, cl)                             # el traje del color del lugar ayuda
@@ -154,7 +174,8 @@ func oir_de(donde: Vector3, fuerza: float, quien) -> void:
 	var ef := dh + dp * 5.0
 	if ef > fuerza:
 		return
-	var err := ef * 0.10
+	var arma = quien.weapon() if quien is Actor and fuerza > 6.0 else null
+	var err := ef * 0.10 + (3.0 if arma != null and quien.calor > 0.02 and PZ.ef(arma, "pz_fogonazo") < 0.5 else 0.0)      # con silenciador o apagallamas cuesta ubicar de dónde vino
 	_oido = donde + Vector3(randf_range(-err, err), 0, randf_range(-err, err))
 	alerta = maxf(alerta, 3.5)
 	var ahora: float = m.transcurrido
@@ -194,6 +215,7 @@ func oir(donde: Vector3, fuerza: float) -> void:
 # ------------------------------------------------------------------------------------------------ decidir
 
 func _pensar(dt: float) -> void:
+	_linternas()
 	_ver(dt)
 	alerta = maxf(alerta - dt, 0.0)
 	_huye_t = maxf(_huye_t - dt, 0.0)
@@ -416,7 +438,7 @@ func _manos(dt: float) -> void:
 func desperto() -> void:
 	if _ocup > 0.0:
 		_gesto()
-	if a.weapons.has("primary") and (a.weapons.primary as Firearm).id != arma:
+	if a.weapons.has("primary") and ((a.weapons.primary as Firearm).id != arma or PZ.de(a.weapons.primary) != piezas):
 		_armarse(arma)
 
 func _revisar(c: Dictionary) -> void:
@@ -448,8 +470,10 @@ func _guardar_de(c: Dictionary) -> void:
 			var nueva := str(df.weapon)
 			if str(Firearm.all_stats()[nueva].get("hold", "rifle")) != "pistol" and int(Firearm.all_stats()[nueva].price) > int(Firearm.all_stats()[arma].price) * 1.25:
 				l.erase(it)
-				l.append(["w_" + arma, 1])
+				l.append([PZ.id_arma(arma, piezas), 1])
 				arma = nueva
+				piezas = PZ.de_id(id)
+				bala = "std"
 				if activo:
 					_armarse(arma)
 			continue
@@ -493,8 +517,8 @@ func _guardar_de(c: Dictionary) -> void:
 	m.botin.vaciar(c)
 
 func _armarse(id: String) -> void:
-	var w: Firearm = a.give_weapon("primary", id)
-	w.mag = w.mag_cap()
+	a.give_weapon("primary", id)
+	m.cargar_arma(self)
 	a.equip_now("primary")
 	m.juego.vestir(a)
 

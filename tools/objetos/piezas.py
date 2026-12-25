@@ -126,12 +126,17 @@ def carg_amp():
         for k in range(4): cx((s * .0133, -.022 + k * .0148, -.0165), (.0018, .0058, .0260), "arma3", .0006, fina=True)
     texto("+15", .0085, T(0, -.0332, -.0170), "blanco"); texto("+15", .0085, T(0, 0, 0), "blanco").data.transform(T(-.0142, 0, -.0170) @ G(-90))
 def carg_tambor():
-    c = (0, .006, -.0600); cx((0, 0, -.0060), (.0265, .0640, .0220), "arma2", .0024); M = T(*c) @ G(90, "Y")
+    c = (0, .012, -.0490); cx((0, .002, -.0020), (.0300, .0560, .0130), "arma2", .0030, seg=2); M = T(*c) @ G(90, "Y")         # el cuello (carg_cuello) entra acá
     torno([(.0500, -.0205), (.0535, -.0170), (.0535, .0170), (.0500, .0205)], "arma2", 32, M); torno([(.0170, -.0240), (.0190, -.0225), (.0190, .0225), (.0170, .0240)], "arma", 20, M)
     for s in (-1, 1):
         for k in range(8): cx((0, 0, 0), (.0024, .0070, .0270), "arma3", .0008, fina=True).data.transform(T(*c) @ G(k * 45, "X") @ T(s * .0208, 0, .0345))
         texto("60", .0110, T(0, 0, 0), "blanco").data.transform(T(s * .0242, c[1], c[2]) @ G(90 * s))
     for k in range(16): cx((0, 0, 0), (.0300, .0036, .0016), "arma3", .0005, fina=True).data.transform(T(*c) @ G(k * 22.5 + 11, "X") @ T(0, 0, .0535))
+def carg_cuello():
+    """El pedazo de cargador que entra en el brocal: el tambor va colgado de acá (el cargador de fábrica se saca)."""
+    cx((0, 0, -.0070), (.0256, .0650, .0540), "arma2", .0026, seg=2)
+    for s in (-1, 1):
+        for k in range(3): cx((s * .0129, -.018 + k * .018, -.0150), (.0016, .0060, .0300), "arma3", .0006, fina=True)
 def culata_pleg():
     cx((0, -.008, 0), (.0300, .020, .0400), "arma", .0030); cil((0, -.012, -.0190), (0, -.012, .0190), .0080, "arma3", 16)
     for z in (.0130, -.0130): cil((0, -.014, z), (0, -.186, z * 1.5), .0050, "arma", 14)
@@ -142,5 +147,5 @@ def culata_cant():
     for k in range(11): cx((0, -.0278, -.050 + k * .010), (.0300, .0016, .0040), "hueco", .0006, fina=True)
     for k in range(6):
         for s in (-1, 1): cx((s * .0192, -.0170, -.042 + k * .0168), (.0014, .0120, .0070), "hueco", .0005, fina=True)
-PIEZAS = "mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor culata_pleg culata_cant".split()
+PIEZAS = "mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant".split()
 GRANDES.update({k: 384 for k in ("mira_holo", "mira_noct", "mira_term", "mira_lpvo", "mira_larga", "silenciador", "carg_tambor")})

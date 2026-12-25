@@ -104,6 +104,8 @@ func build() -> void:
 	has_bake = baked
 	doors = []
 	_hacer_ciudad()
+	if _shx == null:
+		_globales()
 	enfocar(0, true)
 
 func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
@@ -206,7 +208,7 @@ func nombre_amb(w: Vector3) -> String:
 	var a: Array = ambiente(w)
 	return str(a[0].mod.ambientes[a[1]][6]) if a[1] >= 0 else ""
 
-## Cuánta luz hay en w: 0 = a oscuras … 1 = iluminado.
+## Cuánta luz hay en w: 0 = a oscuras … 1 = iluminado. (Lo que alumbra una linterna lo suma quien pregunta: luz_viva.gd y bot_humano.gd.)
 func claridad(w: Vector3) -> float:
 	var a: Array = ambiente(w)
 	return 1.0 if a[1] < 0 else lerpf(0.18, 1.0, a[0].luz[a[1]].w)
@@ -389,6 +391,81 @@ void fragment() {
 }"""
 static var _sh: Shader
 
+## El mismo dibujo con linternas (la imagen prendida asoma adentro del haz) o mirando por la nocturna o la térmica. Se usa sólo mientras hace falta.
+const LUZ_X := """shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform sampler2D prendida : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D apagada : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec4 luz[32];
+global uniform vec4 haz_p0;
+global uniform vec4 haz_d0;
+global uniform vec4 haz_p1;
+global uniform vec4 haz_d1;
+global uniform vec4 vista_x;
+varying flat vec4 l;
+varying vec3 wp;
+void vertex() { l = luz[int(COLOR.r * 255.0 + 0.5) & 31]; wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float haz(vec4 p, vec4 d) {
+	vec3 v = wp - p.xyz;
+	float r = length(v);
+	float k = dot(v, d.xyz) / max(r, 0.01);
+	return (smoothstep(0.925, 0.972, k) * 0.86 + smoothstep(0.80, 0.94, k) * 0.24) * clamp(1.3 - r / p.w, 0.0, 1.0) * d.w;
+}
+void fragment() {
+	vec3 on = texture(prendida, UV).rgb;
+	vec3 c = mix(texture(apagada, UV).rgb * l.rgb, on, l.w);
+	float h = min(haz(haz_p0, haz_d0) + haz(haz_p1, haz_d1), 1.15);
+	c = mix(c, max(on * vec3(1.16, 1.15, 1.08), c), h);
+	if (vista_x.x > 0.5) {
+		if (vista_x.x < 1.5) { c = mix(vec3(0.010, 0.055, 0.022), vec3(0.46, 1.0, 0.52), clamp(pow(dot(mix(c, on, 0.34), vec3(0.30, 0.59, 0.11)), 0.95) * 0.86, 0.0, 1.0)); }
+		else { c = mix(vec3(0.040, 0.050, 0.085), vec3(0.27, 0.31, 0.40), dot(on, vec3(0.30, 0.59, 0.11))); }
+	}
+	ALBEDO = c;
+}"""
+static var _shx: Shader
+static var _hechas := false
+var vision := 0
+## Linternas prendidas: [de dónde, hacia dónde, alcance]. La primera es la del jugador; la otra, la del rival más cercano que la lleve prendida.
+var haces := [[Vector3.ZERO, Vector3.FORWARD, 0.0], [Vector3.ZERO, Vector3.FORWARD, 0.0]]
+var _con_x := false
+
+func _globales() -> void:
+	for n in ["haz_p0", "haz_d0", "haz_p1", "haz_d1", "vista_x"]:
+		if not _hechas:                                                # una sola vez por sesión: quedan en el servidor de dibujo
+			RenderingServer.global_shader_parameter_add(n, RenderingServer.GLOBAL_VAR_TYPE_VEC4, Vector4(0, -900, 0, 0))
+	_hechas = true
+	_shx = Shader.new()
+	_shx.code = LUZ_X
+
+func alumbra(k: int, p: Vector3, d: Vector3, alcance: float) -> void:
+	haces[k] = [p, d, alcance]
+	if alcance > 0.0 or _con_x:
+		RenderingServer.global_shader_parameter_set("haz_p%d" % k, Vector4(p.x, p.y, p.z, maxf(alcance, 0.1)))
+		RenderingServer.global_shader_parameter_set("haz_d%d" % k, Vector4(d.x, d.y, d.z, 1.0 if alcance > 0.0 else 0.0))
+	_elegir_dibujo()
+
+func mirar_con(v: int) -> void:
+	if v == vision:
+		return
+	vision = v
+	RenderingServer.global_shader_parameter_set("vista_x", Vector4(v, 0, 0, 0))
+	if ciudad != null:
+		((ciudad as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("tono", [Vector3.ONE, Vector3(0.3, 1.5, 0.45), Vector3(0.22, 0.26, 0.34)][v])
+	_elegir_dibujo()
+	for s in insts:
+		if s.nodo != null:
+			for p in s.puertas:
+				p.tenir(_luz_puerta(p))
+
+func _elegir_dibujo() -> void:
+	var x: bool = vision > 0 or haces[0][2] > 0.0 or haces[1][2] > 0.0
+	if x == _con_x:
+		return
+	_con_x = x
+	for s in insts:
+		for q in s.mats:
+			q[0].shader = _shx if x else _sh
+
 func _dibujar(s: Inst) -> void:
 	s.nodo = Node3D.new()
 	s.nodo.name = "Dibujo_%d" % s.i
@@ -400,7 +477,7 @@ func _dibujar(s: Inst) -> void:
 	for zid in s.mod.orden_z:
 		var z: Dictionary = s.mod.zonas[zid]
 		var m := ShaderMaterial.new()
-		m.shader = _sh
+		m.shader = _shx if _con_x else _sh
 		_tex_zona(m, z)
 		m.set_shader_parameter("luz", s.luz)
 		var mi := MeshInstance3D.new()
@@ -420,7 +497,8 @@ func _dibujar(s: Inst) -> void:
 const CIUDAD := """shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 uniform sampler2D img : source_color, filter_linear, repeat_disable;
-void fragment() { ALBEDO = texture(img, UV).rgb * COLOR.r; }"""
+uniform vec3 tono = vec3(1.0);
+void fragment() { ALBEDO = texture(img, UV).rgb * COLOR.r * tono; }"""
 
 ## Una panorámica (±45° de alto) en un cilindro de esfera alrededor de la cámara: un dibujo, sin profundidad. Desde los pisos altos se ve desde arriba.
 func _hacer_ciudad() -> void:
@@ -581,6 +659,8 @@ func _luz_puerta(p) -> Color:
 	var c: Vector3 = p.reg.p + Vector3(0, 1, 0)
 	var a := tinte(c + n)
 	var b := tinte(c - n)
+	if vision == 1: return Color(0.30, 1.25, 0.42)
+	if vision == 2: return Color(0.20, 0.23, 0.30)
 	return a if a.get_luminance() > b.get_luminance() else b
 
 # ------------------------------------------------------------------------------------------------ cuadro a cuadro
