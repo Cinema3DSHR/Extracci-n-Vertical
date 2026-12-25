@@ -47,7 +47,10 @@ Los rivales no entran todos juntos: unos ya andan adentro, otros entran con vos 
 * **El día de la torre y el pedido del día** (`systems/modes/dia.gd`): diez días distintos y quince pedidos. Los puede mandar el servidor; sin red salen de la fecha (`docs/ONLINE.md`).
 
 ## 5. Lo que llevás (`systems/inventory/rejilla.gd`, `systems/torre/llevar.gd`)
-* Rejilla con tamaños reales: fusil 3×2, pistola y piezas más chicas, casco 2×2, maletín 3×2. **Cinturón** 4/5/6 casillas (curación y granadas), **chaleco** 4/8/10/12, **mochila** 16/20/30/36,
+* **Se prepara antes de entrar** (0.99.7): contrato → PREPARAR EQUIPO (EQUIPO · CARGADORES · ARMAS · TELAS) → LISTO → avisos con botón para corregir → adentro. `stash_screen.gd`, `cargadores_ui.gd`, `avisos_salida.gd`.
+* **Cargadores** (`cargadores.gd`): uno por casilla, de un calibre y una clase de arma, con su tipo de bala; las escopetas llevan cartucheras de 12. **En el chaleco o el cinturón, RECARGAR los usa; en la mochila no**:
+  hay que pasarlos a mano desde MOCHILA. En el alijo hay balas sueltas; al cargarlos salen de ahí y al vaciarlos vuelven. Las balas que se encuentran van a los cargadores que haya a medias.
+* Rejilla con tamaños reales: fusil 3×2, pistola y piezas más chicas, casco 2×2, maletín 3×2. **Cinturón** 4/5/6 casillas (curación y granadas), **chaleco** 6/8/10/12, **mochila** 16/20/30/36,
   **caja de seguridad** 2×2 (cualquier cosa menos armas y equipo; no se pierde nunca). No se puede salir con todas las armas del edificio: ocupan.
 * Lo del cinturón y el chaleco se usa enseguida; lo de la mochila tarda 1,2 s más. Lo que se saca del alijo se arriesga; lo que se extrae va al alijo, se vende o se cambia (trueque).
 
@@ -55,6 +58,27 @@ Los rivales no entran todos juntos: unos ya andan adentro, otros entran con vos 
 Casco (la cabeza, no la cara), placa delantera, placa trasera, placas laterales, cuello, hombreras y cubre ingle. La bala tiene fuerza (calibre + punta − distancia) y la pieza una clase que baja
 a medida que se rompe: la frena y duele, pasa frenada, o pasa. Sin nada en esa zona el daño es completo. Las cuentas son las mismas para vos y para ellos. La silueta de la pantalla muestra qué
 tenés, cuánto le queda y dónde sangrás.
+
+**Medido (0.99.7): balazos hasta caer**, con tiros de verdad en el contenedor. Los medios son promedios entre tandas.
+
+| Cabeza (cráneo) | sin casco | nivel 1 | nivel 2 | nivel 3 | nivel 4 |
+|---|---|---|---|---|---|
+| 9 mm a 10 m | 2 | 5 | 5 | 6 | 9 |
+| .45 a 10 m | 1 | 3 | 4 | 5 | 7 |
+| M4 a 10 m / 40 m | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 2 | 3,5 / 4 |
+| AK-47 a 10 m | 1 | 1 | 1 | 1 | 2 |
+| SCAR-H a 20 m | 1 | 1 | 1 | 1 | 1 |
+
+| Pecho | sin chaleco | nivel 1 | nivel 2 | nivel 3 | nivel 4 |
+|---|---|---|---|---|---|
+| 9 mm | 5 | 11 | 12+ | 12+ | 12+ |
+| .45 | 3 | 6,5 | 9 | 10 | 12+ |
+| M4 | 3 | 4 | 5 | 7 | 10 |
+| AK-47 | 3 | 3 | 4 | 5 | 7 |
+| SCAR-H | 2 | 3 | 3 | 3 | 5,5 |
+
+Placas laterales (con chaleco 3, tiro de costado): M4 4 → 6, AK 3 → 4,5, .45 8,5 → 11,5. Cuello: 9 mm 1 → 5, .45 1 → 4, fusil igual (1). Hombreras: 9 mm 4 → 8, .45 3 → 6, fusil igual.
+Cubre ingle: 9 mm 4 → 8, .45 3 → 6, M4 3 → 4, SCAR-H 2 → 3. El casco no cubre la cara.
 
 ## 7. Curarse (`systems/actor/curar.gd`)
 Torniquete (corta el peor sangrado de un brazo o una pierna), venda (leve), botiquín (100 puntos: sangrados y vida), quirúrgico (también huesos), analgésico (60 s sin renguear), inyección de vida,
@@ -97,7 +121,7 @@ Dos o tres pasos lentos de costado y el operador se inclina para ese lado; con u
 
 ## 11. Pruebas
 `tests/torre` (edificio y caminos) · `tests/incursion.tscn -- <plantas> <segundos> <quieto|juega> <semilla>` (una incursión entera) · `tests/sucesos` · `tests/vidrios` · `tests/llevar` · `tests/curar` ·
-`tests/proteccion` · `tests/piezas` · `tests/granada` · `tests/asomarse` · `tools/test_mapas.sh nightfall` (la descarga). Fotos: `tests/torre_shots`, `tests/alijo`, `tests/tienda_fotos`, `tests/armeria_shots`.
+`tests/proteccion` · `tests/preparar` (contrato → equipo → avisos → adentro) · `tests/piezas` · `tests/granada` · `tests/asomarse` · `tools/test_mapas.sh nightfall` (la descarga). Fotos: `tests/torre_shots`, `tests/alijo`, `tests/tienda_fotos`, `tests/armeria_shots`.
 
 ## 12. Qué falta
 Medir en el Z2356 (cuadros por segundo, memoria, carga entre pisos) · ajustar precios y botín con partidas reales · que los rivales usen humo y aturdidoras (hoy sólo fragmentación) · segundo edificio unido por

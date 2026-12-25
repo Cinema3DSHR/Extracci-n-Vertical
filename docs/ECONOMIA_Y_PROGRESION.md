@@ -60,7 +60,7 @@ progresa despacio pero siempre; con 30 % se estanca, la destreza baja a los riva
 Nadie queda sin poder jugar (kit de reposición + cargador puesto gratis + partida rápida sin riesgo).
 
 **Sumideros** (para que los créditos sigan valiendo): munición y curas, reparación, ampliación del depósito, equipo de nivel alto,
-cargadores mejorados, armas de la Armería. **No hay** forma de cambiar créditos por dinero ni dinero por créditos.
+cargadores mejorados, armas de la Armería. **No hay** forma de cambiar créditos por dinero. Comprar créditos con dinero: §10.
 
 ## 4. PARTIDA RÁPIDA (ciclo corto)
 
@@ -90,7 +90,7 @@ Reglas para que sea **justo y se venda**:
 4. **Ofertas del día** (3 artículos −15/−20/−30 %, iguales para todos) y **paquetes** (−10 %: médico, cirujano, asalto): dan un
    motivo para entrar a la tienda cada día sin regalar.
 5. **El cofre de la caja**: las cajas sueltan curas, así que comprar es comodidad, no obligación. El jugador que saquea bien gasta menos.
-6. Nunca se venden por dinero real (ni créditos, ni curas, ni munición, ni armas, ni protección). Eso es lo que hace un «pay to win».
+6. ~~Nunca se venden créditos por dinero real.~~ **Cambiado por el dueño el 25/12/2026:** se pueden comprar créditos con dinero (§10). Curas, munición, armas y protección siguen comprándose sólo con créditos.
 
 ## 6. Dinero real (sin pay to win) y campaña
 
@@ -132,3 +132,12 @@ Reglas para que sea **justo y se venda**:
 * **De dónde sale la plata:** el dinero se cobra al extraer; el resto va al alijo y se vende o se cambia (`data/trueques.json`, `systems/inventory/tienda.gd`). Los contratos más altos multiplican el botín (×1,0 a ×2,5).
 * **Pedido del día:** un comprador paga entre 1,5 y 3 veces por algo puntual; se cobra al extraer con lo pedido encima (`systems/modes/dia.gd`).
 * **Sin medir todavía:** cuánto gana un jugador real por incursión. En las simulaciones los rivales salen con $ 7.000–25.000 en los contratos chicos y medianos; hay que ajustarlo con partidas del dueño.
+
+## 10. Dos mundos y una moneda (0.99.7)
+* **Una sola moneda (CR)** en los dos mundos: se gana en las partidas rápidas y en la extracción, y sirve en las dos tiendas. Lo que se compra para la extracción (armas, piezas, protección) también se usa en las rápidas,
+  y si se pierde en la extracción se deja de tener en las dos. Dos monedas obligarían a comprar dos veces la misma arma.
+* **Las rápidas gastan sólo consumibles**, de una bolsa propia (`data/economy.json` › `rapidas`): jeringas (5 por 150, 20 por 500, 50 por 1.100), granadas, humo, aturdidoras, incendiarias y balas especiales. Cinco kits con
+  15 a 30 % de descuento. Nadie se queda afuera: el arma de fábrica y la bala común no se acaban.
+* **Créditos con dinero real** (`creditos.packs`): cinco paquetes de US$ 0,99 a 19,99, precios tentativos. **Preparado, sin cobro**: el botón avisa que todavía no está. Falta la cuenta de comercio en Google Play, el
+  complemento de cobro y que el servidor verifique la compra y lleve el saldo (hoy el saldo se calcula en el teléfono).
+* **Sin medir:** cuántas jeringas gasta de verdad un jugador por partida. La bienvenida de 100 alcanza para 33 vidas usando las tres.

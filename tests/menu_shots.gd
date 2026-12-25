@@ -13,8 +13,7 @@ func _ready() -> void:
 	if que == "torre":
 		Profile.credits = 24500
 		Profile.xp = 9000
-		m.menu.elegir()
-		m.menu._elegir_mapa("nightfall")
+		m.menu.torre()
 		await _w(40)
 		await _snap("torre")
 		load("res://systems/ui/preparar_incursion.gd").reponer(true)
@@ -34,11 +33,13 @@ func _ready() -> void:
 		Profile.credits = 24500
 		Profile.xp = 9000
 		for q in ["nightfall", "represa", "tren", "hospital", "laboratorio"]:
-			m.menu._elegir_mapa(q)
 			if q == "nightfall":
+				m.menu.torre()
 				await _w(40)
 				await _snap("3_nightfall")
+				m.menu.elegir()
 				continue
+			m.menu._elegir_mapa(q)
 			m.menu.sel.modo = "conquista" if q != "tren" else "vagones"
 			m.menu._armar_panel()
 			await _w(40)

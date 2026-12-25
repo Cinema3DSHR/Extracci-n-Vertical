@@ -9,9 +9,11 @@ extends Actor
 const PZ := preload("res://systems/actor/piezas.gd")
 const LENTE := preload("res://systems/actor/lente.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 const HUMO := preload("res://systems/fx/humo.gd")
+const GRANADAS := preload("res://systems/fx/granadas.gd")
 const IKS := preload("res://systems/actor/c90_arm_ik.gd")
 const CLEAR := preload("res://systems/actor/c90_arm_clear.gd")
 const SET := preload("res://systems/actor/c90_anim_set.gd")
@@ -953,11 +955,11 @@ func _ver_objeto() -> void:
 	_mano_obj.visible = not (is_player and brazos != null and brazos.activo) and _stow_hold <= 0.0 and (_mano_clip != "throw_grenade" or t > SACA)
 
 ## Vendas, botiquín, inyecciones: se ven en la mano mientras se usan.
-## En la incursión, cada cosa cura lo suyo (systems/actor/curar.gd).
+## En la incursión, cada cosa cura lo suyo (systems/actor/curar.gd). En las partidas rápidas, sólo la jeringa: +50 de vida, de pie y caminando.
 func use_medical(item := "", target := -1) -> bool:
 	if item == "":
 		item = _pick_medical()
-	if HERIDAS.real:
+	if HERIDAS.real or item == "inj_life":
 		return CURA.usar(self, item)
 	if not super.use_medical(item, target):
 		return false
@@ -970,11 +972,13 @@ func quick_heal() -> bool:
 	return super.quick_heal()
 
 func _pick_medical() -> String:
-	return CURA.mejor(self) if HERIDAS.real else super._pick_medical()
+	if HERIDAS.real:
+		return CURA.mejor(self)
+	return "inj_life" if inventory.count("inj_life") > 0 and health < max_health - 4.0 else super._pick_medical()
 
 func heal_suggested() -> bool:
 	if not HERIDAS.real:
-		return super.heal_suggested()
+		return is_player and health < max_health * 0.5 and _pick_medical() != ""
 	return is_player and (injuries.bleeding >= HERIDAS.FUERTE or health < max_health * 0.4) and _pick_medical() != ""
 
 func _update_action(delta: float) -> void:
@@ -1197,7 +1201,26 @@ func _handle_weapon_input(delta: float) -> void:
 		inp.fire = false
 		inp.reload = false
 		inp.grenade = _grenade_hold
+	if inp.reload or inp.fire:
+		_sin_cargadores(delta)
 	super._handle_weapon_input(delta)
+
+## EXTRACCIÓN: apretó RECARGAR (o el gatillo en seco) y no le queda ningún cargador a mano. Los de la mochila no entran solos: se le dice.
+var _sin_t := -9.0
+func _sin_cargadores(_dt: float) -> void:
+	var w := weapon()
+	if w == null or not has_meta("cargadores") or w.reserve > 0 or w.reloading or w.mag >= w.mag_cap() or (not inp.reload and w.mag > 0) or Time.get_ticks_msec() / 1000.0 - _sin_t < 2.5:
+		return
+	_sin_t = Time.get_ticks_msec() / 1000.0
+	var q: Array = CARG.lejos_de(self, w)
+	var t := "SIN CARGADORES A MANO"
+	if int(q[0]) > 0:
+		t = "TENÉS %d %s EN LA MOCHILA: PASALOS AL CHALECO" % [q[0], "CARGADOR" if int(q[0]) == 1 else "CARGADORES"]
+	elif int(q[1]) > 0:
+		t = "TENÉS %d BALAS SUELTAS EN LA MOCHILA: CARGALAS" % q[1]
+	elif w.reserves.values().any(func(n): return int(n) > 0):
+		t = "SE ACABARON ESAS BALAS: ELEGÍ OTRAS EN LA MOCHILA"
+	get_tree().call_group("hud", "toast", t)
 
 ## De pie ↔ agachado: inmediato (mezcla de 0,2 s). A tierra y desde tierra: con la transición del fusil (rodilla → cuerpo a tierra).
 func _posture_update() -> void:
@@ -1612,6 +1635,7 @@ func _release_grenade(kind: String) -> void:
 			if luz != null:
 				o2.set_instance_shader_parameter("luz_sala", luz)
 		g.add_to_group("granadas")
+		GRANADAS.armar(g, kind, self)             # humo, aturdidora e incendiaria
 		if VIDRIOS.yo != null and kind == "frag":
 			g.tree_exiting.connect(func(): if VIDRIOS.yo != null: VIDRIOS.yo.onda(g.global_position, 7.5, self if is_instance_valid(self) else null))
 		g.collision_mask |= 16                    # pisos y escaleras de los mapas de varios niveles

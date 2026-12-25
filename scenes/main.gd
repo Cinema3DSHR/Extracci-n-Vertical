@@ -55,6 +55,9 @@ func _borrar_paquetes_viejos() -> void:
 
 ## Portada nueva (0.94): systems/ui/menu_principal.gd. `en` = "elegir" abre directo la elección de mapa y modo.
 func show_menu(notice := "", en := "") -> void:
+	if en == "preparar":
+		_loadout()
+		return
 	if menu:
 		menu.queue_free()
 	if paquetes == null:
@@ -80,18 +83,23 @@ func show_menu(notice := "", en := "") -> void:
 	ui.add_child(menu)
 	menu.jugar.connect(start_partida)
 	menu.abrir.connect(_abrir)
-	if en == "elegir":
-		menu.elegir()
+	match en:
+		"elegir": menu.elegir()
+		"torre": menu.torre()
+		"equipo": menu.equipo()
 	_conectar_cuenta()
 
 ## Desde la preparación de la incursión se entra y se sale del alijo, el mercado y la armería: se vuelve a donde se estaba.
 var _de_menu := ""
+var _prep := {}                       ## la extracción que se está preparando
 
 func _abrir(q: String) -> void:
 	_de_menu = str(menu._en) if menu else ""
 	match q:
 		"armeria": _armory()
-		"deposito": _loadout()
+		"deposito", "preparar":
+			_prep = menu.cfg_actual() if menu else _prep
+			_loadout()
 		"tienda": _market()
 		"ranking": _ranking()
 		"cuenta": _account()
@@ -161,12 +169,17 @@ func _fin_partida(r: Dictionary) -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	Sfx.stop_ambient()
-	if str(r.get("result", "")) == "otra":
+	var torre := str(_cfg.get("modo", "")) == "incursion"
+	if str(r.get("result", "")) == "otra" and not torre:
 		start_partida(_cfg)
 		return
 	partida.queue_free()
 	partida = null
-	show_menu("", "elegir" if str(r.get("result", "")) == "elegir" else "")
+	if str(r.get("result", "")) == "otra":                    # otra extracción: primero se prepara el equipo
+		_prep = _cfg
+		_loadout()
+		return
+	show_menu("", ("torre" if torre else "elegir") if str(r.get("result", "")) == "elegir" else "")
 
 ## Movimiento parejo: la física corre a 120 Hz (90 si la pantalla es de 90 Hz) y se apaga la interpolación de la física. La interpolación
 ## se confundía con todo lo que se mueve cuadro a cuadro (esqueleto, brazos con IK, arma, mira): el arma y las animaciones «vibraban».
@@ -189,6 +202,7 @@ func _cycle_spec() -> void:
 func _armory() -> void:
 	_free_stage()
 	var a := Armory.new()
+	a.rapida = _de_menu == "equipo"
 	ui.add_child(a)
 	a.closed.connect(func():
 		a.queue_free()
@@ -196,11 +210,25 @@ func _armory() -> void:
 
 func _loadout() -> void:
 	_free_stage()
+	if menu:                                                   # viene de una partida («otra») o de la tienda: el menú vuelve al cerrar
+		menu.queue_free()
+		menu = null
 	var m := StashScreen.new()
+	m.contrato = _prep
+	var kit := Progression.emergency_kit()                     # nunca quedás sin poder salir
 	ui.add_child(m)
+	if kit != "":
+		m._decir(kit)
 	m.closed.connect(func():
 		m.queue_free()
-		show_menu("", _de_menu))
+		show_menu("", "torre"))
+	m.listo.connect(func():
+		m.queue_free()
+		start_partida(_prep))
+	m.tienda.connect(func():
+		m.queue_free()
+		_de_menu = "preparar"
+		_market())
 
 func _ranking() -> void:
 	_free_stage()
@@ -213,10 +241,14 @@ func _ranking() -> void:
 func _market() -> void:
 	_free_stage()
 	var m := Market.new()
+	m.mundo = "rapidas" if _de_menu in ["equipo", "elegir"] else ("extraccion" if _de_menu in ["torre", "preparar"] else Market.ult_mundo)
 	ui.add_child(m)
 	m.closed.connect(func():
 		m.queue_free()
 		show_menu("", _de_menu))
+	m.armeria.connect(func():
+		m.queue_free()
+		_armory())
 
 func _settings() -> void:
 	var sm := SettingsMenu.new()

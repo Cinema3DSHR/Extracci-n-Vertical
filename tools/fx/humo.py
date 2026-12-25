@@ -4,7 +4,8 @@ a ras, frenado por el aire y con remolinos) y la guarda como una sola lámina gr
 La lee systems/render/humo.gdshader: un solo cuadrado por impacto. En las vistas de costado y a 45° la pared queda abajo y el chorro sale hacia arriba.
 Con `sangre` hace la otra lámina, misma disposición: NIEBLA de un balazo en un cuerpo («como fumigación… lo mismo que humo pero rojo, que la bala pulveriza y levanta el polvo de sangre»):
 un cono de gotitas finísimas que sale rápido, lo frena el aire y queda flotando, con motas más gruesas que llegan más lejos.
-Uso: python3 tools/fx/humo.py [humo|sangre] [salida.png]      (necesita numpy, scipy y Pillow; ~1 min cada una)"""
+Con `nube` hace la de la granada de humo: cuatro copos en una lámina de 2×2 (rojo = cuánto tapa, verde = cuánta luz le llega de arriba). La lee systems/render/nube.gdshader.
+Uso: python3 tools/fx/humo.py [humo|sangre|nube] [salida.png]      (necesita numpy, scipy y Pillow; ~1 min cada una)"""
 import os, sys
 import numpy as np
 from PIL import Image
@@ -54,7 +55,23 @@ def cuadro(p, ang, k, gorda=None):
         A = 1 - np.exp(-H * (0.017 + 0.030 * u) - grano * 1.1 * (1 - 0.7 * u))
     g = np.linspace(-1, 1, G); r = np.maximum(np.abs(g[None]), np.abs(g[:, None])); A *= np.clip((1 - r) / 0.12, 0, 1)      # los bordes del cuadro, siempre limpios
     return np.asarray(Image.fromarray((A * 255).astype("u1")).resize((C, C), Image.LANCZOS))
+def copo(semilla, n=96):
+    """Un copo de humo espeso: ruido de varios tamaños que le come el borde a una bola; la luz entra de arriba y el propio humo la va tapando."""
+    rng = np.random.default_rng(semilla); z = np.zeros((n, n, n))
+    for s, a in ((14, 1.0), (7, 0.62), (3.5, 0.40), (1.7, 0.22)):
+        f = gaussian_filter(rng.standard_normal((n, n, n)), s, mode="wrap"); z += a * f / f.std()
+    z /= 1.27; g = np.linspace(-1, 1, n); y, x, w = np.meshgrid(g, g, g, indexing="ij"); r = np.sqrt(x ** 2 + y ** 2 + w ** 2)
+    d = np.clip((0.70 + 0.17 * z - r) / 0.16, 0, 1) * (0.75 + 0.25 * np.clip(z, -1, 1)); paso = 2.0 / n
+    arriba = np.exp(-2.6 * np.cumsum(d, 0) * paso); luz = 0.30 + 0.70 * arriba                 # y = 0 es arriba
+    T = np.exp(-5.5 * np.cumsum(d, 2) * paso); peso = d * T; tot = peso.sum(2)
+    a = 1 - T[:, :, -1]; l = (peso * luz).sum(2) / np.maximum(tot, 1e-6); l = np.where(tot > 1e-3, l, l[tot > 1e-3].mean())
+    l = gaussian_filter(l, 0.8); a = gaussian_filter(a, 0.7) * np.clip((1 - np.maximum(np.abs(g)[None], np.abs(g)[:, None])) / 0.06, 0, 1)
+    q = np.dstack([a, l, np.zeros_like(a)]); return np.asarray(Image.fromarray((np.clip(q, 0, 1) * 255).astype("u1")).resize((C, C), Image.LANCZOS))
 def main():
+    if "nube" in sys.argv:
+        L = np.zeros((C * 2, C * 2, 3), "u1")
+        for i in range(4): y, x = i // 2 * C, i % 2 * C; L[y:y + C, x:x + C] = copo(5 + i * 7)
+        d = [x for x in sys.argv[1:] if x != "nube"]; d = d[0] if d else os.path.join(R, "assets", "piezas", "nube.png"); Image.fromarray(L).save(d, optimize=True); return print(d, os.path.getsize(d) // 1024, "KB")
     ar = sys.argv[1:]; roja = "sangre" in ar; ar = [x for x in ar if x not in ("humo", "sangre")]; g = [None, None]
     L = np.zeros((C * 8, C * 8), "u1"); A, B = simular(3, roja), simular(11, roja)
     if roja: (A, g[0]), (B, g[1]) = A, B

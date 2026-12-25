@@ -8,6 +8,7 @@ const REJ := preload("res://systems/inventory/rejilla.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const LLEVAR := preload("res://systems/torre/llevar.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const FICHA := preload("res://systems/ui/ficha_objeto.gd")
 const PUESTO := preload("res://systems/ui/stash_screen.gd").Puesto
 const LADO := 42.0
@@ -23,6 +24,7 @@ var _armas := {}
 var _ficha
 var _sel := {}
 var _todo: Button
+var _b_mano: Button                     ## aparece si hay cargadores en la mochila: los pasa al chaleco y al cinturón
 var _sucio := false
 
 func _init(i, abierto) -> void:
@@ -81,6 +83,9 @@ func _ready() -> void:
 		_conectar(g)
 		_cont[q[0]] = g
 		q[1].add_child(g)
+	_b_mano = K.boton("CARGADORES A MANO", "recargar", Vector2(0, 40), "fuerte", 15)
+	_b_mano.pressed.connect(_todo_a_mano)
+	b.add_child(_b_mano)
 	for id in inc.conocidas:
 		var que: String = "Valija con dinero" if id.begins_with("valija") else ("Caja fuerte sin abrir" if id.begins_with("caja ") else str(REJ.def(id).name))
 		b.add_child(K.texto("%s: %s" % [que, inc.conocidas[id]], 15, K.FUERTE, 500))
@@ -130,8 +135,13 @@ func refrescar() -> void:
 		_cont[k].visible = REJ.casillas(k) > 0
 		for q in _cont[k].cosas:
 			claves[RUI.clave(q.e)] = q.e
-	_rot.belt.text = "CINTURÓN · se salva si te bajan"
-	_rot.vest.text = "CHALECO"
+	_rot.belt.text = "CINTURÓN · a mano · se salva"
+	_rot.vest.text = "CHALECO · a mano"
+	var lejos := 0                                              # cargadores o balas para tus armas que están en la mochila
+	for w in CARG.armas(a):
+		var q: Array = CARG.lejos_de(a, w)
+		lejos += int(q[0]) + (1 if int(q[1]) > 0 else 0)
+	_b_mano.visible = lejos > 0
 	_rot.pack.text = "MOCHILA · %d libres" % REJ.libres(a.layout.pack, REJ.ancho("pack"))
 	_rot.caja.text = "CAJA · se salva"
 	for s in _armas:
@@ -190,7 +200,7 @@ func _llevar(e: Dictionary, a: String, i: int) -> void:
 				_a_la_casilla(antes, str(e.id), a, i)
 		"slot":
 			if a == "botin":
-				inc.tirar(str(e.id), int(e.n), c)
+				inc.tirar(str(e.id), int(e.n), c, str(e.kind), int(e.i))
 			elif a.begins_with("arma:"):
 				if LLEVAR.tipo(str(e.id)) == "pieza":
 					inc.pieza_en(a.substr(5), str(e.id).substr(3), true, _marcar)
@@ -198,6 +208,7 @@ func _llevar(e: Dictionary, a: String, i: int) -> void:
 					_empunar(str(e.id), a.substr(5))
 			else:
 				REJ.mover(op.layout, str(e.kind), int(e.i), a, i)
+				CARG.asentar(op)
 		"arma":
 			inc.soltar_arma(str(e.slot), c)
 	_sel = {}
@@ -212,6 +223,7 @@ func _a_la_casilla(antes: Dictionary, id: String, a: String, i: int) -> void:
 		for j in lay[k].size():
 			if lay[k][j] is Dictionary and str(lay[k][j].id).get_slice("@", 0) == q and not (antes[k][j] is Dictionary):
 				REJ.mover(lay, k, j, a, i)
+				CARG.asentar(inc.yo.a)
 				return
 
 ## Un arma guardada en la mochila pasa a la mano; la que estaba, a la mochila (o al piso si no entra).
@@ -291,6 +303,13 @@ func _acciones() -> Array:
 				a.append(["PONER %s" % PZ.nombre(str(i)).to_upper().left(14), "ajustes", func(): inc.pieza_en(str(e.slot), str(i), true, _marcar), false, true])
 			a.append(["SOLTAR", "bajar", func(): _llevar(e, "botin", 0), false, true])
 		"slot":
+			if t == "cargador" and CARG.usa(op, id):
+				if str(e.kind) in CARG.A_MANO:
+					a.append(["A LA MOCHILA", "mochila", func(): _pasar(REJ.a_la_mochila(op.layout, str(e.kind), int(e.i)), "La mochila está llena"), false, true])
+				else:
+					a.append(["AL CHALECO", "recargar", func(): _pasar(REJ.a_mano(op.layout, str(e.kind), int(e.i)), "No queda lugar en el chaleco ni en el cinturón"), true, true])
+			if t == "municion" and CARG.para(op, id) != "":
+				a.append(["CARGAR EN CARGADORES", "recargar", _todo_a_mano, true, true])
 			if t == "medico":
 				a.append(["USAR", "curar", func(): _usar(id), true, true])
 			if t == "pieza":
@@ -314,6 +333,20 @@ func _acciones() -> Array:
 					_marcar(), false, true])
 			a.append(["TIRAR", "bajar", func(): _llevar(e, "botin", 0), false, true])
 	return a
+
+func _pasar(ok: bool, no: String) -> void:
+	if ok:
+		CARG.asentar(inc.yo.a)
+		Sfx.play_ui("nf_pieza", -8.0)
+		_sel = {}
+	else:
+		_decir(no)
+	_marcar()
+func _todo_a_mano() -> void:
+	_decir(LLEVAR.todo_a_mano(inc.yo.a))
+	Sfx.play_ui("nf_pieza", -8.0)
+	_sel = {}
+	_marcar()
 
 func _tomar(e: Dictionary, modo: String) -> void:
 	_decir(inc.tomar(c, int(e.k), modo))

@@ -104,6 +104,7 @@ func equipos() -> bool:
 # ------------------------------------------------------------------------------------------------ gente
 
 func armar(jugador) -> void:
+	DOTACION.gasto = {}
 	yo = BOT.new()
 	yo.a = jugador
 	yo.m = self
@@ -446,6 +447,7 @@ func _juntar(dt: float) -> void:
 	if _junta_t > 0.0 or not yo.vivo or modo == "incursion":
 		return
 	_junta_t = 0.2
+	DOTACION.seguir(yo.a)
 	for b in gente:
 		if b == yo or b.vivo or b.get_meta("juntado", false) or not is_instance_valid(b.a) or b.a.global_position.distance_squared_to(yo.pos()) > 1.7:
 			continue
@@ -658,6 +660,9 @@ func _cerrar(r: Dictionary) -> void:
 	r.merge({"modo": modo, "mapa": mapa.id_mapa, "bajas": yo.bajas, "cabezas": yo.cabezas, "muertes": yo.muertes, "puntos": yo.puntos, "p1": int(puntos[1]), "p2": int(puntos[2]), "seg": transcurrido, "nivel": nivel})
 	r.xp = int(yo.puntos * 0.6 + (400 if r.gano else 150) + minf(transcurrido, 900.0) * 0.4)
 	r.cr = int(yo.bajas * 35 + (500 if r.gano else 180))
+	if modo != "incursion":
+		DOTACION.anotar(yo.a)
+		r["gasto"] = DOTACION.gasto.duplicate()
 	if modo != "practica" and not sin_premio:
 		preload("res://systems/modes/premios.gd").cobrar(r)
 	termino.emit(r)

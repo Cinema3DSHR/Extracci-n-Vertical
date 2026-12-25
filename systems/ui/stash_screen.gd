@@ -1,13 +1,17 @@
 class_name StashScreen
 extends Control
-## ALIJO Y EQUIPO. Tres hojas:
+## PREPARAR EQUIPO (extracción). Se abre desde el contrato: se arma el equipo y LISTO entra a la torre (dueño 25/12/2026: «elijo la extracción, preparo el equipo, le doy
+## a OK, si tengo errores corrijo y me deja pasar»). LISTO revisa el equipo y avisa lo que falte: systems/ui/avisos_salida.gd. Cuatro hojas:
 ##   EQUIPO   el alijo en rejilla, el operador con todo lo que lleva puesto y sus contenedores (cinturón, chaleco, mochila y caja de seguridad)
+##   CARGADORES  cuántos lleva cada arma, con qué bala, y si van a mano o en la mochila (systems/ui/cargadores_ui.gd)
 ##   ARMAS    el banco: cada arma con sus siete lugares de piezas y su munición por niveles (systems/ui/banco_armas.gd)
 ##   TELAS    camuflaje del traje y del equipo
 ## Un toque elige (abajo a la derecha aparece qué es y qué se puede hacer); otro toque en una casilla libre lo lleva ahí; dos toques hacen lo lógico y manteniendo
 ## apretado se arrastra. Lo que está en los contenedores sale con el operador; si te bajan, el cinturón y la caja se salvan.
 
 signal closed
+signal listo                          ## a la partida
+signal tienda
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
@@ -17,9 +21,20 @@ const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const FICHA := preload("res://systems/ui/ficha_objeto.gd")
 const BANCO := preload("res://systems/ui/banco_armas.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
+const CUI := preload("res://systems/ui/cargadores_ui.gd")
+const AVISOS := preload("res://systems/ui/avisos_salida.gd")
+const PREP := preload("res://systems/ui/preparar_incursion.gd")
+const CEL := 42                       ## lado de las casillas de lo que lleva encima
 const LUGAR := {"helmet": "CASCO", "cuello": "CUELLO", "hombros": "HOMBROS", "vest": "CHALECO", "lateral": "PLACAS LAT.", "ingle": "CUBRE INGLE", "belt": "CINTURÓN", "pack": "MOCHILA",
 	"primary": "PRINCIPAL", "secondary": "SECUNDARIA"}
 
+var contrato := {}                    ## la partida que se prepara (cfg de scenes/main.gd)
+static var hoja := "equipo"           ## con la que se abre: vuelve a donde estabas después de la tienda
+var _hoja_carg
+var _avisos
+var _b_reponer: Button
+var _pie: Control
 var _modo := ""
 var _filtro := ""
 var _sel := {}
@@ -122,11 +137,11 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 	root.add_theme_constant_override("separation", 10)
 	add_child(root)
-	var top := K.cabeza("ALIJO Y EQUIPO", func(): closed.emit())
+	var top := K.cabeza("PREPARAR EQUIPO", func(): closed.emit())
 	root.add_child(top)
 	_credits = top.get_node("Creditos")
-	for q in [["equipo", "EQUIPO", "mochila"], ["armas", "ARMAS", "fusil"], ["telas", "TELAS", "persona"]]:
-		var b := K.boton(q[1], q[2], Vector2(140, 48), "", 19)
+	for q in [["equipo", "EQUIPO", "mochila"], ["cargadores", "CARGADORES", "municion"], ["armas", "ARMAS", "fusil"], ["telas", "TELAS", "persona"]]:
+		var b := K.boton(q[1], q[2], Vector2(182 if q[0] == "cargadores" else 132, 48), "", 19)
 		b.pressed.connect(func(): _ir(q[0]))
 		top.add_child(b)
 		top.move_child(b, 2 + _tabs.size())
@@ -134,12 +149,14 @@ func _ready() -> void:
 	_cuerpo = Control.new()
 	_cuerpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(_cuerpo)
+	_pie = _armar_pie()
+	root.add_child(_pie)
 	_stage = OperatorStage.new()
 	_stage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cuerpo.add_child(_stage)
 	_armar_equipo()
 	Profile.changed.connect(_marcar)
-	_ir("armas" if _solo != "" else "equipo")
+	_ir("armas" if _solo != "" else hoja)
 
 func _panel(margen := 10) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -243,7 +260,7 @@ func _armar_equipo() -> void:
 	f1.add_theme_constant_override("separation", 14)
 	rr.add_child(f1)
 	var iz := VBoxContainer.new()
-	iz.custom_minimum_size.x = 6 * 40
+	iz.custom_minimum_size.x = 6 * CEL
 	iz.add_theme_constant_override("separation", 4)
 	f1.add_child(iz)
 	var de := VBoxContainer.new()
@@ -253,22 +270,96 @@ func _armar_equipo() -> void:
 		var t := K.texto("", 14, K.SUAVE, 600)
 		_rot[q[0]] = t
 		q[1].add_child(t)
-		var g = RUI.new(q[0], 6, 0, 40.0)
+		var g = RUI.new(q[0], 6, 0, float(CEL))
 		g.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_conectar(g)
 		_cont[q[0]] = g
 		q[1].add_child(g)
-	var llenar := K.boton("CARGAR SOLO", "rayo", Vector2(128, 42), "", 15)
+	# --- qué es lo que tocaste y qué se puede hacer: sobre los pies del operador, arriba de las armas; crece para arriba
+	var fp := _panel(12)
+	fp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	fp.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	fp.offset_top = -104
+	fp.offset_bottom = -104
+	m.add_child(fp)
+	m.resized.connect(func():                                 # en pantallas angostas ocupa todo el ancho
+		fp.offset_left = 96.0 if m.size.x > 560.0 else 0.0
+		fp.offset_right = -fp.offset_left)
+	_ficha = FICHA.new(0.0)
+	fp.add_child(_ficha)
+
+## Abajo, siempre a la vista: a qué se entra, cargar solo, reponer y LISTO.
+func _armar_pie() -> Control:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.92), 2, K.LINEA, 1, 14, 6))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	p.add_child(h)
+	var t := Control.new()
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.custom_minimum_size = Vector2(300, 52)
+	t.name = "resumen"
+	t.draw.connect(func():
+		var a := "NIGHTFALL" if contrato.is_empty() else str(contrato.nombre)
+		var w := K.pinta(t, a, Vector2(0, 22), 21, K.FUERTE, 0, 800, false)
+		if not contrato.is_empty():
+			K.pinta(t, "%d pisos · %d rivales" % [int(contrato.get("plantas", 0)), int(contrato.n)], Vector2(w + 12, 22), 17, K.TEXTO, 0, 600, false)
+		var c := CARG.cuenta(Profile.contents, str(Profile.equipped.get("primary", "")))
+		var x := K.pinta(t, "%d cargadores a mano" % c.mano, Vector2(0, 45), 16, K.ROJO if c.mano == 0 else K.VERDE, 0, 600, false)
+		if c.lejos > 0:
+			x += K.pinta(t, " · %d en la mochila" % c.lejos, Vector2(x, 45), 16, K.FUERTE, 0, 600, false)
+		K.pinta(t, "  ·  arriesgás %s" % PREP.miles(PREP.en_riesgo()), Vector2(x, 45), 16, K.SUAVE, 0, 500, false))
+	h.add_child(t)
+	var ti := K.boton("TIENDA", "tienda", Vector2(120, 52), "", 17)
+	ti.pressed.connect(func(): tienda.emit())
+	h.add_child(ti)
+	_b_reponer = K.boton(" ", "moneda", Vector2(0, 52), "", 17)
+	_b_reponer.pressed.connect(func():
+		var c := PREP.reponer(true)
+		Sfx.play_ui("ui_confirm", -8.0)
+		_decir("Compraste lo que faltaba por %s CR." % Armory._fmt(c)))
+	h.add_child(_b_reponer)
+	var llenar := K.boton("CARGAR SOLO", "rayo", Vector2(170, 52), "", 17)
+	llenar.name = "cargar_solo"
 	llenar.pressed.connect(func():
 		REJ.llenar()
 		Sfx.play_ui("nf_mochila", -6.0)
-		_decir("Listo: balas, curación y granadas."))
-	de.add_child(llenar)
-	var fp := _panel(12)
-	fp.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	rv.add_child(fp)
-	_ficha = FICHA.new()
-	fp.add_child(_ficha)
+		_decir("Listo: cargadores a mano, curación y granadas."))
+	h.add_child(llenar)
+	var l := K.boton("LISTO", "listo", Vector2(210, 52), "fuerte", 26)
+	l.name = "listo"
+	l.pressed.connect(_listo)
+	h.add_child(l)
+	return p
+
+## LISTO: si hay algo flojo, avisa; si no, adentro.
+func _listo() -> void:
+	REJ.al_dia()
+	Profile.save()
+	if AVISOS.lista().is_empty():
+		Sfx.play_ui("ui_confirm", -6.0)
+		listo.emit()
+		return
+	Sfx.play_ui("nf_mochila", -8.0)
+	_cerrar_avisos()
+	_avisos = AVISOS.new()
+	_avisos.entrar.connect(func():
+		Sfx.play_ui("ui_confirm", -6.0)
+		listo.emit())
+	_avisos.corregir.connect(_cerrar_avisos)
+	_avisos.ir.connect(func(q: String):
+		_cerrar_avisos()
+		if q == "tienda":
+			tienda.emit()
+		else:
+			if q == "equipo":
+				_filtro = "arma"
+			_ir(q))
+	add_child(_avisos)
+func _cerrar_avisos() -> void:
+	if _avisos != null and is_instance_valid(_avisos):
+		_avisos.queue_free()
+	_avisos = null
 
 func _conectar(g) -> void:
 	g.tocado.connect(func(e: Dictionary, i: int): _tocar(e, g.lugar, i))
@@ -293,7 +384,15 @@ func _ir(m: String) -> void:
 		b.add_theme_stylebox_override("normal", K.caja(K.FUERTE if on else Color(K.PIZARRA, 0.92), 2, K.LINEA, 0 if on else 1))
 		for c in ["font_color", "icon_normal_color"]:
 			b.add_theme_color_override(c, K.NOCHE if on else K.TEXTO)
+	hoja = m
 	_hoja_eq.visible = m == "equipo"
+	if m == "cargadores" and _hoja_carg == null:
+		_hoja_carg = CUI.new()
+		_hoja_carg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_hoja_carg.dice.connect(_decir)
+		_cuerpo.add_child(_hoja_carg)
+	if _hoja_carg:
+		_hoja_carg.visible = m == "cargadores"
 	if m == "armas" and _banco == null:
 		_banco = BANCO.new()
 		_banco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -305,10 +404,10 @@ func _ir(m: String) -> void:
 	if _hoja_tela:
 		_hoja_tela.queue_free()
 		_hoja_tela = null
-	_stage.visible = m != "armas"
+	_stage.visible = m in ["equipo", "telas"]
 	_stage.offset_left = 460.0 if m == "equipo" else 620.0
 	_stage.offset_right = -420.0 if m == "equipo" else 0.0
-	_stage.offset_bottom = -100.0 if m == "equipo" else 0.0
+	_stage.offset_bottom = -170.0 if m == "equipo" else 0.0
 	_stage.focus(0.90 if m == "equipo" else 0.94, 4.5 if m == "equipo" else 4.0)
 	_marcar()
 
@@ -383,7 +482,15 @@ func _doble(e: Dictionary) -> void:
 	match str(e.t):
 		"supply":
 			var id := str(e.id)
-			if REJ.guardar(id, int(e.n)) > 0:
+			var c := CARG.del_perfil(id) if id.begins_with("ammo:") else ""
+			if c != "":                                            # balas de tus armas: van en un cargador
+				if REJ.cargar_uno(_arma_de(c), CARG.tipo(c), ["vest", "belt", "pack"]) > 0:
+					Sfx.play_ui("nf_pieza", -7.0)
+					Profile.save()
+					Profile.changed.emit()
+				else:
+					_decir("No queda lugar para otro cargador.")
+			elif REJ.guardar(id, int(e.n)) > 0:
 				Sfx.play_ui("nf_mochila", -9.0)
 				_sel = {}
 			else:
@@ -407,6 +514,12 @@ func _tocar(e: Dictionary, lug: String, i: int) -> void:
 		Sfx.play_ui("ui_click", -16.0)
 	_marcar()
 
+static func _arma_de(carg: String) -> String:
+	for s in ["primary", "secondary"]:
+		if CARG.va_con(carg, str(Profile.equipped.get(s, ""))):
+			return str(Profile.equipped[s])
+	return ""
+
 func _al_banco(id: String) -> void:
 	_solo = id
 	if _banco:
@@ -415,6 +528,20 @@ func _al_banco(id: String) -> void:
 
 func _decir(t: String) -> void:
 	_ficha.aviso(t)
+	if _modo != "equipo":                                     # las otras hojas no tienen ficha: un cartelito arriba del pie
+		var l := K.texto(t, 19, K.NOCHE, 700)
+		var p := PanelContainer.new()
+		p.add_theme_stylebox_override("panel", K.caja(K.FUERTE, 2, K.FUERTE, 0, 16, 7))
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_child(l)
+		add_child(p)
+		p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		p.offset_top = -138
+		p.offset_bottom = -98
+		var tw := p.create_tween()
+		tw.tween_interval(1.7)
+		tw.tween_property(p, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(p.queue_free)
 
 # ------------------------------------------------------------------------------------------------ dibujo (se rehace cuando algo cambia)
 
@@ -423,9 +550,15 @@ func _rehacer() -> void:
 	if not is_inside_tree():
 		return
 	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
+	_pie.find_child("resumen", true, false).queue_redraw()
+	var rc := PREP.reponer(false)
+	_b_reponer.visible = rc > 0
+	_b_reponer.text = "  COMPRAR LO QUE FALTA · %s" % Armory._fmt(rc)
+	_b_reponer.disabled = Profile.credits < rc / 3
 	match _modo:
 		"equipo": _ver_equipo()
 		"armas": _banco.refrescar()
+		"cargadores": _hoja_carg.refrescar()
 		"telas": _ver_telas()
 	if _modo != "armas":
 		_vestir()
@@ -473,8 +606,8 @@ func _ver_equipo() -> void:
 		_cont[k].visible = REJ.casillas(k) > 0
 		for q in _cont[k].cosas:
 			claves[RUI.clave(q.e)] = q.e
-	_rot.belt.text = "CINTURÓN · se salva"
-	_rot.vest.text = "CHALECO"
+	_rot.belt.text = "CINTURÓN · a mano · se salva"
+	_rot.vest.text = "CHALECO · a mano"
 	_rot.pack.text = "MOCHILA · %d libres" % REJ.libres(Profile.contents.pack, REJ.ancho("pack"))
 	_rot.caja.text = "CAJA · se salva"
 	for k in _puestos:
@@ -527,10 +660,20 @@ func _acciones() -> Array:
 					var w := str(Profile.equipped.get(k, ""))
 					if w != "" and PZ.admite(w, id.substr(3)):
 						a.append(["PONER EN %s" % str(Firearm.all_stats()[w].name).to_upper().left(12), "ajustes", func(): _llevar(e, "slot:" + k, 0), true, true])
+			elif id.begins_with("ammo:") and CARG.del_perfil(id) != "":
+				a.append(["CARGAR UN CARGADOR", "recargar", func(): _doble(e), true, true])
 			elif REJ.clase(e) != "valor":
 				a.append(["LLEVAR", "mochila", func(): _doble(e), true, true])
 		"slot":
-			a.append(["AL ALIJO", "caja", func(): _doble(e), false, true])
+			if CARG.es(id):
+				var mano: bool = str(e.kind) in CARG.A_MANO
+				a.append(["A LA MOCHILA" if mano else "AL CHALECO", "mochila" if mano else "recargar", func():
+					if REJ.a_la_mochila(Profile.contents, str(e.kind), int(e.i)) if mano else REJ.a_mano(Profile.contents, str(e.kind), int(e.i)):
+						Profile.save()
+						Profile.changed.emit()
+					else:
+						_decir("No queda lugar."), not mano, true])
+			a.append(["VACIAR" if CARG.es(id) else "AL ALIJO", "caja", func(): _doble(e), false, true])
 			var t := REJ.tam(id)
 			if t.x != t.y:
 				a.append(["GIRAR", "vista", func():

@@ -119,7 +119,7 @@ func se_nota(r, d: float) -> float:
 var _ciego_t := 0.0                    ## se está yendo: no se da vuelta a mirar
 func _ver(dt: float) -> void:
 	_ciego_t = maxf(_ciego_t - dt, 0.0)
-	if _ciego_t > 0.0:
+	if _ciego_t > 0.0 or a.stunned > GRANADAS.CIEGO:
 		ve = false
 		perdido_t += dt
 		return
@@ -144,7 +144,7 @@ func _ver(dt: float) -> void:
 		var plano := Vector3(dir.x, 0, dir.z).normalized()
 		if dir.length() > 2.2 and plano.dot(fw) < (-0.2 if alerta > 0.0 else 0.25):
 			continue
-		if torre.linea(o, c) or torre.linea(o, r.ojo()):      # el pecho o la cabeza asomada
+		if (torre.linea(o, c) and not GRANADAS.tapa(o, c)) or (torre.linea(o, r.ojo()) and not GRANADAS.tapa(o, r.ojo())):      # el pecho o la cabeza asomada
 			mejor = r
 			claro = cand[i][2]
 			break
@@ -245,6 +245,12 @@ func _pensar(dt: float) -> void:
 			return
 	if not _viaje.is_empty():
 		_en_ascensor(dt)
+		return
+	var sale: Vector3 = GRANADAS.salir(pos())
+	if sale != Vector3.INF:                                              # se está quemando: afuera
+		_soltar_mueble()
+		_ir(nav.punto(maxi(nav.cerca(sale), 0)))
+		_cubre_t = 0.9
 		return
 	var w = a.weapon()
 	var sin_balas: bool = w != null and (w.mag == 0 or w.reloading)

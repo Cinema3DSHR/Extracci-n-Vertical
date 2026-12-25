@@ -29,10 +29,13 @@ func _ready() -> void:
 	for w in ["shotgun_1", "m1911", "m4a1", "scar", "shotgun_2"]:
 		if not w in Profile.owned:
 			Profile.owned.append(w)
-	Profile.selected["shotgun_1"] = "fl"
-	Profile.selected["m1911"] = "ap"
+	Profile.selected.erase("rap_eq")
+	DOT.bolsa()[DOT.id_bala("shotgun_1", "fl")] = 500
+	DOT.bolsa()[DOT.id_bala("m1911", "ap")] = 500
+	DOT.elegir_bala("shotgun_1", "fl")
+	DOT.elegir_bala("m1911", "ap")
 	Profile.worn["vest"] = Gear.piece("vest_4")
-	Profile.worn["vest"].dur = 3.0
+	Profile.worn["vest"].dur = 60.0
 	g = GameS.new()
 	g.map_script = LabMap
 	g.map_estilo = "laboratorio"
@@ -75,7 +78,7 @@ func _dotacion() -> void:
 	ok(a.ammo_type == "fl" and a.stats.has("explota") and int(a.stats.pellets) == 1, "la escopeta entra con la explosiva elegida (no con postas)")
 	ok(b.ammo_type == "ap" and b.stats.has("muro"), "la pistola entra con la perforante elegida")
 	ok(_tot(a) == maxi(DOT.tope("shotgun_1", "fl"), a.mag_cap()) and _tot(b) == DOT.tope("m1911", "ap"), "con su tope por vida (%d explosivas, %d perforantes)" % [_tot(a), _tot(b)])
-	ok(str(p.armor.vest.id) == "vest_4" and float(p.armor.vest.dur) == float(Gear.def("vest_4").dur) and float(Profile.worn.vest.dur) == 3.0, "con tu chaleco, entero, sin tocar el del alijo")
+	ok(str(p.armor.vest.id) == "vest_4" and float(p.armor.vest.dur) == 60.0, "con tu chaleco, con el desgaste que tiene")
 	var antes := str(Profile.ammo)
 	a.mag = 0
 	a.reserve = 1
@@ -89,17 +92,15 @@ func _dotacion() -> void:
 	p = g.player
 	a = p.weapons.primary
 	ok(not p.is_dead() and a.ammo_type == "fl" and _tot(a) == maxi(DOT.tope("shotgun_1", "fl"), a.mag_cap()) and _tot(p.weapons.secondary) == DOT.tope("m1911", "ap"), "al volver, el tope entero otra vez")
-	ok(float(p.armor.vest.dur) > 3.0, "y la protección entera")
+	ok(float(p.armor.vest.dur) == 60.0 and float(Profile.worn.vest.dur) == 60.0, "y la protección como al entrar, sin tocar la tuya")
 	ok(str(Profile.ammo) == antes, "del alijo no salió ni una bala")
 	a.reserve = 0
 	var q := _tot(a)
 	ok(DOT.recoger(p) and _tot(a) > q and _tot(a) <= maxi(DOT.tope("shotgun_1", "fl"), a.mag_cap()), "de un caído se junta algo (%d → %d)" % [q, _tot(a)])
 	for i in 8: DOT.recoger(p)
 	ok(not DOT.recoger(p) and _tot(a) == maxi(DOT.tope("shotgun_1", "fl"), a.mag_cap()), "pero nunca más que el tope")
-	var xp: int = Profile.xp
-	Profile.xp = 0
-	ok(DOT.bala("shotgun_1") == "std" or Profile.rounds("shotgun_1", "fl") > 0, "sin nivel ni cartuchos, la explosiva no se regala")
-	Profile.xp = xp
+	DOT.bolsa()[DOT.id_bala("shotgun_1", "fl")] = 0
+	ok(DOT.bala("shotgun_1") == "std" and DOT.bala("shotgun_1", false) == "fl", "sin cartuchos en la bolsa, la explosiva no se regala")
 
 func _cifras() -> void:
 	var esc := Firearm.all_stats().keys().filter(func(i): return Ammo.is_shotgun(i))

@@ -1,6 +1,6 @@
 extends RefCounted
 ## PREPARAR LA INCURSIÓN (Nightfall): lo que el menú pone en «elegir» cuando el mapa es la torre, en lugar del plano y los modos.
-##  · izquierda: lo que llevás puesto y cargado, cuánto vale (eso es lo que se pierde si no salís) y los botones de ALIJO, MERCADO, ARMERÍA y REPONER;
+##  · izquierda: lo que llevás puesto y cargado, y cuánto vale (eso es lo que se pierde si no salís). El equipo se arma en el paso siguiente (stash_screen.gd);
 ##  · derecha: el corte de la torre y los contratos. Cada contrato pide un nivel y trae más pisos, más rivales, más tiempo y más botín.
 ## Sin class_name (paquete de código).
 
@@ -10,6 +10,7 @@ const DIA := preload("res://systems/modes/dia.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const PUESTAS := [["helmet", "CASCO"], ["vest", "CHALECO"], ["lateral", "LATERALES"], ["cuello", "CUELLO"], ["hombros", "HOMBROS"], ["ingle", "INGLE"], ["pack", "MOCHILA"], ["belt", "CINTURÓN"]]
 const BASICO := [["bandage", 3], ["torniquete", 1], ["medkit", 1], ["g_frag", 1]]
@@ -82,8 +83,9 @@ static func reponer(de_verdad: bool) -> int:
 		var id := "ammo:" + Ammo.item_id(w, Profile.ammo_type(w))
 		if Progression.level() < TIENDA.nivel_pide(id):
 			continue
-		var quiere := int(Firearm.all_stats()[w].mag) * (8 if Ammo.is_shotgun(w) else (4 if s == "primary" else 2))
-		falta.append([id, quiere - Profile._stash_have(id) - _cargado([id])])
+		var quiere: int = CARG.cabe(CARG.familia(w)) * int(REJ.LLEVA[s])
+		var c := CARG.cuenta(Profile.contents, w)
+		falta.append([id, quiere - Profile._stash_have(id) - int(c.balas_mano) - int(c.balas_lejos)])
 	for e in BASICO:
 		falta.append([e[0], int(e[1]) - Profile._stash_have(e[0]) - _cargado([e[0]])])
 	for q in falta:
@@ -107,23 +109,29 @@ static func ficha(menu, f: Control, m: Dictionary) -> void:
 	l.size = Vector2(560, 54)
 	menu._pon(f, l, Vector2(2, 90))
 	var e := Equipo.new()
-	e.size = Vector2(620, 238)
+	e.size = Vector2(620, 244)
 	menu._pon(f, e, Vector2(0, 164))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
-	menu._pon(f, h, Vector2(0, 410))
-	for q in [["ALIJO", "caja", "deposito", 118], ["TIENDA", "tienda", "tienda", 142], ["ARMERÍA", "fusil", "armeria", 138]]:
+	menu._pon(f, h, Vector2(0, 420))
+	for q in [["TIENDA", "tienda", "tienda", 160], ["ARMERÍA", "fusil", "armeria", 160]]:
 		var b := K.boton(q[0], q[1], Vector2(q[3], 50), "", 18)
 		b.pressed.connect(func(): menu.abrir.emit(q[2]))
 		h.add_child(b)
-	var c := reponer(false)
-	var r := K.boton("REPONER BÁSICO" + (" · %d" % c if c > 0 else ""), "curar", Vector2(200, 50), "", 18)
-	r.disabled = c > 0 and Profile.credits < c / 3
-	r.pressed.connect(func():
-		reponer(true)
-		Sfx.play_ui("ui_confirm", -8.0)
-		menu._armar_ficha())
-	h.add_child(r)
+	h.add_child(Pasos.new())
+
+## CONTRATO → EQUIPO → LISTO: en qué paso está.
+class Pasos extends Control:
+	func _init() -> void:
+		custom_minimum_size = Vector2(286, 50)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var x := 14.0
+		for i in 3:
+			var on := i == 0
+			draw_circle(Vector2(x + 11, 25), 11.0, K.FUERTE if on else Color(K.PIZARRA, 0.95))
+			K.pinta(self, str(i + 1), Vector2(x + 11, 31), 16, K.NOCHE if on else K.SUAVE, 1, 800, false)
+			x += 27.0 + K.pinta(self, ["CONTRATO", "EQUIPO", "LISTO"][i], Vector2(x + 27, 31), 15, K.FUERTE if on else K.SUAVE, 0, 700, false) + 12.0
 
 ## Las armas con sus piezas, lo puesto con su desgaste (cada parte del cuerpo cuenta) y lo que hay en los bolsillos. Un solo dibujo.
 class Equipo extends Control:
@@ -144,10 +152,10 @@ class Equipo extends Control:
 				P.RUI.pinta_objeto(self, Rect2(r.position, Vector2(r.size.x, 82)), {"t": "weapon", "id": w, "n": 1})
 				K.pinta(self, str(Firearm.all_stats()[w].get("name", w)), r.position + Vector2(10, 102), 18, K.TEXTO, 0, 700, false)
 				var id := "ammo:" + Ammo.item_id(w, Profile.ammo_type(w))
-				var bal: int = P._cargado([id])
+				var c: Dictionary = P.CARG.cuenta(Profile.contents, w)
 				var col: Color = P.RUI.COL[P.RUI.nivel(id)].lightened(0.3)
-				draw_rect(Rect2(r.end - Vector2(10 + 92, 23), Vector2(9, 13)), col)
-				K.pinta(self, "%d balas" % bal, r.position + Vector2(r.size.x - 10, 102), 16, K.ROJO if bal < int(Firearm.all_stats()[w].mag) else K.TEXTO, 2, 600, false)
+				draw_rect(Rect2(r.position, Vector2(4, r.size.y)), col)
+				K.pinta(self, "%d a mano" % c.mano + (" +%d" % c.lejos if c.lejos > 0 else ""), r.position + Vector2(r.size.x - 10, 102), 16, K.ROJO if c.mano == 0 else K.TEXTO, 2, 600, false)
 			x += r.size.x + 8.0
 		x = 0.0
 		for q in P.PUESTAS:
@@ -165,9 +173,9 @@ class Equipo extends Control:
 		var u: Array = P._usados()
 		var med: int = P._de_tipo("medico")
 		for q in [["curar", "%d curaciones" % med, med == 0], ["granada", "%d granadas" % P._de_tipo("explosivo"), false], ["mochila", "%d de %d casillas" % u, false]]:
-			K.pinta_icono(self, q[0], Vector2(x + 11, 224), 21, K.ROJO if q[2] else K.FUERTE)
-			x += 28.0 + K.pinta(self, q[1], Vector2(x + 28, 231), 18, K.ROJO if q[2] else K.TEXTO, 0, 600) + 20.0
-		K.pinta(self, "ARRIESGÁS %s" % P.miles(P.en_riesgo()), Vector2(620, 231), 20, K.FUERTE, 2, 700)
+			K.pinta_icono(self, q[0], Vector2(x + 11, 230), 21, K.ROJO if q[2] else K.FUERTE)
+			x += 28.0 + K.pinta(self, q[1], Vector2(x + 28, 237), 18, K.ROJO if q[2] else K.TEXTO, 0, 600) + 20.0
+		K.pinta(self, "ARRIESGÁS %s" % P.miles(P.en_riesgo()), Vector2(620, 237), 20, K.FUERTE, 2, 700)
 
 static func miles(n: int) -> String:
 	return preload("res://systems/ui/menu_principal.gd")._miles(n)

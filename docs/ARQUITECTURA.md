@@ -69,10 +69,13 @@
 | `incursion`, `sucesos`, `dia` (paquete, `systems/modes/`) | La incursión: contratos, entradas, relevos, riesgo, sucesos, día de la torre, extracción y pago | `partida`, `torre/*` |
 | `bot_humano`, `rivales` (paquete) | Rival de incursión que hereda `bot_tactico`; personalidades, nombres y dificultad que se acomoda | `torre_nav`, `botin` |
 | `rejilla`, `tienda`, `rejilla_ui`, `mochila_ui` (paquete) | Inventario por casillas, precios, trueque y sus pantallas | `Profile`, `Inventory` |
+| `cargadores`, `cargador_dib`, `cargadores_ui`, `avisos_salida` (paquete) | Cargadores por calibre y clase de arma (a mano o en la mochila), su dibujo, la hoja para cargarlos y los avisos antes de entrar | `rejilla`, `llevar`, `stash_screen` |
+| `preparar_rapida` (paquete, `systems/ui/`) | MI EQUIPO de las partidas rápidas: operador, armas, protección, tela y consumibles | `dotacion`, `banco_armas` |
 | `equipo`, `proteccion`, `curar`, `piezas` (paquete) | Equipo a la vista con su tela, protección por lado del cuerpo, curación por herida y piezas de armas | `data/{camuflajes,gear,piezas,montajes}.json` |
 | `espacio` (paquete) | Sonido con lugar: libre, detrás de una pared o de otro piso. `sonar` para pasos, puertas y cajones; `golpe` para impactos, con reproductores aparte | `Sfx` |
 | `humo` (paquete, `systems/fx/`) | Estela en una línea (el ancho sale del calibre), bocanada por material, niebla roja del balazo, pedacitos y llama corta: un MultiMesh por cosa, sin crear nodos. Los shaders no convierten color: en Compatibility un shader sin luz escribe ALBEDO tal cual en la pantalla | `c90_shots`, `c90_actor`, `c90_game` |
-| `dotacion` (paquete, `systems/modes/`) | Munición gratis con tope por vida y equipo propio sin riesgo fuera de la incursión | `partida`, `c90_game` |
+| `granadas` (paquete, `systems/fx/`) | Humo (doce copos que tapan la vista, `nube.gdshader`), aturdidora e incendiaria, sin luces del motor. `Grenade` congelada sólo la lanza | `humo`, `bot_tactico` |
+| `dotacion` (paquete, `systems/modes/`) | Reglas de las partidas rápidas: equipo propio sin riesgo, arma de fábrica, topes por vida y la bolsa de jeringas, granadas y balas especiales | `partida`, `c90_game` |
 | `rastro` (paquete) | Anota qué se estaba haciendo y con cuánta memoria; tras un cierre, el menú muestra lo último y el motivo de Android | `c90_game`, `main` |
 | `lamina` / `kit_ui` (paquete) | Todas las figuras e iconos de la interfaz en una textura. En la interfaz de la partida usar `K.bloque/marco/disco/aro/figura`, nunca `draw_rect/draw_circle/draw_line` (cada uno es un dibujo aparte), y los textos al final | `tools/ui/lamina_hud.gd` |
 | `lente` (paquete) | Miras con aumento vistas desde el arma: segunda cámara chica y su imagen en el vidrio (`docs/PRIMERA_PERSONA.md`) | `data/piezas.json` (`lente`) |

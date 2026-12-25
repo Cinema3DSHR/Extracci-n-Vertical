@@ -96,6 +96,7 @@ func listo() -> void:
 		HUMO.pega("hormigon", p, Vector3.UP)
 		HUMO.llama(p, Vector3.UP)
 		HUMO.sangre(p, Vector3.UP, true)
+		HUMO.copo(p, p, 0.4, 4.0, 0.3)
 		HUMO.estela(p - cam.global_basis.x, p + cam.global_basis.x, 5.7, 2)
 		HUMO.estela(p - cam.global_basis.x, p + cam.global_basis.x, 5.7, 0, true)
 		var br = cam.get_parent().get("brazos") if cam.get_parent() else null

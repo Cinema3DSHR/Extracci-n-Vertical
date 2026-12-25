@@ -11,6 +11,7 @@ extends RefCounted
 
 const HER := preload("res://systems/actor/c90_heridas.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const DOTACION := preload("res://systems/modes/dotacion.gd")
 const ESPACIO := preload("res://systems/audio/espacio.gd")
 const T := {"torniquete": 1.7, "bandage": 2.4, "medkit": 5.5, "surgical_kit": 8.0, "analgesico": 1.3, "inj_life": 1.2, "inj_adrenaline": 1.0, "placa_rep": 4.2}
 const DE_PIE := ["torniquete", "bandage", "analgesico", "inj_life", "inj_adrenaline"]
@@ -156,7 +157,11 @@ static func _listo(a, id: String) -> void:
 			a.heal(a.max_health)
 			a.charge.erase(id)
 		"analgesico": h.dolor_t = DOLOR_S
-		"inj_life": a.heal(50.0)
+		"inj_life":
+			a.heal(50.0)
+			if a.is_player and not HER.real:
+				var q: int = DOTACION.quedan(a, id) - 1
+				a.get_tree().call_group("hud", "toast", "+50 DE VIDA" + (" · TE QUEDAN %d JERINGAS" % q if q >= 0 else ""))
 		"inj_adrenaline": a.boost_t = maxf(a.boost_t, 15.0)
 		"placa_rep":
 			var v: Dictionary = a.armor.vest

@@ -12,6 +12,7 @@ const DOTACION := preload("res://systems/modes/dotacion.gd")
 const TIPOS := ["hp", "std", "fl", "tr", "in", "ap"]          ## por nivel
 
 var arma := ""
+var rapida := false                  ## abierto desde MI EQUIPO de las partidas rápidas: las balas son las de esa bolsa (las piezas son las mismas: van con el arma)
 var lugar := "mira"
 var _prueba := ""                    ## pieza que se está probando
 var _lista: VBoxContainer
@@ -233,7 +234,7 @@ func _chip(q: String, pz: Dictionary) -> Control:
 	var on := q == lugar
 	var id := ""
 	if q == "balas":
-		id = "ammo:" + Ammo.item_id(arma, Profile.ammo_type(arma))
+		id = "ammo:" + Ammo.item_id(arma, _bala())
 	elif pz.has(q):
 		id = "pz_" + str(pz[q])
 	c.draw.connect(func():
@@ -273,7 +274,7 @@ func _fila_arma(id: String) -> Control:
 		var r := Rect2(Vector2.ZERO, c.size)
 		RUI.pinta_objeto(c, r, e, false, id == arma)
 		K.pinta(c, str(Firearm.all_stats()[id].name), Vector2(7, 17), 15, K.TEXTO, 0, 600)
-		if Profile.equipped.get("primary") == id or Profile.equipped.get("secondary") == id:
+		if (id in [DOTACION.arma("primary"), DOTACION.arma("secondary")]) if rapida else (Profile.equipped.get("primary") == id or Profile.equipped.get("secondary") == id):
 			K.pinta(c, "PUESTA", Vector2(7, r.size.y - 8), 13, K.VERDE, 0, 700)
 		if id == arma:
 			c.draw_rect(r.grow(-1.0), K.FUERTE, false, 2.0))
@@ -344,7 +345,27 @@ func _fila_pieza(i: String, puesta: bool) -> Control:
 				TIENDA.comprar_para(arma, i)
 			Sfx.play_ui("nf_pieza", -5.0))
 
+func _bala() -> String:
+	return DOTACION.bala(arma, false) if rapida else Profile.ammo_type(arma)
+
+func _fila_bala_rapida(t: String) -> Control:
+	var id: String = DOTACION.id_bala(arma, t)
+	var n: int = DOTACION.hay(id)
+	var d: Dictionary = (Ammo.data().shotgun_types if Ammo.is_shotgun(arma) else Ammo.data().types)[t]
+	var p: Array = DOTACION.paquete_bala(arma, t)
+	return _fila(id, PZ.nombre_bala(arma, t), "%s. %s" % [PZ.bala_dice(arma, t), str(d.text)], "SIN LÍMITE" if t == "std" else "TENÉS %d" % n,
+		"" if t == "std" else "COMPRAR %d · %s CR" % [int(p[0]), Armory._fmt(int(p[1]))], _bala() == t, Profile.credits >= int(p[1]), false,
+		func():
+			if t == "std" or n > 0:
+				DOTACION.elegir_bala(arma, t),
+		func():
+			if DOTACION.comprar({id: int(p[0])}, int(p[1])):
+				DOTACION.elegir_bala(arma, t)
+				Sfx.play_ui("nf_mochila", -8.0))
+
 func _fila_bala(t: String) -> Control:
+	if rapida:
+		return _fila_bala_rapida(t)
 	var k := Ammo.item_id(arma, t)
 	var it := Ammo.item(arma, t)
 	var d: Dictionary = (Ammo.data().shotgun_types if Ammo.is_shotgun(arma) else Ammo.data().types)[t]
@@ -360,12 +381,10 @@ func _fila_bala(t: String) -> Control:
 			TIENDA.comprar("ammo:" + k)
 			Sfx.play_ui("nf_mochila", -8.0))
 
-## Las balas se pagan y se gastan sólo en INCURSIÓN; en las demás partidas la elegida es gratis, con tope por vida.
+## Las balas de la extracción y las de las partidas rápidas son dos cuentas aparte.
 func _nota_balas() -> Control:
-	var t := Profile.ammo_type(arma)
-	var sin: bool = not DOTACION.disponible(arma, t)
-	var n := K.texto("INCURSIÓN: llevás las que tenés. EN LAS DEMÁS PARTIDAS: gratis, %d %s por vida%s." % [maxi(DOTACION.tope(arma, DOTACION.bala(arma)), int(PZ.cifras(arma, TIENDA.piezas(arma)).mag)),
-		"cartuchos" if Ammo.is_shotgun(arma) else "balas", " (con la común: ésta todavía no la tenés)" if sin else ""], 14, K.VERDE, 500)
+	var n := K.texto(("Las de las PARTIDAS RÁPIDAS. Entran %d por vida; la común no se acaba." % maxi(DOTACION.tope(arma, _bala()), int(PZ.cifras(arma, TIENDA.piezas(arma)).mag))) if rapida
+		else "Las de la EXTRACCIÓN: van al alijo y desde ahí cargás tus cargadores. Las de partidas rápidas se eligen en MI EQUIPO.", 14, K.VERDE, 500)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return n
 
@@ -398,7 +417,7 @@ func _fila_resorte() -> Control:
 		"AL MÁXIMO" if al else "MEJORAR · %s CR" % Armory._fmt(pr), false, not al and Profile.credits >= pr, false, Callable(), func(): Profile.buy_mag(arma))
 
 func _poner_cifras(pz: Dictionary, ver: Dictionary) -> void:
-	var t := Profile.ammo_type(arma)
+	var t := _bala()
 	var a := PZ.cifras(arma, pz, t)
 	var b := PZ.cifras(arma, ver, t)
 	var mx := Armory._maxes()

@@ -319,7 +319,7 @@ func _termino(r: Dictionary) -> void:
 			iz.add_child(K.texto("AL ALIJO   ·   vale $ %s" % p._miles(r.alijo.reduce(func(t2, q): return t2 + int(q[2]), 0)), 20, K.VERDE, 700))
 			iz.add_child(_rejilla(r.alijo, s.x - 560))
 		if r.lleno:
-			iz.add_child(K.texto("El alijo está lleno: lo que no entró se vendió. Podés ampliarlo desde ALIJO Y EQUIPO.", 18, K.FUERTE, 500))
+			iz.add_child(K.texto("El alijo está lleno: lo que no entró se vendió. Podés ampliarlo en PREPARAR EQUIPO.", 18, K.FUERTE, 500))
 		if r.botin.is_empty() and r.armas.is_empty() and r.alijo.is_empty():
 			iz.add_child(K.texto("Saliste con las manos vacías, pero saliste.", 19, K.TEXTO, 500))
 		for w in r.armas:

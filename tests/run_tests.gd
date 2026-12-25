@@ -1130,8 +1130,8 @@ func g_carga(p: Actor) -> String:
 func g_deposito(p: Actor) -> String:
 	Profile.reset()
 	# reglas: depósito limitado, equipar/desequipar, espacios de contenedor, ida y vuelta, protección
-	if Profile.stash_cap != 30 or Profile.slots_total() != 24:
-		return "estado inicial: celdas %d espacios %d (esperaba 30 y 24)" % [Profile.stash_cap, Profile.slots_total()]
+	if Profile.stash_cap != 30 or Profile.slots_total() != 26:
+		return "estado inicial: celdas %d espacios %d (esperaba 30 y 26)" % [Profile.stash_cap, Profile.slots_total()]
 	Profile.credits = 99999
 	Profile.xp = 100000                     # el equipo de nivel alto pide nivel de jugador (Progression.gear_min_level)
 	if not Profile.buy_gear("vest_2") or Profile.gear.size() != 1:

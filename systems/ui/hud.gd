@@ -10,6 +10,7 @@ signal boton(n: String)                    ## botones que resuelve la partida (c
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 
 ## id → [icono, radio, leyenda, nombre largo (editor de controles), posición de fábrica en fracciones de pantalla]
@@ -26,12 +27,13 @@ const BOTONES := {
 	"prone": ["tender", 27.0, "TENDER", "Cuerpo a tierra", Vector2(0.955, 0.91)],
 	"shoulder": ["hombro", 24.0, "HOMBRO", "Cambiar de hombro", Vector2(0.873, 0.50)],
 	"grenade": ["granada", 26.0, "GRANADA", "Granada (mantener y soltar)", Vector2(0.885, 0.66)],
+	"grenade2": ["cambiar", 21.0, "CAMBIAR", "Cambiar de granada", Vector2(0.822, 0.685)],
 	"melee": ["golpe", 26.0, "GOLPE", "Golpe / cuchillo", Vector2(0.885, 0.80)],
 	"reload": ["recargar", 27.0, "RECARGAR", "Recargar", Vector2(0.815, 0.91)],
 	"swap": ["cambiar", 25.0, "ARMA", "Cambiar de arma", Vector2(0.745, 0.91)],
-	"spec": ["radar", 25.0, "RADAR", "Especialidad", Vector2(0.285, 0.91)],
-	"heal": ["curar", 25.0, "CURAR", "Curarse", Vector2(0.350, 0.91)],
-	"mine": ["mina", 25.0, "MINA", "Plantar una mina", Vector2(0.350, 0.76)],
+	"spec": ["radar", 25.0, "RADAR", "Especialidad", Vector2(0.245, 0.91)],
+	"heal": ["curar", 25.0, "CURAR", "Curarse", Vector2(0.309, 0.91)],
+	"mine": ["mina", 25.0, "MINA", "Plantar una mina", Vector2(0.309, 0.76)],
 	"use": ["usar", 32.0, "USAR", "Usar", Vector2(0.665, 0.60)],
 	"ctx": ["volar", 30.0, "VOLAR", "Volar puerta / arrastrar", Vector2(0.735, 0.60)],
 	"ctx2": ["reanimar", 30.0, "REANIMAR", "Reanimar a un compañero", Vector2(0.735, 0.44)],
@@ -40,6 +42,7 @@ const BOTONES := {
 	"pause": ["pausa", 23.0, "", "Pausa y opciones", Vector2(0.032, 0.075)]}
 const ICONO_ESP := {"radar": "radar", "medic": "curar", "sprint": "rayo", "shield": "escudo", "rocket": "mira", "demo": "bomba"}
 const LEY_ESP := {"radar": "RADAR", "medic": "MÉDICO", "sprint": "VELOZ", "shield": "ESCUDO", "rocket": "COHETE", "demo": "MINAS"}
+const GRANADA := {"frag": ["granada", "GRANADA"], "smoke": ["nube", "HUMO"], "stun": ["chispa", "ATURDE"], "incendiary": ["llama", "FUEGO"]}
 const STICKS := {"stick_l": Vector2(0.15, 0.76), "stick_r": Vector2(0.87, 0.74)}
 
 var game: Node
@@ -65,6 +68,7 @@ var inventory_open := false
 var tapa: Control = null           ## panel abierto (botín, mochila, pisos): los toques que caen encima son suyos
 var tarea := "FORZANDO"            ## qué dice el cartel mientras dura una acción
 var _baja_t := 0.0                 ## destello de la barra de vida al recibir
+var _carg := -1                          ## cargadores a mano (extracción); −1 = no se cuentan
 var _vida_ant := 100.0
 
 func _ready() -> void:
@@ -176,10 +180,11 @@ func _ver_botones() -> void:
 			"pause": v = not oculto
 			"fire2": v = on and Opt.fire2
 			"use": v = on and (it != null or (game != null and bool(game.get("pide_uso"))))
-			"heal": v = on and player != null and player._pick_medical() != ""
+			"heal": v = on and player != null and (player._pick_medical() != "" or (not player.HERIDAS.real and player.inventory.count("inj_life") > 0))
 			"mine": v = on and player != null and player.mines > 0
 			"pack": v = on and con_mochila
 			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
+			"grenade2": v = on and player != null and _granadas().size() > (1 if buttons.grenade.visible else 0)
 			"ctx", "ctx2", "linterna", "laser": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
 		var b: TouchButton = buttons[n]
 		if b.visible != v:
@@ -269,6 +274,10 @@ func _button(n: String, down: bool) -> void:
 	match n:
 		"pause": pause_pressed.emit()
 		"spec": if player: toast(player.use_specialty())
+		"grenade2":
+			var gr := _granadas()
+			if not gr.is_empty() and not player._grenade_hold and not player.busy():
+				player.grenade_kind = gr[(gr.find(player.grenade_kind) + 1) % gr.size()]
 		"mine": if player: toast(player.plant_mine())
 		"crouch":
 			if player and player.get("prone_in") == true:
@@ -277,6 +286,10 @@ func _button(n: String, down: bool) -> void:
 			else:
 				crouch_toggle = not crouch_toggle
 		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "laser", "linterna", "ctx", "ctx2": boton.emit(n)
+
+## Las granadas que llevás encima, por tipo.
+func _granadas() -> Array:
+	return GRANADA.keys().filter(func(k): return int(player.grenades.get(k, 0)) > 0)
 
 func take_edge(n: String) -> bool:
 	var v: bool = edge.get(n, false)
@@ -336,6 +349,10 @@ func _process(delta: float) -> void:
 	_baja_t = maxf(_baja_t - rd, 0.0)
 	marcar("crouch", crouch_toggle or player.posture == "crouch")
 	var g: TouchButton = buttons.grenade
+	var gr := _granadas()                                # si se acabó la que tenías elegida, pasa sola a otra que lleves
+	if not gr.is_empty() and not player.grenade_kind in gr and not player._grenade_hold and not player.busy():
+		player.grenade_kind = gr[0]
+	g.poner(GRANADA[player.grenade_kind][0], GRANADA[player.grenade_kind][1])
 	g.cuenta(str(int(player.grenades.get(player.grenade_kind, 0))))
 	(buttons.mine as TouchButton).cuenta(str(player.mines))
 	var sp: TouchButton = buttons.spec
@@ -344,11 +361,19 @@ func _process(delta: float) -> void:
 	sp.apagar(player.spec_cd > 0.0)
 	var w := player.weapon()
 	(buttons.reload as TouchButton).urgente(w != null and not w.reloading and w.mag <= w.mag_cap() / 4 and w.reserve > 0)
+	_carg = ceili(float(w.reserve) / maxi(CARG.cabe(CARG.familia(w.id)), 1)) if w != null and player.has_meta("cargadores") else -1
+	(buttons.reload as TouchButton).cuenta(str(_carg) if _carg >= 0 else "")
+	(buttons.reload as TouchButton).apagar(_carg == 0)
 	(buttons.heal as TouchButton).urgente(player.heal_suggested())
 	if player.HERIDAS.real and buttons.heal.visible:
 		var cm: String = player._pick_medical()
 		(buttons.heal as TouchButton).poner("curar", str(player.CURA.NOMBRE.get(cm, "CURAR")))
 		(buttons.heal as TouchButton).cuenta(str(player.inventory.count(cm)))
+		(buttons.heal as TouchButton).apagar(false)
+	elif buttons.heal.visible:
+		(buttons.heal as TouchButton).poner("jeringa", "JERINGA")
+		(buttons.heal as TouchButton).cuenta(str(player.inventory.count("inj_life")))
+		(buttons.heal as TouchButton).apagar(player.health >= player.max_health - 4.0)
 	var it := player.interact_target
 	var tx := (it as Interactable).prompt_for(player) if it else ""
 	if player.action_progress >= 0.0:
@@ -416,6 +441,11 @@ func _draw() -> void:
 			K.bloque(self, Rect2(cx + 24, y + 8, 140 * k, 4), K.FUERTE)
 		else:
 			K.bloque(self, Rect2(cx + 24, y + 8, 140.0 * w.mag / maxf(w.mag_cap(), 1.0), 4), K.FUERTE if bajo else K.TEXTO)
+		for i in mini(_carg, 12):                          # extracción: un cargador, una rayita (el último, más bajo si está a medias)
+			var parte := clampf(float(w.reserve) / CARG.cabe(CARG.familia(w.id)) - i, 0.0, 1.0)
+			var r := Rect2(cx + 172 + i * 9, y - 5, 6, 17)
+			K.bloque(self, r.grow(1.0), Color(0, 0, 0, 0.45))
+			K.bloque(self, Rect2(r.position.x, r.end.y - 17 * parte, 6, 17 * parte), Color(K.TEXTO, 0.92))
 	if player.action_progress >= 0.0:                      # acción en curso (forzar un cajón)
 		K.bloque(self, Rect2(cx - 110, s.y * 0.64 + 30, 220, 5), Color(0, 0, 0, 0.6))
 		K.bloque(self, Rect2(cx - 110, s.y * 0.64 + 30, 220 * player.action_progress, 5), K.FUERTE)

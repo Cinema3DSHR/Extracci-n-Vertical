@@ -15,6 +15,7 @@ const N_SANGRE := 18
 const LADO := 0.78                           ## «bajá a la mitad el humo» (dueño 25/12/2026): lado × lado × lo que tapa = 0,49 de lo que era
 const TAPA := 0.80
 const N_PEDAZOS := 28
+const N_NUBE := 36                           ## tres granadas de humo a la vez, doce copos cada una
 ## material → [color del humo, cuánto tapa, lado (m), duración (s), color de los pedacitos, velocidad de los pedacitos (0 = no salta nada)]
 const MAT := {
 	"hormigon": [Color(0.74, 0.72, 0.69), 0.76, 0.91, 0.95, Color(0.50, 0.48, 0.45), 1.0],
@@ -54,6 +55,9 @@ func _ready() -> void:
 	_mm.sangre[1].set_shader_parameter("sube", -0.10)
 	_mm.sangre[1].set_shader_parameter("punta", 1.6)
 	_mm.sangre[1].set_shader_parameter("aplana", 0.42)
+	var nu: Texture2D = load("res://assets/piezas/nube.png") if ResourceLoader.exists("res://assets/piezas/nube.png") else null
+	_grupo("nube", q, "nube", N_NUBE if nu != null else 0, 1)
+	_mm.nube[1].set_shader_parameter("lamina", nu)
 	set_process(false)
 
 func _exit_tree() -> void:
@@ -245,6 +249,21 @@ static func llama(p: Vector3, normal: Vector3, esc := 1.0, dura := 0.32) -> void
 		return
 	yo._pon("boca", _hacia(normal, p), Color(1.0, randf_range(0.50, 0.62), 0.20, 0.95), dura * randf_range(0.85, 1.2), 0.42 * esc, 10.0 + yo._azar())
 	yo.cuenta.llama += 1
+
+## El fogonazo blanco de una aturdidora.
+static func destello(p: Vector3, esc := 3.0) -> void:
+	if yo == null or not is_instance_valid(yo):
+		return
+	for n in [Vector3.UP, Vector3(0.8, 0.5, 0.2), Vector3(-0.5, 0.5, 0.7)]:
+		yo._pon("boca", _hacia(n, p), Color(1.0, 0.97, 0.90, 1.0), randf_range(0.20, 0.34), 0.42 * esc, 10.0 + yo._azar())
+
+## Un copo de la granada de humo: se abre desde `de` hasta `p` y se deshace a los `dura` segundos (menos de 16, que es la vuelta del reloj). `techo` y `piso`: ahí se borra de a poco, para que no se corte derecho.
+static func copo(p: Vector3, de: Vector3, lado: float, dura: float, azar: float, techo := 1e4, piso := -1e4) -> void:
+	if yo == null or not is_instance_valid(yo):
+		return
+	var c: Color = Color(0.80, 0.81, 0.82) * yo._luz(p)
+	c.a = 0.93
+	yo._pon("nube", Transform3D(Basis(Vector3(techo, piso, 0), Vector3.UP, p - de), p), c, minf(dura, VUELTA - 0.5), lado, clampf(azar, 0.0, 0.99))
 
 ## El camino de la bala. `brilla`: 0 humo solo · 1 trazante · 2 incendiaria. `propia`: sale de tu arma en 1.ª persona. `cal`: diámetro de la bala en mm; de ahí sale el ancho.
 static func estela(a: Vector3, b: Vector3, cal := 5.7, brilla := 0, propia := false) -> void:

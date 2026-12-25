@@ -15,6 +15,8 @@ const PAPER := Color(0.055, 0.07, 0.09)
 const MUTED := Color(0.62, 0.68, 0.75)
 
 var cls := "pistol"
+var rapida := false                    ## abierta desde MI EQUIPO de las partidas rápidas: EQUIPAR la pone ahí y no toca lo que llevás a la extracción
+const DOT := preload("res://systems/modes/dotacion.gd")
 var sel := ""
 var _list: VBoxContainer
 var _tabs := {}
@@ -63,6 +65,9 @@ func _weapons_of(c: String) -> Array:
 			out.append(k)
 	out.sort_custom(func(a, b): return int(Firearm.all_stats()[a].price) < int(Firearm.all_stats()[b].price))
 	return out
+
+func _puesta(id: String) -> bool:
+	return DOT.arma(Profile.slot_for(id)) == id if rapida else Profile.equipped.get(Profile.slot_for(id)) == id
 
 static func _maxes() -> Dictionary:
 	var m := {"dmg": 1.0, "rpm": 1.0, "dps": 1.0, "range": 1.0, "mag": 1.0, "reload": 1.0, "recoil": 1.0, "spread": 1.0}
@@ -182,7 +187,7 @@ func _build_ui() -> void:
 			Sfx.play_ui("ui_confirm", -6.0))
 	_card.add_child(_btn_buy)
 	_btn_equip = K.boton("EQUIPAR", "listo", Vector2(0, 52), "fuerte", 21)
-	_btn_equip.pressed.connect(func(): Profile.equip(sel))
+	_btn_equip.pressed.connect(func(): DOT.elegir_arma(sel) if rapida else Profile.equip(sel))
 	_card.add_child(_btn_equip)
 	# fondo: munición
 	var bottom := PanelContainer.new()
@@ -470,7 +475,7 @@ func _refresh() -> void:
 	_btn_buy.text = ("  COMPRAR · %s CR" if Profile.credits >= int(s2.price) else "  CUESTA %s CR") % _fmt(int(s2.price))
 	_btn_buy.disabled = not Profile.can_buy_weapon(sel)
 	_btn_equip.visible = owned
-	var eq: bool = Profile.equipped.get(Profile.slot_for(sel)) == sel
+	var eq: bool = _puesta(sel)
 	_btn_equip.text = "  EQUIPADA" if eq else "  EQUIPAR"
 	_btn_equip.disabled = eq
 	_fill_tags(s2)
@@ -479,7 +484,7 @@ func _refresh() -> void:
 ## Una fila de la lista: foto de costado, nombre, calibre y precio (o si ya es tuya).
 func _fila(id: String) -> Button:
 	var s: Dictionary = Firearm.all_stats()[id]
-	var puesta: bool = Profile.equipped.get(Profile.slot_for(id)) == id
+	var puesta := _puesta(id)
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(0, 78)
 	b.clip_contents = true

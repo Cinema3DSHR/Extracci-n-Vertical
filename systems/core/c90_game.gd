@@ -97,6 +97,7 @@ func _armar() -> void:
 	Fx.attach(self)
 	humo = preload("res://systems/fx/humo.gd").new()          # estela de las balas y bocanada donde pegan
 	humo.name = "Humo"
+	preload("res://systems/fx/granadas.gd").limpiar()
 	add_child(humo)
 	_sangre_del_laboratorio()
 	child_entered_tree.connect(_hijo_nuevo)
@@ -212,7 +213,9 @@ func _armar() -> void:
 		hud_p.juego = self
 		hud_p.p = partida
 		hud_layer.add_child(hud_p)
-		partida.termino.connect(func(_r: Dictionary): controller.set_physics_process(false))
+		partida.termino.connect(func(_r: Dictionary):
+			DOTACION.anotar(player)
+			controller.set_physics_process(false))
 
 ## Suave: el ambiente acompaña y deja oír los pasos (dueño 24/12/2026: «los ambientes saturan, mucho ruido de agua»).
 func _sonido_ambiente() -> void:
@@ -243,7 +246,6 @@ func volver_jugador() -> void:
 	else:
 		_ads = false
 		_lean_val = 0.0
-		player.grenades = {"frag": 2, "smoke": 1, "stun": 0, "incendiary": 0, "c4": 0}
 	partida.yo.a = player
 	player.team = 1
 	for b in partida.gente:
@@ -252,17 +254,26 @@ func volver_jugador() -> void:
 			b.a.add_collision_exception_with(player)
 	_poner_jugador(l[0], l[1])
 	vestir(player)
-	if modo != "incursion":                             # otra vida: protección entera y el tope de balas de nuevo
+	if rapida():                                        # otra vida: tu protección como la trajiste y el tope de cada cosa de nuevo
 		proteger(player)
-		DOTACION.cargar(player)
+		DOTACION.cargar(player, gasta())
 	if hud_p:
 		hud_p.volvio()
 
-## En los modos que no son la incursión todos llevan casco balístico y portaplacas ligero, nuevos en cada aparición; el jugador, lo suyo si es mejor.
+## Partidas rápidas (y el recorrido libre): el jugador lleva lo que eligió; los demás, algo acorde a su nivel, nuevo en cada aparición.
 func proteger(a) -> void:
-	a.armor = {"helmet": Gear.piece("helmet_2"), "vest": Gear.piece("vest_2")}
 	if a == player:
 		DOTACION.proteger(a)
+	else:
+		DOTACION.proteger_otro(a)
+func rapida() -> bool:
+	return modo != "incursion"
+## ¿Se descuenta de la bolsa lo que se use? En práctica y recorriendo el laboratorio, no.
+func gasta() -> bool:
+	return not modo in ["", "practica", "incursion"]
+func _notification(q: int) -> void:
+	if q in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:       # el teléfono puede cerrar el juego estando atrás
+		DOTACION.anotar(player)
 
 func vestir(a) -> void:
 	EQUIPO.basico(a)
@@ -322,22 +333,26 @@ func _spawn_player() -> void:
 	player.add_to_group("perf_personajes_jugador")
 	for slot in ["primary", "secondary"]:
 		var wid := str(Profile.equipped.get(slot, ""))
-		if wid == "" or not Firearm.all_stats().has(wid):
-			wid = "m4a1" if slot == "primary" else "m1911"
+		if rapida():
+			wid = DOTACION.arma(slot)
+		elif wid == "" or not Firearm.all_stats().has(wid):
+			wid = DOTACION.DE_FABRICA[slot]
 		var w: Firearm = player.give_weapon(slot, wid)
 		PZ.poner(w, TIENDA.piezas(wid))                 # las piezas que le pusiste en el banco de armas
 	BackGear.update(player)
-	player.with_pack = true                             # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
+	player.with_pack = modo in ["", "incursion"]        # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
-	EQUIPO.vestir(player, EQUIPO.de_perfil())
+	EQUIPO.vestir(player, DOTACION.vestido() if rapida() else EQUIPO.de_perfil())
 	if partida and partida.has_method("equipar"):            # incursión: sale con lo que hay en el alijo
 		partida.equipar(player)
 	else:
 		proteger(player)
-		DOTACION.cargar(player)
+		DOTACION.cargar(player, gasta())
 	if partida:
 		player.team = 1
-		player.died.connect(func(info: Dictionary): partida.murio_jugador(info))
+		player.died.connect(func(info: Dictionary):
+			DOTACION.anotar(player)
+			partida.murio_jugador(info))
 	else:
 		player.died.connect(func(_i): get_tree().create_timer(2.5, true, false, true).timeout.connect(_respawn_player))
 
@@ -762,6 +777,7 @@ func _toggle_panel() -> void:
 	_panel.closed.connect(_toggle_panel)
 	_panel.salir.connect(func():
 		Opt.save()
+		DOTACION.anotar(player)
 		get_tree().paused = false
 		Engine.time_scale = 1.0
 		match_over.emit({"result": "menu"}))

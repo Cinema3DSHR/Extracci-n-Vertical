@@ -8,6 +8,8 @@ const REJ := preload("res://systems/inventory/rejilla.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
+const CDIB := preload("res://systems/ui/cargador_dib.gd")
 
 signal tocado(q: Dictionary, casilla: int)        ## q = {} si la casilla está vacía
 signal doble(q: Dictionary)
@@ -84,6 +86,8 @@ static func nombre(id: String) -> String:
 	return str(REJ.def(id).get("name", id)).trim_prefix("Munición ")
 
 static func nivel(id: String) -> int:
+	if CARG.es(id):
+		id = CARG.bala(id)
 	if id.begins_with("ammo:") or id.begins_with("ammo_"):
 		return int((NIVEL_12 if "_12ga_" in id or ":12ga_" in id else NIVEL_BALA).get(id.get_slice("_", id.get_slice_count("_") - 1), 1))
 	if id.begins_with("pz_"):
@@ -118,7 +122,10 @@ static func pinta_objeto(ci: CanvasItem, r: Rect2, e: Dictionary, girado := fals
 	var al := 0.35 if apagado else 1.0
 	K.bloque(ci, r, K.NOCHE.lerp(col, 0.24 if fuerte else 0.17))
 	K.bloque(ci, Rect2(r.position + Vector2(0, r.size.y - 2), Vector2(r.size.x, 2)), Color(col, 0.9 * al))
-	var t := icono_e(e)
+	var es_carg := CARG.es(str(e.id))
+	if es_carg:
+		CDIB.pinta(ci, r.grow(-2.0), str(e.id), int(e.get("n", 1)), al)
+	var t := icono_e(e) if not es_carg else null
 	var v := vida(e)
 	if t:
 		var caja := r.grow(-3.0)
@@ -141,7 +148,7 @@ static func pinta_objeto(ci: CanvasItem, r: Rect2, e: Dictionary, girado := fals
 		K.bloque(ci, Rect2(r.position + Vector2(4, r.size.y - 8), Vector2(r.size.x - 8, 3)), Color(0, 0, 0, 0.6))
 		K.bloque(ci, Rect2(r.position + Vector2(4, r.size.y - 8), Vector2((r.size.x - 8) * v, 3)), K.VERDE.lerp(K.ROJO, 1.0 - clampf(v * 1.6, 0.0, 1.0)))
 	if int(e.get("n", 1)) > 1:
-		K.pinta(ci, str(int(e.n)), r.end - Vector2(4, 5), 15, Color(K.TEXTO, al), 2, 700)
+		K.pinta(ci, str(int(e.n)), r.end - Vector2(4, 5), 15, Color(K.FUERTE if es_carg and int(e.n) < CARG.cabe(CARG.fam(str(e.id))) else K.TEXTO, al), 2, 700)
 
 func _draw() -> void:
 	var filas := ceili(float(total) / w)

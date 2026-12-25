@@ -45,6 +45,46 @@ func _ready() -> void:
 	m.partida.match_over.emit({"result": "elegir"})
 	await _w(5)
 	ok(m.partida == null and m.menu != null and m.menu._en == "elegir", "CAMBIAR MAPA O MODO")
+	m.menu.equipo()
+	await _w(5)
+	var pr = m.menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://systems/ui/preparar_rapida.gd") and not c.is_queued_for_deletion())[-1]
+	for q in ["primary", "secondary", "balas:primary", "balas:secondary", "helmet", "vest", "lateral", "cuello", "hombros", "ingle", "camuflaje", "operador", "inj_life", "g_frag", "g_smoke", "g_stun", "g_incendiary"]:
+		pr.elegir(q)
+		await _w(1)
+	pr._abrir_banco("m4a1")
+	await _w(3)
+	pr._atras()
+	await _w(2)
+	ok(pr._banco == null and m.menu._en == "equipo", "MI EQUIPO: todas las casillas y el banco de armas")
+	pr.volver.emit()
+	await _w(3)
+	ok(m.menu._en == "elegir", "y vuelve a PARTIDAS RÁPIDAS")
+	for q in ["equipo", "torre"]:
+		if q == "equipo": m.menu.equipo()
+		else: m.menu.torre()
+		m._abrir("tienda")
+		await _w(3)
+		var ti = m.ui.get_child(m.ui.get_child_count() - 1)
+		ok(ti is Market and ti.mundo == ("rapidas" if q == "equipo" else "extraccion"), "la tienda abre del lado de donde venís (%s)" % ti.mundo)
+		for w in ["rapidas", "extraccion"]:
+			ti._cambiar_mundo(w)
+			for r in ti._de_mundo():
+				ti._show(str(r[0]))
+				await _w(1)
+		var D = load("res://systems/modes/dotacion.gd")
+		Profile.credits = 9000
+		var j0: int = D.hay("inj_life")
+		var al := str(Profile.supplies)
+		ti._cambiar_mundo("rapidas", "kits")
+		await _w(3)
+		var bc: Array = ti.find_children("*", "Button", true, false).filter(func(b): return not b.is_queued_for_deletion() and str(b.text).strip_edges().begins_with("COMPRAR"))
+		if not bc.is_empty():
+			bc[0].pressed.emit()
+		await _w(3)
+		ok(Profile.credits < 9000 and D.hay("inj_life") > j0 and str(Profile.supplies) == al, "un kit comprado en la tienda va a la bolsa (%d → %d jeringas, %d CR)" % [j0, D.hay("inj_life"), Profile.credits])
+		ti.closed.emit()
+		await _w(3)
+		ok(m.menu != null and m.menu._en == q, "y vuelve a " + q)
 	for k in 3:
 		m.menu.portada()
 		m.menu._rapida()

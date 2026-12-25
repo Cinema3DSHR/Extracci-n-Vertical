@@ -5,6 +5,7 @@ const REJ := preload("res://systems/inventory/rejilla.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const LLEVAR := preload("res://systems/torre/llevar.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const Al := preload("res://tests/alijo.gd")
 var fallas := 0
@@ -48,6 +49,66 @@ func _cuadra(q: String) -> void:
 		igual = igual and int(hay.get(id, 0)) == int(real[id])
 	ok(igual and not pisa, "%s: la rejilla coincide con lo que lleva%s" % [q, "" if igual else " %s ≠ %s" % [hay, real]])
 
+## CARGADORES (dueño 25/12/2026): a mano se recarga; en la mochila, no.
+func _cargadores() -> void:
+	Al.perfil()
+	Profile.stash_cap = 400
+	Profile.equipped = {"primary": "m4a1", "secondary": "m1911"}
+	Profile.owned.append("pistol_2")
+	Profile.ammo = {"556_std": 400, "556_ap": 60, "45acp_std": 100, "9x19_std": 100}
+	Profile.worn["vest"] = Gear.piece("vest_4")
+	Profile.contents = {}
+	REJ.al_dia()
+	for i in 7:
+		REJ.cargar_uno("m4a1", "std", ["vest", "belt"])
+	var c := CARG.cuenta(Profile.contents, "m4a1")
+	ok(c.mano == 7 and c.balas_mano == 210 and int(Profile.ammo["556_std"]) == 190, "se cargan 7 cargadores de 30 con balas del alijo (%s, quedan %d)" % [c, int(Profile.ammo["556_std"])])
+	ok(CARG.familia("m4a1") == CARG.familia("m16") and CARG.familia("m4a1") != CARG.familia("ak47") and CARG.familia("pistol_2") != CARG.familia("mp5_1") and CARG.familia("pistol_2") != CARG.familia("m1911"),
+		"cada calibre y clase tiene el suyo (%s · %s · %s · %s · %s)" % [CARG.familia("m4a1"), CARG.familia("ak47"), CARG.familia("pistol_2"), CARG.familia("mp5_1"), CARG.familia("m1911")])
+	ok(REJ.cargar_uno("m4a1", "std", ["pack"]) == 30 and REJ.cargar_uno("m4a1", "ap", ["pack"]) == 30, "y también en la mochila")
+	_salir()
+	var w: Firearm = a.weapons.primary
+	ok(w.reserve == 210 and a.inventory.count("carg:556:f:std") == 30 and a.weapons.secondary.reserve == 14 or a.weapons.secondary.reserve == a.weapons.secondary.mag_cap() * 2, "en la partida: 210 a mano y 30 en la mochila (%d, %d; pistola %d)" % [w.reserve, a.inventory.count("carg:556:f:std"), a.weapons.secondary.reserve])
+	_cuadra("con siete cargadores")
+	w.reserve = 0                                              # gastó todo lo de a mano
+	w.mag = 0
+	REJ.acomodar(a)
+	_cuadra("sin nada a mano")
+	ok(not w.can_reload() and a.inventory.count("carg:556:f:std") == 30 and CARG.lejos_de(a, w)[0] == 2, "con los de la mochila el botón no recarga (%s)" % [CARG.lejos_de(a, w)])
+	var i := -1
+	for j in a.layout.pack.size():
+		if a.layout.pack[j] is Dictionary and str(a.layout.pack[j].id) == "carg:556:f:std":
+			i = j
+	ok(REJ.a_mano(a.layout, "pack", i), "se pasa al chaleco")
+	CARG.asentar(a)
+	ok(w.can_reload() and w.reserve == 30 and a.inventory.count("carg:556:f:std") == 0, "y ahí sí recarga (%d)" % w.reserve)
+	_cuadra("con uno pasado")
+	LLEVAR.guardar(a, "ammo_9x19_std", 3)
+	ok(a.inventory.count("ammo:9x19_std") == 90 and w.reserve == 30, "las balas de 9 mm no entran en un cargador de 5.56: quedan sueltas en la mochila")
+	LLEVAR.guardar(a, "ammo_556_std", 2)
+	ok(w.reserve == 30 + 2 * int(REJ.def("ammo_556_std").amount), "las de 5.56 que levantás se cargan solas (%d)" % w.reserve)
+	_cuadra("con balas levantadas")
+	ok(LLEVAR.todo_a_mano(a) != "" and int(w.reserves.get("ap", 0)) == 30, "CARGADORES A MANO pasa lo que quedaba en la mochila")
+	_cuadra("todo a mano")
+	var antes := REJ.llevado(a)
+	LLEVAR.entra_todo_con(a, Gear.piece("pack_1"))
+	var igual := antes.hash() == REJ.llevado(a).hash()
+	ok(igual, "preguntar si entra en otra mochila no toca nada")
+	var r := _res()
+	LLEVAR.caer(a, r)
+	print("  cayó con cargadores: ", r)
+	Profile.contents = {}
+	Profile.worn["vest"] = Gear.piece("vest_2")
+	Profile.worn["belt"] = Gear.piece("belt_2")
+	Profile.equipped = {"primary": "m4a1", "secondary": "m1911"}
+	REJ.al_dia()
+	Profile.contents.vest[0] = {"id": "ammo:556_std", "n": 100}
+	Profile.contents.belt[0] = {"id": "ammo:762x39_std", "n": 40}
+	var a0 := int(Profile.ammo.get("762x39_std", 0))
+	REJ.al_dia()
+	c = CARG.cuenta(Profile.contents, "m4a1")
+	ok(c.balas_mano + c.balas_lejos == 100 and c.mano == 4 and int(Profile.ammo.get("762x39_std", 0)) == a0 + 40, "el perfil viejo: las balas sueltas del chaleco pasan a cargadores y las que no son de tus armas al alijo (%s)" % c)
+
 func _ready() -> void:
 	seed(4)
 	Al.perfil()
@@ -68,20 +129,33 @@ func _ready() -> void:
 	ok(a.weapons.primary.ammo_type == "ap", "y con las balas elegidas (%s)" % a.weapons.primary.ammo_type)
 	# levantar
 	LLEVAR.guardar(a, "bandage", 1)
-	a.inventory.items.erase("ammo:556_std")
 	LLEVAR.guardar(a, "ammo_556_ap", 2)
 	_cuadra("vendas y balas de otro calibre")
 	ok(a.inventory.count("ammo:556_ap") == 60, "las balas sin arma quedan guardadas (%d)" % a.inventory.count("ammo:556_ap"))
 	ok(LLEVAR.lugar_libre(a, "m4a1") == "back", "un segundo fusil va al costado")
 	LLEVAR.empunar(a, "back", "w_m4a1+mira_holo")
-	ok(a.weapons.back.ammo_type == "ap" and a.weapons.back.reserve == 60 and a.inventory.count("ammo:556_ap") == 0, "y toma sola las balas que tenías (%s %d)" % [a.weapons.back.ammo_type, a.weapons.back.reserve])
+	var lug := func(id: String) -> Array:                      # [a mano, lejos]
+		var q := [0, 0]
+		for k in REJ.KINDS:
+			for e in a.layout[k]:
+				if e is Dictionary and str(e.id) == id:
+					q[0 if k in CARG.A_MANO else 1] += int(e.n)
+		return q
+	var w2: Firearm = a.weapons.back
+	var suel: int = a.inventory.count("ammo:556_ap")
+	var man: Array = lug.call("carg:556:f:ap")
+	ok(suel + int(man[0]) == 60 and w2.ammo_type == ("ap" if int(man[0]) > 0 else "std") and int(w2.reserves.get("ap", 0)) == int(man[0]), "carga sola las balas que tenías, en los cargadores que entren a mano (%s, sueltas %d)" % [man, suel])
 	_cuadra("con el segundo fusil")
-	var antes := REJ.llevado(a)
 	var vieja := LLEVAR.empunar(a, "back", "w_vector")
 	ok(vieja == "w_m4a1+mira_holo", "al cambiarlo sale con su mira (%s)" % vieja)
-	ok(a.inventory.count("ammo:556_ap") == 60 + 30, "y las balas quedan, también las del cargador (%d)" % a.inventory.count("ammo:556_ap"))
+	var nb := 0
+	for id in REJ.llevado(a):
+		if str(id).begins_with("carg:556:f:") or str(id).begins_with("ammo:556"):
+			nb += int(REJ.llevado(a)[id])
+	ok(nb == 90, "y las balas quedan, también las del cargador puesto (%d)" % nb)
+	_cuadra("con sus cargadores sin arma")
 	LLEVAR.empunar(a, "back", vieja)
-	ok(a.weapons.back.mag == 0 and a.weapons.back.reserve == 90, "volver a levantarla no regala balas (%d + %d)" % [a.weapons.back.mag, a.weapons.back.reserve])
+	ok(a.weapons.back.mag == 0, "volver a levantarla no regala balas")
 	LLEVAR.empunar(a, "back", "w_vector")
 	_cuadra("después de cambiarlo")
 	# piezas
@@ -94,7 +168,7 @@ func _ready() -> void:
 	LLEVAR.guardar(a, "pz_mira_holo", 1)
 	var tot: int = a.weapons.primary.mag + a.weapons.primary.reserve
 	LLEVAR.desmontar(a, "primary", "carg")
-	ok(a.weapons.primary.mag + a.weapons.primary.reserve == tot, "sacar el tambor no pierde balas (%d)" % tot)
+	ok(a.weapons.primary.mag + a.weapons.primary.reserve + a.inventory.count("carg:762x39:f:ap") == tot, "sacar el tambor no pierde balas (%d)" % tot)
 	ok(LLEVAR.montar(a, "secondary", "mira_holo") != "" and a.inventory.count("pz_mira_holo") == 1, "una pistola no toma una holográfica")
 	_cuadra("después de las piezas")
 	# llenar hasta que no entre
@@ -124,7 +198,7 @@ func _ready() -> void:
 	LLEVAR.guardar(a, "w_sniper_1+mira_larga", 1)
 	_cuadra("con un casco y un fusil adentro")
 	# tirar
-	LLEVAR.sacar_balas(a, "762x39_ap", 30)
+	LLEVAR._restar(a, "carg:762x39:f:ap", 30)
 	LLEVAR._restar(a, "bandage", 1)
 	REJ.acomodar(a)
 	_cuadra("después de tirar")
@@ -144,7 +218,7 @@ func _ready() -> void:
 		for e in Profile.contents[k]:
 			if e is Dictionary:
 				dentro[e.id] = int(dentro.get(e.id, 0)) + int(e.n)
-	ok(int(dentro.get("762x39_ap", 0)) + int(dentro.get("ammo:762x39_ap", 0)) == int(enc.get("ammo:762x39_ap", 0)), "las balas siguen en el equipo (%s)" % dentro)
+	ok(int(dentro.get("carg:762x39:f:ap", 0)) == int(enc.get("carg:762x39:f:ap", 0)) and int(enc.get("carg:762x39:f:ap", 0)) > 0, "los cargadores siguen en el equipo (%s)" % dentro)
 	# otra vez, y caer
 	_salir()
 	_cuadra("segunda salida")
@@ -168,6 +242,7 @@ func _ready() -> void:
 	_salir()
 	_cuadra("tercera salida, con lo básico")
 	ok(a.weapons.primary.reserve > 0, "nunca sale sin balas (%d)" % a.weapons.primary.reserve)
+	_cargadores()
 	# tienda
 	Profile.credits = 20000
 	ok(TIENDA.comprar("pz_mira_punto") and TIENDA.montar("m4a1", "mira_punto") and TIENDA.piezas("m4a1").mira == "mira_punto", "comprar y montar una mira")

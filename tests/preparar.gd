@@ -1,0 +1,141 @@
+extends Node
+## LA EXTRACCIÓN PASO A PASO, tocando los botones de verdad: EXTRACCIÓN → contrato → PREPARAR EQUIPO → CARGADORES → LISTO → avisos → corregir → entrar, y ya en la torre que
+## RECARGAR use los del chaleco y no los de la mochila. También que una partida de extracción repetida vuelva a pasar por acá.
+##   godot --headless --path . --fixed-fps 60 tests/preparar.tscn
+const REJ := preload("res://systems/inventory/rejilla.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
+const AVI := preload("res://systems/ui/avisos_salida.gd")
+const LLEVAR := preload("res://systems/torre/llevar.gd")
+var m
+var mal := 0
+func ok(c: bool, t: String) -> void:
+	print(("  bien  " if c else "  FALLA ") + t)
+	mal += 0 if c else 1
+func _w(n: int) -> void:
+	for i in n: await get_tree().process_frame
+func _st() -> StashScreen:
+	var l: Array = m.ui.find_children("*", "StashScreen", true, false).filter(func(x): return not x.is_queued_for_deletion())
+	return null if l.is_empty() else l[-1]
+func _toca(de: Node, n: String) -> bool:
+	var l: Array = de.find_children(n, "Button", true, false).filter(func(x): return not x.is_queued_for_deletion() and not x.disabled)
+	if l.is_empty():
+		return false
+	l[0].pressed.emit()
+	return true
+func _ids() -> Array:
+	return AVI.lista().map(func(a): return str(a.id).get_slice(":", 0))
+
+func _ready() -> void:
+	seed(3)
+	Profile.reset()
+	Profile.xp = 9000
+	Profile.stash_cap = 200
+	Profile.owned = ["m4a1", "ak47", "m1911"]
+	Profile.equipped = {"primary": "m4a1", "secondary": "m1911"}
+	Profile.ammo = {"556_std": 260, "45acp_std": 60, "762x39_std": 60}
+	Profile.supplies = {"bandage": 3, "g_frag": 1}
+	Profile.worn = {"belt": Gear.piece("belt_1"), "pack": Gear.piece("pack_1")}
+	Profile.gear = [Gear.piece("vest_1"), Gear.piece("helmet_1")]
+	Profile.contents = {}
+	REJ.al_dia()
+	StashScreen.hoja = "equipo"
+	m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await _w(5)
+	m.menu.torre()
+	await _w(3)
+	ok(m.menu._en == "torre" and "PREPARAR EQUIPO" in m.menu._jugar.text, "EXTRACCIÓN → contrato: el botón dice PREPARAR EQUIPO")
+	m.menu._jugar.pressed.emit()
+	await _w(4)
+	ok(_st() != null and str(_st().contrato.mapa) == "nightfall" and m.partida == null, "abre la preparación, no la partida")
+	var a := _ids()
+	print("  avisos con lo mínimo: ", a)
+	ok("vacia" in a and "vest" in a and "helmet" in a and "cura" in a, "sin preparar nada, avisa que faltan cargadores, chaleco, casco y curación")
+	_st()._ir("cargadores")
+	await _w(3)
+	# se carga de a uno, con el botón
+	for i in 4:
+		_toca(_st(), "mas_mano")
+		await _w(2)
+	var c := CARG.cuenta(Profile.contents, "m4a1")
+	ok(c.mano == 4 and c.balas_mano == 120 and int(Profile.ammo["556_std"]) == 140, "«+» carga un cargador por toque (%s)" % c)
+	_toca(_st(), "mas_mano")
+	await _w(2)
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 4, "sin chaleco, en el cinturón entran cuatro")
+	for i in 2:
+		_toca(_st(), "mas_lejos")
+		await _w(2)
+	c = CARG.cuenta(Profile.contents, "m4a1")
+	ok(c.lejos == 2, "y dos más en la mochila")
+	_toca(_st(), "menos_mano")
+	await _w(2)
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 3 and int(Profile.ammo["556_std"]) == 110, "«−» lo vacía y las balas vuelven al alijo")
+	_toca(_st(), "listo")
+	await _w(3)
+	ok(m.partida == null and _st()._avisos != null and "mochila" in _ids(), "LISTO avisa: hay cargadores en la mochila (%s)" % [_ids()])
+	_toca(_st()._avisos, "corregir")
+	await _w(3)
+	ok(m.partida == null and _st()._avisos == null, "CORREGIR vuelve al equipo")
+	_toca(_st(), "listo")
+	await _w(3)
+	for i in 8:                                                                  # arregla todo desde los avisos
+		var l := AVI.lista().filter(func(x): return str(x.get("ir", "")) == "")
+		if l.is_empty():
+			break
+		AVI.arreglar(l[0])
+		await _w(2)
+	c = CARG.cuenta(Profile.contents, "m4a1")
+	ok(c.lejos == 0 and c.mano == 5 and AVI.lista().is_empty(), "con los botones queda todo corregido (%s, %s)" % [c, _ids()])
+	ok(Profile.worn.get("vest") is Dictionary and Profile.worn.get("helmet") is Dictionary, "chaleco y casco puestos desde el aviso")
+	# uno a la mochila a propósito y se entra igual
+	for i in Profile.contents.belt.size():
+		if Profile.contents.belt[i] is Dictionary and CARG.va_con(str(Profile.contents.belt[i].id), "m4a1"):
+			REJ.a_la_mochila(Profile.contents, "belt", i)
+			break
+	Profile.changed.emit()
+	c = CARG.cuenta(Profile.contents, "m4a1")
+	_st()._cerrar_avisos()
+	_toca(_st(), "listo")
+	await _w(3)
+	ok(_ids() == ["mochila"], "el aviso de la mochila vuelve a salir")
+	_toca(_st()._avisos, "entrar")
+	for i in 60:
+		await _w(10)
+		if m.partida != null and m.partida.armada and m.partida.player != null:
+			break
+	await _w(10)
+	ok(m.partida != null and m.partida.modo == "incursion", "ENTRAR IGUAL entra a la torre")
+	var p = m.partida.player
+	var w: Firearm = p.weapons.primary
+	ok(w.mag == 30 and w.reserve == c.balas_mano and p.inventory.count("carg:556:f:std") == c.balas_lejos, "con lo que preparaste: %d a mano, %d en la mochila" % [w.reserve, p.inventory.count("carg:556:f:std")])
+	m.partida.controller.set_physics_process(false)
+	w.reserve = 0
+	w.reserves.clear()
+	w.mag = 5
+	REJ.acomodar(p)
+	var hud = get_tree().get_first_node_in_group("hud")
+	p.inp.reload = true
+	p._sin_t = -9.0
+	p._sin_cargadores(0.0)
+	await _w(2)
+	ok(not w.reloading and w.mag == 5, "RECARGAR con todo en la mochila: no recarga")
+	ok(hud != null and "MOCHILA" in str(hud.get("_toast_t") if hud.get("_toast_t") != null else hud._toasts), "y te lo dice")
+	print("  cargadores a mano en pantalla: ", hud._carg)
+	LLEVAR.todo_a_mano(p)
+	ok(w.can_reload() and w.reserve == 30, "pasado al chaleco, sí")
+	m.partida.match_over.emit({"result": "otra"})
+	await _w(6)
+	ok(m.partida == null and _st() != null and _st().contrato.modo == "incursion", "OTRA VEZ en la extracción vuelve a PREPARAR EQUIPO")
+	_st().tienda.emit()
+	await _w(4)
+	var t = m.ui.get_child(m.ui.get_child_count() - 1)
+	ok(t is Market and t.mundo == "extraccion", "de la preparación a la TIENDA de extracción")
+	t.closed.emit()
+	await _w(4)
+	ok(_st() != null, "y de vuelta a la preparación")
+	_st().closed.emit()
+	await _w(4)
+	ok(m.menu != null and m.menu._en == "torre", "atrás: el contrato")
+	Profile.reset()
+	print("PREPARAR: %d fallas" % mal)
+	get_tree().quit(mal)

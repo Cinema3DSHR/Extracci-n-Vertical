@@ -9,6 +9,7 @@ const PROTE := preload("res://systems/actor/proteccion.gd")
 const PASOS := preload("res://systems/audio/c90_pasos.gd")
 const SONS := preload("res://systems/audio/c90_sonidos.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
+const GRANADAS := preload("res://systems/fx/granadas.gd")
 const OJO := 1.5
 
 var a                                   ## c90_actor (el cuerpo)
@@ -114,6 +115,11 @@ func oir(donde: Vector3, fuerza: float) -> void:
 # ------------------------------------------------------------------------------------------------ percepción
 
 func _ver(dt: float) -> void:
+	if a.stunned > GRANADAS.CIEGO:                              # una aturdidora: no ve nada
+		ve = false
+		visto_t = 0.0
+		perdido_t += dt
+		return
 	var o := ojo()
 	var fw: Vector3 = a.aim_world()
 	var mejor = null
@@ -134,7 +140,7 @@ func _ver(dt: float) -> void:
 		if d > 3.0 and plano.dot(fw) < (-0.2 if alerta > 0.0 else 0.25):
 			continue
 		var q := PhysicsRayQueryParameters3D.create(o, c, 1 | 16)
-		if espacio.intersect_ray(q).is_empty():
+		if espacio.intersect_ray(q).is_empty() and not GRANADAS.tapa(o, c):
 			mejor = r
 			md = d
 			break
@@ -168,7 +174,11 @@ func _pensar(dt: float) -> void:
 	var w = a.weapon()
 	var sin_balas: bool = w != null and (w.mag == 0 or w.reloading)
 	var mal: bool = a.health < a.max_health * 0.35
-	if _cubre_t > 0.0:
+	var sale: Vector3 = GRANADAS.salir(pos())
+	if sale != Vector3.INF:                                     # se está quemando: afuera, y después se verá
+		_ir(nav.punto(maxi(nav.cerca(sale), 0)))
+		_cubre_t = 0.9
+	elif _cubre_t > 0.0:
 		_cubre_t -= dt
 	elif blanco != null and perdido_t < 2.0 and (sin_balas or (mal and randf() < 0.3)):
 		var c: Array = nav.buscar_cobertura(pos(), blanco.pos())

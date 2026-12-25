@@ -625,9 +625,12 @@ func _por_casilla(it: Array) -> float:
 	return 1e6 if LLEVAR.tipo(str(it[0])) in ["llave", "equipo", "arma"] else float(BOTIN.valor_de(str(it[0]))) * int(it[1]) / (t.x * t.y)
 
 ## Deja en el piso (o en el mueble abierto) lo de una casilla.
-func tirar(id: String, n: int, c = null) -> void:
+func tirar(id: String, n: int, c = null, kind := "", casilla := -1) -> void:
 	var p = yo.a
-	LLEVAR._restar(p, id, n)
+	if kind != "":
+		LLEVAR.sacar_casilla(p, kind, casilla)
+	else:
+		LLEVAR._restar(p, id, n)
 	REJ.acomodar(p)
 	if c != null:
 		c.items.append([id, n])
@@ -869,7 +872,7 @@ func _process(dt: float) -> void:
 	if fin or yo == null:
 		return
 	transcurrido += dt
-	if yo.a.current != _en_mano:                               # las balas del mismo calibre las usa lo que tenés en la mano
+	if yo.a.current != _en_mano:                               # dos armas del mismo cargador: los usa la que tenés en la mano
 		_en_mano = yo.a.current
 		LLEVAR.repartir(yo.a)
 	for b in gente:

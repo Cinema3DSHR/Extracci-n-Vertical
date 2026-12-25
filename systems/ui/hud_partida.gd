@@ -5,6 +5,7 @@ extends Control
 
 signal cerrar(que: String)
 
+const DOT := preload("res://systems/modes/dotacion.gd")
 const K := preload("res://systems/ui/kit_ui.gd")
 var juego
 var p                                        ## partida.gd
@@ -217,6 +218,11 @@ func _marca(cam: Camera3D, w: Vector3, letra: String, col: Color, z := {}, icono
 
 # ------------------------------------------------------------------------------------------------ final
 
+static func _de_bolsa(id: String) -> String:
+	if id.begins_with("ammo:"):
+		return "balas " + str(Ammo.data().items.get(id.substr(5), {}).get("name", "")).get_slice(" · ", 1).to_lower().get_slice(" (", 0)
+	return {"inj_life": "jeringas", "g_frag": "granadas", "g_smoke": "de humo", "g_stun": "aturdidoras", "g_incendiary": "incendiarias"}.get(id, id)
+
 func _termino(r: Dictionary) -> void:
 	_caido = {}
 	_mapa.visible = false
@@ -263,6 +269,12 @@ func _termino(r: Dictionary) -> void:
 		l.custom_minimum_size = Vector2(360, 0)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		der.add_child(l)
+	var g: Dictionary = r.get("gasto", {})
+	if not g.is_empty():                                       # lo que se usó y cuánto queda en la bolsa
+		var gl := K.texto("GASTASTE  " + " · ".join(g.keys().map(func(id): return "%d %s (te quedan %d)" % [int(g[id]), _de_bolsa(str(id)), DOT.hay(str(id))])), 16, K.SUAVE, 500)
+		gl.custom_minimum_size = Vector2(360, 0)
+		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		der.add_child(gl)
 	for q in [["OTRA VEZ", "recargar", "otra"], ["CAMBIAR MAPA O MODO", "mapa", "elegir"], ["SALIR AL MENÚ", "salir", "menu"]]:
 		var b := Button.new()
 		b.text = "  " + q[0]

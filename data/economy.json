@@ -1,5 +1,5 @@
 {
- "_doc": "Economía y progresión (ver docs/ECONOMIA_Y_PROGRESION.md). Todo se gana jugando con créditos (CR); el dinero real sólo compra cosas que no dan ventaja (cosméticos y campaña). Los números de balance viven acá.",
+ "_doc": "Economía y progresión (ver docs/ECONOMIA_Y_PROGRESION.md). Todo se gana jugando con créditos (CR); el dinero real compra créditos, aspecto y campaña (preparado, sin cobro). Los números de balance viven acá.",
  "xp": {
   "_doc": "Experiencia por partida. Nivel n → n+1 pide base + step·(n−1) XP. Al subir de nivel se cobran level_cr_base + level_cr_step·nivel créditos.",
   "base": 400, "step": 150, "max_level": 50,
@@ -44,7 +44,7 @@
   ]
  },
  "premium": {
-  "_doc": "Tienda con dinero real (PREPARADA, sin cobro todavía: falta Google Play Billing). Nunca vende créditos, armas, munición, consumibles ni protección.",
+  "_doc": "Tienda con dinero real (PREPARADA, sin cobro todavía). Sólo aspecto y campaña; los créditos están en «creditos».",
   "items": [
    {"id": "campana_completa", "name": "Desbloqueo de campaña", "desc": "Capítulos 4 en adelante de la HISTORIA (los 3 primeros son gratis).", "price": "US$ 3,99", "kind": "campaign"},
    {"id": "pieles_operador_1", "name": "Pieles de operador · Serie 1", "desc": "4 combinaciones de color para tu operador. Sólo aspecto.", "price": "US$ 1,99", "kind": "cosmetic"},
@@ -64,5 +64,27 @@
    {"n": 7, "name": "Infiltración", "free": false},
    {"n": 8, "name": "Extracción final", "free": false}
   ]
+ },
+ "rapidas": {
+  "_doc": "PARTIDAS RÁPIDAS (systems/modes/dotacion.gd): lo que se gasta ahí va en una bolsa aparte del alijo. bienvenida = lo que trae cada jugador; por_vida = cuánto entra en cada vida; paquetes = [cantidad, precio en CR]; balas = cajas por paquete y rebaja sobre el precio del alijo; kits = varias cosas juntas, con % de descuento («ammo:<tipo>» = para tu arma principal). Las armas y la protección son las mismas de la extracción.",
+  "bienvenida": {"inj_life": 100, "g_frag": 20, "g_smoke": 10, "g_stun": 10, "g_incendiary": 5},
+  "por_vida": {"inj_life": 3, "g_frag": 2, "g_smoke": 1, "g_stun": 1, "g_incendiary": 1},
+  "paquetes": {"inj_life": [[5, 150], [20, 500], [50, 1100]], "g_frag": [[3, 150], [10, 440]], "g_smoke": [[3, 100], [10, 290]], "g_stun": [[3, 120], [10, 350]], "g_incendiary": [[3, 180], [10, 520]]},
+  "balas": {"cajas": 3, "rebaja": 0.5},
+  "kits": [
+   {"id": "cura", "name": "KIT DE CURACIÓN", "desc": "Para no caer dos veces por lo mismo.", "items": {"inj_life": 25}, "off": 15},
+   {"id": "asalto", "name": "KIT DE ASALTO", "desc": "Entrar, aturdir y limpiar el ambiente.", "items": {"inj_life": 10, "g_frag": 6, "g_stun": 4}, "off": 20},
+   {"id": "cerco", "name": "KIT DE CERCO", "desc": "Humo para cruzar y fuego para cerrar un paso.", "items": {"g_smoke": 6, "g_incendiary": 5, "inj_life": 5}, "off": 20},
+   {"id": "perfora", "name": "KIT PERFORANTE", "desc": "Balas que pasan placas, para tu arma principal.", "items": {"ammo:ap": 2, "inj_life": 10}, "off": 20},
+   {"id": "arsenal", "name": "ARSENAL COMPLETO", "desc": "De todo un poco y bastante de lo que más se usa.", "items": {"inj_life": 40, "g_frag": 12, "g_smoke": 6, "g_stun": 6, "g_incendiary": 6, "ammo:hp": 2}, "off": 30}]
+ },
+ "creditos": {
+  "_doc": "Créditos con dinero real (dueño 25/12/2026: «tienen que comprar crédito con plata real para poder comprar esos consumibles»). PREPARADO, SIN COBRO: falta la cuenta de comercio y la verificación en el servidor. Precios tentativos. Con dinero real sólo se compran créditos y aspecto; todo lo demás se compra con créditos, que también se ganan jugando.",
+  "packs": [
+   {"id": "cr_1", "cr": 5000, "price": "US$ 0,99"},
+   {"id": "cr_2", "cr": 16000, "price": "US$ 2,99", "mas": 6},
+   {"id": "cr_3", "cr": 30000, "price": "US$ 4,99", "mas": 19, "marca": "EL MÁS ELEGIDO"},
+   {"id": "cr_4", "cr": 68000, "price": "US$ 9,99", "mas": 35},
+   {"id": "cr_5", "cr": 150000, "price": "US$ 19,99", "mas": 49, "marca": "EL QUE MÁS RINDE"}]
  }
 }

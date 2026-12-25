@@ -1,6 +1,6 @@
 extends Node
 ## FOTOS de la tienda y de la preparación de la incursión con el perfil de prueba.
-##   … tests/tienda_fotos.tscn -- <carpeta> [ofertas,balas,piezas,proteccion,bolsos,curacion,granadas,trueque,vender,premium,preparar]
+##   … tests/tienda_fotos.tscn -- <carpeta> [ofertas,balas,piezas,proteccion,bolsos,curacion,granadas,trueque,vender,creditos,preparar] · con «r_» adelante, el mostrador de las partidas rápidas (r_kits, r_jeringas, r_creditos…)
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	preload("res://tests/alijo.gd").perfil()
@@ -15,13 +15,12 @@ func _ready() -> void:
 			var p: Node = load("res://scenes/main.tscn").instantiate()
 			add_child(p)
 			for i in 40: await get_tree().process_frame
-			p.menu.sel.mapa = "nightfall"
-			p.menu.elegir()
+			p.menu.torre()
 		else:
 			if m == null:
 				m = Market.new()
 				add_child(m)
-			m._show(q)
+			m._cambiar_mundo("rapidas" if q.begins_with("r_") else "extraccion", q.trim_prefix("r_") if q != "r_granadas" and q != "r_balas" else q)
 			if q == "trueque" or q == "piezas":
 				for i in 3: await get_tree().process_frame
 				m._sel = str(m._items[mini(3, m._items.size() - 1)].k)
