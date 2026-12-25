@@ -102,6 +102,7 @@ func build() -> void:
 	baked = instalado()
 	has_bake = baked
 	doors = []
+	_hacer_ciudad()
 	enfocar(0, true)
 
 func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
@@ -401,6 +402,70 @@ func _dibujar(s: Inst) -> void:
 		s.mallas.append([mi, zid, str(z.n).begins_with("Escalera")])
 	_mostrar_inst(s)
 
+# ------------------------------------------------------------------------------------------------ la ciudad, de noche, por las ventanas
+
+const CIUDAD := """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never;
+uniform sampler2D img : source_color, filter_linear, repeat_disable;
+void fragment() { ALBEDO = texture(img, UV).rgb * COLOR.r; }"""
+
+## Una panorámica (±45° de alto) en un cilindro de esfera alrededor de la cámara: un dibujo, sin profundidad. Desde los pisos altos se ve desde arriba.
+func _hacer_ciudad() -> void:
+	if not ResourceLoader.exists(dir_nav() + "h/ciudad_baja.webp"):
+		return
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var co := PackedColorArray()
+	var ix := PackedInt32Array()
+	var filas := [[-1.45, 1.0, 0.25], [-0.95, 1.0, 0.75], [-PI * 0.25, 0.998, 1.0], [-0.4, 0.5 + 0.4 / PI * 2.0, 1.0], [0.0, 0.5, 1.0], [0.4, 0.5 - 0.4 / PI * 2.0, 1.0], [PI * 0.25, 0.002, 1.0], [1.45, 0.0, 0.8]]
+	var nu := 40
+	for f in filas:
+		for i in nu + 1:
+			var az := (float(i) / nu - 0.5) * TAU
+			v.append(Vector3(sin(az) * cos(f[0]), sin(f[0]), -cos(az) * cos(f[0])) * 80.0)
+			uv.append(Vector2(clampf(float(i) / nu, 0.0002, 0.9998), f[1]))
+			co.append(Color(f[2], f[2], f[2]))
+	for j in filas.size() - 1:
+		for i in nu:
+			var k := j * (nu + 1) + i
+			ix.append_array(PackedInt32Array([k, k + 1, k + nu + 2, k, k + nu + 2, k + nu + 1]))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_COLOR] = co
+	arr[Mesh.ARRAY_INDEX] = ix
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = CIUDAD
+	m.render_priority = 100                                    # último de lo opaco: sólo pinta lo que quedó sin tapar
+	var mi := MeshInstance3D.new()
+	mi.name = "Ciudad"
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.set_meta("no_tech", true)
+	mi.extra_cull_margin = 200.0
+	add_child(mi)
+	ciudad = mi
+
+var _ciudad_v := ""
+func _mover_ciudad() -> void:
+	if ciudad == null:
+		return
+	ciudad.visible = piso > 0                                  # en el estacionamiento no hay ventanas
+	var cam := get_viewport().get_camera_3d()
+	if not ciudad.visible or cam == null:
+		return
+	ciudad.global_position = cam.global_position
+	var n := "baja" if piso < 10 else "alta"
+	if n != _ciudad_v:
+		_ciudad_v = n
+		((ciudad as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("img", load(dir_nav() + "h/ciudad_%s.webp" % n))
+
 func _tex_zona(m: ShaderMaterial, z: Dictionary) -> void:
 	m.set_shader_parameter("prendida", z.on if z.on != null else z.on_b)
 	m.set_shader_parameter("apagada", z.off if z.off != null else z.off_b)
@@ -513,6 +578,7 @@ func _process(dt: float) -> void:
 		if _cola.is_empty():
 			_mostrar()
 	_luces(dt)
+	_mover_ciudad()
 	if not has_bake:
 		return
 	_t += dt

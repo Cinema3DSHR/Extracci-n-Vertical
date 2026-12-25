@@ -10,12 +10,13 @@ signal abrir(que: String)
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const PaqS := preload("res://systems/core/paquetes.gd")
+const PREP := preload("res://systems/ui/preparar_incursion.gd")
 const GUARDADO := "user://menu.cfg"
 const MARGEN := 48.0
 
 var paquetes                                  ## systems/core/paquetes.gd (lo pasa main: sigue bajando aunque se cierre el menú)
 var aviso := ""
-var sel := {"mapa": "contenedores", "modo": "duelo", "n": 4, "tam": "", "vagones": 7}
+var sel := {"mapa": "contenedores", "modo": "duelo", "n": 4, "tam": "", "vagones": 7, "contrato": -1}
 var _mapas := {}
 var _modos := {}
 var _fondo: Fondo
@@ -256,7 +257,7 @@ static func _miles(n: int) -> String:
 
 ## Un toque y a jugar: un mapa que ya esté bajado y un modo que le vaya bien, distinto del último.
 func _rapida() -> void:
-	var hay: Array = _mapas.orden.filter(func(i): return PaqS.esta(i))
+	var hay: Array = _mapas.orden.filter(func(i): return PaqS.esta(i) and not _mapas.mapas[i].has("torre"))          # la incursión arriesga tu equipo: se elige, no toca al azar
 	if hay.is_empty():
 		elegir()
 		return
@@ -347,6 +348,10 @@ func _armar_ficha() -> void:
 	for h in _ficha.get_children():
 		h.queue_free()
 	var m: Dictionary = _mapas.mapas[sel.mapa]
+	_plano = null
+	if m.has("torre"):
+		PREP.ficha(self, _ficha, m)
+		return
 	_pon(_ficha, K.texto(str(m.lugar).to_upper(), 18, K.FUERTE, 600), Vector2(2, 0))
 	var n := K.texto(str(m.nombre), 62, K.TEXTO, 800)
 	_pon(_ficha, n, Vector2(0, 14))
@@ -406,6 +411,10 @@ func _titulo(t: String) -> void:
 func _armar_panel() -> void:
 	for h in _panel.get_children():
 		h.queue_free()
+	if _mapas.mapas[sel.mapa].has("torre"):
+		PREP.panel(self, _panel)
+		_boton_jugar()
+		return
 	_titulo("MODO DE JUEGO")
 	var g := GridContainer.new()
 	g.columns = 3
@@ -457,6 +466,11 @@ func _armar_panel() -> void:
 				sel.n = clampi(int(sel.n) + s, 1, _max_n())
 				_armar_panel())
 			h.add_child(b)
+	_boton_jugar()
+	if _plano:
+		_plano.queue_redraw()
+
+func _boton_jugar() -> void:
 	var hueco := Control.new()
 	hueco.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_panel.add_child(hueco)
@@ -464,8 +478,6 @@ func _armar_panel() -> void:
 	_jugar.pressed.connect(_apretar_jugar)
 	_panel.add_child(_jugar)
 	_ver_jugar()
-	if _plano:
-		_plano.queue_redraw()
 
 func _fila(t: String, ops: Array, clave: String) -> void:
 	var h := HBoxContainer.new()
@@ -491,7 +503,7 @@ func _ver_jugar() -> void:
 	var mb: float = paquetes.mb(sel.mapa) if paquetes else 0.0
 	var pide := (" · %d MB" % roundi(mb)) if mb > 0.0 else ""
 	match e:
-		"listo": _jugar.text = "  JUGAR"
+		"listo": _jugar.text = "  ENTRAR A LA TORRE" if _mapas.mapas[sel.mapa].has("torre") else "  JUGAR"
 		"nuevo": _jugar.text = "  ACTUALIZAR MAPA" + pide
 		"falta": _jugar.text = "  BAJAR MAPA" + pide
 		"error": _jugar.text = "  SEGUIR BAJANDO" + pide
@@ -524,6 +536,8 @@ func _lanzar() -> void:
 	jugar.emit(cfg_de(sel, _mapas.mapas[sel.mapa]))
 
 static func cfg_de(s: Dictionary, m: Dictionary) -> Dictionary:
+	if m.has("torre"):
+		return PREP.cfg(s, m)
 	return {"mapa": str(s.mapa), "modo": str(s.modo), "n": int(s.n), "tam": str(s.tam), "variante": ("_%d" % int(s.vagones)) if m.has("vagones") else "",
 		"nombre": str(m.nombre), "lema": str(m.lema), "fotos": m.fotos}
 
@@ -682,7 +696,7 @@ class Tarjeta extends BaseButton:
 	var nombre := ""
 	var tapa: Texture2D
 	func _init() -> void:
-		custom_minimum_size = Vector2(140, 130)
+		custom_minimum_size = Vector2(120, 130)
 		focus_mode = Control.FOCUS_NONE
 		mouse_entered.connect(queue_redraw)
 		mouse_exited.connect(queue_redraw)

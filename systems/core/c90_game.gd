@@ -87,6 +87,10 @@ func _ready() -> void:
 		pasos.torre = map
 		pasos.multinivel = true
 		ManchasS.torre = map
+		var lv = load("res://systems/torre/luz_viva.gd").new()       # la luz de cada ambiente sobre personas, armas y brazos
+		lv.torre = map
+		lv.juego = self
+		add_child(lv)
 	espacio_s = EspacioS.new()
 	espacio_s.torre = torre
 	add_child(espacio_s)

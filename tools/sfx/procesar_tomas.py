@@ -24,7 +24,21 @@ R = {
  "door_open": (2, 0.8, -15, (200, 5000), 0), "door_close": (2, 0.7, -14, (100, 3000), 0), "extract_beep": (1, 0.25, -14, (600, 4000), 1), "hitmarker": (1, 0.09, -15, (500, 6000), 1), "pickup": (2, 0.4, -17, (300, 5000), 0),
  "ui_click": (1, 0.12, -17, (400, 6000), 1), "ui_confirm": (1, 0.3, -15, (300, 5000), 1), "breath_fast": (1, 2.5, -21, (500, 7000), 0),
  "step_concrete": (4, 0.28, -19, (90, 2200), 1), "step_tile": (4, 0.28, -18, (120, 2800), 1), "step_wood": (4, 0.30, -18, (90, 1800), 1), "step_asphalt": (4, 0.28, -19, (100, 2600), 1), "step_dirt": (4, 0.32, -20, (150, 3500), 1), "step_grass": (4, 0.28, -22, (80, 2200), 1), "fs_metal": (4, 0.34, -18, (100, 2200), 1),
+ "nf_puerta_madera": (2, 1.0, -17, (300, 4000), 0), "nf_puerta_metal": (2, 1.0, -15, (200, 3500), 0), "nf_puerta_boveda": (1, 2.5, -13, (100, 2500), 0), "nf_puerta_cierra": (2, 0.6, -16, (150, 3000), 0),
+ "nf_tarjeta": (1, 0.7, -17, (600, 4500), 0), "nf_tarjeta_no": (1, 0.5, -18, (200, 3000), 0), "nf_boton": (1, 0.2, -18, (600, 6000), 1), "nf_asc_puerta": (2, 1.5, -20, (150, 4000), 0), "nf_asc_viaje": (1, 3.8, -24, (80, 2500), 0),
+ "nf_asc_campana": (1, 1.2, -17, (500, 4000), 0), "nf_llave_luz": (2, 0.2, -17, (800, 7000), 1), "nf_corte": (1, 2.1, -13, (80, 2000), 0), "nf_radio": (2, 1.4, -19, (500, 5000), 0),
+ "nf_madera": (2, 0.8, -17, (300, 4000), 0), "nf_baul": (2, 0.9, -16, (500, 5000), 0), "nf_armario": (2, 0.8, -17, (250, 4000), 0), "nf_teclado": (2, 1.1, -19, (800, 7000), 0), "nf_cajon": (2, 0.7, -17, (300, 5000), 0),
+ "nf_carton": (2, 0.7, -19, (500, 7000), 0), "nf_lata": (2, 0.7, -17, (500, 6000), 0), "nf_caja_fuerte": (1, 1.7, -15, (200, 4000), 0), "nf_heladera": (1, 0.8, -18, (300, 5000), 0), "nf_billetes": (2, 0.7, -18, (800, 8000), 0),
+ "nf_oro": (2, 0.6, -15, (400, 5000), 0), "nf_registradora": (1, 0.8, -17, (600, 7000), 0), "nf_mochila": (2, 0.8, -19, (800, 8000), 0),
+ "me_dan": (3, 0.5, -11, (100, 1800), 1), "me_dan_casco": (2, 0.5, -12, (300, 4000), 1),
 }
+# lazos (OGG): se cruza el final con el principio, así el corte no se oye.   nombre: (segundos de cruce, nivel RMS en dB, corte de graves)
+LAZO = {"nf_heli": (1.5, -17, 45), "nf_ambiente": (3.0, -30, 90)}
+def lazo(src, n, cruce, nivel, grave):
+    x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", f"{src}/{n}__0.mp3", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True).stdout, np.float32).astype(np.float64)
+    x = sosfiltfilt(butter(2, grave, "high", fs=SR, output="sos"), x)[int(SR * 0.4):-int(SR * 0.4)]; c = int(SR * cruce); t = np.linspace(0, np.pi / 2, c)
+    y = np.concatenate([x[-c:] * np.cos(t) + x[:c] * np.sin(t), x[c:-c]]); y *= 10 ** (nivel / 20) / np.sqrt((y * y).mean()); y = np.tanh(y * 1.02) / 1.02
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "3", f"{SAL}/{n}.ogg"], input=y.astype("<f4").tobytes(), check=True); print(f"{n}: lazo de {len(y) / SR:.1f} s")
 
 def leer(p):
     x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", p, "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True).stdout, np.float32).astype(np.float64)
@@ -55,7 +69,10 @@ def nota(q, r):
 if __name__ == "__main__":
     src, ver = sys.argv[1], "ver" in sys.argv
     os.makedirs(SAL, exist_ok=True); tot = 0
+    for n, q in LAZO.items():
+        if not ver and os.path.exists(f"{src}/{n}__0.mp3"): lazo(src, n, *q)
     for n, r in R.items():
+        if not glob.glob(f"{src}/{n}__*.mp3"): continue                     # sólo lo que se volvió a tomar
         with ThreadPoolExecutor(4) as ex: qs = [q for q in ex.map(lambda p: medir(p, r[1]), sorted(glob.glob(f"{src}/{n}__*.mp3"))) if q]
         qs.sort(key=lambda q: -nota(q, r)); el = qs[:r[0]]
         print(f"{n:16s}", "  ".join(f"[{q['p'][-5]}] {nota(q, r):5.1f} g{q['golpes']} {q['cen']:.0f}Hz s{q['sube']:.0f} v{q['voz']:.2f}" for q in (qs if ver else el)))

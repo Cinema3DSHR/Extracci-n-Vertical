@@ -54,6 +54,9 @@ func _pego(info: Dictionary, victima) -> void:
 		var q = info.get("shooter")
 		var d: Vector3 = info.get("dir", Vector3.ZERO)
 		var de: Vector3 = q.global_position if q is Node3D and is_instance_valid(q) else yo.global_position - d * 6.0
+		if str(info.get("type", "")) in ["bullet", "fragment"]:            # se siente adentro del chaleco (o del casco), no como un tiro ajeno
+			var f := clampf(float(info.get("final_damage", 20.0)) / 40.0, 0.3, 1.0)
+			Sfx.play_ui("me_dan_casco" if str(info.get("bone", "")).to_lower().contains("head") else "me_dan", lerpf(-9.0, -2.0, f))
 		if str(info.get("type", "")) != "fall":
 			for m in _arcos:
 				if (m[0] as Vector3).distance_to(de) < 3.0:

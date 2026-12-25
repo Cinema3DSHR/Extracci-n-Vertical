@@ -1,6 +1,6 @@
 extends Node
 ## Capturas del menú (portada, elegir mapa y modo, carga) y de las pantallas del cuartel. Con «solo» como segundo argumento, sólo portada y elegir.
-##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 30 tests/menu_shots.tscn -- <carpeta> [solo|cuartel]
+##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 30 tests/menu_shots.tscn -- <carpeta> [solo|cuartel|torre]
 var out := ""
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -10,13 +10,35 @@ func _ready() -> void:
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
 	await _w(30)
+	if que == "torre":
+		Profile.credits = 24500
+		Profile.xp = 9000
+		m.menu.elegir()
+		m.menu._elegir_mapa("nightfall")
+		await _w(40)
+		await _snap("torre")
+		load("res://systems/ui/preparar_incursion.gd").reponer(true)
+		m.menu._armar_ficha()
+		m.menu.sel.contrato = 0
+		m.menu._armar_panel()
+		await _w(40)
+		await _snap("torre_repuesto")
+		Profile.reset()
+		get_tree().quit()
+		return
 	if que != "cuartel":
 		await _snap("1_portada")
 		m.menu.elegir()
 		await _w(40)
 		await _snap("2_elegir")
-		for q in ["represa", "tren", "hospital", "laboratorio"]:
+		Profile.credits = 24500
+		Profile.xp = 9000
+		for q in ["nightfall", "represa", "tren", "hospital", "laboratorio"]:
 			m.menu._elegir_mapa(q)
+			if q == "nightfall":
+				await _w(40)
+				await _snap("3_nightfall")
+				continue
 			m.menu.sel.modo = "conquista" if q != "tren" else "vagones"
 			m.menu._armar_panel()
 			await _w(40)

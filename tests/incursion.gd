@@ -35,7 +35,9 @@ func _ready() -> void:
 	var fin := {}
 	p.termino.connect(func(r): fin.merge(r))
 	if juega:
-		p.yo.a.is_player = false                 # que camine como los otros: en coordenadas del mundo
+		for h in g.get_children():                # que camine como los otros (en coordenadas del mundo), no según la cámara
+			if h.get_script() != null and str(h.get_script().resource_path).ends_with("c90_camrot.gd"):
+				h.queue_free()
 		p.yo.lugares = 12
 		p.yo.meta = 1500
 		p.yo.destreza(9)

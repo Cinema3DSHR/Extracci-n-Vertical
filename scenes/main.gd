@@ -77,7 +77,11 @@ func show_menu(notice := "", en := "") -> void:
 		menu.elegir()
 	_conectar_cuenta()
 
+## Desde la preparación de la incursión se entra y se sale del alijo, el mercado y la armería: se vuelve a donde se estaba.
+var _de_menu := ""
+
 func _abrir(q: String) -> void:
+	_de_menu = str(menu._en) if menu else ""
 	match q:
 		"armeria": _armory()
 		"deposito": _loadout()
@@ -98,7 +102,7 @@ func _account() -> void:
 	ui.add_child(a)
 	a.closed.connect(func():
 		a.queue_free()
-		show_menu())
+		show_menu("", _de_menu))
 
 func _free_stage() -> void:
 	if stage:
@@ -178,7 +182,7 @@ func _armory() -> void:
 	ui.add_child(a)
 	a.closed.connect(func():
 		a.queue_free()
-		show_menu())
+		show_menu("", _de_menu))
 
 func _loadout() -> void:
 	_free_stage()
@@ -186,7 +190,7 @@ func _loadout() -> void:
 	ui.add_child(m)
 	m.closed.connect(func():
 		m.queue_free()
-		show_menu())
+		show_menu("", _de_menu))
 
 func _ranking() -> void:
 	_free_stage()
@@ -202,7 +206,7 @@ func _market() -> void:
 	ui.add_child(m)
 	m.closed.connect(func():
 		m.queue_free()
-		show_menu())
+		show_menu("", _de_menu))
 
 func _settings() -> void:
 	var sm := SettingsMenu.new()
