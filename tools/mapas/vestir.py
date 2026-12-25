@@ -83,6 +83,15 @@ class Deco:
             if isinstance(v, list): del v[la.get(n, 0):]
         M.rnd.setstate(est); s.O, s.N, s.no, s.prop, s.L, s.visto, s.nb, s.cajas = g; return s.mal(3)
     def mal(s, k): s.por[k] += 1; return False
+    def hay_pared(s, l, lin, u0, u1, hs=(0.25,)):
+        """¿Hay pared de verdad detrás? (dos salas abiertas entre sí comparten una línea sin pared)."""
+        hz = l in "NS"
+        if not hasattr(s, "par"): s.par = np.array([(p["c"][0] - p["t"][0] / 2, p["c"][0] + p["t"][0] / 2, p["c"][1] - p["t"][2] / 2, p["c"][1] + p["t"][2] / 2, p["y0"], p["y0"] + p["t"][1]) for p in s.M.partes if p.get("tag") == "pared" and "t" in p and p["s"] == "box"]).reshape(-1, 6)
+        c = s.par; ix = (0, 1, 2, 3) if hz else (2, 3, 0, 1); c = c[(c[:, ix[2]] < lin + 0.12) & (c[:, ix[3]] > lin - 0.12)]
+        for u in np.linspace(u0 + 0.04, u1 - 0.04, max(3, int((u1 - u0) / 0.3) + 2)):
+            q = c[(c[:, ix[0]] <= u) & (c[:, ix[1]] >= u)]
+            if not all(((q[:, 4] <= s.y + h) & (q[:, 5] >= s.y + h)).any() for h in hs): return False
+        return True
     def ventana_en(s, x, z, u0, u1, ori, y0, y1):
         for (a, b, t, v0, v1) in s.vent:
             if ori == "h" and abs(b - z) < 0.3 and t[0] > t[2] and u0 < a + t[0] / 2 + 0.06 and u1 > a - t[0] / 2 - 0.06 and y0 < v1 + 0.05 and y1 > v0 - 0.02: return True
@@ -97,6 +106,7 @@ class Deco:
                 if donde == "esquina": us = [a + m + w / 2 + 0.03, b - m - w / 2 - 0.03]
                 for u in us:
                     lin = {"N": R_.z0, "S": R_.z1, "O": R_.x0, "E": R_.x1}[l]
+                    if not s.hay_pared(l, lin, u - w / 2, u + w / 2): continue
                     if h and s.ventana_en(lin, lin, u - w / 2, u + w / 2, "h" if hz else "v", s.y, s.y + h): continue
                     x, z, _, rot = getattr(R_, l)(float(u), d); o.append((x, z, rot))
         else:
@@ -144,6 +154,7 @@ class Deco:
             if (a["ori"] == "h") != hz or abs((a["c"][1] if hz else a["c"][0]) - lin) > 0.2: continue
             if abs((a["c"][0] if hz else a["c"][1]) - u) < w / 2 + a["w"] / 2 + 0.12 and y0 < a["alto"] + 0.12: return False
         if s.ventana_en(lin, lin, u - w / 2, u + w / 2, "h" if hz else "v", s.y + y0, s.y + y1): return False
+        if not s.hay_pared(l, lin, u - w / 2, u + w / 2, (y0 + 0.05, (y0 + y1) / 2, y1 - 0.05)): return False
         a0, a1 = sorted((lin + sg * 0.09, lin + sg * fondo)); c = s.cajas; ix = (0, 1, 2, 3) if hz else (2, 3, 0, 1)
         return not ((c[:, ix[0]] < u + w / 2 + 0.03) & (c[:, ix[1]] > u - w / 2 - 0.03) & (c[:, ix[2]] < a1) & (c[:, ix[3]] > a0) & (c[:, 4] < s.y + y1 + 0.02) & (c[:, 5] > s.y + y0 - 0.02)).any()
     def c(s, sala, f, y0, /, lado=None, n=1, cerca=None, **k):
@@ -177,7 +188,7 @@ class Deco:
             if abs((z if hz else x) - lin) < 0.3 and (t[0] > t[2]) == hz: u, w = (x, t[0]) if hz else (z, t[2]); hu.append((u - w / 2 - 0.09, u + w / 2 + 0.09))
         cur = a
         for (u0, u1) in sorted(hu) + [(b, b)]:
-            if u0 - cur > 0.35: x, z, y, rot = getattr(R_, "p" + lado)((cur + u0) / 2, s.y); V.panel(s.M, x, z, rot, u0 - cur, n, h, y)
+            if u0 - cur > 0.35 and s.hay_pared(lado, lin, cur, u0, (0.3, 1.6, 2.8)): x, z, y, rot = getattr(R_, "p" + lado)((cur + u0) / 2, s.y); V.panel(s.M, x, z, rot, u0 - cur, n, h, y)
             cur = max(cur, u1)
     def suelo(s, sala, f, n=1, /, borde=0.4, cerca=None, r_=1.2, **k):
         """Cosas chatas tiradas en el piso (no traban): en lugares libres, no encima de muebles."""

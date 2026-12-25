@@ -249,6 +249,13 @@ def vitrina(M, x, z, y=0, rot=0, w=1.2, que="arte", h=1.9):
     pon(M, s, x, z, y, rot, botin=que, dim=(w, h, 0.44)); hz(M, x, z, y + h - 0.25, rot, 0, 0.12, 9, (1.0, 0.84, 0.6), r_=4); hz(M, x, z, y + 1.2, rot, 0, 0.5, 5, (1.0, 0.84, 0.6), r_=4)
 
 # ================================================================== PARED (x, z sobre la pared, y = altura de abajo)
+def banera(M, x, z, y=0, rot=0, w=1.66, d=0.74):
+    """Bañera con agua, canilla y toalla colgada."""
+    return pon(M, [B(0, 0, 0, w, 0.12, d, "equipo_blanco"), B(0, -d / 2 + 0.05, 0.12, w, 0.44, 0.1, "equipo_blanco"), B(0, d / 2 - 0.05, 0.12, w, 0.44, 0.1, "equipo_blanco"), B(-w / 2 + 0.06, 0, 0.12, 0.12, 0.44, d - 0.2, "equipo_blanco"), B(w / 2 - 0.06, 0, 0.12, 0.12, 0.44, d - 0.2, "equipo_blanco"), B(0, 0, 0.12, w - 0.24, 0.26, d - 0.2, "agua_azul"),
+        SG([-w / 2 + 0.06, 0.56, 0], [-w / 2 + 0.06, 0.74, 0], 0.03, "acero_brillo"), SG([-w / 2 + 0.06, 0.74, 0], [-w / 2 + 0.2, 0.7, 0], 0.026, "acero_brillo", tapas=True), B(w * 0.18, d / 2 - 0.05, 0.3, 0.42, 0.275, 0.115, "sabana"), C(w / 2 - 0.1, -d / 2 + 0.06, 0.56, 0.06, 0.17, "vidrio_verde"), C(w / 2 - 0.2, -d / 2 + 0.06, 0.56, 0.05, 0.13, "cont_naranja"), INV(0, 0, 0, w, 0.58, d)], x, z, y, rot)
+def canasto(M, x, z, y=0, rot=0): return pon(M, [T_(0, 0, 0, [[0, 0], [0.17, 0], [0.21, 0.5], [0.19, 0.5], [0.16, 0.3], [0, 0.3]], "mimbre", lados=16), E(0.03, 0, 0.3, 0.32, 0.24, 0.3, "ropa_b"), E(-0.08, 0.05, 0.34, 0.2, 0.2, 0.22, "sabana"), INV(0, 0, 0, 0.42, 0.5, 0.42)], x, z, y, rot)
+def bidet(M, x, z, y=0, rot=0): return pon(M, [T_(0, 0, 0, [[0.12, 0], [0.11, 0.16], [0.18, 0.32], [0.19, 0.39], [0.15, 0.39], [0.11, 0.28], [0, 0.26]], "equipo_blanco", lados=18), B(0, -0.2, 0.0, 0.3, 0.4, 0.16, "equipo_blanco"), SG([0, 0.4, -0.18], [0, 0.5, -0.12], 0.024, "acero_brillo", tapas=True), INV(0, -0.06, 0, 0.38, 0.45, 0.5)], x, z, y, rot)
+def toallero(M, x, z, y, rot, w=0.7): return cuelga(M, [SG([-w / 2, 0, 0.07], [w / 2, 0, 0.07], 0.02, "acero_brillo"), SG([-w / 2, 0, 0], [-w / 2, 0, 0.07], 0.02, "acero_brillo"), SG([w / 2, 0, 0], [w / 2, 0, 0.07], 0.02, "acero_brillo"), B(-w * 0.2, 0.07, -0.55, w * 0.42, 0.57, 0.035, "sabana"), B(w * 0.24, 0.07, -0.4, w * 0.36, 0.42, 0.03, "tela_terracota")], x, z, y, rot)
 def afiche(M, x, z, y, rot, n, w=None, h=None, marco=None):
     from kit import DIBUJOS
     a, b = DIBUJOS[n][:2]; w, h = w or a, h or b; s = [DB(n, 0, 0.012, 0, w, h)]
