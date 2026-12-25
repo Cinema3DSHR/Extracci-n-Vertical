@@ -13,6 +13,7 @@ func _ready() -> void:
 		ActorS.ajustar_arma(w)
 		var model := str(w.stats.model)
 		var buf := PackedFloat32Array()
+		var uvs := PackedFloat32Array()                              # <arma>.uv: los mismos vértices, para leer el color de su textura (tools/piezas/montajes.py)
 		for mi in w.model.find_children("*", "MeshInstance3D", true, false):
 			if not mi.visible: continue
 			var xf := Transform3D(); var p: Node = mi
@@ -27,7 +28,10 @@ func _ready() -> void:
 					for j in [0, 2, 1]:                                  # Godot: caras horarias → antihorarias
 						var q: Vector3 = xf * v[ix[k + j]]
 						buf.append_array(PackedFloat32Array([q.x, q.y, q.z]))
+						var t: Vector2 = a[Mesh.ARRAY_TEX_UV][ix[k + j]] if a[Mesh.ARRAY_TEX_UV] != null else Vector2.ZERO
+						uvs.append_array(PackedFloat32Array([t.x, t.y]))
 		var f := FileAccess.open(out + "/" + str(id) + ".bin", FileAccess.WRITE); f.store_buffer(buf.to_byte_array()); f.close()
+		f = FileAccess.open(out + "/" + str(id) + ".uv", FileAccess.WRITE); f.store_buffer(uvs.to_byte_array()); f.close()
 		var mk: Dictionary = Firearm.models().get(model, {})
 		var s0: Array = mk.get("markers", {}).get("Sight", [0, w.muzzle.y + 0.04, 0])
 		res[id] = {"model": model, "clase": str(w.stats.get("class", "")), "pistola": w.is_pistol, "extendida": w.extended, "apoyo": w.support_kind, "grip": [w.grip.x, w.grip.y, w.grip.z],

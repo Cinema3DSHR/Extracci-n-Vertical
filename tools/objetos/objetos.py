@@ -294,6 +294,7 @@ def hornear(QUE):
         if len(me.polygons) > 700: m = q.copy(); m.data = q.data.copy(); ESC.collection.objects.link(m); d = m.modifiers.new("d", "DECIMATE"); d.ratio = 420 / len(me.polygons); aplicar(m); me = m.data; bpy.data.objects.remove(m)
         me.calc_loop_triangles(); k = len(V2); V2 += [v.co.copy() for v in me.vertices]; F2 += [[k + i for i in p.vertices] for p in me.polygons]
     me = bpy.data.meshes.new(QUE); me.from_pydata(V2, [], F2); o = bpy.data.objects.new(QUE, me); ESC.collection.objects.link(o)
+    if QUE in PIEZAS and len(F2) and sum(len(f) - 2 for f in F2) > 2300: bpy.context.view_layer.objects.active = o; d = o.modifiers.new("d", "DECIMATE"); d.ratio = 2100 / sum(len(f) - 2 for f in F2); aplicar(o)
     bpy.context.view_layer.objects.active = o; bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.ops.object.shade_smooth_by_angle(angle=math.radians(46)); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=.006, area_weight=.4); bpy.ops.object.mode_set(mode="OBJECT")
     t_ = o.modifiers.new("t", "TRIANGULATE"); aplicar(o) if False else None; o.modifiers.clear(); me = o.data; bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces); bm.to_mesh(me); bm.free(); me.uv_layers[0].name = "UV"; me.calc_tangents(uvmap="UV"); me.calc_loop_triangles()
     nl = len(me.loops); uv = np.empty(nl * 2, "f"); me.uv_layers["UV"].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2); P = np.array([v.co for v in me.vertices]); LV = np.array([l.vertex_index for l in me.loops]); LN = np.array([l.normal for l in me.loops]); LT = np.array([l.tangent for l in me.loops]); LS = np.array([l.bitangent_sign for l in me.loops])
@@ -346,7 +347,8 @@ def vista(ids):
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c")); ESC.collection.objects.link(cam); cam.data.type = "ORTHO"; cam.data.ortho_scale = W; cam.location = (0, -8, 0); cam.rotation_euler = (PI / 2, 0, 0); ESC.camera = cam; ESC.render.filepath = os.path.join(SAL, "malla.png"); bpy.ops.render.render(write_still=True); print("VISTA", len(ids))
 
 TODOS = "g_frag g_smoke g_stun g_incendiary c4 mine bandage torniquete medkit surgical_kit inj_life inj_adrenaline analgesico placa_rep oro_lingote oro_monedas joyas reloj cuadro documentos placa_video ram telefono notebook whisky comida herramienta cobre cigarros prototipo tarjeta_boveda tarjeta_bunker".split()
-ids = TODOS if ARG[0] == "todos" else ARG[0].split(",")
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "piezas.py")).read())                                          # miras, silenciadores, cargadores…
+ids = TODOS if ARG[0] == "todos" else (PIEZAS if ARG[0] == "piezas" else ARG[0].split(","))
 if "malla" in ARG: vista(ids)
 else:
     for q in ids:

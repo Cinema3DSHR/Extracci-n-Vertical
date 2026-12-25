@@ -105,7 +105,8 @@ func _process(delta: float) -> void:
 	var dv := f * cos(_pitch) + Vector3.UP * sin(_pitch)          # mirada con el apuntado vertical
 	# apuntar: entra rápido y sale un poco más lento
 	var vivo: bool = target.get("state") != Actor.State.DEAD
-	aim_k = move_toward(aim_k, 1.0 if (apuntar and vivo) else 0.0, rd / (AIM_T if apuntar else AIM_T * 1.4))
+	_medir_lejos(apuntar and vivo)
+	aim_k = move_toward(aim_k, 1.0 if (apuntar and vivo) else 0.0, rd * _presteza() / (AIM_T if apuntar else AIM_T * 1.4))
 	var k := aim_k * aim_k * (3.0 - 2.0 * aim_k)
 	# hombro: del lado del fusil (c90_actor._sh: 0 = derecho … 1 = izquierdo, ya animado)
 	var sh := float(target.get("_sh")) if target.get("_sh") != null else 0.0
@@ -188,7 +189,8 @@ func _primera(rd: float, base: Vector3) -> void:
 	_pitch = float(target.pitch)
 	var f := _fwd()
 	var r := f.cross(Vector3.UP).normalized()
-	aim_k = move_toward(aim_k, 1.0 if (apuntar and _puede_apuntar()) else 0.0, rd / (0.20 if apuntar else 0.24))
+	_medir_lejos(apuntar)
+	aim_k = move_toward(aim_k, 1.0 if (apuntar and _puede_apuntar()) else 0.0, rd * _presteza() / (0.20 if apuntar else 0.24))
 	var k := aim_k * aim_k * (3.0 - 2.0 * aim_k)
 	_eye = lerpf(_eye, float(OJO.get(str(target.posture), 1.62)), clampf(rd * 7.0, 0.0, 1.0))
 	var ln := float(target._lean)
@@ -229,8 +231,26 @@ func _puede_apuntar() -> bool:
 	var w = target.weapon()
 	return w != null and not w.reloading and target._proc.is_empty() and target._action_anim == "" and float(target._back) < 0.02 and target._drag == null
 
+## Piezas del arma (systems/actor/piezas.gd): las livianas y la empuñadura angular apuntan más rápido; las miras largas, más lento. La variable elige su aumento
+## por lo que hay en el centro de la vista en el momento de empezar a apuntar, y no lo cambia hasta soltar.
+const PZ := preload("res://systems/actor/piezas.gd")
+var _lejos := 99.0
+var _apunto := false
+func _presteza() -> float:
+	return PZ.ef(target.weapon(), "pz_mira") if target.has_method("weapon") else 1.0
+func _medir_lejos(on: bool) -> void:
+	if on and not _apunto and target is CollisionObject3D:
+		var q := PhysicsRayQueryParameters3D.create(global_position, global_position - global_basis.z * 90.0, 1 | 2 | 16)
+		q.exclude = [(target as CollisionObject3D).get_rid()]
+		var h := get_world_3d().direct_space_state.intersect_ray(q)
+		_lejos = 90.0 if h.is_empty() else global_position.distance_to(h.position)
+	_apunto = on
+
 func _fov_1p() -> float:
 	var w = target.weapon()
+	var au: float = PZ.aumento(w, true, _lejos)
+	if au > 0.0:
+		return rad_to_deg(atan(tan(deg_to_rad(Opt.fov_1p) * 0.5) / au) * 2.0)
 	var cls := str(w.stats.get("class", "")) if w else ""
 	var mult := 4.0 if cls in ["sniper", "dmr"] else (1.15 if cls == "pistol" else 1.3)
 	return rad_to_deg(atan(tan(deg_to_rad(Opt.fov_1p) * 0.5) / mult) * 2.0)
@@ -315,6 +335,9 @@ func _paso_lateral(r: Vector3, rd: float, hombro: float, base: Vector3) -> float
 ## Campo visual al apuntar según el arma: fusiles ×1,4; pistola ×1,2; francotirador / tirador designado ×2,6 (mira telescópica).
 func _fov_apuntar() -> float:
 	var w = target.call("weapon") if target.has_method("weapon") else null
+	var au: float = PZ.aumento(w, false, _lejos)
+	if au > 0.0:
+		return rad_to_deg(atan(tan(deg_to_rad(Opt.fov_3p) * 0.5) / au) * 2.0)
 	var cls := str(w.stats.get("class", "")) if w else ""
 	var mult := 1.4
 	if cls in ["sniper", "dmr"]:

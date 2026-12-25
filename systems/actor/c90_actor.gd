@@ -6,6 +6,7 @@ extends Actor
 ##  * los disparos salen por C90Shots (rayo horizontal a la altura del cañón; puede dar en cabeza, torso o piernas según la zona de impacto).
 ## Sin class_name (se carga con preload): viaja en el paquete de código, sin APK nueva.
 
+const PZ := preload("res://systems/actor/piezas.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
@@ -198,9 +199,10 @@ signal pateo(k: float)                   ## salió un tiro del jugador (la cáma
 
 func peso_arma() -> float:
 	var w := weapon()
-	return float(PESO.get(str(w.stats.get("class", "rifle")), 0.9)) if w else 1.0
+	return float(PESO.get(str(w.stats.get("class", "rifle")), 0.9)) / sqrt(PZ.ef(w, "pz_peso")) if w else 1.0
 
 func _peso_arma(delta: float) -> void:
+	PZ.al_dia(weapon())                                          # cambiar de munición (actor.gd) repone las cifras de fábrica
 	_sin_tiro += delta
 	protegido = maxf(protegido - delta, 0.0)
 	calor = maxf(calor - delta * (0.5 if _sin_tiro < 0.15 else 1.9), 0.0)
@@ -219,13 +221,17 @@ func _peso_arma(delta: float) -> void:
 		_sube -= b
 		pitch -= b * 0.8
 
+## Bípode apoyado: agachado o cuerpo a tierra, quieto.
+func apoyado(w: Firearm) -> bool:
+	return w.stats.has("pz_bipode") and posture != "stand" and Vector2(velocity.x, velocity.z).length() < 0.35
+
 func _patada(w: Firearm) -> void:
 	protegido = 0.0
-	var g := float(w.stats.recoil) * (0.42 if posture == "prone" else (0.68 if crouching else 1.0)) * lerpf(1.0, 0.82, apunta_mira)
+	var g := float(w.stats.recoil) * (0.42 if posture == "prone" else (0.68 if crouching else 1.0)) * lerpf(1.0, 0.82, apunta_mira) * (float(w.stats.pz_bipode) if apoyado(w) else 1.0)
 	_sin_tiro_ant = _sin_tiro
 	_sin_tiro = 0.0
 	_retro_v += 1.15 + 0.30 * minf(g, 7.0)
-	calor = minf(calor + 0.055 + 0.03 * minf(g, 4.0), 1.0)
+	calor = minf(calor + (0.055 + 0.03 * minf(g, 4.0)) * PZ.ef(w, "pz_calor"), 1.0)
 	if not is_player:
 		return
 	if vista_persona:
@@ -455,6 +461,7 @@ func _move_stopped(delta: float) -> void:
 # ---------------------------------------------------------------- disparo desde arriba
 
 func _shoot(w: Firearm) -> void:
+	PZ.al_dia(w)
 	var st := w.stats
 	var dirv := fire_dir()
 	var desde_ojos: bool = is_player and brazos != null and brazos.activo
@@ -468,14 +475,15 @@ func _shoot(w: Firearm) -> void:
 	# qué abre los tiros: correr, girar la mira de golpe, la ráfaga larga y que te estén tirando; qué los junta: la mira, agacharse, el pecho a tierra
 	var chaos := clampf(clampf(velocity.length() / 3.6, 0.0, 1.0) * 1.0 + clampf((_giro - 1.2) / 5.0, 0.0, 1.0) * 0.7 + calor * 0.75 + supresion * 0.5, 0.0, 1.8)
 	var firme := lerpf(0.7, 0.1, apunta_mira) * (0.55 if posture == "prone" else 1.0)     # quieto y apuntando, el primer tiro va donde marca la mira
+	var junta := lerpf(PZ.ef(w, "pz_cadera"), 1.0, apunta_mira) * (0.5 if apoyado(w) else 1.0)     # láser y empuñaduras: sin apuntar, más juntos; bípode apoyado, la mitad
 	for n in int(st.pellets):
-		var spread := deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * injuries.aim_penalty() * ((firme + chaos * lerpf(1.7, 0.75, apunta_mira)) if int(st.pellets) == 1 else 1.0 + chaos * 0.6)
+		var spread := junta * deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * injuries.aim_penalty() * ((firme + chaos * lerpf(1.7, 0.75, apunta_mira)) if int(st.pellets) == 1 else 1.0 + chaos * 0.6)
 		var d := dirv.rotated(Vector3.UP, randf_range(-spread, spread) * 0.5)
 		d = d.rotated(d.cross(Vector3.UP).normalized(), randf_range(-spread, spread) * 0.35)        # un poco de dispersión vertical
 		SHOTS.fire(get_tree(), from, d, float(st.damage), self, exclude, {"penetration": st.penetration, "range": float(st.get("range", 0.0)),
 			"pellets": int(st.pellets), "ammo": w.ammo_type, "ammo_fx": w.ammo_fx, "speed": float(st.speed), "boca": boca if desde_ojos else null})
 	_patada(w)
-	if not desde_ojos:
+	if not desde_ojos and PZ.ef(w, "pz_fogonazo") > 0.2:
 		Fx.muzzle(w.muzzle_world(), dirv)                    # (en 1.ª persona el fogonazo lo dibuja brazos_1p en su propia arma)
 	SONS.disparo(self, w, from, is_player)
 	shot_fired.emit(-1, w)
@@ -960,6 +968,10 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		add_child(laser_dot)
 	var show := on and w != null and Settings.laser and state != State.DEAD and (is_player or Settings.laser_enemies) and not TimeFx.active
 	_laser_w = w if show else null
+	if show and is_player and w.stats.has("pz_laser") != _laser_verde:
+		_laser_verde = not _laser_verde
+		for q in [laser, laser_dot]:
+			(q.material_override as StandardMaterial3D).albedo_color = Color(0.10, 1.0, 0.22, 0.8 if q == laser else 1.0) if _laser_verde else Color(1.0, 0.06, 0.03, 0.8 if q == laser else 1.0)
 	if show and not _laser_hook and ik != null and ik.get_skeleton() != null:
 		ik.get_skeleton().skeleton_updated.connect(_laser_tarde)
 		_laser_hook = true
@@ -979,6 +991,7 @@ func _modelo_sin_interp(on: bool) -> void:
 ## Se vuelve a dibujar el láser cuando el esqueleto ya ubicó el arma en ESTE cuadro (el IK la mueve después de _process): sin esto el haz
 ## salía de donde estaba el arma el cuadro anterior y, al girar o caminar, quedaba separado del cañón.
 var _laser_w: Firearm = null
+var _laser_verde := false
 var _laser_hook := false
 func _laser_tarde() -> void:
 	if _laser_w != null and is_instance_valid(_laser_w):
@@ -1022,8 +1035,8 @@ func _dibujar_laser() -> void:
 	laser_dot.global_position = to
 	var cam := get_viewport().get_camera_3d()
 	var dcam := cam.global_position.distance_to(to) if cam else 5.0
-	laser_dot.scale = Vector3.ONE * clampf(dcam * 0.06, 0.35, 2.2) * maxf(k, 0.001)       # tamaño en pantalla parejo: de lejos no desaparece
-	laser_dot.visible = not hit.is_empty() and k > 0.01
+	laser_dot.scale = Vector3.ONE * clampf(dcam * 0.06, 0.35, 2.2) * maxf(k, 0.001) * (minf(tan(deg_to_rad(cam.fov) * 0.5) * 1.55, 1.0) if cam else 1.0)       # tamaño en pantalla parejo: de lejos no desaparece
+	laser_dot.visible = not hit.is_empty() and k > 0.01 and not (ojos and brazos.con_telescopio())      # la lente ya tiene su punto
 
 
 # ================================================================ OPERADOR TÁCTICO: posturas, acciones procedurales, muertes y reacciones
@@ -1148,6 +1161,13 @@ static func agarre_de(id: String) -> Dictionary:
 
 ## Arma nueva en la mano: el marcador Grip medido sobre la malla (la mano en la empuñadura de verdad, no 3–9 cm más arriba y adelante) y la
 ## caja del cargador. models.json queda igual (paquete de personajes sin tocar); el marcador original queda en la meta «grip0».
+## `pz` = piezas que trae puestas ({lugar: id}, systems/actor/piezas.gd).
+func dar_arma(slot_name: String, weapon_id: String, pz: Dictionary) -> Firearm:
+	var f := give_weapon(slot_name, weapon_id)
+	PZ.poner(f, pz)
+	f.mag = f.mag_cap()
+	return f
+
 func give_weapon(slot_name: String, weapon_id: String) -> Firearm:
 	if weapons.has(slot_name):
 		(weapons[slot_name] as Firearm).queue_free()
@@ -1299,19 +1319,14 @@ func _update_stowed() -> void:
 			if n:
 				n.visible = false
 			continue
-		if n == null or str(n.get_meta("wid", "")) != (w as Firearm).id:
+		if n == null or str(n.get_meta("wid", "")) != PZ.clave(w):
 			if n:
 				n.queue_free()
-			var tmp := Firearm.create((w as Firearm).id)
-			var m: Node3D = tmp.model
-			tmp.remove_child(m)
-			tmp.free()
-			n = Node3D.new()
+			n = PZ.copia(w)
 			n.top_level = true
 			n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-			n.set_meta("wid", (w as Firearm).id)
+			n.set_meta("wid", PZ.clave(w))
 			add_child(n)
-			n.add_child(m)
 			_stowed[sl] = n
 		n.visible = true
 		var sx: Transform3D = MV.stowed_xf(self, w, MV.body(self))
@@ -1788,15 +1803,10 @@ func revivir(donde: Vector3) -> bool:
 
 var _arma_caida: Node3D
 func _drop_weapon(w: Firearm, wxf: Transform3D) -> void:
-	var tmp := Firearm.create(w.id)
-	var m: Node3D = tmp.model
-	tmp.remove_child(m)
-	tmp.free()
-	var n := Node3D.new()
+	var n := PZ.copia(w)
 	n.top_level = true
 	add_child(n)
 	_arma_caida = n
-	n.add_child(m)
 	n.global_transform = wxf
 	var flat := Basis(Vector3.UP, randf_range(-PI, PI)) * Basis(Vector3(0, 0, 1), PI * 0.5)
 	var to := Vector3(wxf.origin.x, PASOS.altura(wxf.origin.x, wxf.origin.z, global_position.y) + 0.04, wxf.origin.z) + aim_world() * randf_range(0.1, 0.4)

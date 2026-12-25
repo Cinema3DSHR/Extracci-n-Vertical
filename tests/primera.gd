@@ -1,9 +1,11 @@
 extends Node
 ## 1.ª PERSONA jugada de verdad: fotos por arma y por situación, y control de que la cámara nunca queda a menos de 3 cm de un triángulo del arma o de los brazos.
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/primera.tscn -- <carpeta> <arma,arma,…|todas> [situaciones,…] [i/n]
+## Un arma con piezas: ak47+mira_holo+silenciador. Con «nightfall[:módulo]» como 5.º argumento, en la torre (si no, en el laboratorio).
 ## Situaciones: cadera mira paso corre tiro recarga:<k> vacia:<k> hombro cambio:<k> inclina alza:<cm> culatazo:<k> ciclo:<c> granada:<k> cuchillo punos medir
 const GameS := preload("res://systems/core/c90_game.gd")
 const LabMap := preload("res://systems/map/laboratorio_map.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 var g
 var out := ""
@@ -23,7 +25,17 @@ func _ready() -> void:
 	g = GameS.new()
 	g.map_script = LabMap
 	g.map_estilo = "laboratorio"
+	if a.size() > 4:
+		g.map_script = load("res://systems/torre/torre_map.gd")
+		g.map_estilo = "mapa"
+		g.map_id = "nightfall"
+		g.map_variante = "8:5"
+		g.modo = "incursion"
+		g.modo_n = 0
 	add_child(g)
+	if a.size() > 4:
+		g.partida.sin_premio = true
+		g.partida.set_process(false)
 	await get_tree().create_timer(0.6).timeout
 	g.controller.set_physics_process(false)
 	g.hud.oculto = true
@@ -34,15 +46,29 @@ func _ready() -> void:
 	var p = g.player
 	p.global_position = Vector3(37, 0, 15)
 	p.aim_dir = Vector2(-1, 0)
+	if a.size() > 4:
+		var q := a[4].split(":")
+		for i in g.map.insts:
+			if i.mod.id == (q[1] if q.size() > 1 else "oficinas"):
+				var r: Array = i.mod.d.ambientes[int(q[2]) if q.size() > 2 else 0].rect
+				p.global_position = i.xf * Vector3(lerpf(r[0], r[2], 0.15), float(i.mod.d.ambientes[int(q[2]) if q.size() > 2 else 0].y) + 0.05, (r[1] + r[3]) * 0.5)
+				p.aim_dir = Vector2(1, 0) if (i.xf.basis * Vector3.RIGHT).x > 0 else Vector2(-1, 0)
+				g.map.set_focus(p.global_position)
+				g.map.enfocar(g.map.piso_de(p.global_position.y), true)
+				if q.size() > 3: g.map.llave_luz(i, int(q[2]), p)
+				break
 	var ids: Array = Firearm.all_stats().keys() if a[1] == "todas" else Array(a[1].split(","))
-	ids = ids.filter(func(q): return Firearm.all_stats().has(q))
+	ids = ids.filter(func(q): return Firearm.all_stats().has(str(q).get_slice("+", 0)))
 	if a.size() > 3:
 		var q := a[3].split("/")
 		ids = range(int(q[0]), ids.size(), int(q[1])).map(func(i): return ids[i])
 	var sit: Array = Array(a[2].split(",")) if a.size() > 2 else ["cadera", "mira"]
 	for id in ids:
 		p.equip_now("fists")
-		p.give_weapon("primary", id)
+		var pz := {}
+		for q in str(id).split("+").slice(1):
+			pz[str(PZ.ficha(q).s)] = q
+		p.dar_arma("primary", str(id).get_slice("+", 0), pz)
 		p.equip_now("primary")
 		var w: Firearm = p.weapon()
 		w.mag = w.mag_cap()

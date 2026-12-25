@@ -1,5 +1,7 @@
 // OBJETOS (tools/objetos/objetos.py): color horneado con su oclusión y un reflejo de estudio inventado (cielo claro, dos tiras de luz, piso oscuro) para que el
 // metal parezca metal sin ninguna luz del motor. tex_n: R,G relieve · B 0–0,5 pintura o plástico, 0,5–1 metal; dentro de cada mitad, el brillo.
+// tono: piezas de arma (tools/objetos/piezas.py): lo gris toma el color del metal de cada arma; lentes, letras y botones quedan como son.
+instance uniform vec3 tono = vec3(1.0);
 uniform sampler2D tex_c : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D tex_n : filter_linear_mipmap_anisotropic;
 varying vec3 wn;
@@ -17,6 +19,8 @@ float estudio(vec3 r, float b) {
 vec3 pintar(vec2 uv, vec3 cam) {
 	vec3 c = texture(tex_c, uv).rgb;
 	vec3 t = texture(tex_n, uv).rgb;
+	float hi = max(c.r, max(c.g, c.b));
+	c *= mix(vec3(1.0), tono, (1.0 - smoothstep(0.10, 0.22, (hi - min(c.r, min(c.g, c.b))) / (hi + 0.01))) * (1.0 - smoothstep(0.60, 0.72, hi)));
 	vec2 xy = t.xy * 2.0 - 1.0;
 	vec3 n = normalize(normalize(wt) * xy.x + normalize(wb) * xy.y + normalize(wn) * sqrt(max(1.0 - dot(xy, xy), 0.0)));
 	vec3 v = normalize(cam - wp);
