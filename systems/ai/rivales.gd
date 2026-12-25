@@ -1,6 +1,7 @@
 extends RefCounted
 ## QUIÉNES SON los rivales de una incursión: personalidades, nombres que no se repiten y dificultad que se acomoda a cómo te va.
 ##  · PERSONALIDAD: rasgos de 0 a 1 que mueven cada decisión del bot (systems/ai/bot_humano.gd), con un desvío propio: dos agresivos no juegan igual.
+##  · GRUPOS: de a 1, 2, 3 o 4 al azar, cada grupo con un estilo (escuadra.gd) y con gente que va con ese estilo. Suelen llevar la misma sigla.
 ##  · NOMBRES: miles de apodos armados con estilos distintos; los que ya salieron quedan anotados y no vuelven.
 ##  · TEMPLE: si una clase de rival te mata seguido, aparece menos y con menos filo; si te va bien, vuelve de a poco.
 ## Se guarda en user://rivales.json. Sin class_name (paquete de código).
@@ -17,6 +18,13 @@ const PERSO := {
 	"fantasma": {"n": "FANTASMA", "caza": 0.50, "codicia": 0.50, "sigilo": 0.80, "huye": 0.55, "granada": 1.0, "espera": 0.35, "peso": 0.7},
 	"emboscador": {"n": "EMBOSCADOR", "caza": 0.40, "codicia": 0.35, "sigilo": 0.85, "huye": 0.30, "granada": 0.45, "espera": 1.0, "peso": 0.45},
 	"corredor": {"n": "CORREDOR", "caza": 0.35, "codicia": 0.60, "sigilo": 0.05, "huye": 0.60, "granada": 0.20, "espera": 0.0, "peso": 0.8}}
+## peso de cada estilo de grupo y quiénes lo forman
+const ESTILOS := {
+	"saco": {"peso": 1.0, "p": ["agresivo", "agresivo", "corredor", "fantasma"]},
+	"tactico": {"peso": 1.3, "p": ["tactico", "tactico", "fantasma", "prudente"]},
+	"emboscada": {"peso": 0.8, "p": ["emboscador", "oculto", "tactico", "oculto"]},
+	"saqueo": {"peso": 1.0, "p": ["saqueador", "prudente", "corredor", "saqueador"]}}
+const DE_A := [[1, 0.32], [2, 0.30], [3, 0.21], [4, 0.17]]
 const FEROCES := ["agresivo", "emboscador", "fantasma"]
 
 static var _d := {}
@@ -60,6 +68,48 @@ static func elegir(n: int, plantas: int, rng: RandomNumberGenerator) -> Array:
 				r.append(q[0])
 				break
 	return r
+
+## Un grupo al azar que entra en `lugar` cupos: {estilo, gente: [personalidad, …]}. A los que te vienen yendo mal, menos grupos feroces.
+static func escuadra(lugar: int, plantas: int, rng: RandomNumberGenerator, de_a := 0) -> Dictionary:
+	var n := de_a
+	if n <= 0:
+		var x := rng.randf()
+		for q in DE_A:
+			x -= float(q[1])
+			if x <= 0.0:
+				n = int(q[0])
+				break
+	n = clampi(n, 1, maxi(lugar, 1))
+	if n == 1:
+		return {"estilo": "solo", "gente": elegir(1, plantas, rng)}
+	var t := temple()
+	var total := 0.0
+	var l := []
+	for e in ESTILOS:
+		var w: float = float(ESTILOS[e].peso) * (t if e in ["saco", "emboscada"] else 1.0)
+		if e == "emboscada" and plantas < 8:
+			w *= 0.35
+		l.append([e, w])
+		total += w
+	var x := rng.randf() * total
+	var estilo := "tactico"
+	for q in l:
+		x -= q[1]
+		if x <= 0.0:
+			estilo = q[0]
+			break
+	var ps: Array = ESTILOS[estilo].p
+	var g := [ps[0]]
+	while g.size() < n:
+		var p: String = ps[1 + rng.randi() % (ps.size() - 1)]
+		g.append("oculto" if p == "emboscador" else p)
+	return {"estilo": estilo, "gente": g}
+
+static func sigla(rng: RandomNumberGenerator) -> String:
+	var c := "BCDFGKLMNPRSTVXZ"
+	var v := "AEIOUY"
+	var medio := v if rng.randf() < 0.6 else c
+	return c[rng.randi() % c.length()] + medio[rng.randi() % medio.length()] + c[rng.randi() % c.length()]
 
 ## Rasgos de una persona: los de su clase, con su desvío propio.
 static func rasgos(p: String, rng: RandomNumberGenerator) -> Dictionary:

@@ -25,6 +25,60 @@ static func entradas(s, a: int) -> PackedVector3Array:
 		r.append(en(s, [v[1], v[2]], float(s.mod.ambientes[a][4])))
 	return r
 
+## La entrada de este cuarto que está a menos de `r` metros de `p`: {p, n (hacia afuera), w (ancho)} en el mundo, o {}.
+static func puerta_cerca(s, a: int, p: Vector3, r: float) -> Dictionary:
+	var mejor := {}
+	for v in sala(s, a).get("v", []):
+		var w := en(s, [v[1], v[2]], float(s.mod.ambientes[a][4]))
+		var d := Vector2(w.x - p.x, w.z - p.z).length()
+		if d < r and absf(w.y - p.y) < 0.6 and v.size() > 5:
+			r = d
+			mejor = {"p": w, "n": s.xf.basis * Vector3(float(v[4]), 0.0, float(v[5])), "w": float(v[3])}
+	return mejor
+
+## CORTAR EL PASTEL: los puntos por donde se rodea el marco de la puerta, desde afuera y a distancia, para ir viendo el cuarto por tajadas. Vacío si no hay
+## lugar para hacerlo (un paso angosto, algo delante) o si viene de adentro.
+static func arco(nav, v: Dictionary, p: Vector3) -> PackedVector3Array:
+	var r := PackedVector3Array()
+	var n: Vector3 = v.n
+	if (p - v.p).dot(n) < -0.15:
+		return r
+	var t := n.cross(Vector3.UP)
+	var lado := signf((p - v.p).dot(t))
+	lado = lado if lado != 0.0 else 1.0
+	var de := absf(n.signed_angle_to(Vector3(p.x - v.p.x, 0.0, p.z - v.p.z).normalized(), Vector3.UP))
+	for g in [1.20, 0.90, 0.60, 0.30, 0.0, -0.30, -0.60, -0.90, -1.20]:
+		if r.is_empty() and g > de + 0.12:                         # ya está más cerca del frente: arranca desde donde está
+			continue
+		var va := false
+		for radio in [1.25, 1.5, 1.0]:
+			var w: Vector3 = v.p + (n * cos(g) + t * lado * sin(g)) * radio
+			w.y = p.y
+			if nav.pisable(w, 0.13):
+				r.append(w)
+				va = true
+				break
+		if not va and r.size() > 1:
+			break
+	return r if r.size() >= 4 else PackedVector3Array()
+
+## Los lugares que dominan un cuarto apenas se entra por `v`: las esquinas del lado de la puerta primero, después las del fondo. [{pos, mira}, …]
+static func dominio(torre, nav, s, a: int, v: Dictionary) -> Array:
+	var l := esquinas(s, a)
+	var c := centro(s, a)
+	var o := []
+	for i in l.size():
+		var w: Vector3 = v.p + (l[i] - v.p).limit_length(3.6)
+		for _k in 10:
+			if nav.pisable(w) and torre.ambiente(w)[1] == a:
+				break
+			w = w.move_toward(Vector3(c.x, w.y, c.z), 0.42)
+		if o.any(func(x): return x[1].distance_to(w) < 1.0):
+			continue
+		o.append([absf((l[i] - v.p).dot(v.n)), w, l[(i + 2) % l.size()]])
+	o.sort_custom(func(x, y): return x[0] < y[0])
+	return o.map(func(x): return {"pos": x[1], "mira": x[2]})
+
 static func esquinas(s, a: int) -> PackedVector3Array:
 	var r := PackedVector3Array()
 	for v in sala(s, a).get("m", []):
@@ -83,7 +137,8 @@ static func escape(torre, p: Vector3, hacia: Vector3, vistas: Dictionary, tarjet
 
 ## Dónde esperar a alguien que anda por `de`: un punto que no se ve desde afuera de la puerta por la que entraría y desde el que se ve a quien la cruza.
 ## {pos, mira} o {} si en este cuarto (y en los pegados) no hay ninguno.
-static func emboscada(torre, p: Vector3, de: Vector3) -> Dictionary:
+## `tomados` = lugares ya ocupados por los compañeros y `misma` = la entrada que cuidan (para cruzar el fuego sobre la misma puerta).
+static func emboscada(torre, p: Vector3, de: Vector3, tomados := [], misma = null) -> Dictionary:
 	var aca: Array = torre.ambiente(p)
 	if aca[1] < 0:
 		return {}
@@ -99,7 +154,7 @@ static func emboscada(torre, p: Vector3, de: Vector3) -> Dictionary:
 		for r in q.get("r", []):
 			var w := en(aca[0], r, y)
 			var e := en(aca[0], [q.v[int(r[2])][1], q.v[int(r[2])][2]], y)
-			if w.distance_to(de) < 3.0:
+			if w.distance_to(de) < 3.0 or tomados.any(func(o): return o.distance_to(w) < 1.4) or (misma != null and e.distance_to(misma) > 0.6):
 				continue
 			var x: float = (1.0 - torre.claridad(w)) * 4.0 - w.distance_to(p) * 0.45 - e.distance_to(de) * 0.30 + (2.5 if a == int(aca[1]) else 0.0) + randf() * 1.5
 			if x > mv:

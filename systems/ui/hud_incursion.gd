@@ -47,7 +47,7 @@ func _ready() -> void:
 	juego.hud.tarea = "REVISANDO…"
 
 func _col(b) -> Color:
-	return K.FUERTE if b == p.yo else (K.TEXTO if b == null or b.par != null else K.TEXTO)
+	return K.FUERTE if b == p.yo else K.TEXTO
 
 func _oye(donde: Vector3, fuerza: float, tipo: String) -> void:
 	for r in _ruidos:

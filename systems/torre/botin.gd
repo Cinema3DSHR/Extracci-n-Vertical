@@ -301,6 +301,9 @@ func frente(c: Dictionary) -> Vector3:
 	if not c.has("f"):
 		var mod = c.inst.mod
 		var suelto: bool = c.t in ["cuerpo", "suelo", "entrega"]
+		if not suelto and not mod.frentes.has(c.i) and mod.d.botines[c.i].has("p"):      # ya viene calculado con el mapa
+			var z: Array = mod.d.botines[c.i].p
+			mod.frentes[c.i] = Vector3(z[0], z[1], z[2])
 		if suelto or not mod.frentes.has(c.i):
 			var l: Vector3 = c.inst.inv * (c.p as Vector3)
 			var yaw: float = float(c.yaw) - (PI if c.inst.giro else 0.0)

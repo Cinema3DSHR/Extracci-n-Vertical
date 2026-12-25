@@ -62,6 +62,8 @@ func _ready() -> void:
 	var vivos_s := 0.0
 	var hace := {}                           # en qué se les va el tiempo
 	var salas := {}
+	var limpio := []                         # cuánto del botín se llevaron, cada dos minutos
+	var limpio_t := 0.0
 	var cuartos := {}                        # cuántos cuartos distintos pisó cada uno
 	while p.transcurrido < seg and fin.is_empty():
 		var u := Time.get_ticks_usec()
@@ -72,9 +74,12 @@ func _ready() -> void:
 		if p.transcurrido > 3.0:
 			peor = maxf(peor, ms)
 		n += 1
+		if p.transcurrido >= limpio_t:
+			limpio_t += 120.0
+			limpio.append(_limpieza(p))
 		if OS.has_environment("SIGUE") and n % 45 == 0:
 			for b in p.gente:
-				if b.nombre == OS.get_environment("SIGUE") or (OS.get_environment("SIGUE") == "activos" and b.activo and b != p.yo):
+				if b.nombre == OS.get_environment("SIGUE") or (OS.get_environment("SIGUE") == "activos" and b.activo and b != p.yo) or (OS.get_environment("SIGUE") == "todos" and b != p.yo and b.vivo and not b.afuera):
 					print("%6.1f %s %s %s · %s c/%s · ruta %d/%d · ocup %.1f %s · %s v %.1f · blanco %s ve %s alerta %.1f huye %.1f vida %.0f" % [p.transcurrido, b.nombre, b.pos().snapped(Vector3.ONE * 0.1), g.map.nombre_amb(b.pos()), b.plan.get("t", "-"),
 						(b.plan.c.t + str(b.plan.pos.snapped(Vector3.ONE * 0.1))) if b.plan.has("c") else str(b.plan.get("pos", "")), b.ri, b.ruta.size(), b._ocup, b._ocup_que if b._ocup > 0 else "", b.a.posture, b.a.velocity.length(), b.blanco.nombre if b.blanco else "-", b.ve, b.alerta, b._huye_t, b.a.health])
 		for b in p.gente:
@@ -94,7 +99,7 @@ func _ready() -> void:
 			if b.activo:
 				activos += 1.0
 			if not per.has(b.nombre):
-				per[b.nombre] = {"p": b.perso, "eq": b.eq, "par": b.par != null, "piso": 0, "v": 0, "bajas": 0, "fin": "", "t": p.transcurrido, "arma": b.arma, "rev": {}}
+				per[b.nombre] = {"p": b.perso, "eq": b.eq, "par": "%s x%d%s" % [b.esc.estilo, b.esc.l.size(), " $$$" if b.rico else ""], "piso": 0, "v": 0, "bajas": 0, "fin": "", "t": p.transcurrido, "arma": b.arma, "rev": {}}
 			var q: Dictionary = per[b.nombre]
 			q.piso = maxi(q.piso, b.piso())
 			q.v = maxi(q.v, b.valor())
@@ -112,6 +117,20 @@ func _ready() -> void:
 				quieto[b] = 0.0 if d > 0.4 or espera else quieto.get(b, 0.0) + 1.0
 				if quieto[b] == 10.0:
 					trab[b.nombre + " %.0f" % p.transcurrido] = "%s %s plan=%s pos=%s ruta %d/%d act=%s ocup=%.1f guia=%s blanco=%s perd=%.1f huye=%.1f" % [b.pos(), g.map.nombre_amb(b.pos()), b.plan.get("t"), b.plan.get("pos"), b.ri, b.ruta.size(), b.activo, b._ocup, b.guia, b.blanco.nombre if b.blanco else "-", b.perdido_t, b._huye_t]
+	var us := 0
+	var nl := 0
+	var pico := 0
+	for _i in 600:                            # lo que cuesta un rival lejos del jugador, por cuadro
+		p.transcurrido += 1.0 / 30.0
+		for b in p.gente:
+			if b != p.yo and b.vivo and not b.afuera and not b.activo:
+				var u := Time.get_ticks_usec()
+				b.lejos(1.0 / 30.0)
+				var x := Time.get_ticks_usec() - u
+				us += x
+				pico = maxi(pico, x)
+				nl += 1
+	print("rival lejos: %.0f µs por cuadro cada uno (pico %d µs)" % [float(us) / maxf(nl, 1), pico])
 	var seg_r := (Time.get_ticks_msec() - t0) / 1000.0
 	print("%d cuadros en %.0f s reales (%.2f ms por cuadro, peor %.0f) · activos %.1f" % [n, seg_r, seg_r * 1000.0 / maxf(n, 1), peor, activos / maxf(n, 1)])
 	print("vivos adentro en promedio: %.1f" % (vivos_s / maxf(n, 1)))
@@ -121,9 +140,14 @@ func _ready() -> void:
 	hs.sort_custom(func(x, y): return x[0] > y[0])
 	print("en qué andan: ", " · ".join(hs.map(func(x): return "%s %.0f%%" % [x[1], x[0]])))
 	print("cuartos distintos: ", cuartos)
+	limpio.append(_limpieza(p))
+	print("LIMPIEZA cada 120 s (muebles %% / valor %%): ", "  ".join(limpio.map(func(x): return "%d/%d" % x)), "  · se extrajeron %d, cayeron %d" % [
+		per.values().filter(func(q): return q.fin == "SE EXTRAJO").size(), per.values().filter(func(q): return str(q.fin).begins_with("cayó")).size()])
+	if p.yo.m.get("cuenta") is Dictionary:
+		print("HICIERON: ", p.cuenta)
 	for m in per:
 		var q: Dictionary = per[m]
-		print("   %-16s %-10s %s entró %4.0f s · piso %2d · revisó %2s · juntó $%5d · bajas %d · %s%s · %s" % [m, q.p, "pareja" if q.par else "      ", q.t, q.piso, q.rev, q.v, q.bajas, q.arma, " (cambió)" if q.has("cambio") else "", q.fin if q.fin != "" else "sigue adentro"])
+		print("   %-20s %-10s %-18s entró %4.0f s · piso %2d · revisó %2s · juntó $%5d · bajas %d · %s%s · %s" % [m, q.p, q.par, q.t, q.piso, q.rev, q.v, q.bajas, q.arma, " (cambió)" if q.has("cambio") else "", q.fin if q.fin != "" else "sigue adentro"])
 	for q in trab:
 		print("   trabado: ", q, " ", trab[q])
 	var tot: int = per.size()
@@ -155,3 +179,22 @@ func _manejar(p) -> void:
 	y.tick(get_process_delta_time())
 	for n in get_tree().get_nodes_in_group("hud"):
 		pass
+
+## [% de muebles ya abiertos, % de lo que valen]. Sin contar lo que está bajo llave.
+func _limpieza(p) -> Array:
+	var n := 0.0
+	var h := 0.0
+	var v := 0.0
+	var w := 0.0
+	for k in range(0, p.torre.plantas + 1):
+		for s in p.torre.planta(k):
+			for c in s.botines:
+				if p.botin.en_llave(c):
+					continue
+				var i: float = p.interes(c.t)
+				n += 1.0
+				v += i
+				if c.hecho:
+					h += 1.0
+					w += i
+	return [roundi(100.0 * h / maxf(n, 1.0)), roundi(100.0 * w / maxf(v, 1.0))]

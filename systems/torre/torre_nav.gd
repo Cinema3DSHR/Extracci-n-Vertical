@@ -162,7 +162,7 @@ func recto(de: Vector3, hasta: Vector3) -> bool:
 			return false
 	return true
 
-func pisable(w: Vector3) -> bool:
+func pisable(w: Vector3, r2 := 0.42) -> bool:
 	var s = t.inst_en(w)
 	if s == null:
 		return false
@@ -172,7 +172,7 @@ func pisable(w: Vector3) -> bool:
 	for dx in [0, -1, 1]:
 		for dz in [0, -1, 1]:
 			for i in s.mod.nav.celdas.get(c + Vector3i(dx, 0, dz), PackedInt32Array()):
-				if Vector2(pts[i].x - q.x, pts[i].z - q.z).length_squared() < 0.42 and absf(pts[i].y - q.y) < 0.3:
+				if Vector2(pts[i].x - q.x, pts[i].z - q.z).length_squared() < r2 and absf(pts[i].y - q.y) < 0.3:
 					return true
 	return false
 
@@ -215,11 +215,24 @@ func buscar_cobertura(w: Vector3, amenaza: Vector3, radio := 7.0, ocupados := {}
 					mt = tipo
 	return [s.i * BASE + mejor if mejor >= 0 else -1, mt]
 
+## Un lugar al azar al lado de `q`, sin pared de por medio (en el mismo cuarto): para seguir a alguien o pararse junto a él.
+func al_lado(q: Vector3, radio: float) -> Vector3:
+	var am: Array = t.ambiente(q)
+	for _i in 7:
+		var w := azar_cerca(q, radio)
+		var o: Array = t.ambiente(w)
+		if o[1] == am[1] and o[0] == am[0]:
+			return w
+	var j := cerca(q)
+	return punto(j) if j >= 0 else q
+
 func azar_cerca(q: Vector3, radio: float) -> Vector3:
 	for _i in 12:
 		var g := randf() * TAU
 		var i := cerca(q + Vector3(cos(g), 0, sin(g)) * radio * sqrt(randf()))
-		if i >= 0 and absf(punto(i).y - q.y) < 1.0:
-			return punto(i)
+		if i >= 0:
+			var w := punto(i)
+			if absf(w.y - q.y) < 1.0 and Vector2(w.x - q.x, w.z - q.z).length() < radio + 0.8:      # afuera de la pared, «el más cercano» puede ser de la otra punta
+				return w
 	var j := cerca(q)
 	return punto(j) if j >= 0 else q

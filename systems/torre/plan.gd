@@ -11,8 +11,8 @@ const ALAS := {"deposito": [0.05, 1.0], "obra": [0.3, 0.8], "club": [0.15, 0.7],
 
 ## Contratos según el nivel del jugador: [nivel que pide, plantas, bots, minutos, multiplicador del botín, nombre].
 const CONTRATOS := [
-	[1, 4, 5, 12, 1.0, "RECONOCIMIENTO"], [5, 8, 7, 16, 1.25, "INCURSIÓN"], [10, 12, 9, 20, 1.5, "ASALTO"],
-	[15, 18, 11, 24, 1.8, "TORRE MEDIA"], [20, 24, 12, 28, 2.1, "TORRE ALTA"], [25, 30, 14, 34, 2.5, "NIGHTFALL TOTAL"]]
+	[1, 4, 7, 12, 1.0, "RECONOCIMIENTO"], [5, 8, 10, 16, 1.25, "INCURSIÓN"], [10, 12, 13, 20, 1.5, "ASALTO"],
+	[15, 18, 15, 24, 1.8, "TORRE MEDIA"], [20, 24, 17, 28, 2.1, "TORRE ALTA"], [25, 30, 18, 34, 2.5, "NIGHTFALL TOTAL"]]
 
 ## Lista de pisos: [{mods: [[módulo, girado], …], n: nombre}, …]
 static func planear(plantas: int, semilla: int) -> Array:
