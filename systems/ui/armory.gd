@@ -8,6 +8,8 @@ signal closed
 
 const CLASSES := [["pistol", "PISTOLAS"], ["smg", "SUBFUSILES"], ["rifle", "FUSILES"], ["shotgun", "ESCOPETAS"], ["dmr", "TIRADOR"], ["sniper", "PRECISIÓN"]]
 const K := preload("res://systems/ui/kit_ui.gd")
+const PZ := preload("res://systems/actor/piezas.gd")
+const TIENDA := preload("res://systems/inventory/tienda.gd")
 const INK := Color(0.93, 0.95, 0.97)          ## texto y líneas (sobre fondo noche)
 const PAPER := Color(0.055, 0.07, 0.09)
 const MUTED := Color(0.62, 0.68, 0.75)
@@ -404,6 +406,11 @@ func _set_class(c: String) -> void:
 	if ws.size() > 0:
 		_select(ws[0])
 
+## Las cifras del arma elegida, con las piezas que le pusiste.
+func _cifras() -> Dictionary:
+	var pz: Dictionary = TIENDA.piezas(sel)
+	return PZ.cifras(sel, pz) if not pz.is_empty() else Firearm.all_stats()[sel]
+
 func _select(id: String) -> void:
 	sel = id
 	cls = str(Firearm.all_stats()[id].get("class", cls))
@@ -414,6 +421,7 @@ func _select(id: String) -> void:
 		_op.weapons.clear()
 		var slot := Profile.slot_for(id)
 		_op.give_weapon(slot, id)
+		PZ.poner(_op.weapons.get(slot), TIENDA.piezas(id))      # se la ve con las piezas que le pusiste
 		_op.equip(slot)
 		_op.inp.aim_snap = true
 		_op.inp.aim = Vector2(1, 0.0)
@@ -429,7 +437,7 @@ func _refresh() -> void:
 		ch.queue_free()
 	for id in _weapons_of(cls):
 		_list.add_child(_fila(str(id)))
-	var s2: Dictionary = Firearm.all_stats()[sel]
+	var s2: Dictionary = _cifras()
 	_title.text = str(s2.name)
 	_sub.text = "%s · %s · nivel %d" % [str(s2.get("caliber", "")), _cls_name(str(s2.get("class", ""))), int(s2.tier)]
 	for ch in _bars.get_children():
