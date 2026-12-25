@@ -46,7 +46,7 @@ def campamento(M, x, z, y, rot):
     """Alguien vive escondido acá: catre, radio, farol, comida y un plano."""
     r = M.rnd; gr(M, x, z, y, rot, (V.catre, -0.35, 0, 90, {}))
     V.pon(M, [B(0, 0, 0, 0.44, 0.4, 0.4, "madera_palet"), INV(0, 0, 0, 0.44, 0.42, 0.4)] + V.s_radio(-0.06, 0.04, 0.4) + V.s_vela(0.14, -0.08, 0.4) + V.s_taza(0.12, 0.12, 0.4), *_en(x, z, rot, 1.05, -0.12), y, rot); a = math.radians(rot); V.hz(M, x, z, y + 0.75, rot, 1.05, 0.25, 12, VELA_, r_=5)
-    for k in range(4): V.botella_tirada(M, *_en(x, z, rot, r.uniform(-0.8, 1.2), r.uniform(0.6, 0.95)), y, r.uniform(0, 360), r.choice(["vidrio_verde", "vidrio"])) if k < 2 else V.papeles(M, *_en(x, z, rot, 0.3 * k - 0.4, 0.75), y, 2, 0.2)
+    for k in range(1): V.botella_tirada(M, *_en(x, z, rot, r.uniform(-0.8, 1.2), r.uniform(0.6, 0.95)), y, r.uniform(0, 360), r.choice(["vidrio_verde", "vidrio_verde"])) if k < 2 else V.papeles(M, *_en(x, z, rot, 0.3 * k - 0.4, 0.75), y, 2, 0.2)
 def _en(x, z, rot, lx, lz): a = math.radians(rot); return x + lx * math.cos(a) - lz * math.sin(a), z + lx * math.sin(a) + lz * math.cos(a)
 def velas(M, x, z, y, rot, n=5, r_=0.28):
     """Velas prendidas en el piso: luz baja y cálida que se ve desde lejos."""

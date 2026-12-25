@@ -115,6 +115,43 @@ func _en_piso(r: PackedVector3Array, a, i: int, b, j: int) -> void:
 		_sumar(r, nu, _local(nu, ni, pn))
 		_sumar(r, ala, _local(ala, pl, li))
 
+## DAR LA VUELTA: un camino que no sea el derecho y llegue al mismo lugar por otro lado (por otra puerta, por atrás de los muebles). Vacío si no hay otro que
+## valga la pena. Se le sube el costo a la mitad del camino corto, se busca de nuevo y se deja todo como estaba.
+func rodeo(de: Vector3, hasta: Vector3) -> PackedVector3Array:
+	var corto := camino(de, hasta)
+	if corto.size() < 5 or absf(de.y - hasta.y) > 1.0:
+		return PackedVector3Array()
+	var tocados := []
+	for f in [0.35, 0.5, 0.65, 0.8]:
+		var w: Vector3 = corto[int(corto.size() * f)]
+		var s = t.inst_en(w)
+		if s == null:
+			continue
+		var q: Vector3 = s.inv * w
+		var c: Vector3i = s.mod.celda(q)
+		for dx in [-1, 0, 1]:
+			for dz in [-1, 0, 1]:
+				for i in s.mod.nav.celdas.get(c + Vector3i(dx, 0, dz), PackedInt32Array()):
+					if (s.mod.nav.p as PackedVector3Array)[i].distance_to(q) < 1.9 and s.mod.nav.a.get_point_weight_scale(i) < 2.0:
+						s.mod.nav.a.set_point_weight_scale(i, 12.0)
+						tocados.append([s.mod.nav.a, i])
+	var r := camino(de, hasta)
+	for x in tocados:
+		x[0].set_point_weight_scale(x[1], 1.0)
+	var aparte := 0.0
+	for p in r:
+		var d := 1e9
+		for q in corto:
+			d = minf(d, p.distance_squared_to(q))
+		aparte = maxf(aparte, d)
+	return r if aparte > 9.0 and _largo(r) < _largo(corto) * 2.6 + 6.0 else PackedVector3Array()
+
+static func _largo(r: PackedVector3Array) -> float:
+	var l := 0.0
+	for i in range(1, r.size()):
+		l += r[i - 1].distance_to(r[i])
+	return l
+
 ## ¿Se puede ir derecho pisando siempre puntos del mapa?
 func recto(de: Vector3, hasta: Vector3) -> bool:
 	if absf(de.y - hasta.y) > 0.3:

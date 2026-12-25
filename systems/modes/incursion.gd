@@ -386,6 +386,8 @@ func avisar(b, quien) -> void:
 	if b.par != null and b.par.vivo and not b.par.afuera and not b.par.ve and b.par.pos().distance_to(b.pos()) < 14.0:
 		b.par.alerta = maxf(b.par.alerta, 4.0)
 		b.par._oido = quien.pos()
+		if b.par != yo and b.visto_t > 0.5:
+			b.par.apoyar(quien)
 
 func foco(b) -> Vector3:
 	if b.plan.has("mira"):
@@ -398,8 +400,11 @@ func descubrio(b, quien) -> void:
 	if quien == yo:
 		descubierto.emit(b)
 
-## Un rival cayó cerca de otro: a veces va a revisarle los bolsillos.
+## Un rival cayó cerca de otro: a veces va a revisarle los bolsillos; el que sabe esperar primero se queda vigilando el cuerpo, por si alguien viene a los tiros.
 func cayo_cerca(b, quien) -> void:
+	if _rng.randf() < b.q.espera * 0.55 and b.pos().distance_to(quien.pos()) < 16.0 and absf(b.pos().y - quien.pos().y) < 1.0:
+		b._acechar(quien.pos(), _rng.randf_range(6.0, 11.0) + b.q.espera * 8.0)
+		return
 	if _rng.randf() < b.q.codicia * 0.8:
 		for c in botin.sueltos:
 			if c.t == "cuerpo" and c.n == quien.nombre and not c.hecho:

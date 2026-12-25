@@ -60,6 +60,9 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	var peor := 0.0
 	var vivos_s := 0.0
+	var hace := {}                           # en qué se les va el tiempo
+	var salas := {}
+	var cuartos := {}                        # cuántos cuartos distintos pisó cada uno
 	while p.transcurrido < seg and fin.is_empty():
 		var u := Time.get_ticks_usec()
 		if juega and p.yo.vivo:
@@ -82,6 +85,12 @@ func _ready() -> void:
 					per[b.nombre].fin = "SE EXTRAJO"
 				continue
 			vivos_s += 1.0
+			var h: String = "pelea" if b.ve else ("manos" if b._ocup > 0.0 else ("rodea" if b.plan.get("rodeo", false) else ("busca" if int(b.plan.get("busca", 0)) > 0 else str(b.plan.get("t", "-")))))
+			hace[h] = int(hace.get(h, 0)) + 1
+			var cu: int = b._en_sala + 100000 * b.get_instance_id()
+			if not salas.has(cu):
+				salas[cu] = true
+				cuartos[b.nombre] = int(cuartos.get(b.nombre, 0)) + 1
 			if b.activo:
 				activos += 1.0
 			if not per.has(b.nombre):
@@ -106,6 +115,12 @@ func _ready() -> void:
 	var seg_r := (Time.get_ticks_msec() - t0) / 1000.0
 	print("%d cuadros en %.0f s reales (%.2f ms por cuadro, peor %.0f) · activos %.1f" % [n, seg_r, seg_r * 1000.0 / maxf(n, 1), peor, activos / maxf(n, 1)])
 	print("vivos adentro en promedio: %.1f" % (vivos_s / maxf(n, 1)))
+	var hs := []
+	for h in hace:
+		hs.append([hace[h] / maxf(vivos_s, 1.0) * 100.0, h])
+	hs.sort_custom(func(x, y): return x[0] > y[0])
+	print("en qué andan: ", " · ".join(hs.map(func(x): return "%s %.0f%%" % [x[1], x[0]])))
+	print("cuartos distintos: ", cuartos)
 	for m in per:
 		var q: Dictionary = per[m]
 		print("   %-16s %-10s %s entró %4.0f s · piso %2d · revisó %2s · juntó $%5d · bajas %d · %s%s · %s" % [m, q.p, "pareja" if q.par else "      ", q.t, q.piso, q.rev, q.v, q.bajas, q.arma, " (cambió)" if q.has("cambio") else "", q.fin if q.fin != "" else "sigue adentro"])

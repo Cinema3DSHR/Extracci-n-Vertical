@@ -88,6 +88,7 @@ func en_llave(c: Dictionary) -> bool:
 		c.cerrado = c.llave != "" or (a >= 0 and str(c.inst.mod.ambientes[a][6]) in ["BÚNKER", "Bóveda"])
 	return c.cerrado
 
+const LLENOS := ["caja_fuerte", "caja_armas", "caja_municion", "caja_militar", "caja_seguridad", "oro", "dinero", "arte", "entrega", "cuerpo", "suelo"]      ## éstos siempre traen algo
 func llenar(c: Dictionary) -> Array:
 	if c.items is Array:
 		return c.items
@@ -107,6 +108,9 @@ func llenar(c: Dictionary) -> Array:
 		var w: float = (float(e[1]) + (float(e[4]) * al if e.size() > 4 else 0.0) * mult) * float(dia.peso.get(e[0], 1.0))
 		ps.append(w)
 		total += w
+	if out.is_empty() and rng.randf() > float(c.inst.mod.d.get("lleno", 1.0)) and not c.t in LLENOS and not c.inst.has_meta("premio"):      # la torre amueblada tiene el doble de cajones, no el doble de botín
+		c.items = []
+		return c.items
 	var n := rng.randi_range(int(m.r[0]), int(m.r[1])) + (1 if rng.randf() < (mult * float(dia.mult) - 1.0) * 0.3 + (float(dia.mult) - 1.0) else 0)
 	for _i in n:
 		var x := rng.randf() * total
@@ -309,7 +313,7 @@ func frente(c: Dictionary) -> Vector3:
 					continue
 				var h := (Vector3(q.x - l.x, 0, q.z - l.z)).rotated(Vector3.UP, -yaw)
 				var borde := Vector2(maxf(absf(h.x) - float(c.d[0]) * 0.5, 0.0), maxf(absf(h.z) - float(c.d[2]) * 0.5, 0.0)).length()
-				var v := borde + Vector2(q.x - de.x, q.z - de.z).length() * 0.5 + (3.0 if am >= 0 and mod.ambiente(q) != am else 0.0)
+				var v := borde + Vector2(q.x - de.x, q.z - de.z).length() * 0.5 + (40.0 if am >= 0 and mod.ambiente(q) != am else 0.0)
 				if v < mv:
 					mv = v
 					mejor = q
