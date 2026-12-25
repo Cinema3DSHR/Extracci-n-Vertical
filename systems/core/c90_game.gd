@@ -208,6 +208,10 @@ func volver_jugador() -> void:
 	if hud_p:
 		hud_p.volvio()
 
+## En los modos que no son la incursión todos llevan lo mismo: casco balístico y portaplacas ligero, nuevos en cada aparición.
+func proteger(a) -> void:
+	a.armor = {"helmet": Gear.piece("helmet_2"), "vest": Gear.piece("vest_2")}
+
 func vestir(a) -> void:
 	EQUIPO.basico(a)
 	style_script.apply(a, Opt.estilo == 1 or style_always)
@@ -280,6 +284,8 @@ func _spawn_player() -> void:
 	EQUIPO.vestir(player, EQUIPO.de_perfil())
 	if partida and partida.has_method("equipar"):            # incursión: sale con lo que hay en el alijo
 		partida.equipar(player)
+	else:
+		proteger(player)
 	if partida:
 		player.team = 1
 		player.died.connect(func(info: Dictionary): partida.murio_jugador(info))

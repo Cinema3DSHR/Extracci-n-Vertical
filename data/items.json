@@ -2419,7 +2419,14 @@
   "value": 0,
   "icon": "it_tarjeta_roja"
  },
- "eq_helmet_1": {
+ "eq_belt_1": {"name": "Cinturón básico", "type": "equipo", "value": 0, "gear": "belt_1", "icon": "belt_1"},
+  "eq_belt_2": {"name": "Cinturón acolchado", "type": "equipo", "value": 0, "gear": "belt_2", "icon": "belt_2"},
+  "eq_belt_3": {"name": "Cinturón de combate", "type": "equipo", "value": 0, "gear": "belt_3", "icon": "belt_3"},
+  "eq_lateral_1": {"name": "Placas laterales", "type": "equipo", "value": 0, "gear": "lateral_1", "icon": "lateral_1"},
+  "eq_cuello_1": {"name": "Cuello balístico", "type": "equipo", "value": 0, "gear": "cuello_1", "icon": "cuello_1"},
+  "eq_hombros_1": {"name": "Hombreras balísticas", "type": "equipo", "value": 0, "gear": "hombros_1", "icon": "hombros_1"},
+  "eq_ingle_1": {"name": "Cubre ingle", "type": "equipo", "value": 0, "gear": "ingle_1", "icon": "ingle_1"},
+  "eq_helmet_1": {
   "name": "Casco ligero",
   "type": "equipo",
   "value": 0,

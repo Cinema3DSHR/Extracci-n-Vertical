@@ -163,6 +163,7 @@ func _crear_cuerpo(b) -> void:
 		a.add_to_group("enemies")
 	a.died.connect(func(info: Dictionary): _murio(b, info))
 	juego.npcs.append(a)
+	juego.proteger(a)
 	for o in gente:                                # los compañeros se atraviesan: nadie tapa una puerta
 		if o != b and o.a != null and is_instance_valid(o.a) and o.eq == b.eq:
 			a.add_collision_exception_with(o.a)
@@ -407,6 +408,7 @@ func _volver(b) -> void:
 		_crear_cuerpo(b)
 	_poner(b, p)
 	juego.vestir(b.a)
+	juego.proteger(b.a)
 
 # ------------------------------------------------------------------------------------------------ cuadro a cuadro
 

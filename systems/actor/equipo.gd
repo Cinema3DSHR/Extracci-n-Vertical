@@ -149,7 +149,7 @@ static func en_mano(a, id: String) -> BoneAttachment3D:
 
 # ------------------------------------------------------------------------------------------------ puesto
 
-## Viste a `a` con lo que diga `w`: {pack, helmet, vest, belt: id o "" · traje: tela del uniforme o ""}. Lo que no se nombra queda como está; sólo cambia lo que cambió.
+## Viste a `a` con lo que diga `w`: {pack, helmet, belt, ingle, hombros, cuello, lateral: id o "" · traje: tela del uniforme o ""}. Lo que no se nombra queda como está; sólo cambia lo que cambió.
 static func vestir(a, w: Dictionary, t := "") -> void:
 	if a.skel == null or not hay():
 		return
@@ -160,12 +160,10 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 	for k in ["pack", "helmet", "belt"]:
 		if w.has(k):
 			q[k] = str(w[k])
-	if w.has("vest"):                                              # el chaleco es el esculpido (con su tela); de nivel 2 para arriba suma placas
-		var n := int(str(w.vest).trim_prefix("vest_"))
-		q["ingle"] = "placa_1" if n >= 2 else ""
-		q["hombro_i"] = "placa_2" if n >= 3 else ""
-		q["hombro_d"] = q.hombro_i
-		q["cuello"] = "placa_3" if n >= 4 else ""
+	for k in [["ingle", ["ingle"], "placa_1"], ["hombros", ["hombro_i", "hombro_d"], "placa_2"], ["cuello", ["cuello"], "placa_3"], ["lateral", ["lateral"], "placa_4"]]:
+		if w.has(k[0]):                                           # el chaleco es el esculpido (con su tela); las demás protecciones se le suman
+			for z in k[1]:
+				q[z] = k[2] if str(w[k[0]]) != "" else ""
 	for k in q:
 		var id := str(q[k])
 		var nodo: BoneAttachment3D = a.skel.get_node_or_null("Equipo_" + k)
@@ -192,11 +190,14 @@ static func basico(a) -> void:
 		_colgar(a, k[0], k[1], DE_BASE.get(str(a.character_id), "negro"))
 
 static func de_perfil() -> Dictionary:
-	var o := {"pack": "", "helmet": "", "vest": "", "belt": "", "traje": traje()}
-	for k in ["pack", "helmet", "vest", "belt"]:
-		var p = Profile.worn.get(k)
-		if p is Dictionary:
-			o[k] = str(p.id)
+	return de_piezas(Profile.worn.values(), traje())
+
+## De una lista de piezas {id, dur} a lo que hay que ponerle encima.
+static func de_piezas(l: Array, u := "") -> Dictionary:
+	var o := {"pack": "", "helmet": "", "belt": "", "ingle": "", "hombros": "", "cuello": "", "lateral": "", "traje": u}
+	for p in l:
+		if p is Dictionary and o.has(str(Gear.def(str(p.id)).kind)):
+			o[str(Gear.def(str(p.id)).kind)] = str(p.id)
 	return o
 
 ## Al perder un brazo o una pierna, lo que colgaba de ahí se va con ella.
@@ -283,7 +284,7 @@ static func _sin_pistolera(m: MeshInstance3D, id: String) -> void:
 	for i in mats.size():
 		m.set_surface_override_material(i, mats[i])
 
-const HUESO := {"pack": "Spine2", "helmet": "Head", "belt": "Hips", "ingle": "Hips", "funda": "RightUpLeg", "hombro_i": "LeftArm", "hombro_d": "RightArm", "cuello": "Spine2"}
+const HUESO := {"pack": "Spine2", "helmet": "Head", "belt": "Hips", "ingle": "Hips", "funda": "RightUpLeg", "hombro_i": "LeftArm", "hombro_d": "RightArm", "cuello": "Spine2", "lateral": "Spine1"}
 
 static func _colgar(a, k: String, id: String, t: String) -> void:
 	var sk: Skeleton3D = a.skel
@@ -332,6 +333,8 @@ static func _colgar(a, k: String, id: String, t: String) -> void:
 			o = h
 		"cuello":
 			o = de.call("Neck")
+		"lateral":
+			o = Vector3((de.call("Hips") as Vector3).x, 1.17, (de.call("Hips") as Vector3).z)
 		_:
 			o = de.call("Head")
 	var rest := x * sk.get_bone_global_rest(hueso)

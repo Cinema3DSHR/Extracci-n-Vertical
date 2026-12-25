@@ -31,9 +31,12 @@ R = {
  "nf_carton": (2, 0.7, -19, (500, 7000), 0), "nf_lata": (2, 0.7, -17, (500, 6000), 0), "nf_caja_fuerte": (1, 1.7, -15, (200, 4000), 0), "nf_heladera": (1, 0.8, -18, (300, 5000), 0), "nf_billetes": (2, 0.7, -18, (800, 8000), 0),
  "nf_oro": (2, 0.6, -15, (400, 5000), 0), "nf_registradora": (1, 0.8, -17, (600, 7000), 0), "nf_mochila": (2, 0.8, -19, (800, 8000), 0),
  "me_dan": (3, 0.5, -11, (100, 1800), 1), "me_dan_casco": (2, 0.5, -12, (300, 4000), 1),
+ "placa_frena": (3, 0.45, -11, (200, 4000), 1), "placa_rota": (2, 0.7, -11, (500, 7000), 0), "casco_frena": (2, 0.4, -12, (300, 4500), 1), "nf_vidrio": (3, 1.5, -10, (1200, 10000), 0), "nf_vidrio_raja": (2, 0.5, -12, (900, 9000), 0),
+ "nf_vidrio_pisa": (4, 0.35, -17, (900, 9000), 0), "nf_telefono": (1, 2.9, -18, (500, 5000), 0), "nf_alarma": (1, 2.9, -17, (300, 4000), 0), "nf_crujido": (3, 1.9, -20, (80, 2500), 0), "nf_torniquete": (1, 1.5, -18, (500, 8000), 0),
+ "nf_inyeccion": (1, 0.6, -18, (800, 9000), 0), "nf_pastillas": (1, 0.7, -19, (900, 9000), 0), "nf_placa_pone": (1, 1.3, -17, (400, 7000), 0), "nf_pieza": (2, 0.8, -17, (600, 7000), 0),
 }
 # lazos (OGG): se cruza el final con el principio, así el corte no se oye.   nombre: (segundos de cruce, nivel RMS en dB, corte de graves)
-LAZO = {"nf_heli": (1.5, -17, 45), "nf_ambiente": (3.0, -30, 90)}
+LAZO = {"nf_heli": (1.5, -17, 45), "nf_ambiente": (3.0, -30, 90), "nf_viento": (2.0, -25, 60)}
 def lazo(src, n, cruce, nivel, grave):
     x = np.frombuffer(subprocess.run(["ffmpeg", "-v", "error", "-i", f"{src}/{n}__0.mp3", "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"], capture_output=True).stdout, np.float32).astype(np.float64)
     x = sosfiltfilt(butter(2, grave, "high", fs=SR, output="sos"), x)[int(SR * 0.4):-int(SR * 0.4)]; c = int(SR * cruce); t = np.linspace(0, np.pi / 2, c)

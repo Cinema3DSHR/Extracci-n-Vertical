@@ -53,6 +53,9 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 				if actor.process_mode == Node.PROCESS_MODE_DISABLED:
 					actor.process_mode = Node.PROCESS_MODE_INHERIT          # estaba dormido por lejanía: que sienta el tiro (y que caiga si se muere)
 				actor.take_damage(info)
+			if int(info.get("freno", -1)) == 2:                   # la placa o el casco la frenó: sin sangre y no sigue hacia el que está atrás
+				end = point
+				break
 			Fx.impact(point, -dir, "flesh")
 			var root: Node = tree.current_scene if tree.current_scene else tree.root
 			Blood3.splat(root, point, dir, dmg)

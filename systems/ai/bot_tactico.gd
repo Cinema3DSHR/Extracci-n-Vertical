@@ -5,6 +5,7 @@ extends RefCounted
 ## Lejos del jugador y fuera de su vista no se anima nada: `lejos()` lo mueve y resuelve los tiroteos con cuentas simples (casi gratis).
 ## Lo maneja systems/modes/partida.gd. Sin class_name (paquete de código).
 
+const PROTE := preload("res://systems/actor/proteccion.gd")
 const PASOS := preload("res://systems/audio/c90_pasos.gd")
 const SONS := preload("res://systems/audio/c90_sonidos.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
@@ -411,7 +412,7 @@ func lejos(dt: float) -> void:
 func herido_lejos(dano: float, por) -> void:
 	if not vivo:
 		return
-	a.health -= dano
+	a.health -= dano * PROTE.simulada(a, por.a.weapon() if por.a != null else null, pos().distance_to(por.pos()), dano)
 	alerta = 5.0
 	_oido = por.pos()
 	if a.health <= 0.0:

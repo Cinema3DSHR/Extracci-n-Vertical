@@ -1,6 +1,6 @@
 extends Control
 ## LO QUE SE SIENTE AL PEGAR Y AL RECIBIR (en todos los mapas y modos):
-##  * marca de impacto en el lugar exacto donde pegó la bala: blanca al cuerpo, ámbar a la cabeza, roja al abatir (100 ms y se va), con su sonido;
+##  * marca de impacto en el lugar exacto donde pegó la bala: blanca al cuerpo, ámbar a la cabeza, roja al abatir, celeste y cerrada si lo frenó la protección, con su sonido;
 ##  * arco que señala de qué lado te tiraron, y la vista que se sacude para el lado contrario;
 ##  * con poca vida, marco rojo fino que late y el corazón de fondo.
 ## Sólo líneas: nada transparente a pantalla completa. Lo crea c90_game. Sin class_name (paquete de código).
@@ -12,7 +12,7 @@ var _arcos: Array = []                      ## [posición del que tiró, edad, f
 var _busca := 0.0
 var _late := 0.0
 var _vida := 1.0
-const DURA := [0.16, 0.24, 0.42]
+const DURA := [0.16, 0.24, 0.42, 0.20]
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -56,7 +56,14 @@ func _pego(info: Dictionary, victima) -> void:
 		var de: Vector3 = q.global_position if q is Node3D and is_instance_valid(q) else yo.global_position - d * 6.0
 		if str(info.get("type", "")) in ["bullet", "fragment"]:            # se siente adentro del chaleco (o del casco), no como un tiro ajeno
 			var f := clampf(float(info.get("final_damage", 20.0)) / 40.0, 0.3, 1.0)
-			Sfx.play_ui("me_dan_casco" if str(info.get("bone", "")).to_lower().contains("head") else "me_dan", lerpf(-9.0, -2.0, f))
+			if int(info.get("freno", -1)) == 2:                     # lo frenó: el golpe adentro, el zumbido si fue el casco y el aire que falta
+				Sfx.play_ui("me_dan_casco" if str(info.get("pieza", "")) == "helmet" else "me_dan", -1.0)
+				if randf() < 0.5:
+					Sfx.play_ui("breath_fast", -12.0)
+			else:
+				Sfx.play_ui("impact_flesh", lerpf(-8.0, -2.0, f))
+			if info.has("rota"):
+				Sfx.play_ui("placa_rota", -2.0)
 		if str(info.get("type", "")) != "fall":
 			for m in _arcos:
 				if (m[0] as Vector3).distance_to(de) < 3.0:
@@ -65,18 +72,23 @@ func _pego(info: Dictionary, victima) -> void:
 					return
 			_arcos.append([de, 0.0, clampf(float(info.get("final_damage", 20.0)) / 40.0, 0.4, 1.0)])
 		if juego.camera and juego.camera.has_method("golpe"):
-			juego.camera.golpe(d, clampf(float(info.get("final_damage", 20.0)) / 30.0, 0.4, 1.6))
+			juego.camera.golpe(d, clampf(float(info.get("final_damage", 20.0)) / 30.0, 1.1 if int(info.get("freno", -1)) == 2 else 0.5, 1.8))
 		return
 	if info.get("shooter") != yo or not (str(info.get("type", "")) in ["bullet", "fragment", "blast", "knife"]):
 		return
 	if not info.has("lethal"):                                       # ya estaba caído: sin marca
 		return
 	var cabeza: bool = str(info.get("zone", "")) in ["head", "neck"]
-	var clase := 2 if bool(info.lethal) else (1 if cabeza else 0)
+	var frenada := int(info.get("freno", -1)) == 2
+	var clase := 2 if bool(info.lethal) else (3 if frenada else (1 if cabeza else 0))
 	_marcas.append([info.get("point", victima.global_position + Vector3.UP * 1.2), clase, 0.0])
 	if _marcas.size() > 6:
 		_marcas.pop_front()
-	Sfx.play_ui("hitmarker", -9.0 if clase == 0 else -5.0, 1.0 if clase == 0 else (1.25 if clase == 1 else 0.8))
+	Sfx.play_ui("hitmarker", -9.0 if clase in [0, 3] else -5.0, [1.0, 1.25, 0.8, 0.62][clase])
+	if frenada:
+		Sfx.play_ui("casco_frena" if str(info.get("pieza", "")) == "helmet" else "placa_frena", -10.0)
+	if info.has("rota"):
+		Sfx.play_ui("placa_rota", -5.0)
 	if clase == 2:
 		Sfx.play_ui("headshot" if cabeza else "one_down", -8.0 if cabeza else -11.0)
 
@@ -89,10 +101,10 @@ func _draw() -> void:
 			continue
 		var c := cam.unproject_position(m[0])
 		var t: float = m[2] / DURA[m[1]]
-		var col: Color = [Color.WHITE, K.FUERTE, K.ROJO][m[1]]
+		var col: Color = [Color.WHITE, K.FUERTE, K.ROJO, K.AZUL][m[1]]
 		var a := 1.0 - t * t
-		var r0: float = lerpf(5.0, 9.0, t) + m[1] * 1.5
-		var r1: float = r0 + 8.0 + m[1] * 3.0
+		var r0: float = lerpf(5.0, 9.0, t) + (m[1] * 1.5 if m[1] < 3 else 0.0)
+		var r1: float = r0 + (8.0 + m[1] * 3.0 if m[1] < 3 else 6.0)
 		for i in 4:
 			var u := Vector2.from_angle(PI * 0.25 + i * PI * 0.5)
 			draw_line(c + u * r0, c + u * r1, Color(0, 0, 0, a * 0.7), 4.5)

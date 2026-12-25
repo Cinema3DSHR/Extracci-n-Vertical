@@ -90,6 +90,22 @@ S = {
     "nf_ambiente": (18.0, 1, "Empty office building at night, very quiet room tone, faint air conditioning, distant muffled city hum, seamless ambience, no music, no voices"),
     "me_dan": (0.7, 6, "Bullet slamming into a ballistic vest plate heard from inside the body, deep punchy chest thud with a short breath knocked out" + F),
     "me_dan_casco": (0.7, 4, "Bullet glancing off a ballistic helmet heard from inside, hard hollow crack with a short metallic ring" + F),
+    # --- protección, vidrios, curación y sucesos del edificio
+    "placa_frena": (0.7, 5, "Rifle bullet stopped by a ceramic body armor plate on a person a few meters away, hard dense clack with a dull thump, no ricochet whine" + F),
+    "placa_rota": (0.9, 5, "Ceramic ballistic plate shattering, sharp dry crack and small tile fragments crumbling inside fabric" + F),
+    "casco_frena": (0.6, 5, "Bullet striking an aramid combat helmet from a few meters away, short hard knock, hollow composite tock" + F),
+    "nf_vidrio": (1.6, 6, "Large office window pane shattering from a gunshot, bright burst of glass and shards raining on a tiled floor" + F),
+    "nf_vidrio_raja": (0.6, 4, "Bullet punching a hole in thick window glass, sharp crack with spiderweb fracture, glass stays in the frame" + F),
+    "nf_vidrio_pisa": (0.5, 6, "One boot step crunching on broken window glass shards on a hard floor" + F),
+    "nf_viento": (12.0, 1, "Wind on the outside ledge of a very tall building at night, low steady gusts, far city hum below, constant, no music, no voices"),
+    "nf_telefono": (3.0, 3, "Office desk phone ringing in an empty office at night, two rings, realistic electronic ringer" + F),
+    "nf_alarma": (3.0, 3, "Building security alarm siren indoors, slow two tone electronic wail, slightly distant" + F),
+    "nf_crujido": (2.0, 5, "Tall building structure settling at night, low distant metallic creak and a soft knock in the pipes" + F),
+    "nf_torniquete": (1.6, 4, "Combat tourniquet applied: strap pulled tight, velcro ripping and a plastic windlass rod turned and locked" + F),
+    "nf_inyeccion": (0.8, 4, "Auto-injector used: plastic cap pops off, spring loaded click and a tiny hiss" + F),
+    "nf_pastillas": (0.8, 4, "Pill blister opened, two pills popped out of foil quickly" + F),
+    "nf_placa_pone": (1.4, 4, "Sliding a ballistic plate into a plate carrier, velcro flap ripped open, dense plate pushed in and flap pressed closed" + F),
+    "nf_pieza": (1.0, 4, "Mounting an optic on a rifle rail: metal clamp slides on and a small lever snaps locked" + F),
 }
 
 def pedir(q):

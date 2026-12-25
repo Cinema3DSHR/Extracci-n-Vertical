@@ -32,6 +32,7 @@ class Inst extends RefCounted:
 	var giro := false
 	var xf := Transform3D.IDENTITY
 	var inv := Transform3D.IDENTITY
+	var junto := []                       ## por ambiente: los que comparten su luz (el mismo espacio, sin pared en el medio)
 	var luz := PackedVector4Array()       ## por ambiente: tinte de lo apagado (rgb) y cuánto está prendida (a)
 	var on := PackedByteArray()           ## llave de luz
 	var falla := {}                       ## ambiente → fase: tubo que titila
@@ -132,15 +133,27 @@ func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
 		if am >= 0:
 			conllave[am] = true
 			s.llaves.append({"amb": am, "c": s.xf * Vector3(float(q.c[0]), float(q.c[1]), float(q.c[2]))})
+	for a in s.mod.ambientes.size():                         # los que son un mismo espacio (barra, pista y escenario) comparten la llave
+		s.junto.append([a])
+	for q in s.mod.d.get("juntos", []):
+		var g: Array = s.junto[int(q[0])]
+		if not int(q[1]) in g:
+			g.append_array(s.junto[int(q[1])])
+			for a in g:
+				s.junto[a] = g
 	# qué arranca a oscuras: en las alas, cuatro de cada diez; en el núcleo y la base, menos (siempre se ve por dónde ir)
 	for a in conllave:
 		var nom: String = s.mod.ambientes[a][6]
 		var p := 0.4 if tipo == "ala" else (0.0 if nom.begins_with("Ascensor") else 0.22)
 		if k == 0 and nom in ["Hall", "Hall sur"]:
 			p = 0.0
+		if s.junto[a].any(func(o): return o < a and conllave.has(o)):
+			continue                                          # ya lo decidió otra llave del mismo espacio
 		if rng.randf() < p:
-			s.on[a] = 0
-			s.luz[a] = EMERGENCIA if tipo != "ala" and rng.randf() < 0.35 else APAGADO
+			var l0 := EMERGENCIA if tipo != "ala" and rng.randf() < 0.35 else APAGADO
+			for o in s.junto[a]:
+				s.on[o] = 0
+				s.luz[o] = l0
 		elif tipo != "azotea" and rng.randf() < 0.06:
 			s.falla[a] = rng.randf() * 10.0
 	for q in s.mod.d.vivas:
@@ -515,10 +528,12 @@ func loaded_count() -> int:
 
 ## Prende o apaga un ambiente.
 func llave_luz(s: Inst, a: int, quien = null) -> void:
-	s.on[a] = 0 if s.on[a] == 1 else 1
-	s.falla.erase(a)
-	if apagon <= 0.0:                                      # sin corriente la llave se mueve igual, pero no pasa nada hasta que vuelva
-		_cambian[[s.i, a]] = 0.0
+	var on := 0 if s.on[a] == 1 else 1
+	for o in s.junto[a]:
+		s.on[o] = on
+		s.falla.erase(o)
+		if apagon <= 0.0:                                  # sin corriente la llave se mueve igual, pero no pasa nada hasta que vuelva
+			_cambian[[s.i, o]] = 0.0
 	cambio_luz.emit(s, a, s.on[a] == 1, quien)
 
 var _cambian := {}                       ## [instancia, ambiente] → segundos desde el cambio

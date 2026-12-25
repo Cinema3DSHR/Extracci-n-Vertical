@@ -9,6 +9,7 @@ signal ruido(donde: Vector3, fuerza: float, tipo: String)       ## algo que el j
 signal descubierto(b)                          ## un rival te acaba de ver
 signal pista(texto: String)
 
+const PROTE := preload("res://systems/actor/proteccion.gd")
 const ESPACIO := preload("res://systems/audio/espacio.gd")
 const HUMANO := preload("res://systems/ai/bot_humano.gd")
 const RIV := preload("res://systems/ai/rivales.gd")
@@ -102,6 +103,9 @@ func equipar(p) -> void:
 				w.reserve = w.mag_cap() * 2
 			_armas_ini.append(w.id)
 	Profile.end_batch()
+	for k in PROTE.KINDS:
+		if Profile.worn.get(k) is Dictionary:
+			p.armor[k] = Profile.worn[k]
 	EQUIPO.vestir(p, EQUIPO.de_perfil())
 	equipado = true
 
@@ -157,7 +161,7 @@ func armar(jugador) -> void:
 			var mo: int = [1, 2, 2, 3, 4][_rng.randi() % 5]
 			b.lugares = Gear.def("pack_%d" % mo).slots
 			var ropa := _tela_de(b)
-			b.set_meta("equipo", {"pack": Gear.piece("pack_%d" % mo), "helmet": _proteccion("helmet", 0.0), "vest": _proteccion("vest", 0.35)})
+			b.set_meta("equipo", {"pack": Gear.piece("pack_%d" % mo), "helmet": _proteccion("helmet", 0.0), "vest": _proteccion("vest", 0.35), "belt": Gear.piece("belt_%d" % (1 + _rng.randi() % 3)), "extra": _extras()})
 			b.meds = _rng.randi_range(1, 3)
 			b.gran = _rng.randi_range(0, 1) + (1 if b.q.granada > 0.6 else 0)
 			_ganas(b)
@@ -183,6 +187,17 @@ func _proteccion(k: String, menos: float) -> Variant:
 	q.dur = roundf(float(q.dur) * _rng.randf_range(0.45, 1.0))
 	return q
 
+## Cuello, hombreras, cubre ingle y placas laterales: caras; las llevan pocos, y más en los contratos altos.
+func _extras() -> Array:
+	var p := 0.05 + PLAN.CONTRATOS.find(contrato) * 0.055
+	var o := []
+	for k in ["hombros", "ingle", "cuello", "lateral"]:
+		if _rng.randf() < p:
+			var q := Gear.piece(k + "_1")
+			q.dur = roundf(float(q.dur) * _rng.randf_range(0.5, 1.0))
+			o.append(q)
+	return o
+
 ## Los que van juntos usan la misma tela.
 var _tela0 := 0
 func _tela_de(b) -> String:
@@ -191,11 +206,11 @@ func _tela_de(b) -> String:
 
 func _ponerle(b, t: String) -> void:
 	var q: Dictionary = b.get_meta("equipo")
-	EQUIPO.vestir(b.a, {"pack": str(q.pack.id), "helmet": str(q.helmet.id) if q.helmet != null else "", "traje": t if (b.eq + _tela0) % 5 < 3 else ""}, t)
 	b.a.armor.clear()
-	for k in ["helmet", "vest"]:
-		if q[k] != null:
-			b.a.armor[k] = q[k]
+	for k in [q.helmet, q.vest] + q.extra:
+		if k != null:
+			b.a.armor[str(Gear.def(str(k.id)).kind)] = k
+	EQUIPO.vestir(b.a, EQUIPO.de_piezas(b.a.armor.values() + [q.pack, q.belt], t if (b.eq + _tela0) % 5 < 3 else ""), t)
 
 func _arma_de(b) -> String:
 	var l := []
@@ -547,7 +562,7 @@ func _ponerse(c: Dictionary, i: int) -> String:
 	if vieja is Dictionary:
 		c.items.append(["eq_" + str(vieja.id), 1, float(vieja.dur)])
 	Profile.worn[kind] = q
-	if kind != "pack":
+	if not kind in ["pack", "belt"]:
 		p.armor[kind] = q
 	Profile._fit_contents()
 	EQUIPO.vestir(p, EQUIPO.de_perfil())
@@ -958,11 +973,11 @@ func _perder(p, r: Dictionary) -> void:
 			Profile.owned.erase(e)
 			r.perdido.append(str(Firearm.all_stats()[e].name))
 		Profile.equipped[s] = "m4a1" if s == "primary" else "m1911"
-	for k in ["helmet", "vest", "pack"]:
+	for k in PROTE.KINDS + ["pack", "belt"]:
 		var q = Profile.worn.get(k)
 		if q is Dictionary and int(Gear.def(str(q.id)).lvl) > 1:
 			r.perdido.append(str(Gear.def(str(q.id)).name))
-		if k == "helmet":
+		if not k in ["vest", "pack", "belt"]:
 			Profile.worn.erase(k)
 		else:
 			Profile.worn[k] = Gear.piece(k + "_1")

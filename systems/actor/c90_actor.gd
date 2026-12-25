@@ -6,6 +6,7 @@ extends Actor
 ##  * los disparos salen por C90Shots (rayo horizontal a la altura del cañón; puede dar en cabeza, torso o piernas según la zona de impacto).
 ## Sin class_name (se carga con preload): viaja en el paquete de código, sin APK nueva.
 
+const PROTE := preload("res://systems/actor/proteccion.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 const IKS := preload("res://systems/actor/c90_arm_ik.gd")
@@ -1690,7 +1691,34 @@ var protegido := 0.0
 func take_damage(info: Dictionary) -> void:
 	if protegido > 0.0:
 		return
+	if str(info.get("type", "")) == "blast":                      # esquirlas y onda: lo que lleve puesto en el torso y la cabeza las frena
+		var v := (0.16 if armor.get("vest") is Dictionary and float(armor.vest.get("dur", 0.0)) > 0.0 else 0.0) + (0.12 if armor.get("helmet") is Dictionary and float(armor.helmet.get("dur", 0.0)) > 0.0 else 0.0)
+		info["damage"] = float(info.get("damage", 0.0)) * (1.0 - v)
 	super.take_damage(info)
+	if Blood.instance and "muda" in Blood.instance:
+		Blood.instance.muda = false
+
+## La cuenta de la protección (systems/actor/proteccion.gd) reemplaza al porcentaje fijo de Actor. Si la pieza frenó la bala: sin sangre, chispa o pelusa, golpe seco y quedarse sin aire.
+func _armor_absorb(zone: String, amount: float, info: Dictionary) -> float:
+	var r: float = PROTE.absorbe(self, zone, amount, info)
+	var fr := int(info.get("freno", -1))
+	if fr < 0:
+		return r
+	var p: Vector3 = info.get("point", global_position + Vector3.UP * 1.2)
+	var dura: bool = str(info.pieza) in ["helmet", "df", "dt", "lateral"] and str((armor.get("vest", {}) as Dictionary).get("id", "")) != "vest_1"
+	if fr == 2:
+		if Blood.instance and "muda" in Blood.instance:
+			Blood.instance.muda = true
+		Fx.emit("spark" if dura else "dust", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 0.45)
+		stunned = maxf(stunned, 0.45 if str(info.pieza) == "helmet" else 0.12)
+	if not is_player:
+		ESPACIO.sonar("casco_frena" if str(info.pieza) == "helmet" else ("placa_frena" if dura else "me_dan"), p, -3.0 if fr == 2 else -9.0, 1.0, 6.0, self)
+	if info.has("rota"):
+		ESPACIO.sonar("placa_rota", p, 0.0, 1.0, 9.0, self)
+		Fx.emit("dust", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 1.0)
+		if is_player:
+			get_tree().call_group("hud", "toast", "%s ROTA" % PROTE.NOMBRE[info.rota] if not str(info.rota) in ["helmet", "vest", "cuello", "ingle"] else "%s ROTO" % PROTE.NOMBRE[info.rota])
+	return r
 
 func revivir(donde: Vector3) -> bool:
 	shoulder_left = false                    # vuelve con el arma en el hombro de siempre
