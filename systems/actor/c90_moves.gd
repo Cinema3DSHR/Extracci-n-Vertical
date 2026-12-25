@@ -279,7 +279,7 @@ static func pump_frame(w: Firearm, xf: Transform3D, c: float) -> Dictionary:
 
 # ------------------------------------------------------------------------------------------------ SACAR / GUARDAR
 
-const FUNDA := Vector3(0.115, 0.075, 0.0)      ## empuñadura de la pistola guardada: hacia afuera, hacia abajo y hacia adelante del muslo derecho (m)
+const FUNDA := Vector3(0.140, 0.066, 0.006)    ## pistola guardada, desde la cadera derecha (m): hacia afuera, la empuñadura hacia abajo y el cañón hacia adelante (adentro de assets/equipo/funda_1)
 ## Dónde queda el arma guardada: fusil cruzado en la espalda (boca arriba, de plano), pistola en la funda del muslo derecho.
 static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	var r: Vector3 = B.r
@@ -296,7 +296,8 @@ static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 		fu = fu.normalized()
 		var ad := fu.cross(ab).normalized() * (1.0 if fu.cross(ab).dot(Vector3.UP.cross(md - mi)) >= 0.0 else -1.0)
 		var bp := Basis.looking_at(ab, ad)
-		return Transform3D(bp, md + fu * FUNDA.x + ab * FUNDA.y + ad * FUNDA.z - bp * w.grip)
+		var gr: Vector3 = bp * w.grip
+		return Transform3D(bp, md + fu * (FUNDA.x * float(a.get_meta("funda", 1.0)) - gr.dot(fu)) + ab * (FUNDA.y - gr.dot(ab)) + ad * (FUNDA.z - (bp * w.muzzle).dot(ad)))
 	# en el marco del PECHO (no del mundo): agachado o inclinado, el fusil sigue la espalda y no se clava en la cintura
 	var sk: Skeleton3D = a.skel
 	var gx := sk.global_transform

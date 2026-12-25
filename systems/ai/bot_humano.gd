@@ -5,6 +5,7 @@ extends "res://systems/ai/bot_tactico.gd"
 ## Sigue la misma simulación aunque nadie lo mire: lejos del jugador se mueve con cuentas (lejos()); cerca, con el cuerpo de verdad (tick()).
 ## Lo maneja systems/modes/incursion.gd. Sin class_name (paquete de código).
 
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const RIV := preload("res://systems/ai/rivales.gd")
 
 var torre
@@ -88,6 +89,7 @@ func se_nota(r, d: float) -> float:
 		k = 1.0
 	if r.a.posture != "stand" and vel < 0.6:
 		k *= 0.72
+	k *= EQUIPO.disimula(r.a, cl)                             # el traje del color del lugar ayuda
 	return clampf(k, 0.1, 1.0) if d > 1.8 else 1.0
 
 var _ciego_t := 0.0                    ## se está yendo: no se da vuelta a mirar

@@ -1,5 +1,5 @@
-// MOCHILAS Y CASCOS: una tela de camuflaje (assets/equipo/camo_*, en metros por UV2) con el detalle horneado de cada pieza (tools/equipo/equipo.py):
-// tex_d: R tono (0,5 = neutro: pliegues, costuras, oclusión) · G qué es tela y qué es hebilla, goma o vidrio · B brillo. Sin luces del motor: la luz fija de los personajes.
+// MOCHILAS, CASCOS, CINTURONES, PLACAS Y PISTOLERA: una tela de camuflaje (assets/equipo/camo_*, en metros por UV2) con el detalle horneado de cada pieza (tools/equipo/equipo.py):
+// tex_d: R tono (0,5 = neutro: pliegues, costuras, oclusión) · G qué es tela y qué es hebilla, goma o vidrio · B brillo · A 0 = la cruz del botiquín (rojo o blanco según G). Sin luces del motor: la luz fija de los personajes.
 shader_type spatial;
 render_mode unshaded, cull_back;
 instance uniform vec3 luz_sala = vec3(1.0);
@@ -19,11 +19,11 @@ void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
-	vec3 d = texture(tex_d, UV).rgb;
+	vec4 d = texture(tex_d, UV);
 	vec3 t = texture(tex_n, UV).xyz * 2.0 - 1.0;
 	t.z = sqrt(max(1.0 - dot(t.xy, t.xy), 0.0));
 	vec3 n = normalize(wt * t.x + wb * t.y + normalize(wn) * t.z);
-	vec3 c = mix(duro, texture(camo, UV2 * trama).rgb, d.g) * d.r * 2.0;
+	vec3 c = mix(mix(vec3(0.50, 0.012, 0.012), vec3(0.78, 0.77, 0.73), d.g), mix(duro, texture(camo, UV2 * trama).rgb, d.g), d.a) * d.r * 2.0;
 	vec3 l = normalize(vec3(-0.45, 0.75, 0.6));
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	float sh = 0.52 + 0.50 * smoothstep(-0.7, 0.9, dot(n, l));

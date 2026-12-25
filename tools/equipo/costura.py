@@ -2,9 +2,9 @@
 import bpy, bmesh, math
 from mathutils import Vector, Matrix, noise
 from mathutils.bvhtree import BVHTree
-TELA, CINTA, PLAST, METAL, GOMA, COLCHON, VIDRIO = range(7)
+TELA, CINTA, PLAST, METAL, GOMA, COLCHON, VIDRIO, ROJO, BLANCO = range(9)
 # material: (tono, es tela, brillo)
-MAT = {TELA: (0.50, 1.0, 0.05), CINTA: (0.43, 1.0, 0.08), PLAST: (0.42, 0.0, 0.45), METAL: (0.72, 0.0, 0.85), GOMA: (0.30, 0.0, 0.18), COLCHON: (0.62, 0.35, 0.06), VIDRIO: (0.20, 0.0, 1.0)}
+MAT = {TELA: (0.50, 1.0, 0.05), CINTA: (0.43, 1.0, 0.08), PLAST: (0.42, 0.0, 0.45), METAL: (0.72, 0.0, 0.85), GOMA: (0.30, 0.0, 0.18), COLCHON: (0.62, 0.35, 0.06), VIDRIO: (0.20, 0.0, 1.0), ROJO: (0.5, 0.0, 0.15), BLANCO: (0.5, 1.0, 0.05)}     # rojo y blanco: la cruz del botiquín (van con la transparencia en 0)
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 ESC = bpy.context.scene; ALTAS = []
 

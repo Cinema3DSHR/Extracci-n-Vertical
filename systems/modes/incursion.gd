@@ -191,7 +191,7 @@ func _tela_de(b) -> String:
 
 func _ponerle(b, t: String) -> void:
 	var q: Dictionary = b.get_meta("equipo")
-	EQUIPO.vestir(b.a, {"pack": str(q.pack.id), "helmet": str(q.helmet.id) if q.helmet != null else ""}, t)
+	EQUIPO.vestir(b.a, {"pack": str(q.pack.id), "helmet": str(q.helmet.id) if q.helmet != null else "", "traje": t if (b.eq + _tela0) % 5 < 3 else ""}, t)
 	b.a.armor.clear()
 	for k in ["helmet", "vest"]:
 		if q[k] != null:

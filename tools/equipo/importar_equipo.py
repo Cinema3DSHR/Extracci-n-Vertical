@@ -16,9 +16,10 @@ for g in sorted(glob.glob(os.path.join(sys.argv[1], "*.glb"))):
     for q in ("d", "n", "c"):
         p = "%s/%s_%s.png" % (sys.argv[1], n, q)
         if os.path.exists(p):
-            f = os.path.join(D, "%s_%s.webp" % (n, q)); im = Image.open(p).convert("RGB")
+            f = os.path.join(D, "%s_%s.webp" % (n, q)); im = Image.open(p).convert("RGB"); k = p[:-5] + "m.png"
+            if q == "d" and os.path.exists(k): im.putalpha(Image.open(k).convert("L"))          # dónde está la cruz roja del botiquín
             if SOLO is not None: im = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
-            im.save(f, "WEBP", quality=93, method=6); imp(f, q == "n" and SOLO is None)
+            im.save(f, "WEBP", quality=93, method=6, exact=True); imp(f, q == "n" and SOLO is None)
     j = os.path.join(D, n + ".glb.import")                             # sin versiones simplificadas: rompen el dibujo en las costuras (y ya es liviana)
     if not os.path.exists(j): open(j, "w").write('[remap]\n\nimporter="scene"\nimporter_version=1\ntype="PackedScene"\n\n[deps]\n\n[params]\n\nmeshes/ensure_tangents=true\nmeshes/generate_lods=false\nmeshes/create_shadow_meshes=false\nmeshes/light_baking=0\nanimation/import=false\n')
     print(n)

@@ -1,6 +1,6 @@
-"""MOCHILAS Y CASCOS del operador, hechos en Blender: tela simulada (se infla y se arruga entre costuras), cintas MOLLE, hebillas, cierres → malla liviana + dibujo
+"""MOCHILAS, CASCOS, CINTURONES Y PLACAS del operador, hechos en Blender: tela simulada (se infla y se arruga entre costuras), cintas MOLLE, hebillas, cierres → malla liviana + dibujo
 de detalle y relieve. Sin render: el detalle se hornea con rayos sobre la malla fina (BVH), en segundos.
-  blender -b --factory-startup --python tools/equipo/equipo.py -- <pack_1…4 | helmet_1…4> <carpeta de salida>
+  blender -b --factory-startup --python tools/equipo/equipo.py -- <pack_1…4 | helmet_1…4 | belt_1…3 | placa_1…3 | funda_1> <carpeta de salida> [malla]
 Sale <id>.glb (una superficie; UV = detalle, UV2 = tela en metros), <id>_d.png (R tono, 0,5 = neutro · G qué es tela de camuflaje · B brillo) y <id>_n.png (relieve).
 La tela la pinta el juego (systems/actor/equipo.gd + tela.gdshader) con el camuflaje elegido. Ejes de Blender: x = izquierda-derecha, -y = adelante, z = arriba."""
 import bpy, bmesh, sys, math, random, os
@@ -129,6 +129,100 @@ def casco(n):
         for e in (14, 52): banda([sobre(az, e, 0.034)[0] for az in range(-56, 57, 8)], 0.014, 0.018, PLAST, (0, 0, 1), False, 4)
         for s in (-1, 1): banda([sobre(s * 56, e, 0.034)[0] for e in (14, 28, 40, 52)], 0.014, 0.018, PLAST, (s, 1, 0), False, 4); banda([sobre(s * 74, 6, 0.016)[0], sobre(s * 66, 14, 0.030)[0], sobre(s * 56, 24, 0.036)[0]], 0.018, 0.008, PLAST, (0, 0, 1))
 
+# ================================================================================================ CINTURONES   (origen = el eje del cuerpo a la altura del cinturón, 0,99 m; -y = adelante, +x = su izquierda)
+BA, BB = 0.190, 0.148                                                     # medio ancho y medio fondo de la cintura (el juego la ajusta a cada operador)
+def cint(a, al=0.0, z=0.0):
+    """Punto del contorno en el ángulo a (0 = frente, + = su izquierda) y hacia dónde mira."""
+    r = math.radians(a); s, c = math.sin(r), math.cos(r); e = 2 / 2.25; p = Vector((BA * math.copysign(abs(s) ** e, s), -BB * math.copysign(abs(c) ** e, c), z)); n = Vector((p.x / BA ** 2, p.y / BB ** 2, 0)).normalized(); return p + n * al, n
+def grupo(hacer, a, al, z, gira=0.0):
+    """Arma algo mirando a -y (espalda en y = 0) y lo cose al cinturón en el ángulo a."""
+    k = len(ALTAS); hacer(); p, n = cint(a, al, z); M = Matrix.Translation(p) @ Matrix.Rotation(math.atan2(n.x, -n.y), 4, "Z") @ Matrix.Rotation(gira, 4, "Y")
+    for o in ALTAS[k:]: o.data.transform(M)
+def cruz(p, t):
+    x, y, z = p; caja((x, y, z), (t * 1.5, 0.003, t * 1.5), BLANCO, 0.001); caja((x, y - 0.002, z), (t * 1.15, 0.003, t * 0.38), ROJO, 0.0005); caja((x, y - 0.002, z), (t * 0.38, 0.003, t * 1.15), ROJO, 0.0005)
+def botiquin():
+    w, d, h = 0.128, 0.062, 0.138; b = bolsa((0, -d / 2, -0.012), (w, d, h), 0.020, 0.010, 0.0042); A = arbol([b]); cierre([pegar((q * w * 0.47, -0.3, 0.040 - 0.022 * abs(q) ** 5), (0, 1, 0), A, 0.001, 0.6) for q in (-1, -.9, -.5, 0, .5, .9, 1)], pegar((w * 0.30, -0.3, 0.040), (0, 1, 0), A, 0.002, 0.6))
+    p = pegar((0, -0.3, -0.012), (0, 1, 0), A, 0.0015, 0.6); cruz(p, 0.040); faja(A, -0.056, 0.4, c=(0, -d / 2), ancho=0.022, alto=0.003); hebilla(pegar((0, -0.3, -0.056), (0, 1, 0), A, 0.004, 0.6), (0, -1, 0), 0.8, math.pi / 2); banda([(-0.020, -0.014, 0.056), (-0.016, -0.014, 0.076), (0.016, -0.014, 0.076), (0.020, -0.014, 0.056)], 0.018, 0.004, CINTA, (0, 1, 0))
+def torniquete():                                                        # parado a lo ancho: correa doblada, varilla con su traba y la punta roja para tirar
+    caja((0, -0.014, 0), (0.145, 0.022, 0.040), GOMA, 0.007); caja((0.004, -0.028, 0), (0.082, 0.006, 0.034), PLAST, 0.002); tubo([(-0.052, -0.035, 0.005), (0.054, -0.035, -0.005)], 0.0062, PLAST); caja((0.046, -0.034, -0.004), (0.014, 0.012, 0.036), PLAST, 0.003); caja((-0.080, -0.013, 0), (0.024, 0.014, 0.034), ROJO, 0.003); caja((0.046, -0.041, -0.004), (0.014, 0.003, 0.026), BLANCO, 0.001)
+    for x in (-0.040, 0.028): banda([(x, 0.002, 0.024), (x, -0.020, 0.026), (x, -0.042, 0.015), (x, -0.043, -0.015), (x, -0.020, -0.026), (x, 0.002, -0.024)], 0.024, 0.0035, CINTA, (1, 0, 0))
+def cargador(dos=False):                                                 # portacargador abierto arriba: se ve el cargador y el elástico que lo retiene
+    w, d, h = 0.074, 0.036, 0.112; b = bolsa((0, -d / 2 - 0.002, -0.022), (w, d, h), 0.009, 0.004, 0.0042); caja((0, -d / 2 - 0.002, 0.046), (0.060, 0.022, 0.050), PLAST, 0.005, (0.05, 0, 0)); caja((0, -d / 2 - 0.002, 0.072), (0.064, 0.026, 0.008), GOMA, 0.003, (0.05, 0, 0)); A = arbol([b]); molle(A, -0.030, 0.030, -0.070, -0.008)
+    tubo([(-0.026, -d - 0.001, 0.020), (-0.012, -d - 0.004, 0.050), (0.0, -d - 0.002, 0.082), (0.012, -d - 0.004, 0.050), (0.026, -d - 0.001, 0.020)], 0.0026, GOMA); caja((0, -d - 0.003, 0.080), (0.016, 0.006, 0.020), CINTA, 0.002)
+def granada():
+    b = bolsa((0, -0.034, -0.022), (0.072, 0.064, 0.090), 0.024, 0.006, 0.0042); tubo([(0, -0.034, 0.010), (0, -0.034, 0.034)], 0.0235, PLAST, res=6); tubo([(0, -0.034, 0.030), (0, -0.034, 0.052)], 0.012, METAL); banda([(0.004, -0.036, 0.055), (0.024, -0.040, 0.050), (0.031, -0.044, 0.020), (0.031, -0.046, 0.000)], 0.016, 0.003, METAL, (0, 1, 0)); tubo([(-0.030 + 0.012 * math.cos(q), -0.034, 0.044 + 0.012 * math.sin(q)) for q in [k * math.pi / 6 for k in range(12)]], 0.0016, METAL, True)
+    A = arbol([b]); banda([(0, -0.068, -0.030), (0, -0.070, 0.004), (0, -0.056, 0.036), (0, -0.034, 0.060), (0, -0.006, 0.040)], 0.024, 0.0035, CINTA, (1, 0, 0)); caja((0, -0.072, -0.012), (0.016, 0.004, 0.016), METAL, 0.005)
+def radio():
+    bolsa((0, -0.022, -0.020), (0.068, 0.042, 0.110), 0.010, 0.003, 0.0042); caja((0, -0.022, 0.044), (0.056, 0.030, 0.040), PLAST, 0.004); tubo([(-0.017, -0.022, 0.060), (-0.017, -0.022, 0.150)], 0.0048, GOMA); tubo([(0.015, -0.022, 0.060), (0.015, -0.022, 0.074)], 0.007, PLAST); banda([(-0.036, -0.022, 0.012), (-0.030, -0.046, 0.030), (0.030, -0.046, 0.030), (0.036, -0.022, 0.012)], 0.018, 0.003, CINTA, (0, 0, 1))
+def cinturon(n):
+    vuelta = lambda ancho, esp, al, m, z=0.0, paso=8: banda([cint(a, al, z)[0] for a in range(0, 360, paso)], ancho, esp, m, (0, 0, 1), True, 3)
+    def filas(zs, ancho, al, a0=24, a1=336):                             # MOLLE en redondo: la cinta se separa entre costura y costura
+        for z in zs: banda([cint(a, al + 0.003 * abs(math.sin(math.pi * k / 4)) ** 0.6, z)[0] for k, a in enumerate([a0 + (a1 - a0) * q / 112 for q in range(113)])], ancho, 0.003, CINTA, (0, 0, 1), False, 1)
+    e = {1: 0.007, 2: 0.012, 3: 0.018}[n]
+    vuelta({1: 0.046, 2: 0.058, 3: 0.086}[n], e, e / 2, TELA if n > 1 else CINTA)
+    if n == 1: vuelta(0.026, 0.003, e + 0.001, CINTA)
+    if n == 2: vuelta(0.040, 0.005, e + 0.002, CINTA); filas((0.0,), 0.026, e + 0.004)
+    if n == 3:
+        vuelta(0.042, 0.006, e + 0.003, CINTA)
+        for z in (-0.041, 0.041): tubo([cint(a, e * 0.55, z)[0] for a in range(0, 360, 8)], 0.0055, CINTA, True, 3)
+        filas((-0.024, 0.024), 0.022, e + 0.005)
+    al = e + 0.006                                                       # hebilla de combate: placa, dos trabas y el pasador
+    for c, t, m, r in (((0, -0.005, 0), (0.062, 0.010, 0.044), METAL, 0.005), ((0, -0.011, 0), (0.034, 0.005, 0.030), PLAST, 0.003), ((-0.028, -0.010, 0), (0.010, 0.007, 0.026), PLAST, 0.003), ((0.028, -0.010, 0), (0.010, 0.007, 0.026), PLAST, 0.003)): grupo(lambda: caja(c, t, m, r), 0, al, 0)
+    for s in (-1, 1): grupo(lambda: caja((0, -0.002, 0), (0.012, 0.006, 0.054 if n < 3 else 0.060), CINTA, 0.002), s * 24, al, 0)
+    grupo(botiquin, -128, e + 0.004, 0.0); grupo(torniquete, 180, e + 0.006, 0.0)
+    if n == 2: grupo(cargador, -84, e + 0.006, 0.0); grupo(granada, 142, e + 0.006, 0.0)
+    if n == 3: grupo(cargador, -72, e + 0.008, 0.0); grupo(cargador, -95, e + 0.008, 0.0); grupo(granada, 128, e + 0.008, 0.0); grupo(granada, 151, e + 0.008, 0.0); grupo(radio, 104, e + 0.008, 0.012)
+
+# ================================================================================================ PISTOLERA de muslo   (origen = la articulación de la cadera derecha; z = hacia la cadera a lo largo del muslo, -x = afuera, -y = adelante)
+RM = (0.0985, 0.1040)                                                      # radio del muslo a 12,5 y a 21,5 cm (el juego la ajusta a cada operador)
+def funda():
+    X = -0.140; W, F0, F1, Z0, Z1 = 0.046, -0.036, 0.042, -0.262, -0.088; e = 0.0065; cy = (F0 + F1) / 2; ff = F1 - F0; cz = (Z0 + Z1) / 2; h = Z1 - Z0
+    for c, t in (((X - W / 2 + e / 2, cy, cz), (e, ff, h)), ((X + W / 2 - e / 2, cy, cz + 0.006), (e, ff, h + 0.012)), ((X, F0 + e / 2, cz - 0.010), (W, e, h - 0.020)), ((X, F1 - e / 2, cz - 0.004), (W, e, h - 0.008)), ((X, cy, Z0 + e / 2), (W, ff, e))): caja(c, t, PLAST, 0.0032)   # paredes: queda abierta arriba, la pistola entra de verdad
+    caja((X - W / 2 - 0.0012, cy, cz - 0.010), (0.004, ff - 0.014, h - 0.050), TELA, 0.0018)                       # paño de cordura sobre el polímero
+    for z in (cz - 0.052, cz + 0.030): caja((X - W / 2 - 0.0036, cy, z), (0.004, ff - 0.010, 0.020), CINTA, 0.001)
+    for y in (F0 + 0.010, F1 - 0.010):
+        for z in (Z0 + 0.012, Z1 - 0.014): tubo([(X - W / 2 - 0.0005, y, z), (X - W / 2 - 0.0036, y, z)], 0.0042, METAL, res=3)
+    caja((X + 0.004, F1 - 0.004, Z1 + 0.010), (0.034, 0.008, 0.030), PLAST, 0.003); caja((X - W / 2 + 0.001, F1 - 0.012, Z1 + 0.004), (0.008, 0.018, 0.024), PLAST, 0.003)              # traba de seguridad
+    # placa que apoya en el muslo
+    def f(u, v): a = math.radians(-46 + 92 * u); z = -0.094 - 0.150 * v; r = 0.103 + 0.007 * v; return Vector((-r * math.cos(a), -r * math.sin(a), z)), Vector((-math.cos(a), -math.sin(a), 0))
+    k = cascaron(f, 30, 40, 0.007, PLAST, 0.0); caja((-0.114, 0.0, cz), (0.014, 0.046, 0.110), PLAST, 0.003); tubo([f(u, v)[0] for u, v in [(q / 10, 0) for q in range(10)] + [(1, q / 10) for q in range(10)] + [(1 - q / 10, 1) for q in range(10)] + [(0, 1 - q / 10) for q in range(10)]], 0.0042, CINTA, True, 3)
+    # correa que la cuelga del cinturón: baja por la cadera, da la vuelta al cinturón y tiene su hebilla
+    banda([(-0.108, 0, -0.118), (-0.105, 0, -0.088), (-0.096, 0, -0.050), (-0.092, 0, -0.010), (-0.096, 0, 0.030), (-0.106, 0, 0.056), (-0.108, 0, 0.090), (-0.098, 0, 0.108), (-0.080, 0, 0.100)], 0.048, 0.0045, CINTA, (0, 1, 0)); hebilla((-0.096, 0, -0.018), (-1, 0, 0.06), 1.25); caja((-0.108, 0, 0.074), (0.006, 0.056, 0.030), CINTA, 0.002)
+    # correas del muslo, apenas caídas hacia adentro, con hebilla adelante
+    for z, r in ((-0.125, RM[0] + 0.006), (-0.215, RM[1] + 0.006)):
+        P = []
+        for a in range(0, 360, 12): q = math.radians(a); ad = 0.5 - 0.5 * math.cos(q); P.append((-(r - 0.006 * ad) * math.cos(q) , -(r + 0.006 * abs(math.sin(q))) * math.sin(q), z + 0.016 * ad))
+        banda(P, 0.036, 0.0045, CINTA, (0, 0, 1), True, 3); q = math.radians(74); hebilla((-(r + 0.004) * math.cos(q), -(r + 0.012) * math.sin(q), z + 0.006), (-math.cos(q), -math.sin(q), 0), 1.0, math.pi / 2)
+
+# ================================================================================================ PLACAS QUE SUMA EL CHALECO según su nivel: 1 ingle · 2 brazo · 3 cuello
+def cascaron(f, nu, nv, esp, mat=TELA, arruga=0.0014):
+    """Pieza acolchada: superficie f(u, v) → (punto, normal) con espesor, abombada entre costuras."""
+    bm = bmesh.new(); V = []
+    for i in range(nu + 1):
+        c = []
+        for j in range(nv + 1):
+            u, v = i / nu, j / nv; p, n = f(u, v); b = min(u, 1 - u, v, 1 - v); c.append(bm.verts.new(p + n * (0.005 * min(1, b / 0.14) ** 0.6 + arruga * noise.noise(p * 42) + arruga * 0.8 * noise.noise(p * 95))))
+        V.append(c)
+    for i in range(nu):
+        for j in range(nv): bm.faces.new((V[i][j], V[i + 1][j], V[i + 1][j + 1], V[i][j + 1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new("p"); bm.to_mesh(me); bm.free(); o = obj(me, mat); s = o.modifiers.new("s", "SOLIDIFY"); s.thickness = esp; s.offset = 0; aplicar(o); return o
+def placa(n):
+    borde = lambda f, r=0.0045, m=CINTA: tubo([f(u, v)[0] for u, v in [(k / 12, 0) for k in range(12)] + [(1, k / 12) for k in range(12)] + [(1 - k / 12, 1) for k in range(12)] + [(0, 1 - k / 12) for k in range(12)]], r, m, True, 3)
+    if n == 1:                                                           # protector de ingle: cuelga del cinturón (el mismo marco)
+        def f(u, v): w = 0.080 - 0.026 * v ** 1.4; x = (u * 2 - 1) * w * (1 - 0.25 * max(0, v - 0.85) / 0.15 * abs(u * 2 - 1)); p = Vector((x, -BB - 0.030 + 0.9 * x * x / BA + 0.010 * v, 0.045 - 0.205 * v)); return p, Vector((-1.8 * x / BA, -1, 0)).normalized()
+        o = cascaron(f, 36, 44, 0.016); borde(f); A = arbol([o]); molle(A, -0.055, 0.055, -0.075, 0.010); caja(pegar((0, -0.4, -0.108), (0, 1, 0), A, 0.001, 0.6), (0.060, 0.004, 0.026), GOMA, 0.001)
+    if n == 2:                                                           # hombrera: abraza el brazo (origen = el hombro, +x = hacia el codo, z = arriba)
+        def f(u, v):
+            a = math.radians(-112 + 224 * u); x = 0.022 + 0.150 * v; ry = 0.098 - 0.014 * v; rz = 0.090 - 0.012 * v; k = 1 - 0.16 * max(0, abs(a) - 1.2) * v
+            return Vector((x + 0.022 * abs(math.sin(a)) * (0.5 - v), -ry * math.sin(a) * k - 0.004, rz * math.cos(a))), Vector((0, -math.sin(a), math.cos(a)))
+        o = cascaron(f, 72, 34, 0.015); borde(f)
+        for v in (0.36, 0.68): banda([f(u / 24, v)[0] + f(u / 24, v)[1] * (0.0125 + 0.0024 * abs(math.sin(math.pi * u / 3))) for u in range(2, 23)], 0.024, 0.003, CINTA, (1, 0, 0), False, 3)
+        for v in (0.80,): banda([Vector((0.022 + 0.150 * v, -0.086 * math.sin(math.radians(a)), 0.078 * math.cos(math.radians(a)))) for a in range(105, 256, 15)], 0.028, 0.005, GOMA, (1, 0, 0), False, 3)
+        p, no = f(0.5, 0.17); caja(p + no * 0.010, (0.034, 0.050, 0.004), GOMA, 0.001)
+    if n == 3:                                                           # cuello alto por atrás y a los costados (origen = la base del cuello)
+        def f(u, v): a = math.radians(62 + 236 * u); c = math.cos(a); h = 0.058 * (0.55 + 0.45 * rampa(62, 120, min(62 + 236 * u, 298 - 236 * u))); r = 0.093 + 0.012 * v; return Vector((r * 1.02 * math.sin(a), -r * c + 0.004, 0.018 + h * v - 0.012 * c)), Vector((math.sin(a), -c, 0))
+        o = cascaron(f, 80, 18, 0.015); borde(f)
+
 # ================================================================================================ HORNEADO
 def ordenar_uv(f, uv):
     """El exportador puede escribir los dos mapas al revés: TEXCOORD_0 tiene que ser el del detalle."""
@@ -153,7 +247,7 @@ def hornear(caras, lado):
             m = q.copy(); m.data = q.data.copy(); ESC.collection.objects.link(m); s = m.modifiers.new("e", "SOLIDIFY"); s.thickness = 0.012; s.offset = -1; aplicar(m); me = m.data
         me.calc_loop_triangles(); k = len(V2); V2 += [v.co.copy() for v in me.vertices]; F2 += [[k + i for i in t.vertices] for t in me.loop_triangles]
     me = bpy.data.meshes.new("junta"); me.from_pydata(V2, [], F2); o = bpy.data.objects.new("baja", me); ESC.collection.objects.link(o)
-    r = o.modifiers.new("r", "REMESH"); r.mode = "VOXEL"; r.voxel_size = 0.0042 if QUE[0] == "h" else 0.0065; r.adaptivity = 0.0; aplicar(o)
+    r = o.modifiers.new("r", "REMESH"); r.mode = "VOXEL"; r.voxel_size = {"h": 0.0042, "b": 0.0046, "f": 0.0034}.get(QUE[0], 0.0065 if QUE.startswith("pack") else 0.0044); r.adaptivity = 0.0; aplicar(o)
     if QUE[0] == "h":                                                   # el lado de adentro nunca se ve: afuera
         bm = bmesh.new(); bm.from_mesh(o.data); C = Vector((0, OY, OZ)); fu = []
         for f in bm.faces:
@@ -170,7 +264,7 @@ def hornear(caras, lado):
     for p in me.polygons:                                               # tela proyectada por la cara que más mira: 1 unidad = 1 metro (el juego la multiplica por el tamaño del dibujo)
         n = p.normal; k = max(range(3), key=lambda i: abs(n[i]) * (1.0 if i != 2 else 0.9))
         for li in p.loop_indices: c = me.vertices[me.loops[li].vertex_index].co; u2.data[li].uv = ((c.y, c.z) if k == 0 else ((c.x, c.z) if k == 1 else (c.x, c.y)))
-    D = np.zeros((lado, lado, 3)); N = np.zeros((lado, lado, 3)); N[:] = (0.5, 0.5, 1.0); lleno = np.zeros((lado, lado), bool); rng = np.random.default_rng(5)
+    D = np.zeros((lado, lado, 4)); D[:, :, 3] = 1; N = np.zeros((lado, lado, 3)); N[:] = (0.5, 0.5, 1.0); lleno = np.zeros((lado, lado), bool); rng = np.random.default_rng(5)
     hem = rng.normal(size=(18, 3)); hem /= np.linalg.norm(hem, axis=1)[:, None]; dist = 0.05; T = me.loop_triangles
     for t in T:
         L = list(t.loops); q = uv[L] * lado - 0.5; x0, y0 = np.floor(q.min(0)).astype(int); x1, y1 = np.ceil(q.max(0)).astype(int); x0, y0 = max(x0, 0), max(y0, 0); x1, y1 = min(x1, lado - 1), min(y1, lado - 1)
@@ -195,16 +289,16 @@ def hornear(caras, lado):
                     v = Vector(r_); v = v if v.dot(hn) > 0 else -v; g = A.ray_cast(o_, v, dist)
                     if g[0] is not None: oc += (1 - g[3] / dist) * v.dot(hn)
                 ao = max(0.0, 1.0 - oc / len(hem) * 2.6); m = MAT[quien[h[2]]]; cav = 0.5 + 0.5 * hn.z
-                D[y, x] = (m[0] * (0.42 + 0.58 * ao) * (0.90 + 0.14 * cav), m[1], m[2] * (0.4 + 0.6 * ao)); bt = n.cross(tg) * sg; k = Vector((hn.dot(tg), hn.dot(bt), max(hn.dot(n), 0.15))).normalized(); N[y, x] = (k.x * 0.5 + 0.5, k.y * 0.5 + 0.5, k.z * 0.5 + 0.5); lleno[y, x] = True
+                D[y, x] = (m[0] * (0.42 + 0.58 * ao) * (0.90 + 0.14 * cav), m[1], m[2] * (0.4 + 0.6 * ao), 0.0 if quien[h[2]] in (ROJO, BLANCO) else 1.0); bt = n.cross(tg) * sg; k = Vector((hn.dot(tg), hn.dot(bt), max(hn.dot(n), 0.15))).normalized(); N[y, x] = (k.x * 0.5 + 0.5, k.y * 0.5 + 0.5, k.z * 0.5 + 0.5); lleno[y, x] = True
     # tono: que el promedio de la tela quede en 0,5 (neutro)
-    k = lleno & (D[:, :, 1] > 0.9); D[:, :, 0] *= 0.50 / max(D[:, :, 0][k].mean(), 1e-3); D = np.clip(D, 0, 1)
+    k = lleno & (D[:, :, 1] > 0.9) & (D[:, :, 3] > 0.5); D[:, :, 0] *= 0.50 / max(D[:, :, 0][k].mean(), 1e-3); D = np.clip(D, 0, 1)
     for _ in range(8):                                                  # margen para los mipmaps
         for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
             m = ~lleno & np.roll(lleno, (dy, dx), (0, 1)); 
             for I in (D, N): I[m] = np.roll(I, (dy, dx), (0, 1))[m]
             lleno |= m
-    for n, I in (("d", D), ("n", N)):
-        im = bpy.data.images.new(n, lado, lado); px = np.ones((lado, lado, 4), "f"); px[:, :, :3] = I; im.colorspace_settings.name = "Non-Color"; im.pixels.foreach_set(px.ravel()); im.filepath_raw = os.path.join(SAL, "%s_%s.png" % (QUE, n)); im.file_format = "PNG"; im.save()
+    for n, I in (("d", D[:, :, :3]), ("n", N)) + ((("m", np.repeat(D[:, :, 3:], 3, 2)),) if D[:, :, 3].min() < 0.5 else ()):       # m = dónde va la cruz del botiquín
+        im = bpy.data.images.new(n, lado, lado); px = np.ones((lado, lado, 4), "f"); px[:, :, :I.shape[2]] = I; im.colorspace_settings.name = "Non-Color"; im.pixels.foreach_set(px.ravel()); im.filepath_raw = os.path.join(SAL, "%s_%s.png" % (QUE, n)); im.file_format = "PNG"; im.save()
     for q in list(bpy.data.objects):
         if q is not o: bpy.data.objects.remove(q)
     o.name = QUE; me.name = QUE; bpy.context.view_layer.objects.active = o; o.select_set(True)
@@ -214,12 +308,15 @@ def hornear(caras, lado):
 
 n = int(QUE[-1])
 if QUE.startswith("pack"): mochila(n); LADO = 512; CARAS = {1: 1300, 2: 1700, 3: 2100, 4: 2300}[n]
+elif QUE.startswith("belt"): cinturon(n); LADO = 512; CARAS = {1: 1100, 2: 1600, 3: 2100}[n]
+elif QUE.startswith("funda"): funda(); LADO = 256; CARAS = 900
+elif QUE.startswith("placa"): placa(n); LADO = 256; CARAS = {1: 260, 2: 420, 3: 380}[n]
 else: casco(n); LADO = 512; CARAS = {1: 900, 2: 1300, 3: 1700, 4: 1700}[n]
 if "malla" in sys.argv:                                                 # sólo mirar la malla fina (Workbench, sin render)
     ESC.render.engine = "BLENDER_WORKBENCH"; ESC.display.shading.light = "STUDIO"; ESC.display.shading.show_cavity = True; ESC.display.shading.color_type = "OBJECT"; ESC.render.resolution_x = 1500; ESC.render.resolution_y = 560
-    COL = {TELA: (0.42, 0.44, 0.34, 1), CINTA: (0.33, 0.35, 0.27, 1), PLAST: (0.05, 0.05, 0.06, 1), METAL: (0.5, 0.5, 0.5, 1), GOMA: (0.09, 0.09, 0.1, 1), COLCHON: (0.25, 0.3, 0.25, 1), VIDRIO: (0.1, 0.25, 0.4, 1)}
-    base = list(ALTAS); centro = Vector((0, 0.08 if QUE[0] == "p" else OY, 0.0 if QUE[0] == "p" else 0.10)); T_ = 0.85 if QUE[0] == "p" else 0.42
-    for k, g in enumerate((160, 215, 270, 20) if QUE[0] == "p" else (-35, 60, 150, 0)):
+    COL = {TELA: (0.42, 0.44, 0.34, 1), CINTA: (0.33, 0.35, 0.27, 1), PLAST: (0.05, 0.05, 0.06, 1), METAL: (0.5, 0.5, 0.5, 1), GOMA: (0.09, 0.09, 0.1, 1), COLCHON: (0.25, 0.3, 0.25, 1), VIDRIO: (0.1, 0.25, 0.4, 1), ROJO: (0.7, 0.03, 0.03, 1), BLANCO: (0.9, 0.9, 0.9, 1)}
+    base = list(ALTAS); centro = Vector({"pa": (0, 0.08, 0), "he": (0, OY, 0.10), "be": (0, 0, 0), "fu": (-0.05, 0, -0.09), "pl": ((0, -0.15, -0.05), (0.09, 0, 0), (0, 0, 0.04))[n - 1] if QUE[0] == "p" and QUE[1] == "l" else 0}[QUE[:2]]); T_ = {"pa": 0.85, "he": 0.42, "be": 0.56, "fu": 0.42, "pl": 0.30}[QUE[:2]]
+    for k, g in enumerate((160, 215, 270, 20) if QUE[:2] == "pa" else (-35, 60, 150, 0)):
         for o in base:
             c = o.copy(); c.data = o.data.copy(); c.data.transform(Matrix.Translation(Vector((k * T_ - 1.5 * T_, 0, 0))) @ Matrix.Rotation(math.radians(g), 4, "Z") @ Matrix.Translation(-centro)); c.color = COL[o["mat"]]; ESC.collection.objects.link(c)
             for p in c.data.polygons: p.use_smooth = True

@@ -209,6 +209,7 @@ func volver_jugador() -> void:
 		hud_p.volvio()
 
 func vestir(a) -> void:
+	EQUIPO.basico(a)
 	style_script.apply(a, Opt.estilo == 1 or style_always)
 
 ## La sangre de siempre (Blood) asume un mapa de un solo piso y cajas visibles: en el laboratorio dejaba manchas en el aire.

@@ -245,6 +245,10 @@ func vestir() -> void:
 	for p in 2:
 		for k in 4:
 			_mats_brazo[p].set_shader_parameter("c%d" % k, Color(r[p][k]))
+	var t := str(jugador.get_meta("camo", "")) if jugador else ""
+	_mats_brazo[1].set_shader_parameter("con_camo", 1.0 if t != "" else 0.0)
+	if t != "":
+		_mats_brazo[1].set_shader_parameter("camo", load("res://assets/equipo/camo_%s.webp" % t))
 
 func liso(c: Color, brillo := 0.2, plano := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

@@ -1,5 +1,6 @@
 extends RefCounted
-## MOCHILA Y CASCO PUESTOS (0.99): modelos propios de assets/equipo (tools/equipo/equipo.py) con la tela de camuflaje elegida (data/camuflajes.json).
+## EQUIPO Y TRAJE PUESTOS (0.99): modelos propios de assets/equipo (tools/equipo/equipo.py) con la tela de camuflaje elegida (data/camuflajes.json); el uniforme y el
+## chaleco del operador también toman tela (tools/trajes).
 ## Se cuelgan del hueso del pecho y de la cabeza, midiendo la pose de descanso de cada operador: no importa hacia dónde mire su esqueleto. El fusil guardado va al
 ## costado de la mochila (c90_moves.stowed_xf lee la meta «mochila_w»). La tela elegida y las compradas se guardan en Profile.selected. Sin class_name.
 
@@ -30,18 +31,36 @@ static func tela() -> String:
 static func tiene_tela(t: String) -> bool:
 	return int(telas().telas[t].precio) == 0 or Profile.selected.has("tela_" + t)
 
-## Elige una tela; si no es tuya, la compra. Devuelve false si no alcanza.
-static func elegir_tela(t: String) -> bool:
+## Tela del uniforme ("" = el original del operador). Las telas compradas sirven para todo: traje, chaleco, casco, mochila y cinturón.
+static func traje() -> String:
+	var t := str(Profile.selected.get("traje", ""))
+	return t if telas().telas.has(t) else ""
+
+## Elige una tela para `que` («tela» = equipo · «traje» = uniforme); si no es tuya, la compra. Devuelve false si no alcanza.
+static func elegir_tela(t: String, que := "tela") -> bool:
+	if t == "":
+		Profile.selected[que] = ""
+		Profile.save()
+		Profile.changed.emit()
+		return true
 	if not tiene_tela(t):
 		var pr := int(telas().telas[t].precio)
 		if Profile.credits < pr:
 			return false
 		Profile.credits -= pr
 		Profile.selected["tela_" + t] = "1"
-	Profile.selected["tela"] = t
+	Profile.selected[que] = t
 	Profile.save()
 	Profile.changed.emit()
 	return true
+
+## Cuánto se nota alguien por la tela del traje (1 = lo normal; 0,8 = tardan un 20 % más en distinguirlo): las oscuras a oscuras, las de edificio con luz. Moviéndose ayuda menos.
+static func disimula(a, claridad: float) -> float:
+	var t := str(a.get_meta("camo", ""))
+	var d: Dictionary = telas().telas.get(t, {})
+	if not d.has("donde") or (str(d.donde) == "oscuro") != (claridad < 0.5):
+		return 1.0
+	return 1.0 - float(d.ayuda) * (1.0 if a.velocity.length_squared() < 1.0 else 0.4)
 
 static func material(id: String, t: String) -> ShaderMaterial:
 	var k := id + ":" + t
@@ -130,16 +149,25 @@ static func en_mano(a, id: String) -> BoneAttachment3D:
 
 # ------------------------------------------------------------------------------------------------ puesto
 
-## Viste a `a` con lo que diga `w` {pack: id o "", helmet: id o ""}. Se puede llamar las veces que haga falta: sólo cambia lo que cambió.
+## Viste a `a` con lo que diga `w`: {pack, helmet, vest, belt: id o "" · traje: tela del uniforme o ""}. Lo que no se nombra queda como está; sólo cambia lo que cambió.
 static func vestir(a, w: Dictionary, t := "") -> void:
 	if a.skel == null or not hay():
 		return
 	if t == "":
 		t = tela()
-	for k in ["pack", "helmet"]:
-		if not w.has(k):
-			continue
-		var id := str(w[k])
+	_trajear(a, str(w.get("traje", str(a.get_meta("traje", "|")).get_slice("|", 0))), t)
+	var q := {"funda": "funda_1"}
+	for k in ["pack", "helmet", "belt"]:
+		if w.has(k):
+			q[k] = str(w[k])
+	if w.has("vest"):                                              # el chaleco es el esculpido (con su tela); de nivel 2 para arriba suma placas
+		var n := int(str(w.vest).trim_prefix("vest_"))
+		q["ingle"] = "placa_1" if n >= 2 else ""
+		q["hombro_i"] = "placa_2" if n >= 3 else ""
+		q["hombro_d"] = q.hombro_i
+		q["cuello"] = "placa_3" if n >= 4 else ""
+	for k in q:
+		var id := str(q[k])
 		var nodo: BoneAttachment3D = a.skel.get_node_or_null("Equipo_" + k)
 		if nodo and (id == "" or str(nodo.get_meta("que")) != id + t):
 			nodo.free()
@@ -154,17 +182,112 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 		else:
 			a.set_meta("mochila_w", Vector2(ANCHO.get(str(w.pack), 0.17), FONDO.get(str(w.pack), 0.12)))
 
+## Lo mínimo de cualquier operador en cualquier modo: su uniforme de siempre, cinturón y pistolera.
+const DE_BASE := {"alfa": "coyote", "vigia": "bosque", "doc": "negro", "fantasma": "bosque", "mortero": "coyote", "zapador": "negro"}
+static func basico(a) -> void:
+	if a.skel == null or not hay() or a.skel.has_node("Equipo_funda"):
+		return
+	_trajear(a, "", "")
+	for k in [["funda", "funda_1"], ["belt", "belt_2"]]:
+		_colgar(a, k[0], k[1], DE_BASE.get(str(a.character_id), "negro"))
+
 static func de_perfil() -> Dictionary:
-	var o := {"pack": "", "helmet": ""}
-	for k in o:
+	var o := {"pack": "", "helmet": "", "vest": "", "belt": "", "traje": traje()}
+	for k in ["pack", "helmet", "vest", "belt"]:
 		var p = Profile.worn.get(k)
 		if p is Dictionary:
 			o[k] = str(p.id)
 	return o
 
+## Al perder un brazo o una pierna, lo que colgaba de ahí se va con ella.
+static func sin_miembro(a, hueso: String) -> void:
+	for x in [["RightUpLeg", ["funda"]], ["RightLeg", []], ["LeftArm", ["hombro_i"]], ["RightArm", ["hombro_d"]], ["Head", ["helmet"]]]:
+		if hueso.ends_with(x[0]):
+			for k in x[1]:
+				if a.skel.has_node("Equipo_" + k):
+					(a.skel.get_node("Equipo_" + k) as Node3D).visible = false
+
+const SH_TRAJE := preload("res://systems/render/personaje_traje.gdshader")
+static var _trajes := {}
+
+## El uniforme en la tela `u` ("" = el de siempre) y el chaleco esculpido en la tela del equipo `e`. Cambia sólo el material del cuerpo.
+static func _trajear(a, u: String, e: String) -> void:
+	var id := str(a.character_id)
+	var r := "res://assets/equipo/traje_%s.webp" % id
+	if not ResourceLoader.exists(r) or str(a.get_meta("traje", "")) == u + "|" + e:
+		return
+	for m: MeshInstance3D in a.skel.find_children("*", "MeshInstance3D", true, false):
+		if m.skin == null or m.mesh == null or m.mesh.get_surface_count() < 2:
+			continue
+		var orig := m.mesh.surface_get_material(0) as ShaderMaterial
+		if orig == null or orig.get_shader_parameter("tex_color") == null:
+			continue
+		var k := "%s|%s|%s" % [id, u, e]
+		if not _trajes.has(k):
+			var n := ShaderMaterial.new()
+			n.shader = SH_TRAJE
+			for q in ["tex_color", "tex_normal", "brillo", "dureza"]:
+				if orig.get_shader_parameter(q) != null:
+					n.set_shader_parameter(q, orig.get_shader_parameter(q))
+			n.next_pass = orig.next_pass
+			n.set_shader_parameter("tex_traje", load(r))
+			for q in [["u", u], ["e", e]]:
+				n.set_shader_parameter("con_" + q[0], 1.0 if q[1] != "" else 0.0)
+				if q[1] != "":
+					n.set_shader_parameter("camo_" + q[0], load("res://assets/equipo/camo_%s.webp" % q[1]))
+			n.set_shader_parameter("tex_parche", load("res://assets/equipo/parche_%s.webp" % id))
+			_trajes[k] = n
+		m.set_surface_override_material(0, _trajes[k])
+		if not m.has_meta("sin_pistolera"):
+			_sin_pistolera(m, id)
+	a.set_meta("traje", u + "|" + e)
+	a.set_meta("camo", u)
+
+## Los operadores traían una pistolera esculpida en el muslo derecho: data/pistolera.json (tools/trajes/trajes.py) tiene esos vértices puestos al ras del pantalón.
+static var _pist := {}
+static var _piernas := {}
+static func _medidas(id: String) -> Dictionary:
+	if _pist.is_empty():
+		_pist = JSON.parse_string(FileAccess.get_file_as_string("res://data/pistolera.json"))
+	return _pist.get(id, {})
+
+static func _sin_pistolera(m: MeshInstance3D, id: String) -> void:
+	m.set_meta("sin_pistolera", true)
+	var d := _medidas(id)
+	if d.is_empty() or not m.mesh is ArrayMesh or m.mesh.surface_get_array_len(0) != int(d.v):
+		return
+	var k := m.mesh.get_rid().get_id()
+	if not _piernas.has(k):
+		var ix := Marshalls.base64_to_raw(str(d.i)).to_int32_array()
+		var ps := Marshalls.base64_to_raw(str(d.p)).to_float32_array()
+		var ns := Marshalls.base64_to_raw(str(d.n)).to_float32_array()
+		var o := ArrayMesh.new()
+		for s in m.mesh.get_surface_count():
+			var ar := m.mesh.surface_get_arrays(s)
+			if s == 0:
+				var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+				var no: PackedVector3Array = ar[Mesh.ARRAY_NORMAL]
+				for i in ix.size():
+					vs[ix[i]] = Vector3(ps[i * 3], ps[i * 3 + 1], ps[i * 3 + 2])
+					no[ix[i]] = Vector3(ns[i * 3], ns[i * 3 + 1], ns[i * 3 + 2])
+				ar[Mesh.ARRAY_VERTEX] = vs
+				ar[Mesh.ARRAY_NORMAL] = no
+			o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, m.mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+			o.surface_set_material(s, m.mesh.surface_get_material(s))
+		o.custom_aabb = m.mesh.get_aabb()
+		_piernas[k] = o
+	var mats := []
+	for i in m.mesh.get_surface_count():
+		mats.append(m.get_surface_override_material(i))
+	m.mesh = _piernas[k]
+	for i in mats.size():
+		m.set_surface_override_material(i, mats[i])
+
+const HUESO := {"pack": "Spine2", "helmet": "Head", "belt": "Hips", "ingle": "Hips", "funda": "RightUpLeg", "hombro_i": "LeftArm", "hombro_d": "RightArm", "cuello": "Spine2"}
+
 static func _colgar(a, k: String, id: String, t: String) -> void:
 	var sk: Skeleton3D = a.skel
-	var hueso := sk.find_bone(P + ("Spine2" if k == "pack" else "Head"))
+	var hueso := sk.find_bone(P + HUESO[k])
 	var n := pieza(id, t)
 	if hueso < 0 or n == null:
 		return
@@ -183,11 +306,34 @@ static func _colgar(a, k: String, id: String, t: String) -> void:
 	var fr := lat.cross(up).normalized()                           # hacia adelante
 	var b := Basis(lat, up, fr)                                    # el modelo mira a +Z y tiene su izquierda en +X
 	var o: Vector3
-	if k == "pack":
-		var hips: Vector3 = de.call("Hips")
-		o = Vector3(hips.x, 0, hips.z) - fr * _espalda(sk, hips, fr, lat) + up * ALTO
-	else:
-		o = de.call("Head")
+	var me := _medidas(str(a.character_id))
+	match k:
+		"pack":
+			var hips: Vector3 = de.call("Hips")
+			o = Vector3(hips.x, 0, hips.z) - fr * _espalda(sk, hips, fr, lat) + up * ALTO
+		"belt", "ingle":                                             # ajustado a la cintura de cada uno
+			var c: Array = me.get("cintura", [0.18, 0.141, -0.005])
+			o = up * 0.99 + fr * float(c[2])
+			b = b * Basis.from_scale(Vector3(float(c[0]) / 0.190 + 0.012, 1.0, float(c[1]) / 0.148 + 0.012))
+		"funda":                                                     # a lo largo del muslo derecho
+			var ca: Vector3 = de.call("RightUpLeg")
+			var ab := ((de.call("RightLeg") as Vector3) - ca).normalized()
+			var fu := (-lat - ab * (-lat).dot(ab)).normalized()
+			var r: Array = me.get("muslo", [0.0985, 0.104])
+			var e := (float(r[0]) / 0.0985 + float(r[1]) / 0.104) * 0.5
+			b = Basis(-fu, -ab, (-fu).cross(-ab)) * Basis.from_scale(Vector3(e, 1.0, e))
+			o = ca
+			a.set_meta("funda", e)
+		"hombro_i", "hombro_d":
+			var h: Vector3 = de.call("LeftArm" if k == "hombro_i" else "RightArm")
+			var ex := ((de.call("LeftForeArm" if k == "hombro_i" else "RightForeArm") as Vector3) - h).normalized()
+			var ar := (up - ex * up.dot(ex)).normalized()
+			b = Basis(ex, ar, ex.cross(ar))
+			o = h
+		"cuello":
+			o = de.call("Neck")
+		_:
+			o = de.call("Head")
 	var rest := x * sk.get_bone_global_rest(hueso)
 	n.transform = rest.affine_inverse() * Transform3D(b, o)
 

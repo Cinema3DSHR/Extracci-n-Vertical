@@ -10,6 +10,9 @@ uniform vec3 c0 : source_color;
 uniform vec3 c1 : source_color;
 uniform vec3 c2 : source_color;
 uniform vec3 c3 : source_color;
+uniform sampler2D camo : source_color, filter_linear_mipmap, repeat_enable;     // la tela del traje en la manga
+uniform float con_camo = 0.0;
+uniform float esc_camo = 1.0;
 uniform float destello = 0.0;                 // el fogonazo ilumina la mano un instante
 varying vec3 wn;
 varying vec3 wt;
@@ -29,7 +32,8 @@ void fragment() {
 	vec3 t = texture(tex_normal, UV).xyz * 2.0 - 1.0;
 	t.z = sqrt(max(1.0 - dot(t.xy, t.xy), 0.0));
 	vec3 n = normalize(wt * t.x + wb * t.y + normalize(wn) * t.z);
-	vec3 c = mix(mix(mix(c0, c1, z.r), c2, z.g), c3, z.b) * d.r * 2.0;
+	vec3 c = mix(mix(mix(c0, c1, z.r), c2, z.g), c3, z.b);
+	c = mix(c, texture(camo, UV * esc_camo).rgb, con_camo) * d.r * 2.0;
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
 	vec3 l = normalize(vec3(-0.45, 0.75, 0.6));
 	float cielo = n.y * 0.5 + 0.5;

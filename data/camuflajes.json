@@ -1,5 +1,5 @@
 {
- "_doc": "Generado por tools/equipo/camuflajes.py. Tela de la mochila y del casco; precio en créditos (0 = viene con el juego).",
+ "_doc": "Generado por tools/equipo/camuflajes.py. Telas del traje, el chaleco, el casco, la mochila y el cinturón; precio en créditos (0 = viene con el juego); donde + ayuda = cuánto más tardan en verte ahí.",
  "orden": [
   "negro",
   "coyote",
@@ -9,7 +9,14 @@
   "digital",
   "multi",
   "tigre",
-  "nightfall"
+  "nightfall",
+  "gris",
+  "berlin",
+  "hormigon",
+  "astilla",
+  "azulejo",
+  "ladrillo",
+  "sombra"
  ],
  "telas": {
   "negro": {
@@ -17,7 +24,9 @@
    "precio": 0,
    "colores": [
     "#24272b"
-   ]
+   ],
+   "donde": "oscuro",
+   "ayuda": 0.1
   },
   "coyote": {
    "nombre": "COYOTE",
@@ -54,7 +63,9 @@
     "#4b5157",
     "#9ba0a3",
     "#23272b"
-   ]
+   ],
+   "donde": "edificio",
+   "ayuda": 0.14
   },
   "digital": {
    "nombre": "DIGITAL SELVA",
@@ -96,7 +107,91 @@
     "#36445a",
     "#5f7fa0",
     "#0b0d12"
-   ]
+   ],
+   "donde": "oscuro",
+   "ayuda": 0.2
+  },
+  "gris": {
+   "nombre": "GRIS CEMENTO",
+   "precio": 0,
+   "colores": [
+    "#63686b"
+   ],
+   "donde": "edificio",
+   "ayuda": 0.06
+  },
+  "berlin": {
+   "nombre": "BERLÍN",
+   "precio": 1200,
+   "colores": [
+    "#7b7e7c",
+    "#4c5052",
+    "#5f5246",
+    "#9d9a8f"
+   ],
+   "donde": "edificio",
+   "ayuda": 0.2
+  },
+  "hormigon": {
+   "nombre": "HORMIGÓN",
+   "precio": 1200,
+   "colores": [
+    "#80807b",
+    "#696a67",
+    "#94948d",
+    "#474947"
+   ],
+   "donde": "edificio",
+   "ayuda": 0.18
+  },
+  "astilla": {
+   "nombre": "ASTILLA URBANA",
+   "precio": 1600,
+   "colores": [
+    "#7f8587",
+    "#565d63",
+    "#9a9a92",
+    "#2e3337"
+   ],
+   "donde": "edificio",
+   "ayuda": 0.16
+  },
+  "azulejo": {
+   "nombre": "AZULEJO",
+   "precio": 1600,
+   "colores": [
+    "#a3a9aa",
+    "#87908f",
+    "#6b777b",
+    "#4f575b"
+   ],
+   "donde": "edificio",
+   "ayuda": 0.16
+  },
+  "ladrillo": {
+   "nombre": "LADRILLO",
+   "precio": 1600,
+   "colores": [
+    "#74493b",
+    "#5d3b32",
+    "#83594a",
+    "#8b8378"
+   ],
+   "donde": "edificio",
+   "ayuda": 0.16
+  },
+  "sombra": {
+   "nombre": "SOMBRA",
+   "precio": 2200,
+   "colores": [
+    "#1d2024",
+    "#14161a",
+    "#282c32",
+    "#3a4047",
+    "#0a0b0d"
+   ],
+   "donde": "oscuro",
+   "ayuda": 0.25
   }
  }
 }
