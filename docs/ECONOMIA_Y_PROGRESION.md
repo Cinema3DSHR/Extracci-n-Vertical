@@ -135,6 +135,7 @@ Reglas para que sea **justo y se venda**:
 
 ## 10. Dos mundos y una moneda (0.99.7)
 * **Una sola moneda (CR)** en los dos mundos: se gana en las partidas rápidas y en la extracción, y sirve en las dos tiendas. Lo que se compra para la extracción (armas, piezas, protección) también se usa en las rápidas,
+* **Las armas se compran armadas** (`banco_armas.gd` con `nueva`, `tienda.gd` › `comprar_asi`, `precio_asi`, `recomendada`): el banco abre un arma sin comprar, las piezas suman al total y se paga junto. Una pieza que ya era de esa arma, o suelta en el alijo, no se cobra. La que se compra queda puesta en el mundo desde donde se abrió la ARMERÍA (`armory.gd` › `rapida`, `ambas`).
   y si se pierde en la extracción se deja de tener en las dos. Dos monedas obligarían a comprar dos veces la misma arma.
 * **Las rápidas gastan sólo consumibles**, de una bolsa propia (`data/economy.json` › `rapidas`): jeringas (5 por 150, 20 por 500, 50 por 1.100), granadas, humo, aturdidoras, incendiarias y balas especiales. Cinco kits con
   15 a 30 % de descuento. Nadie se queda afuera: el arma de fábrica y la bala común no se acaban.

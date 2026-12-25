@@ -19,6 +19,15 @@ Pedido del dueño (25/12/2026): «analizá y aplicá para nuestra torre y quiero
 - **Densidad:** nuestras oficinas tienen 45 triángulos por m² y el hotel 32; la oficina de PRUEBA NIGHTFALL, 117. Es lo que el dueño ve vacío.
 - **Sin medir en el teléfono:** los FPS los tiene que decir MEDIR en el Z2356.
 
+### Las piezas del arma, donde se compra
+Pedido del dueño (25/12/2026): «no puedo modificar mis piezas apenas termino de comprar el arma… si o sí tengo que ir a extracción a cambiar, es muy engorroso»; «hay una pantalla que dice piezas de esta arma, sale ahí en negro»; «revisá cómo hace Black Veil para comprar armas equipadas en el momento».
+- **La pantalla negra** (falla desde la 0.99.7): MI EQUIPO › PIEZAS Y BALAS abría el banco sin llenarlo, y quedaban los dos marcos vacíos. El banco ahora se llena solo al abrirse, lo abra quien lo abra (`banco_armas.gd › _ready`).
+- **Armar antes de comprar**, como el taller de Black Veil: ARMERÍA › ARMAR Y COMPRAR abre el banco con un arma que todavía no es tuya. Cada pieza que se toca se ve puesta y suma al total (arma + piezas); se paga todo junto con COMPRAR ASÍ, o COMPRAR SOLA. RECOMENDADA pone lo que le conviene a ese tipo de arma y te alcanza. Las piezas que ya eran de esa arma, o sueltas en el alijo, no se cobran.
+- **Comprada, queda puesta** y el banco sigue abierto con sus piezas y balas. Desde MI EQUIPO se pone en las rápidas; desde la extracción, en la extracción; desde la portada, en las dos.
+- **CAMBIAR PIEZAS** en la ARMERÍA para las armas que ya tenés, y **PIEZAS** en la esquina de cada arma en MI EQUIPO.
+- **La munición de la ARMERÍA** es la del lado de donde venís: entrando desde MI EQUIPO compraba balas para el alijo de la extracción, que en las rápidas no sirven.
+- **Verificado en el contenedor:** `tests/flujo.tscn` compra desde los tres lados (sola y armada), controla lo que cobra, qué piezas quedan y dónde queda puesta. Las pantallas se vieron en foto. Sin probar en el teléfono.
+
 ## 0.99.8 Medallas en las partidas rápidas
 Pedido del dueño (25/12/2026): «hago una kill y se va agregando abajo… liviana y bonita, y si no hacés otra eliminación desaparece en un momento»; eligió el estilo Placa entre tres; «sólo partidas rápidas; extracción es más realista y no van estos rellenos».
 - **16 medallas** (`systems/modes/medallas.gd` decide cuál, `systems/ui/medallas_ui.gd` la dibuja): placa de blindaje con esmalte y relieve hecha por código (`tools/medallas/medallas.py lamina`), con el operador, la escopeta y la granada del juego. Todas en una imagen.
