@@ -944,7 +944,7 @@ func _game_tests(filt: String) -> void:
 		p._thrown = false
 		p._bad_fall = false
 		p.health = 1000.0
-		p.injuries = Injuries.new()
+		p.injuries = p.HERIDAS.new()
 		var err: String = await call("g_" + t, p)
 		_report(t, err)
 

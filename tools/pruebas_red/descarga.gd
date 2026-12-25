@@ -17,7 +17,20 @@ func _ir() -> void:
 	while Time.get_ticks_msec() - t < 45000 and not P.estado(id) in ["listo", "error"]:
 		await process_frame
 	print("DESPUES %s %s" % [P.estado(id), P.error.get(id, "")])
-	if P.estado(id) == "listo":
+	if P.estado(id) == "listo" and id == "nightfall":             # la torre: 17 módulos y la ciudad; se arma un edificio de verdad con lo que bajó
+		var idx = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/nightfall/h/indice.json"))
+		var bien: bool = load("res://assets/mapas/nightfall/h/ciudad_baja.webp") != null
+		var n := 0
+		for m in DirAccess.get_directories_at("res://assets/mapas/nightfall"):
+			if m == "h":
+				continue
+			var mod = load("res://systems/torre/modulo.gd").de(m)
+			bien = bien and mod != null and not mod.orden_z.is_empty()
+			for z in mod.orden_z:
+				bien = bien and mod.zonas[z].malla != null and mod.zonas[z].on_b != null
+			n += 1
+		print("USABLE %d módulos %s bin=%s" % [n, bien and n == 17, idx != null])
+	elif P.estado(id) == "listo":
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/mapa.json" % id))
 		var idx = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/h/indice.json" % id))
 		var z: String = idx.keys()[0]
