@@ -1,0 +1,179 @@
+extends RefCounted
+## CURARSE (incursión). Cada cosa sirve para lo suyo, tarda lo suyo y se ve en la mano. Las heridas las pone systems/actor/c90_heridas.gd.
+##   torniquete 1,7 s   corta del todo el peor sangrado de un brazo o una pierna, por fuerte que sea
+##   venda      2,4 s   corta un sangrado leve; uno fuerte lo deja en leve; +8 de vida
+##   botiquín   5,5 s   100 puntos: cierra todos los sangrados (12 cada uno) y repone vida con el resto; si se interrumpe, queda lo que no se usó
+##   quirúrgico 8 s     lo anterior completo y además los huesos: te deja entero
+##   analgésico 1,3 s   60 s sin renguear y con el pulso firme (la fractura sigue ahí)
+##   inyección de vida +50 · adrenalina 15 s corriendo más · placa de repuesto: la peor placa del chaleco queda nueva
+## Lo que está en el cinturón o el chaleco se saca enseguida; lo de la mochila tarda 1,2 s más. Lo rápido se hace de pie, caminando despacio; lo largo, de rodillas.
+## Se corta con el gatillo, corriendo o tocando CURAR otra vez. Sin class_name.
+
+const HER := preload("res://systems/actor/c90_heridas.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
+const ESPACIO := preload("res://systems/audio/espacio.gd")
+const T := {"torniquete": 1.7, "bandage": 2.4, "medkit": 5.5, "surgical_kit": 8.0, "analgesico": 1.3, "inj_life": 1.2, "inj_adrenaline": 1.0, "placa_rep": 4.2}
+const DE_PIE := ["torniquete", "bandage", "analgesico", "inj_life", "inj_adrenaline"]
+const SON := {"torniquete": "nf_torniquete", "analgesico": "nf_pastillas", "inj_life": "nf_inyeccion", "inj_adrenaline": "nf_inyeccion", "placa_rep": "nf_placa_pone"}
+const NOMBRE := {"torniquete": "TORNIQUETE", "bandage": "VENDA", "medkit": "BOTIQUÍN", "surgical_kit": "OPERAR", "analgesico": "ANALGÉSICO", "inj_life": "INYECCIÓN", "inj_adrenaline": "ADRENALINA", "placa_rep": "PLACA"}
+const MOCHILA_S := 1.2
+const DOLOR_S := 60.0
+const PUNTOS := 100.0
+
+static func es(id: String) -> bool:
+	return T.has(id)
+
+## "" = sirve ahora; si no, por qué no.
+static func motivo(a, id: String) -> String:
+	var h = a.injuries
+	if a.inventory.count(id) <= 0:
+		return "No te quedan"
+	match id:
+		"torniquete": return "" if not h.peor(true).is_empty() else "No sangrás de un brazo ni de una pierna"
+		"bandage": return "" if not h.bleeds.is_empty() or a.health < a.max_health - 4.0 else "No tenés nada que vendar"
+		"medkit": return "" if not h.bleeds.is_empty() or a.health < a.max_health - 4.0 else "Estás entero"
+		"surgical_kit": return "" if h.fractura() or not h.bleeds.is_empty() or a.health < a.max_health - 4.0 else "Estás entero"
+		"analgesico": return "" if h.dolor_t < 8.0 and (h.fractura() or not h.bleeds.is_empty()) else ("Todavía te hace efecto" if h.dolor_t >= 8.0 else "No te duele nada")
+		"inj_life": return "" if a.health < a.max_health - 4.0 else "Estás entero"
+		"inj_adrenaline": return "" if a.boost_t < 3.0 else "Todavía te hace efecto"
+		"placa_rep": return "" if _placa(a) != "" else ("Tus placas están bien" if a.armor.get("vest") is Dictionary else "No tenés chaleco")
+	return "Eso no cura"
+
+## La placa más gastada del chaleco («df» o «dt»), si le falta al menos un cuarto.
+static func _placa(a) -> String:
+	var v = a.armor.get("vest")
+	if not v is Dictionary or int(Gear.def(str(v.id)).get("lvl", 1)) < 2:
+		return ""
+	var m := float(Gear.def(str(v.id)).get("dur", 60.0))
+	var f := float(v.get("df", v.get("dur", m)))
+	var t := float(v.get("dt", v.get("dur", m)))
+	var q := "df" if f <= t else "dt"
+	return q if minf(f, t) < m * 0.75 else ""
+
+## Lo que haría alguien con cabeza: primero lo que mata más rápido, y no gastar un botiquín en un rasguño. "" = no hace falta nada (o no hay con qué).
+static func mejor(a) -> String:
+	var h = a.injuries
+	var hay := func(id: String) -> bool: return a.inventory.count(id) > 0
+	var p: Dictionary = h.peor()
+	var vida: float = a.health / a.max_health
+	if not p.is_empty() and float(p.rate) >= 1.0:
+		if hay.call("torniquete") and not h.peor(true).is_empty() and float(h.peor(true).rate) >= 1.0:
+			return "torniquete"
+		for id in ["medkit", "bandage", "surgical_kit"]:
+			if hay.call(id):
+				return id
+	if not p.is_empty():
+		for id in (["medkit", "bandage"] if vida < 0.45 else ["bandage", "torniquete", "medkit"]):
+			if hay.call(id) and motivo(a, id) == "":
+				return id
+	if vida < 0.40 and hay.call("inj_life"):
+		return "inj_life"
+	if vida < 0.72 and hay.call("medkit"):
+		return "medkit"
+	if h.fractura() and h.dolor_t < 8.0:
+		for id in ["surgical_kit", "analgesico"]:
+			if hay.call(id):
+				return id
+	if vida < 0.55:
+		for id in ["inj_life", "surgical_kit", "bandage"]:
+			if hay.call(id):
+				return id
+	return ""
+
+## ¿Está sólo en la mochila? (cinturón y chaleco: a mano)
+static func en_mochila(a, id: String) -> bool:
+	for k in ["belt", "vest", "caja"]:
+		for e in a.layout.get(k, []):
+			if e is Dictionary and str(e.id) == id:
+				return false
+	for e in a.layout.get("pack", []):
+		if e is Dictionary and str(e.id) == id:
+			return true
+	return false
+
+static func usar(a, id: String) -> bool:
+	if not es(id) or motivo(a, id) != "" or a.busy() or a.state != Actor.State.GROUND:
+		return false
+	var ojos: bool = a.is_player and a.brazos != null and a.brazos.activo
+	var parado: bool = ojos and id in DE_PIE
+	var s := float(T[id])
+	var busca := MOCHILA_S if en_mochila(a, id) else 0.0
+	var dur := s + busca
+	var k0 := busca / dur
+	var ev := [[k0 + 0.001, func(): ESPACIO.sonar(str(SON.get(id, "nf_madera")) if SON.has(id) else "bandage", a.global_position + Vector3.UP, -6.0, 1.0, 5.0, a) if SON.has(id) else Sfx.play("bandage", a.global_position + Vector3.UP, -6.0)]]
+	if busca > 0.0:
+		ev.append([0.0, func(): ESPACIO.sonar("nf_mochila", a.global_position + Vector3.UP, -8.0, 1.0, 4.0, a)])
+	if id in ["medkit", "surgical_kit"]:
+		for i in 20:
+			var k := k0 + (1.0 - k0) * (i + 1) / 21.0
+			ev.append([k, func(): _de_a_poco(a, id, i)])
+	a._start_proc("curar", dur, {"anim": "" if parado else "kneel_work", "speed": 1.0, "lock": not parado, "busy": not parado, "stow_first": not parado and not ojos, "events": ev,
+		"done": func(): _listo(a, id)})
+	a._proc["que"] = id
+	a._proc["k0"] = k0
+	if not parado and not ojos:
+		a._objeto_mano(id)
+	return true
+
+## Botiquín y kit quirúrgico: 20 partes. Primero cierra los sangrados, después repone vida. Lo gastado queda gastado aunque se corte.
+static func _de_a_poco(a, id: String, i: int) -> void:
+	var h = a.injuries
+	var entero: bool = id == "surgical_kit"
+	var full := float(Injuries.ITEM_POINTS[id])
+	var pts := float(a.charge.get(id, full)) / full * PUNTOS
+	if i >= 2 and i % 3 == 2 and not h.peor().is_empty():
+		h.cerrar(h.peor())
+		pts -= 0.0 if entero else 12.0
+	var sube: float = minf((a.max_health - a.health) / maxf(20.0 - i, 1.0), 100.0) if entero else minf(minf(5.0, a.max_health - a.health), maxf(pts, 0.0))
+	a.heal(sube)
+	pts -= 0.0 if entero else sube
+	a.charge[id] = maxf(pts, 0.0) / PUNTOS * full
+
+static func _listo(a, id: String) -> void:
+	var h = a.injuries
+	match id:
+		"torniquete":
+			h.cerrar(h.peor(true))
+		"bandage":
+			var b: Dictionary = h.peor()
+			if not b.is_empty():
+				if float(b.rate) >= 1.0:
+					h._poner_ritmo(b, HER.LEVE)
+				else:
+					h.cerrar(b)
+			a.heal(8.0)
+		"medkit":
+			if float(a.charge.get(id, 0.0)) > 0.12 * float(Injuries.ITEM_POINTS[id]):
+				return                                                     # le queda: sigue en la mochila («Botiquín 40 %»)
+			a.charge.erase(id)
+		"surgical_kit":
+			h.cerrar_todo()
+			h.leg_broken = false
+			h.arm = 0.0
+			h.hand = 0.0
+			h.head = 0.0
+			a.limb_damage = {}
+			a.heal(a.max_health)
+			a.charge.erase(id)
+		"analgesico": h.dolor_t = DOLOR_S
+		"inj_life": a.heal(50.0)
+		"inj_adrenaline": a.boost_t = maxf(a.boost_t, 15.0)
+		"placa_rep":
+			var v: Dictionary = a.armor.vest
+			var q := _placa(a)
+			if q == "":
+				return
+			var m := float(Gear.def(str(v.id)).get("dur", 60.0))
+			v[q] = m
+			v["dt" if q == "df" else "df"] = float(v.get("dt" if q == "df" else "df", v.get("dur", m)))
+			v["dur"] = (float(v.df) + float(v.dt)) * 0.5
+	a.inventory.remove(id)
+
+## Cortar lo que se está haciendo.
+static func cortar(a) -> bool:
+	if str(a._proc.get("id", "")) != "curar":
+		return false
+	a._proc = {}
+	a._anim = ""
+	a._objeto_mano("")
+	return true

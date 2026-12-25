@@ -109,6 +109,7 @@ func _ready() -> void:
 		partida.nivel = Progression.bot_level()
 		partida.preparar(self)
 	_spawn_player()
+	preload("res://systems/actor/c90_heridas.gd").real = modo == "incursion"
 	if modo == "":
 		for n in map.npcs:
 			_spawn_npc(n)
@@ -658,9 +659,11 @@ func _ctx_target():
 	for a in get_tree().get_nodes_in_group("actors"):
 		if a != player and is_instance_valid(a) and a.state == Actor.State.DOWN and a.team == player.team and (a as Node3D).global_position.distance_to(player.global_position) < 1.6:
 			return ["ARRASTRAR", a]
+	if torre != null and torre.vidrios.paso(player.global_position, player.aim_world()).size() > 0:
+		return ["SALTAR", null]                              # mampara rota adelante
 	return ["", null]
 
-const ICONO_CTX := {"VOLAR": "volar", "ARRASTRAR": "arrastrar", "SOLTAR": "soltar", "": ""}
+const ICONO_CTX := {"VOLAR": "volar", "ARRASTRAR": "arrastrar", "SOLTAR": "soltar", "SALTAR": "saltar", "": ""}
 func _update_ctx() -> void:
 	var c: Array = _ctx_target()
 	hud.contexto("ctx", ICONO_CTX.get(c[0], ""), c[0])
@@ -682,6 +685,7 @@ func _ctx_action() -> void:
 	match c[0]:
 		"SOLTAR": player.drag_stop()
 		"VOLAR": player.door_breach(c[1])
+		"SALTAR": player.vault_window()
 		"ARRASTRAR": player.drag_start(c[1])
 
 # ---------------------------------------------------------------------------------------------- interfaz

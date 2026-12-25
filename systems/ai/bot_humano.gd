@@ -247,11 +247,12 @@ func _pensar(dt: float) -> void:
 		return
 	_asoma = {}
 	a.lean_in = 0.0
-	if _huye_t <= 0.0 and vida() < 0.62 and meds > 0 and alerta < 4.0:
+	if _huye_t <= 0.0 and meds > 0 and (vida() < 0.62 and alerta < 4.0 or a.injuries.bleeding > 0.3 and alerta < 7.0):
 		_agacha = true
 		_ponerse(4.2, "cura", pos() + a.aim_world(), func():
 			meds -= 1
 			a.health = minf(a.health + 55.0, a.max_health)
+			a.injuries.cerrar_todo()
 			a.injuries = a.HERIDAS.new()
 			a.limb_damage = {})
 		return

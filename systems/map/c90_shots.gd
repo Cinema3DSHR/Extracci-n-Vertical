@@ -6,6 +6,7 @@ const Blood3 := preload("res://systems/map/c90_blood.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
 const MASK := 1 | 4 | 8 | 16              ## 16 = pisos y escaleras
 const MAX_RANGE := 130.0            ## el mapa más largo de punta a punta
+const VIDRIOS := preload("res://systems/torre/vidrios.gd")
 static var _mat: StandardMaterial3D
 static var oyente                   ## el jugador (c90_game): escucha las balas que le pasan cerca
 static var baked := false
@@ -84,6 +85,8 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 		Sfx.play("impact_concrete", point, -6.0, 1.0, 6.0)
 		end = point
 		break
+	if VIDRIOS.yo != null:                                    # las ventanas que cruzó (Nightfall)
+		VIDRIOS.yo.tiro(from, end, damage, shooter)
 	var boca = opts.get("boca")
 	_trace(tree, boca if boca is Vector3 else from, end)
 	# la que te pasa cerca: silbido y susto (sólo si no te dio y no es de tu equipo)

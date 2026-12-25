@@ -161,7 +161,7 @@ func _ver_botones() -> void:
 			"pause": v = not oculto
 			"fire2": v = on and Opt.fire2
 			"use": v = on and (it != null or (game != null and bool(game.get("pide_uso"))))
-			"heal": v = on and player != null and (player.injuries.any() or player.health < player.max_health * 0.5) and player._pick_medical() != ""
+			"heal": v = on and player != null and player._pick_medical() != ""
 			"mine": v = on and player != null and player.mines > 0
 			"pack": v = on and con_mochila
 			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
@@ -329,6 +329,10 @@ func _process(delta: float) -> void:
 	var w := player.weapon()
 	(buttons.reload as TouchButton).urgente(w != null and not w.reloading and w.mag <= w.mag_cap() / 4 and w.reserve > 0)
 	(buttons.heal as TouchButton).urgente(player.heal_suggested())
+	if player.HERIDAS.real and buttons.heal.visible:
+		var cm: String = player._pick_medical()
+		(buttons.heal as TouchButton).poner("curar", str(player.CURA.NOMBRE.get(cm, "CURAR")))
+		(buttons.heal as TouchButton).cuenta(str(player.inventory.count(cm)))
 	var it := player.interact_target
 	var tx := (it as Interactable).prompt_for(player) if it else ""
 	if player.action_progress >= 0.0:

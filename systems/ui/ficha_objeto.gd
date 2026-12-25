@@ -7,10 +7,12 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const QUE := {
-	"bandage": "Corta un sangrado leve y repone un poco de vida.", "torniquete": "Corta al instante un sangrado fuerte de brazo o pierna. Es lo más rápido que hay.",
-	"medkit": "Repone mucha vida y cierra heridas. Tarda: buscá dónde cubrirte.", "surgical_kit": "Opera heridas graves. Lento, pero te deja entero.",
-	"inj_life": "Repone 50 de vida en un segundo, de pie y corriendo.", "inj_adrenaline": "Corrés más rápido y sin cansarte durante 15 segundos.",
-	"analgesico": "Quita el dolor: el pulso firme y sin rengueo durante un minuto.", "placa_rep": "Cambia la placa rota del chaleco sin salir del edificio.",
+	"bandage": "Corta un sangrado leve; uno fuerte lo deja en leve. Repone un poco de vida. De pie, 2,4 s.",
+	"torniquete": "Corta del todo el sangrado de un brazo o una pierna, por fuerte que sea. De pie, 1,7 s: lo más rápido que hay.",
+	"medkit": "Cierra todos los sangrados y repone hasta 100 de vida. De rodillas, 5,5 s: buscá dónde cubrirte. Lo que no uses, queda.",
+	"surgical_kit": "Opera: sangrados, huesos rotos y toda la vida. De rodillas, 8 s.",
+	"inj_life": "Repone 50 de vida en poco más de un segundo, de pie.", "inj_adrenaline": "Corrés más rápido durante 15 segundos.",
+	"analgesico": "Un minuto sin renguear y con el pulso firme, aunque tengas un hueso roto.", "placa_rep": "Cambia la placa más gastada del chaleco sin salir del edificio. De rodillas, 4 s.",
 	"g_frag": "Explota a los 3,5 s: esquirlas a 8 m.", "g_smoke": "Tapa la vista unos 15 s.", "g_stun": "Aturde y encandila al que la mire.", "g_incendiary": "Cierra un paso con fuego.",
 	"mine": "Se activa al pasarle cerca.", "comida": "Se cambia o se vende.", "keycard": "Abre una puerta."}
 

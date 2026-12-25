@@ -9,6 +9,7 @@ const PERSO := preload("res://systems/ai/rivales.gd").PERSO
 const MOCHILA := preload("res://systems/ui/mochila_ui.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const PROTE := preload("res://systems/actor/proteccion.gd")
 var _ruidos: Array = []                      ## [dónde, fuerza, tipo, s]
 var _ojo := 0.0                              ## destello «te vieron»
 var _panel: PanelContainer
@@ -20,6 +21,7 @@ var _pista := ""
 var _amb_t := 0.0
 var _amb := ""
 var _plano: Plano
+var _cuerpo: Cuerpo
 
 func _ready() -> void:
 	super._ready()
@@ -29,6 +31,9 @@ func _ready() -> void:
 	_plano.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_plano.clip_contents = true
 	add_child(_plano)
+	_cuerpo = Cuerpo.new()
+	_cuerpo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_cuerpo)
 	_avisos = [["%s · %d PLANTAS" % [str(p.contrato[5]), int(p.contrato[1])], K.FUERTE, 4.5]]
 	p.abrir_botin.connect(_abrir_botin)
 	p.ruido.connect(_oye)
@@ -69,6 +74,7 @@ func _process(dt: float) -> void:
 		_amb = "%s%s" % [str(p.torre.plano[k].n), ("  ·  " + n.to_upper()) if n != "" else ""]
 		var u := REJ.usadas(p.yo.a)
 		_llevo = [p.valor_llevado(), u[0], u[1]]
+		_cuerpo.mirar(p.yo.a)
 		if _panel != null:
 			_vigilar(w)
 
@@ -132,7 +138,7 @@ func _draw() -> void:
 		K.pinta_icono(self, "vista", Vector2(cx, s.y * 0.5 - s.y * 0.30 - 34), 34, Color(K.ROJO, clampf(_ojo * 2.0, 0.0, 1.0)))
 	elif p.torre.claridad(p.yo.pos()) < 0.4 and p.yo.a.calor <= 0.05:
 		var quieto: bool = p.yo.a.velocity.length() < 0.6
-		K.pinta(self, "OCULTO" if quieto and p.yo.a.posture != "stand" else "A OSCURAS", Vector2(cx, s.y - 18), 16, Color(K.AZUL, 0.9 if quieto else 0.55), 1, 600)
+		K.pinta(self, "OCULTO" if quieto and p.yo.a.posture != "stand" else "A OSCURAS", Vector2(cx, s.y - 76), 16, Color(K.AZUL, 0.9 if quieto else 0.55), 1, 600)
 	_bajas_y_avisos(s, cx)
 	if not _caido.is_empty():
 		draw_rect(Rect2(cx - 220, s.y * 0.60, 440, 84), Color(K.NOCHE, 0.8))
@@ -142,6 +148,8 @@ func _draw() -> void:
 		K.pinta(self, q2 + ("   ·   perdiste $ %s" % p._miles(p.valor_llevado())), Vector2(cx, s.y * 0.60 + 62), 19, K.SUAVE, 1, 500)
 	_plano.position = Vector2(s.x - 186, 12)
 	_plano.size = Vector2(172, 128)
+	_cuerpo.position = Vector2(cx - 262, s.y - 128)
+	_cuerpo.size = Vector2(80, 120)
 
 func _bajas_y_avisos(s: Vector2, cx: float) -> void:
 	var y := 196.0
@@ -353,6 +361,72 @@ func _rejilla(l: Array, ancho: float) -> Control:
 	return g
 
 # ------------------------------------------------------------------------------------------------ plano del piso
+
+## TU CUERPO: qué parte tiene protección y cuánto le queda (clara entera → ámbar gastada → roja casi rota; sólo el contorno = descubierta), dónde sangrás (gota) y
+## qué tenés roto. El torso muestra la placa de adelante; el filo de atrás, la de la espalda. Se redibuja sólo cuando algo cambia.
+class Cuerpo extends Control:
+	const COS := {
+		"helmet": [[-8, 2], [0, -2], [8, 2], [10, 11], [-10, 11]], "cara": [[-8, 11], [8, 11], [6, 20], [0, 23], [-6, 20]], "cuello": [[-5, 23], [5, 23], [6, 28], [-6, 28]],
+		"df": [[-16, 30], [16, 30], [15, 56], [-15, 56]], "lat_i": [[-20, 31], [-17.5, 31], [-16.5, 55], [-18.5, 55]], "lat_d": [[17.5, 31], [20, 31], [18.5, 55], [16.5, 55]],
+		"ingle": [[-14, 58], [14, 58], [10, 68], [0, 73], [-10, 68]],
+		"hom_i": [[-31, 32], [-22, 29], [-21.5, 43], [-29, 44]], "hom_d": [[22, 29], [31, 32], [29, 44], [21.5, 43]],
+		"ant_i": [[-29, 46], [-22, 45], [-23, 66], [-28, 66]], "ant_d": [[22, 45], [29, 46], [28, 66], [23, 66]],
+		"pie_i": [[-16, 70], [-2, 75], [-4, 112], [-13, 112]], "pie_d": [[2, 75], [16, 70], [13, 112], [4, 112]]}
+	const VA := {"helmet": "helmet", "cuello": "cuello", "df": "df", "lat_i": "lateral", "lat_d": "lateral", "ingle": "ingle", "hom_i": "hombros", "hom_d": "hombros"}
+	const GOTA := {"cabeza": Vector2(0, 9), "cuello": Vector2(0, 26), "torso": Vector2(0, 42), "abdomen": Vector2(0, 65), "brazo_d": Vector2(-26, 48), "brazo_i": Vector2(26, 48),
+		"pierna_d": Vector2(-9, 90), "pierna_i": Vector2(9, 90)}
+	var _e := {}
+	var _her := []
+	var _rota := false
+	var _brazo := false
+	var _dolor := false
+	var _clave := ""
+	var _t := 0.0
+	func mirar(a) -> void:
+		var e: Dictionary = PROTE.estado(a)
+		var c := ""
+		for k in e:
+			c += "%d," % roundi(e[k] * 20.0)
+		_her = a.injuries.bleeds.map(func(b): return [str(b.get("lugar", "torso")), float(b.rate) >= 1.0])
+		_rota = a.injuries.leg_broken
+		_brazo = a.injuries.arm > 0.0
+		_dolor = a.injuries.dolor_t > 0.0
+		c += "%s%s%s%s" % [_her, _rota, _brazo, _dolor]
+		_e = e
+		set_process(not _her.is_empty())
+		if c != _clave:
+			_clave = c
+			queue_redraw()
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+	static func _tono(k: float) -> Color:
+		return K.ROJO.lerp(K.FUERTE, clampf(k / 0.4, 0.0, 1.0)) if k < 0.4 else K.FUERTE.lerp(Color("c9d6e2"), clampf((k - 0.4) / 0.45, 0.0, 1.0))
+	func _draw() -> void:
+		var m := Vector2(size.x * 0.5, 4)
+		for n in COS:
+			var pt := PackedVector2Array()
+			for q in COS[n]:
+				pt.append(m + Vector2(q[0], q[1]))
+			var v := float(_e.get(VA[n], -1.0)) if VA.has(n) else -1.0
+			draw_colored_polygon(pt, Color(_tono(v), 0.92) if v > 0.0 else Color(K.NOCHE, 0.60))
+			pt.append(pt[0])
+			if v <= 0.0:
+				draw_polyline(pt, Color(K.ROJO, 0.95) if v == 0.0 else Color(K.TEXTO, 0.42), 1.3, true)
+		var at := float(_e.get("dt", -1.0))
+		if at >= 0.0:                                             # la placa de la espalda: filo debajo de la de adelante
+			draw_rect(Rect2(m + Vector2(-13, 50), Vector2(26, 3.5)), Color(K.NOCHE, 0.85))
+			draw_rect(Rect2(m + Vector2(-13, 50), Vector2(26.0 * maxf(at, 0.04), 3.5)), _tono(at))
+		for q in [[_rota, Vector2(-9, 104)], [_brazo, Vector2(26, 60)]]:
+			if q[0]:
+				var o: Vector2 = m + q[1]
+				draw_polyline(PackedVector2Array([o + Vector2(-8, 3), o + Vector2(-2, -4), o + Vector2(1, 4), o + Vector2(8, -3)]), K.VERDE if _dolor else K.FUERTE, 3.0, true)
+		for h in _her:
+			var o: Vector2 = m + GOTA.get(h[0], Vector2(0, 42))
+			var g := (7.0 if h[1] else 4.6) * (1.0 + (0.18 if h[1] else 0.08) * sin(_t * (9.0 if h[1] else 4.0)))
+			draw_circle(o + Vector2(0, g * 0.35), g + 1.6, Color(K.NOCHE, 0.9))
+			draw_circle(o + Vector2(0, g * 0.35), g, K.ROJO)
+			draw_colored_polygon(PackedVector2Array([o + Vector2(-g * 0.80, -g * 0.10), o + Vector2(0, -g * 1.6), o + Vector2(g * 0.80, -g * 0.10)]), K.ROJO)
 
 class Plano extends Control:
 	var h

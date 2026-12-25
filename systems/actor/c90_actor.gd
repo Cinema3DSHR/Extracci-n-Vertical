@@ -105,6 +105,8 @@ const EQUIPO := preload("res://systems/actor/equipo.gd")
 const GOLPES := preload("res://systems/actor/c90_golpes.gd")
 const TRAPO := preload("res://systems/actor/c90_trapo.gd")
 const HERIDAS := preload("res://systems/actor/c90_heridas.gd")
+const CURA := preload("res://systems/actor/curar.gd")
+const VIDRIOS := preload("res://systems/torre/vidrios.gd")
 func _init() -> void:
 	injuries = HERIDAS.new()
 var golpes
@@ -149,6 +151,8 @@ func _physics_process(delta: float) -> void:
 		injuries.deaf = maxf(injuries.deaf - delta, 0.0)
 		if is_player:
 			Sfx.set_deaf(injuries.deaf)
+	if (injuries as HERIDAS).dolor_t > 0.0:
+		(injuries as HERIDAS).dolor_t = maxf((injuries as HERIDAS).dolor_t - delta, 0.0)
 	if injuries.bleeding > 0.0 and state != State.DEAD:
 		health -= injuries.bleeding * delta
 		if health <= 0.0:
@@ -290,6 +294,10 @@ func _pasos(delta: float) -> void:
 		return
 	_step_t = 0.72 if gait != "run" else 0.95
 	sonar_paso(noise_level, clampf(sp / 5.0, 0.0, 1.0))
+	if VIDRIOS.yo != null and VIDRIOS.yo.pisa(global_position):      # pedazos de vidrio: agachado cruje poco, corriendo se oye en todo el piso
+		var vr := lerpf(3.0, 13.0, clampf(sp / 4.0, 0.0, 1.0)) * (0.6 if crouching else 1.0)
+		ESPACIO.sonar("nf_vidrio_pisa", global_position, lerpf(-14.0, -3.0, clampf(sp / 4.0, 0.0, 1.0)), randf_range(0.92, 1.08), vr, self)
+		noise_level = maxf(noise_level, vr)
 	NoiseBus.emit_noise(global_position, noise_level, self)
 	noise_made.emit(noise_level)
 
@@ -415,9 +423,11 @@ func _move_top(delta: float) -> void:
 		spd = minf(spd, 0.8)
 	if stunned > 0.0:
 		spd *= 0.4
+	if str(_proc.get("id", "")) == "curar":
+		spd = minf(spd, 0.8)                                     # poniéndose algo de pie: se camina despacio
 	if injuries.paralysis:
 		spd = minf(spd, 0.35)
-	elif injuries.leg_broken:
+	elif (injuries as HERIDAS).renguea():
 		spd = minf(spd, 0.9)
 	elif injuries.breath:
 		spd = minf(spd, 1.3)
@@ -542,7 +552,7 @@ func _loco_anim() -> Array:
 			return ["crouch_aim" if w else "crouch_idle", 1.0]
 		var cn: String = "cwalk_" + SUF[_sector()]
 		return [cn, clampf(aspeed / float(CLIP_SPEED.get(cn, 1.3)), 0.45, 1.4)]
-	if injuries.leg_broken:
+	if (injuries as HERIDAS).renguea():
 		if aspeed < 0.12:
 			return ["injured_idle" if w == null else ("pistol_idle" if pistol else "idle_aim"), 1.0]
 		var fwd := _sector() in [0, 1, 7]
@@ -754,7 +764,7 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 		tgt = roundf(_sh)
 	_sh = move_toward(_sh, tgt, delta / SHOULDER_T)
 	# los pies: con el arma apuntada, de pie o agachado. En las acciones con las manos (recarga, cerrojo) se quedan como están
-	var pies := _izq and w != null and state == State.GROUND and posture != "prone" and not injuries.leg_broken
+	var pies := _izq and w != null and state == State.GROUND and posture != "prone" and not (injuries as HERIDAS).renguea()
 	if pies and not aiming:
 		pies = xik.puppet and _esp > 0.5
 		_esp = move_toward(_esp, 1.0 if pies else 0.0, delta / 0.22)
@@ -893,13 +903,29 @@ func _ver_objeto() -> void:
 	_mano_obj.visible = not (is_player and brazos != null and brazos.activo) and _stow_hold <= 0.0 and (_mano_clip != "throw_grenade" or t > SACA)
 
 ## Vendas, botiquín, inyecciones: se ven en la mano mientras se usan.
+## En la incursión, cada cosa cura lo suyo (systems/actor/curar.gd).
 func use_medical(item := "", target := -1) -> bool:
 	if item == "":
 		item = _pick_medical()
+	if HERIDAS.real:
+		return CURA.usar(self, item)
 	if not super.use_medical(item, target):
 		return false
 	_objeto_mano(item)
 	return true
+
+func quick_heal() -> bool:
+	if CURA.cortar(self):                            # tocarlo otra vez: lo deja
+		return true
+	return super.quick_heal()
+
+func _pick_medical() -> String:
+	return CURA.mejor(self) if HERIDAS.real else super._pick_medical()
+
+func heal_suggested() -> bool:
+	if not HERIDAS.real:
+		return super.heal_suggested()
+	return is_player and (injuries.bleeding >= HERIDAS.FUERTE or health < max_health * 0.4) and _pick_medical() != ""
 
 func _update_action(delta: float) -> void:
 	if _stow_hold > 0.0 and _action_anim != "":
@@ -1094,6 +1120,8 @@ func busy() -> bool:
 
 ## Durante una acción procedural (sacar/guardar, puerta, ventana, mochila) no se dispara ni se recarga; arrastrando sí (a una mano).
 func _handle_weapon_input(delta: float) -> void:
+	if str(_proc.get("id", "")) == "curar" and float(_proc.t) > 0.35 and (inp.fire or _stick(inp.move).length() > 0.86):
+		CURA.cortar(self)                                        # el gatillo o salir corriendo cortan la curación
 	if (not _proc.is_empty() and str(_proc.id) != "retomar") or _back > 0.001:
 		inp.fire = false
 		inp.reload = false
@@ -1511,6 +1539,8 @@ func _release_grenade(kind: String) -> void:
 			if luz != null:
 				o2.set_instance_shader_parameter("luz_sala", luz)
 		g.add_to_group("granadas")
+		if VIDRIOS.yo != null and kind == "frag":
+			g.tree_exiting.connect(func(): if VIDRIOS.yo != null: VIDRIOS.yo.onda(g.global_position, 7.5, self if is_instance_valid(self) else null))
 		g.collision_mask |= 16                    # pisos y escaleras de los mapas de varios niveles
 		g.axis_lock_linear_z = false              # vista cenital: la granada vuela en el plano del piso (x, z), no en el plano del 2.5D
 		g.global_position = p
@@ -1570,6 +1600,8 @@ func _melee_hit(anim_name: String, _dir: float) -> void:
 	if m.is_empty():
 		return
 	var fw := aim_world()
+	if VIDRIOS.yo != null:
+		VIDRIOS.yo.golpe(global_position, fw, self)
 	var center := global_position + fw * float(m.reach) * 0.7 + Vector3(0, float(m.h) * (1.0 if posture == "stand" else 0.65), 0)
 	var shape := SphereShape3D.new()
 	shape.radius = 0.38
@@ -1908,7 +1940,7 @@ func vault_window() -> bool:
 	if not high.is_empty():
 		return false
 	var hp: Vector3 = low.position
-	var land := Vector3(hp.x, 0.0, hp.z) + fw * 0.75
+	var land := Vector3(hp.x, o.y, hp.z) + fw * 0.75
 	if not _ray(land + Vector3(0, 0.55, 0) - fw * 0.5, land + Vector3(0, 0.55, 0), 1).is_empty():
 		return false
 	var a := ap.get_animation("lab_a_vault")

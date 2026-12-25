@@ -249,7 +249,8 @@ func _doble(e: Dictionary) -> void:
 
 func _usar(id: String) -> void:
 	if not inc.yo.a.use_medical(id):
-		_decir("Ahora no hace falta")
+		var q: String = inc.yo.a.CURA.motivo(inc.yo.a, id)
+		_decir(q if q != "" else "Ahora no podés")
 	else:
 		cerrar.emit()
 

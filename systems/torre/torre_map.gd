@@ -22,7 +22,7 @@ const SANGRE := preload("res://systems/map/c90_blood.gd")
 const ALTO := 3.6                        ## de piso a piso
 const NUC := 6.0                         ## medio ancho del núcleo
 const APAGADO := Vector4(1.0, 1.0, 1.0, 0.0)
-const EMERGENCIA := Vector4(1.7, 0.62, 0.52, 0.0)
+const EMERGENCIA := Vector4(1.55, 0.84, 0.66, 0.0)
 
 ## Un módulo puesto en un piso.
 class Inst extends RefCounted:
@@ -68,6 +68,8 @@ var _montados := {}
 var _cola: Array = []                    ## instancias a medio armar
 var _escalera := false
 var ciudad: Node3D
+const VIDRIOS := preload("res://systems/torre/vidrios.gd")
+var vidrios
 var dibujadas := 0
 
 static func instalado() -> bool:
@@ -104,6 +106,9 @@ func build() -> void:
 	has_bake = baked
 	doors = []
 	_hacer_ciudad()
+	vidrios = VIDRIOS.new()
+	vidrios.torre = self
+	add_child(vidrios)
 	if _shx == null:
 		_globales()
 	enfocar(0, true)
@@ -147,7 +152,7 @@ func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
 	for a in conllave:
 		var nom: String = s.mod.ambientes[a][6]
 		var p := 0.4 if tipo == "ala" else (0.0 if nom.begins_with("Ascensor") else 0.22)
-		if k == 0 and nom in ["Hall", "Hall sur"]:
+		if k == 0 and nom in ["Hall", "Hall sur"] or nom in ["Muelle de carga", "Rampa de ingreso"]:      # por donde se entra: a la vista
 			p = 0.0
 		if s.junto[a].any(func(o): return o < a and conllave.has(o)):
 			continue                                          # ya lo decidió otra llave del mismo espacio
@@ -327,6 +332,7 @@ func _desmontar(k: int) -> void:
 	_montados.erase(k)
 	for s in _pisos[k]:
 		_cola.erase(s)
+		vidrios.desmontar(s)
 		for n in [s.nodo, s.choques]:
 			if n != null and is_instance_valid(n):
 				n.queue_free()
@@ -358,6 +364,7 @@ func _avanzar() -> void:
 			add_child(s.choques)
 		1:
 			_dibujar(s)
+			vidrios.montar(s)
 		_:
 			var j: int = s.paso_ - 2
 			if j < s.vivas.size():
@@ -581,6 +588,7 @@ func _mostrar_inst(s: Inst) -> void:
 		q[0].visible = s.piso == piso or otro or (_escalera and q[2])
 		if q[0].visible:
 			dibujadas += 1
+	vidrios.ver(s, s.piso == piso or otro)
 	for p in s.puertas:
 		_ver_puerta(p, s)
 

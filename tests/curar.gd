@@ -1,0 +1,141 @@
+extends Node
+## CURACIÓN en la incursión: qué hacen las heridas y cada objeto (números) y, con carpeta, fotos de la mano y de la silueta del cuerpo.
+##   godot --headless --fixed-fps 60 --path . tests/curar.tscn
+##   xvfb-run -a -s "-screen 0 1600x720x24" godot --fixed-fps 60 --path . --rendering-driver opengl3 --resolution 1600x720 tests/curar.tscn -- <carpeta>
+const GameS := preload("res://systems/core/c90_game.gd")
+const HER := preload("res://systems/actor/c90_heridas.gd")
+const CURA := preload("res://systems/actor/curar.gd")
+var mal := 0
+var a
+func ok(c: bool, t: String) -> void:
+	print(("  bien  " if c else "  FALLA ") + t)
+	mal += 0 if c else 1
+
+func _tiro(hueso: String, zona: String, dano := 30.0) -> void:
+	a.injuries._herir(a, {"type": "bullet", "zone": zona, "bone": hueso, "damage": dano, "point": a.global_position + Vector3.UP, "dir": Vector3.BACK})
+func _limpio() -> void:
+	a.injuries.cerrar_todo()
+	a.injuries = HER.new()
+	a.health = 100.0
+	a._proc = {}
+func _espera(s: float) -> void:
+	for i in int(s * 60.0): await get_tree().physics_frame
+
+func _ready() -> void:
+	seed(7)
+	var ar := OS.get_cmdline_user_args()
+	preload("res://tests/alijo.gd").perfil()
+	Profile.worn["hombros"] = {"id": "hombros_1", "dur": 12.0}
+	var g = GameS.new()
+	g.map_script = load("res://systems/torre/torre_map.gd")
+	g.map_estilo = "mapa"
+	g.map_id = "nightfall"
+	g.map_variante = "4:5"
+	g.modo = "incursion"
+	g.modo_n = 0
+	add_child(g)
+	for b in g.partida.gente:
+		b.a.process_mode = Node.PROCESS_MODE_DISABLED
+	g.partida.set_physics_process(false)
+	a = g.player
+	a.process_mode = Node.PROCESS_MODE_INHERIT
+	g.controller.set_physics_process(false)
+	await _espera(1.0)
+	for id in CURA.T:
+		if a.inventory.count(id) < 3:
+			a.inventory.add(id, 3 - a.inventory.count(id))
+	a.layout = {}
+	if ar.size() > 0:
+		await _fotos(g, ar)
+		return
+	# cuánto sangran 400 tiros de fusil en cada lugar
+	for q in [["mixamorig_LeftLeg", "leg"], ["mixamorig_RightArm", "arm"], ["mixamorig_Spine1", "torso"], ["mixamorig_Neck", "neck"]]:
+		var n := [0, 0, 0]
+		for i in 400:
+			a.injuries = HER.new()
+			a.injuries.real = true
+			_tiro(q[0], q[1])
+			var p: Dictionary = a.injuries.peor()
+			n[0 if p.is_empty() else (1 if float(p.rate) < 1.0 else 2)] += 1
+			a.injuries.cerrar_todo()
+		print("  %s: no sangra %d %% · leve %d %% · fuerte %d %%" % [q[1], n[0] / 4, n[1] / 4, n[2] / 4])
+		ok(n[2] > 40 and n[1] > 20, "%s: hay leves y fuertes" % q[1])
+	_limpio()
+	a.injuries.sangrar(a, "pierna_i", HER.FUERTE, "mixamorig_LeftLeg", a.global_position + Vector3.UP * 0.4, Vector3.BACK)
+	await _espera(4.0)
+	ok(absf(100.0 - a.health - 6.0) < 0.3, "un sangrado fuerte quita 6 de vida en 4 s (%.1f)" % (100.0 - a.health))
+	ok(CURA.mejor(a) == "torniquete", "lo primero, el torniquete")
+	ok(CURA.usar(a, "torniquete"), "se lo pone")
+	await _espera(2.6)
+	ok(a.injuries.bleeds.is_empty() and a.inventory.count("torniquete") == 2, "torniquete: cortado y gastado")
+	_limpio()
+	a.injuries.sangrar(a, "torso", HER.FUERTE, "mixamorig_Spine1", a.global_position + Vector3.UP * 1.2, Vector3.BACK)
+	ok(CURA.motivo(a, "torniquete") != "", "el torniquete no sirve en el torso")
+	CURA.usar(a, "bandage")
+	await _espera(3.4)
+	ok(a.injuries.bleeds.size() == 1 and float(a.injuries.bleeds[0].rate) < 1.0, "la venda deja el fuerte en leve")
+	CURA.usar(a, "bandage")
+	await _espera(3.4)
+	ok(a.injuries.bleeds.is_empty(), "la segunda lo cierra")
+	_limpio()
+	a.health = 30.0
+	a.injuries.sangrar(a, "torso", HER.FUERTE, "mixamorig_Spine1", a.global_position + Vector3.UP * 1.2, Vector3.BACK)
+	ok(CURA.mejor(a) == "medkit", "malherido y sangrando del torso: botiquín")
+	CURA.usar(a, "medkit")
+	await _espera(3.2)
+	var v: float = a.health
+	CURA.cortar(a)
+	await _espera(0.3)
+	var q0: float = a.charge_fraction("medkit")
+	ok(v > 45.0 and a.injuries.bleeds.is_empty() and q0 < 0.75 and q0 > 0.2 and a.inventory.count("medkit") == 3, "botiquín cortado a la mitad: vida %d, le queda %d %%" % [v, q0 * 100])
+	a.health = 40.0
+	CURA.usar(a, "medkit")
+	await _espera(6.4)
+	print("  vida %d · le queda %.2f · botiquines %d" % [a.health, a.charge_fraction("medkit"), a.inventory.count("medkit")])
+	ok(a.health > 62.0 and a.inventory.count("medkit") == 2, "el resto termina de curar y se acaba")
+	_limpio()
+	a.injuries.leg_broken = true
+	ok(a.injuries.renguea(), "pierna rota: renguea")
+	CURA.usar(a, "analgesico")
+	await _espera(1.8)
+	ok(not a.injuries.renguea() and a.injuries.leg_broken, "analgésico: camina bien con el hueso roto")
+	a.health = 40.0
+	CURA.usar(a, "surgical_kit")
+	await _espera(9.6)
+	ok(not a.injuries.leg_broken and a.health > 99.0, "kit quirúrgico: entero")
+	a.armor.vest["df"] = 0.0
+	a.armor.vest["dt"] = 100.0
+	ok(CURA.usar(a, "placa_rep"), "placa de repuesto")
+	await _espera(5.4)
+	ok(float(a.armor.vest.df) > 60.0, "la placa de adelante quedó nueva (%d)" % a.armor.vest.df)
+	a.health = 50.0
+	CURA.usar(a, "inj_life")
+	await _espera(0.6)
+	a.inp.fire = true
+	await _espera(0.1)
+	ok(a._proc.is_empty() and a.inventory.count("inj_life") == 3, "el gatillo corta la curación")
+	print("CURAR %d fallas" % mal)
+	get_tree().quit()
+
+func _fotos(g, ar: Array) -> void:
+	a.injuries.sangrar(a, "pierna_i", HER.FUERTE, "mixamorig_LeftLeg", a.global_position + Vector3.UP * 0.4, Vector3.BACK)
+	a.injuries.sangrar(a, "torso", HER.LEVE, "mixamorig_Spine1", a.global_position + Vector3.UP * 1.2, Vector3.BACK)
+	a.injuries.arm = 0.7
+	a.armor.vest["df"] = 30.0
+	a.armor.vest["dt"] = 100.0
+	a.max_health = 200.0
+	a.health = 90.0
+	a.with_pack = true
+	for q in (ar[1] if ar.size() > 1 else "torniquete:0.5,bandage:0.4,bandage:0.7,inj_life:0.5,analgesico:0.5,medkit:0.5,surgical_kit:0.4,placa_rep:0.6").split(","):
+		a._proc = {}
+		await _espera(0.5)
+		if q == "nada":
+			pass
+		else:
+			CURA.usar(a, q.get_slice(":", 0))
+			await _espera(0.05)
+			while not a._proc.is_empty() and float(a._proc.t) / float(a._proc.dur) < float(q.get_slice(":", 1)): await get_tree().physics_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s/cura_%s.png" % [ar[0], q.replace(":", "_")])
+	print("CURAR LISTO")
+	get_tree().quit()

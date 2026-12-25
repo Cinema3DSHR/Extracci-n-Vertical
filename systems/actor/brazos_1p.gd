@@ -619,6 +619,9 @@ func _process(dt: float) -> void:
 		_con_arma(w, bj, dt)
 	else:
 		_sin_arma(bj, cuerpo_a_cuerpo, acc)
+	var cura := str(jugador._proc.get("que", "")) if pr == "curar" else ""
+	if cura != "" or _cura != "":
+		_curar(cura, dt)
 	if _granada > 0.0:
 		_lanzar(acc)
 	else:
@@ -1102,6 +1105,73 @@ func _lanzar(acc: String) -> void:
 	_der.nodo.visible = true
 	_der.poner(x * (t[0] as Transform3D), d, Vector3(0.20, -0.22, 0.05), Vector3(0.8, -0.8, 0.1))
 
+## CURARSE (systems/actor/curar.gd): lo que se usa se ve en la mano. La izquierda queda ofrecida delante del pecho y la derecha trabaja sobre ella: la venda da vueltas
+## al antebrazo, el torniquete se retuerce, la inyección entra y se queda, las pastillas van a la boca. Lo largo (botiquín, kit, placa) se apoya adelante y trabajan las dos.
+var _cura := ""
+var _cura_k := 0.0
+const TAM_CURA := {"medkit": 0.62, "surgical_kit": 0.62, "placa_rep": 0.72}
+func _curar(id: String, dt: float) -> void:
+	if id != "" and id != _cura:
+		if _cura != "" and _objs.has(_cura):
+			_objs[_cura].visible = false
+		_cura = id
+		_cura_k = 0.0
+	_cura_k = move_toward(_cura_k, 1.0 if id != "" else 0.0, dt / 0.24)
+	var o := _mostrar_obj(_cura, _cura_k > 0.01)
+	if _cura_k <= 0.0:
+		_cura = ""
+		return
+	var k0 := float(jugador._proc.get("k0", 0.0))
+	var k := clampf((float(jugador._proc.get("t", 0.0)) / maxf(float(jugador._proc.get("dur", 1.0)), 0.01) - k0) / maxf(1.0 - k0, 0.01), 0.0, 1.0) if id != "" else 1.0
+	var baja := Vector3(0, -0.34, 0.05) * (1.0 - _suave(_cura_k))
+	var late := Vector3(sin(_t * 1.1) * 0.0015, sin(_t * 1.9) * 0.003, 0)
+	var c := Vector3(0.0, -0.098, -0.400) + baja + late                       # donde se trabaja
+	var de: Array
+	var iz: Array
+	var x := Transform3D(Basis(), c)
+	if TAM_CURA.has(_cura):                                                   # apoyado adelante, las dos manos adentro
+		var e: float = TAM_CURA[_cura]
+		x = Transform3D(Basis.from_euler(Vector3(38, 0, 0) * G).scaled(Vector3.ONE * e), c + Vector3(0, -0.045, -0.045))
+		if _cura == "placa_rep":
+			x = Transform3D(Basis.from_euler(Vector3(12, 0, 0) * G).scaled(Vector3.ONE * e), c + Vector3(0, 0.045 - 0.19 * _tramo(k, 0.35, 0.9), 0.05 * _tramo(k, 0.35, 0.9)))
+			de = _libre(x.origin + Vector3(0.115, -0.045, 0.035), Vector3(-0.35, 0.80, -0.45), Vector3(-0.9, 0, -0.3), 0.42)
+			iz = _libre(x.origin * Vector3(-1, 1, 1) + Vector3(0.115, -0.045, 0.035), Vector3(-0.35, 0.80, -0.45), Vector3(-0.9, 0, -0.3), 0.42)
+		else:
+			var g := k * 11.0
+			de = _libre(c + Vector3(0.075 + sin(g) * 0.030, 0.030 + absf(sin(g * 1.3)) * 0.045, 0.035 + cos(g) * 0.025), Vector3(-0.45, -0.45, -0.80), Vector3(-0.35, -0.85, 0.2), 0.45 + 0.2 * sin(g * 1.3))
+			iz = _libre(c * Vector3(-1, 1, 1) + Vector3(0.085 + cos(g * 0.8) * 0.025, 0.030 + absf(cos(g)) * 0.040, 0.035 - sin(g) * 0.025), Vector3(-0.45, -0.45, -0.80), Vector3(-0.35, -0.85, 0.2), 0.40)
+	else:
+		# el antebrazo izquierdo cruza la vista: muñeca cerca del centro, codo abajo a la izquierda (se da espejada)
+		iz = _libre(Vector3(-0.035, c.y - 0.005, c.z - 0.010), Vector3(-0.90, 0.22, -0.38), Vector3(0.10, -0.75, 0.65), 0.55)
+		var lugar := Vector3(-0.070, c.y - 0.022, c.z + 0.035)                # sobre el antebrazo, un poco atrás de la muñeca
+		var cerca := _tramo(k, 0.0, 0.16)
+		var p := Vector3(0.135, c.y - 0.03, c.z + 0.02).lerp(lugar + Vector3(0.055, 0.045, 0.02), cerca)
+		var b := Vector3(24, 20, -18)
+		match _cura:
+			"torniquete":
+				var g := _tramo(k, 0.30, 0.90) * TAU * 1.6
+				p += Vector3(cos(g) - 1.0, sin(g), 0) * 0.016 * cerca
+				b += Vector3(0, 0, rad_to_deg(g) * 0.35)
+			"bandage":
+				var g := _tramo(k, 0.18, 0.94) * TAU * 4.0
+				p += Vector3(-0.045 + cos(g) * 0.045, -0.020 + sin(g) * 0.050, cos(g) * 0.020) * cerca
+				b += Vector3(sin(g) * 28.0, cos(g) * 18.0, 0)
+			"analgesico":
+				p = Vector3(0.135, c.y - 0.03, c.z + 0.02).lerp(Vector3(0.060, -0.075, -0.285), _tramo(k, 0.10, 0.45)).lerp(Vector3(0.030, -0.120, -0.190), _tramo(k, 0.60, 0.80))
+				b = Vector3(24, 20, -18).lerp(Vector3(74, 10, 0), _tramo(k, 0.10, 0.45))
+				iz = _libre(Vector3(0.20, -0.42, -0.26), Vector3(-0.50, 0.40, -0.77), Vector3(-0.90, -0.25, 0.20), 0.6)
+			_:
+				p += Vector3(-0.030, -0.040, 0) * (_tramo(k, 0.20, 0.34) - _tramo(k, 0.80, 0.95))
+				b = Vector3(30, 40, 38)
+		x = Transform3D(Basis.from_euler(b * G), p)
+		var t := _toma(datos().get("_granada", {}), "m")
+		de = [x * (t[0] as Transform3D), t[1]] if not t.is_empty() else _libre(p, Vector3(-0.5, 0.3, -0.8), Vector3(-0.8, -0.2, 0.2), 0.8)
+	o.transform = x
+	_der.nodo.visible = true
+	_der.poner(de[0], de[1], Vector3(0.20, -0.22, 0.05), Vector3(0.8, -0.8, 0.1))
+	_izq.nodo.visible = true
+	_izq.poner(iz[0], iz[1], Vector3(0.20, -0.27, 0.05), Vector3(0.6, -1.0, 0.1))
+
 ## De dónde sale la granada (mundo): donde se la vio por última vez en la mano.
 func sale_granada() -> Vector3:
 	return al_mundo(Vector3(0.050, 0.055, -0.560))
@@ -1317,7 +1387,7 @@ func _mostrar_obj(n: String, on: bool) -> Node3D:
 			"cartucho":
 				pon.call(_cil(0.0102, 0.0102, 0.054), Vector3(0, 0, -0.007), Color("a32018"), 0.35, Vector3(PI * 0.5, 0, 0))
 				pon.call(_cil(0.0108, 0.0104, 0.014), Vector3(0, 0, 0.027), Color("c79a45"), 0.9, Vector3(PI * 0.5, 0, 0))
-			_ when n.begins_with("g_"):
+			_ when n.begins_with("g_") or ActorS.CURA.es(n):
 				var mi := EQUIPO.objeto(n, true)
 				if mi:
 					_preparar(mi)
