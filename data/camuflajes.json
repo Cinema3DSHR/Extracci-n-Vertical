@@ -1,0 +1,102 @@
+{
+ "_doc": "Generado por tools/equipo/camuflajes.py. Tela de la mochila y del casco; precio en créditos (0 = viene con el juego).",
+ "orden": [
+  "negro",
+  "coyote",
+  "bosque",
+  "desierto",
+  "urbano",
+  "digital",
+  "multi",
+  "tigre",
+  "nightfall"
+ ],
+ "telas": {
+  "negro": {
+   "nombre": "NEGRO LISO",
+   "precio": 0,
+   "colores": [
+    "#24272b"
+   ]
+  },
+  "coyote": {
+   "nombre": "COYOTE",
+   "precio": 0,
+   "colores": [
+    "#7d674a"
+   ]
+  },
+  "bosque": {
+   "nombre": "BOSQUE",
+   "precio": 600,
+   "colores": [
+    "#6b6a45",
+    "#3e4a2c",
+    "#5a4530",
+    "#1c1d18"
+   ]
+  },
+  "desierto": {
+   "nombre": "DESIERTO",
+   "precio": 600,
+   "colores": [
+    "#b39c74",
+    "#8f7650",
+    "#c9b896",
+    "#5f4b35"
+   ]
+  },
+  "urbano": {
+   "nombre": "URBANO",
+   "precio": 900,
+   "colores": [
+    "#73787c",
+    "#4b5157",
+    "#9ba0a3",
+    "#23272b"
+   ]
+  },
+  "digital": {
+   "nombre": "DIGITAL SELVA",
+   "precio": 900,
+   "colores": [
+    "#69704c",
+    "#47553a",
+    "#8a8a63",
+    "#23281f"
+   ]
+  },
+  "multi": {
+   "nombre": "MULTITERRENO",
+   "precio": 1400,
+   "colores": [
+    "#8d8262",
+    "#66694a",
+    "#75593f",
+    "#c3b999",
+    "#352c22"
+   ]
+  },
+  "tigre": {
+   "nombre": "RAYA DE TIGRE",
+   "precio": 1800,
+   "colores": [
+    "#5d6a45",
+    "#3a4a34",
+    "#7c6a47",
+    "#12140f"
+   ]
+  },
+  "nightfall": {
+   "nombre": "NIGHTFALL",
+   "precio": 3500,
+   "colores": [
+    "#262d3a",
+    "#171c26",
+    "#36445a",
+    "#5f7fa0",
+    "#0b0d12"
+   ]
+  }
+ }
+}

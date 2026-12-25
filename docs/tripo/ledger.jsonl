@@ -20,3 +20,5 @@
 {"task":"image_to_model intestinos (face_limit 8-12k, texture)","task_id":"b6be35f6-8079-47be-a33f-6a9d27204135","spent":30,"notes":"corridas en paralelo: saldo 325 -> 205 en total"}
 {"task":"image_to_model rinones_vejiga (face_limit 8-12k, texture)","task_id":"bf998d40-9d1b-47c9-a293-b29db39f7751","spent":30,"notes":"corridas en paralelo: saldo 325 -> 205 en total"}
 {"task":"image_to_model higado_estomago (face_limit 8-12k, texture)","task_id":"150777dd-f11e-46d4-b7a5-f6a039e856a2","spent":30,"notes":"corridas en paralelo: saldo 325 -> 205 en total"}
+{"ts": "2026-12-25T00:05:52Z", "task": "text_to_model mochila asalto (v2.5, textura detallada, 9000 caras)", "task_id": "86a13702-87b4-4033-a240-29e292d8fb8a", "balance_before": 125, "balance_after": 95, "spent": 30, "frozen": 30}
+{"ts": "2026-12-25T00:05:57Z", "task": "text_to_model mochila expedicion (v2.5, textura detallada, 9000 caras)", "task_id": "b6aaea91-e496-4807-a3b2-38f843d7574d", "balance_before": 95, "balance_after": 65, "spent": 30, "frozen": 60}

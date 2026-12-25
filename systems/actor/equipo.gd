@@ -1,0 +1,214 @@
+extends RefCounted
+## MOCHILA Y CASCO PUESTOS (0.99): modelos propios de assets/equipo (tools/equipo/equipo.py) con la tela de camuflaje elegida (data/camuflajes.json).
+## Se cuelgan del hueso del pecho y de la cabeza, midiendo la pose de descanso de cada operador: no importa hacia dónde mire su esqueleto. El fusil guardado va al
+## costado de la mochila (c90_moves.stowed_xf lee la meta «mochila_w»). La tela elegida y las compradas se guardan en Profile.selected. Sin class_name.
+
+const SH := preload("res://systems/render/tela.gdshader")
+const P := "mixamorig_"
+const ANCHO := {"pack_1": 0.15, "pack_2": 0.17, "pack_3": 0.225, "pack_4": 0.24}      ## medio ancho, con los bolsillos de los costados
+const FONDO := {"pack_1": 0.12, "pack_2": 0.14, "pack_3": 0.12, "pack_4": 0.12}       ## a qué distancia de la espalda va el fusil colgado
+const ESPALDA := 0.205                                                                ## de la columna al plano donde apoya la mochila (medido en los seis)
+const ALTO := 1.22                                                                    ## altura del centro de la mochila, parado
+static var _telas := {}
+static var _mat := {}
+static var _icono := {}
+
+static func hay() -> bool:
+	return ResourceLoader.exists("res://assets/equipo/pack_1.glb")
+
+# ------------------------------------------------------------------------------------------------ telas
+
+static func telas() -> Dictionary:
+	if _telas.is_empty():
+		_telas = JSON.parse_string(FileAccess.get_file_as_string("res://data/camuflajes.json"))
+	return _telas
+
+static func tela() -> String:
+	var t := str(Profile.selected.get("tela", "coyote"))
+	return t if telas().telas.has(t) else "coyote"
+
+static func tiene_tela(t: String) -> bool:
+	return int(telas().telas[t].precio) == 0 or Profile.selected.has("tela_" + t)
+
+## Elige una tela; si no es tuya, la compra. Devuelve false si no alcanza.
+static func elegir_tela(t: String) -> bool:
+	if not tiene_tela(t):
+		var pr := int(telas().telas[t].precio)
+		if Profile.credits < pr:
+			return false
+		Profile.credits -= pr
+		Profile.selected["tela_" + t] = "1"
+	Profile.selected["tela"] = t
+	Profile.save()
+	Profile.changed.emit()
+	return true
+
+static func material(id: String, t: String) -> ShaderMaterial:
+	var k := id + ":" + t
+	if not _mat.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = SH
+		m.set_shader_parameter("tex_d", load("res://assets/equipo/%s_d.webp" % id))
+		m.set_shader_parameter("tex_n", load("res://assets/equipo/%s_n.webp" % id))
+		m.set_shader_parameter("camo", load("res://assets/equipo/camo_%s.webp" % t))
+		_mat[k] = m
+	return _mat[k]
+
+## La pieza suelta (para la espalda, el piso o la pantalla de equipo).
+static func pieza(id: String, t: String) -> MeshInstance3D:
+	var r := "res://assets/equipo/%s.glb" % id
+	if not ResourceLoader.exists(r):
+		return null
+	var e := (load(r) as PackedScene).instantiate()
+	var mi: MeshInstance3D = e if e is MeshInstance3D else e.find_children("*", "MeshInstance3D", true, false)[0]
+	var o := MeshInstance3D.new()
+	o.mesh = mi.mesh
+	e.free()
+	o.name = id
+	o.material_override = material(id, t)
+	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	o.set_meta("no_tech", true)
+	return o
+
+# ------------------------------------------------------------------------------------------------ puesto
+
+## Viste a `a` con lo que diga `w` {pack: id o "", helmet: id o ""}. Se puede llamar las veces que haga falta: sólo cambia lo que cambió.
+static func vestir(a, w: Dictionary, t := "") -> void:
+	if a.skel == null or not hay():
+		return
+	if t == "":
+		t = tela()
+	for k in ["pack", "helmet"]:
+		if not w.has(k):
+			continue
+		var id := str(w[k])
+		var nodo: BoneAttachment3D = a.skel.get_node_or_null("Equipo_" + k)
+		if nodo and (id == "" or str(nodo.get_meta("que")) != id + t):
+			nodo.free()
+			nodo = null
+		if id != "" and nodo == null:
+			_colgar(a, k, id, t)
+	if w.has("helmet") and str(w.helmet) != "" and a.skel.has_node("Equipo_helmet"):
+		_bajo_casco(a, str(w.helmet))
+	if w.has("pack"):
+		if str(w.pack) == "" or not a.skel.has_node("Equipo_pack"):
+			a.remove_meta("mochila_w") if a.has_meta("mochila_w") else null
+		else:
+			a.set_meta("mochila_w", Vector2(ANCHO.get(str(w.pack), 0.17), FONDO.get(str(w.pack), 0.12)))
+
+static func de_perfil() -> Dictionary:
+	var o := {"pack": "", "helmet": ""}
+	for k in o:
+		var p = Profile.worn.get(k)
+		if p is Dictionary:
+			o[k] = str(p.id)
+	return o
+
+static func _colgar(a, k: String, id: String, t: String) -> void:
+	var sk: Skeleton3D = a.skel
+	var hueso := sk.find_bone(P + ("Spine2" if k == "pack" else "Head"))
+	var n := pieza(id, t)
+	if hueso < 0 or n == null:
+		return
+	var at := BoneAttachment3D.new()
+	at.name = "Equipo_" + k
+	at.bone_name = sk.get_bone_name(hueso)
+	at.set_meta("que", id + t)
+	sk.add_child(at)
+	at.add_child(n)
+	# ejes del cuerpo en la pose de descanso, medidos en metros
+	var x := sk.transform
+	var de := func(h: String) -> Vector3: return x * sk.get_bone_global_rest(sk.find_bone(P + h)).origin
+	var up := Vector3.UP
+	var lat: Vector3 = de.call("LeftArm") - de.call("RightArm")
+	lat = (lat - up * lat.dot(up)).normalized()                    # hacia su izquierda
+	var fr := lat.cross(up).normalized()                           # hacia adelante
+	var b := Basis(lat, up, fr)                                    # el modelo mira a +Z y tiene su izquierda en +X
+	var o: Vector3
+	if k == "pack":
+		var hips: Vector3 = de.call("Hips")
+		o = Vector3(hips.x, 0, hips.z) - fr * (ESPALDA - 0.02) + up * ALTO
+		if a.has_meta("espalda"):
+			o -= fr * float(a.get_meta("espalda"))
+	else:
+		o = de.call("Head")
+	var rest := x * sk.get_bone_global_rest(hueso)
+	n.transform = rest.affine_inverse() * Transform3D(b, o)
+
+# ------------------------------------------------------------------------------------------------ lo que queda debajo del casco
+
+const CX := 0.134                       ## la cúpula de tools/equipo/equipo.py (medio ancho, medio largo, alto y centro respecto del hueso de la cabeza)
+const CZ := 0.158
+const CY := 0.158
+static var _cabezas := {}
+
+static func _rampa(a: float, b: float, x: float) -> float:
+	x = clampf((x - a) / (b - a), 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
+## Los operadores traen su casco (o sombrero) esculpido: lo que sobresale de la cúpula nueva se mete hacia adentro. Una copia de la malla por operador y tipo de casco.
+static func _bajo_casco(a, id: String) -> void:
+	var sk: Skeleton3D = a.skel
+	var alto := id == "helmet_3"                                   # corte alto: no tapa las orejas
+	for m: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+		if m.skin == null or m.mesh == null or m.has_meta("con_casco"):
+			continue
+		var k := "%d:%s" % [m.mesh.get_rid().get_id(), alto]
+		if not _cabezas.has(k):
+			_cabezas[k] = _achicar(sk, m, alto)
+		var mats := []
+		for i in m.mesh.get_surface_count():
+			mats.append(m.get_surface_override_material(i))
+		m.mesh = _cabezas[k]
+		for i in mats.size():
+			m.set_surface_override_material(i, mats[i])
+		m.set_meta("con_casco", true)
+
+static func _achicar(sk: Skeleton3D, m: MeshInstance3D, alto: bool) -> Mesh:
+	var h := sk.find_bone(P + "Head")
+	var bi := -1
+	for i in m.skin.get_bind_count():
+		if m.skin.get_bind_bone(i) == h or str(m.skin.get_bind_name(i)) == P + "Head":
+			bi = i
+	if bi < 0 or not m.mesh is ArrayMesh:
+		return m.mesh
+	var de := func(n: String) -> Vector3: return sk.get_bone_global_rest(sk.find_bone(P + n)).origin
+	var up := Vector3.UP
+	var lat: Vector3 = de.call("LeftArm") - de.call("RightArm")
+	lat = (lat - up * lat.dot(up)).normalized()
+	var marco := Transform3D(Basis(lat, up, lat.cross(up).normalized()), de.call("Head"))
+	var a_casco: Transform3D = marco.affine_inverse() * sk.get_bone_global_rest(h) * m.skin.get_bind_pose(bi)     # de la malla al marco del casco
+	var vuelve := a_casco.affine_inverse()
+	var c := Vector3(0, 0.066, 0.026)
+	var o := ArrayMesh.new()
+	for s in m.mesh.get_surface_count():
+		var ar := m.mesh.surface_get_arrays(s)
+		var vs: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+		for i in vs.size():
+			var p := a_casco * vs[i] - c
+			if p.y < -0.085 or absf(p.x) > 0.25 or absf(p.z) > 0.3:
+				continue
+			var l := p.length()
+			var az := rad_to_deg(acos(clampf(p.z / maxf(Vector2(p.x, p.z).length(), 1e-5), -1.0, 1.0)))         # 0 = frente, 180 = nuca
+			var el := rad_to_deg(asin(clampf(p.y / l, -1.0, 1.0)))
+			var borde := (-7.0 + 13.0 * _rampa(45, 72, az) - 27.0 * _rampa(112, 146, az)) if alto else (-9.0 - 13.0 * _rampa(48, 78, az) - 4.0 * _rampa(110, 160, az))
+			if el < borde - 1.0:
+				continue
+			var kk := pow(absf(p.x / CX), 2.25) + pow(absf(p.z / CY), 2.25) + pow(maxf(p.y, 0.0) / CZ, 2.35) + pow(maxf(-p.y, 0.0) / (CZ * 1.1), 2.25)
+			var f := pow(kk, 1.0 / 2.25)                            # 1 = justo en la cúpula
+			if f > 0.93:
+				vs[i] = vuelve * (p / f * 0.93 + c)
+		ar[Mesh.ARRAY_VERTEX] = vs
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, m.mesh.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		o.surface_set_material(s, m.mesh.surface_get_material(s))
+	o.custom_aabb = m.mesh.get_aabb()
+	return o
+
+# ------------------------------------------------------------------------------------------------ íconos
+
+## Foto de la pieza (assets/equipo/ic_<id>.webp); si no hay, el ícono de siempre.
+static func icono(id: String) -> Texture2D:
+	if not _icono.has(id):
+		var r := "res://assets/equipo/ic_%s.webp" % id
+		_icono[id] = load(r) if ResourceLoader.exists(r) else Gear.icon(id)
+	return _icono[id]

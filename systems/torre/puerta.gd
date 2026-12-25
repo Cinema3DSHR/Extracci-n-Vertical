@@ -23,7 +23,7 @@ static func malla(tipo: String) -> Array:
 	return [m.zonas[m.orden_z[i]].malla, m.zonas[m.orden_z[i]].on_b, m.orden_z[i], Vector3(-8.0 + 4.0 * i, 0, 0)]
 
 const TINTE := """shader_type spatial;
-render_mode unshaded, cull_back;
+render_mode unshaded, cull_disabled;
 uniform sampler2D img : source_color, filter_linear_mipmap, repeat_disable;
 uniform vec3 luz : source_color = vec3(1.0);
 void fragment() { ALBEDO = texture(img, UV).rgb * luz; }"""

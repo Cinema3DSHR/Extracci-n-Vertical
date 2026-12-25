@@ -16,6 +16,17 @@ LUT = [round(255 * (k / 255) ** CURVA) for k in range(256)] * 3
 LUTX = [round(255 * (k / 255) ** 0.80) for k in range(256)] * 3
 def var(tipo, datos, k): return struct.pack("<II", tipo, len(datos) // k) + np.asarray(datos, "<f4").tobytes()       # 35 = Vector2 · 36 = Vector3 · 37 = Color
 
+def cielo_parejo(im):
+    """El cielo de la ciudad trae ocho reflejos de luz iguales y separados: cada fila del cielo queda como su valor del medio."""
+    from PIL import ImageFilter
+    a = np.asarray(im.convert("RGB")).astype(float); h, w = a.shape[:2]; suave = np.asarray(im.convert("RGB").filter(ImageFilter.GaussianBlur(w // 300))).astype(float)
+    n = int(h * 0.42); q = np.percentile(suave[:n], 35, axis=1)[:, None, :]; q = np.array([np.convolve(np.pad(q[:, 0, c], 15, "edge"), np.ones(31) / 31, "valid") for c in range(3)]).T[:, None, :]
+    exceso = np.clip(suave[:n].mean(2) - q.mean(2), 0, None); ventana = (a[:n].mean(2) - suave[:n].mean(2)) > 10
+    k = np.where(ventana, 0.0, np.clip(exceso / 3.0, 0, 1))[:, :, None] * np.clip((n - np.arange(n)) / (n * 0.25), 0, 1)[:, None, None]; azul = (a[:n, :, 2] > a[:n, :, 0] * 1.08)[:, :, None]; a[:n] = np.where(azul, a[:n] * (1 - k) + np.minimum(a[:n], q) * k, a[:n])
+    for i in range(8):                                                  # y el centro de cada reflejo (cada 45°)
+        c = int((i + 0.49) * w / 8); z = a[:n, c - 45:c + 45]; y = int(z.mean((1, 2))[:int(h * 0.24)].argmax()); y0, y1 = max(y - 14, 0), y + 14; a[y0:y1, c - 45:c + 45] = np.minimum(a[y0:y1, c - 45:c + 45], q[y0:y1])
+    return Image.fromarray(np.clip(a, 0, 255).astype("u1"))
+
 def modulo(mod, tar):
     sys.path.insert(0, AQUI); import coplanares
     tmp = tempfile.mkdtemp(); subprocess.run(["tar", "-xf", tar, "-C", tmp], check=True)
@@ -65,7 +76,7 @@ if __name__ == "__main__":
         car = sys.argv[2]; o = os.path.join(RAIZ, "h"); os.makedirs(o, exist_ok=True)
         for n in ("baja", "alta"):
             f = glob.glob(os.path.join(car, "foto_nf_ciudad_%s*.webp" % n))
-            if f: im = Image.open(f[0]).convert("RGB"); s = os.path.join(o, "ciudad_%s.webp" % n); im.save(s, "WEBP", quality=88, method=6); importar(s, 2); print("ciudad", n, im.size)
+            if f: im = cielo_parejo(Image.open(f[0])); s = os.path.join(o, "ciudad_%s.webp" % n); im.save(s, "WEBP", quality=88, method=6); importar(s, 2); print("ciudad", n, im.size)
         json.dump({"torre": 1}, open(os.path.join(o, "indice.json"), "w")); dst = os.path.join(JUEGO, "systems", "ui", "fotos")
         for f in sorted(glob.glob(os.path.join(car, "foto_nf_portada_*.webp"))): shutil.copy(f, os.path.join(car, os.path.basename(f).replace("nf_portada", "nightfall")))
         sys.exit(0)
