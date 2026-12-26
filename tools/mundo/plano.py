@@ -80,7 +80,7 @@ PASOS = [("tecnica", "archivo", -30, -9.5, "v", 1.8, 2.4, "cortafuego"), ("tecni
  ("nucleo_1", "galeria_o", -4.4, 13, "h", 1.5, 2.4, "vidrio"), ("nucleo_1", "galeria_e", 3, 13, "h", 1.8, 2.4, "vidrio"), ("banco_ofi", "galeria_o", -18, 13, "h", 1.4, 2.3, "metal"), ("oficinas", "galeria_e", 18, 13, "h", 1.4, 2.3, "metal"),
  ("nucleo_2", "terraza", -4.4, 13, "h", 1.5, 2.4, "vidrio"), ("nucleo_2", "terraza", 3, 13, "h", 1.8, 2.4, "vidrio")]
 # escaleras que cruzan de un sector al de arriba o al de abajo: (abajo, arriba, rectángulo del hueco, x y z del pie, x y z de la llegada)
-CAJAS = [("subte", "cochera_o", [-29, 34.5, 9.5, 4.5]), ("subte", "cochera_e", [19.5, 34.5, 9.5, 4.5]), ("deposito_super", "super", [-59.5, 34, 4, 4.5]), ("super", "cine", [-59.5, 34, 4, 4.5]), ("cine", "terraza", [-59.5, 34, 4, 4.5]), ("muelles", "banco", [55.5, 34, 4, 4.5]), ("banco", "electronica", [55.5, 34, 4, 4.5]), ("electronica", "terraza", [55.5, 34, 4, 4.5])]
+CAJAS = [("subte", "cochera_o", [-29, 34.5, 9.5, 4.5]), ("subte", "cochera_e", [19.5, 34.5, 9.5, 4.5]), ("deposito_super", "super", [-59.5, 33.5, 4, 5]), ("super", "cine", [-59.5, 33.5, 4, 5]), ("cine", "terraza", [-59.5, 33.5, 4, 5]), ("muelles", "banco", [55.5, 33.5, 4, 5]), ("banco", "electronica", [55.5, 33.5, 4, 5]), ("electronica", "terraza", [55.5, 33.5, 4, 5])]
 def sector(id): return next(s for s in S if s["id"] == id)
 def huecos(id):
     """Los pasos de un sector en SUS coordenadas (el módulo tiene el 0 en el centro de su lugar; girado 180° si giro)."""
