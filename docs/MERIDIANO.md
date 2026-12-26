@@ -5,7 +5,7 @@ Pedido del dueño: `docs/PEDIDO_COMPLEJO.md`. Lámina: `docs/meridiano/plano_gen
 
 ## La idea
 Un edificio que creció hasta volverse una ciudad: abajo, ancho, el centro comercial MERIDIANO; en el medio, la torre; debajo de todo, la estación del subte donde quedó
-varado el Expreso 47. Se hace **de cero** y reutiliza los interiores, muebles, autos y materiales que ya sirven. Los mapas viejos salen del menú recién cuando esté terminado y validado.
+varado el Expreso 47. Se hizo **de cero** y reutiliza los interiores, muebles, autos y materiales que ya sirven. Los mapas viejos salen del menú recién cuando esté terminado y validado.
 
 | Nivel | Qué hay |
 |---|---|
@@ -24,16 +24,43 @@ varado el Expreso 47. Se hace **de cero** y reutiliza los interiores, muebles, a
 5. Prerenderizado a 50 px por metro, caras planas, sin luces ni efectos del motor. Cada ambiente tiene su luz prendida y apagada.
 6. Validador en 0 fallas y fotos sin hornear revisadas **antes** de gastar el horno.
 
-## Partidas rápidas
-Una arena es un sector (o dos pegados) con sus pasos cerrados por la hoja que ya tiene cada uno (persiana, cortafuego, blindada). No se crea ni se descarga nada aparte: es configuración.
-El resto del edificio no se carga. Los campos `rapidas` del plano dicen qué modos admite cada sector; se confirma cuando pasa las pruebas del modo.
+## Entrar, buscar y salir
+**Contratos** (`systems/torre/plan.gd`, `MERIDIANO`): siempre el edificio entero (29 plantas y azotea, tres subsuelos). Cambian los rivales (9 a 18), el tiempo (22 a 34 min) y lo que vale el botín (×1,0 a ×2,5).
 
-## Orden de obra
-1. Subte · 2. Galería central (oeste y este) · 3. Estacionamiento · 4. Supermercado y banco · 5. Laboratorios y armería · 6. Pileta, bowling, cine y gimnasio · 7. Máquinas, muelles y cámaras frías · 8. Electrónica y terraza.
-El armado en el juego (cargador, caminos de los bots, arenas) se hace con los primeros sectores, sin esperar al final.
+**Seis salidas** (`systems/torre/salida.gd`, `systems/modes/salidas.gd`). El botón de la puerta, arriba a la derecha, dice cómo está cada una y lleva hasta la que elijas.
+| Salida | Dónde | Qué pide |
+|---|---|---|
+| Helicóptero | Azotea | Llamarlo por radio y aguantar |
+| Tren | Estación | Darle paso en la sala de señales; llega a los 24 s y para 25 |
+| Auto | Cocheras | La llave de ese auto: hay de 1 a 3 por partida |
+| Portón | Muelles | Que haya corriente; tarda 10 s, se oye lejos y queda abierto 60 |
+| Persiana | Galería este | Abre sólo un rato por partida |
+| Tirolesa | Terraza | Mochila a menos del 80 %; te ve toda la terraza |
 
-## Estado
-| Sector | Generado | Validado | Fotos | Horneado | En el juego |
-|---|---|---|---|---|---|
-| Los 11 interiores de la torre | sí | sí | sí | sí (0.99.9) | sólo en la torre anterior |
-| Subte | en curso | | | | |
+Los rivales usan las mismas, según lo que les queda a mano y su manera de ser. **Llave general** en la sala de máquinas: corta la luz del edificio 150 s (y con ella el portón).
+
+**Puntos de interés** (`data/torre.json`, `tests/puntos.tscn`): 82 cajas fuertes, 23 cajeros (forzarlos tarda 5,5 s y se oye a 24 m), 16 vitrinas de joyas (romperlas se oye a 22 m), 100 cajas registradoras, 66 obras de arte, 26 cajas de armas,
+la bóveda del banco y el búnker de la armería. Cada una de esas dos se abre con su tarjeta, escondida en otro piso.
+
+## Partidas rápidas: las arenas
+Una arena es **un pedazo de MERIDIANO con las salidas cerradas**: mismos módulos e imágenes, nada nuevo para bajar. `tools/mundo/arenas.py` dice qué sectores usa cada una y calcula bases que no se ven entre sí (con dos caminos o más), zonas, bombas y centro;
+escribe `assets/mapas/nightfall/mer_<id>/{mapa,juego,nav}.json`. En el juego: `systems/torre/arena_map.gd` monta sólo esos sectores, con todas las luces y las puertas de adentro abiertas; `systems/map/cual.gd` elige el cargador.
+| Arena | Sectores | Hasta |
+|---|---|---|
+| LA GALERÍA · LA ESTACIÓN · LA TERRAZA | galería oeste y este · subte · terraza | 6 VS 6 |
+| LAS COCHERAS | estacionamiento oeste y este | 5 VS 5 |
+| LOS MUELLES · PISO 14 | muelles · núcleo y dos alas de oficinas | 4 VS 4 |
+| EL SÚPER · EL DEPÓSITO · EL BANCO · EL LABORATORIO · ELECTRÓNICA · EL CINE · LA BOLERA · LA PILETA · EL GIMNASIO · SALA TÉCNICA · LA ARMERÍA | uno cada una | 3 VS 3 |
+
+Qué modo se juega en cada una lo decide lo medido: `docs/MAPAS_Y_MODOS.md` y `data/fichas.json`. Para sumar una: agregarla en `ARENAS`, correr el generador, medir y `tools/mapas/catalogo_menu.py`.
+
+## Cómo está hecho en el juego
+- `systems/torre/mundo_map.gd` lee `data/mundo.json` y arma los 103 sectores sobre el cargador de la torre (`torre_map.gd`). Un módulo que falta queda tapado con persianas (`_ver_tapones`), así nunca hay un hueco.
+- En memoria, el sector donde estás y los que se ven por las puertas; se dibuja sólo lo que se ve (`torre_visibles.gd`).
+- **Pisos que aparecen y se van** (el coche del tren): `tablados` en `torre_map.gd`; el que está arriba se apoya en ellos.
+
+## Estado de los sectores
+Generados y con el validador en 0 fallas: todos. Horneado: estación (n=24), cocheras (n=26), galerías (n=27 y n=29), autos (n=28), plantas bajas de la torre (n=29); los trece sectores anchos y el tren que pasa, en las tandas n=30 y n=31; foto de presentación, n=32.
+Pruebas: `tests/mundo.tscn`, `tests/salidas.tscn`, `tests/puntos.tscn`, `tests/mundo_shots.tscn` (fotos dentro del juego). **Nada de esto se midió todavía en el Z2356.**
+
+**Falta:** versiones propias de algunos pisos de la torre (hoy repiten la mejor versión de su tipo), restaurante y penthouse con módulo propio, y retirar los mapas viejos del menú.

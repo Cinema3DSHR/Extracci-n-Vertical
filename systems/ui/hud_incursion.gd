@@ -36,7 +36,7 @@ func _ready() -> void:
 	_cuerpo = Cuerpo.new()
 	_cuerpo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_cuerpo)
-	_avisos = [["%s · %d PLANTAS" % [str(p.contrato[5]), int(p.contrato[1])], K.FUERTE, 4.5]]
+	_avisos = [["MERIDIANO · %s" % str(p.contrato[5]) if str(p.contrato[5]).find("MERIDIANO") < 0 else str(p.contrato[5]), K.FUERTE, 4.5]]
 	p.abrir_botin.connect(_abrir_botin)
 	p.ruido.connect(_oye)
 	p.descubierto.connect(func(_b): _ojo = 1.1)
@@ -375,10 +375,10 @@ func _termino(r: Dictionary) -> void:
 	K.fondo(_final, "nightfall_portada", 0.34)
 	var s := size
 	var c: Color = K.FUERTE if ok else K.ROJO
-	var t := K.texto({"extraido": "EXTRAÍDO", "muerto": "CAÍSTE EN LA TORRE", "perdido": "TE QUEDASTE ADENTRO"}[r.res], 64, c, 800)
+	var t := K.texto({"extraido": "EXTRAÍDO", "muerto": "NO SALISTE", "perdido": "TE QUEDASTE ADENTRO"}[r.res], 64, c, 800)
 	t.position = Vector2(56, 22)
 	_final.add_child(t)
-	var sub := K.texto((str(r.salida) + "   ·   " if str(r.get("salida", "")) != "" else "") + "%s   ·   %d plantas   ·   %d:%02d   ·   %d bajas   ·   %d lugares revisados" % [str(r.contrato[5]), r.plantas, r.segundos / 60, r.segundos % 60, r.bajas, r.revisados], 20, K.SUAVE, 500)
+	var sub := K.texto((str(r.salida) + "   ·   " if str(r.get("salida", "")) != "" else "") + "%s   ·   %d:%02d   ·   %d bajas   ·   %d lugares revisados" % [str(r.contrato[5]), r.segundos / 60, r.segundos % 60, r.bajas, r.revisados], 20, K.SUAVE, 500)
 	sub.position = Vector2(60, 100)
 	_final.add_child(sub)
 	var sc := ScrollContainer.new()

@@ -4,7 +4,15 @@
 ### MERIDIANO: plano del mapa nuevo
 Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, del que salgan también las partidas rápidas. La Fábrica de Vidrio Blindado se canceló.
 - Plano general con 103 sectores (30 plantas, azotea y tres subsuelos; 65.040 m²), sus puertas, escaleras y salidas en `data/mundo.json` (`tools/mundo/plano.py`); lámina en `docs/meridiano/`; reglas y estado de obra en `docs/MERIDIANO.md`.
-- **Hechos y horneados, todavía sin enchufar al juego:** la estación del EXPRESO 47 (`nf_m_subte`), las dos mitades del estacionamiento con la rampa de salida (`nf_m_cochera_o`, `nf_m_cochera_e`), la galería central de dos pisos (`nf_m_galeria_o`, `nf_m_galeria_e`) y los cinco autos para escapar (`tools/autos/`).
+- **Trece sectores anchos nuevos:** supermercado y su depósito, banco, bowling, pileta, cine, gimnasio, laboratorio, electrónica, muelles, sala de máquinas, armería y terraza. Más la estación del EXPRESO 47 bajo la torre, el estacionamiento y la galería de dos pisos.
+- **EXTRACCIÓN ya es MERIDIANO:** el edificio entero en los seis contratos; cambian los rivales (9 a 18), el tiempo y lo que vale el botín.
+- **Seis salidas:** helicóptero, tren (hay que darle paso), auto (con su llave; de uno a tres por partida), portón de los muelles, persiana de la entrada y tirolesa. Los rivales usan las mismas. Un botón muestra cómo está cada una y guía hasta la elegida.
+- **Llave general de la luz** en la sala de máquinas: deja el edificio a oscuras dos minutos y medio.
+- **Puntos de interés:** 82 cajas fuertes, 23 cajeros, 16 vitrinas de joyas, 100 registradoras, 66 obras de arte. Forzar un cajero o romper una vitrina se oye lejos.
+- **Arreglado:** las tarjetas de la bóveda y del búnker no se escondían en el mapa nuevo; el botín de los cajeros era el de una caja registradora.
+- **Partidas rápidas dentro de MERIDIANO:** 17 arenas (`docs/MERIDIANO.md`), pedazos cerrados del mismo edificio, sin nada nuevo para bajar.
+- **MEDIR** ahora recorre MERIDIANO (galería, estación, cocheras, hotel y terraza).
+- **Sin probar en el teléfono.**
 
 ### Partidas rápidas: primero el modo
 Pedido del dueño (26/12/2026): «Hacé ese nuevo menú partida rápida: elijo el modo y se despliega el mapa y sus configuraciones, yo elijo cuál y qué van a aparecer. Si es 5 V 5 o Bomba o lo que sea.» Sigue `docs/REGLAMENTO_MAPAS.md` §2.

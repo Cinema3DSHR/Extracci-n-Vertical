@@ -300,7 +300,7 @@ func _armar_pie() -> Control:
 	t.custom_minimum_size = Vector2(300, 52)
 	t.name = "resumen"
 	t.draw.connect(func():
-		var a := "NIGHTFALL" if contrato.is_empty() else str(contrato.nombre)
+		var a := "MERIDIANO" if contrato.is_empty() else str(contrato.nombre)
 		var w := K.pinta(t, a, Vector2(0, 22), 21, K.FUERTE, 0, 800, false)
 		if not contrato.is_empty():
 			K.pinta(t, "%d rivales" % int(contrato.n), Vector2(w + 12, 22), 17, K.TEXTO, 0, 600, false)
