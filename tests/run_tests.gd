@@ -12,7 +12,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "velocidad", "settings", "opciones", "muertes", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "datos", "juego"]
+	var tests := ["scripts", "mapa", "velocidad", "settings", "opciones", "muertes", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "datos", "fichas", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -55,6 +55,59 @@ func t_datos() -> String:
 		m.queue_free()
 		if not ok:
 			return "%s: lo que se ve desde cada lugar no coincide con las piezas (tools/mapas/ver_rapidas.py %s celdas)" % [id, id]
+	return ""
+
+## Fichas y modos de las partidas rápidas (docs/REGLAMENTO_MAPAS.md): lo que se ofrece está medido, y lo que se ofrece existe. El menú muestra sólo lo APROBADO, así que un
+## modo sin ningún mapa aprobado no aparece; que no quede ninguno sí es una falla.
+func t_fichas() -> String:
+	var f: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/fichas.json"))
+	var m: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/modos.json"))
+	var menu: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/mapas.json"))
+	if f.has("semilla"):
+		return "data/fichas.json sigue siendo la semilla: python3 tools/mapas/ficha.py juntar … y escribir"
+	for k in m.orden:
+		if not m.modos.has(k):
+			return "el modo %s está en el orden y no existe" % k
+	for k in m.modos:
+		var q: Dictionary = m.modos[k]
+		for v in ["n", "corto", "icono", "desc"]:
+			if str(q.get(v, "")) == "":
+				return "al modo %s le falta %s" % [k, v]
+		var claves := []
+		for r in q.get("reglas", []):
+			if str(r.k) in claves or not r.ops.any(func(o): return str(o[0]) == str(r.def)):
+				return "%s: la regla %s está repetida o su valor de fábrica no se puede elegir" % [k, r.k]
+			claves.append(str(r.k))
+			if q.has(r.k) and str(q[r.k]) != str(r.def):
+				return "%s: %s vale %s en el modo y %s en la regla" % [k, r.k, q[r.k], r.def]
+	var con := {}
+	for id in f.mapas:
+		var x: Dictionary = f.mapas[id]
+		if x.rasgos.size() < 3 or x.tipos.is_empty() or int(x.jugadores.rec) < int(x.jugadores.min) or int(x.jugadores.rec) > int(x.jugadores.max):
+			return "%s: a la ficha le faltan rasgos, tipos o jugadores" % id
+		for k in x.modos:
+			var q: Dictionary = x.modos[k]
+			var ops: Array = q.get("opciones", [])
+			if not str(q.estado) in ["APROBADA", "CONDICIONAL", "NO", "PENDIENTE"]:
+				return "%s · %s: estado «%s»" % [id, k, q.estado]
+			if q.estado != "APROBADA":
+				if not ops.is_empty() or str(q.nota) == "":
+					return "%s · %s no está aprobado: no lleva opciones y tiene que decir por qué" % [id, k]
+				continue
+			if ops.is_empty() or ops.any(func(o): return o.n.is_empty()):
+				return "%s · %s está aprobado sin ninguna cantidad de jugadores" % [id, k]
+			if k != "practica" and int(q.get("partidas", 0)) < 3:
+				return "%s · %s está aprobado con %d partidas" % [id, k, int(q.get("partidas", 0))]
+			for o in ops:
+				var tm = menu.mapas.get(id, {}).get("tamanos", {})
+				if str(o.tam) != "" and not (tm is Dictionary and tm.has(o.tam)):
+					return "%s · %s: no existe el tamaño %s" % [id, k, o.tam]
+				if m.modos[k].has("cupo") and o.n.any(func(n): return not int(n) in m.modos[k].cupo.map(func(c): return int(c))):
+					return "%s · %s: %s por equipo no es de este modo" % [id, k, o.n]
+			con[k] = true
+	if con.keys().filter(func(k): return k != "practica").is_empty():
+		return "no quedó ningún modo con un mapa aprobado"
+	print("      modos con algún mapa aprobado: ", con.keys())
 	return ""
 
 func t_municion() -> String:
@@ -667,16 +720,27 @@ func t_reaparecer() -> String:
 	var cerca := 0
 	for i in 24:
 		p.transcurrido += 4.0
-		p._usados.append([b.pos(), p.transcurrido, b])
+		p.ap.cayo(b, b.pos())
+		for o in p.gente:                                      # los demás no son estatuas: en lo que dura la vuelta caminan unos metros
+			var c: PackedVector3Array = p.nav.camino(o.pos(), p.ap.sitios[randi() % p.ap.sitios.size()].p)
+			if o != b and not c.is_empty():
+				o.a.global_position = c[mini(18, c.size() - 1)]
 		b.vivo = false
-		p.transcurrido += 3.0
-		var q: Vector3 = p._lugar(b)
-		b.vivo = true
+		b.reaparece_t = 3.0
+		var pasos := 0
+		while not b.vivo and pasos < 300:                      # igual que jugando: cuadro a cuadro, con el lugar pensado antes y esperando un ratito si todo está a la vista
+			pasos += 1
+			p.transcurrido += 1.0 / 30.0
+			p.ap.tic(1.0 / 30.0)
+			p._volver_los_que_tocan(1.0 / 30.0)
+		var q: Vector3 = b.pos()
+		if err == "" and pasos > 190:
+			err = "tardó %.1f s en volver y tenía que tardar 3 (6 como mucho)" % (pasos / 30.0)
 		for u in ant.slice(-2):
 			if err == "" and u.distance_to(q) < 5.0:
 				err = "volvió a %.1f m de donde había aparecido recién (vuelta %d)" % [u.distance_to(q), i]
 		ant.append(q)
-		if p._lo_ven(b, q + Vector3(0, 1.3, 0)) > 0.0:
+		if p.ap._lo_ven(b, q + Vector3(0, 1.3, 0)) > 0.0:
 			vistos += 1
 			if OS.has_environment("SEMILLA"):
 				print("      visto en ", q, " por ", p.rivales(b).filter(func(o): return o.a and p.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(o.pos() + Vector3(0, 1.55, 0), q + Vector3(0, 1.3, 0), 1 | 16)).is_empty()).map(func(o): return "%s a %.0f m" % [o.nombre, o.pos().distance_to(q)]))
@@ -686,7 +750,7 @@ func t_reaparecer() -> String:
 	for q in ant:
 		difs[Vector2i(roundi(q.x / 5.0), roundi(q.z / 5.0))] = true
 	print("      24 vueltas: %d lugares distintos, %d a la vista de alguien, %d a menos de 8 m" % [difs.size(), vistos, cerca])
-	if err == "" and (difs.size() < 6 or vistos > 10 or cerca > 2):          # (con el reparto de la 0.96: 1 solo lugar, 22 a la vista)
+	if err == "" and (difs.size() < 6 or vistos > 2 or cerca > 2):          # (con el reparto de la 0.96: 1 solo lugar, 22 a la vista)
 		err = "reaparece mal repartido"
 	var info := {"type": "bullet", "damage": 40.0, "zone": "torso", "dir": Vector3.FORWARD, "point": b.a.global_position + Vector3.UP, "shooter": g.player}
 	b.a.revivir(ant[-1])

@@ -46,7 +46,7 @@ func _ready() -> void:
 	var modos: Dictionary = p.modos().modos
 	var total := 0
 	for m in modos:
-		if m == "incursion" or (m == "vagones" and a[0] != "tren"):
+		if m == "incursion" or (modos[m].has("solo") and not a[0] in modos[m].solo):
 			continue
 		var antes := fallas
 		NoiseBus.heard.disconnect(p._ruido)

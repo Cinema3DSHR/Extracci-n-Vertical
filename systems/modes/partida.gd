@@ -150,17 +150,33 @@ func _zonas_del_modo(d: Dictionary, tm) -> Array:
 		r[i].id = "ABC"[i]
 	return r
 
-## La zona del medio del mapa (punto final de las rondas): la que está a distancia más pareja de las dos bases.
+## La zona que el mapa (o el tamaño elegido) marca como centro; "" si no marca ninguna.
+func _centro() -> String:
+	var tm = mapa.d.get("tamanos", {}).get(mapa.tam)
+	return str(tm.centro if tm != null and tm.has("centro") else mapa.d.get("centro", ""))
+
+## La zona del medio del mapa (punto final de las rondas): la que está a distancia más pareja de las dos bases. En un mapa sin zonas marcadas se arma una de 6 × 6 m
+## en el lugar que queda a la mitad del camino.
 func zona_centro() -> Dictionary:
 	var mejor := {}
 	var md := 1e9
 	var a := base_fija("A")
 	var b := base_fija("B")
 	for z in zonas:
-		var v: float = absf(a.distance_to(z.c) - b.distance_to(z.c)) + (0.0 if str(z.id) == str(mapa.d.get("centro", "")) else 2.0)
+		var v: float = absf(a.distance_to(z.c) - b.distance_to(z.c)) + (0.0 if str(z.id) == _centro() else 2.0)
 		if v < md:
 			md = v
 			mejor = z
+	if mejor.is_empty():
+		var da: PackedFloat32Array = nav.distancias(a)
+		var db: PackedFloat32Array = nav.distancias(b)
+		var q := a.lerp(b, 0.5)
+		for i in nav.activos:
+			var v: float = absf(da[i] - db[i]) + (da[i] + db[i]) * 0.2
+			if v < md:
+				md = v
+				q = nav.p[i]
+		mejor = {"id": "•", "n": "EL MEDIO", "rect": [q.x - 3.0, q.z - 3.0, q.x + 3.0, q.z + 3.0], "y": q.y, "duenio": 0, "prog": 0.0, "pelea": false, "c": q}
 	return mejor
 
 ## ¿Ese lugar es parte de la partida? Adentro de los límites del tamaño elegido y donde se llega caminando: estar adentro del rectángulo no alcanza, hay rincones
@@ -995,11 +1011,13 @@ func _accion_bomba(eq: int, s: Dictionary, seg: float, dt: float, hecho: Callabl
 # ------------------------------------------------------------------------------------------------ maletín
 
 func _maletin_al_centro() -> void:
-	var c := Vector3.ZERO
-	var id := str(mapa.d.get("centro", ""))
+	var c := Vector3.INF
+	var id := _centro()
 	for q in mapa.d.get("captura", []):
 		if str(q.id) == id:
 			c = Vector3((float(q.rect[0]) + float(q.rect[2])) * 0.5, float(q.y), (float(q.rect[1]) + float(q.rect[3])) * 0.5)
+	if c == Vector3.INF or not _se_juega(c):                    # el mapa no lo dice, o esa zona queda afuera del tamaño elegido
+		c = zona_centro().c
 	var i: int = nav.cerca(c)
 	maletin = {"pos": nav.p[i] if i >= 0 else c, "lleva": null, "t": 0.0}
 

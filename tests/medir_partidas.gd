@@ -110,7 +110,7 @@ func _jugar(mapa: String, tam: String, vari: String, modo: String, n: int, seg: 
 		p._lados = {1: "B", 2: "A"}
 		p.todos_a_su_lugar()
 	p.termino.connect(func(q): fin = q)
-	p.baja.connect(func(q, v, _c): bajas.append([p.transcurrido, q.nombre if q != null else "", q.eq if q != null else 0, v.nombre, v.eq]))
+	p.baja.connect(func(q, v, _c): if p != null: bajas.append([p.transcurrido, q.nombre if q != null else "", q.eq if q != null else 0, v.nombre, v.eq]))
 	for i in p.nav.activos:
 		sect[_celda(p.nav.p[i])] = true
 	var t0 := Time.get_ticks_msec()

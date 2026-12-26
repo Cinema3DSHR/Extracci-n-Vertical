@@ -211,12 +211,12 @@ func lugar(b) -> Vector3:
 		k += 1
 	var ok: Array = _cola[b].ok
 	_cola.erase(b)
-	var p: Vector3 = m.base(b.eq) if m.equipos() else m.mapa.start
+	var p: Vector3 = m.base(b.eq) if m.equipos() else _por_las_dudas()
 	while not ok.is_empty():
 		ok.sort_custom(func(x, y): return x[0] > y[0])
 		var e: Array = _sorteo(ok)
 		p = e[1].p
-		if _ocupado(b, p) or (ok.size() > 1 and _cerca(b, p) < CERCA and ok.any(func(x): return x[1] != e[1] and _cerca(b, x[1].p) >= CERCA)) or (ok.size() > 1 and _lo_ven(b, p + Vector3(0, 1.3, 0)) > float(e[2]) + 1.0):      # mientras lo pensaba, alguien se asomó
+		if _ocupado(b, p) or (ok.size() > 1 and _cerca(b, p) < CERCA and ok.any(func(x): return x[1] != e[1] and float(x[2]) <= 0.0 and _cerca(b, x[1].p) >= CERCA)) or (ok.size() > 1 and _lo_ven(b, p + Vector3(0, 1.3, 0)) > float(e[2]) + 1.0):      # mientras lo pensaba, alguien se asomó
 			ok.erase(e)
 			continue
 		break
@@ -231,18 +231,23 @@ func lugar(b) -> Vector3:
 ## Ya le toca volver pero todo lo bueno está a la vista de alguien: se vuelve a mirar en un ratito (los rivales se mueven). Nunca mucho: el jugador, un segundo y medio como tope.
 func conviene_esperar(b) -> bool:
 	var lleva: float = b.get_meta("espero", 0.0)
-	if lleva >= (1.5 if b == m.yo else 3.0):
+	if lleva >= (1.5 if b == m.yo else 2.5):
 		return false
-	if not _cola.has(b):
-		pensar(b, 8)
+	pensar(b, 8)
 	var ok: Array = _cola[b].ok
 	for e in ok:
 		if float(e[2]) <= 0.0 and _cerca(b, e[1].p) >= CERCA and not _ocupado(b, e[1].p) and _lo_ven(b, e[1].p + Vector3(0, 1.3, 0)) <= 0.0:
 			return false
-	_cola.erase(b)
-	b.set_meta("espero", lleva + 0.4)
-	b.reaparece_t = 0.4
+	var falta: bool = _cola[b].i < _cola[b].l.size()               # todavía quedan lugares sin mirar: se sigue con ésos antes de empezar de nuevo
+	if not falta:
+		_cola.erase(b)
+	b.reaparece_t = 0.15 if falta else 0.4
+	b.set_meta("espero", lleva + b.reaparece_t)
 	return true
+
+## Si no hubiera ningún lugar: el comienzo del mapa o, si queda afuera del tamaño elegido, una base.
+func _por_las_dudas() -> Vector3:
+	return m.mapa.start if m._se_juega(m.mapa.start) else m.base_fija("A")
 
 func _cerca(b, p: Vector3) -> float:
 	var md := 99.0
@@ -303,8 +308,8 @@ func _liviano(b, s: Dictionary) -> float:
 			md = minf(md, d)
 			if not m.equipos():
 				v -= maxf(14.0 - d, 0.0) * 1.6                    # todos contra todos: cuenta cuánta gente hay alrededor, no sólo el más cercano
-	if md < CERCA:
-		v -= 150.0                                                # sólo si no queda otra
+	if md < CERCA:                                                # sólo si no queda otra; aun así, a 8 m con una pared en el medio es mejor que a la vista de alguien
+		v -= 100.0 if md > 7.0 else 150.0
 	elif md < JUSTO:
 		v -= (JUSTO - md) * 5.0
 	elif md > LEJOS and md < 99.0:
@@ -411,7 +416,7 @@ func _inicial(b) -> Vector3:
 				p = q
 		mejor = -1e9
 	else:
-		p = m.mapa.start
+		p = _por_las_dudas()
 		var l := []
 		for s in sitios:
 			var md := 40.0
