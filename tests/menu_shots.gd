@@ -57,7 +57,8 @@ func _ready() -> void:
 				Profile.changed.emit()
 				await _w(70)
 				await _snap("4_deposito_mochila")
-				dep.sel = "helmet"
+				if "sel" in dep and dep.sel is String:
+					dep.sel = "helmet"
 				Profile.changed.emit()
 				await _w(60)
 				await _snap("4_deposito_casco")
@@ -96,6 +97,8 @@ func _rapidas(m: Node) -> void:
 	await _snap("r1_modo_volviendo")
 	e.elegir_modo(l[0])
 	var chico: Array = o.lista_mapas(l[0]).filter(func(id): return o.mapa(id).has("tamanos"))
+	if chico.is_empty():                                             # las arenas de MERIDIANO tienen un solo tamaño
+		return
 	e.elegir_mapa(chico[0])
 	await _w(5)
 	e._toca(func(): e._mover("tam", "chico"))

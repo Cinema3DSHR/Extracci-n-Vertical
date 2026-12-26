@@ -34,6 +34,9 @@ var _jugar: Button                            ## PREPARAR EQUIPO (o bajar la tor
 var _elegir: Control
 static var _tex := {}
 
+## Lo que pasa por la portada: el edificio de noche y, entre medio, algunos de sus lugares (nueve fotos y no todas: cada una son 3,7 MB en la placa).
+const PORTADA := [["nightfall", "portada"], ["mer_galeria", "portada"], ["mer_estacion", "portada"], ["nightfall", "entrada"], ["mer_banco", "portada"], ["mer_terraza", "portada"],
+	["nightfall", "alta"], ["mer_laboratorio", "portada"], ["mer_cocheras", "portada"]]
 ## Foto de un mapa: la del menú o, si no hay, la que venga adentro del paquete del mapa. null = todavía no hay (se vuelve a buscar: puede llegar con la descarga).
 static func foto(id: String, n: String) -> Texture2D:
 	var k := id + "_" + n
@@ -100,7 +103,7 @@ func portada() -> void:
 	var p := _hoja("portada")
 	_fondo.velo = 0
 	_fondo.luz = 1.0
-	_fondo.pasar(_mapas.orden.map(func(i): return foto(i, ops.fotos(i)[0])), 9.0)
+	_fondo.pasar(PORTADA.map(func(x): return foto(x[0], x[1])), 9.0)
 	_pon(p, K.texto("EXTRACCIÓN", 31, K.TEXTO, 500), Vector2(MARGEN + 3, 28))
 	_pon(p, K.texto("VERTICAL", 84, K.TEXTO, 800), Vector2(MARGEN, 48))
 	_linea(p, Vector2(MARGEN + 3, 156), 64, K.FUERTE, 4)
@@ -431,7 +434,7 @@ class Fondo extends Control:
 			antes = fotos[i]
 		fotos = l
 		cada = cada_s
-		i = 0 if cada_s <= 0.0 else randi() % l.size()
+		i = 0
 		t = 0.0
 		fundido = 0.0 if antes != null and antes != fotos[i] else 1.0
 	## Sin foto: un color y nada más.
