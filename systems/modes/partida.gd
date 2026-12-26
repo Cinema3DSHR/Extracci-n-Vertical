@@ -572,12 +572,13 @@ func _physics_process(dt: float) -> void:
 			b.tick(dt)
 
 ## Todos, un cuadro del derecho y otro del revés: si dos se tiran en el mismo cuadro, no gana siempre el que está primero en la lista (o sea, el equipo 1).
-var _reves := []
+## La torre hereda este recorrido y sigue como siempre, en su orden (`ap` es null).
 func _en_orden() -> Array:
-	if _reves.size() != gente.size():
-		_reves = gente.duplicate()
-		_reves.reverse()
-	return gente if Engine.get_process_frames() % 2 == 0 else _reves
+	if ap == null or Engine.get_process_frames() % 2 == 0:
+		return gente
+	var r := gente.duplicate()
+	r.reverse()
+	return r
 
 const DOTACION := preload("res://systems/modes/dotacion.gd")
 var _junta_t := 0.0
