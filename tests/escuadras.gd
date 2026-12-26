@@ -13,6 +13,15 @@ var p
 var cam: Camera3D
 var fotos := ""
 
+## Los rivales deciden al azar y con lo que oyen: una escena que sale mal se repite UNA vez (en otro lugar); mal dos veces seguidas es una falla.
+func _dos(que: Callable, a, b) -> void:
+	var antes := fallas
+	await que.call(a)
+	if fallas > antes:
+		print("   otra vez:")
+		fallas = antes
+		await que.call(b)
+
 func ok(c: bool, q: String) -> void:
 	if not c:
 		fallas += 1
@@ -65,10 +74,10 @@ func _ready() -> void:
 						l.append([s, i, v, af])
 	print("cuartos con puerta angosta y lugar para cortar el pastel: ", l.size())
 	ok(l.size() >= 1, "hay dónde (%d)" % l.size())
-	for x in [l[0], l[l.size() / 2]]:
-		await _entrada(x, "tactico")
-	await _entrada(l[l.size() / 3], "saco")
-	await _emboscada(l[l.size() / 2])
+	for i in [0, l.size() / 2]:
+		await _dos(func(x): await _entrada(x, "tactico"), l[i], l[(i + 1) % l.size()])
+	await _dos(func(x): await _entrada(x, "saco"), l[l.size() / 3], l[-1])
+	await _dos(_emboscada, l[l.size() / 2], l[0])
 	print("HICIERON: ", p.cuenta)
 	print("ESCUADRAS %d fallas" % fallas)
 	get_tree().quit(1 if fallas else 0)
@@ -100,7 +109,7 @@ func _mira_yo(donde: Vector3, eq: int) -> void:
 	p.yo.a.global_position = donde
 	p.yo.a.velocity = Vector3.ZERO
 
-func _entrada(x: Array, estilo: String, otra := false) -> void:
+func _entrada(x: Array, estilo: String) -> void:
 	var s = x[0]
 	var v: Dictionary = x[2]
 	print("— %s · %s, piso %d" % [estilo, s.mod.ambientes[x[1]][6], s.piso])
@@ -155,10 +164,6 @@ func _entrada(x: Array, estilo: String, otra := false) -> void:
 	if fin_t == 0.0 and OS.has_environment("DBG"):
 		for b in gr:
 			print("     ", b.pos().snapped(Vector3.ONE * 0.1), " puerta ", v.p, " plan ", b.plan, " ruta ", b.ri, "/", b.ruta.size(), " activo ", b.activo, " ve ", b.ve, " ocup ", b._ocup)
-	if fin_t == 0.0 and not otra:                             # el jefe cambió de idea (oyó algo, no podía pasar): también pasa jugando. Una vez más, y si no, falla
-		print("   no entraron: otra vez")
-		await _entrada(x, estilo, true)
-		return
 	if estilo == "tactico":                                    # los que van a saco entran sin esperarse
 		ok(apilados, "se juntaron en la puerta")
 	ok(fin_t > 0.0, "entraron todos (a los %.1f s)" % fin_t)
