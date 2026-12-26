@@ -326,7 +326,7 @@ func _poner(b, donde: Vector3) -> void:
 	b.activo = true
 	b.a.process_mode = Node.PROCESS_MODE_INHERIT
 	if ap != null:
-		b.a.protegido = ActorS.PROTEGE_S if transcurrido > 1.0 and vuelve_solo() else 0.0
+		b.a.protegido = APARICION.PROTEGE_S if transcurrido > 1.0 and vuelve_solo() else 0.0
 
 func rivales(b) -> Array:
 	var r := []
@@ -636,7 +636,7 @@ func _volver_los_que_tocan(dt: float) -> void:
 		elif b.reaparece_t <= 0.0 and not ap.conviene_esperar(b):
 			b.vivo = true
 			juego.volver_jugador()
-			b.a.protegido = ActorS.PROTEGE_S
+			b.a.protegido = APARICION.PROTEGE_S
 			if regla != null:
 				regla.volvio(b)
 

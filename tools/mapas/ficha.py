@@ -155,7 +155,7 @@ def no_va(modo, m, t):
     if modo in EQUIPOS and t["bases_se_ven"][0] > U["bases_se_ven"]: return "las bases se ven entre sí"
     zs = {z["id"]: z for z in t["zonas"]}
     if modo in U["zonas"]:
-        l = [zs[i] for i in j.get("conquista" if modo == "conquista" else "colina", []) if i in zs]
+        l = [zs[i] for i in j.get("conquista" if modo == "conquista" else "colina", list(zs)) if i in zs]      # sin «juego», la partida usa las de captura
         if FILA(m): return "las zonas están en fila: para eso está la conquista de vagones"
         if len(l) < U["zonas"][modo]: return f"entran {len(l)} zonas y hacen falta {U['zonas'][modo]}"
         if any(z["accesos"] < U["accesos"] for z in l): return "hay una zona con una sola entrada"

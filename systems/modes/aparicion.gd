@@ -6,7 +6,7 @@ extends RefCounted
 ##  · HISTORIAL (R13): lo propio pesa más que lo de los demás y se olvida solo. Entre los mejores se elige al azar, para que nadie lo aprenda.
 ##  · POR EQUIPOS se vuelve detrás de los propios, no siempre en la base. Las bases se dan vuelta sólo si la propia está tomada.
 ##  · TODOS CONTRA TODOS es otra cuenta (R16): reparte por densidad y sectores, sin bases.
-##  · PROTECCIÓN (R14): c90_actor.PROTEGE_S al volver, y se corta apenas el que volvió apunta, tira, golpea o lanza algo. Nadie pega siendo invulnerable.
+##  · PROTECCIÓN (R14): PROTEGE_S al volver, y se corta apenas el que volvió apunta, tira, golpea o lanza algo. Nadie pega siendo invulnerable.
 ## Barato: la cuenta liviana se hace una vez por vuelta y los rayos y caminos se reparten en los cuadros anteriores (`pensar`): nunca más de unas decenas en un cuadro.
 ## Sin class_name (paquete de código).
 
@@ -16,6 +16,7 @@ const SECTOR := 7.0                      ## m
 const CERCA := 10.0                      ## m: con un rival más cerca que esto no se vuelve si hay otra
 const JUSTO := 17.0                      ## m: de acá para arriba un rival ya no molesta
 const ALCANCE := 28.0                    ## m caminando: un rival a menos que esto llega (o se lo cruza) antes de los cinco segundos
+const PROTEGE_S := 1.5                   ## segundos sin recibir daño al volver (en la torre, los de c90_actor)
 const PRONTO := 40.0                     ## lo que resta tener a los rivales a unos 13 m caminando: con más que esto conviene esperar otro lugar
 const LEJOS := 34.0                      ## m: más lejos que esto, se pierde tiempo caminando
 const MARGEN := 12.0                     ## puntos por debajo del mejor que todavía entran en el sorteo

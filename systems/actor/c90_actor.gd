@@ -1851,8 +1851,9 @@ func _elegir_muerte(info: Dictionary, dir: Vector3, tipo: String, vel: Vector3) 
 
 ## Vuelve a ponerse de pie en otro lugar (modos de juego): se reutiliza el cuerpo, porque crear un personaje nuevo da un tirón.
 ## false = le falta un miembro, hay que crear uno nuevo.
-## Recién aparecido no recibe daño: PROTEGE_S segundos o hasta que tire, pegue, apunte o lance algo (lo que pase primero; systems/modes/aparicion.gd).
-const PROTEGE_S := 1.5
+## Recién aparecido no recibe daño: PROTEGE_S segundos o hasta que tire, pegue, apunte o lance algo (lo que pase primero).
+## En las partidas rápidas dura menos: aparicion.PROTEGE_S.
+const PROTEGE_S := 1.8
 var protegido := 0.0
 func take_damage(info: Dictionary) -> void:
 	if protegido > 0.0:

@@ -132,7 +132,7 @@ bases, zonas y sitios; el nombre es libre y puede haber muchas en el mismo mapa.
 | `tamanos.<nombre>` | `{"n", "rect", "cierres", "max"}` y, si son propios, `equipos`, `captura` (ids), `bombas`, `juego`, `centro` | El mapa se juega entero. Vale sólo el pedazo más grande al que se llega caminando con los cierres puestos |
 | `jugadores` | `[mín, máx]` en total | `ficha.py` prueba de 4 a 12 |
 
-**Mínimos por modo.** Lo de la izquierda lo exige `ficha.py` (`UMBRALES`); lo de la derecha es lo que hay detrás de las únicas combinaciones aprobadas, no una regla.
+**Mínimos por modo.** Los exige `ficha.py` antes de jugar nada (números en `UMBRALES`); «igual» = lo de la primera fila. Todavía no hay un mínimo de metros cuadrados: lo decide la medición.
 
 | Modo | Zonas y sitios | Terreno |
 |---|---|---|
@@ -142,9 +142,9 @@ bases, zonas y sitios; el nombre es libre y puede haber muchas en el mismo mapa.
 | VAGONES | Zonas en fila, impar, de A a B; el modo lleva `solo` con el id del mapa en `data/modos.json` | Por adentro y por arriba, o dos pasillos |
 | BOMBA | 2 sitios a 12 m o más entre sí (o en otro piso), dos entradas o más, más cerca de B que de A | igual |
 | MALETÍN | Un centro (o lo busca solo) | igual |
-| RONDAS · 1 VS 1 · 2 VS 2 | Nada (o una zona en el medio) | igual. Si se cruzan antes de unos 10 s las rondas quedan cortas |
+| RONDAS · 1 VS 1 · 2 VS 2 | Nada (o una zona en el medio) | igual. Lo que dure la ronda se ve jugando |
 | FRANCOTIRADORES | Nada | 10 % o más de las líneas de tiro de más de 35 m, y tres caminos para rodear al que tiene la línea |
-| TODOS · ARMAS · CAZA | Nada | Es el que más lugares escondidos pide: con seis, en 533 m² de pasillos abiertos (hospital chico), no siempre había uno libre |
+| TODOS · ARMAS · CAZA | Nada | Dos caminos. Son los que más lugares escondidos piden: con seis, en 533 m² de pasillos abiertos (hospital chico), no siempre había uno libre |
 
 **Referencia medida (DUELO de 3 contra 3, 20 partidas cada uno, aprobados):** de 315 a 577 m² caminables (52 a 96 por jugador), de 29 a 42 m caminando entre las bases, tres a cinco caminos y de 44 a 77 lugares para volver.
 Son cuatro mapas que se van a retirar: sirve de punto de partida, y **cada arena se mide igual**.
