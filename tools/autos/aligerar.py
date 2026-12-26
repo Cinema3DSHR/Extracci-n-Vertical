@@ -1,7 +1,7 @@
 """AUTOS PARA ESCAPAR: carrocería liviana hecha de nuevo a partir de la FORMA de un modelo pesado del dueño (Blender, sólo geometría; no renderiza).
    blender -b --factory-startup -P tools/autos/aligerar.py -- <modelo.glb> <id> <carpeta de salida>
-Se tiran rayos desde afuera hacia el eje del auto en una grilla de (largo × vuelta): la malla sale de unos 2.000 triángulos parejos, sin interior ni motor, y
-la imagen (1024 × 512) se pinta con NUESTRA paleta según qué hay en cada punto: pintura, vidrio, plástico, faro. Escudos, patentes y letras se tapan con pintura.
+Se tiran rayos desde afuera hacia el eje del auto en una grilla de (largo × vuelta): la malla sale de unos 10.000 triángulos parejos, sin interior ni motor, y
+la imagen (2048 × 1024) se pinta con NUESTRA paleta según qué hay en cada punto: pintura, vidrio, plástico, faro. Escudos, patentes y letras se tapan con pintura.
 Ni la malla ni las texturas originales entran al juego ni a ningún repositorio."""
 import bpy, sys, os, json, math, re
 import numpy as np
@@ -9,7 +9,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 src, ID, out = sys.argv[sys.argv.index("--") + 1:][:3]
 P = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "autos.json")))[ID]          # largo real, colores, qué se saltea
-NU, NA, TU, TA = 76, 40, 1024, 512; BAJO = 24.0      # grados por debajo del eje que baja la chapa al costado (en las puntas da la vuelta entera)
+NU, NA, TU, TA = 104, 48, 2048, 1024; BAJO = 24.0      # grados por debajo del eje que baja la chapa al costado (en las puntas da la vuelta entera)
 bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=src)
 fuera = re.compile(r"(?i)_dam|wheel|hub_|disk|llanta|LTD\+|f_steer|" + P.get("fuera", "zzz")); mal = re.compile(r"(?i)badg|znach|logo|marca|patente|merco|carplate|carpback|plass|tsarap|" + P.get("tapa", "zzz"))
 def corre(o):
@@ -177,27 +177,64 @@ f = fs[len(fs) // 2]; a, b, c = (Vector(vs[k]) for k in f[:3]);
 if (b - a).cross(c - a).dot(a - Vector((a.x, YC, 0))) < 0: fs = [q[::-1] for q in fs]
 fs += [[(0 if e == 0 else (NU - 1) * NA) + j for j in range(NA)][::1 if e == 0 else -1] for e in (0, 1)]                   # tapa las puntas
 def tubo_(u, a): i = min(NU - 2, int(u * (NU - 1))); fu = u * (NU - 1) - i; k = a * (NA - 1); j = min(NA - 2, max(0, int(k))); fa = k - j; return (R[i, j] * (1 - fu) + R[i + 1, j] * fu) * (1 - fa) + (R[i, j + 1] * (1 - fu) + R[i + 1, j + 1] * fu) * fa
-img = np.zeros((TA, TU, 3), np.float32); cls = np.zeros((TA, TU), np.uint8); prof = np.zeros((TA, TU), np.float32); som = np.ones((TA, TU), np.float32); CL = {"": 0, "p": 1, "v": 2, "n": 3, "c": 4, "l": 5, "t": 6}
-for y in range(TA):
-    a = (y + 0.5) / TA
+CL = {"": 0, "p": 1, "v": 2, "n": 3, "c": 4, "l": 5, "t": 6}
+def fila(y):
+    """Una fila de la imagen: color, clase, hundimiento y cara (normal) de lo que se ve en cada punto."""
+    a = (y + 0.5) / TA; o = np.zeros((TU, 8), np.float32); o[:, 7] = 0
     for x in range(TU):
-        u = (x + 0.5) / TU; p, n, q, cl = tiro(u, a); ro = tubo_(u, a); c, d = rayo(u, a); pe = c + d * ro
-        if LC and pe.x < LC[0] and pe.y > LC[1] - 0.012 and abs(pe.z) < LC[2]: q, cl, r_, n = [26, 27, 30] if int((pe.x + 9) / 0.33) % 2 else [30, 31, 35], "t", ro, d; som[y, x] = 1.0
-        elif en_arco(pe) and abs(pe.z) > 0.35 * P.get("medio", 0.95) and pe.y < rr * 2 + 0.1: q, cl, r_ = [9, 9, 10], "n", ro
-        elif pe.y < FO + 0.035: q, cl, r_ = [14, 14, 15], "n", ro
-        elif p is None: q, cl, r_ = [12, 12, 13], "n", ro
-        else: r_ = (p - c).dot(d); som[y, x] = 0.62 + 0.38 * max(0.0, n.dot(d)) ** 0.5
+        u = (x + 0.5) / TU; p, n, q, cl = tiro(u, a); ro = tubo_(u, a); c, d = rayo(u, a); pe = c + d * ro; r_ = ro; nn = d
+        if LC and pe.x < LC[0] and pe.y > LC[1] - 0.012 and abs(pe.z) < LC[2]: q, cl = [26, 27, 30] if int((pe.x + 9) / 0.33) % 2 else [30, 31, 35], "t"
+        elif en_arco(pe) and abs(pe.z) > 0.35 * P.get("medio", 0.95) and pe.y < rr * 2 + 0.1: q, cl = [9, 9, 10], ""
+        elif pe.y < FO + 0.035: q, cl = [14, 14, 15], ""
+        elif p is None: q, cl = [12, 12, 13], ""
+        else: r_ = (p - c).dot(d); nn = n
         if FR and cl in ("p", "t") and FR[0] < abs(pe.z) < FR[1] and n is not None and n.y > 0.35 and pe.y > 0.62: q = FR[2]
-        img[y, x] = q; cls[y, x] = CL[cl]; prof[y, x] = r_ - ro
+        o[x] = (*q, CL[cl], r_ - ro, *nn)
+    return o
+NP = 4; hijos = []                                               # en cuatro procesos (cada uno, una de cada cuatro filas)
+for k in range(NP):
+    pid = os.fork()
+    if pid == 0:
+        try: np.save(os.path.join(out, "_%s_%d.npy" % (ID, k)), np.stack([fila(y) for y in range(k, TA, NP)])); os._exit(0)
+        except BaseException as e: print("FALLA", repr(e), flush=True); os._exit(1)
+    hijos.append(pid)
+assert all(os.waitpid(h, 0)[1] == 0 for h in hijos); D = np.zeros((TA, TU, 8), np.float32)
+for k in range(NP): f_ = os.path.join(out, "_%s_%d.npy" % (ID, k)); D[k::NP] = np.load(f_); os.remove(f_)
+img, cls, prof, nor = D[..., :3].copy(), D[..., 3].astype(np.uint8), D[..., 4], D[..., 5:]
 from numpy.lib.stride_tricks import sliding_window_view as sw
 def caja_(m, k): p_ = np.pad(m, k, mode="edge"); return sw(p_, (2 * k + 1, 2 * k + 1)).mean((2, 3))
-su = caja_(prof, 4); hu = np.clip((su - prof - 0.006) / 0.03, 0, 1) * (cls != 0) * (cls != 6)                  # ranuras de puertas, capó y baúl
-img *= (1 - 0.72 * hu)[..., None] * np.where(cls == 2, 1.0, som)[..., None]
-cv = np.linspace(0, 1, TA)[:, None]; v_ = cls == 2; br = 0.75 + 0.9 * np.clip(1 - np.abs((np.arange(TU)[None, :] * 0.6 + np.arange(TA)[:, None]) % 150 - 20) / 16, 0, 1) * 0.55; img = np.where(v_[..., None], img * br[..., None], img)          # reflejo suave del vidrio
+def suave(m, k):
+    """Promedio liviano k veces (3 × 3): saca los dientes de los bordes."""
+    for _ in range(k):
+        q = np.pad(m, ((1, 1), (1, 1)) + ((0, 0),) * (m.ndim - 2), mode="edge"); q = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4; m = (q[:, :-2] + 2 * q[:, 1:-1] + q[:, 2:]) / 4
+    return m
+def mayoria(c, k=2):
+    """Cada punto toma la clase que más hay alrededor: borra las motas sueltas y deja el contorno redondo."""
+    t = [suave((c == v).astype(np.float32), k) for v in range(7)]; return np.argmax(t, 0).astype(np.uint8)
+c2 = mayoria(cls, 3); cam = c2 != cls
+for v in range(7):                                               # donde cambió la clase, el color sale de los vecinos de la clase que quedó
+    m = (cls == v).astype(np.float32); 
+    if (cam & (c2 == v)).any(): pe_ = suave(m, 3)[..., None]; co = suave(img * m[..., None], 3) / np.maximum(pe_, 1e-4); img = np.where((cam & (c2 == v))[..., None], co, img)
+cls = c2; su = caja_(prof, 7); hu = np.clip((su - prof - 0.005) / 0.022, 0, 1) * (cls != 0) * (cls != 6)                  # ranuras de puertas, capó y baúl
+# la luz de los pliegues: cuánto más clara u oscura es la chapa de verdad que la forma lisa que la reemplaza
+XY = np.zeros((TA // 4, TU // 4, 3), np.float32)
+for y in range(TA // 4):
+    for x in range(TU // 4): u, a = (x + 0.5) * 4 / TU, (y + 0.5) * 4 / TA; c, d = rayo(u, a); XY[y, x] = c + d * tubo_(u, a)
+gu, ga = np.gradient(XY, axis=1), np.gradient(XY, axis=0); nl = np.cross(ga, gu); nl /= np.maximum(np.linalg.norm(nl, axis=2, keepdims=True), 1e-6)
+eje = XY - np.array([0, YC, 0], np.float32); eje[..., 0] = 0; nl *= np.sign((nl * eje).sum(2, keepdims=True) + 1e-6); nl = suave(nl, 2).repeat(4, 0).repeat(4, 1)
+def luz_(n):
+    n = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6); y = n[..., 1]; h = np.abs(n[..., 2]); return 0.42 + 0.44 * (0.5 + 0.5 * y) + 0.16 * np.clip(y, 0, 1) ** 3 + 0.10 * h * np.clip(0.4 + y, 0, 1)
+nr = suave(nor, 2); K = np.clip(luz_(nr) / luz_(nl), 0.5, 1.5) ** 1.25; K = np.where((cls == 0) | (cls == 2), 1.0, K)
+filo = np.clip((prof - su - 0.004) / 0.02, 0, 1) * (cls == 1)          # cantos que sobresalen: un filo de luz
+img *= ((1 - 0.80 * hu) * K * (1 + 0.22 * filo))[..., None]
+v_ = cls == 2; al_ = np.zeros((TA, TU), np.float32); al_[:] = XY[..., 1].repeat(4, 0).repeat(4, 1); lg = XY[..., 0].repeat(4, 0).repeat(4, 1)          # vidrio: oscuro abajo, cielo arriba y dos franjas de reflejo inclinadas
+t_ = np.clip((al_ - 0.85) / 0.55, 0, 1); fr = np.clip(1 - np.abs(((lg * 1.0 + al_ * 0.9) % 1.15) - 0.30) / 0.10, 0, 1) + 0.6 * np.clip(1 - np.abs(((lg * 1.0 + al_ * 0.9) % 1.15) - 0.50) / 0.035, 0, 1)
+vid_ = np.array([13, 17, 22], np.float32) * (1 - t_[..., None]) + np.array([40, 52, 64], np.float32) * t_[..., None] + fr[..., None] * np.array([20, 25, 30], np.float32); borde_ = np.clip(suave((~v_).astype(np.float32), 8) * 2.2, 0, 1)[..., None]
+img = np.where(v_[..., None], vid_ * (1 - 0.75 * borde_) + 7 * borde_, img); img = suave(img, 1)
 os.makedirs(out, exist_ok=True); PAL = [PIN, NEG, VID, [186, 190, 196], [236, 236, 228], [168, 18, 16], [30, 31, 34], [220, 130, 30], [16, 16, 17], [226, 226, 218], P.get("detalle", PIN)]          # muestrario para las piezas sueltas
-tira = np.zeros((32, TU, 3), np.float32)
-for k in range(16): tira[:, k * 64:k * 64 + 64] = PAL[min(k, len(PAL) - 1)]
-img = np.concatenate([img, tira]); TT = TA + 32; uvs = [[a, round(b * TA / TT, 5)] for a, b in uvs]
+tira = np.zeros((64, TU, 3), np.float32)
+for k in range(16): tira[:, k * 128:k * 128 + 128] = PAL[min(k, len(PAL) - 1)]
+img = np.concatenate([img, tira]); TT = TA + 64; uvs = [[a, round(b * TA / TT, 5)] for a, b in uvs]
 I = bpy.data.images.new("i", TU, TT); o_ = np.ones((TT, TU, 4), np.float32); o_[..., :3] = np.clip(img / 255.0, 0, 1); I.pixels.foreach_set(o_.ravel()); I.filepath_raw = os.path.join(out, "auto_%s.png" % ID); I.file_format = "PNG"; I.save()
 al = max(v[1] for v in vs); an = max(abs(v[2]) for v in vs); zr = []                                # dónde va la cara de cada rueda
 for x in xs: zr.append(round(max(abs(v[2]) for v in vs if abs(v[0] - x) < 0.35 and v[1] < 0.75), 3))

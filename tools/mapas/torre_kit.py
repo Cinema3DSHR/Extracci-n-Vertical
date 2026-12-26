@@ -45,6 +45,7 @@ class Modulo(Mapa):
         s.P_.puerta(x, z, w, tipo, alto); ori = s.P_.hu[-1][0][0]; lin = s.P_.hu[-1][0][1]
         q = {"c": [_r(x if ori == "h" else lin), _r(lin if ori == "h" else z)], "ori": ori, "w": _r(w), "alto": alto, "hoja": hoja, "abre": abre, "n": hojas, "cerrada": 1 if cerrada else 0}
         if llave: q["llave"] = llave
+        if s.P_.y: q["y"] = _r(s.P_.y)
         s.vivas.append(q)
     def paso(s, x, z, w=1.6, alto=2.5): s.P_.puerta(x, z, w, "paso", alto)
     def ventanal(s, x, z, w=3.0, ant=0.45, alto=2.75): s.P_.puerta(x, z, w, "ventana", alto, ant)
