@@ -57,14 +57,14 @@ Pedido del dueño (25/12/2026): «¿nuestros mapas de partidas rápidas ya usan 
 |---|---|---|
 | LAB-02 | 27 → 7 | 67 → 14 |
 | HOSPITAL SAN TELMO | 26 → 14 | 42 → 21 |
-| EL AUSTRAL (barco) | 23 → 16 | 55 → 34 |
+| EL AUSTRAL (barco) | 23 → 17 | 55 → 35 |
 | LA REPRESA | 27 → 22 | 47 → 31 |
 | EXPRESO 47 (7 vagones) | 13 → 19 | 129 → 87 |
-| PLATAFORMA TIFÓN (petrolera) | 24 → 24 | 51 → 42 |
+| PLATAFORMA TIFÓN (petrolera) | 24 → 24 | 51 → 43 |
 | PATIO 9 | 15 → 18 | 24 → 22 |
 
 - En los tres mapas abiertos se ve casi todo desde cualquier lado: bajan los triángulos, no los dibujos (lo de afuera va en cuatro trozos). Falta ver en el Z2356 si ahí se nota.
-- **La imagen no cambia:** punto por punto contra dibujar todo. La primera pasada encontró una vista del hospital con un cuarto negro por una ventanita; se corrigió (`ver_rapidas.cerrar`) y las 72 vistas quedaron iguales.
+- **La imagen no cambia:** punto por punto contra dibujar todo. La primera pasada encontró una vista del hospital con un cuarto negro por una ventanita; se corrigió (`ver_rapidas.cerrar`) y con los datos finales las 14 combinaciones de mapa, tamaño y largo dan 0 vistas distintas (864 vistas).
 - **Pruebas:** `tests/visibles_rapidas.tscn` (dibujos, triángulos y comparación) y `tests/apariciones.tscn` (3.200 apariciones por mapa en todos los modos: 0 fuera de lugar).
 - Los siete paquetes de mapas se vuelven a bajar una vez.
 
