@@ -56,6 +56,10 @@ class Inst extends RefCounted:
 	var extras: Array = []                ## [MeshInstance3D, ambiente]: hojas fijas que tapan lo que no está construido
 	var hojas: Array = []                 ## la chapa de la salida que se levanta (systems/torre/salida.gd)
 	var paso_ := 0                        ## qué falta armar
+	func xf_rect(r: Rect2) -> Rect2:      ## un rectángulo del módulo, en el mundo
+		var a := xf * Vector3(r.position.x, 0, r.position.y)
+		var b := xf * Vector3(r.end.x, 0, r.end.y)
+		return Rect2(Vector2(minf(a.x, b.x), minf(a.z, b.z)), Vector2(absf(a.x - b.x), absf(a.z - b.z)))
 	func cubre(k: int) -> bool:
 		return k >= piso and k < piso + alto
 	func lejos(w: Vector3) -> float:      ## m en planta hasta w (0 = adentro)
@@ -137,7 +141,7 @@ func build() -> void:
 			_ver[b].armar(_bloques[b])
 			await respiro()
 	_focus = start
-	var k0 := piso_de(start.y)
+	var k0 := piso_en(start)
 	if por_partes:
 		enfocar(k0)
 		var aca: Array = _orden.filter(func(s): return s.cubre(k0))
@@ -297,6 +301,9 @@ func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator, lugar: R
 		s.botines.append({"i": j, "t": str(q.t), "p": s.xf * Vector3(float(q.c[0]), float(q.c[1]) + float(q.d[1]) * 0.5, float(q.c[2])), "yaw": -deg_to_rad(float(q.r)) + (PI if giro else 0.0),
 			"d": q.d, "alto": bool(q.get("a", 0)), "llave": str(q.get("llave", "")), "hecho": false, "items": null, "inst": s,
 			"k": s.piso + clampi(floori((float(q.c[1]) + 0.6) / ALTO), 0, s.alto - 1)})
+	for f in s.mod.fosas:
+		var y := s.piso * ALTO
+		_fosas.append([s.xf_rect(f[0]), y + float(f[1]), y - 0.02, s.piso])
 	return s
 
 # ------------------------------------------------------------------------------------------------ dónde está cada cosa
@@ -306,6 +313,14 @@ var _k1 := 0
 
 func piso_de(y: float) -> int:
 	return clampi(floori((y + 0.6) / ALTO), _k0, _k1)
+
+## Lo mismo para un punto: el fondo de una pileta vacía está un metro más abajo que su piso, pero sigue siendo ese piso.
+func piso_en(w: Vector3) -> int:
+	for f in _fosas:
+		if (f[0] as Rect2).has_point(Vector2(w.x, w.z)) and w.y > f[1] - 0.3 and w.y < f[2]:
+			return clampi(f[3], _k0, _k1)
+	return piso_de(w.y)
+var _fosas: Array = []                   ## [Rect2, y del fondo, y del borde, piso]
 
 func planta(k: int) -> Array:
 	return _pisos[k]
@@ -333,14 +348,14 @@ func _en(k: int, x: float, z: float) -> Inst:
 	return mejor
 
 func inst_en(w: Vector3) -> Inst:
-	return _en(piso_de(w.y), w.x, w.z)
+	return _en(piso_en(w), w.x, w.z)
 
 ## ¿Una abertura en c (que mira a lo largo de x o de z) da a la calle? (de un lado no hay ningún módulo)
 func da_a_la_calle(c: Vector3, en_x: bool) -> bool:
 	var e := Vector2(1.2, 0) if en_x else Vector2(0, 1.2)
 	for l in [1.0, -1.0]:
 		var q: Vector2 = Vector2(c.x, c.z) + e * l
-		if not _pisos[piso_de(c.y)].any(func(s): return s.rect.has_point(q)):
+		if not _pisos[piso_en(c)].any(func(s): return s.rect.has_point(q)):
 			return true
 	return false
 
@@ -399,7 +414,7 @@ func tinte_de(s: Inst, a: int) -> Color:
 # ---- lo que preguntan los pasos, la sangre y los cuerpos
 
 func _candidatos(x: float, z: float, y: float) -> Array:
-	var k := piso_de(y)
+	var k := piso_en(Vector3(x, y, z))
 	var r := []
 	for j in [k, k - 1]:
 		if j >= 0 and j < _pisos.size():
@@ -930,7 +945,7 @@ func _recortar() -> void:
 func puede_verse(p: Vector3) -> bool:
 	if _corte.is_empty():
 		return true
-	var b: int = _bloque[piso_de(p.y)]
+	var b: int = _bloque[piso_en(p)]
 	return _corte.has(b) and _ver[b].punto(p, 1.0)
 
 func _ver_puerta(p, on: bool) -> void:
@@ -942,7 +957,7 @@ func _ver_puerta(p, on: bool) -> void:
 
 func set_focus(p: Vector3) -> void:
 	_focus = p
-	var k := piso_de(p.y)
+	var k := piso_en(p)
 	if k != piso:
 		enfocar(k)
 	elif Vector2(p.x - _foco_ult.x, p.z - _foco_ult.z).length_squared() > 2.0:
@@ -1053,8 +1068,8 @@ func listo_en(w: Vector3) -> bool:
 
 ## Pisos (losas) que hay entre dos alturas: por la doble altura de un mismo módulo no hay ninguna.
 func losas(a: Vector3, b: Vector3) -> int:
-	var ka := piso_de(a.y)
-	var kb := piso_de(b.y)
+	var ka := piso_en(a)
+	var kb := piso_en(b)
 	if ka == kb:
 		return 0
 	var s := _en(ka, a.x, a.z)
@@ -1062,7 +1077,7 @@ func losas(a: Vector3, b: Vector3) -> int:
 
 ## Cómo se llama donde está w: el piso en la torre, el sector en la base.
 func nombre_piso(w: Vector3) -> String:
-	return str(plano[piso_de(w.y)].n)
+	return str(plano[piso_en(w)].n)
 
 ## Lo mismo, corto, para una pista: «Piso 7».
 func etiqueta(_s: Inst, k: int) -> String:
@@ -1090,7 +1105,7 @@ func linea(a: Vector3, b: Vector3) -> bool:
 
 ## Puerta (registro del piso) cerrada a menos de `r` metros de w, o null. Sirve aunque el piso no esté armado.
 func puerta_cerrada(w: Vector3, r := 1.1) -> Variant:
-	var k := piso_de(w.y)
+	var k := piso_en(w)
 	for s in _pisos[k]:
 		for v in s.vivas:
 			if not v.abierta and not v.rota and Vector2(v.p.x - w.x, v.p.z - w.z).length() < r:

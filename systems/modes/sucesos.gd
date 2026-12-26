@@ -69,7 +69,7 @@ func _pasa(q: String) -> void:
 			m.aviso.emit("ALARMA EN EL PISO %d" % k, Color(1.0, 0.45, 0.35))
 
 func _piso_lejos(minimo: int) -> int:
-	var yo: int = m.torre.piso_de(m.yo.pos().y)
+	var yo: int = m.torre.piso_en(m.yo.pos())
 	var l := range(1, m.torre.plantas + 1).filter(func(k): return absi(k - yo) >= minimo and absi(k - yo) <= 9)
 	return l[rng.randi() % l.size()] if not l.is_empty() else clampi(yo + 1, 1, m.torre.plantas)
 
@@ -193,7 +193,7 @@ func _ambiente(dt: float) -> void:
 	if _tel.en <= 0.0:
 		if int(_tel.veces) == 0:
 			var l := []
-			for s in m.torre.planta(m.torre.piso_de(y.y)):
+			for s in m.torre.planta(m.torre.piso_en(y)):
 				for c in s.botines:
 					if c.t in ["escritorio", "computadora", "comoda"] and (c.p as Vector3).distance_to(y) > 6.0 and (c.p as Vector3).distance_to(y) < 22.0:
 						l.append(c.p)

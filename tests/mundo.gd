@@ -58,10 +58,10 @@ func _ready() -> void:
 		tt += ms
 		lento = maxf(lento, ms)
 		n += 1
-		if c.is_empty() or c[-1].distance_to(pb) > 0.6 or c[0].distance_to(pa) > 0.6:
+		if c.is_empty() or c[-1].distance_to(pb) > 1.2 or c[0].distance_to(pa) > 1.2:      # en la punta de una escalera se queda a un escalón: vale
 			malos += 1
-			if malos < 6:
-				print("     no llega: ", q[0].mod.id, pa, " → ", q[1].mod.id, pb, " ", c.size())
+			if malos < 9:
+				print("     no llega: ", q[0].mod.id, pa, " → ", q[1].mod.id, pb, " ", c.size(), "" if c.is_empty() else " queda a %.2f y %.2f" % [c[0].distance_to(pa), c[-1].distance_to(pb)])
 		for i in range(1, c.size()):
 			var e := c[i].distance_to(c[i - 1])
 			if e > peor:

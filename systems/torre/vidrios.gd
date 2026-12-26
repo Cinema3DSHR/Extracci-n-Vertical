@@ -182,7 +182,7 @@ func _physics_process(_dt: float) -> void:
 
 ## Un tiro de `a` a `b`: raja o rompe los vidrios que cruza.
 func tiro(a: Vector3, b: Vector3, dano: float, quien: Node) -> void:
-	for k in ([torre.piso_de(a.y)] if absf(b.y - a.y) < 2.0 else [torre.piso_de(a.y), torre.piso_de(b.y)]):
+	for k in ([torre.piso_en(a)] if absf(b.y - a.y) < 2.0 else [torre.piso_en(a), torre.piso_en(b)]):
 		for s in torre.planta(k):
 			var e := _de(s)
 			for i in e.v.size():
@@ -233,7 +233,7 @@ func _abrir(s, v: Dictionary) -> void:
 
 ## Explosión: todo lo que esté cerca y a la vista del estallido.
 func onda(p: Vector3, r: float, quien: Node = null) -> void:
-	for s in torre.planta(torre.piso_de(p.y)):
+	for s in torre.planta(torre.piso_en(p)):
 		var e := _de(s)
 		for i in e.v.size():
 			var v: Dictionary = e.v[i]
@@ -242,7 +242,7 @@ func onda(p: Vector3, r: float, quien: Node = null) -> void:
 
 ## Culatazo, patada o puño: el vidrio que tenga adelante. true = rompió uno.
 func golpe(w: Vector3, dir: Vector3, quien: Node) -> bool:
-	for s in torre.planta(torre.piso_de(w.y)):
+	for s in torre.planta(torre.piso_en(w)):
 		var e := _de(s)
 		for i in e.v.size():
 			var v: Dictionary = e.v[i]

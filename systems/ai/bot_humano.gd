@@ -74,7 +74,7 @@ var _oj_t := 1.0                        ## mirar de reojo una puerta al pasar
 var _oj := Vector3.INF
 
 func piso() -> int:
-	return torre.piso_de(pos().y)
+	return torre.piso_en(pos())
 
 func valor() -> int:
 	var v := 0

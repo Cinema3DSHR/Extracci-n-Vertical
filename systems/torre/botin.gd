@@ -220,7 +220,7 @@ static func calibre(arma_id: String) -> String:
 
 func cuerpo(p: Vector3, nombre: String, items: Array) -> Dictionary:
 	var c := {"i": -1, "t": "cuerpo", "p": p + Vector3(0, 0.25, 0), "yaw": 0.0, "d": [0.9, 0.4, 0.9], "alto": false, "llave": "", "cerrado": false, "hecho": false,
-		"items": items, "inst": torre.inst_en(p), "k": torre.piso_de(p.y), "n": nombre}
+		"items": items, "inst": torre.inst_en(p), "k": torre.piso_en(p), "n": nombre}
 	sueltos.append(c)
 	return c
 

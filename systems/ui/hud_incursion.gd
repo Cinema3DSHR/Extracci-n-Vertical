@@ -83,7 +83,7 @@ func _process(dt: float) -> void:
 	if _amb_t <= 0.0 and p.yo.a != null and is_instance_valid(p.yo.a):
 		_amb_t = 0.25
 		var w: Vector3 = p.yo.pos()
-		var k: int = p.torre.piso_de(w.y)
+		var k: int = p.torre.piso_en(w)
 		var n: String = p.torre.nombre_amb(w)
 		_amb = "%s%s" % [p.torre.nombre_piso(w), ("  ·  " + n.to_upper()) if n != "" else ""]
 		var u := REJ.usadas(p.yo.a)
@@ -151,10 +151,10 @@ func _draw() -> void:
 	# ---- de dónde viene el ruido: un arco alrededor del centro; ▲ arriba, ▼ abajo
 	var o := Vector2(cx, s.y * 0.5)
 	var ad: Vector2 = p.yo.a.aim_dir
-	var ky: int = p.torre.piso_de(p.yo.pos().y)
+	var ky: int = p.torre.piso_en(p.yo.pos())
 	for r in _ruidos:
 		var d: Vector3 = r[0] - p.yo.pos()
-		var dp: int = p.torre.piso_de((r[0] as Vector3).y) - ky
+		var dp: int = p.torre.piso_en((r[0] as Vector3)) - ky
 		var al: float = clampf(r[3], 0.0, 1.0) * clampf(0.35 + r[1], 0.0, 1.0)
 		var col: Color = {"tiro": K.ROJO, "puerta": K.FUERTE}.get(r[2], K.TEXTO)
 		var ang := Vector2(d.x, -d.z).angle_to(ad) - PI * 0.5
@@ -305,7 +305,7 @@ func _las_salidas(cam: Camera3D, cx: float) -> void:
 
 func _ver_salidas() -> void:
 	var v := _abrir("salidas", "SALIDAS", 470.0)
-	var ky: int = p.torre.piso_de(p.yo.pos().y)
+	var ky: int = p.torre.piso_en(p.yo.pos())
 	for q in p.salidas.lista():
 		var dk: int = q.k - ky
 		var b := K.boton("", "", Vector2(470, 62), "fuerte" if q.id == p.salidas.marcada else "")
@@ -568,7 +568,7 @@ class Plano extends Control:
 		C.bloque(self, Rect2(Vector2.ZERO, size), Color(C.NOCHE, 0.66))
 		draw_set_transform_matrix(Transform2D(-yaw, Vector2(k, k), 0.0, o) * Transform2D(0.0, Vector2(-c.x, -c.z)))
 		var cerca := Rect2(c.x - M * 1.3, c.z - M * 1.3, M * 2.6, M * 2.6)
-		for s in t.planta(t.piso_de(c.y)):
+		for s in t.planta(t.piso_en(c)):
 			if s.lejos(c) > M * 1.5:
 				continue
 			for i in s.mod.ambientes.size():
@@ -589,7 +589,7 @@ class Plano extends Control:
 				if cerca.has_point(q):
 					C.bloque(self, Rect2(q - e, e * 2.0), C.ROJO if v.has("llave") and not v.abierta else (C.NOCHE if v.abierta else C.TEXTO))
 		for q in h.p.botin.sueltos:
-			if q.k == t.piso_de(c.y) and not (q.items is Array and q.items.is_empty()):
+			if q.k == t.piso_en(c) and not (q.items is Array and q.items.is_empty()):
 				C.disco(self, Vector2(q.p.x, q.p.z), 0.4, C.FUERTE)
 		for b in h.p.gente:
 			if b != yo and b.vivo and b.activo and b.a.visible and absf(b.pos().y - c.y) < 1.8 and h.visto(b):

@@ -12,6 +12,7 @@ static var _todos := {}                 ## id → módulo ya leído
 
 var id := ""
 var d := {}
+var fosas: Array = []                   ## [Rect2, y del fondo] (la pileta vacía)
 var ambientes: Array = []               ## [x0, z0, x1, z1, y, alto, nombre, exterior]
 var pisos: Array = []                   ## [x0, z0, x1, z1, y, superficie]
 var rampas: Array = []
@@ -44,6 +45,9 @@ func _leer(mid: String) -> void:
 		ambientes.append([float(r[0]), float(r[1]), float(r[2]), float(r[3]), float(a.y), float(a.get("alto", 3.0)), str(a.n), bool(a.get("ext", false))])
 	for f in d.pisos:
 		pisos.append([float(f.x), float(f.z), float(f.x) + float(f.w), float(f.z) + float(f.d), float(f.y), PASOS.superficie_de(str(f.m))])
+	for f in pisos:                                               # el fondo de una pileta: más abajo que lo que se le perdona a un escalón
+		if f[4] < -0.6 and f[4] > -1.6:
+			fosas.append([Rect2(f[0], f[1], f[2] - f[0], f[3] - f[1]).grow(2.0), f[4]])
 	for r in d.rampas:
 		var q: Array = r.rect
 		rampas.append([float(q[0]), float(q[1]), float(q[2]), float(q[3]), float(r.desde[0]), float(r.desde[1]), float(r.hasta[0]), float(r.hasta[1]), str(r.get("eje", "z")) == "x"])
@@ -322,9 +326,13 @@ func soltar() -> void:
 func ambiente(q: Vector3) -> int:
 	var mejor := -1
 	var my := -1e9
+	var baja := 0.6
+	for f in fosas:
+		if q.y < -0.6 and q.y > f[1] - 0.3 and (f[0] as Rect2).has_point(Vector2(q.x, q.z)):
+			baja = 0.4 - f[1]
 	for i in ambientes.size():
 		var a: Array = ambientes[i]
-		if q.x >= a[0] and q.x <= a[2] and q.z >= a[1] and q.z <= a[3] and a[4] <= q.y + 0.6 and a[4] > my:
+		if q.x >= a[0] and q.x <= a[2] and q.z >= a[1] and q.z <= a[3] and a[4] <= q.y + baja and a[4] > my:
 			my = a[4]
 			mejor = i
 	return mejor

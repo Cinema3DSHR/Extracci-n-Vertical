@@ -263,7 +263,7 @@ func _repartir() -> void:
 					mv = v
 					mejor = p
 			lugar_de.append(mejor)
-			var k: int = torre.piso_de(mejor.y)
+			var k: int = torre.piso_en(mejor)
 			for b in l:
 				b.entro = -_rng.randf_range(30.0, 110.0)
 				_poner(b, mejor if b == l[0] else nav.al_lado(mejor, 2.0))
@@ -979,7 +979,7 @@ func _lod(dt: float) -> void:
 		return
 	_lod_t = 0.2
 	var pj: Vector3 = yo.a.global_position
-	var mio: int = torre.piso_de(pj.y)
+	var mio: int = torre.piso_en(pj)
 	var l := []
 	for b in gente:
 		if b == yo or not b.vivo or b.afuera:

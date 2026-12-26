@@ -32,14 +32,14 @@ func _process(dt: float) -> void:
 	var s = torre.inst_en(w)
 	# ---- ascensores: adentro, el tablero; afuera, el botón
 	for asc in torre.ascensores:
-		if asc.adentro(w) and asc.piso == torre.piso_de(w.y):
+		if asc.adentro(w) and asc.piso == torre.piso_en(w):
 			if asc.estado != "viaja" and asc.clausurado <= 0.0:
 				_poner("pisos", w + fw * 0.4 + Vector3.UP)
 				_asc = asc
 			return
-		var b: Vector3 = asc.puerta_en(torre.piso_de(w.y)) + Vector3(1.0, 1.1, 0)
+		var b: Vector3 = asc.puerta_en(torre.piso_en(w)) + Vector3(1.0, 1.1, 0)
 		var dz: float = (w.z - asc.lado * 2.0) * asc.lado
-		if dz > 0.0 and dz < 1.5 and absf(w.x) < 1.7 and Vector3(b.x - w.x, 0, b.z - w.z).normalized().dot(fw) > 0.1 and not (asc.piso == torre.piso_de(w.y) and asc.estado in ["abre", "abierto"]):
+		if dz > 0.0 and dz < 1.5 and absf(w.x) < 1.7 and Vector3(b.x - w.x, 0, b.z - w.z).normalized().dot(fw) > 0.1 and not (asc.piso == torre.piso_en(w) and asc.estado in ["abre", "abierto"]):
 			que = "llamar"
 			punto = b
 			_asc = asc
@@ -116,7 +116,7 @@ func use(a: Actor) -> void:
 			torre.llave_luz(_llave.s, _llave.a, a)
 			ESPACIO.sonar("nf_llave_luz", global_position, -6.0, randf_range(0.95, 1.05), 3.0, a)
 		"llamar":
-			_asc.pedir(torre.piso_de(a.global_position.y), a)
+			_asc.pedir(torre.piso_en(a.global_position), a)
 			ESPACIO.sonar("nf_boton", global_position, -5.0, 1.0, 2.0, a)
 		"pisos":
 			_asc.preparar_menu()
