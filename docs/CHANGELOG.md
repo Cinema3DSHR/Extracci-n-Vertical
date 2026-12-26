@@ -14,6 +14,18 @@ Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, 
 - **MEDIR** ahora recorre MERIDIANO (galería, estación, cocheras, hotel y terraza).
 - **Sin probar en el teléfono.**
 
+### La gente se cruza (ritmo de la incursión)
+
+Jugada entera con bots (22 minutos, 16 rivales), en MERIDIANO casi no había peleas: **2 bajas y 5 extracciones**, porque son treinta niveles. `systems/modes/ritmo.gd`:
+cada partida tiene una **franja caliente** de siete pisos con más gente (y donde cae más plata), y cada 16 a 30 s un grupo que está sano y sin apuro **oye a otro** y va a mirar
+ese piso, por las escaleras de siempre y con error. Contra vos hay freno: un grupo por vez, y calma de 80 a 150 s después de cada pelea. Con la misma prueba: **10 bajas y 8
+extracciones** (semilla 31); a donde espera el jugador fueron 6 veces en los 22 minutos. Las peleas que nadie ve cortan un poco menos (× 0,6). Medido en el contenedor.
+
+### Restaurante y penthouse propios
+
+`nf_restaurante` (recepción, salón con vista, barra, cocina, cava con caja fuerte atrás de las botellas) y `nf_penthouse` (la casa del dueño del edificio, con un cuarto seguro
+que tiene dos puertas: una blindada desde el vestidor y otra que da al lavadero). Antes esos pisos repetían otros.
+
 ### Se ve todo lo que hay que ver (30 niveles comparados punto por punto)
 - **Pasos entre sectores:** cada sector trae su pared de medio metro y el paso queda como un túnel de 1 m; `torre_visibles.gd` sólo reconocía pasos de hasta 35 cm y del otro lado se veía vacío. Ahora reconoce hasta 1,1 m, y parado adentro del túnel se ven los dos lados.
 - **Puerta cerrada que da a otro sector:** el marco es del vecino y se dibuja (sólo la pieza que lo tiene, no el ambiente entero). **Caños y vigas largas:** cada pieza sabe todos los ambientes que tiene al frente. Las dos cosas las calcula una vez `tools/mapas/alcance.py` (lo llama `preparar_torre.py`) y viajan en `h/indice.json`.

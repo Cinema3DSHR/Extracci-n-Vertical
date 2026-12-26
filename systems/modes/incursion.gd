@@ -26,12 +26,14 @@ const LLEVAR := preload("res://systems/torre/llevar.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const DIA := preload("res://systems/modes/dia.gd")
 const SUCESOS := preload("res://systems/modes/sucesos.gd")
+const RITMO := preload("res://systems/modes/ritmo.gd")
 const RASTRO := preload("res://systems/core/rastro.gd")
 const ULTIMO_S := 80.0                         ## s antes del final en que viene el último helicóptero
 
 var torre
 var botin
 var heli
+var ritmo                                      ## systems/modes/ritmo.gd: que la gente se cruce en un edificio de treinta niveles
 var salidas                                    ## systems/modes/salidas.gd: las otras maneras de irse (los autos del estacionamiento)
 var mano
 var contrato: Array = []                       ## [nivel, plantas, bots, minutos, multiplicador, nombre]
@@ -235,6 +237,9 @@ func _ganas(b) -> void:
 ## Cuándo entra cada uno, como si fueran personas que se conectaron a distinta hora: unos ya andan adentro (y algo juntaron), otros entran con vos por la
 ## otra punta y el resto va llegando. Más tarde, si quedan pocos, entra gente nueva (_relevos): la torre nunca queda vacía.
 func _repartir() -> void:
+	if torre.has_method("barrio_caliente"):
+		ritmo = RITMO.new(self)
+		ritmo.barrio = torre.barrio_caliente(_rng)
 	var grupos := {}
 	for b in gente:
 		if b != yo:
@@ -255,8 +260,8 @@ func _repartir() -> void:
 			var mejor := Vector3.ZERO
 			var mv := -1e9
 			for _j in 14:
-				var p: Vector3 = l[0]._lugar_en(torre.piso_al_azar(_rng), false)
-				var v := 60.0
+				var p: Vector3 = l[0]._lugar_en(torre.piso_al_azar(_rng) if ritmo == null else ritmo.piso(_rng), false)
+				var v := 60.0 if ritmo == null else 34.0
 				for o in lugar_de:
 					v = minf(v, Vector2(p.x - o.x, p.z - o.z).length() + absf(p.y - o.y) * 4.0)
 				if v > mv:
@@ -948,6 +953,8 @@ func _process(dt: float) -> void:
 	if sucesos == null:
 		sucesos = SUCESOS.new(self, dia, _rng.randi())
 	sucesos.tic(dt)
+	if ritmo != null:
+		ritmo.tic(dt)
 	if tiempo <= 0.0 and yo.vivo:
 		yo.vivo = false
 		_fin_inc("perdido")

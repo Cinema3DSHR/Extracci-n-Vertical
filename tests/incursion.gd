@@ -148,6 +148,8 @@ func _ready() -> void:
 		per.values().filter(func(q): return q.fin == "SE EXTRAJO").size(), per.values().filter(func(q): return str(q.fin).begins_with("cayó")).size()])
 	if p.yo.m.get("cuenta") is Dictionary:
 		print("HICIERON: ", p.cuenta)
+	if p.ritmo != null:
+		print("RITMO: barrio caliente %d–%d · fueron a mirar %d veces (%d a donde estabas vos)" % [p.ritmo.barrio, p.ritmo.barrio + 6, p.ritmo.idas, p.ritmo.idas_a_vos])
 	var esc := []
 	for k in 5:                                # con qué entra cada grado y con qué termina
 		var l: Array = per.values().filter(func(q): return q.g == k and q.e1 > 0)

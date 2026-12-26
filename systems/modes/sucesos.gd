@@ -71,6 +71,9 @@ func _pasa(q: String) -> void:
 func _piso_lejos(minimo: int) -> int:
 	var yo: int = m.torre.piso_en(m.yo.pos())
 	var l := range(1, m.torre.plantas + 1).filter(func(k): return absi(k - yo) >= minimo and absi(k - yo) <= 9)
+	if m.ritmo != null and rng.randf() < 0.6:                       # donde hay más gente también cae más plata
+		var cal := l.filter(func(k): return k >= m.ritmo.barrio and k <= m.ritmo.barrio + 6)
+		l = cal if not cal.is_empty() else l
 	return l[rng.randi() % l.size()] if not l.is_empty() else clampi(yo + 1, 1, m.torre.plantas)
 
 ## Un lugar caminable frente a un mueble cualquiera de ese piso, fuera de los cuartos con tarjeta.

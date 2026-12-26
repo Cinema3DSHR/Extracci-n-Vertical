@@ -278,13 +278,15 @@ func oir_de(donde: Vector3, fuerza: float, quien) -> void:
 			return
 
 ## Le pasaron el dato de por dónde anda el que más lleva: si no está ocupado con otra cosa, va a buscarlo.
-func soplo(donde: Vector3) -> void:
+func soplo(donde: Vector3, registra := 0) -> void:
 	if ve or not vivo or afuera or _huye_t > 0.0 or not _viaje.is_empty() or plan.get("t", "") == "bordo" or vida() < 0.5:
 		return
 	_soltar_manos()
 	_soltar_mueble()
 	var p: Vector3 = m.nav.azar_cerca(donde, 3.0)
 	plan = {"t": "ver", "pos": p, "hasta": m.transcurrido + 40.0 + absf(donde.y - pos().y) * 2.5}
+	if registra > 0:
+		plan.registra = registra                                  # cuando llega, mira los cuartos de alrededor
 	_oido = donde
 
 func oir(donde: Vector3, fuerza: float) -> void:
@@ -573,7 +575,10 @@ func _hacer(_dt: float) -> void:
 		"ver", "caza":
 			if cerca or pos().distance_to(d) < (2.0 if plan.t == "ver" else 1.6):      # no era nada… o ya se fue
 				_oido = null
+				var rg := int(plan.get("registra", 0))
 				plan = {}
+				if rg > 0 and _registrar(d, rg):
+					return
 				if alerta > 0.0 and randf() < 0.35 + q.caza * 0.4 and _registrar(d, 1):      # ya que vino, mira el cuarto de al lado
 					return
 				if q.espera > 0.5 and randf() < 0.5:
@@ -1494,7 +1499,7 @@ func herido_lejos(dano: float, por) -> void:
 	if not vivo or activo or _huye_t > 0.0:
 		return
 	var x: float = RIESGO.corte(self) - RIESGO.chance(self, por) - _ojimetro
-	if randf() < 0.10 + q.huye * 0.20 + clampf(x * 2.2, 0.0, 0.6) + (0.2 if vida() < 0.45 else 0.0):
+	if randf() < (0.10 + q.huye * 0.20 + clampf(x * 2.2, 0.0, 0.6) + (0.2 if vida() < 0.45 else 0.0)) * (0.6 if m.ritmo != null else 1.0):
 		m.anota("se retira")
 		_irse(por.pos())
 		esc.retirada(self, por.pos())
