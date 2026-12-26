@@ -192,7 +192,8 @@ func _process_modification() -> void:
 	if sk == null or _b.is_empty():
 		return
 	var cruza := not puppet and _rifle_switch() and weapon_aim_dir.length_squared() > 0.1
-	var pecho := _giro_pecho(sk) if cruza else 9.0            # como lo trae el clip, antes del espejo
+	var corta := _corta()
+	var pecho := _giro_pecho(sk) if cruza or corta else 9.0   # como lo trae el clip, antes del espejo
 	_espejar(sk)
 	_yaw_base = spine_yaw
 	_head_base = head_yaw
@@ -217,6 +218,13 @@ func _process_modification() -> void:
 			twist_now = clampf(wrapf(pecho * (1.0 - 2.0 * smoothstep(0.0, 1.0, shoulder_l)) - th, -PI, PI), -TWIST_MAX, TWIST_MAX)
 			spine_yaw = _yaw_base + twist_now
 			head_yaw = _head_base - twist_now
+	elif corta and pecho < 8.0:
+		# pistola a dos manos: el pecho va casi de frente. De costado (como lo trae el clip) el brazo izquierdo cruzaba el pecho y el hombro se hundía en el chaleco
+		var th := _giro_pecho(sk)
+		if th < 8.0:
+			twist_now = clampf(wrapf(pecho * 0.22 * (1.0 - 2.0 * espejo) - th, -PI, PI), -TWIST_MAX, TWIST_MAX) * weapon_target_w
+			spine_yaw = _yaw_base + twist_now
+			head_yaw = _head_base - twist_now
 	if not perfil_r.is_empty() and use_attached_weapon and not grip_r.is_empty():
 		grip_r = _perfil_tiro()
 		grip_l = perfil_l if not perfil_l.is_empty() else GRIP_HANDGUARD_L
@@ -228,13 +236,17 @@ func _process_modification() -> void:
 	head_yaw = _head_base
 	spine_pitch = pitch_base
 
-## La pistola patea en las manos (ArmIK sólo mueve la culata, y la pistola no tiene): el mismo lugar de siempre, corrido hacia atrás.
-func _patea_pistola(sk: Skeleton3D, inv: Transform3D) -> void:
+func _corta() -> bool:
+	return not puppet and use_attached_weapon and weapon_is_pistol and not weapon_extended and weapon_target_w > 0.001 and weapon_aim_dir.length_squared() > 0.1
+
+## La pistola a dos manos, al centro y a la altura de los hombros (ArmIK la ponía por fuera del hombro derecho). Al tirar patea en las manos: el mismo lugar,
+## corrido hacia atrás (ArmIK sólo mueve la culata, y la pistola no tiene).
+func _a_dos_manos(sk: Skeleton3D, inv: Transform3D) -> void:
 	var sr := sk.global_transform * sk.get_bone_global_pose(_b.RightArm).origin
 	var sl := sk.global_transform * sk.get_bone_global_pose(_b.LeftArm).origin
 	var d := weapon_aim_dir.normalized()
 	var bb := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.97 else Vector3(weapon_aim_facing, 0, 0))
-	weapon_target = Transform3D(bb, sr.lerp(sl, -0.3) + Vector3(0, -0.15, 0) + d * (0.56 - retro) - bb * weapon_grip_local)
+	weapon_target = Transform3D(bb, sr.lerp(sl, 0.40) + Vector3(0, -0.06, 0) + d * (0.50 - retro) - bb * weapon_grip_local)
 	var ad := weapon_aim_dir
 	weapon_aim_dir = Vector3.ZERO                      # con la mira en cero, ArmIK usa weapon_target tal cual
 	super._process_attached(sk, inv)
@@ -245,8 +257,8 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 		_process_puppet(sk, inv)
 		return
 	if not _rifle_switch():
-		if weapon_is_pistol and not weapon_extended and retro > 0.0005 and weapon_target_w > 0.001 and weapon_aim_dir.length_squared() > 0.1:
-			_patea_pistola(sk, inv)
+		if _corta():
+			_a_dos_manos(sk, inv)
 		elif support_slide > 0.001 and not weapon_is_pistol:
 			var keep := weapon_support
 			weapon_support = weapon_support.lerp(weapon_grip_local, clampf(support_slide, 0.0, 0.8))

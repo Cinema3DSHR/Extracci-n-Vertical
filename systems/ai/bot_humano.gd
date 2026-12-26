@@ -3,7 +3,7 @@ extends "res://systems/ai/bot_tactico.gd"
 ## pasos y puertas de su piso y de los de al lado, decide si va a ver, si espera en lo oscuro o si se va, y cuando le alcanza lo que juntó sube a la azotea y
 ## se extrae. Cada uno decide según sus rasgos (rivales.gd) y con azar propio: nunca dos partidas iguales.
 ## Van solos o en grupos de 2, 3 o 4 con un estilo (escuadra.gd): a saco, tácticos, de emboscada o de saqueo. Antes de pelear miden el riesgo (riesgo.gd):
-## aprietan, aguantan o se van; acorralados, pelean igual. En las puertas cortan el pastel. Algunos entraron con mucha plata encima (`rico`).
+## aprietan, aguantan o se van; acorralados, pelean igual. En las puertas cortan el pastel. Cada uno entra con equipo de su `grado` (equipado.gd) y se pone lo mejor que encuentra.
 ## Explora puerta por puerta (salas.gd): se frena en el umbral, mira las esquinas, entra, revisa lo que hay y sigue con el cuarto de al lado. Si pierde a alguien,
 ## registra los cuartos por donde pudo irse; a veces da la vuelta para aparecer por el otro lado, y en grupo uno aguanta mientras el otro rodea.
 ## Sigue la misma simulación aunque nadie lo mire: lejos del jugador se mueve con cuentas (lejos()); cerca, con el cuerpo de verdad (tick()).
@@ -15,6 +15,7 @@ const RIV := preload("res://systems/ai/rivales.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const SALAS := preload("res://systems/ai/salas.gd")
 const RIESGO := preload("res://systems/ai/riesgo.gd")
+const EQ := preload("res://systems/ai/equipado.gd")
 
 var torre
 var perso := "tactico"
@@ -22,7 +23,7 @@ var q := {}                             ## rasgos 0 … 1
 var esc = null                          ## su grupo (escuadra.gd); el que va solo es un grupo de uno
 var guia: bool:                         ## ¿es el que decide?
 	get: return esc == null or esc.jefe() == self
-var rico := false                       ## entró con el mejor equipo que se compra
+var grado := 2                          ## 0 recién empieza … 4 chetado: con qué entró (equipado.gd) y cuánto sabe
 var afuera := false                     ## todavía no entró, o ya se fue
 var extrajo := false
 var entra_t := 0.0
@@ -115,7 +116,7 @@ func reiniciar() -> void:
 	_sale_t = 0.0
 	_aguarda = 0.0
 	_fija = Vector3.INF
-	_ojimetro = randfn(0.0, 0.07)
+	_ojimetro = randfn(0.0, [0.15, 0.11, 0.07, 0.05, 0.04][grado])      # el que recién empieza mide mal: se manda donde no debe o sale corriendo por nada
 
 # ------------------------------------------------------------------------------------------------ ver y oír
 
@@ -472,6 +473,7 @@ func _promete(s, a: int) -> float:
 	return minf(sqrt(float(s.get_meta("promete")[a])) * 1.1, 7.0) * (0.4 + q.codicia)
 
 func _elegir_mueble(k: int, aca := false) -> Variant:
+	var falta := EQ.falta(self)                                      # mal armado: primero donde suele haber armas y equipo
 	var mejor = null
 	var mv := -1e9
 	var p := pos()
@@ -501,7 +503,7 @@ func _elegir_mueble(k: int, aca := false) -> Variant:
 				if aca:
 					continue
 				d += 4.0
-			var v: float = m.interes(c.t) * (0.5 + q.codicia) - d * (0.9 - 0.35 * q.codicia) + randf() * 9.0
+			var v: float = m.interes(c.t) * (0.5 + q.codicia) + float(EQ.DONDE.get(c.t, 0.0)) * falta - d * (0.9 - 0.35 * q.codicia) + randf() * 9.0
 			if v > mv and (not aca or v > 0.5):                       # del cuarto donde está, sólo lo que le parece que vale
 				mv = v
 				mejor = c
@@ -606,7 +608,7 @@ func _entrar_a_sala(cerca: bool) -> bool:
 	var a := int(plan.a)
 	var t: float = m.transcurrido
 	var saco: bool = esc.estilo == "saco"
-	var apuro: bool = saco or q.sigilo < 0.22 and alerta <= 0.0 or q.sigilo < 0.1
+	var apuro: bool = saco or q.sigilo < 0.22 and alerta <= 0.0 or q.sigilo < 0.1 or grado == EQ.NUEVO and alerta <= 0.0      # nadie le enseñó a entrar
 	if not plan.has("umbral"):
 		var am: Array = torre.ambiente(pos())
 		if am[0] == s and am[1] == a:
@@ -615,7 +617,7 @@ func _entrar_a_sala(cerca: bool) -> bool:
 			var v: Dictionary = SALAS.puerta_cerca(s, a, pos(), 1.75)
 			if not v.is_empty():
 				plan.umbral = 0.0 if apuro else t + randf_range(0.25, 0.7) + q.sigilo * randf_range(0.2, 1.0) + (0.5 if alerta > 0.0 else 0.0)
-				var ojo_: bool = not apuro and (alerta > 0.0 or int(plan.get("busca", 0)) > 0 or q.sigilo > 0.55 or randf() < 0.2)
+				var ojo_: bool = not apuro and (alerta > 0.0 or int(plan.get("busca", 0)) > 0 or q.sigilo > 0.55 or randf() < 0.2) and (grado >= EQ.NORMAL or randf() < 0.35)
 				if v.w < 1.5:
 					plan.v = v
 					if (ojo_ or saco) and esc.l.size() > 1 and esc.apilar(self, s, a, v):
@@ -792,9 +794,14 @@ func _guardar_de(c: Dictionary) -> void:
 		if t == "arma":
 			var nueva := str(df.weapon)
 			var pz := PZ.de_id(id)
-			if str(Firearm.all_stats()[nueva].get("hold", "rifle")) != "pistol" and RIESGO.vale_arma(nueva, pz) > RIESGO.vale_arma(arma, piezas) * 1.12:
+			if (str(Firearm.all_stats()[nueva].get("hold", "rifle")) != "pistol" or str(Firearm.all_stats()[arma].get("hold", "rifle")) == "pistol") and RIESGO.vale_arma(nueva, pz) > RIESGO.vale_arma(arma, piezas) * 1.12:
 				l.erase(it)
-				l.append([PZ.id_arma(arma, piezas), 1])
+				var viejas := piezas
+				for z in viejas.keys():                              # las piezas que le sirven a la nueva se las pasa
+					if not pz.has(z) and PZ.admite(nueva, str(viejas[z])):
+						pz[z] = viejas[z]
+						viejas.erase(z)
+				l.append([PZ.id_arma(arma, viejas), 1])
 				arma = nueva
 				piezas = pz
 				bala = "std"
@@ -822,16 +829,29 @@ func _guardar_de(c: Dictionary) -> void:
 			var eqp: Dictionary = get_meta("equipo", {})
 			var gd := Gear.def(str(Inventory.def(id).gear))
 			var k := str(gd.kind)
-			if eqp.has(k) and int(gd.lvl) > (int(Gear.def(str(eqp[k].id)).lvl) if eqp[k] != null else 0):
-				var q := Gear.piece(id.trim_prefix("eq_"))
-				q.dur = float(it[2]) if it.size() > 2 else q.dur
+			var q := Gear.piece(id.trim_prefix("eq_"))
+			q.dur = float(it[2]) if it.size() > 2 else q.dur
+			if k in EQ.EXTRAS and not eqp.extra.any(func(z): return str(Gear.def(str(z.id)).kind) == k):
 				l.erase(it)
+				eqp.extra.append(q)
+				m.anota("se pone algo mejor")
+				m._ponerle(self, m._tela_de(self))
+			elif eqp.has(k) and EQ.aguanta(q) > EQ.aguanta(eqp[k]) + 0.2:
+				l.erase(it)
+				m.anota("se pone algo mejor")
 				if eqp[k] != null:
 					l.append(["eq_" + str(eqp[k].id), 1, float(eqp[k].dur)])
 				eqp[k] = q
 				if k == "pack":
 					lugares = int(gd.slots)
 				m._ponerle(self, m._tela_de(self))
+			continue
+		if t == "municion" and str(df.get("caliber", "")) == str(m.BOTIN.calibre(arma)) and EQ.BALA.get(str(df.get("ammo_type", "std")), 0.0) > EQ.BALA.get(bala, 0.0):      # balas mejores para la suya
+			bala = str(df.ammo_type)
+			l.erase(it)
+			m.anota("carga balas mejores")
+			if activo:
+				_armarse(arma)
 			continue
 		if m.botin.valor_de(id) < 20 or t == "municion":
 			continue

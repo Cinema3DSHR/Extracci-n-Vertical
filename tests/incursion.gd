@@ -4,6 +4,7 @@ extends Node
 ## «quieto»: el jugador espera en el estacionamiento (todo simulado). «juega»: al jugador también lo maneja la cabeza de bot (cuerpos de verdad alrededor).
 ## Termina con «INCURSION n fallas».
 const GameS := preload("res://systems/core/c90_game.gd")
+const EQ := preload("res://systems/ai/equipado.gd")
 var fallas := 0
 var g
 func ok(c: bool, q: String) -> void:
@@ -99,10 +100,12 @@ func _ready() -> void:
 			if b.activo:
 				activos += 1.0
 			if not per.has(b.nombre):
-				per[b.nombre] = {"p": b.perso, "eq": b.eq, "par": "%s x%d%s" % [b.esc.estilo, b.esc.l.size(), " $$$" if b.rico else ""], "piso": 0, "v": 0, "bajas": 0, "fin": "", "t": p.transcurrido, "arma": b.arma, "rev": {}}
+				per[b.nombre] = {"p": b.perso, "eq": b.eq, "par": "%s x%d%s" % [b.esc.estilo, b.esc.l.size(), " · " + EQ.NOMBRE[b.grado]], "g": b.grado, "e0": int(b.get_meta("entro_con", 0)), "e1": 0, "a0": b.arma, "piso": 0, "v": 0, "bajas": 0, "fin": "", "t": p.transcurrido, "arma": b.arma, "rev": {}}
 			var q: Dictionary = per[b.nombre]
 			q.piso = maxi(q.piso, b.piso())
 			q.v = maxi(q.v, b.valor())
+			if b.vivo and n % 30 == 0 and b.has_meta("equipo"):
+				q.e1 = EQ.valor(b)
 			q.rev = maxi(q.rev if q.rev is int else 0, b._vistos.size())
 			if b.arma != q.arma:
 				q.arma = b.arma
@@ -145,9 +148,18 @@ func _ready() -> void:
 		per.values().filter(func(q): return q.fin == "SE EXTRAJO").size(), per.values().filter(func(q): return str(q.fin).begins_with("cayó")).size()])
 	if p.yo.m.get("cuenta") is Dictionary:
 		print("HICIERON: ", p.cuenta)
+	var esc := []
+	for k in 5:                                # con qué entra cada grado y con qué termina
+		var l: Array = per.values().filter(func(q): return q.g == k and q.e1 > 0)
+		if not l.is_empty():
+			esc.append("%s ×%d %d→%d" % [EQ.NOMBRE[k], l.size(), l.reduce(func(s, q): return s + q.e0, 0) / l.size(), l.reduce(func(s, q): return s + q.e1, 0) / l.size()])
+	print("EQUIPO (valor en la tienda, al entrar → al final): ", "  ·  ".join(esc))
 	for m in per:
 		var q: Dictionary = per[m]
-		print("   %-20s %-10s %-18s entró %4.0f s · piso %2d · revisó %2s · juntó $%5d · bajas %d · %s%s · %s" % [m, q.p, q.par, q.t, q.piso, q.rev, q.v, q.bajas, q.arma, " (cambió)" if q.has("cambio") else "", q.fin if q.fin != "" else "sigue adentro"])
+		if q.g == 0: print("   el nuevo %s: entró con %s ($%d) y terminó con %s ($%d)" % [m, q.a0, q.e0, q.arma, q.e1])
+	for m in per:
+		var q: Dictionary = per[m]
+		print("   %-20s %-10s %-34s entró %4.0f s · piso %2d · revisó %2s · juntó $%5d · bajas %d · %s%s · %s" % [m, q.p, q.par, q.t, q.piso, q.rev, q.v, q.bajas, q.arma, " (cambió)" if q.has("cambio") else "", q.fin if q.fin != "" else "sigue adentro"])
 	for q in trab:
 		print("   trabado: ", q, " ", trab[q])
 	var tot: int = per.size()

@@ -14,6 +14,7 @@ const ESPACIO := preload("res://systems/audio/espacio.gd")
 const HUMANO := preload("res://systems/ai/bot_humano.gd")
 const RIV := preload("res://systems/ai/rivales.gd")
 const ESC := preload("res://systems/ai/escuadra.gd")
+const EQ := preload("res://systems/ai/equipado.gd")
 const BOTIN := preload("res://systems/torre/botin.gd")
 const HELI := preload("res://systems/torre/helicoptero.gd")
 const MANO := preload("res://systems/torre/mano.gd")
@@ -140,7 +141,10 @@ func armar(jugador) -> void:
 	if por_equipo > 0 and sin_premio:
 		n = por_equipo
 	_tela0 = _rng.randi() % 100
-	_ricos = _cuantos_ricos()
+	_deben = [EQ.NUEVO]                                        # siempre hay alguno que recién empieza y, si no venís perdiendo, uno que puso la plata
+	if _rng.randf() < clampf(RIV.temple(), 0.5, 1.0):
+		_deben.append(EQ.CHETADO)
+	_deben.shuffle()
 	var eq := 10
 	var i := 0
 	while i < n:
@@ -160,6 +164,8 @@ func armar(jugador) -> void:
 		_eq_max = eq
 		_escuadra(g, e)
 		for b in g:
+			if b.get_meta("equipo").helmet == null and _existe("fantasma"):      # sin casco: el del sombrero, que se nota de lejos
+				b.cuerpo = "fantasma"
 			_crear_cuerpo(b)
 			await juego.respiro()
 			_ponerle(b, _tela_de(b))
@@ -174,7 +180,8 @@ func _escuadra(g: Array, e: Dictionary) -> void:
 	var niv := clampi(nivel + RIV.ajuste() + PLAN.CONTRATOS.find(contrato), 1, 10)
 	var nom: Array = RIV.nombres(g.size(), _rng)
 	var sig := RIV.sigla(_rng) if g.size() > 1 and _rng.randf() < 0.7 else ""
-	var plata: bool = _ricos > 0 and _rng.randf() < 0.45
+	var c: float = PLAN.CONTRATOS.find(contrato) / float(PLAN.CONTRATOS.size() - 1)
+	var gr: int = _deben.pop_back() if not _deben.is_empty() else EQ.al_azar(c, RIV.temple(), _rng)
 	for k in g.size():
 		var b = g[k]
 		b.esc = esc
@@ -182,73 +189,26 @@ func _escuadra(g: Array, e: Dictionary) -> void:
 		b.perso = e.gente[k]
 		b.q = RIV.rasgos(b.perso, _rng)
 		b.nombre = nom[k] if sig == "" else ("%s·%s" % [sig, nom[k]]).left(20)
-		b.rico = plata and _ricos > 0 and (k == 0 or _rng.randf() < 0.5)
-		if b.rico:
-			_ricos -= 1
-		b.destreza(clampi(niv + (2 if b.rico else 0), 1, 10))
+		b.grado = EQ.del_grupo(gr, k, _rng)
+		if b.grado == EQ.NUEVO:                                    # quiere armarse, se asusta fácil y hace ruido
+			b.q.codicia = minf(b.q.codicia + 0.2, 1.0)
+			b.q.huye = minf(b.q.huye + 0.15, 1.0)
+			b.q.sigilo *= 0.6
+		b.destreza(clampi(niv + int(EQ.G[b.grado].destreza), 1, 10))
 		b.contra_jugador *= clampf(2.0 - RIV.temple(), 0.8, 1.5) * (1.0 + 0.09 * (g.size() - 1))      # un grupo entero contra uno: cada uno apunta un poco peor
-		_armar_a(b)
-		_equipar_a(b)
+		EQ.vestir(b, c, _rng)
 		b.bolsa = []
 		b.bajas = 0
 		b.extrajo = false
 		_ganas(b)
 
-## Cuántos de los que entran al principio vienen CHETADOS: pusieron la plata en el equipo. Siempre puede haber uno; en los contratos altos, varios.
-var _ricos := 0
-func _cuantos_ricos() -> int:
-	var x: float = (0.75 + PLAN.CONTRATOS.find(contrato) * 0.45) * clampf(RIV.temple(), 0.5, 1.1)
-	return int(x) + (1 if _rng.randf() < x - int(x) else 0)
+var _deben := []
 
-func _equipar_a(b) -> void:
-	var c: int = PLAN.CONTRATOS.find(contrato)
-	if b.rico:                                                  # todo nuevo y de lo mejor (en el primer contrato, un escalón menos)
-		var alto := 4 if c >= 2 or _rng.randf() < 0.30 + c * 0.2 else 3
-		var mo := 4 if _rng.randf() < 0.6 else 3
-		var ex := []
-		for k in ["hombros", "ingle", "cuello", "lateral"]:
-			if _rng.randf() < 0.55 + c * 0.06:
-				ex.append(Gear.piece(k + "_1"))
-		b.lugares = Gear.def("pack_%d" % mo).slots
-		b.set_meta("equipo", {"pack": Gear.piece("pack_%d" % mo), "helmet": Gear.piece("helmet_%d" % (alto if _rng.randf() < 0.7 else 3)), "vest": Gear.piece("vest_%d" % alto), "belt": Gear.piece("belt_3"), "extra": ex})
-		b.meds = _rng.randi_range(3, 5)
-		b.gran = _rng.randi_range(1, 2)
-		b.humo = _rng.randi_range(0, 2)
-		b.aturd = _rng.randi_range(0, 2)
-		return
-	var mo: int = [1, 2, 2, 3, 4][_rng.randi() % 5]
-	b.lugares = Gear.def("pack_%d" % mo).slots
-	b.set_meta("equipo", {"pack": Gear.piece("pack_%d" % mo), "helmet": _proteccion("helmet", 0.0), "vest": _proteccion("vest", 0.35), "belt": Gear.piece("belt_%d" % (1 + _rng.randi() % 3)), "extra": _extras()})
-	b.meds = _rng.randi_range(1, 3)
-	b.gran = _rng.randi_range(0, 1) + (1 if b.q.granada > 0.6 else 0)
-	b.humo = 1 if _rng.randf() < 0.10 + b.q.huye * 0.25 else 0
-	b.aturd = 1 if b.esc.estilo == "tactico" and _rng.randf() < 0.45 else 0
-
-## Casco y chaleco: en los contratos altos vienen mejor protegidos. Se ve: el casco dice con qué te vas a encontrar.
-func _proteccion(k: String, menos: float) -> Variant:
-	var n := clampi(int(PLAN.CONTRATOS.find(contrato) * 0.55 + _rng.randf() * 2.0 - menos), 0, 4)
-	if n == 0:
-		return null
-	var q := Gear.piece("%s_%d" % [k, n])
-	q.dur = roundf(float(q.dur) * _rng.randf_range(0.45, 1.0))
-	return q
-
-## Cuello, hombreras, cubre ingle y placas laterales: caras; las llevan pocos, y más en los contratos altos.
-func _extras() -> Array:
-	var p := 0.05 + PLAN.CONTRATOS.find(contrato) * 0.055
-	var o := []
-	for k in ["hombros", "ingle", "cuello", "lateral"]:
-		if _rng.randf() < p:
-			var q := Gear.piece(k + "_1")
-			q.dur = roundf(float(q.dur) * _rng.randf_range(0.5, 1.0))
-			o.append(q)
-	return o
-
-## Los que van juntos usan la misma tela.
+## Los que van juntos usan la misma tela; el que recién empieza, la que consiguió.
 var _tela0 := 0
 func _tela_de(b) -> String:
 	var t: Array = EQUIPO.telas().orden
-	return str(t[(b.eq * 5 + _tela0) % t.size()])
+	return str(t[(b.eq * 5 + _tela0 + (3 + b.perso.length() if b.grado == EQ.NUEVO else 0)) % t.size()])
 
 func _ponerle(b, t: String) -> void:
 	var q: Dictionary = b.get_meta("equipo")
@@ -256,42 +216,7 @@ func _ponerle(b, t: String) -> void:
 	for k in [q.helmet, q.vest] + q.extra:
 		if k != null:
 			b.a.armor[str(Gear.def(str(k.id)).kind)] = k
-	EQUIPO.vestir(b.a, EQUIPO.de_piezas(b.a.armor.values() + [q.pack, q.belt], t if (b.eq + _tela0) % 5 < 3 else ""), t)
-
-## Arma, piezas y balas: en los contratos altos vienen mejor puestos y tiran con munición que perfora.
-func _armar_a(b) -> void:
-	var c: int = PLAN.CONTRATOS.find(contrato)
-	if b.rico:
-		b.arma = _arma_cara(b)
-		b.piezas = PZ.al_azar(b.arma, 0.96, _rng)
-		b.bala = "ap" if _rng.randf() < 0.55 + c * 0.06 else "in"
-		return
-	b.arma = _arma_de(b)
-	b.piezas = PZ.al_azar(b.arma, clampf(0.10 + c * 0.16, 0.0, 0.95), _rng)
-	var x := _rng.randf() * (1.0 + c * 0.55)
-	b.bala = "std" if x < 0.80 else ("hp" if x < 1.0 else ("tr" if x < 1.6 else ("in" if x < 2.5 else "ap")))
-
-func _arma_de(b) -> String:
-	var l := []
-	var tope := 1800.0 + 700.0 * nivel + 900.0 * PLAN.CONTRATOS.find(contrato)
-	for id in Firearm.all_stats():
-		var s: Dictionary = Firearm.all_stats()[id]
-		if str(s.get("hold", "rifle")) != "pistol" and float(s.get("price", 0)) <= tope and int(s.get("price", 0)) > 0:
-			var cl := str(s.get("class", s.get("cls", "rifle")))
-			if cl == "sniper" and b.q.espera < 0.7:
-				continue
-			l.append(str(id))
-	return l[_rng.randi() % l.size()] if not l.is_empty() else "m4a1"
-
-## La del chetado: de las más caras de la tienda (los que esperan, a veces una de tirador).
-func _arma_cara(b) -> String:
-	var l := []
-	for id in Firearm.all_stats():
-		var s: Dictionary = Firearm.all_stats()[id]
-		var cl := str(s.get("class", "rifle"))
-		if int(s.get("price", 0)) >= 3300 and (cl == "rifle" or cl == "dmr" or cl == "sniper" and b.q.espera > 0.6):
-			l.append(str(id))
-	return l[_rng.randi() % l.size()] if not l.is_empty() else "scar"
+	EQUIPO.vestir(b.a, EQUIPO.de_piezas(b.a.armor.values() + [q.pack, q.belt], t if b.grado >= EQ.VETERANO or b.grado == EQ.NORMAL and (b.eq + _tela0) % 5 < 3 else ""), t)
 
 ## Cuánto piensa juntar y cuánto rato quedarse.
 func _ganas(b) -> void:
@@ -312,7 +237,9 @@ func _repartir() -> void:
 	var tarde := 0                                             # los que llegan después se reparten parejo: nunca varios minutos sin que entre nadie
 	var tardan := maxi(range(tot).filter(func(k): return float(k) / tot >= 0.75).size(), 1)
 	var lugar_de := []
-	for e in grupos:
+	var ks := grupos.keys()
+	ks.shuffle()
+	for e in ks:
 		var l: Array = grupos[e]
 		var f := float(i) / maxf(tot, 1.0)
 		if f < 0.55 or tot == 1:                                # ya adentro, cada grupo lejos de los otros
@@ -389,8 +316,6 @@ func _relevos() -> void:
 	for b in g:                                                 # deja su grupo de antes
 		b.esc.l = b.esc.l.filter(func(o): return o != b)
 	_eq_max += 1
-	if _rng.randf() < (0.10 + PLAN.CONTRATOS.find(contrato) * 0.04) * clampf(RIV.temple(), 0.5, 1.1):
-		_ricos += 1
 	_escuadra(g, e)
 	for b in g:
 		b.a.team = b.eq

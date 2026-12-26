@@ -1,0 +1,196 @@
+extends RefCounted
+## CON QUÉ ENTRA CADA RIVAL Y CÓMO VA MEJORANDO (dueño 26/12/2026: «que usen equipos que se venden… uno más pro usa equipo acorde y combinado; uno que recién
+## empieza, lo que encuentra… y que vaya mejorando su equipo a medida que lotea»).
+##  · Cinco grados: el que recién empieza (una pistola, a veces ni mochila), el principiante, el normal, el veterano y el chetado.
+##  · Todo sale de lo que hay en la tienda (data/weapons.json, gear.json y piezas.json, con su precio), y combina: arma según cómo juega, piezas para esa arma,
+##    casco y chaleco del mismo nivel, mochila y cinturón acordes, balas que le sirven.
+##  · Adentro, cualquiera se pone lo mejor que encuentra (bot_humano._guardar_de): por eso el novato que sobrevive termina armado.
+## Sin class_name (paquete de código).
+const PZ := preload("res://systems/actor/piezas.gd")
+const TIENDA := preload("res://systems/inventory/tienda.gd")
+enum {NUEVO, PRINCIPIANTE, NORMAL, VETERANO, CHETADO}
+const NOMBRE := ["recién empieza", "principiante", "normal", "veterano", "chetado"]
+## arma: precio desde y hasta por clase · prot: casco y chaleco · uso: cuánto le queda a lo que lleva puesto · plata: lo que gastó en piezas
+const G := [
+	{"arma": {"pistol": [0, 600], "shotgun": [500, 500]}, "prot": 0, "pack": [0, 1], "belt": [0, 1], "uso": [0.35, 0.65], "plata": 0, "balas": {"std": 1.0}, "meds": [0, 1], "gran": [0, 0], "destreza": -3},
+	{"arma": {"shotgun": [500, 1100], "smg": [1400, 1800], "sniper": [1400, 1400]}, "prot": 1, "pack": [1, 1], "belt": [1, 1], "uso": [0.45, 0.85], "plata": 250, "balas": {"std": 0.85, "hp": 0.15}, "meds": [1, 1], "gran": [0, 1], "destreza": -2},
+	{"arma": {"rifle": [2150, 2600], "smg": [1550, 2150], "shotgun": [1000, 1100], "dmr": [1900, 2400], "sniper": [1400, 1850]}, "prot": 2, "pack": [2, 2], "belt": [2, 2], "uso": [0.6, 1.0], "plata": 900, "balas": {"std": 0.6, "hp": 0.25, "tr": 0.15}, "meds": [1, 3], "gran": [0, 1], "destreza": 0},
+	{"arma": {"rifle": [2600, 3800], "smg": [2100, 2650], "shotgun": [1000, 1100], "dmr": [2400, 2400], "sniper": [1850, 2550]}, "prot": 3, "pack": [3, 3], "belt": [2, 3], "uso": [0.8, 1.0], "plata": 2600, "balas": {"std": 0.2, "hp": 0.25, "tr": 0.2, "ap": 0.25, "in": 0.1}, "meds": [2, 4], "gran": [1, 2], "destreza": 1},
+	{"arma": {"rifle": [3600, 5200], "smg": [2500, 2650], "dmr": [6000, 6000], "sniper": [4900, 4900]}, "prot": 4, "pack": [3, 4], "belt": [3, 3], "uso": [1.0, 1.0], "plata": 99999, "balas": {"ap": 0.7, "in": 0.3}, "meds": [3, 5], "gran": [1, 2], "destreza": 3}]
+## Qué clase de arma elige cada personalidad: el que va al choque, corta; el que espera, de lejos.
+const ROL := {
+	"agresivo": {"smg": 2.0, "shotgun": 2.0, "rifle": 1.6},
+	"corredor": {"smg": 2.6, "shotgun": 1.2, "rifle": 1.0},
+	"tactico": {"rifle": 3.0, "smg": 0.8, "dmr": 0.5},
+	"prudente": {"rifle": 2.0, "smg": 1.2, "dmr": 0.6, "shotgun": 0.5},
+	"saqueador": {"smg": 1.8, "rifle": 1.4, "shotgun": 1.0},
+	"fantasma": {"smg": 1.8, "rifle": 1.8},
+	"oculto": {"rifle": 1.6, "dmr": 1.4, "sniper": 0.7, "shotgun": 0.5},
+	"emboscador": {"dmr": 1.4, "rifle": 1.4, "sniper": 0.8, "shotgun": 0.6}}
+const CALLADOS := ["fantasma", "oculto", "emboscador"]
+const EXTRAS := ["hombros", "ingle", "cuello", "lateral"]
+const BALA := {"std": 0.0, "hp": 1.0, "tr": 1.2, "in": 2.0, "ap": 3.0, "fl": 3.0}
+## Con qué frecuencia aparece cada grado: en el primer contrato y en el último.
+const PESO := [[0.27, 0.13], [0.30, 0.17], [0.26, 0.28], [0.12, 0.27], [0.05, 0.15]]
+
+static func al_azar(c: float, temple: float, rng: RandomNumberGenerator) -> int:
+	var w := []
+	var tot := 0.0
+	for k in PESO.size():
+		var x := lerpf(PESO[k][0], PESO[k][1], c) * (clampf(temple, 0.5, 1.1) if k >= VETERANO else 1.0)      # al que viene perdiendo, menos veteranos
+		w.append(x)
+		tot += x
+	var az := rng.randf() * tot
+	for k in w.size():
+		az -= w[k]
+		if az <= 0.0:
+			return k
+	return NORMAL
+
+## Con quién anda: un grupo es de un nivel parecido; cada tanto, uno que sabe lleva a uno nuevo.
+static func del_grupo(g: int, k: int, rng: RandomNumberGenerator) -> int:
+	if k == 0:
+		return g
+	var x := rng.randf()
+	if g >= NORMAL and x < 0.10:
+		return NUEVO
+	return clampi(g + (-1 if x < 0.40 else 0), 0, CHETADO)
+
+static func _entre(r: Array, rng: RandomNumberGenerator) -> int:
+	return rng.randi_range(int(r[0]), int(r[1]))
+
+static func arma(b, rng: RandomNumberGenerator) -> String:
+	var ve: Dictionary = G[b.grado].arma
+	var rol: Dictionary = ROL.get(b.perso, ROL.tactico)
+	var w := {}
+	var tot := 0.0
+	for cl in ve:
+		var x := float(rol.get(cl, 0.0)) if b.grado != NUEVO else (0.8 if cl == "pistol" else 0.2)
+		if cl == "sniper" and b.q.espera < 0.6:
+			x = 0.0
+		if x > 0.0:
+			w[cl] = x
+			tot += x
+	if w.is_empty():
+		w[ve.keys()[0]] = 1.0
+		tot = 1.0
+	var az := rng.randf() * tot
+	var clase := str(w.keys()[-1])
+	for cl in w:
+		az -= w[cl]
+		if az <= 0.0:
+			clase = cl
+			break
+	var l := []
+	for id in Firearm.all_stats():
+		var s: Dictionary = Firearm.all_stats()[id]
+		if str(s.get("class", "rifle")) == clase and int(s.get("price", 0)) >= int(ve[clase][0]) and int(s.get("price", 0)) <= int(ve[clase][1]):
+			l.append(str(id))
+	l.sort()
+	return l[rng.randi() % l.size()] if not l.is_empty() else ("m1911" if b.grado == NUEVO else "m4a1")
+
+## Las piezas que convienen a esa arma (las mismas que recomienda la ARMERÍA), hasta donde le alcanzó la plata. Los que andan callados, con silenciador.
+static func piezas(b, rng: RandomNumberGenerator) -> Dictionary:
+	var o := {}
+	var plata: int = G[b.grado].plata
+	var l: Array = TIENDA.RECOM.get(str(Firearm.all_stats()[b.arma].get("class", "rifle")), []).duplicate()
+	if b.perso in CALLADOS and b.grado >= NORMAL:
+		l.push_front(["silenciador"])
+	if b.grado == VETERANO:                                      # el chetado lleva todo; el veterano, casi todo
+		l.remove_at(rng.randi() % l.size())
+	for op in l:
+		for i in op:
+			var lugar := str(PZ.ficha(i).get("s", ""))
+			if not o.has(lugar) and PZ.admite(b.arma, i) and int(PZ.ficha(i).get("precio", 0)) <= plata:
+				o[lugar] = i
+				plata -= int(PZ.ficha(i).get("precio", 0))
+				break
+	if b.grado == CHETADO and rng.randf() < 0.5:
+		for i in PZ.para(b.arma, "laser"):
+			o["laser"] = i
+	return o
+
+static func bala(b, rng: RandomNumberGenerator) -> String:
+	var x := rng.randf()
+	for k in G[b.grado].balas:
+		x -= float(G[b.grado].balas[k])
+		if x <= 0.0:
+			return k
+	return "std"
+
+static func _pieza(id: String, u: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var q := Gear.piece(id)
+	q.dur = roundf(float(q.dur) * rng.randf_range(u[0], u[1]))
+	return q
+
+## Todo lo que lleva: deja puesto el arma, las piezas, las balas, la protección, la mochila y lo que carga encima. `c` de 0 a 1: qué tan alto es el contrato.
+static func vestir(b, c: float, rng: RandomNumberGenerator) -> void:
+	var g: Dictionary = G[b.grado]
+	b.arma = arma(b, rng)
+	b.piezas = piezas(b, rng)
+	b.bala = bala(b, rng)
+	var p: int = g.prot
+	var casco = p
+	var chal = p
+	match b.grado:
+		NUEVO:
+			chal = 1 if rng.randf() < 0.25 else 0
+		PRINCIPIANTE:
+			casco = 1 if rng.randf() < 0.55 else 0
+		NORMAL, VETERANO:                                          # del mismo nivel; a alguno todavía le falta cambiar una de las dos
+			if rng.randf() < 0.30:
+				casco -= 1
+		CHETADO:
+			if c < 0.3 and rng.randf() < 0.6:                       # en los primeros contratos, un escalón menos
+				casco = 3
+				chal = 3
+	var mo := _entre(g.pack, rng)
+	var ci := _entre(g.belt, rng)
+	var ex := []
+	if b.grado >= VETERANO:
+		for k in EXTRAS:
+			if rng.randf() < (0.62 if b.grado == CHETADO else 0.16) + c * 0.25:
+				ex.append(_pieza(k + "_1", g.uso, rng))
+	b.set_meta("equipo", {
+		"pack": Gear.piece("pack_%d" % mo) if mo > 0 else null,
+		"belt": Gear.piece("belt_%d" % ci) if ci > 0 else null,
+		"helmet": _pieza("helmet_%d" % casco, g.uso, rng) if casco > 0 else null,
+		"vest": _pieza("vest_%d" % chal, g.uso, rng) if chal > 0 else null, "extra": ex})
+	b.lugares = lugares(b)
+	b.meds = _entre(g.meds, rng)
+	b.gran = _entre(g.gran, rng) + (1 if b.q.granada > 0.6 and b.grado >= NORMAL else 0)
+	b.humo = 1 if b.grado >= NORMAL and rng.randf() < 0.12 + b.q.huye * 0.25 + (0.35 if b.grado >= VETERANO else 0.0) else 0
+	b.aturd = 1 if b.grado >= NORMAL and b.esc.estilo == "tactico" and rng.randf() < (0.8 if b.grado >= VETERANO else 0.4) else 0
+	b.set_meta("entro_con", valor(b))
+
+## Sin mochila, los bolsillos.
+static func lugares(b) -> int:
+	var p = b.get_meta("equipo").pack
+	return int(Gear.def(str(p.id)).slots) if p != null else 7
+
+## Lo que vale una protección como está: la gastada vale menos que una más barata sana.
+static func aguanta(q) -> float:
+	if q == null:
+		return 0.0
+	var d := Gear.def(str(q.id))
+	return float(d.lvl) * (1.0 if float(d.get("dur", 0.0)) <= 0.0 else 0.25 + 0.75 * float(q.dur) / float(d.dur))
+
+## Lo que costaría en la tienda todo lo que lleva puesto.
+static func valor(b) -> int:
+	var v := int(Firearm.all_stats()[b.arma].get("price", 0)) + PZ.valor(b.piezas)
+	var e: Dictionary = b.get_meta("equipo", {"pack": null, "belt": null, "helmet": null, "vest": null, "extra": []})
+	for q in [e.pack, e.belt, e.helmet, e.vest] + e.extra:
+		if q != null:
+			var d := Gear.def(str(q.id))
+			v += int(float(d.get("price", 0)) * (1.0 if float(d.get("dur", 0.0)) <= 0.0 else clampf(float(q.dur) / float(d.dur), 0.1, 1.0)))
+	return v
+
+## De 0 (tiene de todo) a 1 (no tiene nada): el que anda mal armado busca primero donde suele haber armas y equipo.
+static func falta(b) -> float:
+	var e: Dictionary = b.get_meta("equipo", {})
+	if e.is_empty():
+		return 0.0
+	var x := 0.4 if str(Firearm.all_stats()[b.arma].get("hold", "rifle")) == "pistol" else 0.0
+	x += 0.25 * (1.0 - clampf(aguanta(e.vest) / 2.0, 0.0, 1.0)) + 0.2 * (1.0 - clampf(aguanta(e.helmet) / 2.0, 0.0, 1.0)) + (0.15 if e.pack == null else 0.0)
+	return x
+const DONDE := {"caja_armas": 26.0, "caja_militar": 24.0, "cuerpo": 22.0, "casillero": 9.0, "baul": 9.0, "ropero": 8.0, "cajon": 6.0, "caja_municion": 4.0}

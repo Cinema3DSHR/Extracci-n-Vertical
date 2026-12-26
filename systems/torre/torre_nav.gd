@@ -26,6 +26,11 @@ func cerca(q: Vector3) -> int:
 				if j >= 0:
 					return o.i * BASE + j
 		return -1
+	if s.piso > 0 and q.y < s.piso * t.ALTO - 0.15:       # los últimos escalones ya cuentan como el piso de arriba, pero son de la escalera de abajo
+		var n = t.nucleo(s.piso - 1)
+		var k: int = n.mod.cerca(n.inv * q)
+		if k >= 0 and punto(n.i * BASE + k).distance_squared_to(q) < punto(s.i * BASE + j).distance_squared_to(q):
+			return n.i * BASE + k
 	return s.i * BASE + j
 
 func _local(s, a: int, b: int) -> PackedVector3Array:

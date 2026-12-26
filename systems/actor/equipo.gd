@@ -181,7 +181,8 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 		_bajo_casco(a, str(w.helmet))
 	if w.has("pack"):
 		if str(w.pack) == "" or not a.skel.has_node("Equipo_pack"):
-			a.remove_meta("mochila_w") if a.has_meta("mochila_w") else null
+			if a.has_meta("mochila_w"):
+				a.remove_meta("mochila_w")
 		else:
 			a.set_meta("mochila_w", Vector2(ANCHO.get(str(w.pack), 0.17), FONDO.get(str(w.pack), 0.12)))
 

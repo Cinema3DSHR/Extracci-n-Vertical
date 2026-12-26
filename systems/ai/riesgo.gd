@@ -65,7 +65,7 @@ static func corte(b) -> float:
 	var x: float = 0.46 - 0.26 * b.q.caza + 0.16 * b.q.huye + 0.12 * carga(b)
 	if b.esc != null:
 		x += float({"saco": -0.12, "emboscada": 0.03, "saqueo": 0.10}.get(b.esc.estilo, 0.0))
-	return clampf(x - (0.05 if b.rico else 0.0), 0.08, 0.72)
+	return clampf(x - 0.03 * (b.grado - 2), 0.08, 0.72)
 
 ## Lo que vale un arma con lo que tiene puesto: para saber si la que encontró le conviene.
 static func vale_arma(id: String, pz: Dictionary) -> float:
