@@ -113,6 +113,12 @@ func _rapidas(m: Node) -> void:
 	e.ir(3)
 	await _w(50)
 	await _snap("r4_jugar")
+	var ca = load("res://systems/ui/cargando.gd").new()           # la pantalla de carga, con lo elegido
+	ca.cfg = o.cfg()
+	add_child(ca)
+	await _w(20)
+	await _snap("r4_cargando")
+	ca.queue_free()
 	var b = load("res://tests/flujo.gd").Bajador.new()          # como en el teléfono: la represa todavía no está
 	add_child(b)
 	e.paquetes = b
