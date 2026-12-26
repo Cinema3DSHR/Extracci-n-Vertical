@@ -74,6 +74,7 @@
 | `bot_humano`, `rivales` (paquete) | Rival de incursión que hereda `bot_tactico`; personalidades, nombres y dificultad que se acomoda | `torre_nav`, `botin` |
 | `escuadra`, `riesgo`, `equipado` (paquete, `systems/ai/`) | Grupos de 1 a 4 con jefe y estilo; cuándo pelear, rodear o irse; qué equipo de la tienda trae cada nivel y cómo mejora con lo que encuentra | `bot_humano`, `incursion`, `tienda` |
 | `agarre_op` (paquete, `systems/actor/`) | Pose ya resuelta de las dos manos en cada pistola o revólver, por cuerpo (`data/agarres_op.json`). La aplica `c90_arm_ik._pistola`; `c90_moves` toma de ahí el marco de cada mano | `c90_arm_ik`, `c90_moves` |
+| `ropa`, `equipo`, `equipado`, `gesto`, `curar` (paquete) | Oliver vestido por piezas: una malla por combinación, colores, cargadores en los bolsillos, guilli, con qué aparece cada rival y curas (`docs/EQUIPO_OLIVER.md`) | `Gear`, `rejilla`, `c90_actor` |
 | `rejilla`, `tienda`, `rejilla_ui`, `mochila_ui` (paquete) | Inventario por casillas, precios, trueque y sus pantallas | `Profile`, `Inventory` |
 | `cargadores`, `cargador_dib`, `cargadores_ui`, `avisos_salida` (paquete) | Cargadores por calibre y clase de arma (a mano o en la mochila), su dibujo, la hoja para cargarlos y los avisos antes de entrar | `rejilla`, `llevar`, `stash_screen` |
 | `preparar_rapida` (paquete, `systems/ui/`) | MI EQUIPO de las partidas rápidas: operador, armas, protección, tela y consumibles | `dotacion`, `banco_armas` |
@@ -122,7 +123,7 @@
 | Sistema | Archivos | Qué hace | Depende de |
 |---|---|---|---|
 | Perfil / depósito | `core/profile.gd` | Créditos, armas, munición y consumibles guardados en un **depósito de celdas limitadas** (`stash_cap` 30, +6 hasta 54), equipo vestido (`worn`) y lo guardado en chaleco, cinturón y mochila (`contents`). `deploy/undeploy` sacan y devuelven lo que se lleva a la partida; `keep_found_weapons`, `sell`, `buy_*`. | `Gear`, `Carry`, `Ammo` |
-| Equipo | `data/gear.json`, `inventory/gear.gd` | Cascos 1–4 y chalecos 1–4 (protección % y vida útil), cinturones 1–3 y mochilas 1–4 (espacios). | — |
+| Equipo | `data/gear.json`, `inventory/gear.gd` | Las piezas de Oliver: protección, vida útil, espacios, peso, precio y malla (`docs/EQUIPO_OLIVER.md`). | — |
 | Espacios de carga | `inventory/carry.gd` | Un espacio = un apilado de un solo tipo (munición 100, vendas 3, botiquín 1…). `sync_layout` reparte lo que lleva el operador en cinturón/chaleco/mochila (`Actor.layout`), `discard`, `drop_weapon`, `quick_slots` (barra rápida). | `Profile`, `Inventory` |
 | Armas largas | `actor.gd` (`weapons`: primary/back/secondary), `inventory.gd` (`_long_slot`), `actor/back_gear.gd` | Mano + un costado de la mochila cada una; la pistola va aparte y una pistola de repuesto sí cabe en la mochila. | `Carry` |
 | Curación | `actor/injuries.gd` (`wounds/plan/apply_plan`), `actor.gd` (`use_medical/heal_wound/quick_heal/charge`) | Puntos de gravedad por consumible, de lo más grave a lo más leve; se interrumpe sin perder lo gastado (`charge`). | `Anatomía` |

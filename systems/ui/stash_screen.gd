@@ -157,6 +157,7 @@ func _ready() -> void:
 	_armar_equipo()
 	Profile.changed.connect(_marcar)
 	_ir("armas" if _solo != "" else hoja)
+	_devolucion()
 
 func _panel(margen := 10) -> PanelContainer:
 	var p := PanelContainer.new()
@@ -537,19 +538,29 @@ func _al_banco(id: String) -> void:
 func _decir(t: String) -> void:
 	_ficha.aviso(t)
 	if _modo != "equipo":                                     # las otras hojas no tienen ficha: un cartelito arriba del pie
-		var l := K.texto(t, 19, K.NOCHE, 700)
-		var p := PanelContainer.new()
-		p.add_theme_stylebox_override("panel", K.caja(K.FUERTE, 2, K.FUERTE, 0, 16, 7))
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		p.add_child(l)
-		add_child(p)
-		p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		p.offset_top = -138
-		p.offset_bottom = -98
-		var tw := p.create_tween()
-		tw.tween_interval(1.7)
-		tw.tween_property(p, "modulate:a", 0.0, 0.3)
-		tw.tween_callback(p.queue_free)
+		_cartel(t, 1.7)
+
+func _cartel(t: String, seg: float) -> void:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", K.caja(K.FUERTE, 2, K.FUERTE, 0, 16, 7))
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(K.texto(t, 19, K.NOCHE, 700))
+	add_child(p)
+	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	p.offset_top = -138
+	p.offset_bottom = -98
+	var tw := p.create_tween()
+	tw.tween_interval(seg)
+	tw.tween_property(p, "modulate:a", 0.0, 0.3)
+	tw.tween_callback(p.queue_free)
+
+## El equipo que ya no existe se pagó a su precio (rejilla.gd › _retiradas): se avisa una sola vez.
+func _devolucion() -> void:
+	var cr := int(Profile.selected.get("devuelto", 0))
+	if cr > 0:
+		Profile.selected.erase("devuelto")
+		Profile.save()
+		_cartel("Equipo nuevo: lo que ya no existe se te devolvió en créditos (+%s CR)" % Armory._fmt(cr), 7.0)
 
 # ------------------------------------------------------------------------------------------------ dibujo (se rehace cuando algo cambia)
 

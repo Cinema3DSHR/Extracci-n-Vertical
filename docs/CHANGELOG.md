@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## 0.99.12 Un solo operador, vestido por piezas (26/12/2026, sin publicar)
+Pedido del dueño (26/12/2026): traer el equipo de Operación Nexus y usar un solo personaje. Todo en `docs/EQUIPO_OLIVER.md`.
+- **Oliver reemplaza a los operadores anteriores**, para el jugador y los rivales. Se borraron los modelos, cascos, chalecos y mochilas viejos.
+- **Siempre lleva chaleco, cinturón y bolsa reglamentarios.** El resto se compra o se encuentra, cada pieza con su color.
+- **31 piezas** en diez lugares del cuerpo, más seis camuflajes guilli. Chaleco, cinturón, bolsa y algunos cubre ingle dan espacios.
+- **Cargadores del fusil propio en los bolsillos**, tantos como quedan; la recarga los saca de ahí y el usado va a la bolsa.
+- **Curas nuevas:** jeringa en el muslo, venda que queda puesta, torniquete con las dos manos y el fusil a la espalda. El torniquete pasa de 1,7 a 3 segundos.
+- **Dos mochilas propias**, Asalto y Travesía, del mismo estilo que las de Nexus.
+- **Guilli:** esconden según la luz del lugar; pierden parte de la ventaja al caminar y toda al correr.
+- **Botín:** las piezas aparecen al azar en MERIDIANO y las llevan los rivales.
+- **Partidas rápidas:** mochila y visión nocturna sólo pesan.
+- **Lo que se había comprado y ya no existe se devuelve en créditos**, con un aviso en PREPARAR EQUIPO. No hay protección de cuello, hombros ni costados.
+- **Sin probar en el teléfono.**
+
 ## 0.99.11 MERIDIANO LIVIANO, el mismo edificio con caras planas (26/12/2026)
 Pedido del dueño (26/12/2026): probar en MERIDIANO el método de «mapas livianos» de Operación Nexus, sólo en EXTRACCIÓN, para compararlo con el de siempre. Todo en `docs/MERIDIANO_LIVIANO.md`.
 - **EXTRACCIÓN › MAPA COMPLETO / MAPA LIVIANO.** Mismo plano, botín, puertas, rivales y salidas; cambia sólo lo que se dibuja. Es un paquete aparte y se baja sólo si se lo elige. Las partidas rápidas van con el completo.

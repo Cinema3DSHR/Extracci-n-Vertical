@@ -50,7 +50,7 @@ zonas de impacto pero no se dibuja en la pantalla propia. Se elige con VISTA (bo
 - Medir: `tests/retroceso.tscn -- <arma> [mira]` (una línea por cuadro). Fotos: `tests/primera.tscn -- <carpeta> <arma> rafaga:2,rafaga:14,rafagamira:22`.
 
 ## Las mismas manos en 3.ª persona (0.99.9, pistolas y revólveres)
-1. `tools/agarre/exportar_manos.tscn -- <manos>` (Godot) saca la mano de los 5 cuerpos; `python3 tools/agarre/preparar_manos.py <manos> <crear_brazos>` la pasa al formato del resolver (la izquierda, espejada).
+1. `tools/agarre/exportar_manos.tscn -- <manos>` (Godot) saca la mano de Oliver; `python3 tools/agarre/preparar_manos.py <manos> <crear_brazos>` la pasa al formato del resolver (la izquierda, espejada).
 2. `blender -b --python tools/agarre/resolver_operador.py -- <manos> <exportar_armas> <salida.json> <cuerpos> [armas]` apoya las dos manos con colisión: derecha con el índice en el gatillo, después izquierda contra el arma y la derecha. Unos 25 s por arma con un núcleo libre.
 3. `python3 tools/agarre/juntar_operador.py <salidas…>` arma `data/agarres_op.json`.
 - Un arma corta nueva sin resolver usa los marcos genéricos de `WeaponGrip` (peor, pero funciona).

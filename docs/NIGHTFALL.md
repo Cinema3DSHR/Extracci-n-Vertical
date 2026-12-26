@@ -61,7 +61,7 @@ Los rivales no entran todos juntos: algo más de la mitad ya anda adentro, otros
 * Lo del cinturón y el chaleco se usa enseguida; lo de la mochila tarda 1,2 s más. Lo que se saca del alijo se arriesga; lo que se extrae va al alijo, se vende o se cambia (trueque).
 
 ## 6. Protección real por lado del cuerpo (`systems/actor/proteccion.gd`)
-Casco (la cabeza, no la cara), placa delantera, placa trasera, placas laterales, cuello, hombreras y cubre ingle. La bala tiene fuerza (calibre + punta − distancia) y la pieza una clase que baja
+Casco (la cabeza, no la cara), placa delantera, placa trasera y cubre ingle. La bala tiene fuerza (calibre + punta − distancia) y la pieza una clase que baja
 a medida que se rompe: la frena y duele, pasa frenada, o pasa. Sin nada en esa zona el daño es completo. Las cuentas son las mismas para vos y para ellos. La silueta de la pantalla muestra qué
 tenés, cuánto le queda y dónde sangrás.
 
@@ -83,7 +83,7 @@ tenés, cuánto le queda y dónde sangrás.
 | AK-47 | 3 | 3 | 4 | 5 | 7 |
 | SCAR-H | 2 | 3 | 3 | 3 | 5,5 |
 
-Placas laterales (con chaleco 3, tiro de costado): M4 4 → 6, AK 3 → 4,5, .45 8,5 → 11,5. Cuello: 9 mm 1 → 5, .45 1 → 4, fusil igual (1). Hombreras: 9 mm 4 → 8, .45 3 → 6, fusil igual.
+(Las placas laterales, el cuello y las hombreras salieron en la 0.99.12 con el equipo de Oliver.)
 Cubre ingle: 9 mm 4 → 8, .45 3 → 6, M4 3 → 4, SCAR-H 2 → 3. El casco no cubre la cara.
 
 ## 7. Curarse (`systems/actor/curar.gd`)

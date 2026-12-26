@@ -239,6 +239,8 @@ static func parte(n: String, q: int, cr: Vector3) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sal)
 	return m
 
+## Las dos mochilas grandes tapan por lo menos lo mismo que la Sanitaria (se apoyan en el mismo lugar).
+const DEBAJO := {"mo_asalto": "mo_sanitaria", "mo_travesia": "mo_sanitaria"}
 ## Los triángulos que hay que dibujar: sin los que tapa lo que lleva encima. [cerca, y las tres versiones para lejos]
 static func _visibles(p: Dictionary, puestas: Array) -> Array:
 	var todo: PackedInt32Array = p.a[Mesh.ARRAY_INDEX]
@@ -246,6 +248,7 @@ static func _visibles(p: Dictionary, puestas: Array) -> Array:
 	fuera.resize(todo.size() / 3)
 	var hay_ := false
 	for q in puestas:
+		q = DEBAJO.get(q, q)
 		if p.tapa.has(q):
 			hay_ = true
 			for t in p.tapa[q]:

@@ -179,7 +179,7 @@ límite es la forma del modelo. Archivos sólo en `fotos_hacienda/tripo_m4/` (no
   (`prerender/armas/texturizar_arma.py`, materiales procedurales, sin texturas de terceros) a partir de los GLB originales del juego
   (commit `af6443c`). Release `armas-texturas-v3` de Cinema3DSHR. Costo: 0 (Actions).
 
-### Personajes retopologizados y texturizados (20/12/2026)
+### Personajes retopologizados y texturizados (20/12/2026) — retirados en la 0.99.12
 Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `assets/characters/<id>/<id>.glb`). Manos: `game/assets/characters/operator.fbx` de Operación Nexus (Black Veil), personaje Mixamo «Ch18», tomado sólo para leer (no se modificó ese repositorio). Rehechos y horneados en Cinema3DSHR (`prerender/personajes/`, Release `personajes-tex-v2`). En el juego: `assets/lined/characters/<id>.scn` + `assets/characters_tex/`.
 
 ### Agarre y cargadores por arma (20/12/2026)
@@ -207,8 +207,8 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 
 ## NIGHTFALL (0.99 · 25/12/2026)
 - **Edificio, muebles, plantas, autos y helicóptero:** propios, hechos por código (`tools/mapas/torre*.py`, `muebles.py`, `kit.py`) más modelos CC0 de Poly Haven anotados en `tools/mapas/modelos.json`. Horneado en Cinema3DSHR.
-- **Cascos, chalecos, cinturones, pistolera, piezas de armas, curación, granadas y objetos de valor:** propios (`tools/equipo/equipo.py`, `tools/objetos/objetos.py`, `tools/objetos/piezas.py`; las siete miras y el láser de la 0.99.2, según fotos del dueño, sin copiar marcas). Telas: `tools/equipo/camuflajes.py`.
-- **Mochilas:** base de Tripo3D (autorizada por el dueño; gasto en `docs/tripo/ledger.jsonl`), retocada y con nuestras telas (`tools/equipo/tripo_mochila.py`).
+- **Piezas de armas, curación, granadas y objetos de valor:** propios (`tools/objetos/objetos.py`, `tools/objetos/piezas.py`; las siete miras y el láser de la 0.99.2, según fotos del dueño, sin copiar marcas). Telas: `tools/equipo/camuflajes.py`.
+- **Cascos, chalecos, cinturones y mochilas de esa versión:** retirados en la 0.99.12 (`docs/EQUIPO_OLIVER.md`).
 - **Sonidos `nf_*`:** ElevenLabs, 40 pedidos y 2312 créditos (`docs/audio/elevenlabs_ledger.jsonl`). Elegidos por mediciones, no de oído.
 - **Pasos `paso_*` (0.99.3):** ElevenLabs, sesiones largas cortadas paso por paso (`tools/sfx/tomas_eleven.py` → `pasos.py`); 14.640 créditos entre lo usado y lo descartado, anotados en `docs/audio/elevenlabs_ledger.jsonl`. Elegidos con YAMNet (reconoce sonidos), no de oído. Los `step_*` de Nexus quedan en `assets/sounds` sólo como respaldo si falta el paquete de sonidos.
 - **Disparos, impactos, cuerpos, balas que pasan y rebotes (0.99.4):** ElevenLabs, 6.684 créditos entre lo usado y lo descartado (`docs/audio/elevenlabs_ledger.jsonl`; quedaban 8.382). Pedidos en `tools/sfx/tomas_eleven.py`; mezcla en `tools/sfx/tiros.py`. Reemplazan a `tiro_*` (menos `tiro_lejos`), `impact_*` y `bullet_whoosh`. Los silenciados salen de los tiros sin silenciador. Elegidos con mediciones y YAMNet, no de oído.
@@ -221,3 +221,9 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 - **MERIDIANO (0.99.10):** edificio, locales, estación y muebles propios, hechos por código (`tools/mapas/sectores.py`, `cochera.py`, `vida.py`, `torre_portada.py`) con los mismos modelos CC0 de Poly Haven de `tools/mapas/modelos.json`. Reusa las piezas de la torre, del EXPRESO 47 y de los otros mapas. Horneado en Cinema3DSHR.
 - **Autos para escapar (0.99.10):** cinco modelos que entregó el dueño (dice que son mods suyos); al juego va sólo una versión rehecha, liviana y sin logos ni marcas. Los archivos originales y sus texturas no se suben a ningún repositorio porque adentro tienen piezas con nombres de otros juegos.
 - **Motor de los autos (0.99.10):** sonido sintético, hecho por código en SimCars-Extreme del dueño (`tools/godot/make_engine_audio.py`); no se modificó ese repositorio.
+
+## Oliver y su equipo (0.99.12 · 26/12/2026)
+- **Operador, camisa, equipo, animaciones de cura y tiras de los guilli:** de Operación Nexus (`game/nightfall_lab` y `game/blackveil/tienda`, rama `claude/nexus-1-infiltration-mission-gpzymj`), del mismo dueño y a su pedido. Ese repositorio sólo se leyó.
+- **Texturas de tela de esas piezas:** fotos de ambientCG (CC0), ya horneadas allá.
+- **Mochila de Asalto y Travesía:** propias (`tools/oliver/mochilas.py`), armadas con el taller de Nexus; tejidos hechos por código. Horneadas en Cinema3DSHR. Costo: 0.
+- **Cargadores de los bolsillos:** sacados de las armas de este juego (`tools/oliver/cargadores.gd`).
