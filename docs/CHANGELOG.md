@@ -28,7 +28,7 @@ que tiene dos puertas: una blindada desde el vestidor y otra que da al lavadero)
 
 ### La descarga: el juego abre enseguida y MERIDIANO se baja solo
 - **El lanzador ya no espera por el mapa.** Baja lo chico, abre el menú y ahí MERIDIANO se baja solo, con BAJANDO e INSTALANDO en su botón (`paquetes.gd`). Hasta la 0.99.9 había que esperar 333 MB de mapas antes de ver el menú.
-- **Viaja comprimido** (`tools/comprimir_pck.py`, `.pckz`: tramos de 16 MB con Zstandard): baja a la mitad y en el teléfono queda como un paquete común, así que cargar un piso cuesta lo mismo. Se verifica lo bajado y lo abierto, en otro hilo.
+- **Viaja comprimido** (`tools/comprimir_pck.py`, `.pckz`: tramos de 16 MB con Zstandard): son 238 MB de descarga y 475 en el teléfono, con todos los mapas adentro. Ahí queda como un paquete común, así que cargar un piso cuesta lo mismo. Se verifica lo bajado y lo abierto, en otro hilo.
 - **Lo nuevo no se monta en medio de una partida** (`ocupado`). El edificio de la 0.99.9 no se confunde con MERIDIANO: si es lo único que hay, pide bajar.
 - **Arreglado:** si faltaba el mapa, BAJAR en una partida rápida no encontraba qué bajar (las arenas `mer_*` vienen adentro de MERIDIANO: `paquetes.de`).
 - **Imágenes sin huecos** (`tools/mapas/reempaquetar.py`, lo llama `preparar_torre.py`): dos piezas del subte ocupaban 4096 × 4096 y 3584 × 3584 con más del 80 % vacío por un caño que cruza toda la estación. Se reacomodan sin tocar un píxel de lo que se ve:
