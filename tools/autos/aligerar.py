@@ -124,7 +124,8 @@ def tiro(u, a, con_color=True):
         if q is None: continue
         if (cl == "v" or info(mats[FM[fi]])[2] < 0.8 and cl != "t") and p.y < P.get("farol_y", 0.93) and (p.x > 0.33 * L or p.x < -0.4 * L): k += 3; continue      # la tulipa del farol es transparente: se ve lo de adentro
         if VEN and abs(d.z) > 0.3 and abs(p.z) > 0.4 and dentro(p.x, p.y): q, cl = VID, "v"
-        if any(b[0] <= p.x <= b[1] and b[2] <= p.y <= b[3] and b[4] <= p.z <= b[5] for b in P.get("escudos", [])): return p, d, PIN if len(b) < 7 else NEG, "t"
+        e_ = next((b for b in P.get("escudos", []) if b[0] <= p.x <= b[1] and b[2] <= p.y <= b[3] and b[4] <= p.z <= b[5]), None)
+        if e_: return p, d, NEG if len(e_) > 6 else PIN, "t"
         return p, n, q, cl
     return None, None, None, ""
 def rad(p, u, a): c, d = rayo(u, a); return (p - c).dot(d)
@@ -162,6 +163,10 @@ for j in range(NA):                                              # y el borde de
         o_ = R[:, j].copy()
         for i in range(1, NU - 1):
             if US[i] < 0.16 or US[i] > 0.84: R[i, j] = 0.25 * o_[i - 1] + 0.5 * o_[i] + 0.25 * o_[i + 1]
+def vent(m, k, f): q = np.pad(m, k, mode="edge"); return f(np.lib.stride_tricks.sliding_window_view(q, (2 * k + 1, 2 * k + 1)), axis=(2, 3))
+ce_ = vent(vent(R, 4, np.max), 4, np.min); ce_ = np.minimum(ce_, vent(R, 1, np.median) + 0.16)          # trompa y cola: los huecos de parrillas y tomas se rellenan (van pintados), la forma queda tersa
+for _ in range(3): q = np.pad(ce_, 1, mode="edge"); ce_ = (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 8 + (q[:-2, :-2] + q[2:, 2:] + q[:-2, 2:] + q[2:, :-2]) / 16 + ce_ / 4
+pu_ = np.clip((np.abs(US - 0.5) - 0.5 + P.get("punta_lisa", 0.17)) / 0.05, 0, 1)[:, None]; R = R * (1 - pu_) + ce_ * pu_
 for _ in range(2):                                              # la chapa, pareja: saca el temblor de los rayos y deja los quiebres grandes
     q = np.pad(R, 1, mode="edge"); g = (q[:-2, 1:-1] + q[2:, 1:-1] + q[1:-1, :-2] + q[1:-1, 2:]) / 8 + (q[:-2, :-2] + q[2:, 2:] + q[:-2, 2:] + q[2:, :-2]) / 16 + R / 4; R = np.where(np.abs(g - R) < 0.016, g, R)
 vs, uvs = [], []; LC = P.get("lona")
@@ -177,7 +182,7 @@ f = fs[len(fs) // 2]; a, b, c = (Vector(vs[k]) for k in f[:3]);
 if (b - a).cross(c - a).dot(a - Vector((a.x, YC, 0))) < 0: fs = [q[::-1] for q in fs]
 fs += [[(0 if e == 0 else (NU - 1) * NA) + j for j in range(NA)][::1 if e == 0 else -1] for e in (0, 1)]                   # tapa las puntas
 def tubo_(u, a): i = min(NU - 2, int(u * (NU - 1))); fu = u * (NU - 1) - i; k = a * (NA - 1); j = min(NA - 2, max(0, int(k))); fa = k - j; return (R[i, j] * (1 - fu) + R[i + 1, j] * fu) * (1 - fa) + (R[i, j + 1] * (1 - fu) + R[i + 1, j + 1] * fu) * fa
-CL = {"": 0, "p": 1, "v": 2, "n": 3, "c": 4, "l": 5, "t": 6}
+PA = P.get("parrilla"); CL = {"": 0, "p": 1, "v": 2, "n": 3, "c": 4, "l": 5, "t": 6}
 def fila(y):
     """Una fila de la imagen: color, clase, hundimiento y cara (normal) de lo que se ve en cada punto."""
     a = (y + 0.5) / TA; o = np.zeros((TU, 8), np.float32); o[:, 7] = 0
@@ -188,6 +193,9 @@ def fila(y):
         elif pe.y < FO + 0.035: q, cl = [14, 14, 15], ""
         elif p is None: q, cl = [12, 12, 13], ""
         else: r_ = (p - c).dot(d); nn = n
+        if PA and pe.x > 0.38 * L and abs(pe.z) < PA[0] and PA[1] < pe.y < PA[2]:                # parrilla propia (la de la marca se tapa)
+            h_ = (pe.y - PA[1]) / (PA[2] - PA[1]); b_ = min(PA[0] - abs(pe.z), pe.y - PA[1], PA[2] - pe.y); k_ = (h_ * PA[3]) % 1.0
+            q, cl = ([150, 154, 160] if b_ < 0.022 else [58, 61, 66] if k_ < 0.30 else [12, 12, 13]), ""; r_ = ro
         if FR and cl in ("p", "t") and FR[0] < abs(pe.z) < FR[1] and n is not None and n.y > 0.35 and pe.y > 0.62: q = FR[2]
         o[x] = (*q, CL[cl], r_ - ro, *nn)
     return o
@@ -215,7 +223,7 @@ c2 = mayoria(cls, 3); cam = c2 != cls
 for v in range(7):                                               # donde cambió la clase, el color sale de los vecinos de la clase que quedó
     m = (cls == v).astype(np.float32); 
     if (cam & (c2 == v)).any(): pe_ = suave(m, 3)[..., None]; co = suave(img * m[..., None], 3) / np.maximum(pe_, 1e-4); img = np.where((cam & (c2 == v))[..., None], co, img)
-cls = c2; su = caja_(prof, 7); hu = np.clip((su - prof - 0.005) / 0.022, 0, 1) * (cls != 0) * (cls != 6)                  # ranuras de puertas, capó y baúl
+cls = c2; su = caja_(prof, 7); hu = np.clip((su - prof - 0.0025) / 0.014, 0, 1) * (cls != 0) * (cls != 6)                  # ranuras de puertas, capó y baúl
 # la luz de los pliegues: cuánto más clara u oscura es la chapa de verdad que la forma lisa que la reemplaza
 XY = np.zeros((TA // 4, TU // 4, 3), np.float32)
 for y in range(TA // 4):
@@ -224,7 +232,7 @@ gu, ga = np.gradient(XY, axis=1), np.gradient(XY, axis=0); nl = np.cross(ga, gu)
 eje = XY - np.array([0, YC, 0], np.float32); eje[..., 0] = 0; nl *= np.sign((nl * eje).sum(2, keepdims=True) + 1e-6); nl = suave(nl, 2).repeat(4, 0).repeat(4, 1)
 def luz_(n):
     n = n / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6); y = n[..., 1]; h = np.abs(n[..., 2]); return 0.42 + 0.44 * (0.5 + 0.5 * y) + 0.16 * np.clip(y, 0, 1) ** 3 + 0.10 * h * np.clip(0.4 + y, 0, 1)
-nr = suave(nor, 2); K = np.clip(luz_(nr) / luz_(nl), 0.5, 1.5) ** 1.25; K = np.where((cls == 0) | (cls == 2), 1.0, K)
+nr = suave(nor, 2); K = np.clip(luz_(nr) / luz_(nl), 0.5, 1.5) ** 1.25; tp = np.clip(suave((cls == 6).astype(np.float32), 6) * 6, 0, 1); K = np.where((cls == 0) | (cls == 2), 1.0, K); K = K * (1 - tp) + tp; hu *= 1 - tp          # donde se tapó un escudo no queda ni el relieve
 filo = np.clip((prof - su - 0.004) / 0.02, 0, 1) * (cls == 1)          # cantos que sobresalen: un filo de luz
 img *= ((1 - 0.80 * hu) * K * (1 + 0.22 * filo))[..., None]
 v_ = cls == 2; al_ = np.zeros((TA, TU), np.float32); al_[:] = XY[..., 1].repeat(4, 0).repeat(4, 1); lg = XY[..., 0].repeat(4, 0).repeat(4, 1)          # vidrio: oscuro abajo, cielo arriba y dos franjas de reflejo inclinadas

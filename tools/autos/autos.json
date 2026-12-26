@@ -117,7 +117,18 @@
    "r": 0.7
   },
   "goma": 0.25,
-  "cuenta": "Muscle negro con el capó rojo"
+  "cuenta": "Muscle negro con el capó rojo",
+  "escudos": [
+   [
+    -2.7,
+    -2.1,
+    0.7,
+    1.0,
+    -0.3,
+    0.3,
+    "n"
+   ]
+  ]
  },
  "patagon": {
   "nombre": "PATAGÓN 4x4",
@@ -207,7 +218,13 @@
    "r": 0.6
   },
   "goma": 0.26,
-  "cuenta": "Camioneta color arena con faros en el techo"
+  "cuenta": "Camioneta color arena con faros en el techo",
+  "parrilla": [
+   0.46,
+   0.74,
+   1.02,
+   5
+  ]
  },
  "pampero": {
   "nombre": "PAMPERO RS",
@@ -258,6 +275,14 @@
     -0.13,
     0.13,
     "n"
+   ],
+   [
+    -2.4,
+    -1.9,
+    0.56,
+    0.71,
+    -0.47,
+    0.47
    ]
   ],
   "franja": [
@@ -353,6 +378,22 @@
     -0.14,
     0.14,
     "n"
+   ],
+   [
+    -1.75,
+    -1.2,
+    0.6,
+    0.95,
+    0.45,
+    1
+   ],
+   [
+    -1.75,
+    -1.2,
+    0.6,
+    0.95,
+    -1,
+    -0.45
    ]
   ],
   "espejo": [

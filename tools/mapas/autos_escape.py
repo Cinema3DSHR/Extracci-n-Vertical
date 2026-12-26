@@ -11,7 +11,7 @@ CF = [[0, 1, 5, 4], [2, 3, 7, 6], [4, 5, 6, 7], [3, 2, 1, 0], [1, 2, 6, 5], [3, 
 def auto_mod(id, armado=False):
     A = json.load(open(os.path.join(FORMAS, "auto_%s.json" % id))); P = CFG[id]; dib = "auto_" + id; L, rr = A["largo"], A["rueda"]
     M = Modulo("auto_" + id, A["nombre"], [-6, -4, 12, 12], "auto", 5); M.piso(-5, -3, 5, 7, 0, "hormigon_pulido", "Piso", 0.2); M.ambientes = [{"n": "Cochera", "rect": [-5, -3, 5, 7], "y": 0.0, "ext": True}]
-    uv = lambda c: [(c * 64 + 32) / 1024, 528 / 544]
+    uv = lambda c: [(c * 128 + 64) / 2048, 1056 / 1088]
     M.malla([[a, b, c] for a, b, c in A["v"]], A["f"], "auto_plastico", "auto", dib=dib, uv=A["uv"], suave=True)
     def caja(x, y, z, w, h, d, c, ry=0.0, rz=0.0, punta=1.0):                    # centro, medidas, color del muestrario; ry = giro en planta, rz = cabeceo; punta = angosta el lado +x
         v = []
@@ -29,7 +29,7 @@ def auto_mod(id, armado=False):
         x = punta(y, s); caja(x + s * 0.008, y, 0, 0.018, 0.13, 0.42, NEG); M.cartel(A["patente"], x + s * 0.032, 0, y - 0.055, -90 if s > 0 else 90, 0.38, 0.11, "cartel")
     for z in P.get("escape", []): M.torno(min(v[0] for v in A["v"] if abs(v[1] - (0.42 if id == "patagon" else 0.3)) < 0.12 and abs(v[2] - z) < 0.12) - 0.035, z, 0.27 if id != "patagon" else 0.42, [[0.03, 0.02], [0.036, 0.0], [0.045, 0.0], [0.045, 0.2]], "acero_brillo", "x", 14, "auto")
     if P.get("ala"):                                                               # alerón: dos soportes, pala y tapas
-        x, h, w, c = P["ala"]; [caja(x + 0.03, techo(x, s * w * 0.32) + h / 2 - 0.02, s * w * 0.32, 0.13, h + 0.05, 0.028, c) for s in (-1, 1)]; y = techo(x, 0) + h + 0.02
+        x, h, w, c = P["ala"]; [caja(x + 0.03, techo(x, s * w * 0.32) + h / 2 - 0.05, s * w * 0.32, 0.13, h + 0.14, 0.028, c) for s in (-1, 1)]; y = techo(x, 0) + h + 0.02
         caja(x, y, 0, 0.27, 0.03, w, c, 0, -0.10); caja(x - 0.12, y + 0.03, 0, 0.03, 0.045, w, c); [caja(x, y - 0.005, s * w / 2, 0.29, 0.13, 0.02, c) for s in (-1, 1)]
     if id == "patagon":                                                           # barra antivuelco, faros de techo, estribos y barras
         for s in (-1, 1): M.seg([-0.95, 1.12, s * 0.66], [-1.02, 1.62, s * 0.52], 0.07, "metal_negro", "auto"); M.seg([-1.02, 1.60, s * 0.52], [-1.75, 1.12, s * 0.66], 0.06, "metal_negro", "auto"); M.seg([-0.55, 0.36, s * 0.92], [0.85, 0.36, s * 0.92], 0.09, "metal_negro", "auto")
