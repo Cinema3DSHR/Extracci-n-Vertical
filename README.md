@@ -1,6 +1,6 @@
 # EXTRACCIÓN VERTICAL
 
-Shooter táctico de extracción en 1.ª y 3.ª persona para Android: la torre NIGHTFALL (4 a 30 plantas, contra rivales que juegan como personas) y siete mapas más con quince modos contra bots, todo prerenderizado en Blender. Motor **Godot 4.7.2**
+Shooter táctico de extracción en 1.ª y 3.ª persona para Android: **un solo mapa, MERIDIANO** (centro comercial abajo, torre de 30 niveles arriba y una estación de tren en el subsuelo): la extracción contra rivales que juegan como personas, y 18 partidas rápidas en pedazos cerrados del mismo edificio, todo prerenderizado en Blender. Motor **Godot 4.7.2**
 (GL Compatibility, para teléfonos de gama baja), física **Jolt**.
 
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
@@ -10,9 +10,9 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: la torre NI
 
 | Parte | Cómo está | Dónde |
 |---|---|---|
-| **NIGHTFALL** | la torre de extracción, amueblada cuarto por cuarto: contratos por nivel, botín, tarjetas, sucesos, helicóptero | `docs/NIGHTFALL.md`, `systems/torre/`, `systems/modes/incursion.gd` |
+| **MERIDIANO** | el mapa: 103 sectores en 30 niveles y azotea, amueblados cuarto por cuarto; seis maneras de salir (helicóptero, tren, autos con llave…), botín, tarjetas, cajas fuertes, sucesos | `docs/MERIDIANO.md`, `docs/NIGHTFALL.md` (cómo se juega la extracción), `systems/torre/`, `systems/modes/incursion.gd` |
 | Inventario y equipo | casillas, alijo, tienda, 33 piezas de armas, protección por lado del cuerpo, curación, 16 telas | `docs/NIGHTFALL.md` §5–8 |
-| Mapas | LA REPRESA, PLATAFORMA TIFÓN, EXPRESO 47 (tren de 5 a 11 vagones), EL AUSTRAL (barco), HOSPITAL SAN TELMO, LAB-02 y PATIO 9 (chico) | `docs/MAPAS_Y_MODOS.md`, `docs/LABORATORIO.md` |
+| Partidas rápidas | 18 arenas dentro de MERIDIANO (galería, estación, EXPRESO 47, cocheras, banco, súper, cine, terraza…), sin descarga aparte. Los siete mapas anteriores salieron del menú (sus archivos siguen en el repositorio) | `docs/MAPAS_Y_MODOS.md`, `systems/torre/arena_map.gd` |
 | Modos | duelo, conquista, vagones, colina, bomba, maletín, caza, todos contra todos y práctica; equipo propio que no se pierde, una bolsa de jeringas y granadas aparte y medallas por baja | `data/modos.json`, `systems/modes/partida.gd`, `dotacion.gd`, `medallas.gd` |
 | Bots | red de caminos por mapa, vista y oído, ráfagas, cobertura; los lejanos se simulan casi gratis. En la torre: escuadras de 1 a 4, cuenta del riesgo, equipo de la tienda por nivel | `systems/ai/`, `docs/NIGHTFALL.md` §3 |
 | Qué se dibuja | la torre, sólo lo que se alcanza por las puertas; los mapas rápidos, sólo lo que se puede ver desde cada lugar | `systems/torre/torre_visibles.gd`, `systems/map/ver_celdas.gd` |

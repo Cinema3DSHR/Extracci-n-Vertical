@@ -5,7 +5,7 @@ dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, fra
 viejo lo nombra, es historia. La versión larga de esta guía está en el historial de Git (commit `af89e04`).
 
 ## 1. Qué es el juego hoy
-Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Una torre de extracción (NIGHTFALL) y siete mapas prerenderizados en Blender, quince modos más contra
+Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Un solo mapa prerenderizado en Blender, MERIDIANO (extracción y 18 partidas rápidas adentro), y quince modos más contra
 bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o con una marca chica), sin cámara lenta ni anatomía. Teléfono del dueño: ZTE Blade V60 (Z2356, Mali-G57).
 
 * **Motor de la partida:** `systems/core/c90_game.gd` (el prefijo `c90_` es histórico) + `systems/modes/partida.gd` (modos) + `systems/ai/bot_tactico.gd`.
