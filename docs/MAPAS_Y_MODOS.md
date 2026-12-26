@@ -1,9 +1,8 @@
-# Mapas y modos (0.94 · 24/12/2026)
+# Mapas y modos (0.99.10 · 26/12/2026)
 
-> El modo principal desde la 0.99 es **NIGHTFALL**, la torre de extracción: está en `docs/NIGHTFALL.md`. Acá siguen los otros siete mapas y los modos de las partidas rápidas (reglamento: `docs/REGLAMENTO_MAPAS.md`).
-
-Siete mapas prerenderizados, todos jugables contra bots. Pedido del dueño (23/12): seis mapas nuevos con el estilo y la compresión
-del laboratorio, «frenéticos, muy intuitivos, con varias opciones», sin trabas ni lugares inaccesibles; modos de juego; menú con fotos.
+> **Desde la 0.99.10 el único mapa es MERIDIANO** (`docs/MERIDIANO.md`): la extracción es el edificio entero y las partidas rápidas se juegan en pedazos cerrados de él (las arenas, `mer_<x>`). Los siete mapas de abajo
+> **ya no se ofrecen ni se publican** (`RETIRADOS` en `tools/mapas/catalogo_menu.py`, la lista de `build.yml`); el juego los borra del teléfono solo (`paquetes.gd _retirar`, unos 80 MB). Sus archivos quedan en el repositorio y algunas pruebas los usan.
+> Reglamento de las partidas rápidas: `docs/REGLAMENTO_MAPAS.md`.
 
 ## 1. Qué se investigó y qué se aplicó
 
@@ -16,7 +15,7 @@ del laboratorio, «frenéticos, muy intuitivos, con varias opciones», sin traba
 | El peso de un arma es animación + sonido + cámara | [PC Gamer: el combate de Tölva](https://www.pcgamer.com/the-secret-to-the-signal-from-tlvas-punchy-combat), [What makes a good game gun](https://pcgamer.com/what-makes-a-good-game-gun), [Weapon feel](https://www.wayline.io/blog/weapon-feel-indie-games) | Retroceso que se queda, arma que patea, cámara, casquillo, eco lejano |
 | El tirador debe poder aprender el arma | [EA: gunplay de Battlefield V](https://www.ea.com/games/battlefield/news/gunplay-weapons-improvements-features-battlefield-5) | Los primeros tiros van a la mira; correr, girar de golpe y la ráfaga larga los abren, y se recupera sola |
 
-## 2. Los mapas
+## 2. Los mapas de antes (retirados)
 
 | Id | Nombre | Ambientes / niveles | Jugadores | Lo que se aprende jugándolo | Chico |
 |---|---|---|---|---|---|

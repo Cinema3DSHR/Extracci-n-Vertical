@@ -48,6 +48,7 @@ escribe `assets/mapas/nightfall/mer_<id>/{mapa,juego,nav}.json`. En el juego: `s
 | Arena | Sectores | Hasta |
 |---|---|---|
 | LA GALERÍA · LA ESTACIÓN · LA TERRAZA | galería oeste y este · subte · terraza | 6 VS 6 |
+| EXPRESO 47 (conquista de VAGONES) | subte: bases en las dos puntas y cinco puestos en fila, con el tren parado en el medio (`FIJAS` en `arenas.py`) | 6 VS 6 |
 | LAS COCHERAS | estacionamiento oeste y este | 5 VS 5 |
 | LOS MUELLES · PISO 14 | muelles · núcleo y dos alas de oficinas | 4 VS 4 |
 | EL SÚPER · EL DEPÓSITO · EL BANCO · EL LABORATORIO · ELECTRÓNICA · EL CINE · LA BOLERA · LA PILETA · EL GIMNASIO · SALA TÉCNICA · LA ARMERÍA | uno cada una | 3 VS 3 |
@@ -63,4 +64,4 @@ Qué modo se juega en cada una lo decide lo medido: `docs/MAPAS_Y_MODOS.md` y `d
 Generados y con el validador en 0 fallas: todos. Horneado: estación (n=24), cocheras (n=26), galerías (n=27 y n=29), autos (n=28), plantas bajas de la torre (n=29); los trece sectores anchos y el tren que pasa, en las tandas n=30 y n=31; foto de presentación, n=32.
 Pruebas: `tests/mundo.tscn`, `tests/salidas.tscn`, `tests/puntos.tscn`, `tests/mundo_shots.tscn` (fotos dentro del juego). **Nada de esto se midió todavía en el Z2356.**
 
-**Falta:** versiones propias de algunos pisos de la torre (hoy repiten la mejor versión de su tipo), restaurante y penthouse con módulo propio, y retirar los mapas viejos del menú.
+**Falta:** versiones propias de algunos pisos de la torre (hoy repiten la mejor versión de su tipo), restaurante y penthouse con módulo propio.

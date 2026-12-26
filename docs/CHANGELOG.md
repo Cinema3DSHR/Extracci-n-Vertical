@@ -14,6 +14,12 @@ Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, 
 - **MEDIR** ahora recorre MERIDIANO (galería, estación, cocheras, hotel y terraza).
 - **Sin probar en el teléfono.**
 
+### Un solo mapa en el menú
+- **Se retiran los siete mapas de antes** (represa, petrolera, tren, barco, hospital, laboratorio y contenedores): no salen en el menú, no se publican y el juego los borra del teléfono al leer la lista nueva (`paquetes.gd _retirar`; unos 80 MB menos). Los archivos siguen en el repositorio.
+- **Las partidas rápidas son 18 arenas de MERIDIANO** y vienen con él: no hay nada más para bajar. CONQUISTA DE VAGONES se juega ahora en el túnel (EXPRESO 47: `mer_expreso`), con el tren parado en el medio y bases en las dos puntas.
+- Contratos del día de mapas nuevos, y uno por salir con vida de MERIDIANO (`data/economy.json`).
+- **Nadie aparece adentro de un ascensor cerrado** (PISO 14) y el fondo de la pileta vacía cuenta como su piso (antes los caminos desde ahí no llegaban a ningún lado). Pruebas: `tests/apariciones` en las 18 arenas y `tests/mundo`, 0 fallas.
+
 ### Partidas rápidas: primero el modo
 Pedido del dueño (26/12/2026): «Hacé ese nuevo menú partida rápida: elijo el modo y se despliega el mapa y sus configuraciones, yo elijo cuál y qué van a aparecer. Si es 5 V 5 o Bomba o lo que sea.» Sigue `docs/REGLAMENTO_MAPAS.md` §2.
 - **Cuatro pasos siempre a la vista: MODO → MAPA → REGLAS → JUGAR** (`systems/ui/elegir_partida.gd`). Cada modo muestra sólo sus mapas aprobados, y cada mapa sólo las cantidades que admite (de 1 VS 1 a 6 VS 6). Las reglas vienen puestas en lo

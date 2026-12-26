@@ -106,7 +106,7 @@ func portada() -> void:
 	_linea(p, Vector2(MARGEN + 3, 156), 64, K.FUERTE, 4)
 	var y := 176.0
 	for q in [["EXTRACCIÓN", "Entrás con lo tuyo, juntás y buscás por dónde salir.\nLo que perdés, lo perdés de verdad.", "mochila", "nightfall", K.FUERTE, torre],
-			["PARTIDAS RÁPIDAS", "Elegís el modo, el mapa y las reglas.\nTus armas no se pierden.", "duelo", "contenedores", K.AZUL, func(): elegir(0)]]:
+			["PARTIDAS RÁPIDAS", "Elegís el modo, el mapa y las reglas.\nTus armas no se pierden.", "duelo", "mer_galeria", K.AZUL, func(): elegir(0)]]:
 		var d0 := Puerta.new()
 		d0.tit = q[0]
 		d0.txt = q[1]

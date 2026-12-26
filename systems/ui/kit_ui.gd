@@ -123,7 +123,7 @@ static func boton(t: String, ic := "", tam := Vector2(240, 48), estilo := "", le
 	return b
 
 ## Fondo de las pantallas del cuartel: una foto de un mapa, oscurecida (un solo rectángulo opaco: no cuesta más que un color liso).
-static func fondo(padre: Control, foto := "contenedores_adentro", luz := 0.3) -> void:
+static func fondo(padre: Control, foto := "mer_galeria_portada", luz := 0.3) -> void:
 	var c := ColorRect.new()
 	c.color = NOCHE
 	c.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

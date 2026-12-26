@@ -127,7 +127,7 @@ static func _maxes() -> Dictionary:
 # ------------------------------------------------------------------------------------------------ interfaz
 
 func _build_ui() -> void:
-	K.fondo(self, "contenedores_adentro", 0.34)
+	K.fondo(self, "mer_armeria_portada", 0.34)
 	# escenario del operador (centro)
 	var svc := SubViewportContainer.new()
 	svc.stretch = true

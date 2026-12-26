@@ -69,6 +69,7 @@ func pedir_lista() -> void:
 			if f:
 				f.store_string(JSON.stringify(d))
 			_tomar(d)
+			_retirar(d)
 			for id in packs:
 				cambio.emit(id))
 	if h.request(url) != OK:
@@ -275,6 +276,23 @@ func _instalar(ruta: String) -> void:
 		error[id] = "Se bajó, pero hay que cerrar y volver a abrir el juego"
 	cambio.emit(id)
 	_siguiente()
+
+## Los mapas que ya no se publican dejan de ocupar lugar en el teléfono: los siete de antes de MERIDIANO (unos 80 MB). Sólo con la lista recién leída y completa.
+func _retirar(m: Dictionary) -> void:
+	var hay: Array = m.get("packs", []).map(func(p): return str(p.name))
+	if not nombre_pack("nightfall") in hay:
+		return
+	var inst := _json(INSTALADO)
+	var saco := false
+	for f in DirAccess.get_files_at(DIR):
+		var n := f.get_slice(".", 0)
+		if (n.begins_with("mapa_") or n == "laboratorio_prerender") and not n in hay:
+			DirAccess.remove_absolute(DIR + "/" + f)
+			saco = inst.erase(n) or saco
+	if saco:
+		var o := FileAccess.open(INSTALADO, FileAccess.WRITE)
+		if o:
+			o.store_string(JSON.stringify(inst))
 
 ## Borra el mapa del teléfono (el lugar se libera al cerrar el juego).
 func borrar(id: String) -> void:

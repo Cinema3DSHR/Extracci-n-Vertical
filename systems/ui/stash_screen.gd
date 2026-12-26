@@ -132,7 +132,7 @@ func _ready() -> void:
 	REJ.al_dia()
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	K.fondo(self, "laboratorio_esclusa", 0.26)
+	K.fondo(self, "mer_armeria_3", 0.26)
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 20)
 	root.add_theme_constant_override("separation", 10)

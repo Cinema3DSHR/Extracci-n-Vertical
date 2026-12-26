@@ -28,10 +28,10 @@ func _ready() -> void:
 		print("FLUJO (menú): %d fallas" % mal)
 		get_tree().quit(mal)
 		return
-	# a jugar con lo elegido: contenedores, 2 contra 2, con las reglas cambiadas
+	# a jugar con lo elegido: Las Cocheras, 2 contra 2, con las reglas cambiadas
 	await _paso(0)
 	await _modo("duelo")
-	await _mapa("contenedores")
+	await _mapa("mer_cocheras")
 	await _opcion("2 VS 2")
 	var elegidas := {}
 	for r in m.menu.ops.reglas_de("duelo"):
@@ -42,7 +42,7 @@ func _ready() -> void:
 	var jugada: Dictionary = m.menu.ops.cfg()
 	await _tocar(m.menu._elegir._cuerpo.get_node("Jugar").boton)
 	await _w(110)
-	ok(m.partida != null and m.partida.partida != null and m.partida.map.id_mapa == "contenedores" and m.partida.modo_n == 2, "arranca lo elegido")
+	ok(m.partida != null and m.partida.partida != null and m.partida.map.id_mapa == "mer_cocheras" and m.partida.modo_n == 2, "arranca lo elegido")
 	ok(m._cfg.reglas == elegidas and m.partida.reglas == elegidas and elegidas.keys().all(func(k): return m.partida.partida.cfg[k] == elegidas[k]), "con sus reglas (%s para ganar): %s" % [gana, elegidas])
 	ok(is_equal_approx(ceilf(m.partida.partida.tiempo / 60.0), float(elegidas.min)), "y su reloj: %.1f min" % (m.partida.partida.tiempo / 60.0))
 	ok(m.menu == null and not m.has_node("Cargando"), "sin menú debajo")
@@ -174,7 +174,7 @@ func _valores_raros() -> void:
 	m.menu.elegir(0)
 	await _w(20)
 	await _modo("duelo")
-	await _mapa("contenedores")
+	await _mapa("mer_cocheras")
 	if not m.menu.ops.es_recomendada():                # venía con lo de la partida de antes
 		await _boton("RECOMENDADO")
 	await _opcion("OLEADAS", "VOLVER A ENTRAR")
@@ -371,13 +371,12 @@ func _rapidas() -> void:
 		await _paso(0)
 	if "vagones" in l:
 		await _modo("vagones")
-		await _mapa("tren")
-		await _opcion("11", "VAGONES")
-		ok(o.cfg().variante == "_11" and _aprobada(o.cfg()) and not e._plano.visible, "11 vagones")
+		await _mapa("mer_expreso")
+		ok(o.cfg().mapa == "mer_expreso" and _aprobada(o.cfg()), "los vagones se juegan en el túnel de MERIDIANO")
 		await _paso(0)
 	# se acuerda de lo último de cada modo, y ATRÁS desanda los pasos
 	await _modo("duelo")
-	await _mapa("contenedores")
+	await _mapa("mer_cocheras")
 	await _opcion("3 VS 3")
 	var rg: Dictionary = o.reglas_de("duelo")[0]
 	await _opcion(str(rg.ops[-1][1]), str(rg.t))
@@ -387,7 +386,7 @@ func _rapidas() -> void:
 	await _paso(0)
 	await _modo("duelo")
 	await _paso(3)
-	ok(o.c().mapa == "contenedores" and o.c().n == 3 and _igual_a(puesto), "DUELO se acuerda de PATIO 9 y 3 VS 3 después de mirar otro modo")
+	ok(o.c().mapa == "mer_cocheras" and o.c().n == 3 and _igual_a(puesto), "DUELO se acuerda de LAS COCHERAS y 3 VS 3 después de mirar otro modo")
 	var otro = OPC.new()
 	otro.cargar()
 	ok(otro.modo == "duelo" and otro.cfg() == o.cfg(), "y queda guardado")
@@ -428,7 +427,7 @@ class Bajador extends Node:
 	var actual := ""
 	var error := {}
 	var esta := false
-	func estado(id: String) -> String: return "listo" if id != "represa" or esta else ("bajando" if actual == id else ("error" if error.has(id) else "falta"))
+	func estado(id: String) -> String: return "listo" if id != "mer_terraza" or esta else ("bajando" if actual == id else ("error" if error.has(id) else "falta"))
 	func mb(_id: String) -> float: return 118.4
 	func avance() -> float: return 0.43
 	func bajar(id: String) -> void:
@@ -447,24 +446,24 @@ func _descarga() -> void:
 	await _w(20)
 	await _modo("duelo")
 	# también se baja desde la tarjeta del mapa, sin salir de los mapas
-	var tj = _de(m.menu._elegir._cuerpo, func(x): return x.get("id") == "represa")[0]
+	var tj = _de(m.menu._elegir._cuerpo, func(x): return x.get("id") == "mer_terraza")[0]
 	var tt := [tj.bajar.text.strip_edges()]
-	ok(_de(m.menu._elegir._cuerpo, func(x): return x.get("bajar") != null and x.bajar.visible).map(func(x): return x.id) == ["represa"] and tj.bajar.size.y >= 48.0 and Rect2(Vector2.ZERO, tj.size).encloses(tj.bajar.get_rect()), "en MAPA, sólo el que falta tiene el botón de bajar, de %d × %d" % [tj.bajar.size.x, tj.bajar.size.y])
+	ok(_de(m.menu._elegir._cuerpo, func(x): return x.get("bajar") != null and x.bajar.visible).map(func(x): return x.id) == ["mer_terraza"] and tj.bajar.size.y >= 48.0 and Rect2(Vector2.ZERO, tj.size).encloses(tj.bajar.get_rect()), "en MAPA, sólo el que falta tiene el botón de bajar, de %d × %d" % [tj.bajar.size.x, tj.bajar.size.y])
 	await _tocar(tj.bajar)
 	tt.append(tj.bajar.text.strip_edges())
-	ok(m.menu._elegir.etapa == 1 and b.actual == "represa", "se baja ahí mismo, sin salir de los mapas")
+	ok(m.menu._elegir.etapa == 1 and b.actual == "mer_terraza", "se baja ahí mismo, sin salir de los mapas")
 	await _tocar(tj.bajar)
 	tt.append(tj.bajar.text.strip_edges())
-	b.error = {"represa": "La descarga se cortó"}
-	b.cambio.emit("represa")
+	b.error = {"mer_terraza": "La descarga se cortó"}
+	b.cambio.emit("mer_terraza")
 	tt.append(tj.bajar.text.strip_edges())
 	b.error = {}
 	b.esta = true
-	b.cambio.emit("represa")
+	b.cambio.emit("mer_terraza")
 	ok(tt == ["BAJAR · 118 MB", "BAJANDO 43 %", "BAJAR · 118 MB", "SEGUIR · 118 MB"] and not tj.bajar.visible, "y dice por dónde va: %s; al terminar, el botón se va" % [tt])
 	b.esta = false
-	b.cambio.emit("represa")
-	await _mapa("represa")
+	b.cambio.emit("mer_terraza")
+	await _mapa("mer_terraza")
 	await _opcion("2 VS 2")
 	var rg: Dictionary = m.menu.ops.reglas_de("duelo")[0]
 	await _opcion(str(rg.ops[-1][1]), str(rg.t))
@@ -476,22 +475,22 @@ func _descarga() -> void:
 	t.append(j.boton.text)
 	await _tocar(j.boton)
 	t.append(j.boton.text)
-	b.error = {"represa": "La descarga se cortó"}
-	b.cambio.emit("represa")
+	b.error = {"mer_terraza": "La descarga se cortó"}
+	b.cambio.emit("mer_terraza")
 	t.append(j.boton.text + " / " + j._error.text)
 	b.esta = true
-	b.cambio.emit("represa")
+	b.cambio.emit("mer_terraza")
 	t.append(j.boton.text)
 	t = t.map(func(x): return str(x).strip_edges())
 	ok(t == ["BAJAR MAPA · 118 MB", "BAJANDO 43 %", "BAJAR MAPA · 118 MB", "SEGUIR BAJANDO · 118 MB / La descarga se cortó", "JUGAR"], "un mapa que falta se elige igual y se baja ahí mismo: %s" % [t])
-	ok(_igual_a(puesto) and puesto.n == 2 and puesto.mapa == "represa", "y al terminar sigue lo elegido: %s" % puesto.resumen)
+	ok(_igual_a(puesto) and puesto.n == 2 and puesto.mapa == "mer_terraza", "y al terminar sigue lo elegido: %s" % puesto.resumen)
 	b.esta = false
 	b.error = {}
 	m.menu.equipo()
 	await _w(5)
 	m.menu._pag.get_child(0).jugar.emit()
 	await _w(20)
-	ok(m.menu._en == "elegir" and b.actual == "represa", "MI EQUIPO › BAJAR EL MAPA: vuelve y lo baja")
+	ok(m.menu._en == "elegir" and b.actual == "mer_terraza", "MI EQUIPO › BAJAR EL MAPA: vuelve y lo baja")
 	m.menu.paquetes = de_verdad
 	m.menu.portada()
 	await _w(5)
@@ -502,14 +501,14 @@ func _sin_datos() -> void:
 	var o = m.menu.ops
 	var fichas0: Dictionary = o.fichas
 	o.fichas = fichas0.duplicate(true)
-	var f: Dictionary = o.fichas.represa
+	var f: Dictionary = o.fichas.mer_terraza
 	f.medidas = [80.4, 40, 12]
 	f.distancias = {"corta": 0.3, "media": 0.6, "larga": 1.4}
 	m.menu.elegir(0)
 	await _w(20)
 	await _modo("duelo")
-	var t = _de(m.menu._elegir._cuerpo, func(b): return b.get("id") == "represa")[0]
-	var mp: Dictionary = o.mapa("represa")
+	var t = _de(m.menu._elegir._cuerpo, func(b): return b.get("id") == "mer_terraza")[0]
+	var mp: Dictionary = o.mapa("mer_terraza")
 	ok(t._medidas(mp, f).begins_with("80 × 40 m · 12 m de alto") and t._distancias(f) == [["CERCA", 0.3], ["MEDIA", 0.6], ["LEJOS", 1.0]], "con el dato: «%s» y %s" % [t._medidas(mp, f), t._distancias(f)])
 	var bien := true
 	for q in [{}, {"medidas": [0, 0, 0], "distancias": {"corta": 0, "media": 0, "larga": 0}}, {"medidas": null, "distancias": null, "rasgos": null}, {"medidas": "grande", "distancias": [1, 2], "rasgos": 3}, {"medidas": [80], "distancias": {"corta": "mucha"}}]:
@@ -529,10 +528,10 @@ func _sin_foto() -> void:
 	var fichas0: Dictionary = o.fichas
 	o.mapas = mapas0.duplicate(true)
 	o.fichas = fichas0.duplicate(true)
-	var q: Dictionary = o.mapas if o.mapas.has("petrolera") else o.mapas.mapas
-	q.sin_foto = q.petrolera.duplicate(true)
+	var q: Dictionary = o.mapas if o.mapas.has("mer_estacion") else o.mapas.mapas
+	q.sin_foto = q.mer_estacion.duplicate(true)
 	q.sin_foto.erase("fotos")
-	o.fichas.sin_foto = o.fichas.petrolera.duplicate(true)
+	o.fichas.sin_foto = o.fichas.mer_estacion.duplicate(true)
 	if o.mapas.has("orden"):
 		o.mapas.orden.append("sin_foto")
 	m.menu.elegir(0)
@@ -542,7 +541,7 @@ func _sin_foto() -> void:
 	var t: Array = _de(e._cuerpo, func(b): return b.get("id") == "sin_foto")
 	ok(t.size() == 1 and t[0].tapa == null and e.color_de("sin_foto").v > 0.2, "un mapa sin portada: color del tema %s" % e.color_de("sin_foto").to_html(false))
 	if t.size() == 1:
-		m.menu._tex["sin_foto_portada"] = m.menu.foto("petrolera", "portada")
+		m.menu._tex["sin_foto_portada"] = m.menu.foto("mer_estacion", "portada")
 		t[0]._cambio("sin_foto")
 		await _w(5)
 		ok(t[0].tapa != null, "y toma la portada sola cuando el paquete la trae")
@@ -606,12 +605,12 @@ func _medidas() -> void:
 ## Guardados de la versión anterior y cosas que ya no existen: nunca rompe y siempre queda algo aprobado.
 func _guardados() -> void:
 	var r: String = OPC.GUARDADO
-	for q in [["de la versión anterior", {"jugar": {"rap": "represa", "mapa": "represa", "modo": "conquista", "n": 3, "tam": "chico", "vagones": 7, "contrato": 2}}, "conquista", "represa", 3],
-			["anterior, del tren", {"jugar": {"rap": "tren", "mapa": "tren", "modo": "vagones", "n": 6, "tam": "", "vagones": 11, "contrato": -1}}, "vagones", "tren", 6],
-			["anterior, parado en la extracción", {"jugar": {"rap": "hospital", "mapa": "nightfall", "modo": "duelo", "n": 4, "tam": "", "vagones": 7, "contrato": 0}}, "duelo", "hospital", 4],
+	for q in [["de la versión anterior", {"jugar": {"rap": "represa", "mapa": "represa", "modo": "conquista", "n": 3, "tam": "chico", "vagones": 7, "contrato": 2}}, "conquista", "", 0],
+			["anterior, del tren", {"jugar": {"rap": "tren", "mapa": "tren", "modo": "vagones", "n": 6, "tam": "", "vagones": 11, "contrato": -1}}, "vagones", "mer_expreso", -1],
+			["anterior, parado en la extracción", {"jugar": {"rap": "hospital", "mapa": "nightfall", "modo": "duelo", "n": 4, "tam": "", "vagones": 7, "contrato": 0}}, "duelo", "", 0],
 			["un modo que no existe", {"rapidas": {"modo": "zombis", "por_modo": {"zombis": {"mapa": "represa", "n": 4}, "duelo": {"mapa": "hacienda", "n": 40, "tam": "enorme", "variante": 7, "reglas": {"meta": 9999, "nada": 1}}}}}, "", "", 0],
 			["un mapa que no existe", {"rapidas": {"modo": "duelo", "por_modo": {"duelo": {"mapa": "hacienda", "n": 40, "tam": "enorme", "variante": 7, "reglas": {"meta": 9999, "nada": 1}}}}}, "duelo", "", 0],
-			["una cantidad que no está aprobada", {"rapidas": {"modo": "duelo", "por_modo": {"duelo": {"mapa": "contenedores", "n": 6, "tam": "", "variante": "", "reglas": {}}}}}, "duelo", "contenedores", -1],
+			["una cantidad que no está aprobada", {"rapidas": {"modo": "duelo", "por_modo": {"duelo": {"mapa": "mer_cocheras", "n": 6, "tam": "", "variante": "", "reglas": {}}}}}, "duelo", "mer_cocheras", -1],
 			["cualquier cosa", {"rapidas": {"modo": 7, "por_modo": [1, 2]}, "jugar": {"contrato": "x", "n": []}}, "", "", 0],
 			["cualquier cosa por dentro", {"rapidas": {"modo": "duelo", "por_modo": {"duelo": {"mapa": 3, "n": "cuatro", "tam": null, "variante": [], "reglas": "no"}, "bomba": 5}}}, "duelo", "", 0],
 			["vacío", {}, "", "", 0]]:

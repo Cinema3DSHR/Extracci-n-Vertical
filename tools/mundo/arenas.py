@@ -14,6 +14,7 @@ PLAN = json.load(open(f"{RAIZ}/data/mundo.json")); SECT = {s["id"]: s for s in P
 ARENAS = {
     "galeria": ("LA GALERÍA", ["galeria_o", "galeria_e"], 12, 44, [], "Dos pisos de locales alrededor de un patio: el balcón ve todo y todos ven el balcón."),
     "estacion": ("LA ESTACIÓN", ["subte"], 12, 52, [["subte", -28.1, 0, 12.38, 1, 1.6, 2.5], ["subte", 28.1, 0, 12.38, 1, 1.6, 2.5]], "El EXPRESO 47 parado en el andén. Por adentro, por la vía o por el techo."),
+    "expreso": ("EXPRESO 47", ["subte"], 12, 74, [["subte", -28.1, 0, 12.38, 1, 1.6, 2.5], ["subte", 28.1, 0, 12.38, 1, 1.6, 2.5]], "El tren del túnel, vagón por vagón: por adentro, por el andén o por el techo."),
     "cocheras": ("LAS COCHERAS", ["cochera_o", "cochera_e"], 10, 44, [], "Autos, columnas y poca altura: se pelea agachado."),
     "super": ("EL SÚPER", ["super"], 6, 32, [], "Góndolas que tapan todo hasta que doblás."),
     "deposito": ("EL DEPÓSITO", ["deposito_super"], 6, 32, [], "Pasillos de estanterías altas y una sola oficina con vidrio."),
@@ -30,6 +31,11 @@ ARENAS = {
     "terraza": ("LA TERRAZA", ["terraza"], 12, 62, [], "Ciento veinte metros al aire libre, con la torre encima."),
     "piso": ("PISO 14", ["nucleo_14", "t14_o", "t14_e"], 8, 40, [], "Una planta de la torre: dos alas y un palier que nadie quiere cruzar."),
 }
+
+
+# las que no se dejan elegir solas: bases en tal o cual ambiente (la A, al oeste) y zonas en fila de A a B (un ambiente entero o [nombre, desde x, hasta x])
+FIJAS = {"expreso": {"A": ("Taller de vía", "Vestuario", "Sala de señales"), "B": ("Encomiendas", "Descanso de maquinistas", "Tablero"),
+    "fila": [["Andén oeste", -32.0, -24.0], "Vagón de carga oeste", "Coche comando", "Vagón de carga este", ["Andén este", 24.0, 32.0]]}}
 
 
 # ------------------------------------------------------------------------------------------------ juntar los módulos en el mundo
@@ -185,8 +191,11 @@ def armar(i, escribir):
         for c in ps:
             t = puntos_de(r, c, n, act)
             if len(t) == n: cand.append((a, c, t, r.dist(c)))
+    fi = FIJAS.get(i)
+    if fi: cand = [q for q in cand if q[0]["n"] in fi["A"]] + [q for q in cand if q[0]["n"] in fi["B"]]
     pares = []
     for u, v in itertools.combinations(range(len(cand)), 2):
+        if fi and not (cand[u][0]["n"] in fi["A"] and cand[v][0]["n"] in fi["B"]): continue
         A, B = cand[u], cand[v]; d = A[3][B[1]]
         if d < busca * 0.62 or d > busca * 1.5: continue
         cerca_a = float((A[3][act] < B[3][act]).mean()); pares.append((abs(d - busca) / busca * 1.5 + abs(cerca_a - 0.5) * 4, u, v, d))
@@ -229,13 +238,21 @@ def armar(i, escribir):
         q = abs(x["f"] - 0.66) + abs(y["f"] - 0.66) + abs(A[3][x["c"]] - A[3][y["c"]]) / 40
         if bo is None or q < bo[0]: bo = (q, x, y)
     con = [min(S, key=lambda z: abs(z["f"] - t)) for t in (0.3, 0.5, 0.7)]; con = [cap[S.index(z)]["id"] for z in dict.fromkeys(S.index(z) for z in con) for z in [S[z]]]
+    juego = {"conquista": con} if len(con) == 3 else {}
+    if fi:
+        cap = []; bo = None
+        for j, q in enumerate(fi["fila"]):
+            a = next(t for t in w["amb"] if t["n"] == (q if isinstance(q, str) else q[0])); rc = list(a["rect"])
+            if not isinstance(q, str): rc[0], rc[2] = q[1], q[2]
+            en = entradas(r, rc, a["y"]); assert en >= 2, (a["n"], en); cap.append({"id": "V%d" % (j + 1), "n": a["n"], "rect": [round(float(t), 2) for t in rc], "y": a["y"]})
+        ci = "V%d" % (len(cap) // 2 + 1); juego = {"vagones": [c["id"] for c in cap]}
     print("%-12s %4d m² (%3.0f por jugador) · bases %s / %s a %.0f m · %d caminos %s · %d zonas %s · bomba %s · cerradas %d" % (i, m2, m2 / tope, A[0]["n"], B[0]["n"], d, k, l, len(cap), "/".join(c["n"] for c in cap), "no" if bo is None else "%s y %s" % (bo[1]["n"], bo[2]["n"]), len(w["cerradas"])))
     if not escribir: return
     ks = np.nonzero(r.act)[0]; nue = {int(a): b for b, a in enumerate(ks)}; e = [(nue[a], nue[b]) for a in map(int, ks) for b, _ in r.vec[a] if a < b and b in nue]
     x0, z0 = min(SECT[s]["rect"][0] for s in ids), min(SECT[s]["rect"][1] for s in ids); x1, z1 = max(SECT[s]["rect"][0] + SECT[s]["rect"][2] for s in ids), max(SECT[s]["rect"][1] + SECT[s]["rect"][3] for s in ids)
     eq = lambda c, o: {"yaw": round(math.degrees(math.atan2(r.p[o[1]][0] - r.p[c[1]][0], -(r.p[o[1]][2] - r.p[c[1]][2])))), "y": round(float(r.p[c[1]][1]), 2), "puntos": [[round(float(r.p[t][0]), 2), round(float(r.p[t][2]), 2)] for t in c[2]]}
     y = r.p[A[1]]; d_ = {"id": "mer_" + i, "nombre": nom, "lema": lema, "rect": [x0, z0, x1 - x0, z1 - z0], "niveles": {str(j): v for j, v in enumerate(sorted({a["y"] for a in w["amb"]}))}, "sonido": "tren" if i == "estacion" else "edificio",
-        "inicio": [round(float(y[0]), 2), round(float(y[2]), 2)], "inicio_y": round(float(y[1]), 2), "equipos": {"A": eq(A, B), "B": eq(B, A)}, "captura": cap, "centro": ci, "juego": {"conquista": con} if len(con) == 3 else {},
+        "inicio": [round(float(y[0]), 2), round(float(y[2]), 2)], "inicio_y": round(float(y[1]), 2), "equipos": {"A": eq(A, B), "B": eq(B, A)}, "captura": cap, "centro": ci, "juego": juego,
         "bombas": [] if bo is None else [{"id": t, "c": [round(float(r.p[z["c"]][0]), 2), round(float(r.p[z["c"]][2]), 2)], "y": z["y"]} for t, z in zip("AB", bo[1:])], "jugadores": [2 if tope < 12 else 4, tope], "sectores": ids,
         "cerradas": [{"s": v["s"], "c": v["c"], "y": v["y"]} for v in w["cerradas"]], "cierres": mas, "pisos": [], "rampas": [], "partes": [], "fotos": []}
     o = f"{N}/mer_{i}"; os.makedirs(o, exist_ok=True); J = lambda q, f: json.dump(q, open(f"{o}/{f}", "w"), ensure_ascii=False, separators=(",", ":"))

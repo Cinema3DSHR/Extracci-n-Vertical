@@ -55,6 +55,6 @@ nota(-62.0, 5.2, "CINE · GIMNASIO", "Primer piso", -1, -60.4); nota(-62.0, 1.6,
 nota(-46.0, -8.2, "ESTACIÓN EXPRESO 47", "Tres pisos bajo la calle", -1, -44.4); nota(46.0, -8.2, "EL TREN QUE PASA", "Si le das paso, te lleva", 1, 44.4); nota(-33.0, 11.6, "TERRAZA JARDÍN", "Tirolesa a la calle", -1, -31.0); nota(-33.0, 98.4, "AZOTEA", "Helicóptero", -1, -30.4)
 x = -88.0; d.text((px(x), py(116.0)), "MERIDIANO", BLA, F(11.5, "800"), "lt"); d.text((px(x), py(103.4)), "Un solo edificio: centro comercial, torre y una estación de tren bajo tierra.", GRI, F(1.7, "500"), "lt")
 yy = 97.0
-for t, s_ in (("30", "niveles y azotea"), ("103", "sectores conectados"), ("6", "maneras de salir"), ("17", "partidas rápidas adentro"), ("82", "cajas fuertes")): d.text((px(x), py(yy)), t, AMB, F(4.6, "800"), "lt"); d.text((px(x + 8.2), py(yy - 1.35)), s_, BLA, F(2.0), "lt"); yy -= 5.6
+for t, s_ in (("30", "niveles y azotea"), ("103", "sectores conectados"), ("6", "maneras de salir"), ("18", "partidas rápidas adentro"), ("82", "cajas fuertes")): d.text((px(x), py(yy)), t, AMB, F(4.6, "800"), "lt"); d.text((px(x + 8.2), py(yy - 1.35)), s_, BLA, F(2.0), "lt"); yy -= 5.6
 if len(sys.argv) > 4: w = int(sys.argv[4]); im = im.resize((w, round(H * w / W)), Image.LANCZOS)
 im.save(sal, quality=92); print("corte: %d sectores · %d × %d · %s" % (hay, *im.size, sal))

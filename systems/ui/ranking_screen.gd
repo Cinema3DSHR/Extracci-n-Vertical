@@ -13,7 +13,7 @@ func _ready() -> void:
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	const K := preload("res://systems/ui/kit_ui.gd")
-	K.fondo(self, "petrolera_torre", 0.26)
+	K.fondo(self, "mer_terraza_2", 0.26)
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
 	root.add_theme_constant_override("separation", 8)

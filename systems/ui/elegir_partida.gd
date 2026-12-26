@@ -98,7 +98,7 @@ func _process(_dt: float) -> void:
 			t.tapa = menu.foto(t.id, ops.fotos(t.id)[0])
 
 func _poner_foto() -> void:
-	var id := str(ops.c().get("mapa", "contenedores"))
+	var id := str(ops.c().get("mapa", "mer_galeria"))
 	var f: Array = ops.fotos(id)
 	var t: Texture2D = menu.foto(id, f[_foto_i % f.size()])
 	if t:

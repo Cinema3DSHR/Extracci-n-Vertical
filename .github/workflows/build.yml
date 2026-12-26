@@ -127,13 +127,10 @@ jobs:
           NEW_FILES=""
           add_pack personajes "Paquete personajes" "personajes, armas, anatomía y sonidos" assets/lined assets/weapons_tex assets/characters_tex assets/anatomy assets/anims assets/weapons assets/ammo assets/sounds assets/icons
           add_pack mapa_torre_alfa "Paquete mapa Torre Alfa" "mapa Torre Alfa (decorado y texturas)" assets/props assets/textures build/paquete_torre_alfa.txt
-          if compgen -G "assets/laboratorio/horneado/*.webp" >/dev/null; then
-            add_pack laboratorio_prerender "Paquete Laboratorio prerender" "mapa LAB-02 prerenderizado (zonas horneadas de Blender)" assets/laboratorio
-          fi
-          # Mapas de Blender: PATIO 9 (el chico) y la torre NIGHTFALL (el modo principal) vienen con el juego; los demás se bajan de a uno desde el menú (systems/core/paquetes.gd)
-          for m in contenedores nightfall represa petrolera tren barco hospital; do
+          # MERIDIANO es el único mapa (0.99.10): trae la extracción y todas las partidas rápidas. Los siete de antes siguen en el repositorio pero no se publican más,
+          # y el juego los borra del teléfono (paquetes.gd _retirar). Para volver a ofrecer uno: agregarlo a esta lista y a tools/mapas/catalogo_menu.py.
+          for m in nightfall; do
             [ -f "assets/mapas/$m/h/indice.json" ] || [ -f "assets/mapas/$m/modulos.json" ] || continue
-            case "$m" in contenedores|nightfall) REQ=true;; *) REQ=false;; esac
             add_pack "mapa_$m" "Paquete mapa $m" "mapa $m (horneado en Blender)" "assets/mapas/$m"
           done
           REQ=true

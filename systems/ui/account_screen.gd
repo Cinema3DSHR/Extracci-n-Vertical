@@ -17,7 +17,7 @@ var _box: VBoxContainer
 func _ready() -> void:
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	K.fondo(self, "barco_puente", 0.26)
+	K.fondo(self, "mer_piso_portada", 0.26)
 	var sc := SafeScroll.new()
 	sc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 24)
 	sc.anchor_right = 0.0
