@@ -20,7 +20,7 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: la torre NI
 | Operador (3.ª persona) | cámara táctica al hombro, pistolas a dos manos con agarre resuelto por operador y arma, inclinarse y cambiar de lado en espejo, tenderse, recargas por arma | `docs/ANIMACIONES_OPERADOR.md` |
 | Tiro | láser que se compra (o una marca chica), munición que hace lo que dice (`docs/NIGHTFALL.md` §8), humo en remolino en vez de fuego, retroceso y dispersión que se aprenden, supresión, peso por arma, heridas por zona | `systems/actor/c90_actor.gd`, `systems/map/c90_shots.gd` |
 | Muerte | animación según el tiro y después cuerpo flojo | `systems/actor/c90_trapo.gd` |
-| Menú | portada con dos puertas: PARTIDAS RÁPIDAS (mapa, modo y MI EQUIPO) y EXTRACCIÓN (contrato y PREPARAR EQUIPO); Armería, Tienda, Ranking, Cuenta, Ajustes | `systems/ui/` |
+| Menú | portada con dos puertas: PARTIDAS RÁPIDAS (modo → mapa → reglas → jugar, AL AZAR y MI EQUIPO) y EXTRACCIÓN (contrato y PREPARAR EQUIPO); Armería, Tienda, Ranking, Cuenta, Ajustes | `systems/ui/` |
 | Actualizaciones | APK liviana + paquetes; los mapas grandes se bajan desde el menú | `docs/CLIENTE_LIVIANO.md`, `systems/core/paquetes.gd` |
 
 ## Probar

@@ -123,6 +123,7 @@ func _ready() -> void:
 		m.partida.match_over.emit({"result": "menu"})
 		await _w(5)
 		ok(m.menu != null and m.menu._en == "portada" and _igual_a(jugada), "vuelve a la portada, y PARTIDAS RÁPIDAS sigue con lo último que se eligió")
+	await _valores_raros()
 	for q in ["armeria", "deposito", "tienda", "ranking", "cuenta", "ajustes"]:
 		m._abrir(q)
 		await _w(4)
@@ -132,6 +133,51 @@ func _ready() -> void:
 	Profile.reset()
 	print("FLUJO: %d fallas" % mal)
 	get_tree().quit(mal)
+## Reglas que no son un número positivo: reaparición por oleadas (−10) y armas («pistolas»). Se lee siempre el texto de la opción y el valor llega tal cual a la partida.
+## Usa una copia de los datos con las dos opciones puestas, estén o no en data/modos.json.
+func _valores_raros() -> void:
+	var d := "user://datos_prueba/"
+	DirAccess.make_dir_recursive_absolute(d)
+	for q in ["modos", "fichas", "mapas"]:
+		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % q))
+		if q == "modos":
+			var rr: Array = j.modos.duelo.reglas.filter(func(r): return not r.k in ["reaparece", "armas"])
+			rr.append({"k": "reaparece", "t": "VOLVER A ENTRAR", "ops": [[3, "3 S"], [5, "5 S"], [-10, "OLEADAS"]], "def": 3})
+			rr.append({"k": "armas", "t": "ARMAS", "ops": [["todas", "TODAS"], ["pistolas", "PISTOLAS"], ["escopetas", "ESCOPETAS"]], "def": "todas"})
+			j.modos.duelo.reglas = rr
+		FileAccess.open(d + q + ".json", FileAccess.WRITE).store_string(JSON.stringify(j))
+	OPC.carpeta = d
+	m.menu.ops = OPC.new()
+	m.menu.ops.cargar()
+	m.menu.elegir(0)
+	await _w(20)
+	await _modo("duelo")
+	await _mapa("contenedores")
+	if not m.menu.ops.es_recomendada():                # venía con lo de la partida de antes
+		await _boton("RECOMENDADO")
+	await _opcion("OLEADAS", "VOLVER A ENTRAR")
+	await _opcion("PISTOLAS", "ARMAS")
+	var c: Dictionary = m.menu.ops.cfg()
+	ok(c.reglas.reaparece == -10 and c.reglas.armas is String and c.reglas.armas == "pistolas" and _igual_a(c), "OLEADAS (−10) y PISTOLAS («pistolas») se eligen y se guardan tal cual")
+	await _boton("RESUMEN")
+	var t := " ".join(m.menu._elegir._cuerpo.find_children("*", "Label", true, false).map(func(x): return x.text))
+	ok(m.menu.ops.cambios() == [["VOLVER A ENTRAR", "OLEADAS"], ["ARMAS", "PISTOLAS"]] and "OLEADAS" in t and "PISTOLAS" in t and not "10 S" in t and not "-10" in t, "el resumen dice OLEADAS y PISTOLAS, nunca el número: %s" % t)
+	await _tocar(m.menu._elegir._cuerpo.get_node("Jugar").boton)
+	await _w(110)
+	var g: Dictionary = m.partida.partida.cfg
+	ok(m.partida.reglas == c.reglas and g.reaparece == -10 and g.armas is String and g.armas == "pistolas", "y llegan intactos a la partida: reaparece %s, armas «%s»" % [g.reaparece, g.armas])
+	m.partida.match_over.emit({"result": "elegir"})
+	await _w(5)
+	ok(m.menu.ops.c().reglas.reaparece == -10 and m.menu.ops.c().reglas.armas == "pistolas", "y siguen puestos al volver")
+	OPC.carpeta = "res://data/"
+	for q in ["modos", "fichas", "mapas"]:
+		DirAccess.remove_absolute(d + q + ".json")
+	DirAccess.remove_absolute(d)
+	m.menu.ops = OPC.new()
+	m.menu.ops.cargar()
+	m.menu.portada()
+	await _w(5)
+
 ## ARMERÍA desde los tres lados: comprarla la deja puesta donde corresponde, con sus piezas a mano; armada se paga todo junto y viene con lo elegido.
 func _armeria() -> void:
 	var D = load("res://systems/modes/dotacion.gd")
@@ -343,6 +389,7 @@ func _rapidas() -> void:
 	ok(bien and o.cfg() == otro.cfg() and salen.size() == l.size() - 1, "AL AZAR 300 veces: todo aprobado y bajado, sin tocar lo guardado %s" % salen)
 	await _descarga()
 	await _sin_foto()
+	await _sin_datos()
 	for w in [1600, 1280]:
 		_pantalla(w)
 		m.menu.elegir(0)
@@ -377,6 +424,24 @@ func _descarga() -> void:
 	m.menu.elegir(0)
 	await _w(20)
 	await _modo("duelo")
+	# también se baja desde la tarjeta del mapa, sin salir de los mapas
+	var tj = _de(m.menu._elegir._cuerpo, func(x): return x.get("id") == "represa")[0]
+	var tt := [tj.bajar.text.strip_edges()]
+	ok(_de(m.menu._elegir._cuerpo, func(x): return x.get("bajar") != null and x.bajar.visible).map(func(x): return x.id) == ["represa"] and tj.bajar.size.y >= 48.0 and Rect2(Vector2.ZERO, tj.size).encloses(tj.bajar.get_rect()), "en MAPA, sólo el que falta tiene el botón de bajar, de %d × %d" % [tj.bajar.size.x, tj.bajar.size.y])
+	await _tocar(tj.bajar)
+	tt.append(tj.bajar.text.strip_edges())
+	ok(m.menu._elegir.etapa == 1 and b.actual == "represa", "se baja ahí mismo, sin salir de los mapas")
+	await _tocar(tj.bajar)
+	tt.append(tj.bajar.text.strip_edges())
+	b.error = {"represa": "La descarga se cortó"}
+	b.cambio.emit("represa")
+	tt.append(tj.bajar.text.strip_edges())
+	b.error = {}
+	b.esta = true
+	b.cambio.emit("represa")
+	ok(tt == ["BAJAR · 118 MB", "BAJANDO 43 %", "BAJAR · 118 MB", "SEGUIR · 118 MB"] and not tj.bajar.visible, "y dice por dónde va: %s; al terminar, el botón se va" % [tt])
+	b.esta = false
+	b.cambio.emit("represa")
 	await _mapa("represa")
 	await _opcion("2 VS 2")
 	var rg: Dictionary = m.menu.ops.reglas_de("duelo")[0]
@@ -409,6 +474,31 @@ func _descarga() -> void:
 	m.menu.portada()
 	await _w(5)
 	b.queue_free()
+
+## Medidas y distancias: con el dato se ven; sin él (falta, en cero o cualquier cosa) no aparecen, y nada se rompe al dibujar.
+func _sin_datos() -> void:
+	var o = m.menu.ops
+	var fichas0: Dictionary = o.fichas
+	o.fichas = fichas0.duplicate(true)
+	var f: Dictionary = o.fichas.represa
+	f.medidas = [80.4, 40, 12]
+	f.distancias = {"corta": 0.3, "media": 0.6, "larga": 1.4}
+	m.menu.elegir(0)
+	await _w(20)
+	await _modo("duelo")
+	var t = _de(m.menu._elegir._cuerpo, func(b): return b.get("id") == "represa")[0]
+	var mp: Dictionary = o.mapa("represa")
+	ok(t._medidas(mp, f).begins_with("80 × 40 m · 12 m de alto") and t._distancias(f) == [["CERCA", 0.3], ["MEDIA", 0.6], ["LEJOS", 1.0]], "con el dato: «%s» y %s" % [t._medidas(mp, f), t._distancias(f)])
+	var bien := true
+	for q in [{}, {"medidas": [0, 0, 0], "distancias": {"corta": 0, "media": 0, "larga": 0}}, {"medidas": null, "distancias": null, "rasgos": null}, {"medidas": "grande", "distancias": [1, 2], "rasgos": 3}, {"medidas": [80], "distancias": {"corta": "mucha"}}]:
+		for k in ["medidas", "distancias", "rasgos"]:
+			f.erase(k)
+		f.merge(q, true)
+		t.queue_redraw()
+		await _w(2)
+		bien = bien and not " m" in t._medidas(mp, f).replace(" ambientes", "").replace(" pisos", "") and t._distancias(f).is_empty() and t._medidas({}, f) == ""
+	ok(bien, "sin el dato no hay medidas ni barras (queda «%s»)" % t._medidas(mp, f))
+	o.fichas = fichas0
 
 ## Un mapa sin portada: se ve el color de su tema y un icono; cuando la foto llega con el paquete, aparece sola.
 func _sin_foto() -> void:
@@ -477,6 +567,8 @@ func _medidas() -> void:
 			for i in r.size():
 				for k in range(i + 1, r.size()):
 					var a: Rect2 = r[i][0]
+					if r[i][1].is_ancestor_of(r[k][1]) or r[k][1].is_ancestor_of(r[i][1]):
+						continue                                    # el botón de bajar va adentro de la tarjeta de su mapa
 					var c: Rect2 = r[k][0]
 					var d := maxf(maxf(a.position.x, c.position.x) - minf(a.end.x, c.end.x), maxf(a.position.y, c.position.y) - minf(a.end.y, c.end.y))
 					if d < aire:

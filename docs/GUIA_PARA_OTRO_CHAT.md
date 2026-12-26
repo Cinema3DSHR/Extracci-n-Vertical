@@ -21,7 +21,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Medallas (0.99.8, sólo partidas rápidas):** `systems/modes/medallas.gd` (cuál toca) + `systems/ui/medallas_ui.gd` (fila y cuadro del final); imagen `systems/ui/medallas.webp`, hecha por `tools/medallas/medallas.py`. Prueba: `tests/medallas.tscn`.
 * **Cargadores:** `systems/inventory/cargadores.gd`. Objeto `carg:<calibre>:<clase>:<tipo>`, uno por casilla. En el alijo sólo hay balas sueltas. Chaleco y cinturón = reserva del arma; mochila y caja = no recarga.
 * **Piezas por arma:** `Profile.selected["pzt:<arma>"]` es la lista de piezas de esa arma (`systems/inventory/tienda.gd`: `comprar_para`, `montar`, `desmontar`, `perder`). Ninguna otra arma las usa.
-* **Menú:** `systems/ui/menu_principal.gd`, piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
+* **Menú:** `systems/ui/menu_principal.gd` (portada y extracción) y `systems/ui/elegir_partida.gd` (PARTIDAS RÁPIDAS: modo → mapa → reglas → jugar, todo desde los datos; `docs/MAPAS_Y_MODOS.md`), piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
 * **Paquetes:** el lanzador de la APK está congelado; los mapas grandes los baja `systems/core/paquetes.gd` desde el menú.
 * **49 scripts congelados** en la APK (`python3 tools/closure.py --list`): no editarlos ni borrarlos; `--sig` tiene que seguir igual o hay que
   reinstalar. Los scripts nuevos van sin `class_name`.

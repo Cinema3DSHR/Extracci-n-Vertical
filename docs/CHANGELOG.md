@@ -68,6 +68,18 @@ Pedido del dueño (25/12/2026): «¿nuestros mapas de partidas rápidas ya usan 
 - **Pruebas:** `tests/visibles_rapidas.tscn` (dibujos, triángulos y comparación) y `tests/apariciones.tscn` (3.200 apariciones por mapa en todos los modos: 0 fuera de lugar).
 - Los siete paquetes de mapas se vuelven a bajar una vez.
 
+### Partidas rápidas: primero el modo
+Pedido del dueño (26/12/2026): «Hacé ese nuevo menú partida rápida: elijo el modo y se despliega el mapa y sus configuraciones, yo elijo cuál y qué van a aparecer. Si es 5 V 5 o Bomba o lo que sea.» Sigue `docs/REGLAMENTO_MAPAS.md` §2.
+- **Cuatro pasos siempre a la vista: MODO → MAPA → REGLAS → JUGAR** (`systems/ui/elegir_partida.gd`). Cada modo muestra sólo sus mapas aprobados, y cada mapa sólo las cantidades que admite (de 1 VS 1 a 6 VS 6). Las reglas vienen puestas en lo
+  recomendado: se tocan o se juega directo. RECOMENDADO las devuelve.
+- **Lo que se elige llega a la partida:** bajas o puntos para ganar, duración, volver a entrar, fuego amigo y lo que cada modo agregue en `data/modos.json`. Vale también para OTRA VEZ y se lee en la pantalla de carga.
+- **Se acuerda** de lo último de cada modo, también al volver de una partida. ATRÁS no pierde nada. Los guardados de antes siguen sirviendo.
+- **AL AZAR** en la portada: un toque y a jugar, sólo con modos aprobados y mapas ya bajados.
+- **Mapa sin bajar:** se baja desde su tarjeta o después de elegirlo, sin perder lo elegido. **Sin foto:** color de su tema e icono, hasta que llegue la portada.
+- **Para el dedo y el ojo:** letra de 16 o más (18 lo que se lee) y botones de 48 o más, con 8 de separación, en la pantalla de 1600×720. Lo mide `tests/flujo.tscn`.
+- **La pantalla lee los datos** (`docs/MAPAS_Y_MODOS.md`): un modo, un mapa o una regla nueva no toca el menú. La extracción sigue igual.
+- **Sin probar en el teléfono:** todo lo anterior se verificó en el contenedor.
+
 ### Las piezas del arma, donde se compra
 Pedido del dueño (25/12/2026): «no puedo modificar mis piezas apenas termino de comprar el arma… si o sí tengo que ir a extracción a cambiar, es muy engorroso»; «hay una pantalla que dice piezas de esta arma, sale ahí en negro»; «revisá cómo hace Black Veil para comprar armas equipadas en el momento».
 - **La pantalla negra** (falla desde la 0.99.7): MI EQUIPO › PIEZAS Y BALAS abría el banco sin llenarlo, y quedaban los dos marcos vacíos. El banco ahora se llena solo al abrirse, lo abra quien lo abra (`banco_armas.gd › _ready`).

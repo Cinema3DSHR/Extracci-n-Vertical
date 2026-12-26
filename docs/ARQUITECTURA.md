@@ -87,7 +87,8 @@
 | `lente` (paquete) | Miras con aumento vistas desde el arma: segunda cámara chica y su imagen en el vidrio (`docs/PRIMERA_PERSONA.md`) | `data/piezas.json` (`lente`) |
 | `detalle` (paquete) | Versiones con menos triángulos de operadores, brazos y equipo (`data/detalle.json`); el umbral lo pone AJUSTES › IMAGEN (`c90_options.imagen`) | `tools/detalle` |
 | `paquetes` (paquete) | Baja los mapas opcionales desde el menú (partes de 16 MB, retoma, SHA-256) y los monta sin reiniciar | manifiesto de la Release |
-| `menu_principal`, `cargando`, `hud_partida`, `golpes_hud`, `kit_ui` (paquete) | Portada y elección de mapa/modo, pantalla de carga (precarga sonidos y efectos), marcador y mapa chico, marcas de impacto, letra/colores/íconos comunes | `data/mapas.json` |
+| `opciones_partida`, `elegir_partida`, `boton_mapa` (paquete) | PARTIDAS RÁPIDAS en cuatro pasos: qué se puede jugar y qué se eligió, la pantalla, y el botón de jugar o bajar el mapa (también el de la extracción). No conocen ningún modo ni mapa: dibujan los datos | `data/modos.json`, `data/fichas.json`, `data/mapas.json` |
+| `menu_principal`, `cargando`, `hud_partida`, `golpes_hud`, `kit_ui` (paquete) | Portada y contrato de la extracción, pantalla de carga (precarga sonidos y efectos), marcador y mapa chico, marcas de impacto, letra/colores/íconos comunes | `data/mapas.json` |
 
 ## Números fijos importantes
 

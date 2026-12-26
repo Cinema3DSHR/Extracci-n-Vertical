@@ -608,9 +608,19 @@ class Mapa extends Tarjeta:
 			_k = v
 			queue_redraw()
 	var _ref := 0.0
+	var bajar: Button                                    ## si el mapa falta: lo baja desde acá, sin pasar a las reglas
 	const INFO := 142.0
 	static var _somb: GradientTexture2D
 	func _ready() -> void:
+		bajar = K.boton(" ", "bajar", Vector2(112, 48), "", DICE)
+		bajar.pressed.connect(func():
+			if yo.paquetes:
+				if BotonMapa.estado_de(yo.paquetes, id) in ["bajando", "espera"]:
+					yo.paquetes.cancelar(id)
+				else:
+					yo.paquetes.bajar(id))
+		add_child(bajar)
+		_estado()
 		if yo.paquetes:
 			yo.paquetes.cambio.connect(_cambio)
 		if _somb == null:
@@ -626,12 +636,15 @@ class Mapa extends Tarjeta:
 		if q == id:
 			if tapa == null:                                  # quizás la foto vino con el mapa que se acaba de bajar
 				yo._sin_foto.append(self)
+			_estado()
+			yo._ver_pasos()
 			queue_redraw()
 	func _process(dt: float) -> void:
 		_ref -= dt
 		if _ref <= 0.0:
 			_ref = 0.25
 			if yo.paquetes and yo.paquetes.actual == id:
+				_estado()
 				queue_redraw()
 	func _draw() -> void:
 		var m: Dictionary = yo.ops.mapa(id)
@@ -652,7 +665,13 @@ class Mapa extends Tarjeta:
 		draw_texture_rect(_somb, Rect2(0, fh - 104, size.x, 104), false)
 		yo.linea(self, str(f.get("tema", m.get("lugar", ""))).to_upper(), Vector2(14, fh - 37), size.x - 28, DICE, K.FUERTE, 600, DICE, true)
 		yo.linea(self, str(m.nombre), Vector2(13, fh - 9), size.x - 26, 32, K.TEXTO, 800, 22, true)
-		_estado()
+		if not bajar.visible:                                    # ya está en el teléfono
+			var rb := Rect2(size.x - 96, 8, 88, 28)
+			draw_rect(rb, Color(K.NOCHE, 0.86))
+			K.pinta_icono(self, "listo", rb.position + Vector2(17, 14), 17, K.VERDE)
+			K.pinta(self, "BAJADO", rb.position + Vector2(32, 20), DICE, K.TEXTO, 0, 700, false)
+		elif BotonMapa.estado_de(yo.paquetes, id) == "bajando":
+			draw_rect(Rect2(0, fh - 3, size.x * yo.paquetes.avance(), 3), K.FUERTE)
 		# cuántos
 		var y := fh + 25.0
 		K.pinta_icono(self, "gente", Vector2(24, y - 6), 21, K.FUERTE)
@@ -671,49 +690,56 @@ class Mapa extends Tarjeta:
 			yo.linea(self, t, Vector2(42, y), size.x - 56, LEE, K.SUAVE, 500)
 			y += 24.0
 		# a qué distancia se pelea
-		var di: Dictionary = f.get("distancias", {})
-		var hay: bool = di.values().any(func(v): return float(v) > 0.0)
-		if hay:
+		var di := _distancias(f)
+		if not di.is_empty():
 			var a := (size.x - 28.0 - 28.0) / 3.0
 			var x := 14.0
-			for q in [["corta", "CERCA"], ["media", "MEDIA"], ["larga", "LEJOS"]]:
-				var v := clampf(float(di.get(q[0], 0.0)), 0.0, 1.0)
-				var b := K.pinta(self, q[1], Vector2(x, y), DICE, K.SUAVE, 0, 600, false) + 8.0
+			for q in di:
+				var b := K.pinta(self, q[0], Vector2(x, y), DICE, K.SUAVE, 0, 600, false) + 8.0
 				draw_rect(Rect2(x + b, y - 9, a - b, 6), Color(1, 1, 1, 0.14))
-				draw_rect(Rect2(x + b, y - 9, (a - b) * v, 6), K.FUERTE)
+				draw_rect(Rect2(x + b, y - 9, (a - b) * q[1], 6), K.FUERTE)
 				x += a + 14.0
 			y += 24.0
-		var ra: Array = f.get("rasgos", [])
-		yo.parrafo(self, " · ".join(ra) if not ra.is_empty() else str(m.get("lema", "")), Vector2(14, y), size.x - 28, 2 if hay else 3, Color(K.TEXTO, 0.86))
+		var ra: Array = yo.ops._lista(f.get("rasgos"))
+		yo.parrafo(self, " · ".join(ra) if not ra.is_empty() else str(m.get("lema", "")), Vector2(14, y), size.x - 28, 3 if di.is_empty() else 2, Color(K.TEXTO, 0.86))
 		borde(act)
+	static func _num(v) -> float:
+		return float(v) if v is float or v is int else 0.0
+	## Las tres barras, de 0 a 1. Si la ficha no trae el dato (o viene todo en cero), [] y no se dibujan.
+	func _distancias(f: Dictionary) -> Array:
+		var d: Dictionary = yo.ops._dic(f.get("distancias"))
+		var l := [["CERCA", _num(d.get("corta"))], ["MEDIA", _num(d.get("media"))], ["LEJOS", _num(d.get("larga"))]].map(func(q): return [q[0], clampf(q[1], 0.0, 1.0)])
+		return l if l.any(func(q): return q[1] > 0.0) else []
+	## Largo × ancho y alto si la ficha los trae; si no, cuántos ambientes; si tampoco, nada.
 	func _medidas(m: Dictionary, f: Dictionary) -> String:
-		var d: Array = f.get("medidas", [])
+		var d: Array = yo.ops._lista(f.get("medidas")).map(_num)
 		var l := []
-		if d.size() > 1 and float(d[0]) > 0.0 and float(d[1]) > 0.0:
+		if d.size() > 1 and d[0] > 0.0 and d[1] > 0.0:
 			l.append("%d × %d m" % [roundi(d[0]), roundi(d[1])])
-			if d.size() > 2 and float(d[2]) > 0.0:
+			if d.size() > 2 and d[2] > 0.0:
 				l.append("%d m de alto" % roundi(d[2]))
 		elif int(m.get("ambientes", 0)) > 0:
 			l.append("%d ambientes" % int(m.ambientes))
 		if int(m.get("niveles", 0)) > 1:
 			l.append("%d pisos" % int(m.niveles))
 		return " · ".join(l)
-	## Arriba a la derecha: si está en el teléfono, cuánto pesa o por dónde va la descarga.
+	## Arriba a la derecha: BAJADO o el botón para bajarlo, con lo que pesa o por dónde va. Tocarlo mientras baja lo frena.
 	func _estado() -> void:
 		var e: String = BotonMapa.estado_de(yo.paquetes, id)
-		var t: String = {"listo": "BAJADO", "espera": "EN ESPERA", "error": "SE CORTÓ", "nuevo": "ACTUALIZAR"}.get(e, BotonMapa.peso(yo.paquetes, id))
+		bajar.visible = e != "listo"
+		if e == "listo":
+			return
+		var t: String = {"espera": "EN ESPERA", "error": "SEGUIR", "nuevo": "ACTUALIZAR", "bajando": "BAJANDO"}.get(e, "BAJAR")
 		if e == "bajando":
-			t = "%d %%" % int(yo.paquetes.avance() * 100.0)
-		elif t == "":
-			t = "SIN BAJAR"
-		var c := K.VERDE if e == "listo" else (K.ROJO if e == "error" else K.FUERTE)
-		var w := K.letra(700).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, DICE).x + 42.0
-		var r := Rect2(size.x - w - 8, 8, w, 28)
-		draw_rect(r, Color(K.NOCHE, 0.86))
-		K.pinta_icono(self, "listo" if e == "listo" else ("reloj" if e == "espera" else "bajar"), r.position + Vector2(17, 14), 17, c)
-		K.pinta(self, t, r.position + Vector2(32, 20), DICE, K.TEXTO, 0, 700, false)
-		if e == "bajando":
-			draw_rect(Rect2(0, size.y - INFO - 3, size.x * yo.paquetes.avance(), 3), K.FUERTE)
+			t += " %d %%" % int(yo.paquetes.avance() * 100.0)
+		elif e != "espera" and BotonMapa.peso(yo.paquetes, id) != "":
+			t += " · " + BotonMapa.peso(yo.paquetes, id)
+		bajar.text = " " + t
+		bajar.icon = K.icono("reloj" if e == "espera" else "bajar")
+		for c in ["icon_normal_color", "icon_hover_color"]:
+			bajar.add_theme_color_override(c, K.ROJO if e == "error" else K.FUERTE)
+		bajar.reset_size()
+		bajar.position = Vector2(size.x - bajar.size.x - 8.0, 8.0)
 
 ## Un dato en grande con qué es debajo.
 class Dato extends Control:
