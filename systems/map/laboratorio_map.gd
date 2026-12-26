@@ -50,8 +50,50 @@ var _pend_n := 0
 var _mallas := {}               ## id → [PackedVector3Array, PackedVector2Array] (lo arman los hilos al empezar)
 var _mutex := Mutex.new()
 
+const VER := preload("res://systems/map/ver_celdas.gd")
+var por_vista := true           ## se dibuja sólo lo que se puede ver desde donde está la cámara (false: como antes de la 0.99.9; para medir)
+var ver = null                  ## systems/map/ver_celdas.gd, o null si el mapa no trae el archivo (entonces, como antes)
+
+func _cargar_vista(ruta: String) -> void:
+	var v = VER.new()
+	if v.cargar(ruta, self):
+		ver = v
+		_sitios = _armar_sitios()
+
+## Los ambientes por donde se camina y las piezas que los forman: [rectángulo, piso, techo, [mallas]].
+var _sitios := []
+func _armar_sitios() -> Array:
+	return zonas.values().map(func(z): return [(z.rect as Rect2).grow(0.6), float(z.y) - 0.6, float(z.y) + 3.4, [z.mi]])
+
+## ¿Puede verse desde la cámara a alguien parado en p? Falso sólo si está en un ambiente del que no se alcanza a ver NADA (ni piso, ni paredes, ni techo).
+func puede_verse(p: Vector3) -> bool:
+	if ver == null or not por_vista or ver.lista <= 0:
+		return true
+	var adentro := false
+	for s in _sitios:
+		if p.y > s[1] and p.y < s[2] and (s[0] as Rect2).has_point(Vector2(p.x, p.z)):
+			adentro = true
+			for m in s[3]:
+				if m != null and m.visible:
+					return true
+	return not adentro
+
+## Cada cuadro, después de la cámara (process_priority 1000). Si no cambió de celda, no hace nada.
+func _ver_celda() -> void:
+	if ver == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if por_vista and cam:
+		if ver.mirar(cam.global_position):
+			for a in get_tree().get_nodes_in_group("enemies"):          # el que estaba tapado de cerca (c90_game._update_vision) aparece en este mismo cuadro
+				if a.get_meta("tapado", false) and puede_verse(a.global_position):
+					a.visible = true
+					a.set_meta("tapado", false)
+	else:
+		ver.todo()
+
 func _init() -> void:
-	data_path = "res://data/maps/laboratorio.json"
+	data_path = "res://data/maps/laboratorio_juego.json"               # sólo lo que se usa jugando (tools/mapas/juego_rapidas.py)
 	pref = "lab_"
 
 func build() -> void:
@@ -75,6 +117,7 @@ func build() -> void:
 	max_alta = Opt.zonas_alta
 	todo_alta = Opt.mapa_todo_alta
 	await _load_zones()
+	_cargar_vista(DIR_Z + "ve.bin")
 	baked = not zonas.is_empty()
 	has_bake = baked
 	process_priority = 1000
@@ -396,6 +439,7 @@ func loaded_count() -> int:
 func _process(dt: float) -> void:
 	if not has_bake:
 		return
+	_ver_celda()
 	_t += dt
 	_un_pedido_listo()
 	if _t < 0.1 and not _first:
@@ -421,10 +465,11 @@ func _actualizar(sync: bool) -> void:
 	for id in zonas:
 		var z: Dictionary = zonas[id]
 		var cerca := _dist_to_rect(Vector2(_focus.x, _focus.z), z.rect) <= 6.0 and absf(_focus.y - float(z.y)) < ALTO_N + 0.5
-		var ver: bool = dib.has(id) or cerca or zona_actual == ""
+		var a_mano: bool = dib.has(id) or cerca or zona_actual == ""          # sin lista de lo que se ve: por cantidad de puertas
 		if z.mi != null:
-			(z.mi as MeshInstance3D).visible = ver
-			if ver:
+			if ver == null or not por_vista:
+				(z.mi as MeshInstance3D).visible = a_mano
+			if z.mi.visible:
 				dibujadas += 1
 		var pr := prioridad(id, _focus, saltos, z.alta or z.pedido, _cam_fwd, _cam_fov)
 		if todo_alta:

@@ -31,7 +31,7 @@ func _ir() -> void:
 			n += 1
 		print("USABLE %d módulos %s bin=%s" % [n, bien and n == 17, idx != null])
 	elif P.estado(id) == "listo":
-		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/mapa.json" % id))
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/juego%s.json" % [id, "_7" if id == "tren" else ""]))
 		var idx = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/h/indice.json" % id))
 		var z: String = idx.keys()[0]
 		var tex = load("res://assets/mapas/%s/h/%s.webp" % [id, z])

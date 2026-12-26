@@ -32,16 +32,59 @@ func cargar(ruta: String, cierres := [], rect := []) -> bool:
 		a.connect_points(int(e[i]), int(e[i + 1]))          # se guarda una vez: vale para los dos lados
 	for c in cierres:                                  # persianas del tamaño chico: por ahí no se pasa
 		var ww := float(c.w) * 0.5 + 0.35
-		var ex := 0.75 if str(c.ori) == "v" else ww
-		var ez := ww if str(c.ori) == "v" else 0.75
+		var v := str(c.ori) == "v"
+		var pc := Vector3(float(c.c[0]), float(c.y), float(c.c[1]))
 		for i in n:
-			if absf(p[i].x - float(c.c[0])) <= ex and absf(p[i].z - float(c.c[1])) <= ez and absf(p[i].y - float(c.y)) < 1.2:
+			var o := p[i] - pc
+			var de := o.x if v else o.z                       # de frente y de costado a la persiana
+			var co := o.z if v else o.x
+			if absf(o.y) > 1.2 or absf(de) > 2.6 or absf(co) > ww + 2.6:
+				continue
+			if absf(de) <= 0.75 and absf(co) <= ww:
 				a.set_point_disabled(i, true)
+				continue
+			for j in a.get_point_connections(i):              # un paso largo (hasta 2,4 m) también puede cruzarla sin pisar cerca
+				var o2 := p[j] - pc
+				var de2 := o2.x if v else o2.z
+				if de * de2 < 0.0 and absf(lerpf(co, o2.z if v else o2.x, de / (de - de2))) <= ww:
+					a.disconnect_points(i, j)
 	if rect.size() == 4:                               # fuera del tamaño elegido no se juega
 		for i in n:
-			if p[i].x < rect[0] - 0.4 or p[i].x > rect[2] + 0.4 or p[i].z < rect[1] - 0.4 or p[i].z > rect[3] + 0.4:
+			if p[i].x < rect[0] or p[i].x > rect[2] or p[i].z < rect[1] or p[i].z > rect[3]:
 				a.set_point_disabled(i, true)
+	_una_sola_zona()
 	return n > 0
+
+## LO QUE QUEDA ENCERRADO NO SE USA (0.99.9). El rectángulo de un tamaño chico puede abarcar rincones que quedaron del otro lado de una persiana (las puntas del
+## coronamiento de la represa, las bodegas del barco): ahí no se llega, y el que aparecía en uno quedaba afuera de la partida. Vale sólo el pedazo más grande que
+## se puede recorrer caminando; el resto se apaga, así que nadie aparece, patrulla ni busca cobertura ahí.
+var activos := PackedInt32Array()             ## los puntos donde se juega
+func _una_sola_zona() -> void:
+	var grupo := PackedInt32Array()
+	grupo.resize(p.size())
+	var mayor := 0
+	var gana := 0
+	var k := 0
+	for s in p.size():
+		if grupo[s] != 0 or a.is_point_disabled(s):
+			continue
+		k += 1
+		grupo[s] = k
+		var cola := PackedInt32Array([s])
+		var i := 0
+		while i < cola.size():
+			for j in a.get_point_connections(cola[i]):
+				if grupo[j] == 0 and not a.is_point_disabled(j):
+					grupo[j] = k
+					cola.append(j)
+			i += 1
+		if cola.size() > mayor:
+			mayor = cola.size()
+			gana = k
+			activos = cola
+	for s in p.size():
+		if grupo[s] != gana and not a.is_point_disabled(s):
+			a.set_point_disabled(s, true)
 
 static func _celda(q: Vector3) -> Vector3i:
 	return Vector3i(floori(q.x / CELDA), roundi(q.y / 1.0), floori(q.z / CELDA))

@@ -71,12 +71,12 @@ func preparar(j) -> void:
 	nav.cargar(mapa.dir_nav() + "nav%s.json" % mapa.variante, tm.cierres if tm != null else [], _rect)
 	for r in d.get("reaparecer", []):
 		var v := Vector3(float(r[0]), float(r[2]), float(r[1]))
-		if _dentro(v):
+		if _se_juega(v):
 			_reap.append(v)
 	for e in ["A", "B"]:
 		for q in d.equipos[e].puntos:
 			var v := Vector3(float(q[0]), float(d.equipos[e].y), float(q[1]))
-			if _dentro(v):
+			if _se_juega(v):
 				_reap.append(v)
 	var ids = tm.get("captura") if tm != null else null
 	for q in d.get("captura", []):
@@ -95,8 +95,13 @@ func preparar(j) -> void:
 			zonas[i].prog = float(-k)
 	NoiseBus.heard.connect(_ruido)
 
-func _dentro(v: Vector3) -> bool:
-	return _rect.is_empty() or (v.x >= _rect[0] and v.x <= _rect[2] and v.z >= _rect[1] and v.z <= _rect[3])
+## ¿Ese lugar es parte de la partida? Adentro de los límites del tamaño elegido y donde se llega caminando: estar adentro del rectángulo no alcanza, hay rincones
+## que quedan del otro lado de una persiana (nav_mapa._una_sola_zona).
+func _se_juega(v: Vector3) -> bool:
+	if not _rect.is_empty() and (v.x < _rect[0] or v.x > _rect[2] or v.z < _rect[1] or v.z > _rect[3]):
+		return false
+	var i: int = nav.cerca(v)
+	return i >= 0 and nav.punto(i).distance_to(v) < 1.3
 
 func espacio() -> PhysicsDirectSpaceState3D:
 	return juego.get_world_3d().direct_space_state
@@ -248,9 +253,9 @@ func base(eq: int) -> Vector3:
 	var s := -1.0 if _lados.get(eq, "A") == "A" else 1.0
 	var e: Dictionary = mapa.d.equipos[_lados.get(eq, "A")]
 	var v := Vector3(float(e.puntos[0][0]), float(e.y), float(e.puntos[0][1]))
-	if _dentro(v):
+	if _se_juega(v):
 		return v
-	var mejor := Vector3.ZERO
+	var mejor: Vector3 = nav.punto(nav.activos[0]) if not nav.activos.is_empty() else Vector3.ZERO
 	var mx := -1e9
 	for r in _reap:
 		if r.x * s > mx:
@@ -271,11 +276,9 @@ func _lugar(b) -> Vector3:
 	var bs := Vector3.ZERO if libre else base(b.eq)
 	_usados = _usados.filter(func(u): return transcurrido - u[1] < MEMORIA_S)
 	var sitios_ := _reap.duplicate()
-	if libre and not nav.p.is_empty():
+	if libre and not nav.activos.is_empty():
 		for i in 150:
-			var q: Vector3 = nav.p[_rng.randi() % nav.p.size()]
-			if _dentro(q):
-				sitios_.append(q)
+			sitios_.append(nav.p[nav.activos[_rng.randi() % nav.activos.size()]])
 	var cand := []
 	for r in sitios_:
 		var v := 0.0
@@ -344,7 +347,8 @@ func _libre(b, p: Vector3) -> Vector3:
 		return p
 	var mejor := p
 	var md := 1e9
-	for q in nav.p:
+	for i in nav.activos:
+		var q: Vector3 = nav.p[i]
 		var d: float = q.distance_to(p)
 		if d < md and d < 5.0 and absf(q.y - p.y) < 0.3 and not tomado.call(q):
 			md = d

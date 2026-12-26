@@ -12,7 +12,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "velocidad", "settings", "opciones", "muertes", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "juego"]
+	var tests := ["scripts", "mapa", "velocidad", "settings", "opciones", "muertes", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "datos", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -33,6 +33,29 @@ func _wait_phys(n: int) -> void:
 		await get_tree().physics_frame
 
 # ---------------------------------------------------------------- sin mundo
+
+## Partidas rápidas: juego*.json (lo que viaja en el paquete) tiene que salir del mapa vigente, y lo que se ve desde cada lugar (ve*.bin) tiene que nombrar piezas que existen.
+func t_datos() -> String:
+	var l := [["res://data/maps/laboratorio.json", "res://data/maps/laboratorio_juego.json"]]
+	for id in ["contenedores", "represa", "petrolera", "tren", "barco", "hospital"]:
+		for v in (["_5", "_7", "_9", "_11"] if id == "tren" else [""]):
+			l.append(["res://assets/mapas/%s/mapa%s.json" % [id, v], "res://assets/mapas/%s/juego%s.json" % [id, v]])
+	for q in l:
+		var j = JSON.parse_string(FileAccess.get_file_as_string(q[1]))
+		if not (j is Dictionary) or str(j.get("fuente", "")) != FileAccess.get_file_as_string(q[0]).sha1_text():
+			return "%s quedó viejo: python3 tools/mapas/juego_rapidas.py" % q[1]
+	for id in ["contenedores", "represa", "barco", "tren"]:
+		var m = load("res://systems/map/mapa_horneado.gd").new()
+		m.id_mapa = id
+		m.variante = "_5" if id == "tren" else ""
+		m.todo_alta = false
+		add_child(m)
+		await m.build()
+		var ok: bool = m.ver != null and not m.ver.piezas.has(null)
+		m.queue_free()
+		if not ok:
+			return "%s: lo que se ve desde cada lugar no coincide con las piezas (tools/mapas/ver_rapidas.py %s celdas)" % [id, id]
+	return ""
 
 func t_municion() -> String:
 	# cada tipo debe dar un daño distinto y el precio debe crecer con el poder

@@ -120,6 +120,7 @@ func _armar() -> void:
 	ManchasS.set_mapa(map.d)
 	var pasos = preload("res://systems/audio/c90_pasos.gd")
 	pasos.set_mapa(map.d)
+	_sabe = map.has_method("puede_verse")
 	torre = map if map.has_method("planta") else null       # edificio por pisos (systems/torre/torre_map.gd): él responde qué hay bajo cada pie
 	if torre:
 		pasos.torre = map
@@ -544,6 +545,7 @@ func _process(dt: float) -> void:
 ## Dónde lo corta la pared lo resuelve la placa, píxel por píxel. De cerca se dibuja siempre. Apagar los tapados sólo ahorra trabajo: no decide qué se ve.
 ## `asoma` (meta) = hay línea libre a alguna parte: con eso el árbitro lo mantiene despierto (partida._lod).
 const CERCA_M := 7.0
+var _sabe := false                     ## el mapa sabe qué ambientes se alcanzan a ver desde la cámara (puede_verse)
 const CONTORNO := [Vector2(0, 0.94), Vector2(0, 0.6), Vector2(-1, 0.78), Vector2(1, 0.78), Vector2(-1, 0.45), Vector2(1, 0.45), Vector2(0, 0.1), Vector2(-1, 0.12), Vector2(1, 0.12)]
 var _vis_n := 0
 func _update_vision() -> void:
@@ -586,7 +588,7 @@ func _update_vision() -> void:
 		n.set_meta("asoma", libre >= 0)
 		var d2 := n.global_position - ojo
 		var cerca: bool = absf(d2.y) < 3.0 and Vector2(d2.x, d2.z).length() < CERCA_M
-		var tapado: bool = cerca and torre != null and not torre.puede_verse(n.global_position)      # al lado, pero en un cuarto que no se ve por ningún vano
+		var tapado: bool = cerca and _sabe and not map.puede_verse(n.global_position)      # al lado, pero en un cuarto que no se ve por ningún vano
 		n.visible = libre >= 0 or ahora - int(n.get_meta("vis_t", -9999)) < 300 or (cerca and not tapado)
 		n.set_meta("tapado", tapado and not n.visible)
 

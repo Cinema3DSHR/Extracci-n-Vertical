@@ -8,7 +8,7 @@ extends "res://systems/map/laboratorio_map.gd"
 ##  · mallas repetidas: los vagones del tren se hornearon UNA vez por tipo y se dibujan tantas veces como haga falta (5, 7, 9 u 11 vagones);
 ##  · paisaje en marcha (el tren está quieto y el mundo pasa) y nieve de cuadraditos opacos;
 ##  · tamaños: `tam` = "chico" cierra pasos con persianas para partidas de pocos jugadores.
-## Son mapas chicos (36–75 mil triángulos): se dibuja todo siempre y la placa descarta lo que no entra en cámara.
+##  · se dibuja sólo lo que se puede ver desde donde está la cámara (ver_celdas.gd, calculado por tools/mapas/ver_rapidas.py).
 ## Sin class_name (paquete de código).
 
 const RAIZ := "res://assets/mapas/"
@@ -35,7 +35,9 @@ static func instalado(id: String) -> bool:
 	return FileAccess.file_exists(dir_de(id) + "h/indice.json")
 
 func build() -> void:
-	data_path = dir_de(id_mapa) + "mapa%s.json" % variante
+	data_path = dir_de(id_mapa) + "juego%s.json" % variante             # sólo lo que se usa jugando (tools/mapas/juego_rapidas.py)
+	if not FileAccess.file_exists(data_path):                          # un paquete de antes de la 0.99.9: trae la descripción entera
+		data_path = dir_de(id_mapa) + "mapa%s.json" % variante
 	d = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	var r: Array = d.rect
 	rect = Rect2(r[0], r[1], r[2], r[3])
@@ -66,6 +68,7 @@ func build() -> void:
 	_build_flare()
 	if d.has("nieve"):
 		_build_snow()
+	_cargar_vista(dir_de(id_mapa) + "h/ve%s%s.bin" % [variante, "_" + tam if tam != "" else ""])
 	baked = not piezas.is_empty()
 	has_bake = baked
 	process_priority = 1000
@@ -277,14 +280,70 @@ func _crear_pieza(dirh: String, id: String) -> void:
 		add_child(_movil)
 		var largo := float(d.marcha.largo)
 		var n := int(d.marcha.get("copias", 2))
+		var tr := _trozos(mesh, false) if trozos else [mesh]
 		for j in range(-n, n + 1):
-			_poner_pieza(_movil, mesh, float(j) * largo)
+			for c in tr.size():
+				_poner_pieza(_movil, tr[c], float(j) * largo, "P_%s_%d" % [id, (j + n) * tr.size() + c])
+	elif q.esc and trozos:
+		var tr := _trozos(mesh, true)
+		for c in tr.size():
+			_poner_pieza(self, tr[c], q.dx[0], "P_%s_%d" % [id, c])
 	else:
-		for dx in q.dx:
-			_poner_pieza(self, mesh, dx)
+		for j in q.dx.size():
+			_poner_pieza(self, mesh, q.dx[j], "P_%s_%d" % [id, j])
 
-func _poner_pieza(padre: Node3D, mesh: Mesh, dx: float) -> void:
+## Lo de afuera es una malla enorme que rodea al mapa (el paisaje del tren: 30 mil triángulos por cada 120 m, cinco copias). Entera, se dibujaba toda con sólo
+## asomar una punta en cámara. En cuatro trozos la placa descarta lo que queda a los costados y ver_celdas.gd, lo que no se ve por puertas y ventanas.
+## `det` = partir también las caras con textura de detalle (la roca de la represa); el piso nevado del tren son pocos triángulos y queda entero.
+var trozos := true
+func _trozos(mesh: ArrayMesh, det: bool) -> Array:
+	var r := []
+	var resto := ArrayMesh.new()
+	for k in 4:
+		r.append(ArrayMesh.new())
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		if s > 0 and not det:
+			resto.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			resto.surface_set_material(resto.get_surface_count() - 1, mesh.surface_get_material(s))
+			continue
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var u2 := PackedVector2Array()
+		if arr[Mesh.ARRAY_TEX_UV2] != null:
+			u2 = arr[Mesh.ARRAY_TEX_UV2]
+		var vs := []
+		var us := []
+		var us2 := []
+		for k in 4:
+			vs.append(PackedVector3Array())
+			us.append(PackedVector2Array())
+			us2.append(PackedVector2Array())
+		for i in range(0, v.size(), 3):
+			var c := v[i] + v[i + 1] + v[i + 2]
+			var k := (1 if c.x > 0.0 else 0) + (2 if c.z > 0.0 else 0)
+			for j in 3:
+				vs[k].append(v[i + j])
+				us[k].append(uv[i + j])
+				if not u2.is_empty():
+					us2[k].append(u2[i + j])
+		for k in 4:
+			if vs[k].is_empty():
+				continue
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = vs[k]
+			a[Mesh.ARRAY_TEX_UV] = us[k]
+			if not u2.is_empty():
+				a[Mesh.ARRAY_TEX_UV2] = us2[k]
+			(r[k] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			r[k].surface_set_material(r[k].get_surface_count() - 1, mesh.surface_get_material(s))
+	r.append(resto)
+	return r.filter(func(m): return m.get_surface_count() > 0)
+
+func _poner_pieza(padre: Node3D, mesh: Mesh, dx: float, nombre: String) -> void:
 	var mi := MeshInstance3D.new()
+	mi.name = nombre
 	mi.mesh = mesh
 	mi.position.x = dx
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -300,6 +359,18 @@ static func _shader(code: String) -> Shader:
 		s.code = code
 		_shaders[code] = s
 	return _shaders[code]
+
+func _armar_sitios() -> Array:
+	var r := []
+	var n := {}
+	for z in d.zonas:
+		var malla := str(z.get("malla", z.id))
+		var k: int = n.get(malla, 0)
+		n[malla] = k + 1
+		if not bool(z.get("esc", false)) and not bool(z.get("movil", false)):
+			var c: Array = z.rect
+			r.append([Rect2(float(c[0]), float(c[1]), float(c[2]) - float(c[0]), float(c[3]) - float(c[1])).grow(0.6), float(z.get("y0", -0.4)) - 0.2, float(z.get("y1", 3.5)) - 0.5, [find_child("P_%s_%d" % [malla, k], true, false)]])
+	return r
 
 ## Mira nocturna (1) o térmica (2): el mapa entero cambia de color (los cuerpos, en luz_viva.gd).
 func mirar_con(v: int, lente := false) -> void:
@@ -333,6 +404,7 @@ func _process(dt: float) -> void:
 		_movil.position.x = -fmod(Time.get_ticks_msec() * 0.001 * float(d.marcha.vel), float(d.marcha.largo))
 	if not has_bake:
 		return
+	_ver_celda()
 	_t += dt
 	for id in piezas:
 		if piezas[id].pedido and _recibir(id, false):
@@ -344,6 +416,8 @@ func _process(dt: float) -> void:
 	_first = false
 
 func _pedir_alta(sync: bool) -> void:
+	if todo_alta and cargadas == piezas.size():                       # ya está todo en alta: nada que ordenar
+		return
 	var p := Vector2(_focus.x, _focus.z)
 	var orden: Array = []
 	for id in piezas:
@@ -562,27 +636,28 @@ func _build_water() -> void:
 		if tipo == "canal" and pie > -900.0:
 			m.set_shader_parameter("pie_z", pie)
 		var r: Array = a.rect
-		var mesh: Mesh
+		var mallas := []
 		if tipo == "mar":
 			m.set_shader_parameter("ola", 1.0)
 			m.set_shader_parameter("lejos", 1.0)
-			mesh = _malla_mar(float(d.rect[0]) - 24.0, float(d.rect[0]) + float(d.rect[2]) + 24.0, float(d.rect[1]) - 24.0, float(d.rect[1]) + float(d.rect[3]) + 24.0)
+			mallas = _mallas_mar(float(d.rect[0]) - 24.0, float(d.rect[0]) + float(d.rect[2]) + 24.0, float(d.rect[1]) - 24.0, float(d.rect[1]) + float(d.rect[3]) + 24.0)
 		else:
-			mesh = _quad(float(r[0]), float(r[2]), float(r[1]), float(r[3]))
-		var mi := MeshInstance3D.new()
-		mi.name = "Agua_" + tipo
-		mi.mesh = mesh
-		mi.material_override = m
-		mi.position.y = float(a.y)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.extra_cull_margin = 4.0
-		mi.set_meta("no_tech", true)
-		add_child(mi)
+			mallas = [_quad(float(r[0]), float(r[2]), float(r[1]), float(r[3]))]
+		for k in mallas.size():
+			var mi := MeshInstance3D.new()
+			mi.name = "Agua_%s_%d" % [tipo, aguas.find(a) * 10 + k]
+			mi.mesh = mallas[k]
+			mi.material_override = m
+			mi.position.y = float(a.y)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.extra_cull_margin = 4.0
+			mi.set_meta("no_tech", true)
+			add_child(mi)
 	for c in d.get("caidas_agua", []):
 		_cascada(c, hor)
 
-## Grilla del mar: cada 3 m cerca del mapa y creciendo hacia el horizonte.
-func _malla_mar(x0: float, x1: float, z0: float, z1: float) -> ArrayMesh:
+## Grilla del mar: cada 3 m cerca del mapa y creciendo hacia el horizonte. En cuatro cuartos, para no dibujar el que queda atrás.
+func _mallas_mar(x0: float, x1: float, z0: float, z1: float) -> Array:
 	var ejes := []
 	for q in [[x0, x1], [z0, z1]]:
 		var der := PackedFloat32Array()
@@ -601,23 +676,28 @@ func _malla_mar(x0: float, x1: float, z0: float, z1: float) -> ArrayMesh:
 			der.insert(0, lo)
 			der.append(hi)
 		ejes.append(der)
-	var v := PackedVector3Array()
-	var ix := PackedInt32Array()
-	var nx: int = ejes[0].size()
-	for z in ejes[1]:
-		for x in ejes[0]:
-			v.append(Vector3(x, 0.0, z))
-	for j in ejes[1].size() - 1:
-		for i in nx - 1:
-			var k: int = j * nx + i
-			ix.append_array(PackedInt32Array([k, k + 1, k + nx + 1, k, k + nx + 1, k + nx]))
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_INDEX] = ix
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return mesh
+	var r := []
+	var mx: int = ejes[0].size() / 2
+	var mz: int = ejes[1].size() / 2
+	for q in [[0, mx, 0, mz], [mx, ejes[0].size() - 1, 0, mz], [0, mx, mz, ejes[1].size() - 1], [mx, ejes[0].size() - 1, mz, ejes[1].size() - 1]]:
+		var v := PackedVector3Array()
+		var ix := PackedInt32Array()
+		var nx: int = q[1] - q[0] + 1
+		for j in range(q[2], q[3] + 1):
+			for i in range(q[0], q[1] + 1):
+				v.append(Vector3(ejes[0][i], 0.0, ejes[1][j]))
+		for j in int(q[3] - q[2]):
+			for i in nx - 1:
+				var k: int = j * nx + i
+				ix.append_array(PackedInt32Array([k, k + 1, k + nx + 1, k, k + nx + 1, k + nx]))
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_INDEX] = ix
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		r.append(mesh)
+	return r
 
 ## Cortina de agua: parábola desde el labio hasta el canal.
 func _cascada(c: Dictionary, hor: Color) -> void:
