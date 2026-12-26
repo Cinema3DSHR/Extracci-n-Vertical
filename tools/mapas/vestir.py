@@ -30,6 +30,7 @@ class Deco:
         s.puertas = [a for a in M.accesos if abs(a["y"] - y) < 0.1]
         for a in s.puertas:
             x, z_, w = a["c"][0], a["c"][1], a["w"] / 2 + 0.08; s.no[s.sl(x - w, z_ - 1.4, x + w, z_ + 1.4) if a["ori"] == "h" else s.sl(x - 1.4, z_ - w, x + 1.4, z_ + w)] = True; s.boca[s.sl(x - 0.6, z_ - 0.6, x + 0.6, z_ + 0.6)] = True
+        for x, z_ in [q for e in getattr(M, "equipos", {}).values() if abs(e["y"] - y) < 0.1 for q in e["puntos"]] + [(q[0], q[1]) for q in getattr(M, "reaparecer", []) if abs(q[2] - y) < 0.1]: s.no[s.sl(x - 0.55, z_ - 0.55, x + 0.55, z_ + 0.55)] = True   # donde aparece la gente no se pone nada
         s.vent = [(p["c"][0], p["c"][1], p["t"], p["y0"], p["y0"] + p["t"][1]) for p in M.partes if p.get("tag") == "ventana" and "t" in p and abs(p["y0"] - y) < 2.6]
         s.por = [0, 0, 0, 0]; s.nuevo(); s.pas0 = s.pasos(s.L); s.suelt = s.suelt0 = int((s.L & ~s.main(s.L)).sum())
     def sl(s, x0, z0, x1, z1): return (slice(max(0, int(round((z0 - s.rz) / PASO))), max(0, int(round((z1 - s.rz) / PASO)))), slice(max(0, int(round((x0 - s.rx) / PASO))), max(0, int(round((x1 - s.rx) / PASO)))))

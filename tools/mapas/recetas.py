@@ -255,6 +255,32 @@ def clinica(d):
     d.salidas()
 
 D_ = "dormitorio"
+def subte(d):
+    T, Ve, En, De, Se, Ta, Sg, Ba, Ca, Cb, Op, Bo, Be, Mo, Me = "Taller de vía", "Vestuario", "Encomiendas", "Descanso de maquinistas", "Sala de señales", "Tablero", "Seguridad", "Baños", "Café del andén", "Casa de cambio", "Objetos perdidos", "Boletería oeste", "Boletería este", "Molinetes oeste", "Molinetes este"
+    d.pano(Ca, "O", "listones_1"); d.pano(Cb, "S", "listones_2"); d.pano(De, "S", "pared_acento_azul")
+    # taller: lo que quedó a medio arreglar
+    d.p(T, V.neumaticos, "esquina"); d.p(T, V.rollo_cable, d=0.9); d.p(T, F.cajas, "centro", n=1); d.p(T, V.escalera_tijera); d.p(T, V.baldes); d.p(T, F.casilleros, n=3, m="locker_rojo"); d.p(T, V.cono, "centro", n=2); d.p(T, F.tacho); d.afiches(T, "tablero_1", "almanaque_2", "poster_9"); d.c(T, V.gabinete, 0.9); d.c(T, V.reloj, 2.1); d.suelo(T, V.papeles)
+    # vestuario: uniformes, toallas, ropa del turno que se fue
+    d.p(Ve, V.banqueta, "centro", (-36.6, 13.6), w=2.0); d.p(Ve, F.ducha); d.p(Ve, V.canasto); d.p(Ve, F.tacho); d.p(Ve, V.dispensador); d.p(Ve, F.comoda, w=1.2, m="madera_blanca"); d.p(Ve, F.casilleros, n=5, m="locker_azul"); d.c(Ve, V.toallero, 1.3); d.c(Ve, V.reloj, 2.1); d.afiches(Ve, "poster_6", "corcho_2", "almanaque_1"); d.suelo(Ve, V.zapatos, 2); d.suelo(Ve, V.ropa_tirada)
+    # encomiendas: mercadería sin entregar
+    d.p(En, V.carro_valijas); d.p(En, F.cajas, n=2); d.p(En, F.estanteria, w=2.4, cosas="cajas"); d.p(En, valijas); d.p(En, V.bici); d.p(En, F.archivador, n=2); d.p(En, F.tacho); d.afiches(En, "corcho_1", "mapa_mundi_1", "almanaque_3"); d.c(En, V.reloj, 2.1); d.suelo(En, V.papeles, 2)
+    # descanso: la mesa puesta, la tele prendida
+    d.p(De, V.butaca, cerca=(40.6, 12.2), m="tela_mostaza"); d.p(De, _pl(1.7, "monstera"), "esquina"); d.p(De, V.perchero); d.p(De, F.expendedora, m="cont_rojo"); d.p(De, F.biblioteca, w=1.2); d.p(De, F.tacho); d.p(De, V.guitarra); d.afiches(De, "pintura_4", "corcho_3", "poster_4", "almanaque_2"); d.c(De, V.reloj, 2.1); d.suelo(De, V.zapatos); d.suelo(De, V.diario)
+    # señales y tablero
+    d.p(Se, F.estanteria, w=1.4, cosas="archivo"); d.p(Se, V.perchero); d.p(Se, F.tacho); d.p(Se, _pl(1.2, "sansevieria"), "esquina"); d.afiches(Se, "corcho_1", "evacuacion_1"); d.c(Se, V.reloj, 2.1); d.suelo(Se, V.papeles)
+    d.p(Ta, V.rollo_cable, d=0.6, m="cont_azul"); d.p(Ta, V.escalera_tijera); d.p(Ta, F.tacho); d.afiches(Ta, "tablero_1", "tablero_2", "evacuacion_1"); d.c(Ta, V.matafuego, 0.9)
+    # seguridad: guardia que vio todo por las cámaras
+    d.p(Sg, F.sofa, w=1.8, m="cuero"); d.p(Sg, F.archivador, n=3); d.p(Sg, V.impresora); d.p(Sg, V.dispensador); d.p(Sg, F.comoda, w=1.2, m="chapa_gris"); d.p(Sg, F.tacho); d.p(Sg, V.perchero); d.afiches(Sg, "poster_10", "corcho_2", "evacuacion_1", "mapa_mundi_1"); d.c(Sg, V.reloj, 2.1); d.c(Sg, F.pizarra, 0.95, w=1.6, h=0.9, dib=3); d.suelo(Sg, V.papeles)
+    d.p(Ba, F.tacho); d.p(Ba, V.canasto); d.p(Ba, F.lavatorio, w=1.2); d.p(Ba, V.valija_abierta, cerca=(-6.6, 16.6)); d.c(Ba, V.toallero, 1.3); d.afiches(Ba, "poster_1", "evacuacion_1")
+    # café: mesas servidas, tostadora, diarios
+    d.p(Ca, _mesita_cafe, "centro", (-2.4, 11.9)); d.p(Ca, _mesita_cafe, "centro", (2.4, 11.9)); d.p(Ca, _pl(1.9, "palmera", "maceta_blanca"), "esquina"); d.p(Ca, V.vitrina, w=1.2, que="comida"); d.p(Ca, F.tacho); d.p(Ca, V.puff); d.afiches(Ca, "pintura_9", "poster_2", "pintura_7", marco="metal_negro"); d.c(Ca, V.reloj, 2.1); d.c(Ca, V.repisa, 1.6, w=1.2, tema="casa"); d.suelo(Ca, V.diario)
+    # cambio: alguien se estaba llevando la plata
+    d.p(Cb, V.valija_abierta, cerca=(8.6, 15.2), que="plata"); d.p(Cb, F.archivador, n=2); d.p(Cb, _pl(1.8, "ficus", "maceta_blanca"), "esquina"); d.p(Cb, V.sillas_espera, cerca=(9.8, 11.2)); d.p(Cb, F.tacho); d.p(Cb, F.comoda, w=1.2, m="madera_oscura"); d.afiches(Cb, "pintura_1", "evacuacion_1", marco="oro"); d.c(Cb, V.reloj, 2.1); d.c(Cb, V.camara, 2.5)
+    d.p(Op, V.valija_parada, n=2); d.p(Op, V.valija_parada, m="cont_rojo"); d.p(Op, V.guitarra); d.p(Op, V.perchero); d.p(Op, V.juguetero); d.p(Op, V.silla_ruedas); d.p(Op, V.espejo_pie); d.p(Op, F.tacho); d.afiches(Op, "corcho_3", "almanaque_1"); d.c(Op, V.reloj, 2.1); d.suelo(Op, V.zapatos)
+    for q, s in ((Bo, -1), (Be, 1)): d.p(q, V.sillas_espera); d.p(q, V.sillas_espera, m="friso_azul"); d.p(q, V.cordones, "centro", (s * 31, 14.0)); d.p(q, F.tacho); d.afiches(q, "mapa_mundi_1", "poster_1", "evacuacion_1", "poster_2"); d.c(q, V.camara, 2.5); d.suelo(q, V.diario)
+    for q, n in ((Mo, "poster_5"), (Me, "poster_3")): d.p(q, F.tacho); d.afiches(q, n, "mapa_mundi_1", "evacuacion_1", "poster_1"); d.c(q, V.camara, 2.5)
+    for q, n in ((T, 2), (Ve, 2), (En, 2), (De, 2), (Se, 1), (Ta, 1), (Sg, 2), (Ba, 1), (Ca, 2), (Cb, 1), (Op, 1), (Bo, 1), (Be, 1), (Mo, 1), (Me, 1)): d.base(q, "deposito" if q in (T, En, Ta) else "oficina", rej=n)
+
 RECETAS = {
     "nf_oficinas": (oficinas, {"Planta abierta": "oficina", "Gerencia": "oficina", "Sala de reuniones": "reunion", "Cocina de planta": "cocina", "Baños": "baño", "Archivo": "oficina"}),
     "nf_deptos": (deptos, {"Living A": "living", "Living B": "living", "Cocina A": "cocina", "Cocina B": "cocina", "Baño A": "baño", "Baño B": "baño", "Dormitorio A": D_, "Dormitorio B": D_, "Cuarto A": D_, "Estudio B": "oficina"}),
@@ -263,4 +289,5 @@ RECETAS = {
     "nf_datos": (datos, {"Monitoreo": "oficina"}), "nf_banco": (banco, {"Gerente del banco": "oficina", "Cajas": "oficina"}), "nf_club": (club, {"Baño del club": "baño"}), "nf_obra": (obra, {"Obrador": "oficina"}),
     "nf_deposito": (deposito, {"Despacho": "oficina", "Vestuario": "baño"}), "nf_presidencia": (presidencia, {"Secretaría": "oficina", "Despacho presidencial": "oficina", "Suite privada": D_, "Baño privado": "baño"}),
     "nf_clinica": (clinica, {"Consultorio": "oficina"}),
+    "nf_m_subte": (subte, {"Vestuario": "baño", "Descanso de maquinistas": "cocina", "Baños": "baño", "Seguridad": "oficina"}),
 }
