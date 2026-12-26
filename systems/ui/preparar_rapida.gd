@@ -16,10 +16,10 @@ const TIENDA := preload("res://systems/inventory/tienda.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const BANCO := preload("res://systems/ui/banco_armas.gd")
-const CUERPO := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["ingle", "INGLE"], ["ojos", "LENTES"], ["oidos", "OÍDOS"], ["cara", "CARA"], ["pack", "MOCHILA"], ["noche", "NOCHE"]]
+const CUERPO := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["ingle", "INGLE"], ["ojos", "LENTES"], ["oidos", "OÍDOS"], ["cara", "CARA"], ["pack", "MOCHILA"], ["noche", "NOCHE"], ["guilli", "GUILLI"]]
 const CLASE := {"rifle": "Fusil", "smg": "Subfusil", "dmr": "Fusil de precisión", "sniper": "Francotirador", "shotgun": "Escopeta", "pistol": "Pistola"}
 const NADA := {"helmet": "SIN CASCO", "vest": "EL DE ENTRADA", "ingle": "SIN CUBRE INGLE", "ojos": "SIN LENTES", "oidos": "SIN AURICULARES",
-	"cara": "CARA DESCUBIERTA", "pack": "SIN MOCHILA", "noche": "SIN VISIÓN NOCTURNA"}
+	"cara": "CARA DESCUBIERTA", "pack": "SIN MOCHILA", "noche": "SIN VISIÓN NOCTURNA", "guilli": "SIN GUILLI"}
 const CABEZA := ["helmet", "ojos", "oidos", "cara", "noche"]
 const GASTA := [["inj_life", "JERINGAS", "Repone 50 de vida en 1,2 segundos, caminando. Entran 3 por vida."],
 	["g_frag", "FRAGMENTACIÓN", "Mata cerca y hiere hasta 5 metros. Entran 2 por vida."],
@@ -244,12 +244,12 @@ func _izquierda() -> void:
 		_izq.add_child(bp)
 		y += alto + 7.0
 	var x := 0.0
-	var an := (IZQ - 18.0) / 4.0
+	var an := (IZQ - 24.0) / 5.0
 	for i in CUERPO.size():
 		var k: String = CUERPO[i][0]
 		var q = DOT.pieza(k)
 		var alto := 76.0
-		_celda(Rect2((i % 4) * (an + 6.0), y + (i / 4) * (alto + 7.0), an, alto), k, func(c: Control):
+		_celda(Rect2((i % 5) * (an + 6.0), y + (i / 5) * (alto + 7.0), an, alto), k, func(c: Control):
 			if q is Dictionary:
 				RUI.pinta_objeto(c, Rect2(0, 0, an, alto), {"t": "worn", "kind": k, "id": str(q.id), "dur": float(q.dur), "col": str(q.get("col", "")), "n": 1})
 				if float(Gear.def(str(q.id)).dur) > 0.0:
@@ -403,11 +403,12 @@ func _proteccion(k: String) -> void:
 static func _frena(id: String) -> String:
 	return {"helmet_1": "Frena pistola", "helmet_3": "Frena pistola y fusil lejos", "gorro_1": "No frena nada", "gorro_2": "No frena · quieto te ven menos", "gorro_3": "No frena · quieto te ven menos",
 		"vest_1": "Frena pistola", "vest_2": "Pistola y algo de fusil", "vest_3": "Frena fusil", "vest_4": "Frena casi todo, y los costados", "ingle_1": "Pistola y algo de fusil",
-		"ingle_2": "Pistola y algo de fusil", "ingle_3": "Frena pistola", "ingle_4": "Fusil lejos, y los muslos", "ojos_1": "Las aturdidoras duran menos", "oidos_1": "Oís los pasos más fuerte"}.get(id, "")
+		"ingle_2": "Pistola y algo de fusil", "ingle_3": "Frena pistola", "ingle_4": "Fusil lejos, y los muslos", "ojos_1": "Las aturdidoras duran menos", "oidos_1": "Oís los pasos más fuerte",
+		"guilli_1": "Esconde algo, en cualquier lado", "guilli_2": "Esconde entre cemento y chapa", "guilli_3": "Esconde en lo oscuro", "guilli_4": "Esconde en lo oscuro", "guilli_5": "Esconde con luz", "guilli_6": "Esconde con luz"}.get(id, "")
 static func _kg(id: String) -> String:
 	return "Pesa %s kg" % str(snappedf(float(Gear.def(id).get("kg", 0.0)), 0.1)).replace(".", ",")
 const DICE := {"pack": "Se ve y pesa, pero en estas partidas no se guarda nada: es para la extracción.", "noche": "Se ve y pesa, pero en estas partidas no se prende: es para la extracción.",
-	"ojos": "Van con cualquier casco o sombrero.", "oidos": "No entran con el casco reglamentario.", "cara": "No frena ni molesta: es para que no te conozcan."}
+	"ojos": "Van con cualquier casco o sombrero.", "oidos": "No entran con el casco reglamentario.", "cara": "No frena ni molesta: es para que no te conozcan.", "guilli": "Tiras de tela encima de todo. Quieto, tardan más en verte; corriendo no sirve, y pesa."}
 
 func _consumible(id: String) -> void:
 	var g: Array = GASTA.filter(func(q): return q[0] == id)[0]

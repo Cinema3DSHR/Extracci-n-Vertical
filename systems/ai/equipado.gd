@@ -28,7 +28,7 @@ const ROL := {
 	"oculto": {"rifle": 1.6, "dmr": 1.4, "sniper": 0.7, "shotgun": 0.5},
 	"emboscador": {"dmr": 1.4, "rifle": 1.4, "sniper": 0.8, "shotgun": 0.6}}
 const CALLADOS := ["fantasma", "oculto", "emboscador"]
-const EXTRAS := ["bolsa", "ingle", "oidos", "ojos", "cara", "noche"]
+const EXTRAS := ["bolsa", "ingle", "oidos", "ojos", "cara", "noche", "guilli"]
 ## Casco y chaleco de cada nivel de protección: cinturón y bolsa, los que combinan.
 const CASCO := ["", "helmet_1", "helmet_1", "helmet_3", "helmet_3"]
 const BALA := {"std": 0.0, "hp": 1.0, "tr": 1.2, "in": 2.0, "ap": 3.0, "fl": 3.0}
@@ -161,6 +161,7 @@ static func vestir(b, c: float, rng: RandomNumberGenerator) -> void:
 		con.call("oidos_1", bien * 0.8)
 	if CASCO[casco] == "helmet_3":
 		con.call("noche_1", 0.25 if b.grado == CHETADO else 0.06)
+	con.call("guilli_%d" % rng.randi_range(1, 6), (0.22 if b.perso in CALLADOS else 0.03) if b.grado >= NORMAL else 0.0)      # los que esperan escondidos
 	con.call("bolsa_%d" % ([1, 2, 3, 4, 5][b.grado] if ci >= 3 else [1, 2, 3, 3, 3][b.grado]), 1.0 if b.grado > NUEVO else 0.0)
 	b.set_meta("equipo", {
 		"pack": Gear.piece("pack_%d" % mo) if mo > 0 else null,

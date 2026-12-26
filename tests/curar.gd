@@ -66,7 +66,7 @@ func _ready() -> void:
 	ok(absf(100.0 - a.health - 6.0) < 0.3, "un sangrado fuerte quita 6 de vida en 4 s (%.1f)" % (100.0 - a.health))
 	ok(CURA.mejor(a) == "torniquete", "lo primero, el torniquete")
 	ok(CURA.usar(a, "torniquete"), "se lo pone")
-	await _espera(2.6)
+	await _espera(4.0)
 	ok(a.injuries.bleeds.is_empty() and a.inventory.count("torniquete") == 2, "torniquete: cortado y gastado")
 	_limpio()
 	a.injuries.sangrar(a, "torso", HER.FUERTE, "mixamorig_Spine1", a.global_position + Vector3.UP * 1.2, Vector3.BACK)

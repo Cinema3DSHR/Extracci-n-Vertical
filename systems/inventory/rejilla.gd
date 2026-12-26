@@ -21,7 +21,7 @@ const ALIJO_AN := 10
 const TAM := {"medkit": Vector2i(2, 1), "surgical_kit": Vector2i(2, 1), "oro_lingote": Vector2i(2, 1), "cuadro": Vector2i(3, 1), "notebook": Vector2i(2, 2),
 	"placa_video": Vector2i(2, 1), "prototipo": Vector2i(2, 2), "whisky": Vector2i(1, 2), "herramienta": Vector2i(2, 1),
 	"placa_rep": Vector2i(2, 1), "servidor_nucleo": Vector2i(2, 2), "maletin": Vector2i(3, 2), "muestra": Vector2i(2, 1), "camara": Vector2i(2, 1)}
-const TAM_EQUIPO := {"helmet": Vector2i(2, 2), "vest": Vector2i(3, 3), "pack": Vector2i(3, 3), "belt": Vector2i(2, 1), "bolsa": Vector2i(2, 2), "ingle": Vector2i(2, 1)}
+const TAM_EQUIPO := {"helmet": Vector2i(2, 2), "vest": Vector2i(3, 3), "pack": Vector2i(3, 3), "belt": Vector2i(2, 1), "bolsa": Vector2i(2, 2), "ingle": Vector2i(2, 1), "guilli": Vector2i(2, 2)}
 
 static func def(id: String) -> Dictionary:
 	if CARG.es(id):

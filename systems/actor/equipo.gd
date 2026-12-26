@@ -8,7 +8,7 @@ const ROPA := preload("res://systems/actor/ropa.gd")
 const P := "mixamorig_"
 const FIJAS := {"vest": "vest_1", "belt": "belt_1", "bolsa": "bolsa_1"}
 ## Todos los lugares, en el orden en que se los muestra, y de qué parte toma el color cada uno (los de la cabeza que no están son negros y no cambian).
-const LUGARES := ["helmet", "cara", "ojos", "oidos", "noche", "vest", "belt", "bolsa", "ingle", "pack"]
+const LUGARES := ["helmet", "cara", "ojos", "oidos", "noche", "vest", "belt", "bolsa", "ingle", "pack", "guilli"]
 const COLOR_DE := {"vest": "chaleco", "belt": "cinturon", "helmet": "cabeza", "bolsa": "bolsa", "ingle": "ingle", "cara": "cara", "pack": "mochila"}
 static var _icono := {}
 static var _telas := {}
@@ -88,6 +88,10 @@ static func disimula(a, claridad: float) -> float:
 	var go := 1.0                                                 # los sombreros de ala rompen la forma de la cabeza: quieto cuesta más distinguirlo
 	if lleva(a, "helmet") and a.velocity.length_squared() < 1.0:
 		go = {"gorro_2": 0.94, "gorro_3": 0.91}.get(str(a.get_meta("puesto").helmet.id), 1.0)
+	if lleva(a, "guilli") and a.velocity.length_squared() < 6.8:      # el guilli rompe la silueta; corriendo no sirve de nada
+		var gu := Gear.def(str(a.get_meta("puesto").guilli.id))
+		if str(gu.donde) == "" or (str(gu.donde) == "oscuro") == (claridad < 0.5):
+			go *= 1.0 - float(gu.ayuda) * (1.0 if a.velocity.length_squared() < 0.3 else 0.4)
 	if not d.has("donde") or (str(d.donde) == "oscuro") != (claridad < 0.5):
 		return go
 	return go * (1.0 - float(d.ayuda) * (1.0 if a.velocity.length_squared() < 1.0 else 0.4))
@@ -106,6 +110,14 @@ static func material(t: String) -> ShaderMaterial:
 ## La pieza suelta (data/gear.json: «vest_3»…), en el color `t`: para el piso, las manos o la foto. Mira a +Z, con el centro en el origen.
 static func pieza(id: String, t: String) -> MeshInstance3D:
 	var n := str(Gear.def(id).get("malla", id))
+	if n.begins_with("gu_"):                                     # enrollado
+		var r := MeshInstance3D.new()
+		r.mesh = (load(ROPA.D + n + ".res") as Resource).get_meta("rollo")
+		r.name = id
+		r.material_override = _tiras()
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.set_meta("no_tech", true)
+		return r
 	var m := ROPA.suelta(con_modelo("au_vincha" if n == "au" else n))
 	if m == null:
 		return null
@@ -237,7 +249,8 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 	for k in LUGARES:
 		if q.get(k) is Dictionary:
 			var d := Gear.def(str(q[k].id))
-			l.append(con_modelo(str(d.get("malla", ""))))
+			if k != "guilli":                                    # las tiras van aparte (abajo)
+				l.append(con_modelo(str(d.get("malla", ""))))
 			if COLOR_DE.has(k):
 				col[COLOR_DE[k]] = str(q[k].get("col", "")) if str(q[k].get("col", "")) != "" else t
 	l = ROPA.de_verdad(l.filter(func(x): return x != ""))
@@ -256,6 +269,7 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 	if a.is_player:
 		oye = q.get("oidos") is Dictionary
 	a.set_meta("puesto", q)
+	_guilli(a, mi, str(Gear.def(str(q.guilli.id)).get("malla", "")) if q.get("guilli") is Dictionary else "")
 	a.set_meta("kg", kg)
 	a.set_meta("paso", paso(kg))
 	var mo := con_modelo(str(Gear.def(str(q.pack.id)).get("malla", ""))) if q.get("pack") is Dictionary else ""
@@ -264,6 +278,52 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 		a.set_meta("mochila", [c.get_meta("centro"), c.get_aabb().size, mo])
 	elif a.has_meta("mochila"):
 		a.remove_meta("mochila")
+
+## El camuflaje de tiras (tools/oliver/guilli.gd), encima de todo: tres versiones según la distancia. "" = se lo saca.
+static func _guilli(a, cu: MeshInstance3D, malla: String) -> void:
+	if str(a.get_meta("guilli", "")) == malla:
+		return
+	a.set_meta("guilli", malla)
+	for i in 3:
+		var v: Node = a.skel.get_node_or_null("Guilli%d" % i)
+		if v != null:
+			a.skel.remove_child(v)
+			v.queue_free()
+	if malla == "" or not ResourceLoader.exists(ROPA.D + malla + ".res"):
+		return
+	var m: ArrayMesh = load(ROPA.D + malla + ".res")
+	var ma := _tiras()
+	for i in 3:
+		var v := MeshInstance3D.new()
+		v.name = "Guilli%d" % i
+		v.mesh = m if i == 0 else m.get_meta("lejos")[i - 1]
+		v.skin = cu.skin
+		v.material_override = ma
+		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		v.layers = cu.layers
+		v.extra_cull_margin = 1.0
+		v.visibility_range_begin = GUILLI_M[i]
+		v.visibility_range_end = GUILLI_M[i + 1]
+		v.set_meta("no_tech", true)
+		a.skel.add_child(v)
+		a.skel.move_child(v, cu.get_index() + 1)
+		v.skeleton = NodePath("..")
+static func _tiras() -> ShaderMaterial:
+	var ma := ShaderMaterial.new()
+	ma.shader = SH_GUILLI
+	ma.set_shader_parameter("tiras", load(ROPA.D + "tiras.webp"))
+	return ma
+const SH_GUILLI := preload("res://systems/render/guilli.gdshader")
+const GUILLI_M := [0.0, 5.0, 12.0, 0.0]                        ## metros donde cambia de versión (el último 0 = sin tope)
+
+## Las tiras quedan atrás al moverse y las del miembro perdido se van con él.
+static func mover_guilli(a, dt: float) -> void:
+	var v: MeshInstance3D = a.skel.get_node_or_null("Guilli0") if a.skel != null else null
+	if v == null:
+		return
+	var ar: Vector3 = (v.get_meta("arr", Vector3.ZERO) as Vector3).lerp(a.velocity * -0.16, clampf(dt * 7.0, 0.0, 1.0))
+	v.set_meta("arr", ar)
+	(v.material_override as ShaderMaterial).set_shader_parameter("arrastre", ar)
 
 ## Mientras tiene la mochila en las manos no se la ve en la espalda.
 static func sin_mochila(a, si: bool) -> void:
@@ -296,6 +356,13 @@ static func lleva(a, k: String) -> bool:
 
 ## Al perder un brazo o una pierna, lo que llevaba ahí se va con ella (está atado a los mismos huesos); la pistola de la funda del muslo, también.
 static func sin_miembro(a, hueso: String) -> void:
+	var gu: MeshInstance3D = a.skel.get_node_or_null("Guilli0") if a.skel != null else null
+	if gu != null:
+		var b := int(gu.get_meta("cortado", 0))
+		for z in {"LeftArm": [2, 3], "LeftForeArm": [3], "RightArm": [4, 5], "RightForeArm": [5], "LeftUpLeg": [6, 7], "LeftLeg": [7], "RightUpLeg": [8, 9], "RightLeg": [9]}.get(hueso.trim_prefix(P), []):
+			b |= 1 << int(z)
+		gu.set_meta("cortado", b)
+		(gu.material_override as ShaderMaterial).set_shader_parameter("cortado", b)
 	var f := _funda(a)
 	if not f.is_empty() and hueso.ends_with(str(f[0]).trim_prefix(P)):
 		a.set_meta("sin_funda", true)
@@ -512,7 +579,7 @@ static func de_donde(a, w: Firearm) -> Array:
 
 ## Foto de un objeto (assets/equipo o assets/piezas/ic_<id>.webp). Las piezas del equipo se fotografían solas, una vez, con su modelo y su color ("" = el que elegiste).
 static func icono(id: String, col := "") -> Texture2D:
-	if Gear.is_gear(id) and hay():
+	if Gear.is_gear(id) and hay() and not id.begins_with("guilli"):      # el guilli se muestra puesto (tools/oliver/guilli_foto.gd)
 		return _foto(id, col if col != "" else tela())
 	if not _icono.has(id):
 		var r := "res://assets/equipo/ic_%s.webp" % id

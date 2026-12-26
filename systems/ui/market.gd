@@ -392,7 +392,7 @@ func _lista(tab: String) -> Array:
 					var pc: int = REJ.CAJA_PRECIO[c + 1]
 					o.append({"k": "caja", "que": "caja", "e": {"t": "supply", "id": "caja_seg", "n": 1}, "nom": "Caja de seguridad %s" % ["", "3×2", "3×3"][c + 1], "precio": Armory._fmt(pc), "cr": pc,
 						"col": K.FUERTE if Profile.credits >= pc else K.ROJO, "marca": "NO SE PIERDE", "marca_col": K.VERDE})
-			for kind in (["helmet", "vest", "ingle", "oidos", "ojos", "noche", "cara"] if tab == "proteccion" else ["pack", "belt", "bolsa"]):
+			for kind in (["helmet", "vest", "ingle", "oidos", "ojos", "noche", "cara", "guilli"] if tab == "proteccion" else ["pack", "belt", "bolsa"]):
 				for id in EQUIPO.en_venta(kind):
 					o.append(_compra("eq_" + str(id)))
 		"curacion":

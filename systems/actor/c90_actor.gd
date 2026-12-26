@@ -1536,6 +1536,7 @@ func _update_props(pose: Dictionary) -> void:
 		_t_dia = 0.3
 		_saca = saca
 		EQUIPO.al_dia(self, 1 if saca else 0)
+	EQUIPO.mover_guilli(self, get_physics_process_delta_time())
 	# lo que tiene la mano izquierda (cargador nuevo / cartucho): en la palma, a lo largo de la palma
 	var want := str(pose.get("prop", ""))
 	var w := weapon()

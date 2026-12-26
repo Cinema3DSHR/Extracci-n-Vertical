@@ -157,7 +157,7 @@ func _sumar(out: Array, id: String, n: int, al: float) -> void:
 			id = "pz_" + _por_nivel(PZ.ids(), func(i): return int(PZ.ficha(i).tier), suerte(al))
 			n = 1
 		"EQUIPO":
-			var g := _por_nivel(equipos(), func(i): return int(Gear.def(i).lvl) + (1 if str(Gear.def(i).kind) in ["ingle", "cara", "ojos"] else 0), suerte(al))
+			var g := _por_nivel(equipos(), func(i): return int(Gear.def(i).lvl) + (1 if str(Gear.def(i).kind) in ["ingle", "cara", "ojos", "guilli"] else 0), suerte(al))
 			out.append(["eq_" + g, 1, roundf(float(Gear.def(g).get("dur", 0)) * rng.randf_range(0.35, 1.0)), EQUIPO.color_al_azar(rng)])
 			return
 		"MUN", "MUNP":
