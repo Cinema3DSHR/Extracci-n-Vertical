@@ -72,7 +72,7 @@ func _process(dt: float) -> void:
 		var w: Vector3 = p.yo.pos()
 		var k: int = p.torre.piso_de(w.y)
 		var n: String = p.torre.nombre_amb(w)
-		_amb = "%s%s" % [str(p.torre.plano[k].n), ("  ·  " + n.to_upper()) if n != "" else ""]
+		_amb = "%s%s" % [p.torre.nombre_piso(w), ("  ·  " + n.to_upper()) if n != "" else ""]
 		var u := REJ.usadas(p.yo.a)
 		_llevo = [p.valor_llevado(), u[0], u[1]]
 		_cuerpo.mirar(p.yo.a)
@@ -489,10 +489,15 @@ class Plano extends Control:
 		draw_set_transform_matrix(Transform2D(-yaw, Vector2(k, k), 0.0, o) * Transform2D(0.0, Vector2(-c.x, -c.z)))
 		var cerca := Rect2(c.x - M * 1.3, c.z - M * 1.3, M * 2.6, M * 2.6)
 		for s in t.planta(t.piso_de(c.y)):
-			var g := -1.0 if s.giro else 1.0
+			if s.lejos(c) > M * 1.5:
+				continue
 			for i in s.mod.ambientes.size():
 				var a: Array = s.mod.ambientes[i]
-				var r := Rect2(minf(a[0] * g, a[2] * g), minf(a[1] * g, a[3] * g), a[2] - a[0], a[3] - a[1])
+				if s.alto > 1 and absf(s.xf.origin.y + a[4] - c.y) > 1.6:      # el otro piso de una doble altura
+					continue
+				var e0: Vector3 = s.xf * Vector3(a[0], 0, a[1])
+				var e1: Vector3 = s.xf * Vector3(a[2], 0, a[3])
+				var r := Rect2(minf(e0.x, e1.x), minf(e0.z, e1.z), a[2] - a[0], a[3] - a[1])
 				var esc: bool = str(a[6]).begins_with("Escalera") or str(a[6]).begins_with("Ascensor")
 				if not cerca.intersects(r):
 					continue
@@ -504,7 +509,7 @@ class Plano extends Control:
 				if cerca.has_point(q):
 					C.bloque(self, Rect2(q - e, e * 2.0), C.ROJO if v.has("llave") and not v.abierta else (C.NOCHE if v.abierta else C.TEXTO))
 		for q in h.p.botin.sueltos:
-			if q.inst.piso == t.piso_de(c.y) and not (q.items is Array and q.items.is_empty()):
+			if q.k == t.piso_de(c.y) and not (q.items is Array and q.items.is_empty()):
 				C.disco(self, Vector2(q.p.x, q.p.z), 0.4, C.FUERTE)
 		for b in h.p.gente:
 			if b != yo and b.vivo and b.activo and b.a.visible and absf(b.pos().y - c.y) < 1.8 and h.visto(b):

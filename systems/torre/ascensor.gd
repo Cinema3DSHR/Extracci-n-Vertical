@@ -29,6 +29,8 @@ var stop_names: Array = []
 var current := 0
 
 func _ready() -> void:
+	while torre.nucleo(piso) == null:                    # arranca en el primer piso al que llega
+		piso += 1
 	_ficha = Node3D.new()
 	add_child(_ficha)
 	for i in 2:
@@ -61,7 +63,7 @@ func adentro(w: Vector3) -> bool:
 	return absf(w.x) < 1.35 and w.z * lado > 0.1 and w.z * lado < 1.92 and absf(w.y - piso * torre.ALTO) < 1.2
 
 func _ubicar() -> void:
-	_ficha.position = puerta_en(torre.piso)
+	_ficha.position = puerta_en(torre.piso) if torre.nucleo(torre.piso) != null else Vector3(0, -300, 0)      # donde no llega, no hay puerta
 	_mover()
 	var c: Color = torre.tinte(_ficha.position + Vector3(0, 1, lado * 0.5))
 	for m in _mats:
@@ -107,9 +109,10 @@ func preparar_menu() -> void:
 	stops = []
 	stop_names = []
 	for k in torre.plano.size():
-		stops.append(k)
-		stop_names.append(str(torre.plano[k].n))
-	current = piso
+		if torre.nucleo(k) != null:
+			stops.append(k)
+			stop_names.append(str(torre.plano[k].n))
+	current = stops.find(piso)
 
 func _gente() -> Array:
 	return get_tree().get_nodes_in_group("actors").filter(func(a): return a is Node3D and adentro(a.global_position))
@@ -171,8 +174,8 @@ func _llegar() -> void:
 	for a in van:
 		a.global_position.y += dy
 		if a.get("is_player"):
-			torre.enfocar(piso, true)
 			torre._focus = a.global_position
+			torre.enfocar(piso, true)
 	_ubicar()
 	estado = "abre"
 	_t = 0.0

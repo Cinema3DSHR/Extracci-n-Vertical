@@ -145,7 +145,7 @@ func start_partida(cfg := {}) -> void:
 		partida.map_script = load("res://systems/map/laboratorio_map.gd")
 		partida.map_estilo = "laboratorio"
 	elif str(cfg.mapa) == "nightfall":
-		partida.map_script = load("res://systems/torre/torre_map.gd")
+		partida.map_script = load("res://systems/torre/%s.gd" % ("mundo_map" if bool(cfg.get("mundo", false)) else "torre_map"))
 		partida.map_estilo = "mapa"
 		partida.map_id = "nightfall"
 		partida.map_variante = "%d:%d" % [int(cfg.get("plantas", 4)), int(cfg.get("semilla", 0)) if int(cfg.get("semilla", 0)) > 0 else randi() % 1000000 + 1]

@@ -1,14 +1,68 @@
 extends RefCounted
 ## CAMINOS de la torre: misma interfaz que systems/ai/nav_mapa.gd (punto, cerca, camino, recto, cobertura, buscar_cobertura, azar_cerca) pero sobre módulos
 ## apilados. Cada módulo trae su propia red (nav.json) y se comparte entre pisos; entre módulos se pasa por los portales (pasos de las alas, escaleras).
+## Los módulos pueden ser de cualquier tamaño y tener las puertas que sean: los pasos salen de torre_map.cruces.
 ## Un punto se nombra con un número: instancia × 4096 + punto del módulo. Sin class_name (paquete de código).
 
 const BASE := 4096
 var t                                    ## torre_map.gd
 var _legs := {}                          ## módulo → {i·BASE + j → PackedVector3Array} (tramos entre portales, ya calculados)
+var g := Grafo.new()                     ## los pasos entre módulos (torre_map.cruces): por acá se decide el recorrido y después cada módulo pone su tramo
+
+## Los nodos son los pasos; dos se unen si dan al mismo módulo y lo que cuesta ir de uno a otro se mide UNA vez, cuando alguien lo pregunta.
+class Grafo extends AStar3D:
+	var de := {}                          ## [nodo menor, nodo mayor] → [[Inst, punto, punto], …]
+	var costo := {}
+	var nav
+	func _compute_cost(a: int, b: int) -> float:
+		if a < 2 or b < 2:                 # las puntas del pedido
+			return get_point_position(a).distance_to(get_point_position(b)) * 1.25
+		var k := Vector2i(mini(a, b), maxi(a, b))
+		if not costo.has(k):
+			var m := 1e6
+			for q in de.get(k, []):
+				m = minf(m, nav.largo_tramo(q[0], q[1], q[2]))
+			costo[k] = m
+		return costo[k]
+	func _estimate_cost(a: int, b: int) -> float:
+		return get_point_position(a).distance_to(get_point_position(b))
 
 func _init(torre) -> void:
 	t = torre
+	g.nav = self
+	g.add_point(0, Vector3.ZERO)
+	g.add_point(1, Vector3.ZERO)
+	for i in t.cruces.size():
+		var c: Dictionary = t.cruces[i]
+		g.add_point(i + 2, c.w)
+		for x in c.l:
+			var s = x[0]
+			if not s.has_meta("cruces"):
+				s.set_meta("cruces", [])
+			var p: int = s.mod.nav.q[x[1]]
+			if p < 0:
+				continue
+			for o in s.get_meta("cruces"):          # [nodo, punto del módulo]
+				var k := Vector2i(o[0], i + 2)
+				if not g.de.has(k):
+					g.de[k] = []
+				g.de[k].append([s, o[1], p])
+				g.connect_points(o[0], i + 2)
+			s.get_meta("cruces").append([i + 2, p])
+
+func largo_tramo(s, a: int, b: int) -> float:
+	var l := _tramo(s, a, b)
+	return _largo(l) if _llega(l, s, b) else 1e6
+
+static func _llega(l: PackedVector3Array, s, b: int) -> bool:      # _local() da lo que pueda aunque no haya camino
+	return not l.is_empty() and l[-1].distance_squared_to((s.mod.nav.p as PackedVector3Array)[b]) < 0.01
+
+## Deja medidos los tramos de un módulo (al cargar, para que no se note jugando).
+func medir(s) -> void:
+	var l: Array = s.get_meta("cruces", [])
+	for i in l.size():
+		for j in range(i + 1, l.size()):
+			g._compute_cost(l[i][0], l[j][0])
 
 func punto(i: int) -> Vector3:
 	var s = t.insts[i / BASE]
@@ -27,8 +81,8 @@ func cerca(q: Vector3) -> int:
 					return o.i * BASE + j
 		return -1
 	if s.piso > 0 and q.y < s.piso * t.ALTO - 0.15:       # los últimos escalones ya cuentan como el piso de arriba, pero son de la escalera de abajo
-		var n = t.nucleo(s.piso - 1)
-		var k: int = n.mod.cerca(n.inv * q)
+		var n = t._en(s.piso - 1, q.x, q.z)
+		var k: int = n.mod.cerca(n.inv * q) if n != null and n != s else -1
 		if k >= 0 and punto(n.i * BASE + k).distance_squared_to(q) < punto(s.i * BASE + j).distance_squared_to(q):
 			return n.i * BASE + k
 	return s.i * BASE + j
@@ -57,68 +111,56 @@ func camino(de: Vector3, hasta: Vector3) -> PackedVector3Array:
 		return r
 	var a = t.insts[i / BASE]
 	var b = t.insts[j / BASE]
-	if a.piso == b.piso:
-		_en_piso(r, a, i % BASE, b, j % BASE)
-		return r
-	# de un piso a otro: la escalera que dé menos vuelta
-	var pa: Vector3 = de
-	var mejor := 0
-	var mc := 1e9
-	for e in 2:
-		var c: float = pa.distance_to(t.boca(a.piso, e)) + t.boca(b.piso, e).distance_to(hasta)
-		if c < mc:
-			mc = c
-			mejor = e
-	var na = t.nucleo(a.piso)
-	var nb = t.nucleo(b.piso)
-	_en_piso(r, a, i % BASE, na, na.mod.nav.q[na.esc[mejor]])
-	var sube: bool = b.piso > a.piso
-	var k: int = a.piso
-	while k != b.piso:                                    # el tramo de escalera es del piso de ABAJO
-		var bajo = t.nucleo(k if sube else k - 1)
-		var p0: int = bajo.mod.nav.q[bajo.esc[mejor]]
-		var p1: int = bajo.mod.nav.q[bajo.esc[mejor] + 2]
-		_sumar(r, bajo, _tramo(bajo, p0, p1) if sube else _tramo(bajo, p1, p0))
-		k += 1 if sube else -1
-	_en_piso(r, nb, nb.mod.nav.q[nb.esc[mejor]], b, j % BASE)
-	return r
-
-func _en_piso(r: PackedVector3Array, a, i: int, b, j: int) -> void:
 	if a == b:
-		_sumar(r, a, _local(a, i, j))
-		return
-	var nu = t.nucleo(a.piso)
-	if a != nu and b != nu:                               # de un ala a la otra: por el núcleo
-		var m: Vector3 = nu.xf * (nu.mod.nav.p as PackedVector3Array)[nu.mod.nav.q[nu.paso(b, 0)]]
-		var m2: Vector3 = nu.xf * (nu.mod.nav.p as PackedVector3Array)[nu.mod.nav.q[nu.paso(b, 1)]]
-		var pa: Vector3 = a.xf * (a.mod.nav.p as PackedVector3Array)[i]
-		var pb: Vector3 = b.xf * (b.mod.nav.p as PackedVector3Array)[j]
-		var h := 0 if pa.distance_to(m) + m.distance_to(pb) < pa.distance_to(m2) + m2.distance_to(pb) else 1
-		var c: int = nu.mod.nav.q[nu.paso(b, h)]
-		_en_piso(r, a, i, nu, c)
-		_en_piso(r, nu, c, b, j)
-		return
-	var ala = a if a != nu else b
-	var li := i if a == ala else j
-	var ni := j if a == ala else i
-	var pal: Vector3 = ala.xf * (ala.mod.nav.p as PackedVector3Array)[li]
-	var pnu: Vector3 = nu.xf * (nu.mod.nav.p as PackedVector3Array)[ni]
-	var mh := 0
-	var mc := 1e9
-	for h in 2:
-		var q: Vector3 = nu.xf * (nu.mod.nav.p as PackedVector3Array)[nu.mod.nav.q[nu.paso(ala, h)]]
-		var c := pal.distance_to(q) + q.distance_to(pnu)
-		if c < mc:
-			mc = c
-			mh = h
-	var pn: int = nu.mod.nav.q[nu.paso(ala, mh)]
-	var pl: int = ala.mod.nav.q[ala.union_de(mh)]
-	if a == ala:
-		_sumar(r, ala, _local(ala, li, pl))
-		_sumar(r, nu, _local(nu, pn, ni))
-	else:
-		_sumar(r, nu, _local(nu, ni, pn))
-		_sumar(r, ala, _local(ala, pl, li))
+		var l := _local(a, i % BASE, j % BASE)
+		var derecho := de.distance_to(hasta)
+		if _llega(l, a, j % BASE) and _largo(l) < derecho * 2.5 + 14.0:      # si adentro da toda la vuelta, quizá por el sector de al lado sea más corto
+			_sumar(r, a, l)
+			return r
+	var ca: Array = a.get_meta("cruces", [])
+	var cb: Array = b.get_meta("cruces", [])
+	if ca.is_empty() or cb.is_empty():
+		if a == b:
+			_sumar(r, a, _local(a, i % BASE, j % BASE))
+		return r
+	for k in 2:
+		for o in g.get_point_connections(k):
+			g.disconnect_points(k, o)
+	g.set_point_position(0, punto(i))
+	g.set_point_position(1, punto(j))
+	for c in ca:
+		g.connect_points(0, c[0])
+	for c in cb:
+		g.connect_points(1, c[0])
+	var v := g.get_id_path(0, 1)
+	if v.size() < 3:
+		return r
+	var q: int = i % BASE                                 # el punto donde está parado, del módulo que viene cruzando
+	var s = a
+	for n in range(1, v.size() - 1):
+		var tr: Array = [s, q, -1]
+		if n == 1:
+			for c in ca:
+				if c[0] == v[1]:
+					tr[2] = c[1]
+			_sumar(r, a, _local(a, q, tr[2]))
+		else:
+			var mejor := 1e9
+			for o in g.de[Vector2i(mini(v[n - 1], v[n]), maxi(v[n - 1], v[n]))]:
+				var m := largo_tramo(o[0], o[1], o[2])
+				if m < mejor:
+					mejor = m
+					tr = [o[0], o[1], o[2]] if v[n - 1] < v[n] else [o[0], o[2], o[1]]
+			_sumar(r, tr[0], _tramo(tr[0], tr[1], tr[2]))
+	for c in cb:
+		if c[0] == v[-2]:
+			_sumar(r, b, _local(b, c[1], j % BASE))
+	if a == b:                                            # al final convenía por adentro
+		var l := _local(a, i % BASE, j % BASE)
+		if _llega(l, a, j % BASE) and _largo(l) <= _largo(r) * 1.05:
+			r = PackedVector3Array()
+			_sumar(r, a, l)
+	return r
 
 ## DAR LA VUELTA: un camino que no sea el derecho y llegue al mismo lugar por otro lado (por otra puerta, por atrás de los muebles). Vacío si no hay otro que
 ## valga la pena. Se le sube el costo a la mitad del camino corto, se busca de nuevo y se deja todo como estaba.

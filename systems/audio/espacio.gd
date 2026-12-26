@@ -52,7 +52,7 @@ func _por_donde(pos: Vector3, fuente, alza := 0.5) -> Array:
 		return ["Libre", 0.0]
 	var o: Vector3 = oyente.global_position + Vector3(0, 1.5, 0)
 	if torre != null:
-		var dp: int = absi(torre.piso_de(pos.y) - torre.piso_de(o.y - 1.5))
+		var dp: int = torre.losas(pos, o - Vector3(0, 1.5, 0))
 		if dp > 0:
 			return ["Piso", 5.0 - 7.0 * (dp - 1)]
 	elif absf(pos.y - o.y) > 3.4:

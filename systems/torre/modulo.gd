@@ -190,7 +190,8 @@ func _leer_zonas() -> void:
 		var zid := str(z.id)
 		if not idx.has(zid):
 			continue
-		zonas[zid] = {"n": str(z.n), "cab": idx[zid], "rect": z.rect, "malla": null, "on": null, "off": null, "on_b": null, "off_b": null, "pedido": false, "ambs": PackedInt32Array()}
+		zonas[zid] = {"n": str(z.n), "cab": idx[zid], "rect": z.rect, "malla": null, "on": null, "off": null, "on_b": null, "off_b": null, "pedido": false, "ambs": PackedInt32Array(),
+			"y": float(z.get("y", 0.0)), "mb": pow(float(idx[zid].get("atlas", 1024)), 2.0) * 1.25 * 0.667 / 1.0e6}
 		orden_z.append(zid)
 	if zonas.is_empty():
 		return
@@ -241,13 +242,22 @@ func pedir(cupo: int) -> int:
 	for zid in orden_z:
 		if n >= cupo:
 			break
-		var z: Dictionary = zonas[zid]
-		if z.on == null and not z.pedido:
-			for r in _rutas(zid):
-				ResourceLoader.load_threaded_request(r)
-			z.pedido = true
-			n += 1
+		n += int(pedir_zona(zid))
 	return n
+
+func pedir_zona(zid: String) -> bool:
+	var z: Dictionary = zonas[zid]
+	if z.on != null or z.pedido:
+		return false
+	for r in _rutas(zid):
+		ResourceLoader.load_threaded_request(r)
+	z.pedido = true
+	return true
+
+## m en planta desde q (coordenadas del módulo) hasta la zona; lo que está en otro piso cuenta más lejos.
+func lejos_zona(zid: String, q: Vector3) -> float:
+	var r: Array = zonas[zid].rect
+	return Vector2(maxf(maxf(float(r[0]) - q.x, q.x - float(r[2])), 0.0), maxf(maxf(float(r[1]) - q.z, q.z - float(r[3])), 0.0)).length() + (8.0 if absf(float(zonas[zid].y) - q.y) > 2.6 else 0.0)
 
 func leyendo() -> bool:
 	return orden_z.any(func(zid): return zonas[zid].pedido)

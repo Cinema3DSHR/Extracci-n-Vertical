@@ -12,9 +12,10 @@ S = []
 def pon(id, nombre, tipo, x, z, w, d, nivel, pisos=1, estado="nuevo", modulo=None, giro=0, dentro="", rapidas=(), botin=""):
     S.append({"id": id, "nombre": nombre, "tipo": tipo, "rect": [x, z, w, d], "nivel": nivel, "y": round(nivel * PISO, 2), "pisos": pisos, "estado": estado, "modulo": modulo or "m_" + id, "giro": giro, "dentro": dentro, "rapidas": list(rapidas), "botin": botin})
 
+# "origen": dónde cae el 0 del módulo respecto del centro del sector (sólo si no es el centro)
 # ---------------------------------------------------------------- −3: el subte (ocupa dos alturas)
 pon("subte", "ESTACIÓN MERIDIANO · EXPRESO 47", "x", -44, 10, 88, 30, -3, 2, dentro="Andén, tren blindado de tres coches entre dos locomotoras, vía por la que pasa otro tren, boletería, café, objetos perdidos, casa de cambio, seguridad",
-    rapidas=["conquista", "duelo", "colina", "bomba", "maletin", "caza"], botin="valijas, caja de cambio, armas del tren")
+    rapidas=["conquista", "duelo", "colina", "bomba", "maletin", "caza"], botin="valijas, caja de cambio, armas del tren"); S[-1]["origen"] = [0, -3]
 # ---------------------------------------------------------------- −1: estacionamiento, carga y máquinas
 pon("cochera_o", "ESTACIONAMIENTO OESTE", "x", -30, 13, 30, 26, -1, dentro="Autos, columnas, lavadero de autos, garita", rapidas=["duelo", "todos"], botin="baúles y guanteras")
 pon("cochera_e", "ESTACIONAMIENTO ESTE", "x", 0, 13, 30, 26, -1, dentro="Autos, rampa de salida, motos, taller chico", rapidas=["duelo", "todos"], botin="baúles y guanteras")

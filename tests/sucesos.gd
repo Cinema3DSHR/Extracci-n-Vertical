@@ -52,7 +52,7 @@ func _ready() -> void:
 	# el jugador la abre
 	m.yo.a.global_position = m.botin.frente(c)
 	m.torre.set_focus(m.yo.a.global_position)
-	m.torre.enfocar(c.inst.piso, true)
+	m.torre.enfocar(c.k, true)
 	for i in 10: await get_tree().physics_frame
 	var fw: Vector3 = c.p - m.yo.a.global_position
 	fw = Vector3(fw.x, 0, fw.z).normalized() if Vector2(fw.x, fw.z).length() > 0.05 else Vector3.FORWARD

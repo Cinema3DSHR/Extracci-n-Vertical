@@ -28,7 +28,11 @@
     "maletin",
     "caza"
    ],
-   "botin": "valijas, caja de cambio, armas del tren"
+   "botin": "valijas, caja de cambio, armas del tren",
+   "origen": [
+    0,
+    -3
+   ]
   },
   {
    "id": "cochera_o",

@@ -1,7 +1,8 @@
 extends "res://systems/map/c90_map.gd"
 ## TORRE NIGHTFALL: edificio de hasta 30 plantas armado con módulos horneados (systems/torre/modulo.gd) según un plano (plan.gd).
-##  · En memoria sólo están los módulos de tu piso, el de arriba y el de abajo; se DIBUJA sólo tu piso (y la escalera que estés usando). 30 plantas cuestan
-##    lo mismo que 4.
+##  · En memoria sólo están los módulos que tenés cerca (los de tu piso y, junto a una escalera, los del piso de al lado); se DIBUJA sólo lo que se ve por las
+##    puertas y los huecos (torre_visibles.gd). 30 plantas cuestan lo mismo que 4.
+##  · Un módulo puede medir lo que sea y ocupar dos pisos (la galería y el subte de MERIDIANO, mundo_map.gd): la torre de siempre es el caso simple.
 ##  · Cada ambiente tiene su luz: prendida y apagada son dos horneados; el sombreado lee UNA textura por punto (las dos sólo mientras cambia). Sin luces del motor.
 ##  · Puertas vivas, ascensores y llaves de luz; el estado de cada una queda anotado en el piso aunque te vayas.
 ##  · Los caminos de los bots (torre_nav.gd) cubren el edificio entero sin que haya nada cargado.
@@ -29,7 +30,12 @@ const EMERGENCIA := Vector4(1.30, 0.93, 0.80, 0.0)
 class Inst extends RefCounted:
 	var i := 0
 	var mod
-	var piso := 0
+	var piso := 0                         ## el más bajo que ocupa…
+	var alto := 1                         ## …y cuántos
+	var rect := Rect2()                   ## su lugar en planta
+	var tipo := ""                        ## nucleo · ala · base · azotea · sector
+	var nom := ""
+	var vale := -1.0                      ## qué tan rico es, 0 … 1 (−1: según la altura)
 	var giro := false
 	var xf := Transform3D.IDENTITY
 	var inv := Transform3D.IDENTITY
@@ -41,17 +47,20 @@ class Inst extends RefCounted:
 	var botines: Array = []               ## {t, c (mundo), r, d, i, hecho, items}
 	var llaves: Array = []                ## {amb, c (mundo)}
 	var esc: Array = []                   ## índices de portal del pie de cada escalera (la llegada arriba es + 2)
-	var cab := 0                          ## portal de la puerta del ascensor A
+	var cab := -1                         ## portal de la puerta del ascensor A (−1: acá no para)
 	var nodo: Node3D                      ## lo dibujado
 	var choques: Node3D
 	var mallas: Array = []                ## [MeshInstance3D, zona, es escalera]
 	var mats: Array = []                  ## [ShaderMaterial, zona]
 	var puertas: Array = []
+	var extras: Array = []                ## [MeshInstance3D, ambiente]: hojas fijas que tapan lo que no está construido
 	var paso_ := 0                        ## qué falta armar
-	func paso(ala, h: int) -> int:        ## portal del núcleo que da al ala por z = −6,5 (h 0) o +6,5 (h 1)
-		return (0 if ala.giro else 2) + h
-	func union_de(h: int) -> int:
-		return 1 - h if giro else h
+	func cubre(k: int) -> bool:
+		return k >= piso and k < piso + alto
+	func lejos(w: Vector3) -> float:      ## m en planta hasta w (0 = adentro)
+		return Vector2(maxf(maxf(rect.position.x - w.x, w.x - rect.end.x), 0.0), maxf(maxf(rect.position.y - w.z, w.z - rect.end.y), 0.0)).length()
+	func firme() -> bool:                 ## ¿armado, con choques y puertas?
+		return choques != null and paso_ >= vivas.size() + 2
 
 var id_mapa := "nightfall"
 var variante := ""                       ## "plantas:semilla"
@@ -61,20 +70,26 @@ var plantas := 4
 var semilla := 1
 var plano: Array = []
 var insts: Array = []
-var _pisos: Array = []                   ## piso → [Inst]
+var _pisos: Array = []                   ## piso → [Inst] (uno de dos pisos está en los dos)
+var _bloque := PackedInt32Array()        ## piso → bloque: los pisos que se ven entre sí por una doble altura
+var _bloques: Array = []                 ## bloque → [Inst]
+var cruces: Array = []                   ## por dónde se pasa de un módulo a otro: {w, l: [[Inst, portal], …]}
+var enlaces: Array = []                  ## escaleras que llegan a otro módulo: {a: el de abajo, aa: su ambiente, b, ba, p: dónde, k: piso al que llega}
+var piso_calle := 1                      ## el primero con ventanas
+var piso_entrada := 0                    ## por donde se entra
 var nav
 var ascensores: Array = []
 var piso := 0                            ## el del jugador
-var _montados := {}
+var _montados := {}                      ## Inst → a cuántos metros
+var _orden: Array = []                   ## los montados, primero los de cerca
 var _cola: Array = []                    ## instancias a medio armar
-var _escalera := false
+var _foco_ult := Vector3(0, -999, 0)
 var ciudad: Node3D
 const VIDRIOS := preload("res://systems/torre/vidrios.gd")
 const VISIBLES := preload("res://systems/torre/torre_visibles.gd")
 var por_puertas := true                  ## se dibuja sólo lo que se ve por las puertas y los vidrios (false: el piso entero, como antes; para medir)
-var _ver := {}                           ## piso → torre_visibles.gd
-var _corte = null                        ## el torre_visibles que está recortando ahora (null: se dibuja el piso entero)
-var _corte_ve := PackedByteArray()       ## lo que dio la última vez: si no cambió, no se toca nada
+var _ver := {}                           ## bloque → torre_visibles.gd
+var _corte := {}                         ## bloque → lo que dio la última vez (vacío: se dibuja el bloque entero); si no cambió, no se toca nada
 var _rehacer := true
 var vidrios
 var dibujadas := 0
@@ -95,17 +110,8 @@ func build() -> void:
 	plantas = int(v[0]) if v[0] != "" else 4
 	semilla = int(v[1]) if v.size() > 1 else 1
 	Opt.load_opts()
-	plano = PLAN.planear(plantas, semilla)
-	d = {"id": "nightfall", "niveles": {}, "pisos": [], "rampas": [], "partes": [], "sonido": "edificio", "rect": [-34, -18, 68, 36]}
-	rect = Rect2(-34, -18, 68, 36)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = semilla * 7919 + 13
-	for k in plano.size():
-		var l := []
-		for m in plano[k].mods:
-			l.append(_inst(k, m[0], m[1], rng))
-			await respiro()
-		_pisos.append(l)
+	await _planear()
+	_enlazar()
 	nav = NAVT.new(self)
 	start = Vector3(0, 0, -5)
 	for c in 2:
@@ -125,33 +131,117 @@ func build() -> void:
 	add_child(vidrios)
 	if _shx == null:
 		_globales()
+	for b in _bloques.size():                                 # los bloques grandes se estudian acá, no jugando
+		if _bloques[b].size() > 3:
+			_ver[b] = VISIBLES.new()
+			_ver[b].armar(_bloques[b])
+			await respiro()
+	_focus = start
+	var k0 := piso_de(start.y)
 	if por_partes:
-		enfocar(0)
+		enfocar(k0)
+		var aca: Array = _orden.filter(func(s): return s.cubre(k0))
 		if has_bake:                                           # las imágenes se leen en otro hilo mientras se arman choques, piezas y puertas
-			for s in _pisos[0]:
-				s.mod.pedir(99)
+			_pedir_cerca(aca)
 		while not _cola.is_empty():
 			_avanzar()
 			await respiro()
 		var hasta := Time.get_ticks_msec() + 8000
-		while has_bake and _pisos[0].any(func(s): return s.mod.leyendo()) and Time.get_ticks_msec() < hasta:
-			for s in _pisos[0]:
+		while has_bake and aca.any(func(s): return s.mod.leyendo()) and Time.get_ticks_msec() < hasta:
+			for s in aca:
 				s.mod.recibir()
 			await get_tree().process_frame
-	enfocar(0, true)
+	enfocar(k0, true)
 
-func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
+## Qué va en cada lugar. La torre: un plano por semilla. (mundo_map.gd lo cambia por el de MERIDIANO.)
+func _planear() -> void:
+	plano = PLAN.planear(plantas, semilla)
+	d = {"id": "nightfall", "niveles": {}, "pisos": [], "rampas": [], "partes": [], "sonido": "edificio", "rect": [-34, -18, 68, 36]}
+	rect = Rect2(-34, -18, 68, 36)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = semilla * 7919 + 13
+	for k in plano.size():
+		_pisos.append([])
+	for k in plano.size():
+		for m in plano[k].mods:
+			_inst(k, m[0], m[1], rng, rect if plano[k].mods.size() == 1 else (Rect2(-NUC, -13, NUC * 2.0, 26) if str(m[0]).begins_with("nucleo") else Rect2(-30.0 if m[1] else NUC, -13, 24, 26)))
+			await respiro()
+	start = Vector3(0, 0, -5)
+
+## Dónde se puede aparecer al entrar.
+func entradas() -> Array:
+	var s: Inst = _pisos[0][0]
+	var r := []
+	for j in [8, 9, 10, 11]:
+		if j < s.mod.nav.q.size():
+			r.append(s.xf * s.mod.nav.p[s.mod.nav.q[j]])
+	return r
+
+## Dónde arranca el jugador y hacia dónde mira.
+func lugar_jugador(rng: RandomNumberGenerator) -> Array:
+	var l := entradas()
+	var p: Vector3 = l[rng.randi() % l.size()] if not l.is_empty() else start
+	return [p, Vector3(-p.x, 0, -p.z * 0.4)]
+
+## Junta los portales que caen en el mismo lugar (por ahí se pasa de un módulo a otro), las escaleras que cambian de módulo y los pisos que se ven entre sí.
+func _enlazar() -> void:
+	var celdas := {}
+	for s: Inst in insts:
+		var ps: Array = s.mod.d.get("portales", [])
+		for j in ps.size():
+			var w: Vector3 = s.xf * Vector3(float(ps[j][0]), float(ps[j][1]), float(ps[j][2]))
+			var c = null
+			for dx in [0, -1, 1]:
+				for dz in [0, -1, 1]:
+					for q in celdas.get(Vector3i(floori(w.x / 2.0) + dx, roundi(w.y / ALTO), floori(w.z / 2.0) + dz), []):
+						if c == null and Vector2(q.w.x - w.x, q.w.z - w.z).length() < 1.3 and not q.l.any(func(o): return o[0] == s):
+							c = q
+			if c == null:
+				c = {"w": w, "l": []}
+				var k := Vector3i(floori(w.x / 2.0), roundi(w.y / ALTO), floori(w.z / 2.0))
+				if not celdas.has(k):
+					celdas[k] = []
+				celdas[k].append(c)
+			c.l.append([s, j])
+	for l in celdas.values():
+		for c in l:
+			if c.l.size() < 2:
+				continue
+			cruces.append(c)
+			for x in c.l:
+				for y in c.l:
+					if x[0].piso + x[0].alto == y[0].piso and roundi(c.w.y / ALTO) == y[0].piso:
+						enlaces.append({"a": x[0], "aa": x[0].mod.ambiente(x[0].inv * (c.w - Vector3(0, 0.3, 0))), "b": y[0], "ba": y[0].mod.ambiente(y[0].inv * (c.w + Vector3(0, 0.1, 0))), "p": c.w, "k": y[0].piso})
+	enlaces.sort_custom(func(a, b): return a.k < b.k)
+	_bloque.resize(_pisos.size())
+	for k in _pisos.size():
+		if k == 0 or not _pisos[k].any(func(s): return s.piso < k):
+			_bloques.append([])
+		_bloque[k] = _bloques.size() - 1
+		for s in _pisos[k]:
+			if not s in _bloques[-1]:
+				_bloques[-1].append(s)
+
+func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator, lugar: Rect2, centro := Vector2.ZERO, alto := 1) -> Inst:
 	var s := Inst.new()
 	s.i = insts.size()
 	insts.append(s)
 	s.mod = MOD.de(mid)
 	s.piso = k
+	s.alto = alto
+	s.rect = lugar
 	s.giro = giro
-	s.xf = Transform3D(Basis(Vector3.UP, PI) if giro else Basis.IDENTITY, Vector3(0, k * ALTO, 0))
+	s.nom = str(s.mod.d.nombre)
+	s.xf = Transform3D(Basis(Vector3.UP, PI) if giro else Basis.IDENTITY, Vector3(centro.x, k * ALTO, centro.y))
 	s.inv = s.xf.affine_inverse()
 	var tipo := str(s.mod.d.modulo)
-	s.esc = [4, 5] if tipo == "nucleo" else [0, 1]
-	s.cab = 8 if tipo == "nucleo" else (4 if tipo == "base" else 2)
+	s.tipo = tipo
+	for j in range(k, k + alto):
+		if tipo == "nucleo":                                   # el núcleo va primero: nucleo(k)
+			_pisos[j].push_front(s)
+		else:
+			_pisos[j].append(s)
+	s.cab = {"nucleo": 8, "base": 4, "azotea": 2}.get(tipo, -1)
 	s.luz.resize(MOD.MAX_AMB)
 	s.on.resize(MOD.MAX_AMB)
 	for a in MOD.MAX_AMB:
@@ -179,7 +269,9 @@ func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
 	for a in conllave:
 		var nom: String = s.mod.ambientes[a][6]
 		var p := 0.4 if tipo == "ala" else (0.0 if nom.begins_with("Ascensor") else 0.22)
-		if k == 0 and nom in ["Hall", "Hall sur"] or nom in ["Muelle de carga", "Rampa de ingreso"]:      # por donde se entra: a la vista
+		if k == piso_entrada and nom in ["Hall", "Hall sur", "Entrada"] or nom in ["Muelle de carga", "Rampa de ingreso"]:      # por donde se entra: a la vista
+			p = 0.0
+		if s.junto[a].any(func(o): return float(s.mod.ambientes[o][4]) + float(s.mod.ambientes[o][5]) > 5.0):      # el corazón de un lugar enorme (el patio, el andén): prendido
 			p = 0.0
 		if s.junto[a].any(func(o): return o < a and conllave.has(o)):
 			continue                                          # ya lo decidió otra llave del mismo espacio
@@ -192,7 +284,7 @@ func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
 			s.falla[a] = rng.randf() * 10.0
 	for q in s.mod.d.vivas:
 		var r: Dictionary = q.duplicate()
-		r.p = s.xf * Vector3(float(q.c[0]), 0.0, float(q.c[1]))
+		r.p = s.xf * Vector3(float(q.c[0]), float(q.get("y", 0.0)), float(q.c[1]))
 		r.abierta = not r.has("llave") and rng.randf() < 0.14        # alguna quedó abierta: nunca se sabe si pasó alguien
 		r.ang = 95.0 * (1.0 if rng.randf() < 0.5 else -1.0)
 		r.rota = false
@@ -200,7 +292,8 @@ func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator) -> Inst:
 	for j in s.mod.d.botines.size():
 		var q: Dictionary = s.mod.d.botines[j]
 		s.botines.append({"i": j, "t": str(q.t), "p": s.xf * Vector3(float(q.c[0]), float(q.c[1]) + float(q.d[1]) * 0.5, float(q.c[2])), "yaw": -deg_to_rad(float(q.r)) + (PI if giro else 0.0),
-			"d": q.d, "alto": bool(q.get("a", 0)), "llave": str(q.get("llave", "")), "hecho": false, "items": null, "inst": s})
+			"d": q.d, "alto": bool(q.get("a", 0)), "llave": str(q.get("llave", "")), "hecho": false, "items": null, "inst": s,
+			"k": s.piso + clampi(floori((float(q.c[1]) + 0.6) / ALTO), 0, s.alto - 1)})
 	return s
 
 # ------------------------------------------------------------------------------------------------ dónde está cada cosa
@@ -211,14 +304,39 @@ func piso_de(y: float) -> int:
 func planta(k: int) -> Array:
 	return _pisos[k]
 
+## El módulo de las escaleras y los ascensores de ese piso (null: ahí no llegan).
 func nucleo(k: int) -> Inst:
-	return _pisos[k][0]
+	var s: Inst = _pisos[k][0] if not _pisos[k].is_empty() else null
+	return s if s != null and s.cab >= 0 else null
+
+func _en(k: int, x: float, z: float) -> Inst:
+	var l: Array = _pisos[k]
+	if l.size() < 2:
+		return null if l.is_empty() else l[0]
+	var q := Vector2(x, z)
+	for s: Inst in l:
+		if s.rect.has_point(q):
+			return s
+	var mejor: Inst = null
+	var md := 1e9
+	for s: Inst in l:                                       # afuera de todos: el de al lado
+		var e := s.lejos(Vector3(x, 0, z))
+		if e < md:
+			md = e
+			mejor = s
+	return mejor
 
 func inst_en(w: Vector3) -> Inst:
-	var l: Array = _pisos[piso_de(w.y)]
-	if l.size() == 1:
-		return l[0]
-	return l[0] if absf(w.x) <= NUC else (l[1] if w.x < 0.0 else l[2])
+	return _en(piso_de(w.y), w.x, w.z)
+
+## ¿Una abertura en c (que mira a lo largo de x o de z) da a la calle? (de un lado no hay ningún módulo)
+func da_a_la_calle(c: Vector3, en_x: bool) -> bool:
+	var e := Vector2(1.2, 0) if en_x else Vector2(0, 1.2)
+	for l in [1.0, -1.0]:
+		var q: Vector2 = Vector2(c.x, c.z) + e * l
+		if not _pisos[piso_de(c.y)].any(func(s): return s.rect.has_point(q)):
+			return true
+	return false
 
 func local(w: Vector3) -> Array:
 	var s: Inst = inst_en(w)
@@ -227,9 +345,23 @@ func local(w: Vector3) -> Array:
 func mundo(s: Inst, q: Vector3) -> Vector3:
 	return s.xf * q
 
-## Pie de la escalera e (0 = A al norte, 1 = B al sur) en el piso k.
+## Pie de la escalera e (0 = A al norte, 1 = B al sur) en el piso k. Donde no llegan las del núcleo, la escalera más a mano de ese piso.
 func boca(k: int, e: int) -> Vector3:
-	return Vector3(-2.4 if e == 0 else 2.4, k * ALTO, -11.0 if e == 0 else 11.0)
+	if not _bocas.has(k):
+		var l := []
+		for q in enlaces:                                    # donde llega una de abajo, o de donde sale una para arriba
+			if q.k == k:
+				l.append(q.p)
+		for q in enlaces:
+			if q.k == k + 1 and not l.any(func(p): return Vector2(p.x - q.p.x, p.z - q.p.z).length() < 1.5):
+				var pie := Vector3(q.p.x, k * ALTO, q.p.z)
+				l.append(nav.punto(nav.cerca(pie)) if nav.cerca(pie) >= 0 else pie)
+		l.sort_custom(func(a, b): return a.z < b.z)
+		if l.is_empty():
+			l.append(Vector3(-2.4, k * ALTO, -11.0))
+		_bocas[k] = l
+	return _bocas[k][0 if e == 0 else -1]
+var _bocas := {}
 
 ## [instancia, ambiente] donde está w (−1 si no hay).
 func ambiente(w: Vector3) -> Array:
@@ -265,8 +397,9 @@ func _candidatos(x: float, z: float, y: float) -> Array:
 	var r := []
 	for j in [k, k - 1]:
 		if j >= 0 and j < _pisos.size():
-			var l: Array = _pisos[j]
-			r.append(l[0] if l.size() == 1 or absf(x) <= NUC else (l[1] if x < 0.0 else l[2]))
+			var s := _en(j, x, z)
+			if s != null and not s in r:
+				r.append(s)
 	return r
 
 func altura(x: float, z: float, y_ref: float) -> float:
@@ -329,56 +462,129 @@ func piso_bajo(p: Vector3) -> float:
 
 # ------------------------------------------------------------------------------------------------ armar y desarmar pisos
 
-## Deja listos el piso k y sus vecinos. `ya` = sin repartir en cuadros (al empezar o con las puertas del ascensor cerradas).
+const CERCA := 40.0                      ## m: lo del mismo nivel hasta acá está armado (una planta de la torre entra entera: por dos puertas alineadas se ve de punta a punta)
+const JUNTO := 13.0                      ## de otro piso, sólo lo que está junto a una escalera (o a una doble altura) que tengas cerca
+
+## Estás en el piso k (con el foco ya puesto): arma lo de alrededor. `ya` = sin repartir en cuadros (al empezar o con las puertas del ascensor cerradas).
 func enfocar(k: int, ya := false) -> void:
 	piso = k
-	for j in range(maxi(k - 1, 0), mini(k + 2, _pisos.size())):
-		if not _montados.has(j):
-			_montados[j] = true
-			for s in _pisos[j]:
-				if j == k:
-					_cola.push_front(s)
-				else:
-					_cola.append(s)
-	for j in _montados.keys():
-		if absi(j - k) > 1:
-			_desmontar(j)
+	if absf(_focus.y - k * ALTO) > ALTO:
+		_focus.y = k * ALTO
+	_acomodar()
 	if ya:
 		while not _cola.is_empty():
 			_avanzar()
 		if has_bake:
-			for s in _pisos[k]:
-				s.mod.pedir(99)
-			for s in _pisos[k]:
+			var aca: Array = _orden.filter(func(s): return s.cubre(k))
+			_pedir_cerca(aca)
+			for s in aca:
 				s.mod.recibir(true)
 				_texturas(s.mod)
 	_mostrar()
 	cambio_piso.emit(k)
 
-func _desmontar(k: int) -> void:
-	_montados.erase(k)
-	for s in _pisos[k]:
-		_cola.erase(s)
-		vidrios.desmontar(s)
-		for n in [s.nodo, s.choques]:
-			if n != null and is_instance_valid(n):
-				n.queue_free()
-		for p in s.puertas:
-			doors.erase(p)
-			p.queue_free()
-		s.nodo = null
-		s.choques = null
-		s.puertas = []
-		s.mallas = []
-		s.mats = []
-		s.paso_ = 0
-	var usados := {}
-	for j in _montados:
-		for s in _pisos[j]:
-			usados[s.mod] = true
-	for s in _pisos[k]:
-		if not usados.has(s.mod):
-			s.mod.soltar()
+## Lo que tiene que estar armado para alguien parado en p: Inst → metros (los de otro piso cuentan más lejos).
+func _deseados(p: Vector3, k: int) -> Dictionary:
+	var r := {}
+	var sumar := func(s: Inst, m: float, tope: float, extra: float):
+		if m < tope * (1.3 if _montados.has(s) else 1.0):
+			r[s] = minf(r.get(s, 1e9), m + extra)
+	for s: Inst in _pisos[k]:
+		sumar.call(s, s.lejos(p), CERCA, 0.0)
+		if s.alto > 1 and s.lejos(p) < 12.0:                 # desde acá se ve el otro piso
+			for j in range(s.piso, s.piso + s.alto):
+				for o: Inst in _pisos[j]:
+					sumar.call(o, o.lejos(p), JUNTO, 6.0)
+	for e in enlaces:
+		if e.k == k or e.k == k + 1:
+			var m := Vector2(e.p.x - p.x, e.p.z - p.z).length()
+			if m < (JUNTO * 1.5 if _montados.has(e.a) and _montados.has(e.b) else JUNTO):
+				for o: Inst in _pisos[k + 1 if e.k == k + 1 else k - 1]:
+					sumar.call(o, o.lejos(e.p), 9.0, 10.0 + m)
+	for j in [k - 1, k + 1]:                                  # y lo de arriba y lo de abajo tuyo: se oye y se cruza gente
+		if j >= 0 and j < _pisos.size():
+			var o := _en(j, p.x, p.z)
+			if o != null:
+				sumar.call(o, o.lejos(p), 3.0, 14.0)
+	return r
+
+## Todo lo que está a menos de 26 m, en alta y ya (al empezar y en el ascensor).
+func _pedir_cerca(l: Array) -> void:
+	for s in l:
+		for zid in s.mod.orden_z:
+			if s.mod.lejos_zona(zid, s.inv * _focus) < 26.0:
+				s.mod.pedir_zona(zid)
+
+const TOPE_MB := 130.0                   ## imágenes en alta que se guardan a la vez: pasado esto se sueltan las que no se ven, de la más lejana a la más cercana
+var mb := 0.0                            ## cuánto ocupan ahora (para medir)
+## Qué imagen conviene traer y cuáles soltar: primero lo que se está viendo, después lo de alrededor.
+func _turno_de_imagenes() -> void:
+	var l := {}                                           # [módulo, zona] → cuán lejos (lo que se ve, antes que nada)
+	for s: Inst in _montados:
+		var q: Vector3 = s.inv * _focus
+		var extra: float = 20.0 if s.cubre(piso) else 34.0
+		for m in s.mallas:
+			var k := [s.mod, m[1]]
+			l[k] = minf(l.get(k, 1e9), s.mod.lejos_zona(m[1], q) + (0.0 if m[0].visible else extra))
+	var pide := []
+	var tiene := []
+	mb = 0.0
+	for k in l:
+		var z: Dictionary = k[0].zonas[k[1]]
+		if z.on != null or z.pedido:
+			mb += z.mb
+			if not z.pedido and l[k] > 20.0:
+				tiene.append([l[k], k])
+		elif l[k] < 44.0:
+			pide.append([l[k], k])
+	if mb > TOPE_MB and not tiene.is_empty():
+		tiene.sort_custom(func(a, b): return a[0] > b[0])
+		for x in tiene:
+			if mb < TOPE_MB * 0.92:
+				break
+			var z: Dictionary = x[1][0].zonas[x[1][1]]
+			z.on = null
+			z.off = null
+			mb -= z.mb
+			_texturas(x[1][0])
+	pide.sort_custom(func(a, b): return a[0] < b[0])
+	for x in pide.slice(0, 2):
+		if x[0] < 20.0 or mb < TOPE_MB * 0.85:             # lo que se ve entra siempre
+			x[1][0].pedir_zona(x[1][1])
+
+func _acomodar() -> void:
+	_foco_ult = _focus
+	var q := _deseados(_focus, piso)
+	for s in _montados.keys():
+		if not q.has(s):
+			_desmontar(s)
+	for s in q:
+		if not _montados.has(s):
+			_cola.append(s)
+	_montados = q
+	_orden = q.keys()
+	_orden.sort_custom(func(a, b): return q[a] < q[b])
+	_cola.sort_custom(func(a, b): return q[a] < q[b])
+
+func _desmontar(s: Inst) -> void:
+	_montados.erase(s)
+	_cola.erase(s)
+	vidrios.desmontar(s)
+	for n in [s.nodo, s.choques]:
+		if n != null and is_instance_valid(n):
+			n.queue_free()
+	for p in s.puertas:
+		doors.erase(p)
+		p.queue_free()
+	s.nodo = null
+	s.choques = null
+	s.puertas = []
+	s.extras = []
+	s.mallas = []
+	s.mats = []
+	s.paso_ = 0
+	if not _montados.keys().any(func(o): return o.mod == s.mod):
+		s.mod.soltar()
 
 ## Un paso de armado de la primera instancia de la cola (choques · piezas · puertas de a una).
 func _avanzar() -> void:
@@ -390,6 +596,7 @@ func _avanzar() -> void:
 			s.choques.name = "Choques_%d" % s.i
 			s.choques.transform = s.xf
 			add_child(s.choques)
+			_tapar(s)
 		1:
 			_dibujar(s)
 			vidrios.montar(s)
@@ -404,7 +611,8 @@ func _avanzar() -> void:
 				s.puertas.append(p)
 				doors.append(p)
 				_tenir_puerta(p)
-				_ver_puerta(p, s)
+				_ver_puerta(p, _bloque[s.piso] == _bloque[piso])
+				_rehacer = true
 			else:
 				_cola.pop_front()
 				return
@@ -589,7 +797,7 @@ var _ciudad_v := ""
 func _mover_ciudad() -> void:
 	if ciudad == null:
 		return
-	ciudad.visible = piso > 0                                  # en el estacionamiento no hay ventanas
+	ciudad.visible = piso >= piso_calle                        # en los subsuelos no hay ventanas
 	var cam := get_viewport().get_camera_3d()
 	if not ciudad.visible or cam == null:
 		return
@@ -604,88 +812,118 @@ func _tex_zona(m: ShaderMaterial, z: Dictionary) -> void:
 	m.set_shader_parameter("apagada", z.off if z.off != null else z.off_b)
 
 func _texturas(mod) -> void:
-	for j in _montados:
-		for s in _pisos[j]:
-			if s.mod == mod:
-				for q in s.mats:
-					_tex_zona(q[0], mod.zonas[q[1]])
+	for s in _montados:
+		if s.mod == mod:
+			for q in s.mats:
+				_tex_zona(q[0], mod.zonas[q[1]])
 
-## Qué se ve: tu piso entero; con vos en la escalera, también las cajas de escalera de al lado y, pasada la mitad, el piso al que llegás.
+## Todo lo armado de tu piso, a la vista; enseguida _recortar() deja sólo lo que se ve.
 func _mostrar() -> void:
 	dibujadas = 0
-	for j in _montados:
-		for s in _pisos[j]:
-			_mostrar_inst(s)
+	for s in _montados:
+		_mostrar_inst(s)
 
 func _mostrar_inst(s: Inst) -> void:
 	_rehacer = true
-	var otro: bool = _escalera and (s.piso == piso + 1 and _focus.y - piso * ALTO > 0.9)
+	var on: bool = _bloque[s.piso] == _bloque[piso]
 	for q in s.mallas:
-		q[0].visible = s.piso == piso or otro or (_escalera and q[2])
-		if q[0].visible:
-			dibujadas += 1
-	vidrios.ver(s, s.piso == piso or otro)
+		q[0].visible = on
+		dibujadas += int(on)
+	vidrios.ver(s, on)
 	for p in s.puertas:
-		_ver_puerta(p, s)
+		_ver_puerta(p, on)
 
 ## Último de todos en el cuadro, con la cámara ya en su lugar: deja prendidas sólo las piezas, las hojas y los vidrios que se ven desde ahí.
 func _recortar() -> void:
 	var cam := get_viewport().get_camera_3d()
-	if cam == null or not _montados.has(piso):
+	if cam == null or _montados.is_empty():
 		return
-	for j in [piso, piso + 1, piso - 1]:                  # los huecos de tu piso y, de a uno por cuadro, los de al lado: al llegar ya están
-		if _montados.has(j) and not _ver.has(j):
-			_ver[j] = VISIBLES.new()
-			_ver[j].armar(_pisos[j])
+	var cerca_ := [_bloque[piso]]
+	for j in [piso + 1, piso - 1]:                        # los huecos de tu piso y, de a uno por cuadro, los de al lado: al llegar ya están
+		if j >= 0 and j < _pisos.size() and not _bloque[j] in cerca_:
+			cerca_.append(_bloque[j])
+	for b in cerca_:
+		if not _ver.has(b):
+			_ver[b] = VISIBLES.new()
+			_ver[b].armar(_bloques[b])
 			break
-	var v = _ver[piso]
-	var o := cam.global_position
-	var caja: bool = absf(o.x) < 3.6 and absf(o.z) > 9.6    # la cámara en la escalera: por el hueco se ve de un piso a otro, no se recorta
-	var hay: bool = por_puertas and not _escalera and not caja and v.mirar(cam, get_viewport().get_visible_rect().size)
-	if not _rehacer and (_corte == v) == hay and (not hay or v.ve == _corte_ve):
+	var ven := {}                                         # bloque → torre_visibles.gd que tiene algo a la vista
+	if por_puertas:
+		var tam_ := get_viewport().get_visible_rect().size
+		for b in cerca_:
+			if _ver.has(b) and _ver[b].mirar(cam, tam_):
+				ven[b] = _ver[b]
+		for _v in 2 if not ven.is_empty() else 0:         # por el hueco de una escalera se ve el otro piso
+			for e in enlaces:
+				if absi(e.k - piso) > 2 or not _montados.has(e.a) or not _montados.has(e.b):
+					continue
+				var a: int = _bloque[e.a.piso]
+				var b: int = _bloque[e.b.piso]
+				if not _ver.has(a) or not _ver.has(b) or not a in cerca_ or not b in cerca_ or e.aa < 0 or e.ba < 0:
+					continue
+				var va: bool = ven.has(a) and _ver[a].ambiente(e.a, e.aa)
+				if va == (ven.has(b) and _ver[b].ambiente(e.b, e.ba)):
+					continue
+				if va:
+					_ver[b].desde(e.b, e.ba)
+					ven[b] = _ver[b]
+				else:
+					_ver[a].desde(e.a, e.aa)
+					ven[a] = _ver[a]
+	if not _rehacer and ven.size() == _corte.size() and ven.keys().all(func(b): return _corte.has(b) and _corte[b] == ven[b].ve):
 		return
 	_rehacer = false
-	_corte = v if hay else null
-	_corte_ve = v.ve.duplicate()
-	for a in get_tree().get_nodes_in_group("enemies") if hay else []:          # el que estaba tapado de cerca (c90_game._update_vision) aparece en este mismo cuadro
-		if a.get_meta("tapado", false) and v.punto(a.global_position, 1.0):
+	_corte = {}
+	for b in ven:
+		_corte[b] = ven[b].ve.duplicate()
+	for a in get_tree().get_nodes_in_group("enemies") if not ven.is_empty() else []:          # el que estaba tapado de cerca (c90_game._update_vision) aparece en este mismo cuadro
+		if a.get_meta("tapado", false) and puede_verse(a.global_position):
 			a.visible = true
 			a.set_meta("tapado", false)
 	dibujadas = 0
-	for s: Inst in _pisos[piso]:
+	for s: Inst in _montados:
+		var b: int = _bloque[s.piso]
+		var v = ven.get(b)
+		var todo: bool = ven.is_empty() and b == _bloque[piso]
 		var algo := false
 		for q in s.mallas:
 			var m: MeshInstance3D = q[0]
-			var on: bool = not hay or v.pieza(s, s.mod.zonas[q[1]].ambs)
+			var on: bool = todo or (v != null and v.pieza(s, s.mod.zonas[q[1]].ambs))
 			algo = algo or on
 			dibujadas += int(on)
 			if m.visible != on:
 				m.visible = on
 		vidrios.ver(s, algo)
 		for p in s.puertas:
-			if not p.destroyed:
-				var on: bool = not hay or v.puerta(p.reg)
-				if p.hinge.visible != on:
-					p.hinge.visible = on
+			_ver_puerta(p, todo or (v != null and v.puerta(p.reg)))
+		for q in s.extras:
+			q[0].visible = todo or (v != null and v.ambiente(s, q[1]))
 
 ## ¿Puede verse desde la cámara lo que está en p? (falso sólo si está en un ambiente que no se alcanza a ver por ningún vano)
 func puede_verse(p: Vector3) -> bool:
-	return _corte == null or piso_de(p.y) != piso or _corte.punto(p, 1.0)
+	if _corte.is_empty():
+		return true
+	var b: int = _bloque[piso_de(p.y)]
+	return _corte.has(b) and _ver[b].punto(p, 1.0)
 
-func _ver_puerta(p, s: Inst) -> void:
-	p.visible = s.piso == piso or _escalera
-	p.hinge.visible = p.visible and not p.destroyed
+func _ver_puerta(p, on: bool) -> void:
+	on = on and not p.destroyed
+	if p.visible != on:
+		p.visible = on
+	if p.hinge.visible != on:
+		p.hinge.visible = on
 
 func set_focus(p: Vector3) -> void:
 	_focus = p
 	var k := piso_de(p.y)
-	var e: bool = absf(p.x) < 3.6 and absf(p.z) > 9.6
 	if k != piso:
-		_escalera = e
 		enfocar(k)
-	elif e != _escalera or (e and fposmod(p.y, ALTO) > 0.9):
-		_escalera = e
-		_mostrar()
+	elif Vector2(p.x - _foco_ult.x, p.z - _foco_ult.z).length_squared() > 2.0:
+		_acomodar()
+
+## Lo que falte construir alrededor se cierra (mundo_map.gd).
+func _tapar(_s: Inst) -> void:
+	pass
 
 func loaded_count() -> int:
 	return _montados.size()
@@ -695,13 +933,15 @@ func loaded_count() -> int:
 ## Prende o apaga un ambiente.
 func llave_luz(s: Inst, a: int, quien = null) -> void:
 	var on := 0 if s.on[a] == 1 else 1
-	for o in s.junto[a]:
-		s.on[o] = on
-		s.falla.erase(o)
-		if apagon <= 0.0:                                  # sin corriente la llave se mueve igual, pero no pasa nada hasta que vuelva
-			_cambian[[s.i, o]] = 0.0
+	for q in ([s, gemelos[s]] if gemelos.has(s) and s.junto[a].has(0) else [s]):
+		for o in (s.junto[a] if q == s else q.junto[0]):
+			q.on[o] = on
+			q.falla.erase(o)
+			if apagon <= 0.0:                              # sin corriente la llave se mueve igual, pero no pasa nada hasta que vuelva
+				_cambian[[q.i, o]] = 0.0
 	cambio_luz.emit(s, a, s.on[a] == 1, quien)
 
+var gemelos := {}                        ## Inst → la otra mitad del mismo espacio (los dos lados del patio de la galería): el ambiente 0 de las dos comparte la luz
 var _cambian := {}                       ## [instancia, ambiente] → segundos desde el cambio
 var _t_falla := 0.0
 
@@ -729,7 +969,7 @@ func _luces(dt: float) -> void:
 		return
 	_t_falla = 0.0
 	var ahora := Time.get_ticks_msec() * 0.001
-	for s in _pisos[piso]:                                 # tubos que fallan: sólo en el piso que se ve
+	for s in _montados:                                    # tubos que fallan: sólo en lo armado
 		for a in s.falla:
 			var f: float = fposmod(ahora + s.falla[a], 6.5)
 			var w := 0.0 if (f > 0.0 and f < 0.07) or (f > 0.18 and f < 0.30) or (f > 0.42 and f < 0.47) else 1.0
@@ -768,27 +1008,44 @@ func _process(dt: float) -> void:
 	if not has_bake:
 		return
 	_t += dt
-	for j in _montados:
-		for s in _pisos[j]:
-			if not s.mod.recibir().is_empty():
-				_texturas(s.mod)
-				return                                         # una textura por cuadro
+	for s in _orden:
+		if not s.mod.recibir().is_empty():
+			_texturas(s.mod)
+			return                                             # una textura por cuadro
 	if _t > 0.12:
 		_t = 0.0
-		for j in [piso, piso + 1, piso - 1]:
-			if _montados.has(j):
-				for s in _pisos[j]:
-					if s.mod.pedir(2) > 0:
-						return
+		_turno_de_imagenes()
 
-## ¿Está armado ese piso (con choques)? Sólo ahí pueden moverse cuerpos de verdad.
+## ¿Está armado ese piso (con choques)? Sólo donde está armado pueden moverse cuerpos de verdad.
 func listo(k: int) -> bool:
-	if not _montados.has(k):
-		return false
-	for s in _pisos[k]:
-		if s.choques == null or s.paso_ < s.vivas.size() + 2:
-			return false
-	return true
+	return _pisos[k].all(func(s): return _montados.has(s) and s.firme())
+
+func listo_en(w: Vector3) -> bool:
+	var s := inst_en(w)
+	return s != null and _montados.has(s) and s.firme()
+
+## Pisos (losas) que hay entre dos alturas: por la doble altura de un mismo módulo no hay ninguna.
+func losas(a: Vector3, b: Vector3) -> int:
+	var ka := piso_de(a.y)
+	var kb := piso_de(b.y)
+	if ka == kb:
+		return 0
+	var s := _en(ka, a.x, a.z)
+	return 0 if s != null and s.alto > 1 and s == _en(kb, b.x, b.z) else absi(ka - kb)
+
+## Cómo se llama donde está w: el piso en la torre, el sector en la base.
+func nombre_piso(w: Vector3) -> String:
+	return str(plano[piso_de(w.y)].n)
+
+## Lo mismo, corto, para una pista: «Piso 7».
+func etiqueta(_s: Inst, k: int) -> String:
+	return "Piso %d" % k
+
+## En qué piso ya anda un grupo cuando arranca la partida.
+func piso_al_azar(rng: RandomNumberGenerator) -> int:
+	return rng.randi_range(1, maxi(int(plantas * 0.75), 1))
+
+var contrato: Array = []                 ## el del mapa, si no depende de las plantas (como PLAN.CONTRATOS)
 
 ## ¿Hay línea de vista entre dos puntos? Con el piso armado, un rayo; si no hay nada cargado, alcanza con estar en el mismo ambiente.
 func linea(a: Vector3, b: Vector3) -> bool:
@@ -796,7 +1053,7 @@ func linea(a: Vector3, b: Vector3) -> bool:
 	var kb := piso_de(b.y - 0.8)
 	if absi(ka - kb) > 1:
 		return false
-	if listo(ka) and listo(kb):
+	if listo_en(a - Vector3(0, 0.8, 0)) and listo_en(b - Vector3(0, 0.8, 0)):
 		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1 | 16)).is_empty()
 	if ka != kb:
 		return false
@@ -850,7 +1107,7 @@ func a_media_luz(parte: float, rng: RandomNumberGenerator) -> void:
 	for s in insts:
 		for q in s.llaves:
 			var nom: String = s.mod.ambientes[q.amb][6]
-			if s.piso > 0 and s.on[q.amb] == 1 and not nom.begins_with("Ascensor") and not s.junto[q.amb].any(func(o): return o < q.amb) and rng.randf() < parte:
+			if s.piso >= piso_calle and s.on[q.amb] == 1 and not nom.begins_with("Ascensor") and not s.junto[q.amb].any(func(o): return o < q.amb) and rng.randf() < parte:
 				for a in s.junto[q.amb]:
 					s.on[a] = 0
 					s.luz[a] = APAGADO
@@ -873,6 +1130,12 @@ func _repintar(s: Inst) -> void:
 		q[0].set_shader_parameter("luz", s.luz)
 	for p in s.puertas:
 		_tenir_puerta(p)
+	_tenir_extras(s)
+
+func _tenir_extras(s: Inst) -> void:
+	for q in s.extras:
+		if q[1] >= 0 and q[0].material_override is ShaderMaterial:
+			q[0].material_override.set_shader_parameter("luz", _de_puerta(tinte_de(s, q[1])))
 
 func transparentes() -> Array[RID]:
 	return []

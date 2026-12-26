@@ -56,13 +56,14 @@ func _init(t, semilla: int, k: float) -> void:
 
 ## 0 = planta baja … 1 = último piso.
 func altura(s) -> float:
-	return clampf(float(s.piso) / maxf(torre.plantas, 1.0), 0.0, 1.0)
+	return s.vale if s.vale >= 0.0 else clampf(float(s.piso) / maxf(torre.plantas, 1.0), 0.0, 1.0)
 
 ## Esconde las tarjetas lejos de lo que abren: la del búnker, bien arriba; la de una bóveda, en otro piso.
 func esconder_tarjetas() -> void:
-	_esconder("tarjeta_bunker", func(s): return s.piso > torre.plantas * 0.45 and s.piso <= torre.plantas)
+	if torre.insts.any(func(s): return s.tipo == "base"):
+		_esconder("tarjeta_bunker", func(s): return s.piso > torre.plantas * 0.45 and s.piso <= torre.plantas)
 	for s in torre.insts:
-		if s.mod.id == "banco":
+		if str(s.mod.id).begins_with("banco"):
 			_esconder("tarjeta_boveda", func(o): return o.piso != s.piso and o.piso > 0 and o.piso <= torre.plantas and absi(o.piso - s.piso) <= 8)
 			break
 
@@ -88,6 +89,10 @@ func en_llave(c: Dictionary) -> bool:
 		c.cerrado = c.llave != "" or (a >= 0 and str(c.inst.mod.ambientes[a][6]) in ["BÚNKER", "Bóveda"])
 	return c.cerrado
 
+## Con qué tarjeta se llega a ese mueble.
+func tarjeta_de(c: Dictionary) -> String:
+	return "tarjeta_bunker" if c.inst.tipo == "base" else "tarjeta_boveda"
+
 const LLENOS := ["caja_fuerte", "caja_armas", "caja_municion", "caja_militar", "caja_seguridad", "oro", "dinero", "arte", "entrega", "cuerpo", "suelo"]      ## éstos siempre traen algo
 func llenar(c: Dictionary) -> Array:
 	if c.items is Array:
@@ -97,7 +102,7 @@ func llenar(c: Dictionary) -> Array:
 	var al: float = altura(c.inst)
 	if en_llave(c) and not c.inst.has_meta("premio"):            # primer mueble que se abre adentro: el premio gordo
 		c.inst.set_meta("premio", true)
-		for p in tabla().premio["bunker" if c.inst.piso == 0 else "boveda"]:
+		for p in tabla().premio["bunker" if tarjeta_de(c) == "tarjeta_bunker" else "boveda"]:
 			if p[0] == "PIEZA*":
 				out.append(["pz_" + ["mira_term", "mira_noct", "silenciador", "carg_tambor", "canon_pesado"][rng.randi() % 5], 1])
 			else:
@@ -201,7 +206,7 @@ static func calibre(arma_id: String) -> String:
 
 func cuerpo(p: Vector3, nombre: String, items: Array) -> Dictionary:
 	var c := {"i": -1, "t": "cuerpo", "p": p + Vector3(0, 0.25, 0), "yaw": 0.0, "d": [0.9, 0.4, 0.9], "alto": false, "llave": "", "cerrado": false, "hecho": false,
-		"items": items, "inst": torre.inst_en(p), "n": nombre}
+		"items": items, "inst": torre.inst_en(p), "k": torre.piso_de(p.y), "n": nombre}
 	sueltos.append(c)
 	return c
 
@@ -257,7 +262,7 @@ func _mostrar(c: Dictionary) -> void:
 func ver_piso(k: int) -> void:
 	for c in sueltos:
 		if c.get("nodo") != null and is_instance_valid(c.nodo):
-			c.nodo.visible = c.inst.piso == k
+			c.nodo.visible = c.k == k or c.inst.cubre(k)
 
 func vaciar(c: Dictionary) -> void:
 	if c.t == "suelo":
@@ -307,12 +312,13 @@ func frente(c: Dictionary) -> Vector3:
 		if suelto or not mod.frentes.has(c.i):
 			var l: Vector3 = c.inst.inv * (c.p as Vector3)
 			var yaw: float = float(c.yaw) - (PI if c.inst.giro else 0.0)
-			var de := Vector3(l.x, 0, l.z) + (Vector3(0, 0, float(c.d[2]) * 0.5 + 0.45).rotated(Vector3.UP, yaw) if not suelto else Vector3.ZERO)
-			var am: int = mod.ambiente(Vector3(l.x, 0, l.z))
+			var y0: float = (int(c.k) - c.inst.piso) * torre.ALTO          # en una doble altura, el piso donde está el mueble
+			var de := Vector3(l.x, y0, l.z) + (Vector3(0, 0, float(c.d[2]) * 0.5 + 0.45).rotated(Vector3.UP, yaw) if not suelto else Vector3.ZERO)
+			var am: int = mod.ambiente(Vector3(l.x, y0, l.z))
 			var mejor := de
 			var mv := 1e9
 			for q in mod.nav.p:
-				if absf(q.y) > 0.6 or absf(q.x - l.x) > 3.4 or absf(q.z - l.z) > 3.4:
+				if absf(q.y - y0) > 0.6 or absf(q.x - l.x) > 3.4 or absf(q.z - l.z) > 3.4:
 					continue
 				var h := (Vector3(q.x - l.x, 0, q.z - l.z)).rotated(Vector3.UP, -yaw)
 				var borde := Vector2(maxf(absf(h.x) - float(c.d[0]) * 0.5, 0.0), maxf(absf(h.z) - float(c.d[2]) * 0.5, 0.0)).length()
@@ -321,7 +327,7 @@ func frente(c: Dictionary) -> Vector3:
 					mv = v
 					mejor = q
 			if suelto:
-				c.f = c.inst.xf * Vector3(mejor.x, 0, mejor.z)
+				c.f = c.inst.xf * Vector3(mejor.x, y0, mejor.z)
 				return c.f
 			mod.frentes[c.i] = mejor
 		c.f = c.inst.xf * (mod.frentes[c.i] as Vector3)

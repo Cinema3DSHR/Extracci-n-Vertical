@@ -132,7 +132,7 @@ func quiere(b) -> Variant:
 	return c
 
 func cerradas(k: int) -> Array:
-	return valijas.filter(func(c): return not c.hecho and c.inst.piso == k)
+	return valijas.filter(func(c): return not c.hecho and c.k == k)
 
 # ------------------------------------------------------------------------------------------------ alarma
 

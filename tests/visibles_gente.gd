@@ -22,7 +22,7 @@ func _ready() -> void:
 	for a in get_tree().get_nodes_in_group("enemies"): if a != g.player: en.append(a)
 	en = en.slice(0, 5)
 	for a in get_tree().get_nodes_in_group("enemies"): a.process_mode = Node.PROCESS_MODE_DISABLED
-	g.map.set_focus(Vector3(0, k * g.map.ALTO, 0)); g.map.enfocar(k, true); g.map._escalera = false; g.map.set_process(false)
+	g.map.set_focus(Vector3(0, k * g.map.ALTO, 0)); g.map.enfocar(k, true); g.map.set_process(false)
 	await _w(3)
 	var S := []; var mal := 0; var n := 0; var t0 := Time.get_ticks_msec()
 	while n < 14 and Time.get_ticks_msec() - t0 < 45000:

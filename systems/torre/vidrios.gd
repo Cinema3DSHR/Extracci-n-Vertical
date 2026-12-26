@@ -86,8 +86,8 @@ func _de(s) -> Dictionary:
 		for q in _panios(s.mod):
 			var c: Vector3 = s.xf * (q[1] as Vector3)
 			var az := rng.randf()
-			l.append({"j": q[0], "c": c, "h": q[2], "x": q[3], "ext": absf(c.x) > 29.7 or absf(c.z) > 12.7, "st": RAJADO if az < 0.06 else NUEVO, "g": Vector2(rng.randf_range(0.2, 0.8), rng.randf_range(0.25, 0.75)), "r": rng.randf(),
-				"piso": torre.ALTO * s.piso + 0.012})
+			l.append({"j": q[0], "c": c, "h": q[2], "x": q[3], "ext": torre.da_a_la_calle(c, q[3]), "st": RAJADO if az < 0.06 else NUEVO, "g": Vector2(rng.randf_range(0.2, 0.8), rng.randf_range(0.25, 0.75)), "r": rng.randf(),
+				"piso": torre.ALTO * (s.piso + maxi(floori((q[1].y - q[2].y + 0.3) / torre.ALTO), 0)) + 0.012})
 			if az > 0.96 and not l[-1].ext:
 				l[-1].st = ROTO
 		_por[s] = {"v": l, "mm": null}

@@ -228,7 +228,7 @@ func oir_de(donde: Vector3, fuerza: float, quien) -> void:
 	if ve or not vivo or afuera:
 		return
 	var dh := Vector2(donde.x - pos().x, donde.z - pos().z).length()
-	var dp: int = absi(torre.piso_de(donde.y) - piso())
+	var dp: int = torre.losas(donde, pos())
 	var ef := dh + dp * 5.0
 	if ef > fuerza:
 		return
@@ -396,9 +396,9 @@ func _que_hago() -> Dictionary:
 		if c != null:
 			return {"t": "mueble", "c": c, "pos": m.botin.frente(c)}
 	var va = m.sucesos.quiere(self) if m.sucesos != null and not lleno else null
-	if va != null and falta > viaje + absi(k - va.inst.piso) * 7.5 + 40.0:
+	if va != null and falta > viaje + absi(k - va.k) * 7.5 + 40.0:
 		va.quien = self
-		return {"t": "mueble", "c": va, "pos": m.botin.frente(va), "hasta": m.transcurrido + 60.0 + absi(k - va.inst.piso) * 9.0}
+		return {"t": "mueble", "c": va, "pos": m.botin.frente(va), "hasta": m.transcurrido + 60.0 + absi(k - va.k) * 9.0}
 	if k < arriba and (_hechos < _cupo or lleno):                  # puerta por puerta: lo que vale de este cuarto, y después el de al lado
 		var c = _elegir_mueble(k, true) if _de_sala < 2 + roundi(q.codicia * 5.0) else null
 		if c == null:
@@ -480,7 +480,7 @@ func _elegir_mueble(k: int, aca := false) -> Variant:
 	var mio = torre.inst_en(p)
 	var am: int = torre.ambiente(p)[1]
 	for c in m.botin.sueltos:                                      # un caído, o algo tirado que valga la pena
-		if c.inst.piso != k or _vistos.has(c) or c.t == "entrega" or c.items.is_empty() or (c.get("quien") != null and c.quien != self and c.quien.vivo):
+		if c.k != k or _vistos.has(c) or c.t == "entrega" or c.items.is_empty() or (c.get("quien") != null and c.quien != self and c.quien.vivo):
 			continue
 		var d: float = p.distance_to(c.p)
 		if d < 11.0 and torre.ambiente(c.p)[1] == am and c.inst == mio and not esc.tomado(self, c.p):
@@ -492,7 +492,7 @@ func _elegir_mueble(k: int, aca := false) -> Variant:
 		for c in s.botines:
 			if c.hecho or _vistos.has(c) or (c.get("quien") != null and c.quien != self and c.quien.vivo):
 				continue
-			if m.botin.en_llave(c) and not (tiene("tarjeta_bunker") if k == 0 else tiene("tarjeta_boveda")):
+			if m.botin.en_llave(c) and not tiene(m.botin.tarjeta_de(c)):
 				continue
 			var d: float = p.distance_to(c.p)
 			if d < 9.0 and s == mio and esc.tomado(self, m.botin.frente(c)):      # ahí ya está parado (o yendo) un compañero
@@ -520,6 +520,8 @@ func _lugar_en(k: int, techo: bool) -> Vector3:
 	if techo:
 		return m.punto_heli(self)
 	var l: Array = torre.planta(k)
+	if l.is_empty():
+		return torre.boca(k, 0)
 	var s = l[randi() % l.size()]
 	if s.botines.is_empty():
 		s = l[0]
@@ -538,7 +540,7 @@ func _hacer(_dt: float) -> void:
 			if cerca or (piso() == int(plan.k) and int(plan.k) <= torre.plantas and randf() < 0.25):
 				plan = {}
 				return
-			if absi(int(plan.k) - piso()) >= 3 and not plan.has("a_pie") and esc.vivos() < 3 and torre.ascensores[0].clausurado <= 0.0:
+			if absi(int(plan.k) - piso()) >= 3 and not plan.has("a_pie") and esc.vivos() < 3 and torre.ascensores[0].clausurado <= 0.0 and torre.nucleo(piso()) != null and torre.nucleo(int(plan.k)) != null:
 				if randf() < (0.75 if absi(int(plan.k) - piso()) > 6 else 0.45) - q.sigilo * 0.35:
 					var asc = torre.ascensores[randi() % torre.ascensores.size()]
 					_viaje = {"asc": asc, "k": int(plan.k), "fase": "ir", "t": 0.0}

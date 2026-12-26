@@ -58,6 +58,8 @@ func preparar(j) -> void:
 	for c in PLAN.CONTRATOS:
 		if int(c[1]) == torre.plantas:
 			contrato = c
+	if not torre.contrato.is_empty():
+		contrato = torre.contrato
 	mult = float(contrato[4])
 	tiempo = float(contrato[3]) * 60.0
 	dura = tiempo
@@ -246,7 +248,7 @@ func _repartir() -> void:
 			var mejor := Vector3.ZERO
 			var mv := -1e9
 			for _j in 14:
-				var p: Vector3 = l[0]._lugar_en(_rng.randi_range(1, maxi(int(torre.plantas * 0.75), 1)), false)
+				var p: Vector3 = l[0]._lugar_en(torre.piso_al_azar(_rng), false)
 				var v := 60.0
 				for o in lugar_de:
 					v = minf(v, Vector2(p.x - o.x, p.z - o.z).length() + absf(p.y - o.y) * 4.0)
@@ -358,17 +360,10 @@ func _afuera(b) -> void:
 	b.a.global_position = Vector3(0, -400, 0)
 
 func _entradas() -> Array:
-	var s = torre.nucleo(0)
-	var r := []
-	for j in [8, 9, 10, 11]:
-		if j < s.mod.nav.q.size():
-			r.append(s.xf * s.mod.nav.p[s.mod.nav.q[j]])
-	return r
+	return torre.entradas()
 
 func lugar_jugador() -> Array:
-	var l := _entradas()
-	var p: Vector3 = l[_rng.randi() % l.size()] if not l.is_empty() else torre.start
-	return [p, Vector3(-p.x, 0, -p.z * 0.4)]
+	return torre.lugar_jugador(_rng)
 
 ## Entra por la puerta más lejos del jugador (nunca a la vista).
 func _entrar(b) -> void:
@@ -457,7 +452,7 @@ func _ruido(donde: Vector3, fuerza: float, quien) -> void:
 ## Lo que el jugador alcanza a oír: el HUD marca de qué lado y si es arriba o abajo.
 func _oye_el_jugador(donde: Vector3, fuerza: float, tipo: String) -> void:
 	var p: Vector3 = yo.pos()
-	var ef := Vector2(donde.x - p.x, donde.z - p.z).length() + absi(torre.piso_de(donde.y) - torre.piso_de(p.y)) * 5.0
+	var ef: float = Vector2(donde.x - p.x, donde.z - p.z).length() + torre.losas(donde, p) * 5.0
 	if ef < fuerza and ef > 1.0:
 		ruido.emit(donde, 1.0 - ef / fuerza, tipo)
 
@@ -740,7 +735,7 @@ func _pista(c: Dictionary) -> void:
 
 func _donde(d: Dictionary) -> String:
 	var a: int = d.inst.mod.ambiente(d.inst.inv * botin.frente(d))
-	return "Piso %d · %s" % [d.inst.piso, str(d.inst.mod.ambientes[a][6]) if a >= 0 else str(d.inst.mod.d.nombre)]
+	return "%s · %s" % [torre.etiqueta(d.inst, d.k), str(d.inst.mod.ambientes[a][6]) if a >= 0 else str(d.inst.mod.d.nombre)]
 
 func _abrio_llave(llave: String, quien) -> void:
 	var soy: bool = yo != null and quien == yo.a
@@ -954,7 +949,7 @@ func _process(dt: float) -> void:
 func _cambio_piso(k: int) -> void:
 	botin.ver_piso(k)
 	for b in gente:                                            # los que quedaron en un piso que se desarmó siguen con cuentas
-		if b != yo and b.activo and b.vivo and not torre.listo(b.piso()):
+		if b != yo and b.activo and b.vivo and not torre.listo_en(b.pos()):
 			_dormir(b)
 
 func _dormir(b) -> void:
@@ -976,13 +971,13 @@ func _lod(dt: float) -> void:
 		if not b.activo and b.a.process_mode != Node.PROCESS_MODE_DISABLED:
 			_dormir(b)
 		var k: int = b.piso()
-		if absi(k - mio) > 1 or not torre.listo(k):
+		if absi(k - mio) > 1 or not torre.listo_en(b.pos()):
 			if b.activo:
 				_dormir(b)
 			continue
 		var p: Vector3 = b.pos()
-		var d := Vector2(p.x - pj.x, p.z - pj.z).length() + absi(k - mio) * 5.0
-		var ojos: bool = k == mio and (_a_la_vista(b.pecho()) or _a_la_vista(b.ojo()) or bool(b.a.get_meta("asoma", false)))
+		var d: float = Vector2(p.x - pj.x, p.z - pj.z).length() + torre.losas(b.pos(), pj) * 5.0
+		var ojos: bool = torre.losas(b.pos(), pj) == 0 and (_a_la_vista(b.pecho()) or _a_la_vista(b.ojo()) or bool(b.a.get_meta("asoma", false)))
 		if d < ACTIVA_M or ojos or (b.blanco == yo and b.ve) or (b.activo and d < ACTIVA_M + 4.0):
 			l.append([d - (200.0 if ojos else 0.0), b])
 		elif b.activo:

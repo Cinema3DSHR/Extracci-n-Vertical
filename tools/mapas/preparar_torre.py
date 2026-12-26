@@ -42,7 +42,7 @@ def modulo(mod, tar):
         m = d["malla"]; crudo[zid] = d; Z[zid] = (np.array(m["v"], float).reshape(-1, 3), np.array(m["uv"], float).reshape(-1, 2), np.array(Image.open(os.path.join(tmp, zid + ".webp")).convert("RGB")))
     MAPA = json.load(open(os.path.join(JUEGO, "assets", "mapas", "nf_" + mod, "mapa.json"))); AMB = json.load(open(os.path.join(RAIZ, mod, "modulo.json")))["ambientes"]
     sanas, nh, m2, rep = coplanares.corregir(Z, [p for p in MAPA["partes"] if p["s"] == "box" and not p.get("invis")])
-    R = np.array([a["rect"] for a in AMB], float); Y = np.array([a["y"] for a in AMB], float); suma = np.zeros((len(AMB), 2, 4)); idx = {}; px = tri = ent = 0
+    R = np.array([a["rect"] for a in AMB], float); Y = np.array([a["y"] for a in AMB], float); TE = Y + np.array([a.get("alto", 3.0) for a in AMB], float); suma = np.zeros((len(AMB), 2, 4)); idx = {}; px = tri = ent = 0
     for zid, d in crudo.items():
         d.pop("malla"); d.pop("det", None); V = np.asarray(sanas[zid]).reshape(-1, 3, 3); UV = Z[zid][1].reshape(-1, 3, 2)
         a = Z[zid][2]; c = UV.mean(1); osc = a[np.clip((c[:, 1] * a.shape[0]).astype(int), 0, a.shape[0] - 1), np.clip((c[:, 0] * a.shape[1]).astype(int), 0, a.shape[1] - 1)].max(1) < 24      # enterrada en una pared y horneada en negro: afuera
@@ -51,7 +51,7 @@ def modulo(mod, tar):
         q = V.mean(1) + n * 0.10; quien = np.zeros(len(V), int); mejor = np.full(len(V), 1e9)
         for i in range(len(AMB)):                                       # el ambiente que contiene el frente de la cara; si ninguno, el más cercano
             dx = np.maximum(np.maximum(R[i, 0] - q[:, 0], q[:, 0] - R[i, 2]), 0); dz = np.maximum(np.maximum(R[i, 1] - q[:, 2], q[:, 2] - R[i, 3]), 0)
-            v = np.hypot(dx, dz) + (3.0 if AMB[i].get("ext") else 0.0) + np.maximum(Y[i] - 0.6 - q[:, 1], 0) * 2; k = v < mejor - 1e-6; quien[k] = i; mejor[k] = v[k]
+            v = np.hypot(dx, dz) + (3.0 if AMB[i].get("ext") else 0.0) + np.maximum(Y[i] - 0.6 - q[:, 1], 0) * 2 + np.maximum(q[:, 1] - TE[i] - 0.65, 0) * 2; k = v < mejor - 1e-6; quien[k] = i; mejor[k] = v[k]
         col = np.zeros((len(V) * 3, 4)); col[:, 0] = np.repeat(quien, 3) / 255.0; col[:, 3] = 1.0
         partes = [var(36, V.reshape(-1), 3), var(35, UV.reshape(-1), 2), var(37, col.reshape(-1), 4)]; raw = b"".join(partes)
         open(os.path.join(dst, zid + ".bin"), "wb").write(gzip.compress(raw, 6, mtime=0)); d["bytes"] = len(raw); d["cortes"] = [len(p) for p in partes]; d["tri"] = len(V); tri += len(V)
@@ -62,7 +62,7 @@ def modulo(mod, tar):
             ix = pie(Image.open(fx).convert("RGB").point(LUTX), 7)
             b = np.asarray(im.resize(ix.size, Image.BOX), float).min(2); c = np.asarray(ix, float); ix = Image.fromarray((c * (1 - 0.62 * np.clip((b - 236) / 16, 0, 1))[..., None]).astype("u1"))        # el vidrio de la lámpara apagada no brilla
             px += ix.width * ix.height; o = os.path.join(dst, zid + "_x.webp"); ix.save(o, "WEBP", quality=88, method=4); importar(o, 2); chica(ix, os.path.join(dst, zid + "_xb.webp"), 4); caras.append(ix)
-        util = (q[:, 1] < 2.2) & (ar > 0.004)                           # la luz que le llega a una persona: piso, paredes y muebles hasta la cabeza
+        util = (q[:, 1] - Y[quien] < 2.2) & (ar > 0.004)                           # la luz que le llega a una persona: piso, paredes y muebles hasta la cabeza
         for e, i_ in enumerate(caras):
             a = np.asarray(i_, float) / 255; c = UV.mean(1); y_ = np.clip((c[:, 1] * a.shape[0]).astype(int), 0, a.shape[0] - 1); x_ = np.clip((c[:, 0] * a.shape[1]).astype(int), 0, a.shape[1] - 1); C = a[y_, x_]
             for i in range(len(AMB)):
