@@ -25,7 +25,7 @@ varado el Expreso 47. Se hizo **de cero** y reutiliza los interiores, muebles, a
 6. Validador en 0 fallas y fotos sin hornear revisadas **antes** de gastar el horno.
 
 ## Entrar, buscar y salir
-**Contratos** (`systems/torre/plan.gd`, `MERIDIANO`): siempre el edificio entero (29 plantas y azotea, tres subsuelos). Cambian los rivales (9 a 18), el tiempo (22 a 34 min) y lo que vale el botín (×1,0 a ×2,5).
+**Contratos** (`systems/torre/plan.gd`, `MERIDIANO`): siempre el edificio entero (30 niveles, tres de ellos bajo tierra, y azotea). Cambian los rivales (9 a 18), el tiempo (22 a 34 min) y lo que vale el botín (×1,0 a ×2,5).
 
 **Seis salidas** (`systems/torre/salida.gd`, `systems/modes/salidas.gd`). El botón de la puerta, arriba a la derecha, dice cómo está cada una y lleva hasta la que elijas.
 | Salida | Dónde | Qué pide |

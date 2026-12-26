@@ -3,7 +3,7 @@
 ## 0.99.10 (en preparación) MERIDIANO, el mapa único, y partidas rápidas por modo
 ### MERIDIANO: plano del mapa nuevo
 Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, del que salgan también las partidas rápidas. La Fábrica de Vidrio Blindado se canceló.
-- Plano general con 103 sectores (30 plantas, azotea y tres subsuelos; 65.040 m²), sus puertas, escaleras y salidas en `data/mundo.json` (`tools/mundo/plano.py`); lámina en `docs/meridiano/`; reglas y estado de obra en `docs/MERIDIANO.md`.
+- Plano general con 103 sectores (30 niveles, tres de ellos bajo tierra, y azotea; 65.040 m²), sus puertas, escaleras y salidas en `data/mundo.json` (`tools/mundo/plano.py`); lámina en `docs/meridiano/`; reglas y estado de obra en `docs/MERIDIANO.md`.
 - **Trece sectores anchos nuevos:** supermercado y su depósito, banco, bowling, pileta, cine, gimnasio, laboratorio, electrónica, muelles, sala de máquinas, armería y terraza. Más la estación del EXPRESO 47 bajo la torre, el estacionamiento y la galería de dos pisos.
 - **EXTRACCIÓN ya es MERIDIANO:** el edificio entero en los seis contratos; cambian los rivales (9 a 18), el tiempo y lo que vale el botín.
 - **Seis salidas:** helicóptero, tren (hay que darle paso), auto (con su llave; de uno a tres por partida), portón de los muelles, persiana de la entrada y tirolesa. Los rivales usan las mismas. Un botón muestra cómo está cada una y guía hasta la elegida.

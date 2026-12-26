@@ -58,8 +58,8 @@ tor = os.path.join(M, "nightfall", "modulos.json")                    # MERIDIAN
 if os.path.exists(tor):
     fotos = sorted((os.path.basename(f)[10:-5] for f in glob.glob(os.path.join(F, "nightfall_*.webp"))), key=lambda f: (f != "portada", f))
     out["orden"].insert(0, "nightfall")
-    out["mapas"]["nightfall"] = {"nombre": "MERIDIANO", "lema": "Un centro comercial entero, una torre de treinta pisos encima y una estación de tren abajo. Seis maneras de salir.",
+    out["mapas"]["nightfall"] = {"nombre": "MERIDIANO", "lema": "Un centro comercial entero, una torre encima y una estación de tren abajo. Treinta niveles y seis maneras de salir.",
         "lugar": "Centro financiero · medianoche", "patron": "Elegí la salida antes de llenar la mochila.", "modo": "incursion", "jugadores": [9, 18], "fotos": fotos or ["portada"], "torre": True,
-        "plano": {"rect": [-34, -18, 68, 36], "amb": [], "muros": [], "niv": [0], "zonas": [], "bases": {}}, "ambientes": 103, "niveles": 33, "bombas": 0, "zonas": 0}
+        "plano": {"rect": [-34, -18, 68, 36], "amb": [], "muros": [], "niv": [0], "zonas": [], "bases": {}}, "ambientes": 103, "niveles": 31, "bombas": 0, "zonas": 0}
 p = os.path.join(R, "data", "mapas.json"); json.dump(out, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
 print("data/mapas.json · %.0f KB ·" % (os.path.getsize(p) / 1024), ", ".join("%s %d muros %d fotos" % (k, len(v["plano"]["muros"]), len(v["fotos"])) for k, v in out["mapas"].items()))
