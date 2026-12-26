@@ -103,6 +103,7 @@ class Modulo(Mapa):
             k = min(3.0, max(1.0, (1.35 + 1.15 * sp) / E))
             for q in l: q["e"] = _r(q["e"] * k, 1)
     def cerrar(s, **extra):
+        if getattr(s, "base", None): despejar(s)
         s.interruptores(); __import__("vestir").vestir(s); s.sin_pisadas(); s.nivelar()
         if s.zf: s.zonas_fijas = s.zf
         for l in s.luces:                                       # al cortar la luz siguen pantallas, neones y emergencia; las lámparas (blancas y cálidas) no
@@ -112,12 +113,32 @@ class Modulo(Mapa):
                    "cielo": {"hdri": "qwantani_night_puresky", "fuerza": 0.16, "azimut": 140, "tope": 1.2, "tinte": [0.45, 0.72, 1.55]}, "relleno": 0.15, "expo": 0.9, "expo_apagada": 1.3, "filtrar": 50, "luz_k": 3.2, **extra}
         s.guardar()
 
+# Alas de la base de MERIDIANO (torre_base.py): la misma ala con puertas a los sectores de al lado y ventanas sólo donde hay calle.
+BASE = {}                                    # ala → {"calle": "norte" | "sur" | None, "puertas": [(x, z, ancho, alto, hoja o None)]}
+def despejar(M):
+    """Saca los muebles enteros (y su botín) que quedaron delante de una puerta de la base."""
+    fuera = set(); D = []
+    for (x, z, w, h, hoja) in M.base["puertas"]:
+        v = abs(x) > 29.9; f = 1.35; D.append((x - f, z - w / 2 - 0.15, x + f, z + w / 2 + 0.15) if v else (x - w / 2 - 0.15, z - f, x + w / 2 + 0.15, z + f))
+    def toca(cx, cz, tx, tz, rot):
+        r = math.radians(rot); ex, ez = abs(tx / 2 * math.cos(r)) + abs(tz / 2 * math.sin(r)), abs(tx / 2 * math.sin(r)) + abs(tz / 2 * math.cos(r)); return any(cx - ex < d[2] and cx + ex > d[0] and cz - ez < d[3] and cz + ez > d[1] for d in D)
+    for p in M.partes:
+        if "g" in p and "c" in p and "t" in p and p["y0"] < 2.1 and toca(p["c"][0], p["c"][1], p["t"][0], p["t"][2], p.get("rot", 0)): fuera.add(p["g"])
+    n = len(M.partes); M.partes[:] = [p for p in M.partes if p.get("g") not in fuera or "g" not in p]; b = len(M.botines); M.botines[:] = [q for q in M.botines if not toca(q["c"][0], q["c"][2], q["d"][0], q["d"][2], q["r"])]
+    if fuera: print("  %s: %d muebles y %d botines fuera del paso" % (M.id, len(fuera), b - len(M.botines)))
 def nuevo_ala(id, nombre, semilla, tema=""):
-    M = Modulo(id, nombre, [5, -14, 26, 28], "ala", semilla, tema); M.portales = [(6.0, 0, -PA), (6.0, 0, PA)]
-    M.equipo("A", 90, 0, [(7.0, -PA)]); M.equipo("B", 90, 0, [(7.0, PA)])
+    B_ = BASE.get(id); M = Modulo(id + ("_b" if B_ else ""), nombre, [5, -14, 26, 28], "ala", semilla, tema); M.portales = [(6.0, 0, -PA), (6.0, 0, PA)]
+    M.base = B_; M.equipo("A", 90, 0, [(7.0, -PA)]); M.equipo("B", 90, 0, [(7.0, PA)])
     for z in (-PA, PA): M.piso(5.88, z - 0.8, 6.0, z + 0.8, 0, "hormigon_piso", "Umbral", 0.1, visible=False)
     return M
 def ventanas_ala(M, este=(), norte=(), sur=(), w=2.6, ant=0.75):
+    if M.base:
+        este = (); norte = norte if M.base["calle"] == "norte" else (); sur = sur if M.base["calle"] == "sur" else ()
+        for (x, z, an, al, hoja) in M.base["puertas"]:
+            if hoja: M.pv(x, z, an, hoja, alto=al, hojas=2 if an > 1.5 else 1)
+            else: M.paso(x, z, an, al)
+            v = abs(x) > 29.9; e = sorted((x, x + 0.15)) if v else sorted((z, z + math.copysign(0.15, z))); r = (e[0], z - an / 2, e[1], z + an / 2) if v else (x - an / 2, e[0], x + an / 2, e[1])
+            M.piso(*r, 0, "hormigon_piso", "Umbral", 0.1, visible=False); M.enganches.append({"rect": [_r(r[0] - 0.3), _r(r[1] - 0.3), _r(r[2] + 0.3), _r(r[3] + 0.3)], "y": 0}); M.portales.append((x, 0, z))
     for z in este: M.ventanal(30, z, w, ant)
     for x in norte: M.ventanal(x, -13, w, ant)
     for x in sur: M.ventanal(x, 13, w, ant)

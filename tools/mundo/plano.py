@@ -22,9 +22,9 @@ pon("deposito_super", "CÁMARAS FRÍAS Y DEPÓSITO", "t", -60, 13, 30, 26, -1, d
 pon("muelles", "MUELLES DE CARGA", "t", 30, 13, 30, 26, -1, dentro="Tres dársenas con camión, contenedores, aduana, oficina de despacho", rapidas=["bomba", "duelo"], botin="cajas sin abrir")
 pon("tecnica", "SALA DE MÁQUINAS", "t", -60, -13, 30, 26, -1, dentro="Generadores, transformadores, bombas de agua, aire, tableros: acá se corta y se devuelve la luz", rapidas=["conquista", "colina"], botin="herramientas, electrónica")
 pon("armeria", "SEGURIDAD Y ARMERÍA", "s", 30, -13, 30, 26, -1, dentro="Vestuario de guardias, celdas, polígono de tiro, armería con reja, búnker con tarjeta", rapidas=["bomba", "caza"], botin="armas, munición, el búnker")
-pon("archivo", "ARCHIVO", "a", -30, -13, 24, 26, -1, 1, "hecho", "deposito", 1, "Archivo y depósito", botin="papeles, cajas")
-pon("nucleo_s", "NÚCLEO", "n", -6, -13, 12, 26, -1, 1, "hecho", "nucleo_c", 0)
-pon("datos", "CENTRO DE DATOS", "t", 6, -13, 24, 26, -1, 1, "hecho", "datos", 0, "Servidores y monitoreo", ["duelo"], "discos, computadoras")
+pon("archivo", "ARCHIVO", "a", -30, -13, 24, 26, -1, 1, "hecho", "deposito_b", 1, "Archivo y depósito", botin="papeles, cajas")
+pon("nucleo_s", "NÚCLEO", "n", -6, -13, 12, 26, -1, 1, "hecho", "nucleo_s", 0)
+pon("datos", "CENTRO DE DATOS", "t", 6, -13, 24, 26, -1, 1, "hecho", "datos_b", 0, "Servidores y monitoreo", ["duelo"], "discos, computadoras")
 # ---------------------------------------------------------------- planta baja
 pon("galeria_o", "GALERÍA CENTRAL OESTE", "c", -30, 13, 30, 26, 0, 2, dentro="Patio de doble altura con fuente y escaleras mecánicas; relojería, ropa, electrónica, farmacia en dos pisos", rapidas=["todos", "conquista", "duelo"], botin="vitrinas y cajas registradoras")
 pon("galeria_e", "GALERÍA CENTRAL ESTE", "c", 0, 13, 30, 26, 0, 2, dentro="Entrada principal, patio de comidas en el balcón, joyería, librería, juguetería, cafés", rapidas=["todos", "conquista", "duelo"], botin="joyería")
@@ -32,17 +32,17 @@ pon("super", "SUPERMERCADO", "c", -60, 13, 30, 26, 0, dentro="Góndolas, cajas, 
 pon("banco", "BANCO MERIDIANO", "c", 30, 13, 30, 26, 0, dentro="Hall con cajeros, cajas, oficinas, bóveda", rapidas=["maletin", "bomba"], botin="la bóveda, los cajeros")
 pon("pileta", "PILETA Y SAUNA", "o", -60, -13, 30, 26, 0, dentro="Pileta de 16 m, sauna, vestuarios, duchas, bar", rapidas=["colina", "duelo"], botin="casilleros")
 pon("bolera", "BOWLING Y JUEGOS", "o", 30, -13, 30, 26, 0, dentro="Seis pistas, salón de videojuegos, billares, barra", rapidas=["todos", "colina"], botin="caja del salón, premios")
-pon("clinica", "CENTRO MÉDICO", "l", -30, -13, 24, 26, 0, 1, "hecho", "clinica", 1, "Guardia, consultorios, quirófano", ["duelo"], "medicinas")
-pon("nucleo_0", "HALL DE LA TORRE", "n", -6, -13, 12, 26, 0, 1, "hecho", "nucleo_a", 0)
-pon("club", "CLUB", "o", 6, -13, 24, 26, 0, 1, "hecho", "club", 0, "Pista, barra, reservados", ["colina"], "caja, bebidas")
+pon("clinica", "CENTRO MÉDICO", "l", -30, -13, 24, 26, 0, 1, "hecho", "clinica_b", 1, "Guardia, consultorios, quirófano", ["duelo"], "medicinas")
+pon("nucleo_0", "HALL DE LA TORRE", "n", -6, -13, 12, 26, 0, 1, "hecho", "nucleo_0", 0)
+pon("club", "CLUB", "o", 6, -13, 24, 26, 0, 1, "hecho", "club_b", 0, "Pista, barra, reservados", ["colina"], "caja, bebidas")
 # ---------------------------------------------------------------- 1.er piso (la galería ocupa los dos)
 pon("cine", "CINE", "o", -60, 13, 30, 26, 1, dentro="Hall con candy bar, dos salas en pendiente, cabina de proyección", rapidas=["caza", "duelo"], botin="caja, cabina")
 pon("gimnasio", "GIMNASIO", "o", -60, -13, 30, 26, 1, dentro="Máquinas, ring, vestuarios, ventanal a la pileta", rapidas=["duelo"], botin="casilleros")
 pon("laboratorio", "LABORATORIOS", "l", 30, -13, 30, 26, 1, dentro="Pasillo vidriado, salas limpias, observación, muestras, esclusa", rapidas=["conquista", "bomba", "duelo"], botin="muestras, electrónica")
 pon("electronica", "HIPER ELECTRÓNICA", "c", 30, 13, 30, 26, 1, dentro="Salón con pantallas, cámaras, consolas, servicio técnico, depósito", rapidas=["duelo", "todos"], botin="electrónica")
-pon("banco_ofi", "OFICINAS DEL BANCO", "a", -30, -13, 24, 26, 1, 1, "hecho", "banco", 1, "Cajas de seguridad y bóveda chica", ["maletin"], "cajas de seguridad")
-pon("nucleo_1", "NÚCLEO", "n", -6, -13, 12, 26, 1, 1, "hecho", "nucleo_b", 0)
-pon("oficinas", "OFICINAS", "a", 6, -13, 24, 26, 1, 1, "hecho", "oficinas", 0, "Planta abierta, gerencia, reuniones", ["duelo"], "computadoras")
+pon("banco_ofi", "OFICINAS DEL BANCO", "a", -30, -13, 24, 26, 1, 1, "hecho", "banco_b", 1, "Cajas de seguridad y bóveda chica", ["maletin"], "cajas de seguridad")
+pon("nucleo_1", "NÚCLEO", "n", -6, -13, 12, 26, 1, 1, "hecho", "nucleo_1", 0)
+pon("oficinas", "OFICINAS", "a", 6, -13, 24, 26, 1, 1, "hecho", "oficinas_b", 0, "Planta abierta, gerencia, reuniones", ["duelo"], "computadoras")
 # ---------------------------------------------------------------- 2.º piso: el techo de la base y donde arranca la torre
 pon("terraza", "TERRAZA JARDÍN", "e", -60, 13, 120, 26, 2, dentro="Claraboya del patio, jardín, máquinas de aire, tirolesa a la torre chica", rapidas=["franco"], botin="mochilas de tiradores")
 # La torre: pisos 2 a 26 (con los 3 subsuelos, la planta baja y el primero, 30 pisos; dueño, 26/12/2026: «al menos 20… hasta 30»). Seis barrios: cada uno tiene su botín, su
@@ -63,21 +63,21 @@ NUEVAS = {"restaurante", "penthouse"}; HECHAS = {"hotel", "deptos", "oficinas", 
 for bn, p0, p1, pisos in BARRIOS:
     assert len(pisos) == p1 - p0 + 1, bn
     for k, par in enumerate(pisos):
-        n = p0 + k; pon("nucleo_%d" % n, "NÚCLEO", "n", -6, -13, 12, 26, n, 1, "hecho", "nucleo_" + ("c" if bn.startswith("PISOS") else "b" if bn in ("OFICINAS", "SANATORIO") else "a"), 0)
+        n = p0 + k; pon("nucleo_%d" % n, "NÚCLEO", "n", -6, -13, 12, 26, n, 1, "hecho", "nucleo_" + ("2" if n == 2 else "c" if bn.startswith("PISOS") else "b" if bn in ("OFICINAS", "SANATORIO") else "a"), 0)
         for lado, m in enumerate(par):
             q = m.split("_")[0]; a = ALAS[q]; pon("t%02d_%s" % (n, "oe"[lado]), a[0], a[1], -30 if lado == 0 else 6, -13, 24, 26, n, 1, "nuevo" if q in NUEVAS else "hecho" if m in HECHAS else "version", m, 1 - lado, a[2], (), a[3]); S[-1]["barrio"] = bn
 pon("azotea", "AZOTEA Y HELIPUERTO", "e", -30, -13, 60, 26, TORRE[1] + 1, 1, "hecho", "azotea", 0, "Helipuerto, máquinas de aire", ["franco"], "")
 # ---------------------------------------------------------------- por dónde se pasa de un sector a otro: (a, b, x, z, eje de la pared, ancho, alto, qué hoja lleva)
 # Sale de acá para los DOS lados: cada módulo pide sus huecos con huecos(id) y así siempre coinciden. eje v = pared que corre en z (se cruza en x) · h = corre en x.
-PASOS = [("tecnica", "archivo", -30, -6.5, "v", 1.8, 2.4, "cortafuego"), ("tecnica", "deposito_super", -45, 13, "h", 2.4, 2.5, "cortafuego"), ("deposito_super", "cochera_o", -30, 21.5, "v", 4.0, 2.7, "persiana"), ("deposito_super", "cochera_o", -30, 33, "v", 1.6, 2.3, "cortafuego"),
+PASOS = [("tecnica", "archivo", -30, -9.5, "v", 1.8, 2.4, "cortafuego"), ("tecnica", "deposito_super", -45, 13, "h", 2.4, 2.5, "cortafuego"), ("deposito_super", "cochera_o", -30, 21.5, "v", 4.0, 2.7, "persiana"), ("deposito_super", "cochera_o", -30, 33, "v", 1.6, 2.3, "cortafuego"),
  ("cochera_o", "cochera_e", 0, 21.5, "v", 5.0, 2.7, "persiana"), ("cochera_o", "cochera_e", 0, 32, "v", 4.4, 2.7, "persiana"), ("cochera_e", "muelles", 30, 21.5, "v", 4.0, 2.7, "persiana"), ("cochera_e", "muelles", 30, 33, "v", 1.6, 2.3, "cortafuego"),
  ("muelles", "armeria", 45, 13, "h", 2.4, 2.5, "blindada"), ("datos", "armeria", 30, 6.5, "v", 1.8, 2.4, "blindada"), ("nucleo_s", "cochera_o", -3, 13, "h", 1.8, 2.4, "cortafuego"), ("nucleo_s", "cochera_e", 3, 13, "h", 1.8, 2.4, "cortafuego"), ("archivo", "cochera_o", -18, 13, "h", 1.4, 2.3, "metal"), ("datos", "cochera_e", 18, 13, "h", 1.4, 2.3, "metal"),
  ("pileta", "clinica", -30, 6.5, "v", 1.8, 2.4, "vidrio"), ("pileta", "super", -45, 13, "h", 1.8, 2.4, "metal"), ("super", "galeria_o", -30, 26, "v", 5.0, 2.8, "persiana"), ("super", "galeria_o", -30, 36, "v", 1.6, 2.3, "metal"), ("galeria_o", "galeria_e", 0, 23, "v", 19.0, 6.6, "abierto"),
- ("galeria_e", "banco", 30, 26, "v", 3.0, 2.8, "persiana"), ("galeria_e", "banco", 30, 36, "v", 1.6, 2.3, "blindada"), ("banco", "bolera", 45, 13, "h", 1.8, 2.4, "metal"), ("club", "bolera", 30, 6.5, "v", 1.8, 2.4, "metal"), ("nucleo_0", "galeria_o", -3, 13, "h", 2.4, 2.6, "vidrio"), ("nucleo_0", "galeria_e", 3, 13, "h", 2.4, 2.6, "vidrio"),
+ ("galeria_e", "banco", 30, 26, "v", 3.0, 2.8, "persiana"), ("galeria_e", "banco", 30, 36, "v", 1.6, 2.3, "blindada"), ("banco", "bolera", 45, 13, "h", 1.8, 2.4, "metal"), ("club", "bolera", 30, 10, "v", 1.8, 2.4, "metal"), ("nucleo_0", "galeria_o", -3, 13, "h", 2.4, 2.6, "vidrio"), ("nucleo_0", "galeria_e", 3, 13, "h", 2.4, 2.6, "vidrio"),
  ("clinica", "galeria_o", -18, 13, "h", 1.8, 2.4, "vidrio"), ("club", "galeria_e", 18, 13, "h", 1.8, 2.4, "metal"),
  ("gimnasio", "banco_ofi", -30, 6.5, "v", 1.8, 2.4, "vidrio"), ("gimnasio", "cine", -45, 13, "h", 1.8, 2.4, "metal"), ("cine", "galeria_o", -30, 26, "v", 4.0, 2.7, "persiana"), ("galeria_e", "electronica", 30, 26, "v", 4.0, 2.7, "persiana"), ("electronica", "laboratorio", 45, 13, "h", 1.8, 2.4, "blindada"), ("oficinas", "laboratorio", 30, 6.5, "v", 1.8, 2.4, "blindada"),
- ("nucleo_1", "galeria_o", -3, 13, "h", 1.8, 2.4, "vidrio"), ("nucleo_1", "galeria_e", 3, 13, "h", 1.8, 2.4, "vidrio"), ("banco_ofi", "galeria_o", -18, 13, "h", 1.4, 2.3, "metal"), ("oficinas", "galeria_e", 18, 13, "h", 1.4, 2.3, "metal"),
- ("nucleo_2", "terraza", -3, 13, "h", 1.8, 2.4, "vidrio"), ("nucleo_2", "terraza", 3, 13, "h", 1.8, 2.4, "vidrio")]
+ ("nucleo_1", "galeria_o", -4.4, 13, "h", 1.5, 2.4, "vidrio"), ("nucleo_1", "galeria_e", 3, 13, "h", 1.8, 2.4, "vidrio"), ("banco_ofi", "galeria_o", -18, 13, "h", 1.4, 2.3, "metal"), ("oficinas", "galeria_e", 18, 13, "h", 1.4, 2.3, "metal"),
+ ("nucleo_2", "terraza", -4.4, 13, "h", 1.5, 2.4, "vidrio"), ("nucleo_2", "terraza", 3, 13, "h", 1.8, 2.4, "vidrio")]
 # escaleras que cruzan de un sector al de arriba o al de abajo: (abajo, arriba, rectángulo del hueco, x y z del pie, x y z de la llegada)
 CAJAS = [("subte", "cochera_o", [-29, 34.5, 9.5, 4.5]), ("subte", "cochera_e", [19.5, 34.5, 9.5, 4.5]), ("deposito_super", "super", [-59.5, 34, 4, 4.5]), ("super", "cine", [-59.5, 34, 4, 4.5]), ("cine", "terraza", [-59.5, 34, 4, 4.5]), ("muelles", "banco", [55.5, 34, 4, 4.5]), ("banco", "electronica", [55.5, 34, 4, 4.5]), ("electronica", "terraza", [55.5, 34, 4, 4.5])]
 def sector(id): return next(s for s in S if s["id"] == id)

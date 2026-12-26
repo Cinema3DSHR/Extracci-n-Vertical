@@ -16,24 +16,26 @@ def puertas_nucleo(M, esc="metal"):
     for a, b in (("Hall", "Lateral oeste"), ("Hall", "Lateral este"), ("Hall sur", "Lateral oeste"), ("Hall sur", "Lateral este")): P.abierto(a, b)
     M.pv(-2.5, -10, 1.3, esc); M.pv(2.5, 10, 1.3, esc, abre=-1)
     P.puerta(0, -2, 1.3, "puerta", 2.2); P.puerta(0, 2, 1.3, "puerta", 2.2)
-def escaleras(M, sube=True, m="peldano_hormigon", estr="hormigon_claro", pared="pared_gris", luz=NEU, e=26):
+def escaleras(M, sube=True, m="peldano_hormigon", estr="hormigon_claro", pared="pared_gris", luz=NEU, e=26, cuales="AB", palier=()):
     """Dos escaleras en U, giradas 180° una de la otra. Descanso del piso: x −3,42…−1,55 (A). Tramo 1 al fondo, tramo 2 contra el hall."""
-    for s, n in ((1, "A"), (-1, "B")):
+    for s, n in ((1, "A"), (-1, "B")):                          # palier: escaleras cuyo descanso de abajo sigue en la habitación de al lado
+        if n not in cuales: continue
         q = lambda x0, z0, x1, z1: (min(x0 * s, x1 * s), min(z0 * s, z1 * s), max(x0 * s, x1 * s), max(z0 * s, z1 * s)); D = lambda l: l if s > 0 else {"e": "o", "o": "e", "n": "s", "s": "n"}[l]
-        M.piso(*q(-3.42, -12.9, -1.55, -10.0), 0, "hormigon_piso", "Descanso " + n, 0.2, "hormigon_claro")
+        M.piso(*q(-2.0 if n in palier else -3.42, -12.9, -1.55, -10.0), 0, "hormigon_piso", "Descanso " + n, 0.2, "hormigon_claro")
         if sube:
             M.piso(*q(1.55, -12.9, 2.92, -10.08), PISO / 2, "hormigon_piso", "Entrepiso " + n, 0.2, "hormigon_claro")
             M.escalera(*q(-1.55, -12.88, 1.55, -11.58), 0, PISO / 2, D("e"), "hormigon", m, estr, "der", n="Escalera %s 1" % n, abajo=False); M.escalera(*q(-1.55, -11.38, 1.55, -10.10), PISO / 2, PISO, D("o"), "hormigon", m, estr, "der", n="Escalera %s 2" % n, abajo=False)
             M.piso(*q(-3.42, -12.9, -1.55, -10.0), PISO, "hormigon_piso", "Descanso alto " + n, 0.2, visible=False)
             M.enganches.append({"rect": [_r(v) for v in q(-3.5, -13, -1.4, -10)], "y": PISO})
             # paredes de la caja entre el cielorraso y el piso de arriba
-            x0, z0, x1, z1 = q(-3.5, -13, 3, -10); M.pared("h", z0, x0 - 0.08, x1 + 0.08, ALTO, PISO - ALTO, pared, 0.16); M.pared("h", z1, x0 - 0.08, x1 + 0.08, ALTO, PISO - ALTO, pared, 0.16); M.pared("v", x0, z0, z1, ALTO, PISO - ALTO, pared, 0.16); M.pared("v", x1, z0, z1, ALTO, PISO - ALTO, pared, 0.16)
+            x0, z0, x1, z1 = q(-2.0 if n in palier else -3.5, -13, 3, -10); M.pared("h", z0, x0 - 0.08, x1 + 0.08, ALTO, PISO - ALTO, pared, 0.16); M.pared("h", z1, x0 - 0.08, x1 + 0.08, ALTO, PISO - ALTO, pared, 0.16); M.pared("v", x0, z0, z1, ALTO, PISO - ALTO, pared, 0.16); M.pared("v", x1, z0, z1, ALTO, PISO - ALTO, pared, 0.16)
             M.caja(2.86 * s, -11.48 * s, 2.0 + 1.8, 0.08, 0.22, 1.2, "metal_pintado", False, 0, "luminaria"); M.caja(2.81 * s, -11.48 * s, 2.03 + 1.8, 0.03, 0.16, 1.1, "panel_luz", False, 0, "luminaria"); M.luz("foco", 2.5 * s, -11.48 * s, 3.2, e, list(luz), 7)
         # el hueco: baranda del lado del descanso donde empieza el tramo que baja (el de arriba ya no sigue)
         M.caja(-3.36 * s, -11.5 * s, 2.5, 0.06, 0.2, 0.9, "panel_luz", False, 0, "luminaria"); M.luz("foco", -3.1 * s, -11.5 * s, 2.4, e * 0.7, list(luz), 6)
-def bajo_escalera(M):
+def bajo_escalera(M, cuales="AB"):
     """Planta 0: no hay escalera que baje, así que el hueco lleva piso y queda un escondite bajo el segundo tramo (el primero, cerrado con una pared en diagonal)."""
     for s in (1, -1):
+        if "AB"[s < 0] not in cuales: continue
         q = lambda x0, z0, x1, z1: (min(x0 * s, x1 * s), min(z0 * s, z1 * s), max(x0 * s, x1 * s), max(z0 * s, z1 * s))
         M.piso(*q(-1.55, -12.9, 2.92, -10.08), 0, "hormigon_piso", "Bajo escalera", 0.2, "hormigon_claro")
         per = [(-1.10, 0.0), (2.92, 0.0), (2.92, 1.62), (1.55, 1.60)]; n = len(per)
