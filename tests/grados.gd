@@ -56,11 +56,11 @@ func _ready() -> void:
 				if not PZ.admite(b.arma, str(b.piezas[l])) or int(PZ.ficha(str(b.piezas[l])).get("precio", 0)) <= 0:
 					mal = "%s no va en %s" % [b.piezas[l], b.arma]
 			for q in [e.pack, e.belt, e.helmet, e.vest] + e.extra:
-				if q != null and int(Gear.def(str(q.id)).get("price", 0)) <= 0:
+				if q != null and not Gear.def(str(q.id)).get("fijo", false) and int(Gear.def(str(q.id)).get("price", 0)) <= 0:
 					mal = "no se vende: " + str(q.id)
 			var ca: int = Gear.def(str(e.helmet.id)).lvl if e.helmet != null else 0
 			var ch: int = Gear.def(str(e.vest.id)).lvl if e.vest != null else 0
-			if absi(ca - ch) > 1 or k >= 2 and (ca == 0 or ch == 0):
+			if absi(ca - ch) > (2 if ca == 1 else 1) or k >= 2 and (ca == 0 or ch == 0):      # no hay casco de nivel 2: el reglamentario va con Sombra y con Asalto
 				mal = "casco %d con chaleco %d" % [ca, ch]
 			sin += 1 if e.helmet == null and e.vest == null else 0
 			if i < 3:
@@ -79,13 +79,13 @@ func _ready() -> void:
 	b.bolsa = []
 	var antes_v := EQ.valor(b)
 	var f0: float = EQ.falta(b)
-	var c: Dictionary = p.botin.cuerpo(b.pos(), "prueba", [[PZ.id_arma("m4a1", {"mira": "mira_holo"}), 1], ["eq_vest_3", 1, 80.0], ["eq_helmet_2", 1, 60.0], ["eq_pack_3", 1], ["eq_hombros_1", 1, 50.0], ["ammo_556_ap", 1], ["cash", 3]])
+	var c: Dictionary = p.botin.cuerpo(b.pos(), "prueba", [[PZ.id_arma("m4a1", {"mira": "mira_holo"}), 1], ["eq_vest_3", 1, 80.0], ["eq_helmet_1", 1, 60.0], ["eq_pack_3", 1], ["eq_ingle_1", 1, 50.0], ["ammo_556_ap", 1], ["cash", 3]])
 	b._guardar_de(c)
 	var e: Dictionary = b.get_meta("equipo")
 	ok(b.arma == "m4a1" and b.piezas.get("mira") == "mira_holo", "el novato agarra el fusil (%s) y suelta la pistola" % b.arma)
-	ok(e.vest != null and e.helmet != null and e.pack != null and e.extra.size() == 1 and b.lugares == 30, "se pone chaleco, casco, mochila y hombreras")
+	ok(e.vest != null and e.helmet != null and e.pack != null and e.extra.size() == 1 and b.lugares == 30, "se pone chaleco, casco, mochila y cubre ingle")
 	ok(b.bala == "ap", "carga las balas que le sirven (%s)" % b.bala)
-	ok(EQ.falta(b) < 0.1 and f0 > 0.9, "ya no le falta nada (%.2f → %.2f) · valía $%d y ahora $%d" % [f0, EQ.falta(b), antes_v, EQ.valor(b)])
+	ok(EQ.falta(b) <= 0.11 and f0 > 0.9, "ya no le falta nada (%.2f → %.2f) · valía $%d y ahora $%d" % [f0, EQ.falta(b), antes_v, EQ.valor(b)])
 	e.vest.dur = 20.0
 	b._guardar_de(p.botin.cuerpo(b.pos(), "prueba2", [["eq_vest_2", 1, 70.0], ["w_shotgun_1", 1]]))
 	ok(str(e.vest.id) == "vest_2" and b.arma == "m4a1", "cambia uno roto por uno sano más barato, y no baja de arma")

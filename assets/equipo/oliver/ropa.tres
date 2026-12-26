@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://systems/render/oliver.gdshader" id="1_20wt0"]
+[ext_resource type="CompressedTexture2DArray" path="res://assets/equipo/oliver/dibujo.webp" id="2_upr8v"]
+[ext_resource type="CompressedTexture2DArray" path="res://assets/equipo/oliver/relieve.webp" id="3_r4p5x"]
+[ext_resource type="Texture2D" path="res://assets/equipo/oliver/colores.res" id="4_8tfxr"]
+[ext_resource type="CompressedTexture2DArray" path="res://assets/equipo/oliver/telas.webp" id="5_v6cx6"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_20wt0")
+shader_parameter/dibujo = ExtResource("2_upr8v")
+shader_parameter/relieve = ExtResource("3_r4p5x")
+shader_parameter/telas = ExtResource("5_v6cx6")
+shader_parameter/tabla = ExtResource("4_8tfxr")
+shader_parameter/pal = PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+shader_parameter/oculto = null
+shader_parameter/traje = Vector4(0, 0, 0, 0)
+shader_parameter/accesorio = Vector4(0, 0, 0, 0)

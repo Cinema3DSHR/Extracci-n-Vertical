@@ -290,25 +290,10 @@ static func pump_frame(w: Firearm, xf: Transform3D, c: float) -> Dictionary:
 
 # ------------------------------------------------------------------------------------------------ SACAR / GUARDAR
 
-const FUNDA := Vector3(0.140, 0.066, 0.006)    ## pistola guardada, desde la cadera derecha (m): hacia afuera, la empuñadura hacia abajo y el cañón hacia adelante (adentro de assets/equipo/funda_1)
-## Dónde queda el arma guardada: fusil cruzado en la espalda (boca arriba, de plano), pistola en la funda del muslo derecho.
+## Dónde queda el arma guardada: fusil cruzado en la espalda (boca arriba, de plano), pistola en la funda del cinturón.
 static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
-	var r: Vector3 = B.r
-	var fwd := Vector3.UP.cross(r).normalized()
 	if w.is_pistol:
-		# por los huesos de la cadera y el muslo (no por la mira): con el cuerpo de costado la pistola quedaba colgada delante de la pierna
-		var sq: Skeleton3D = a.skel
-		var gq := sq.global_transform
-		var md: Vector3 = gq * sq.get_bone_global_pose(sq.find_bone(P + "RightUpLeg")).origin
-		var mi: Vector3 = gq * sq.get_bone_global_pose(sq.find_bone(P + "LeftUpLeg")).origin
-		var ro: Vector3 = gq * sq.get_bone_global_pose(sq.find_bone(P + "RightLeg")).origin
-		var ab := (ro - md).normalized()
-		var fu := (md - mi) - ab * (md - mi).dot(ab)
-		fu = fu.normalized()
-		var ad := fu.cross(ab).normalized() * (1.0 if fu.cross(ab).dot(Vector3.UP.cross(md - mi)) >= 0.0 else -1.0)
-		var bp := Basis.looking_at(ab, ad)
-		var gr: Vector3 = bp * w.grip
-		return Transform3D(bp, md + fu * (FUNDA.x * float(a.get_meta("funda", 1.0)) - gr.dot(fu)) + ab * (FUNDA.y - gr.dot(ab)) + ad * (FUNDA.z - (bp * w.muzzle).dot(ad)))
+		return EQUIPO.en_funda(a, w)
 	# en el marco del PECHO (no del mundo): agachado o inclinado, el fusil sigue la espalda y no se clava en la cintura
 	var sk: Skeleton3D = a.skel
 	var gx := sk.global_transform
@@ -319,7 +304,7 @@ static func stowed_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	var cf := cu.cross(cr).normalized()
 	var mid := (w.muzzle + w.butt) * 0.5
 	var lado := -1.0 if a.weapons.get("back") == w else 1.0      # la segunda arma larga va del otro lado
-	if a.has_meta("mochila_w") and a.skel.has_node("Equipo_pack"):
+	if a.has_meta("mochila"):
 		return EQUIPO.al_costado(a, w, lado)
 	var dir := (cu * 0.93 + cr * 0.34 * lado).normalized()   # más vertical (~20°): la culata ya no asoma junto al brazo izquierdo con la pistola en la mano
 	var b := Basis.looking_at(dir, cf.cross(dir).normalized())

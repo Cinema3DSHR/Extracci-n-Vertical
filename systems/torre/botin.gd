@@ -157,9 +157,8 @@ func _sumar(out: Array, id: String, n: int, al: float) -> void:
 			id = "pz_" + _por_nivel(PZ.ids(), func(i): return int(PZ.ficha(i).tier), suerte(al))
 			n = 1
 		"EQUIPO":
-			var g := _por_nivel(EQUIPOS, func(i): return int(Gear.def(i).lvl) + (1 if str(Gear.def(i).kind) in ["ingle", "lateral"] else 0), suerte(al))
-			var d := float(Gear.def(g).get("dur", 0))
-			out.append(["eq_" + g, 1, roundf(d * rng.randf_range(0.35, 1.0))] if d > 0.0 else ["eq_" + g, 1])
+			var g := _por_nivel(equipos(), func(i): return int(Gear.def(i).lvl) + (1 if str(Gear.def(i).kind) in ["ingle", "cara", "ojos"] else 0), suerte(al))
+			out.append(["eq_" + g, 1, roundf(float(Gear.def(g).get("dur", 0)) * rng.randf_range(0.35, 1.0)), EQUIPO.color_al_azar(rng)])
 			return
 		"MUN", "MUNP":
 			var cal: String = municion[rng.randi() % municion.size()] if not municion.is_empty() and rng.randf() < 0.8 else ["9x19", "556", "762x39", "12ga"][rng.randi() % 4]
@@ -175,7 +174,12 @@ func _sumar(out: Array, id: String, n: int, al: float) -> void:
 			return
 	out.append([id, n])
 
-const EQUIPOS := ["helmet_1", "helmet_2", "helmet_3", "helmet_4", "vest_1", "vest_2", "vest_3", "vest_4", "pack_2", "pack_3", "pack_4", "belt_2", "belt_3", "cuello_1", "hombros_1", "ingle_1", "lateral_1"]
+## Todo lo que se viste menos lo de entrada, con un color al azar.
+static var _equipos := []
+static func equipos() -> Array:
+	if _equipos.is_empty():
+		_equipos = Gear.data().keys().filter(func(i): return not Gear.def(i).has("viejo") and not EQUIPO.es_fija(i))
+	return _equipos
 ## Cada nivel de más es bastante más raro; la suerte achica la diferencia.
 func _por_nivel(l: Array, nivel: Callable, s: float) -> String:
 	var k := 0.36 + 0.44 * s
@@ -261,15 +265,22 @@ func _mostrar(c: Dictionary) -> void:
 		else:
 			otras = true
 	if otras:
-		var mo := "pack_2"
+		var ve := []                                             # el equipo se ve tal cual es, con su color; lo demás, en una mochila acostada
 		for it in c.items:
-			if str(it[0]).begins_with("eq_pack_"):
-				mo = str(it[0]).substr(3).get_slice("@", 0)
-		var b = EQUIPO.pieza(mo, "negro")                       # acostada sobre el respaldo
-		if b != null:
-			b.rotation.x = PI * 0.5
-			b.position = Vector3(-0.35, 0.01, 0)
-			n.add_child(b)
+			if str(it[0]).begins_with("eq_"):
+				var g := str(it[0]).substr(3).get_slice("@", 0)
+				var co := str(it[3]) if it.size() > 3 else str(it[0]).get_slice("@", 2)
+				ve.append([g, co if co != "" else "grafito"])
+			elif not str(it[0]).begins_with("w_"):
+				if ve.is_empty() or ve[0][0] != "pack_1":
+					ve.push_front(["pack_1", "grafito"])
+		for i in mini(ve.size(), 4):
+			var b = EQUIPO.pieza(ve[i][0], ve[i][1])
+			if b != null:
+				var h: Vector3 = b.mesh.get_aabb().size
+				b.rotation.x = PI * 0.5 if h.y > h.z else 0.0
+				b.position = Vector3(-0.35 - 0.32 * (i % 2), minf(h.y, h.z) * 0.5, -0.38 * (i / 2))
+				n.add_child(b)
 	torre.suelto_nuevo.emit(n)
 
 ## Los sueltos sólo se dibujan en el piso donde está el jugador.

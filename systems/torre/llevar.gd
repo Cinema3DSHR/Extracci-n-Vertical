@@ -3,7 +3,7 @@ extends RefCounted
 ## equipo, montar piezas, y qué pasa con cada cosa al extraer o al caer. Lo real vive en el operador (inventario, granadas, reservas de cada arma); `a.layout` dice
 ## en qué casilla está. Los cargadores del chaleco y el cinturón son la reserva de las armas; los de la mochila («carg:556:f:ap») y las balas sueltas
 ## («ammo:556_ap») van en el inventario (systems/inventory/cargadores.gd). Un arma con piezas, «w_ak47+mira_holo»; el equipo guardado,
-## «eq_vest_3@52» (52 = vida útil que le queda). Sin class_name (paquete de código).
+## «eq_vest_3@52@bosque» (52 = vida útil que le queda; bosque, su color). En las cajas y los cuerpos, [«eq_vest_3», 1, 52, «bosque»]. Sin class_name (paquete de código).
 
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
@@ -180,53 +180,69 @@ static func lugar_a_cambiar(a, wid: String) -> String:
 
 # ------------------------------------------------------------------------------------------------ equipo
 
-static func id_equipo(g: String, dur: float) -> String:
-	var id := "eq_%s@%d" % [g, int(dur)]
+static func id_equipo(g: String, dur: float, col := "") -> String:
+	var id := "eq_%s@%d" % [g, int(dur)] + ("@" + col if col != "" else "")
 	if not Inventory.defs().has(id):
 		var df: Dictionary = Inventory.defs()["eq_" + g].duplicate()
 		df.value = TIENDA.vale({"t": "gear", "id": g, "dur": dur})
 		Inventory.defs()[id] = df
 	return id
-## [pieza de equipo, vida útil] de «eq_vest_3@52» o de una entrada [«eq_vest_3», 1, 52].
+static func id_de(p: Dictionary) -> String:
+	return id_equipo(str(p.id), float(p.get("dur", 0.0)), str(p.get("col", "")))
+## Una pieza como queda en una caja, y de vuelta.
+static func suelta(p: Dictionary) -> Array:
+	return ["eq_" + str(p.id), 1, float(p.get("dur", 0.0)), str(p.get("col", ""))]
+static func de_suelta(it: Array) -> Dictionary:
+	var p := pieza_de(str(it[0]), float(it[2]) if it.size() > 2 else -1.0)
+	if it.size() > 3 and str(it[3]) != "":
+		p["col"] = str(it[3])
+	return p
 static func pieza_de(id: String, dur := -1.0) -> Dictionary:
 	var g := id.substr(3).get_slice("@", 0)
 	var p := Gear.piece(g)
 	if "@" in id:
 		p.dur = float(id.get_slice("@", 1))
+		if id.get_slice_count("@") > 2:
+			p["col"] = id.get_slice("@", 2)
 	elif dur >= 0.0:
 		p.dur = dur
 	return p
 
-## Se pone la pieza; devuelve la que tenía (o null) y, en `fuera`, lo que ya no entra {id: n}.
+## Se pone la pieza; devuelve la que tenía (o null; la de entrada no se devuelve: no vale nada) y, en `fuera`, lo que ya no entra {id: n}.
 static func vestir(a, p: Dictionary, fuera: Dictionary) -> Variant:
 	var k := str(Gear.def(str(p.id)).kind)
 	var vieja = Profile.worn.get(k)
 	Profile.worn[k] = p
-	if not k in ["pack", "belt"]:
-		a.armor[k] = p
-	if k in REJ.KINDS:                                         # contenedor nuevo: se reacomoda todo lo suyo
+	if k in PROTE.KINDS:
+		if PROTE.frena(p):
+			a.armor[k] = p
+		else:
+			a.armor.erase(k)
+	var co := "bolsa" if k == "ingle" else k                   # el Morral y el Porte agrandan la bolsa
+	if co in REJ.KINDS:                                        # contenedor nuevo: se reacomoda todo lo suyo
 		var arr := []
-		arr.resize(REJ.casillas(k))
-		a.layout[k] = arr
+		arr.resize(REJ.casillas(co))
+		a.layout[co] = arr
 	var f := REJ.acomodar(a)
 	for id in f:
 		fuera[id] = f[id]
 		_restar(a, str(id), int(f[id]))
 	EQUIPO.vestir(a, EQUIPO.de_perfil())
-	return vieja
+	return null if vieja is Dictionary and EQUIPO.es_fija(str(vieja.id)) else vieja
 
 ## ¿Entraría todo si se cambia ese contenedor por otro?
 static func entra_todo_con(a, p: Dictionary) -> bool:
 	var k := str(Gear.def(str(p.id)).kind)
-	if not k in REJ.KINDS:
+	var co := "bolsa" if k == "ingle" else k
+	if not co in REJ.KINDS:
 		return true
 	REJ.acomodar(a)
 	var v = Profile.worn.get(k)
 	var lay: Dictionary = a.layout.duplicate(true)
 	Profile.worn[k] = p
 	var arr := []
-	arr.resize(REJ.casillas(k))
-	a.layout[k] = arr
+	arr.resize(REJ.casillas(co))
+	a.layout[co] = arr
 	var ok := REJ.acomodar(a).is_empty()
 	if v == null:
 		Profile.worn.erase(k)
@@ -281,7 +297,7 @@ static func desplegar(a) -> void:
 		if w.reserve <= 0 and lejos.is_empty():                # sin cargadores: dos de cortesía, con bala común
 			a.inventory.items[CARG.id_de(w.id, "std")] = w.mag_cap() * 2
 	for k in PROTE.KINDS:
-		if Profile.worn.get(k) is Dictionary:
+		if PROTE.frena(Profile.worn.get(k)):
 			a.armor[k] = Profile.worn[k]
 	REJ.acomodar(a)
 	Profile.save()
@@ -366,10 +382,10 @@ static func caer(a, r: Dictionary) -> void:
 		if e != "":
 			_perder_arma(e, r)
 		Profile.equipped[s] = ""
-	for k in PROTE.KINDS + ["pack"]:
+	for k in EQUIPO.LUGARES:
 		var q = Profile.worn.get(k)
-		if q is Dictionary:
-			if int(Gear.def(str(q.id)).lvl) > 1 or not k in ["vest", "pack"]:
+		if q is Dictionary and k != "belt":
+			if not EQUIPO.es_fija(str(q.id)) and str(q.id) != "pack_1":
 				r.perdido.append(str(Gear.def(str(q.id)).name))
 			Profile.worn.erase(k)
 	_minimo()
@@ -401,14 +417,14 @@ static func _perder_arma(e: String, r: Dictionary) -> void:
 		r.perdido.append(str(Firearm.all_stats()[e].name))
 	TIENDA.perder(e, puestas)
 
-## Siempre se puede volver a entrar: dos armas, chaleco, mochila y cinturón básicos.
+## Siempre se puede volver a entrar: dos armas, mochila chica y chaleco, cinturón y bolsa de entrada.
 static func _minimo() -> void:
 	for q in [["primary", "m4a1"], ["secondary", "m1911"]]:
 		if str(Profile.equipped.get(q[0], "")) == "" or not Profile.owned.has(Profile.equipped[q[0]]):
 			Profile.equipped[q[0]] = q[1]
 		if not Profile.owned.has(q[1]):
 			Profile.owned.append(q[1])
-	for k in ["vest", "pack", "belt"]:
+	for k in ["vest", "pack", "belt", "bolsa"]:
 		if not (Profile.worn.get(k) is Dictionary):
 			Profile.worn[k] = Gear.piece(k + "_1")
 	REJ.al_dia()

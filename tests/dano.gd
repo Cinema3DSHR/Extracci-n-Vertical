@@ -7,7 +7,7 @@ func _ready() -> void:
 		var r := []
 		for rep in 5:
 			var a = ActorS.new()
-			a.character_id = "vigia"
+			a.character_id = "oliver"
 			a.team = 2
 			a.max_health = 100.0
 			add_child(a)

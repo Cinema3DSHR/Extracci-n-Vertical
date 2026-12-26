@@ -233,7 +233,7 @@ func _situacion(s: String, id: String, w: Firearm) -> void:
 			b.vestir()
 			await _cuadros(4)
 			await _foto(nom)
-			p.character_id = "alfa"
+			p.character_id = "oliver"
 			b.vestir()
 		"granada":
 			p._grenade_hold = true

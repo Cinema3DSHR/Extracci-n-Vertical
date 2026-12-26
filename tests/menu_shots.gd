@@ -42,7 +42,7 @@ func _ready() -> void:
 		Profile.reset()
 		Profile.credits = 24500
 		Profile.supplies = {"inj_life": 3, "inj_adrenaline": 2, "bandage": 5, "medkit": 1, "surgical_kit": 1, "g_frag": 3}
-		Profile.gear = [Gear.piece("helmet_2"), Gear.piece("vest_3"), Gear.piece("pack_3"), Gear.piece("belt_2")]
+		Profile.gear = [Gear.piece("helmet_1"), Gear.piece("vest_3"), Gear.piece("pack_3"), Gear.piece("belt_2")]
 		Profile.worn["helmet"] = Gear.piece("helmet_1")
 		Profile.owned.append_array(["ak47", "mp5_1"])
 		Profile.ammo = {"556_std": 180, "556_hp": 60, "556_ap": 40, "45acp_std": 96}

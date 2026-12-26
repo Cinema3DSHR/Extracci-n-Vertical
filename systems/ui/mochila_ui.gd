@@ -74,7 +74,7 @@ func _ready() -> void:
 	var de := VBoxContainer.new()
 	de.add_theme_constant_override("separation", 3)
 	f1.add_child(de)
-	for q in [["belt", iz], ["vest", iz], ["caja", de], ["pack", b]]:
+	for q in [["belt", iz], ["vest", iz], ["bolsa", de], ["caja", de], ["pack", b]]:
 		var t := K.texto("", 13, K.SUAVE, 600)
 		_rot[q[0]] = t
 		q[1].add_child(t)
@@ -143,6 +143,7 @@ func refrescar() -> void:
 		lejos += int(q[0]) + (1 if int(q[1]) > 0 else 0)
 	_b_mano.visible = lejos > 0
 	_rot.pack.text = "MOCHILA · %d libres" % REJ.libres(a.layout.pack, REJ.ancho("pack"))
+	_rot.bolsa.text = "BOLSA"
 	_rot.caja.text = "CAJA · se salva"
 	for s in _armas:
 		var w: Firearm = a.weapons.get(s)

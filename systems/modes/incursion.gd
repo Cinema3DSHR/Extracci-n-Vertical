@@ -174,16 +174,11 @@ func armar(jugador) -> void:
 			b.m = self
 			b.nav = nav
 			b.torre = torre
-			b.cuerpo = ["vigia", "fantasma", "mortero", "alfa", "doc"][_rng.randi() % 5]
-			if not _existe(b.cuerpo):
-				b.cuerpo = "vigia"
 			g.append(b)
 			gente.append(b)
 		_eq_max = eq
 		_escuadra(g, e)
 		for b in g:
-			if b.get_meta("equipo").helmet == null and _existe("fantasma"):      # sin casco: el del sombrero, que se nota de lejos
-				b.cuerpo = "fantasma"
 			_crear_cuerpo(b)
 			await juego.respiro()
 			if fijo:
@@ -237,10 +232,16 @@ func _tela_de(b) -> String:
 func _ponerle(b, t: String) -> void:
 	var q: Dictionary = b.get_meta("equipo")
 	b.a.armor.clear()
-	for k in [q.helmet, q.vest] + q.extra:
-		if k != null:
+	var l: Array = ([q.helmet, q.vest, q.pack, q.belt] + q.extra).filter(func(k): return k != null)
+	var parejo: bool = b.grado >= EQ.VETERANO                     # el que sabe va todo del mismo color; el que recién empieza, con lo que fue encontrando
+	var i := 0
+	for k in l:
+		if LLEVAR.PROTE.frena(k):
 			b.a.armor[str(Gear.def(str(k.id)).kind)] = k
-	EQUIPO.vestir(b.a, EQUIPO.de_piezas(b.a.armor.values() + [q.pack, q.belt], t if b.grado >= EQ.VETERANO or b.grado == EQ.NORMAL and (b.eq + _tela0) % 5 < 3 else ""), t)
+		if str(k.get("col", "")) == "":
+			i += 1
+			k["col"] = t if parejo or i <= 2 else str(EQUIPO.telas().orden[(b.eq * 3 + _tela0 + i * 7) % 5])
+	EQUIPO.vestir(b.a, EQUIPO.de_piezas(l, t if b.grado >= EQ.VETERANO or b.grado == EQ.NORMAL and (b.eq + _tela0) % 5 < 3 else ""), t)
 
 ## Cuánto piensa juntar y cuánto rato quedarse.
 func _ganas(b) -> void:
@@ -615,8 +616,7 @@ func tomar(c: Dictionary, i: int, modo := "") -> String:
 			return nom
 		"equipo":
 			if modo == "mochila":
-				var q: Dictionary = LLEVAR.pieza_de(id, float(it[2]) if it.size() > 2 else -1.0)
-				if LLEVAR.guardar(p, LLEVAR.id_equipo(str(q.id), float(q.dur)), 1) > 0:
+				if LLEVAR.guardar(p, LLEVAR.id_de(LLEVAR.de_suelta(it)), 1) > 0:
 					return "No entra en la mochila"
 				c.items.remove_at(i)
 				_tomado(c)
@@ -643,15 +643,18 @@ func _tomado(c: Dictionary) -> void:
 ## Se pone un casco, un chaleco, una mochila…; lo que llevaba queda en el lugar, con lo que ya no entre.
 func _ponerse(c: Dictionary, i: int) -> String:
 	var it: Array = c.items[i]
-	var q: Dictionary = LLEVAR.pieza_de(str(it[0]), float(it[2]) if it.size() > 2 else -1.0)
+	var q: Dictionary = LLEVAR.de_suelta(it)
 	var p = yo.a
+	var no: String = EQUIPO.choca(str(Gear.def(str(q.id)).kind), str(q.id), Profile.worn)
+	if no != "":
+		return no
 	if not LLEVAR.entra_todo_con(p, q):
 		return "Lo que llevás no entra en: %s" % str(Gear.def(str(q.id)).name)
 	c.items.remove_at(i)
 	var fuera := {}
 	var vieja = LLEVAR.vestir(p, q, fuera)
 	if vieja is Dictionary:
-		c.items.append(["eq_" + str(vieja.id), 1, float(vieja.dur)])
+		c.items.append(LLEVAR.suelta(vieja))
 	for id in fuera:
 		c.items.append([id, fuera[id]])
 	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP, -6.0, 1.0, 3.0, p)
@@ -660,13 +663,15 @@ func _ponerse(c: Dictionary, i: int) -> String:
 
 ## ¿Es mejor que lo puesto? (para TOMAR TODO y para el cartel del botón)
 static func mejora(it: Array) -> bool:
-	var q: Dictionary = LLEVAR.pieza_de(str(it[0]), float(it[2]) if it.size() > 2 else -1.0)
+	var q: Dictionary = LLEVAR.de_suelta(it)
 	var df := Gear.def(str(q.id))
+	if EQUIPO.choca(str(df.kind), str(q.id), Profile.worn) != "":
+		return false
 	var v = Profile.worn.get(str(df.kind))
 	if not (v is Dictionary):
 		return true
 	var va := Gear.def(str(v.id))
-	if str(df.kind) in ["pack", "belt"]:
+	if str(df.kind) in ["pack", "belt", "bolsa"]:
 		return int(df.slots) > int(va.slots)
 	return float(df.prot) * minf(float(q.dur) / 30.0, 1.0) > float(va.prot) * minf(float(v.dur) / 30.0, 1.0)
 
@@ -921,8 +926,8 @@ func _dejar_cuerpo(b) -> void:
 	if b.has_meta("equipo") and not sin_premio:                  # lo que llevaba puesto, con el desgaste que tenga
 		var q: Dictionary = b.get_meta("equipo")
 		for g in [q.helmet, q.vest, q.pack, q.belt] + q.extra:
-			if g != null and float(g.dur) >= float(Gear.def(str(g.id)).dur) * 0.1 and not str(g.id) in ["belt_1", "pack_1"]:
-				it.append(["eq_" + str(g.id), 1, float(g.dur)])
+			if g != null and float(g.dur) >= float(Gear.def(str(g.id)).dur) * 0.1 and not EQUIPO.es_fija(str(g.id)) and str(g.id) != "pack_1":
+				it.append(LLEVAR.suelta(g))
 	b._soltar_mueble()
 	b.set_meta("fin_t", transcurrido)
 	b.bolsa = []

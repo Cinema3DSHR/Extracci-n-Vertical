@@ -71,7 +71,7 @@ func _ready() -> void:
 	await _tocar(m.menu._elegir._cuerpo.get_node("MiEquipo"))
 	await _w(5)
 	var pr = m.menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://systems/ui/preparar_rapida.gd") and not c.is_queued_for_deletion())[-1]
-	for q in ["primary", "secondary", "balas:primary", "balas:secondary", "helmet", "vest", "lateral", "cuello", "hombros", "ingle", "camuflaje", "operador", "inj_life", "g_frag", "g_smoke", "g_stun", "g_incendiary"]:
+	for q in ["primary", "secondary", "balas:primary", "balas:secondary", "helmet", "vest", "ingle", "ojos", "oidos", "cara", "pack", "noche", "camuflaje", "inj_life", "g_frag", "g_smoke", "g_stun", "g_incendiary"]:
 		pr.elegir(q)
 		await _w(1)
 	pr._abrir_banco("m4a1")

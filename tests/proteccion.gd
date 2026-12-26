@@ -10,7 +10,7 @@ const P := "mixamorig_"
 var g
 var tira
 var fallas := 0
-const TODO := ["helmet_2", "vest_3", "lateral_1", "cuello_1", "hombros_1", "ingle_1"]
+const TODO := ["helmet_3", "vest_4", "ingle_4"]
 
 func _ready() -> void:
 	g = GameS.new()
@@ -42,7 +42,7 @@ func _ready() -> void:
 			continue
 		for z in [["pecho", "Spine2", 0.0, 0.05], ["espalda", "Spine2", 180.0, 0.05], ["costado", "Spine1", 90.0, 0.02], ["cabeza", "Head", 0.0, 0.17], ["cara", "Head", 0.0, 0.045], ["nuca", "Neck", 180.0, 0.05], ["ingle", "Hips", 0.0, -0.02]]:
 			var n := []
-			for pz in [[], ["helmet_2", "vest_2"], TODO]:
+			for pz in [[], ["helmet_1", "vest_2"], TODO]:
 				n.append(await _mata(q[0], q[1], z, pz))
 			r["%s/%d/%s" % [q[0], q[1], z[0]]] = n
 			print("%-8s %3d m  %-8s  sin nada %-24s  casco+chaleco %-34s  todo %s" % [q[0], q[1], z[0], n[0][1], n[1][1], n[2][1]])
@@ -77,7 +77,7 @@ func _mata(arma: String, d: float, z: Array, piezas: Array) -> Array:
 	for vez in 3:
 		var a = ActorS.new()
 		a.team = 9
-		a.character_id = "vigia"
+		a.character_id = "oliver"
 		g.add_child(a)
 		a.global_position = Vector3(0, 200.02, 0)
 		for p in piezas:

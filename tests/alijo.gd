@@ -15,7 +15,7 @@ static func perfil() -> void:
 	Profile.selected["ak47"] = "ap"
 	Profile.selected["caja"] = 1
 	Profile.worn = {"helmet": {"id": "helmet_3", "dur": 52.0}, "vest": Gear.piece("vest_3"), "pack": Gear.piece("pack_3"), "belt": Gear.piece("belt_3"), "ingle": Gear.piece("ingle_1"), "cuello": Gear.piece("cuello_1")}
-	Profile.gear = [Gear.piece("helmet_2"), {"id": "vest_2", "dur": 20.0}, Gear.piece("hombros_1"), Gear.piece("lateral_1"), Gear.piece("pack_2")]
+	Profile.gear = [Gear.piece("helmet_1"), {"id": "vest_2", "dur": 20.0}, Gear.piece("ingle_4"), Gear.piece("oidos_1"), Gear.piece("pack_2")]
 	Profile.supplies = {"bandage": 9, "medkit": 3, "torniquete": 4, "inj_life": 4, "inj_adrenaline": 2, "analgesico": 3, "surgical_kit": 1, "placa_rep": 2, "g_frag": 4, "g_smoke": 2, "g_stun": 2, "pz_mira_term": 1, "pz_mira_lpvo": 1, "pz_freno": 2, "pz_linterna": 1, "pz_culata_cant": 1, "pz_grip_a": 1,
 		"notebook": 1, "placa_video": 2, "prototipo": 1, "cuadro": 1, "whisky": 2, "reloj": 1, "telefono": 3, "hard_drive": 1, "cobre": 4, "joyas": 1}
 	Profile.ammo = {"762x39_ap": 220, "762x39_std": 340, "762x39_hp": 60, "45acp_std": 120, "556_std": 200, "556_in": 45, "12ga_std": 40}

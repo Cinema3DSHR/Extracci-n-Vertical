@@ -6,6 +6,7 @@ extends Control
 const K := preload("res://systems/ui/kit_ui.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
+const PROTE := preload("res://systems/actor/proteccion.gd")
 const CURAN := ["bandage", "medkit", "inj_life", "surgical_kit"]
 
 signal entrar
@@ -20,7 +21,7 @@ static func _mejor(kind: String) -> int:
 	for i in Profile.gear.size():
 		var g: Dictionary = Profile.gear[i]
 		var d := Gear.def(str(g.id))
-		if str(d.kind) == kind:
+		if str(d.kind) == kind and (kind != "helmet" or PROTE.frena(g)) and REJ.por_que(i) == "":
 			var q := float(d.lvl) * 100.0 + float(g.dur)
 			if q > v:
 				v = q
@@ -42,11 +43,11 @@ static func lista() -> Array:
 			armas.append([w, s])
 	if armas.is_empty() or str(armas[0][1]) != "primary":
 		o.append({"id": "arma", "icono": "fusil", "t": "Vas sin arma principal", "d": "Elegí una del alijo: tocala y apretá EQUIPAR.", "boton": "ELEGIR", "ir": "equipo", "grave": true})
-	for q in [["vest", "escudo", "Vas sin chaleco", "Sin chaleco tampoco tenés dónde llevar cargadores a mano, salvo el cinturón."], ["helmet", "escudo", "Vas sin casco", "Un tiro a la cabeza te baja."],
+	for q in [["helmet", "escudo", "Vas sin casco", "Un tiro a la cabeza te baja."],
 			["pack", "mochila", "Vas sin mochila", "No vas a tener dónde guardar lo que encuentres."]]:
-		if not (Profile.worn.get(q[0]) is Dictionary):
+		if not (Profile.worn.get(q[0]) is Dictionary) or (q[0] == "helmet" and not PROTE.frena(Profile.worn.helmet)):
 			var i := _mejor(q[0])
-			o.append({"id": q[0], "icono": q[1], "t": q[2], "d": q[3], "boton": "PONERME UNO" if i >= 0 and q[0] != "pack" else ("PONERME UNA" if i >= 0 else "COMPRAR"), "ir": "" if i >= 0 else "tienda", "grave": q[0] == "vest",
+			o.append({"id": q[0], "icono": q[1], "t": q[2], "d": q[3], "boton": "PONERME UNO" if i >= 0 and q[0] != "pack" else ("PONERME UNA" if i >= 0 else "COMPRAR"), "ir": "" if i >= 0 else "tienda", "grave": false,
 				"hace": func(): REJ.vestir(_mejor(q[0]))})
 	var hay_lugar := false                                     # lugar a mano para un cargador más
 	for k in CARG.A_MANO:
@@ -94,7 +95,7 @@ static func lista() -> Array:
 					var c: String = CARG.del_perfil(str(e.id)) if e is Dictionary and str(e.id).begins_with("ammo:") else ""
 					if c != "":
 						lay[k][i] = null
-						var n := REJ.meter(lay, c, int(e.n), ["vest", "belt", "pack"])
+						var n := REJ.meter(lay, c, int(e.n), ["vest", "belt", "bolsa", "pack"])
 						if n > 0:
 							REJ.al_alijo(str(e.id), n)})
 	var cura := 0

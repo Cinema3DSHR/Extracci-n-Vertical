@@ -26,7 +26,7 @@ const CUI := preload("res://systems/ui/cargadores_ui.gd")
 const AVISOS := preload("res://systems/ui/avisos_salida.gd")
 const PREP := preload("res://systems/ui/preparar_incursion.gd")
 const CEL := 42                       ## lado de las casillas de lo que lleva encima
-const LUGAR := {"helmet": "CASCO", "cuello": "CUELLO", "hombros": "HOMBROS", "vest": "CHALECO", "lateral": "PLACAS LAT.", "ingle": "CUBRE INGLE", "belt": "CINTURÓN", "pack": "MOCHILA",
+const LUGAR := {"helmet": "CABEZA", "cara": "CARA", "ojos": "LENTES", "oidos": "OÍDOS", "noche": "NOCHE", "vest": "CHALECO", "ingle": "INGLE", "belt": "CINTURÓN", "bolsa": "BOLSA", "pack": "MOCHILA",
 	"primary": "PRINCIPAL", "secondary": "SECUNDARIA"}
 
 var contrato := {}                    ## la partida que se prepara (cfg de scenes/main.gd)
@@ -224,7 +224,7 @@ func _armar_equipo() -> void:
 	arriba.offset_bottom = -104
 	arriba.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(arriba)
-	for col in [["helmet", "cuello", "hombros", "vest"], ["lateral", "ingle", "belt", "pack"]]:
+	for col in [["helmet", "ojos", "oidos", "cara", "noche"], ["vest", "belt", "bolsa", "ingle", "pack"]]:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 8)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -266,7 +266,7 @@ func _armar_equipo() -> void:
 	var de := VBoxContainer.new()
 	de.add_theme_constant_override("separation", 4)
 	f1.add_child(de)
-	for q in [["belt", iz], ["vest", iz], ["caja", de], ["pack", rr]]:
+	for q in [["belt", iz], ["vest", iz], ["bolsa", de], ["caja", de], ["pack", rr]]:
 		var t := K.texto("", 14, K.SUAVE, 600)
 		_rot[q[0]] = t
 		q[1].add_child(t)
@@ -455,14 +455,22 @@ func _llevar(e: Dictionary, a: String, i: int) -> void:
 	if a == "alijo":
 		match str(e.t):
 			"slot": ok = REJ.sacar(str(e.kind), int(e.i))
-			"worn": ok = REJ.desvestir(str(e.slot))
+			"worn":
+				ok = REJ.desvestir(str(e.slot))
+				if not ok:
+					_decir("El equipo de entrada no se saca." if EQUIPO.es_fija(id) else "Primero cambiá la bolsa: ésta sólo cuelga de ese cinturón.")
 			"wslot": ok = Profile.unequip(str(e.slot))
 	elif a.begins_with("slot:"):
 		match str(e.t):
 			"weapon":
 				Profile.equip(id)
 				ok = true
-			"gear": ok = REJ.vestir(int(e.idx))
+			"gear":
+				var no: String = REJ.por_que(int(e.idx))
+				if no != "":
+					_decir(no)
+					return
+				ok = REJ.vestir(int(e.idx))
 			"supply": ok = TIENDA.montar(str(Profile.equipped[a.substr(5)]), id.substr(3))
 	elif str(e.t) == "supply":
 		ok = REJ.guardar(id, int(e.n), a, i) > 0
@@ -484,7 +492,7 @@ func _doble(e: Dictionary) -> void:
 			var id := str(e.id)
 			var c := CARG.del_perfil(id) if id.begins_with("ammo:") else ""
 			if c != "":                                            # balas de tus armas: van en un cargador
-				if REJ.cargar_uno(_arma_de(c), CARG.tipo(c), ["vest", "belt", "pack"]) > 0:
+				if REJ.cargar_uno(_arma_de(c), CARG.tipo(c), ["vest", "belt", "bolsa", "pack"]) > 0:
 					Sfx.play_ui("nf_pieza", -7.0)
 					Profile.save()
 					Profile.changed.emit()
@@ -577,6 +585,8 @@ func _vestir() -> void:
 		if _modo == "telas" and _comprar != "":                 # se la prueba antes de comprarla
 			if _que_tela == "traje":
 				q.traje = _comprar
+			elif q.piezas.get(_que_tela) is Dictionary:
+				q.piezas[_que_tela] = (q.piezas[_que_tela] as Dictionary).merged({"col": _comprar}, true)
 			else:
 				t = _comprar
 		EQUIPO.vestir(_stage.op, q, t)
@@ -608,6 +618,7 @@ func _ver_equipo() -> void:
 			claves[RUI.clave(q.e)] = q.e
 	_rot.belt.text = "CINTURÓN · a mano · se salva"
 	_rot.vest.text = "CHALECO · a mano"
+	_rot.bolsa.text = "BOLSA"
 	_rot.pack.text = "MOCHILA · %d libres" % REJ.libres(Profile.contents.pack, REJ.ancho("pack"))
 	_rot.caja.text = "CAJA · se salva"
 	for k in _puestos:
@@ -653,7 +664,13 @@ func _acciones() -> Array:
 		"gear":
 			a.append(["PONERSE", "escudo", func(): _doble(e), true, true])
 		"worn":
-			a.append(["SACARSE", "caja", func(): _llevar(e, "alijo", 0), false, true])
+			if not EQUIPO.es_fija(id):
+				a.append(["SACARSE", "caja", func(): _llevar(e, "alijo", 0), false, true])
+			if EQUIPO.COLOR_DE.has(str(e.slot)):
+				a.append(["CAMUFLAJE", "mochila", func():
+					_que_tela = str(e.slot)
+					_modo = "telas"
+					_marcar(), false, true])
 		"supply":
 			if id.begins_with("pz_"):
 				for k in ["primary", "secondary"]:
@@ -713,14 +730,17 @@ func _ver_telas() -> void:
 	var f := HBoxContainer.new()
 	f.add_theme_constant_override("separation", 8)
 	v.add_child(f)
-	for q in [["traje", "TRAJE", "persona"], ["tela", "CASCO, CHALECO, MOCHILA Y CINTURÓN", "mochila"]]:
-		var b := K.boton(q[1], q[2], Vector2(170 if q[0] == "traje" else 390, 46), "fuerte" if q[0] == _que_tela else "", 18)
+	var ls := [["traje", "TRAJE"], ["tela", "TODO EL EQUIPO"]]
+	if EQUIPO.COLOR_DE.has(_que_tela):
+		ls.append([_que_tela, "SÓLO " + str(LUGAR[_que_tela])])
+	for q in ls:
+		var b := K.boton(q[1], "", Vector2(180, 46), "fuerte" if q[0] == _que_tela else "", 17)
 		b.pressed.connect(func():
 			_que_tela = q[0]
 			_comprar = ""
 			_marcar())
 		f.add_child(b)
-	var act: String = EQUIPO.traje() if _que_tela == "traje" else EQUIPO.tela()
+	var act: String = EQUIPO.color_de(_que_tela)
 	var g := GridContainer.new()
 	g.columns = 4
 	g.add_theme_constant_override("h_separation", 8)

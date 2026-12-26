@@ -28,7 +28,9 @@ const ROL := {
 	"oculto": {"rifle": 1.6, "dmr": 1.4, "sniper": 0.7, "shotgun": 0.5},
 	"emboscador": {"dmr": 1.4, "rifle": 1.4, "sniper": 0.8, "shotgun": 0.6}}
 const CALLADOS := ["fantasma", "oculto", "emboscador"]
-const EXTRAS := ["hombros", "ingle", "cuello", "lateral"]
+const EXTRAS := ["bolsa", "ingle", "oidos", "ojos", "cara", "noche"]
+## Casco y chaleco de cada nivel de protección: cinturón y bolsa, los que combinan.
+const CASCO := ["", "helmet_1", "helmet_1", "helmet_3", "helmet_3"]
 const BALA := {"std": 0.0, "hp": 1.0, "tr": 1.2, "in": 2.0, "ap": 3.0, "fl": 3.0}
 ## Con qué frecuencia aparece cada grado: en el primer contrato y en el último.
 const PESO := [[0.27, 0.13], [0.30, 0.17], [0.26, 0.28], [0.12, 0.27], [0.05, 0.15]]
@@ -134,9 +136,10 @@ static func vestir(b, c: float, rng: RandomNumberGenerator) -> void:
 	var chal = p
 	match b.grado:
 		NUEVO:
-			chal = 1 if rng.randf() < 0.25 else 0
+			chal = 1
 		PRINCIPIANTE:
 			casco = 1 if rng.randf() < 0.55 else 0
+			chal = 2 if casco > 0 and rng.randf() < 0.6 else 1
 		NORMAL, VETERANO:                                          # del mismo nivel; a alguno todavía le falta cambiar una de las dos
 			if rng.randf() < 0.30:
 				casco -= 1
@@ -147,15 +150,23 @@ static func vestir(b, c: float, rng: RandomNumberGenerator) -> void:
 	var mo := _entre(g.pack, rng)
 	var ci := _entre(g.belt, rng)
 	var ex := []
-	if b.grado >= VETERANO:
-		for k in EXTRAS:
-			if rng.randf() < (0.62 if b.grado == CHETADO else 0.16) + c * 0.25:
-				ex.append(_pieza(k + "_1", g.uso, rng))
+	var con := func(id: String, p_: float):
+		if rng.randf() < p_:
+			ex.append(_pieza(id, g.uso, rng))
+	var bien: float = [0.0, 0.10, 0.25, 0.55, 0.90][b.grado]
+	con.call("ingle_%d" % [1, 1, rng.randi_range(1, 2), rng.randi_range(1, 3), 4][b.grado], bien * 0.7 + c * 0.1)
+	con.call("cara_%d" % rng.randi_range(1, 3), 0.45)
+	con.call("ojos_1", 0.15 + bien * 0.4)
+	if CASCO[casco] != "helmet_1":
+		con.call("oidos_1", bien * 0.8)
+	if CASCO[casco] == "helmet_3":
+		con.call("noche_1", 0.25 if b.grado == CHETADO else 0.06)
+	con.call("bolsa_%d" % ([1, 2, 3, 4, 5][b.grado] if ci >= 3 else [1, 2, 3, 3, 3][b.grado]), 1.0 if b.grado > NUEVO else 0.0)
 	b.set_meta("equipo", {
 		"pack": Gear.piece("pack_%d" % mo) if mo > 0 else null,
-		"belt": Gear.piece("belt_%d" % ci) if ci > 0 else null,
-		"helmet": _pieza("helmet_%d" % casco, g.uso, rng) if casco > 0 else null,
-		"vest": _pieza("vest_%d" % chal, g.uso, rng) if chal > 0 else null, "extra": ex})
+		"belt": Gear.piece("belt_%d" % maxi(ci, 1)),
+		"helmet": _pieza(CASCO[casco], g.uso, rng) if casco > 0 else (Gear.piece("gorro_%d" % rng.randi_range(1, 3)) if rng.randf() < 0.6 else null),
+		"vest": _pieza("vest_%d" % chal, g.uso, rng), "extra": ex})
 	b.lugares = lugares(b)
 	b.meds = _entre(g.meds, rng)
 	b.gran = _entre(g.gran, rng) + (1 if b.q.granada > 0.6 and b.grado >= NORMAL else 0)
@@ -173,6 +184,8 @@ static func aguanta(q) -> float:
 	if q == null:
 		return 0.0
 	var d := Gear.def(str(q.id))
+	if str(d.kind) == "helmet" and float(d.get("dur", 0.0)) <= 0.0:
+		return 0.05                                              # un sombrero no aguanta nada
 	return float(d.lvl) * (1.0 if float(d.get("dur", 0.0)) <= 0.0 else 0.25 + 0.75 * float(q.dur) / float(d.dur))
 
 ## Lo que costaría en la tienda todo lo que lleva puesto.
@@ -191,6 +204,6 @@ static func falta(b) -> float:
 	if e.is_empty():
 		return 0.0
 	var x := 0.4 if str(Firearm.all_stats()[b.arma].get("hold", "rifle")) == "pistol" else 0.0
-	x += 0.25 * (1.0 - clampf(aguanta(e.vest) / 2.0, 0.0, 1.0)) + 0.2 * (1.0 - clampf(aguanta(e.helmet) / 2.0, 0.0, 1.0)) + (0.15 if e.pack == null else 0.0)
+	x += 0.25 * (1.0 - clampf(aguanta(e.vest) / 2.0, 0.0, 1.0)) + 0.2 * (1.0 - clampf(aguanta(e.helmet) / 1.5, 0.0, 1.0)) + (0.15 if e.pack == null else 0.0)
 	return x
 const DONDE := {"caja_armas": 26.0, "caja_militar": 24.0, "cuerpo": 22.0, "casillero": 9.0, "baul": 9.0, "ropero": 8.0, "cajon": 6.0, "caja_municion": 4.0}

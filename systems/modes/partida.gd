@@ -224,9 +224,6 @@ func armar(jugador) -> void:
 		else:
 			b.eq = 10 + i
 		b.arma = _arma_al_azar()
-		b.cuerpo = ["alfa", "doc"][i % 2] if b.eq == 1 else ["vigia", "fantasma", "mortero"][i % 3]
-		if not _existe(b.cuerpo):
-			b.cuerpo = "alfa" if b.eq == 1 else "vigia"
 		b.destreza(nivel if modo != "practica" else 1)
 		if str(cfg.get("armas", "")) == "precision":
 			b.vista = 80.0
@@ -271,13 +268,10 @@ func permitir(a) -> void:
 		a.give_weapon(lugar, q[2])
 	a.equip_now(lugar)
 
-static func _existe(id: String) -> bool:
-	return str(CharacterModel.find(id).id) == id
-
 func _crear_cuerpo(b) -> void:
 	var a = ActorS.new()
 	a.name = "Bot_%s_%d" % [b.nombre, _rng.randi() % 10000]
-	a.character_id = b.cuerpo
+	a.character_id = "oliver"
 	a.team = b.eq
 	a.max_health = 100.0
 	a.vista_persona = true                         # el arma también apunta arriba y abajo

@@ -139,7 +139,7 @@ func _fuerza() -> void:
 	for t in Ammo.TYPE_ORDER:
 		f[t] = _info("shotgun_1", t, 8.0)
 	print("  fuerza de los cartuchos a 8 m: ", f)
-	ok(f.std < c.vest_1 and f.hp > c.vest_1 and f.hp < c.vest_2 and f.tr > c.helmet_2 and f.tr < c.vest_2 and f.ap > c.vest_2 and f.ap < c.vest_4, "postas: las frena un chaleco; balón y dardos: el liviano no; perforante: vence una placa, no la mejor")
+	ok(f.std < c.vest_1 and f.hp > c.vest_1 and f.hp < c.vest_2 and f.tr > c.helmet_1 and f.tr < c.vest_2 and f.ap > c.vest_2 and f.ap < c.vest_4, "postas: las frena un chaleco; balón y dardos: el liviano no; perforante: vence una placa, no la mejor")
 	ok(_info("m4a1", "ap", 10.0) > c.vest_3 and _info("m4a1", "std", 10.0) < c.vest_3 and _info("m4a1", "hp", 10.0) < c.vest_2, "5,56: la perforante vence la placa táctica; la común no; la de punta hueca, ni la liviana")
 
 ## Pared de un material y un grosor en el medio del campo.
@@ -164,7 +164,7 @@ func _sin_paredes() -> void:
 func _blanco(donde: Vector3, equipo := 9) -> Actor:
 	var a = ActorS.new()
 	a.team = equipo
-	a.character_id = "vigia"
+	a.character_id = "oliver"
 	g.add_child(a)
 	a.global_position = donde
 	return a

@@ -13,7 +13,7 @@ func _ready() -> void:
 	add_child(g)
 	await get_tree().create_timer(1.0).timeout
 	var p = ActorS.new()
-	p.character_id = "vigia"
+	p.character_id = "oliver"
 	p.team = 5
 	g.add_child(p)
 	var a := OS.get_cmdline_user_args()

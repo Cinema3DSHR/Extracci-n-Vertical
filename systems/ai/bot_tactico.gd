@@ -18,7 +18,6 @@ var nav
 var eq := 1
 var nombre := "Bot"
 var arma := "m4a1"
-var cuerpo := "vigia"
 var vivo := true
 var bajas := 0
 var cabezas := 0

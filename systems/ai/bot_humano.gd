@@ -869,8 +869,13 @@ func _guardar_de(c: Dictionary) -> void:
 			var eqp: Dictionary = get_meta("equipo", {})
 			var gd := Gear.def(str(Inventory.def(id).gear))
 			var k := str(gd.kind)
-			var q := Gear.piece(id.trim_prefix("eq_"))
-			q.dur = float(it[2]) if it.size() > 2 else q.dur
+			var q: Dictionary = m.LLEVAR.de_suelta(it)
+			var ya := {}
+			for z in eqp.get("extra", []) + [eqp.get("helmet"), eqp.get("belt")]:
+				if z != null:
+					ya[str(Gear.def(str(z.id)).kind)] = z
+			if EQUIPO.choca(k, str(q.id), ya) != "":
+				continue
 			if k in EQ.EXTRAS and not eqp.extra.any(func(z): return str(Gear.def(str(z.id)).kind) == k):
 				l.erase(it)
 				eqp.extra.append(q)
@@ -880,7 +885,8 @@ func _guardar_de(c: Dictionary) -> void:
 				l.erase(it)
 				m.anota("se pone algo mejor")
 				if eqp[k] != null:
-					l.append(["eq_" + str(eqp[k].id), 1, float(eqp[k].dur)])
+					if not EQUIPO.es_fija(str(eqp[k].id)):
+						l.append(m.LLEVAR.suelta(eqp[k]))
 				eqp[k] = q
 				if k == "pack":
 					lugares = int(gd.slots)

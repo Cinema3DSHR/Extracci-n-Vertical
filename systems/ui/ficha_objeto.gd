@@ -104,7 +104,9 @@ static func datos(e: Dictionary) -> Array:
 			p.append("aguanta %d de %d" % [int(e.get("dur", g.dur)), int(g.dur)])
 		if int(g.get("slots", 0)) > 0:
 			p.append("%d casillas" % int(g.slots))
-		return [str(g.name), " · ".join(p), str(g.get("d", ""))]
+		if float(g.get("kg", 0)) > 0.0:
+			p.append("%s kg" % str(snappedf(float(g.kg), 0.1)).replace(".", ","))
+		return [str(g.name), " · ".join(p), str(g.get("desc", ""))]
 	if RUI.CARG.es(id):
 		var q: Array = datos({"t": "supply", "id": RUI.CARG.bala(id), "n": 1})
 		var a_mano: bool = str(e.get("kind", "")) in RUI.CARG.A_MANO

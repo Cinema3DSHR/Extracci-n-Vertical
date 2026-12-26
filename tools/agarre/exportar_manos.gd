@@ -4,7 +4,7 @@ extends Node
 func _ready() -> void:
 	var out: String = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(out)
-	for id in ["alfa", "doc", "fantasma", "mortero", "vigia"]:
+	for id in ["oliver"]:
 		var root := CharacterModel.instantiate(id)
 		add_child(root)
 		var sk := CharacterModel.find_skeleton(root)

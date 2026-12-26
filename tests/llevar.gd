@@ -188,8 +188,8 @@ func _ready() -> void:
 	ok(fuera.is_empty(), "a una más grande entra todo")
 	LLEVAR._restar(a, "oro_lingote", 1)
 	REJ.acomodar(a)
-	var id_ch: String = LLEVAR.id_equipo("helmet_4", 33.0)
-	ok(LLEVAR.pieza_de(id_ch).dur == 33.0 and LLEVAR.pieza_de(id_ch).id == "helmet_4", "un casco guardado conserva su desgaste")
+	var id_ch: String = LLEVAR.id_equipo("helmet_3", 33.0)
+	ok(LLEVAR.pieza_de(id_ch).dur == 33.0 and LLEVAR.pieza_de(id_ch).id == "helmet_3", "un casco guardado conserva su desgaste")
 	a.inventory.items.erase("oro_lingote")
 	REJ.acomodar(a)
 	LLEVAR.guardar(a, "oro_lingote", 3)
@@ -211,7 +211,7 @@ func _ready() -> void:
 	print("  extrajo: ", r)
 	ok(Profile.credits - cr == int(r.cobro) and r.cobro >= 3 * int(Inventory.def("oro_lingote").value), "el oro se cobra ($ %d)" % r.cobro)
 	ok(int(Profile.supplies.get("joyas", 0)) == alijo_j + 1, "las joyas van al alijo")
-	ok(Profile.gear.any(func(g): return g.id == "helmet_4" and float(g.dur) == 33.0), "el casco va al alijo con su desgaste")
+	ok(Profile.gear.any(func(g): return g.id == "helmet_3" and float(g.dur) == 33.0), "el casco va al alijo con su desgaste")
 	ok("vector" in Profile.owned and TIENDA.piezas("ak47").get("mira", "") == "mira_lpvo" and not TIENDA.piezas("ak47").has("carg") and "carg_tambor" in TIENDA.propias("ak47") and "mira_holo" in TIENDA.propias("ak47"), "el fusil vuelve con las piezas que tiene ahora, y lo que le sacaste sigue siendo de él %s" % TIENDA.piezas("ak47"))
 	var dentro := {}
 	for k in REJ.KINDS:

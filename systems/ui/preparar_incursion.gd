@@ -12,7 +12,7 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
-const PUESTAS := [["helmet", "CASCO"], ["vest", "CHALECO"], ["lateral", "LATERALES"], ["cuello", "CUELLO"], ["hombros", "HOMBROS"], ["ingle", "INGLE"], ["pack", "MOCHILA"], ["belt", "CINTURÓN"]]
+const PUESTAS := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["ingle", "INGLE"], ["pack", "MOCHILA"], ["belt", "CINTURÓN"], ["bolsa", "BOLSA"], ["oidos", "OÍDOS"], ["noche", "NOCHE"]]
 const BASICO := [["bandage", 3], ["torniquete", 1], ["medkit", 1], ["g_frag", 1]]
 
 static func nivel() -> int:
@@ -165,8 +165,8 @@ class Equipo extends Control:
 				P.RUI.pinta_objeto(self, r, {"t": "worn", "kind": q[0], "id": str(p.id), "dur": float(p.dur), "n": 1})
 			else:
 				draw_rect(r, Color(K.NOCHE, 0.78))
-				draw_rect(r.grow(-0.5), Color(K.ROJO, 0.4) if q[0] in ["helmet", "vest"] else Color(K.LINEA, 0.2), false, 1.0)
-				K.pinta(self, "NADA", r.get_center() + Vector2(0, 8), 15, K.ROJO if q[0] in ["helmet", "vest"] else Color(K.SUAVE, 0.6), 1, 600, false)
+				draw_rect(r.grow(-0.5), Color(K.ROJO, 0.4) if q[0] == "helmet" else Color(K.LINEA, 0.2), false, 1.0)
+				K.pinta(self, "NADA", r.get_center() + Vector2(0, 8), 15, K.ROJO if q[0] == "helmet" else Color(K.SUAVE, 0.6), 1, 600, false)
 			K.pinta(self, q[1], r.position + Vector2(5, 14), 12, Color(K.TEXTO, 0.8), 0, 600)
 			x += 78.5
 		x = 0.0

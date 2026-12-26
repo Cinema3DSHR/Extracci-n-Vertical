@@ -3,6 +3,7 @@
  "orden": [
   "negro",
   "coyote",
+  "oliva",
   "bosque",
   "desierto",
   "urbano",
@@ -16,7 +17,9 @@
   "astilla",
   "azulejo",
   "ladrillo",
-  "sombra"
+  "sombra",
+  "arena_digital",
+  "artico"
  ],
  "telas": {
   "negro": {
@@ -33,6 +36,13 @@
    "precio": 0,
    "colores": [
     "#7d674a"
+   ]
+  },
+  "oliva": {
+   "nombre": "OLIVA",
+   "precio": 0,
+   "colores": [
+    "#4d5237"
    ]
   },
   "bosque": {
@@ -192,6 +202,26 @@
    ],
    "donde": "oscuro",
    "ayuda": 0.25
+  },
+  "arena_digital": {
+   "nombre": "ARENA DIGITAL",
+   "precio": 1000,
+   "colores": [
+    "#a58f66",
+    "#c2ac81",
+    "#8f7a56",
+    "#d6c6a2"
+   ]
+  },
+  "artico": {
+   "nombre": "ÁRTICO",
+   "precio": 1000,
+   "colores": [
+    "#dfe3e6",
+    "#848d94",
+    "#b8c0c6",
+    "#dee2e7"
+   ]
   }
  }
 }

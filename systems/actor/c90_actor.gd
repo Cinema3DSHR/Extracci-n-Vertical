@@ -354,6 +354,8 @@ func sonar_paso(_ruido: float, fuerza: float, ritmo := "") -> void:
 	if is_player and (crouching or gait == "sneak"):
 		ritmo = "sigilo"
 	var vol := (lerpf(-18.0, -4.0, fuerza) if is_player else lerpf(-8.0, 4.0, fuerza)) + randf_range(-1.2, 0.6)
+	if not is_player and EQUIPO.oye:
+		vol += 4.5
 	var p: Array = PASOS.pisada(global_position, ritmo, get_instance_id())
 	ESPACIO.sonar(p[0], global_position, vol + float(p[1]), 1.0, 0.0, self)
 	if not is_player and fuerza > 0.75:                      # corriendo se le mueve el equipo
@@ -468,6 +470,7 @@ func _move_top(delta: float) -> void:
 			spd *= lerpf(0.72, 1.0, clampf((fwd_k + 1.0) / 1.35, 0.0, 1.0))        # de costado y de espaldas: más lento
 	if gait == "sneak" and weapon() != null and dir.length() > 0.0 and absf(dir.dot(aim_world())) < 0.5:
 		spd *= 0.6                      # paso lateral táctico (abrir y juntar): más corto que el de frente
+	spd *= float(get_meta("paso", 1.0))                          # lo que pesa el equipo (equipo.gd › paso)
 	if _drag != null:
 		spd = minf(spd, 0.8)
 	if stunned > 0.0:
@@ -1455,7 +1458,7 @@ static func _poner_cargador(n: Node3D, w: Firearm, base: Vector3, arriba: Vector
 func _update_stowed() -> void:
 	for sl in ["primary", "back", "secondary"]:
 		var w = weapons.get(sl)
-		var show: bool = w is Firearm and current != sl and state != State.DEAD and posture != "prone" and model.visible       # en 1.ª persona el cuerpo no se dibuja: lo colgado tampoco
+		var show: bool = w is Firearm and current != sl and state != State.DEAD and posture != "prone" and model.visible and not (sl == "secondary" and has_meta("sin_funda"))      # en 1.ª persona el cuerpo no se dibuja: lo colgado tampoco
 		var n: Node3D = _stowed.get(sl)
 		if not show:
 			if n:
@@ -1474,7 +1477,7 @@ func _update_stowed() -> void:
 		var sx: Transform3D = MV.stowed_xf(self, w, MV.body(self))
 		n.global_transform = get_global_transform_interpolated() * global_transform.affine_inverse() * sx
 		# respecto del hueso que la lleva, en el clip: cuando el esqueleto termina de acomodarse (inclinado, en espejo) se la vuelve a poner ahí
-		var h := skel.find_bone("mixamorig_RightUpLeg" if (w as Firearm).is_pistol else "mixamorig_Spine2")
+		var h := skel.find_bone(EQUIPO.hueso_funda(self) if (w as Firearm).is_pistol else "mixamorig_Spine2")
 		n.set_meta("hueso", h)
 		n.set_meta("rel", (skel.global_transform * skel.get_bone_global_pose(h)).affine_inverse() * sx)
 	if not _funda_hook:
@@ -1557,14 +1560,14 @@ func _update_props(pose: Dictionary) -> void:
 		n.visible = model.visible
 	# mochila
 	var pk: MeshInstance3D = _props.get("pack")
-	var puesta: Node3D = skel.get_node_or_null("Equipo_pack")
-	if pose.has("pack_xf"):                # mientras dura la acción MOCHILA la lleva en las manos y no en la espalda
-		var que := str(puesta.get_meta("que")) if puesta else "pack_1"
-		if pk != null and str(pk.get_meta("que", "")) != que:
+	if pose.has("pack_xf") and has_meta("mochila"):                # mientras dura la acción MOCHILA la lleva en las manos y no en la espalda
+		var q: Dictionary = get_meta("puesto")
+		var que := "%s|%s" % [q.pack.id, q.pack.get("col", "")]
+		if pk != null and str(pk.get_meta("que")) != que:
 			pk.queue_free()
 			pk = null
 		if pk == null:
-			pk = EQUIPO.pieza(que.substr(0, 6), que.substr(6) if puesta else EQUIPO.tela())
+			pk = EQUIPO.pieza(str(q.pack.id), str(q.pack.get("col", "")) if str(q.pack.get("col", "")) != "" else EQUIPO.tela())
 			if pk:
 				pk.top_level = true
 				pk.set_meta("que", que)
@@ -1573,13 +1576,11 @@ func _update_props(pose: Dictionary) -> void:
 		if pk:
 			pk.visible = model.visible
 			pk.global_transform = (pose.pack_xf as Transform3D) * Transform3D(Basis(), Vector3(0, 0, 0.06))
-		if puesta:
-			puesta.visible = false
+		EQUIPO.sin_mochila(self, true)
 	else:
 		if pk:
 			pk.visible = false
-		if puesta and not puesta.visible:
-			puesta.visible = true
+		EQUIPO.sin_mochila(self, false)
 
 ## Recarga de emergencia: el cargador vacío cae al piso (y queda unos segundos).
 func _drop_mag(w: Firearm, wxf: Transform3D) -> void:

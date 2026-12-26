@@ -25,7 +25,7 @@ func _ready() -> void:
 	seed(7)
 	var ar := OS.get_cmdline_user_args()
 	preload("res://tests/alijo.gd").perfil()
-	Profile.worn["hombros"] = {"id": "hombros_1", "dur": 12.0}
+	Profile.worn["ingle"] = {"id": "ingle_1", "dur": 12.0}
 	var g = GameS.new()
 	g.map_script = load("res://systems/torre/torre_map.gd")
 	g.map_estilo = "mapa"

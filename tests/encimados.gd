@@ -15,7 +15,7 @@ func _ready() -> void:
 	var l := []
 	for k in 2:
 		var a = ActorS.new()
-		a.character_id = "vigia"
+		a.character_id = "oliver"
 		a.team = 5 + k
 		g.add_child(a)
 		a.global_position = p

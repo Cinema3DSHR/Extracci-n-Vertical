@@ -1,18 +1,19 @@
 extends RefCounted
 ## PROTECCIÓN REAL, POR LADO DEL CUERPO (jugador y bots, las mismas cuentas). Cada pieza cubre lo que cubre en la realidad:
-##   casco → la cabeza, menos la cara · chaleco → placa delantera y placa trasera, cada una con su vida (los costados, sólo tela blanda) · placas laterales → los costados
-##   cuello → nuca y costados del cuello · hombreras → el brazo de arriba · cubre ingle → la pelvis de frente
+##   casco → la cabeza, menos la cara (los sombreros no frenan nada) · chaleco → placa delantera y placa trasera, cada una con su vida; los costados, sólo tela blanda,
+##   salvo el Muralla, que trae placas ahí · cubre ingle → la pelvis de frente y, el de alas, el arranque de los muslos. El cuello, la cara y los brazos van sin protección.
 ## La bala tiene una FUERZA (calibre + punta − lo que perdió por la distancia) y la pieza una CLASE que baja a medida que se rompe:
 ##   fuerza ≤ clase → la frena: no entra, pero golpea (más, cuanto más cerca) y gasta la pieza · un poco más → pasa frenada · bastante más → pasa como si nada.
 ## Sin nada puesto en esa zona el daño es completo y las zonas sensibles (ingle, cuello, cara) se pagan caras.
 ## Las piezas son las de siempre {id, dur}; el chaleco lleva además df y dt (placa delantera y trasera). Sin class_name (paquete de código).
 
 const P := "mixamorig_"
-const KINDS := ["helmet", "vest", "lateral", "cuello", "hombros", "ingle"]
-const NOMBRE := {"helmet": "CASCO", "df": "PLACA DELANTERA", "dt": "PLACA TRASERA", "vest": "CHALECO", "lateral": "PLACAS LATERALES", "cuello": "CUELLO", "hombros": "HOMBRERAS", "ingle": "CUBRE INGLE"}
+const KINDS := ["helmet", "vest", "ingle"]
+const NOMBRE := {"helmet": "CASCO", "df": "PLACA DELANTERA", "dt": "PLACA TRASERA", "vest": "CHALECO", "ingle": "CUBRE INGLE"}
 ## Clase de cada pieza: 1,6 frena pistola · 2,7 frena fusil liviano de lejos · 3,6 frena fusil · 4,7 frena fusil pesado.
-const CLASE := {"helmet_1": 1.35, "helmet_2": 1.85, "helmet_3": 2.05, "helmet_4": 2.9, "vest_1": 1.65, "vest_2": 2.75, "vest_3": 3.6, "vest_4": 4.7,
-	"lateral_1": 3.3, "cuello_1": 1.75, "hombros_1": 1.95, "ingle_1": 2.0}
+const CLASE := {"helmet_1": 1.75, "helmet_3": 2.4, "vest_1": 1.65, "vest_2": 2.75, "vest_3": 3.6, "vest_4": 4.7,
+	"ingle_1": 1.9, "ingle_2": 1.9, "ingle_3": 1.75, "ingle_4": 2.3}
+const COSTADO := {"vest_4": 3.3}            ## los que traen placas a los costados
 const BLANDO := 1.6                         ## la tela del chaleco en los costados
 ## Fuerza de cada calibre a quemarropa y lo que pierde por metro.
 const CALIBRE := {"380": [1.0, 0.020], "9x19": [1.25, 0.018], "40sw": [1.3, 0.018], "45acp": [1.35, 0.020], "38sp": [1.1, 0.020], "357": [1.75, 0.016], "44mag": [2.0, 0.016], "454": [2.3, 0.015],
@@ -62,15 +63,12 @@ static func cubre(a, info: Dictionary) -> Array:
 			if t == 0:
 				return [null, 0.0, "", "cara" if q is Dictionary else "cabeza"]
 			var rc := _da(q, "dur", "cabeza")
-			if t == 2 and rc[0] != null:                              # la visera frena menos que la copa
-				rc[1] *= 0.62
 			return rc
-		"neck":
-			q = ar.get("cuello")
-			return _da(q if not frente else null, "dur", "cuello")
-		"arm":
-			q = ar.get("hombros")
-			return _da(q if hueso.ends_with("Arm") and not hueso.ends_with("ForeArm") or hueso.ends_with("Shoulder") else null, "dur", "brazo")
+		"neck", "arm":
+			return [null, 0.0, "", "cuello" if zona == "neck" else "brazo"]
+		"leg":                                                     # las alas llegan al arranque del muslo
+			q = ar.get("ingle")
+			return _da(q if hueso.ends_with("UpLeg") and ang < 75.0 and q is Dictionary and str(q.id) == "ingle_4" and _muslo_alto(a, info, hueso) else null, "dur", "pierna")
 		"pelvis":
 			q = ar.get("ingle")
 			return _da(q if ang < 75.0 else null, "dur", "ingle")
@@ -85,11 +83,19 @@ static func cubre(a, info: Dictionary) -> Array:
 				if r[0] == null or r[1] < BLANDO * 0.6:                 # la placa está hecha pedazos: queda la tela
 					return [q, 0.6, "tela", r[3]]
 				return r
-			var l = ar.get("lateral")
-			if l is Dictionary and float(l.get("dur", 0.0)) > 0.0:
-				return _da(l, "dur", "costado")
-			return [q, minf(BLANDO, float(CLASE.get(str(q.id), 1.6))) * (0.45 + 0.55 * clampf(float(q.get("dur", 0.0)) / maxf(float(Gear.def(str(q.id)).get("dur", 60.0)), 1.0), 0.0, 1.0)), "tela", "costado"]
+			return [q, float(COSTADO.get(str(q.id), minf(BLANDO, float(CLASE.get(str(q.id), 1.6))))) * (0.45 + 0.55 * clampf(float(q.get("dur", 0.0)) / maxf(float(Gear.def(str(q.id)).get("dur", 60.0)), 1.0), 0.0, 1.0)), "tela", "costado"]
 	return [null, 0.0, "", zona]
+
+static func _muslo_alto(a, info: Dictionary, hueso: String) -> bool:
+	if not info.has("point"):
+		return false
+	var sk: Skeleton3D = a.skel
+	var b := sk.find_bone(hueso if hueso.begins_with(P) else P + hueso)
+	return (sk.global_transform * sk.get_bone_global_pose(b).origin).distance_to(info.point) < 0.20
+
+## ¿Frena algo? (los sombreros van en la cabeza pero no protegen)
+static func frena(q) -> bool:
+	return q is Dictionary and CLASE.has(str(q.id))
 
 static func _da(q, k: String, lado: String) -> Array:
 	if not q is Dictionary or float(q.get(k, 0.0)) <= 0.0:
@@ -111,7 +117,7 @@ static func _lado(a, de: Vector3, hueso: String) -> float:
 	var fr := (i - d).cross(Vector3.UP)
 	return rad_to_deg(Vector2(fr.x, fr.z).angle_to(Vector2(de.x, de.z))) * (1.0 if Vector2(fr.x, fr.z).angle_to(Vector2(de.x, de.z)) >= 0.0 else -1.0)
 
-## ¿El tiro pegó en el casco o por debajo del borde? 0 = no lo cubre · 1 = la copa · 2 = la visera (casco pesado). La cara queda afuera: de cejas para abajo, 60° a cada lado.
+## ¿El tiro pegó en el casco o por debajo del borde? 0 = no lo cubre · 1 = la copa. La cara queda afuera: de cejas para abajo, 60° a cada lado.
 static func _en_casco(a, info: Dictionary, id: String) -> int:
 	if not info.has("point"):
 		return 1
@@ -126,7 +132,7 @@ static func _en_casco(a, info: Dictionary, id: String) -> int:
 	var az := absf(rad_to_deg(atan2(p.dot(lat), p.dot(lat.cross(up)))))
 	var alto := p.dot(up)                                        # sobre la articulación de la cabeza: ojos ≈ 9 cm, coronilla ≈ 20 cm
 	if az < 60.0 and alto < 0.112:
-		return 2 if id == "helmet_4" and alto > -0.02 else 0
+		return 0
 	return 1 if alto > ((0.10 if az < 120.0 else 0.06) if id == "helmet_3" else 0.03) else 0
 
 ## Llamada desde c90_actor en lugar de la cuenta vieja (un porcentaje fijo): devuelve cuánto daño NO pasa (negativo = pasa más) y deja en `info`:
@@ -187,7 +193,7 @@ static func simulada(a, w, d: float, dano: float) -> float:
 		c = w.stats.fuerza
 	var f: float = c[0] - maxf(d - 3.0, 0.0) * float(c[1])
 	var s := 0.0
-	for z in [["vest", 0.62], ["helmet", 0.16], ["ingle", 0.10], ["hombros", 0.12]]:
+	for z in [["vest", 0.62], ["helmet", 0.16], ["ingle", 0.10], ["", 0.12]]:
 		var q = ar.get(z[0])
 		var cl := 0.0
 		if q is Dictionary and float(q.get("dur", 0.0)) > 0.0:
@@ -203,13 +209,14 @@ static func simulada(a, w, d: float, dano: float) -> float:
 static func estado(a) -> Dictionary:
 	var o := {}
 	for k in KINDS:
-		var q = a.armor.get(k)
+		var q = a.armor.get(k) if frena(a.armor.get(k)) else null
 		var m := maxf(float(Gear.def(str(q.id)).get("dur", 1.0)), 1.0) if q is Dictionary else 1.0
 		if k == "vest":
 			if q is Dictionary:
 				_placas(q)
 			o["df"] = float(q.df) / m if q is Dictionary else -1.0
 			o["dt"] = float(q.dt) / m if q is Dictionary else -1.0
+			o["lado"] = maxf(o.df, o.dt) if q is Dictionary and COSTADO.has(str(q.id)) else -1.0
 		else:
 			o[k] = float(q.get("dur", 0.0)) / m if q is Dictionary else -1.0
 	return o

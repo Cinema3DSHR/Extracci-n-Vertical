@@ -271,7 +271,7 @@ func _riesgo() -> void:
 	b.a.aim_dir = Vector2(-1, 0)
 	a.ve = true
 	var igual: float = RIESGO.chance(a, b)
-	b.a.armor = {"vest": Gear.piece("vest_4"), "helmet": Gear.piece("helmet_4")}
+	b.a.armor = {"vest": Gear.piece("vest_4"), "helmet": Gear.piece("helmet_3")}
 	var chapa: float = RIESGO.chance(a, b)
 	b.a.armor = {}
 	b.a.aim_dir = Vector2(1, 0)

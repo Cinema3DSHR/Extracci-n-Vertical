@@ -6,21 +6,22 @@ extends RefCounted
 ##   chaleco   cargadores, curación, granadas y piezas chicas
 ##   Los cargadores del chaleco y el cinturón son los que usa RECARGAR; los de la mochila hay que pasarlos antes (systems/inventory/cargadores.gd).
 ##   mochila   todo, también armas (fusil 3×2)
+##   bolsa     la que cuelga del cinturón, para lo que se junta y los cargadores usados: todo menos armas y equipo · el Morral y el Porte (cubre ingle) le suman lugares
 ##   caja      la caja de seguridad: 2×2, cualquier cosa menos armas y equipo · no se pierde nunca
 ## Sin class_name (paquete de código).
 
 const PZ := preload("res://systems/actor/piezas.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
-const KINDS := ["belt", "vest", "pack", "caja"]
-const NOMBRE := {"belt": "CINTURÓN", "vest": "CHALECO", "pack": "MOCHILA", "caja": "CAJA DE SEGURIDAD"}
-const ANCHO := {"vest": 4, "belt": 6, "pack": 6, "caja": 2}
+const EQUIPO := preload("res://systems/actor/equipo.gd")
+const KINDS := ["belt", "vest", "bolsa", "pack", "caja"]
+const NOMBRE := {"belt": "CINTURÓN", "vest": "CHALECO", "bolsa": "BOLSA", "pack": "MOCHILA", "caja": "CAJA DE SEGURIDAD"}
+const ANCHO := {"bolsa": 4, "vest": 4, "belt": 6, "pack": 6, "caja": 2}
 const ALIJO_AN := 10
 ## Lo que no es de 1×1.
 const TAM := {"medkit": Vector2i(2, 1), "surgical_kit": Vector2i(2, 1), "oro_lingote": Vector2i(2, 1), "cuadro": Vector2i(3, 1), "notebook": Vector2i(2, 2),
 	"placa_video": Vector2i(2, 1), "prototipo": Vector2i(2, 2), "whisky": Vector2i(1, 2), "herramienta": Vector2i(2, 1),
 	"placa_rep": Vector2i(2, 1), "servidor_nucleo": Vector2i(2, 2), "maletin": Vector2i(3, 2), "muestra": Vector2i(2, 1), "camara": Vector2i(2, 1)}
-const TAM_EQUIPO := {"helmet": Vector2i(2, 2), "vest": Vector2i(3, 3), "pack": Vector2i(3, 3), "belt": Vector2i(2, 1), "lateral": Vector2i(2, 1), "cuello": Vector2i(2, 1),
-	"hombros": Vector2i(2, 1), "ingle": Vector2i(2, 1)}
+const TAM_EQUIPO := {"helmet": Vector2i(2, 2), "vest": Vector2i(3, 3), "pack": Vector2i(3, 3), "belt": Vector2i(2, 1), "bolsa": Vector2i(2, 2), "ingle": Vector2i(2, 1)}
 
 static func def(id: String) -> Dictionary:
 	if CARG.es(id):
@@ -67,7 +68,7 @@ static func va_en(kind: String, id: String) -> bool:
 	match kind:
 		"belt": return t in ["cargador", "medico", "explosivo", "mina"]
 		"vest": return t in ["cargador", "medico", "explosivo", "mina", "pieza", "llave"]
-		"caja": return not t in ["arma", "equipo"]
+		"caja", "bolsa": return not t in ["arma", "equipo"]
 	return false
 
 # ------------------------------------------------------------------------------------------------ medidas de cada lugar
@@ -75,10 +76,15 @@ static func va_en(kind: String, id: String) -> bool:
 static func casillas(kind: String) -> int:
 	if kind == "caja":
 		return caja_lado().x * caja_lado().y
+	if kind == "bolsa":
+		return Gear.slots_of(Profile.worn.get("bolsa")) + Gear.slots_of(Profile.worn.get("ingle"))
 	return Gear.slots_of(Profile.worn.get(kind))
 static func ancho(kind: String) -> int:
 	if kind == "caja":
 		return caja_lado().x
+	if kind == "bolsa":
+		var n := casillas(kind)
+		return n if n <= 6 else mini((n + 1) / 2, 6)
 	var p = Profile.worn.get(kind)
 	return int(Gear.def(str(p.id)).get("an", ANCHO[kind])) if p is Dictionary else int(ANCHO[kind])
 ## La caja se agranda: 2×2 de entrada, 3×2 y 3×3.
@@ -98,8 +104,46 @@ static func _sin_lo_que_no_va(id: String, n: int) -> String:
 	var pz := PZ.de_id(id)
 	_sueltas(a, pz, n)
 	return PZ.id_arma(a, PZ.limpias(a, pz))
+## Las piezas que ya no existen (data/gear.json › viejo) se cambian por la que las reemplaza y se devuelve la diferencia; y chaleco, cinturón y bolsa de entrada, siempre.
+static func _retiradas() -> void:
+	var cr := 0
+	for k in Profile.worn.keys():
+		var p = Profile.worn[k]
+		var d := Gear.def(str(p.id)) if p is Dictionary else {}
+		if d.has("viejo") or (p is Dictionary and d.is_empty()):
+			cr += int(d.viejo[1]) if d.has("viejo") else 0
+			if d.has("viejo") and str(d.viejo[0]) != "":
+				Profile.worn[k] = Gear.piece(str(d.viejo[0]))
+			else:
+				Profile.worn.erase(k)
+	var l := []
+	for p in Profile.gear:
+		var d := Gear.def(str(p.id))
+		if d.has("viejo"):
+			cr += int(d.viejo[1])
+			if str(d.viejo[0]) != "":
+				l.append(Gear.piece(str(d.viejo[0])))
+		elif not bool(d.get("fijo", false)):
+			l.append(p)
+	Profile.gear = l
+	for k in EQUIPO.FIJAS:
+		if not Profile.worn.get(k) is Dictionary:
+			Profile.worn[k] = Gear.piece(EQUIPO.FIJAS[k])
+		elif EQUIPO.es_fija(str(Profile.worn[k].id)):
+			Profile.worn[k].dur = float(Gear.def(EQUIPO.FIJAS[k]).dur)          # el de entrada te lo dan sano cada vez
+	for k in ["oidos", "noche", "bolsa"]:
+		if Profile.worn.get(k) is Dictionary and EQUIPO.choca(k, str(Profile.worn[k].id), Profile.worn) != "":
+			Profile.gear.append(Profile.worn[k])
+			Profile.worn.erase(k)
+			if k == "bolsa":
+				Profile.worn[k] = Gear.piece("bolsa_1")
+	if cr > 0:
+		Profile.credits += cr
+		Profile.selected["devuelto"] = int(Profile.selected.get("devuelto", 0)) + cr
+
 ## El perfil al día: lugares del largo que corresponde, la caja, y el alijo contado en casillas (antes eran 30 lugares).
 static func al_dia() -> void:
+	_retiradas()
 	if Profile.stash_cap < 100:
 		Profile.stash_cap = Profile.stash_cap * 4
 	for k in KINDS:
@@ -164,7 +208,7 @@ static func _a_cargadores() -> void:
 			if id.begins_with("ammo:") and k in CARG.A_MANO:
 				var c := CARG.del_perfil(id)
 				arr[i] = null
-				n = meter(lay, c, n, ["vest", "belt", "pack"]) if c != "" else n
+				n = meter(lay, c, n, ["vest", "belt", "bolsa", "pack"]) if c != "" else n
 				if n > 0:
 					al_alijo(id, n)
 			elif CARG.es(id):
@@ -174,7 +218,7 @@ static func _a_cargadores() -> void:
 					al_alijo(id, n)
 				elif n > apila(id):
 					arr[i].n = apila(id)
-					n = meter(lay, id, n - apila(id), ["vest", "belt", "pack"])
+					n = meter(lay, id, n - apila(id), ["vest", "belt", "bolsa", "pack"])
 					if n > 0:
 						al_alijo(id, n)
 
@@ -269,10 +313,10 @@ static func meter(lay: Dictionary, id: String, n: int, orden: Array) -> int:
 static func orden_de(id: String) -> Array:
 	var t := "municion" if id.begins_with("ammo:") else str(def(id).get("type", ""))
 	match t:
-		"cargador": return ["vest", "belt", "pack"]
-		"municion": return ["pack"]
-		"medico", "explosivo", "mina": return ["belt", "vest", "pack"]
-	return ["pack", "vest"]
+		"cargador": return ["vest", "belt", "bolsa", "pack"]
+		"municion": return ["bolsa", "pack"]
+		"medico", "explosivo", "mina": return ["belt", "vest", "bolsa", "pack"]
+	return ["bolsa", "pack", "vest"]
 
 ## Lleva o une lo de una casilla a otra (de cualquier lugar a cualquier lugar). `ib` es la casilla donde cae la esquina. Si no entra derecho, prueba girado.
 static func mover(lay: Dictionary, ka: String, ia: int, kb: String, ib: int) -> bool:
@@ -417,7 +461,7 @@ static func a_la_mochila(lay: Dictionary, k: String, i: int) -> bool:
 ## Todos los que se pueda. Devuelve cuántos pasó.
 static func todos_a_mano(lay: Dictionary, sirve: Callable) -> int:
 	var n := 0
-	for k in ["pack", "caja"]:
+	for k in ["bolsa", "pack", "caja"]:
 		for i in lay[k].size():
 			if lay[k][i] is Dictionary and CARG.es(str(lay[k][i].id)) and sirve.call(str(lay[k][i].id)) and a_mano(lay, k, i):
 				n += 1
@@ -426,7 +470,7 @@ static func todos_a_mano(lay: Dictionary, sirve: Callable) -> int:
 static func usadas(a) -> Array:
 	var u := 0
 	var t := 0
-	for k in ["belt", "vest", "pack"]:
+	for k in ["belt", "vest", "bolsa", "pack"]:
 		var arr: Array = a.layout.get(k, [])
 		t += arr.size()
 		u += arr.size() - libres(arr, ancho(k)) if arr.size() > 0 else 0
@@ -452,7 +496,7 @@ static func del_alijo(filtro := "") -> Array:
 		if str(Profile.equipped.get("primary", "")) != id and str(Profile.equipped.get("secondary", "")) != id:
 			out.append({"t": "weapon", "id": str(id), "n": 1})
 	for i in Profile.gear.size():
-		out.append({"t": "gear", "idx": i, "id": str(Profile.gear[i].id), "dur": float(Profile.gear[i].dur), "n": 1})
+		out.append({"t": "gear", "idx": i, "id": str(Profile.gear[i].id), "dur": float(Profile.gear[i].dur), "col": str(Profile.gear[i].get("col", "")), "n": 1})
 	var pon := func(id: String, n: int):
 		var lim := maxi(apila(id), 1)
 		while n > 0:
@@ -546,7 +590,7 @@ static func llenar() -> void:
 	if p != "":
 		cargar_varios(p, LLEVA.primary, ["belt"])
 	for q in [["torniquete", 1], ["bandage", 3], ["medkit", 1], ["inj_life", 1], ["analgesico", 1], ["surgical_kit", 1], ["inj_adrenaline", 1], ["g_frag", 2], ["g_smoke", 1], ["g_stun", 1], ["g_incendiary", 1], ["placa_rep", 1]]:
-		_pasar(lay, q[0], int(q[1]) - _hay(lay, q[0]), ["belt", "vest", "pack"])
+		_pasar(lay, q[0], int(q[1]) - _hay(lay, q[0]), ["belt", "vest", "bolsa", "pack"])
 	Profile.save()
 	Profile.changed.emit()
 
@@ -630,23 +674,32 @@ static func sacar(kind: String, i: int) -> bool:
 # ------------------------------------------------------------------------------------------------ equipo puesto
 
 ## Cambia una pieza del cuerpo por la `idx` del alijo; lo que guardaba la vieja pasa a la nueva y lo que no entra, al alijo.
+## Lo que no va junto (casco reglamentario y auriculares, bolsa grande y cinturón común…) no se pone: `por_que` lo dice.
+static func por_que(idx: int) -> String:
+	var p: Dictionary = Profile.gear[idx]
+	return EQUIPO.choca(str(Gear.def(str(p.id)).kind), str(p.id), Profile.worn)
 static func vestir(idx: int) -> bool:
-	if idx < 0 or idx >= Profile.gear.size():
+	if idx < 0 or idx >= Profile.gear.size() or por_que(idx) != "":
 		return false
 	var p: Dictionary = Profile.gear[idx]
 	var k := str(Gear.def(str(p.id)).kind)
 	Profile.gear.remove_at(idx)
-	if Profile.worn.get(k) is Dictionary:
+	if Profile.worn.get(k) is Dictionary and not EQUIPO.es_fija(str(Profile.worn[k].id)):
 		Profile.gear.append(Profile.worn[k])
 	Profile.worn[k] = p
-	_reacomodar(k)
+	_reacomodar("bolsa" if k == "ingle" else k)
 	return true
+## Chaleco, cinturón y bolsa no se sacan: al quitarse uno mejor vuelve el de entrada.
 static func desvestir(k: String) -> bool:
-	if not (Profile.worn.get(k) is Dictionary):
+	if not (Profile.worn.get(k) is Dictionary) or EQUIPO.es_fija(str(Profile.worn[k].id)):
+		return false
+	if k == "belt" and EQUIPO.choca("belt", EQUIPO.FIJAS.belt, Profile.worn) != "":
 		return false
 	Profile.gear.append(Profile.worn[k])
 	Profile.worn.erase(k)
-	_reacomodar(k)
+	if EQUIPO.FIJAS.has(k):
+		Profile.worn[k] = Gear.piece(EQUIPO.FIJAS[k])
+	_reacomodar("bolsa" if k == "ingle" else k)
 	return true
 static func _reacomodar(k: String) -> void:
 	if k in KINDS:

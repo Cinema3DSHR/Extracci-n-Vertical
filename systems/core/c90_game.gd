@@ -326,7 +326,7 @@ func _mute(l: Light3D) -> void:
 func _spawn_player() -> void:
 	player = ActorS.new()
 	player.name = "Jugador"
-	player.character_id = Settings.character_id if CharacterModel.find(Settings.character_id).id == Settings.character_id else "alfa"
+	player.character_id = "oliver"
 	player.is_player = true
 	player.team = 0
 	player.max_health = 100.0
@@ -381,7 +381,7 @@ func _respawn_player() -> void:
 func _spawn_npc(n: Dictionary) -> void:
 	var a = ActorS.new()
 	a.name = "NPC_" + str(n.get("n", "x"))
-	a.character_id = "vigia"
+	a.character_id = "oliver"
 	a.team = 1
 	a.max_health = 100.0
 	add_child(a)

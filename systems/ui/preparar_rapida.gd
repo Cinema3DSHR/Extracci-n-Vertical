@@ -16,9 +16,11 @@ const TIENDA := preload("res://systems/inventory/tienda.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const BANCO := preload("res://systems/ui/banco_armas.gd")
-const CUERPO := [["helmet", "CASCO"], ["vest", "CHALECO"], ["lateral", "LATERALES"], ["cuello", "CUELLO"], ["hombros", "HOMBROS"], ["ingle", "INGLE"]]
+const CUERPO := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["ingle", "INGLE"], ["ojos", "LENTES"], ["oidos", "OÍDOS"], ["cara", "CARA"], ["pack", "MOCHILA"], ["noche", "NOCHE"]]
 const CLASE := {"rifle": "Fusil", "smg": "Subfusil", "dmr": "Fusil de precisión", "sniper": "Francotirador", "shotgun": "Escopeta", "pistol": "Pistola"}
-const NADA := {"helmet": "SIN CASCO", "vest": "SIN CHALECO", "lateral": "SIN PLACAS LATERALES", "cuello": "SIN CUELLO", "hombros": "SIN HOMBRERAS", "ingle": "SIN CUBRE INGLE"}
+const NADA := {"helmet": "SIN CASCO", "vest": "EL DE ENTRADA", "ingle": "SIN CUBRE INGLE", "ojos": "SIN LENTES", "oidos": "SIN AURICULARES",
+	"cara": "CARA DESCUBIERTA", "pack": "SIN MOCHILA", "noche": "SIN VISIÓN NOCTURNA"}
+const CABEZA := ["helmet", "ojos", "oidos", "cara", "noche"]
 const GASTA := [["inj_life", "JERINGAS", "Repone 50 de vida en 1,2 segundos, caminando. Entran 3 por vida."],
 	["g_frag", "FRAGMENTACIÓN", "Mata cerca y hiere hasta 5 metros. Entran 2 por vida."],
 	["g_smoke", "HUMO", "Tapa la vista 14 segundos: ni vos ni ellos ven del otro lado. Entra 1 por vida."],
@@ -196,7 +198,8 @@ func _vestir() -> void:
 		_en_mano = w + str(pz)
 		_escena.hold(w, pz)
 	EQUIPO.vestir(_escena.op, DOT.vestido(), EQUIPO.tela())
-	_escena.focus(1.42 if _que in ["helmet", "cuello"] else 0.90, 2.2 if _que in ["helmet", "cuello"] else 4.3)
+	_escena.girar(196.0 if _que == "pack" else 18.0)
+	_escena.focus(1.42 if _que in CABEZA else 0.90, 2.2 if _que in CABEZA else 4.3)
 
 # ------------------------------------------------------------------------------------------------ izquierda: lo que llevás
 
@@ -241,15 +244,16 @@ func _izquierda() -> void:
 		_izq.add_child(bp)
 		y += alto + 7.0
 	var x := 0.0
-	var an := (IZQ - 14.0) / 3.0
+	var an := (IZQ - 18.0) / 4.0
 	for i in CUERPO.size():
 		var k: String = CUERPO[i][0]
 		var q = DOT.pieza(k)
 		var alto := 76.0
-		_celda(Rect2((i % 3) * (an + 7.0), y + (i / 3) * (alto + 7.0), an, alto), k, func(c: Control):
+		_celda(Rect2((i % 4) * (an + 6.0), y + (i / 4) * (alto + 7.0), an, alto), k, func(c: Control):
 			if q is Dictionary:
 				RUI.pinta_objeto(c, Rect2(0, 0, an, alto), {"t": "worn", "kind": k, "id": str(q.id), "dur": float(q.dur), "n": 1})
-				K.pinta(c, "%d %%" % roundi(100.0 * float(q.dur) / maxf(float(Gear.def(str(q.id)).dur), 1.0)), Vector2(an - 5, 16), 13, K.TEXTO, 2, 700)
+				if float(Gear.def(str(q.id)).dur) > 0.0:
+					K.pinta(c, "%d %%" % roundi(100.0 * float(q.dur) / float(Gear.def(str(q.id)).dur)), Vector2(an - 5, alto - 8), 13, K.TEXTO, 2, 700)
 			else:
 				K.bloque(c, Rect2(0, 0, an, alto), Color(K.NOCHE, 0.80))
 				K.pinta(c, "NADA", Vector2(an * 0.5, alto * 0.5 + 9), 15, Color(K.SUAVE, 0.75), 1, 600, false)
@@ -265,11 +269,14 @@ func _izquierda() -> void:
 			K.bloque(c, Rect2(0, 0, an, 54), Color(K.PIZARRA, 0.95))
 		K.pinta(c, "CAMUFLAJE", Vector2(8, 17), 12, Color(K.TEXTO, 0.85), 0, 600)
 		K.pinta(c, "ORIGINAL" if tr == "" else str(EQUIPO.telas().telas[tr].nombre), Vector2(8, 41), 18, K.TEXTO, 0, 700))
-	_celda(Rect2(an + 7.0, y, an, 54), "operador", func(c: Control):
-		K.bloque(c, Rect2(0, 0, an, 54), Color(K.PIZARRA, 0.95))
-		K.pinta(c, "OPERADOR", Vector2(8, 17), 12, Color(K.TEXTO, 0.85), 0, 600, false)
-		K.pinta(c, _nombre_op(CharacterModel.find(Settings.character_id)), Vector2(8, 41), 18, K.TEXTO, 0, 700, false)
-		K.pinta_icono(c, "persona", Vector2(an - 24, 28), 28, K.SUAVE))
+	var kg := EQUIPO.peso(DOT.vestido())                          # cuánto pesa lo puesto y qué le hace al paso
+	var pa := roundi((EQUIPO.paso(kg) - 1.0) * 100.0)
+	var pe := K.texto("%s KG" % str(snappedf(kg, 0.1)).replace(".", ","), 20, K.TEXTO, 700)
+	pe.position = Vector2(an + 17.0, y + 3)
+	_izq.add_child(pe)
+	pe = K.texto("PASO NORMAL" if pa == 0 else ("%d %% MÁS %s" % [absi(pa), "LENTO" if pa < 0 else "RÁPIDO"]), 14, K.SUAVE if pa == 0 else (K.ROJO if pa < 0 else K.VERDE), 600)
+	pe.position = Vector2(an + 17.0, y + 30)
+	_izq.add_child(pe)
 	y += 66.0
 	var tx := K.texto("LO QUE SE GASTA", 13, K.SUAVE, 700)
 	tx.position = Vector2(0, y - 3)
@@ -284,9 +291,6 @@ func _izquierda() -> void:
 			K.bloque(c, Rect2(0, 56, an, 26), Color(K.NOCHE, 0.95))
 			K.pinta(c, str(n), Vector2(an * 0.5, 76), 20, K.ROJO if n == 0 else K.TEXTO, 1, 800, false))
 
-static func _nombre_op(d: Dictionary) -> String:
-	return str(d.get("name", d.get("nombre", d.id))).to_upper()
-
 # ------------------------------------------------------------------------------------------------ derecha: qué hay para eso
 
 func _derecha() -> void:
@@ -296,8 +300,6 @@ func _derecha() -> void:
 		_balas(_que.substr(6))
 	elif _que == "camuflaje":
 		_telas()
-	elif _que == "operador":
-		_operadores()
 	elif NADA.has(_que):
 		_proteccion(_que)
 	else:
@@ -362,15 +364,17 @@ func _balas(l: String) -> void:
 					_comprado("+%d %s" % [int(p[0]), PZ.nombre_bala(w, t).to_upper()]))
 
 func _proteccion(k: String) -> void:
-	_cabeza(CUERPO.filter(func(q): return q[0] == k)[0][1], "Entra con la vida que tiene y en cada reaparición vuelve a esa. Acá no se gasta más.")
+	_cabeza(CUERPO.filter(func(q): return q[0] == k)[0][1], DICE.get(k, "Entra con la vida que tiene y en cada reaparición vuelve a esa. Acá no se gasta más."))
 	var act = DOT.pieza(k)
-	_fila({"icono": "cerrar", "nom": NADA[k], "txt": "Más de un tiro te va a doler", "on": act == null}, func(): DOT.elegir_pieza(k, null))
+	_fila({"icono": "cerrar", "nom": NADA[k], "txt": "Frena pistola. Siempre lo tenés" if k == "vest" else ("Más de un tiro te va a doler" if k in ["helmet", "ingle"] else "Más liviano"), "on": act == null}, func(): DOT.elegir_pieza(k, null))
 	for q in DOT.piezas(k):
+		if EQUIPO.es_fija(str(q.id)):
+			continue
 		var m := float(Gear.def(str(q.id)).dur)
 		var f := float(q.dur) / maxf(m, 1.0)
 		var cr := TIENDA.costo_reparar(q)
-		var d := {"e": {"t": "gear", "id": str(q.id), "dur": float(q.dur), "n": 1}, "nom": str(Gear.def(str(q.id)).name), "txt": "Aguanta %d de %d" % [int(q.dur), int(m)],
-			"txt2": _frena(str(q.id)), "on": act is Dictionary and is_same(act, q), "marca": "%d %%" % roundi(f * 100.0)}
+		var d := {"e": {"t": "gear", "id": str(q.id), "dur": float(q.dur), "n": 1}, "nom": str(Gear.def(str(q.id)).name), "txt": "Aguanta %d de %d" % [int(q.dur), int(m)] if m > 0.0 else _kg(str(q.id)),
+			"txt2": _frena(str(q.id)), "on": act is Dictionary and is_same(act, q), "marca": "%d %%" % roundi(f * 100.0) if m > 0.0 else ""}
 		if cr > 0 and f < 0.99:
 			d["boton"] = "REPARAR"
 			d["boton2"] = "%s CR" % Armory._fmt(cr)
@@ -382,14 +386,12 @@ func _proteccion(k: String) -> void:
 					DOT.elegir_pieza(k, q)
 				_comprado("COMO NUEVO"))
 	_rubro("EN LA TIENDA")
-	for g in Gear.data():
-		if str(g).begins_with("_") or str(Gear.def(str(g)).kind) != k:
-			continue
+	for g in EQUIPO.en_venta(k):
 		var id := "eq_" + str(g)
 		var pr: int = TIENDA.precio(id)
 		var niv: int = TIENDA.nivel_pide(id)
 		var no: bool = Progression.level() < niv
-		_fila({"e": {"t": "gear", "id": str(g), "dur": float(Gear.def(str(g)).dur), "n": 1}, "nom": str(Gear.def(str(g)).name), "txt": "Aguanta %d" % int(Gear.def(str(g)).dur), "txt2": _frena(str(g)), "tenue": no,
+		_fila({"e": {"t": "gear", "id": str(g), "dur": float(Gear.def(str(g)).dur), "n": 1}, "nom": str(Gear.def(str(g)).name), "txt": "Aguanta %d" % int(Gear.def(str(g)).dur) if float(Gear.def(str(g)).dur) > 0.0 else _kg(str(g)), "txt2": _frena(str(g)), "tenue": no,
 			"boton": "NIVEL %d" % niv if no else "COMPRAR", "boton2": "" if no else "%s CR" % Armory._fmt(pr), "puede": not no and Profile.credits >= pr}, Callable(), func():
 			if not TIENDA.entra(id):
 				decir("El alijo está lleno: hacé lugar en EXTRACCIÓN", K.ROJO)
@@ -399,9 +401,13 @@ func _proteccion(k: String) -> void:
 
 ## Qué hace, medido en el juego (tests/proteccion.gd y docs/NIGHTFALL.md), en una línea.
 static func _frena(id: String) -> String:
-	return {"helmet_1": "Frena pistola", "helmet_2": "Frena pistola, dura más", "helmet_3": "Frena pistola y fusil lejos", "helmet_4": "Frena fusil",
-		"vest_1": "Frena pistola", "vest_2": "Pistola y algo de fusil", "vest_3": "Frena fusil", "vest_4": "Frena casi todo", "lateral_1": "Costados: fusil", "cuello_1": "Frena pistola",
-		"hombros_1": "Frena pistola", "ingle_1": "Pistola y algo de fusil"}.get(id, "")
+	return {"helmet_1": "Frena pistola", "helmet_3": "Frena pistola y fusil lejos", "gorro_1": "No frena nada", "gorro_2": "No frena · quieto te ven menos", "gorro_3": "No frena · quieto te ven menos",
+		"vest_1": "Frena pistola", "vest_2": "Pistola y algo de fusil", "vest_3": "Frena fusil", "vest_4": "Frena casi todo, y los costados", "ingle_1": "Pistola y algo de fusil",
+		"ingle_2": "Pistola y algo de fusil", "ingle_3": "Frena pistola", "ingle_4": "Fusil lejos, y los muslos", "ojos_1": "Las aturdidoras duran menos", "oidos_1": "Oís los pasos más fuerte"}.get(id, "")
+static func _kg(id: String) -> String:
+	return "Pesa %s kg" % str(snappedf(float(Gear.def(id).get("kg", 0.0)), 0.1)).replace(".", ",")
+const DICE := {"pack": "Se ve y pesa, pero en estas partidas no se guarda nada: es para la extracción.", "noche": "Se ve y pesa, pero en estas partidas no se prende: es para la extracción.",
+	"ojos": "Van con cualquier casco o sombrero.", "oidos": "No entran con el casco reglamentario.", "cara": "No frena ni molesta: es para que no te conozcan."}
 
 func _consumible(id: String) -> void:
 	var g: Array = GASTA.filter(func(q): return q[0] == id)[0]
@@ -436,21 +442,12 @@ func _comprado(t: String) -> void:
 	Sfx.play_ui("ui_confirm", -6.0)
 	decir(t)
 
-func _operadores() -> void:
-	_cabeza("OPERADOR", "Todos juegan igual: elegí el que más te guste. Vale también para la extracción.")
-	for c in CharacterModel.all():
-		_fila({"icono": "persona", "nom": _nombre_op(c), "txt": str(c.get("desc", "")).get_slice(": ", 0).trim_suffix("."), "txt2": str(c.get("desc", "")).get_slice(": ", 1).get_slice(".", 0) if ": " in str(c.get("desc", "")) else "", "on": str(c.id) == Settings.character_id, "marca": "ELEGIDO" if str(c.id) == Settings.character_id else ""}, func():
-			Settings.character_id = str(c.id)
-			Settings.save()
-			_armar_operador()
-			refrescar())
-
 func _telas() -> void:
 	_cabeza("CAMUFLAJE", "Una tela comprada sirve para el traje y para el equipo, acá y en la extracción.")
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 6)
 	_der.add_child(h)
-	for q in [["traje", "TRAJE"], ["tela", "CASCO Y CHALECO"]]:
+	for q in [["traje", "TRAJE"], ["tela", "TODO EL EQUIPO"]]:
 		var b := K.boton(q[1], "", Vector2(0, 42), "fuerte" if q[0] == _lado_tela else "", 16)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.pressed.connect(func():

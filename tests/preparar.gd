@@ -35,7 +35,7 @@ func _ready() -> void:
 	Profile.ammo = {"556_std": 260, "45acp_std": 60, "762x39_std": 60}
 	Profile.supplies = {"bandage": 3, "g_frag": 1}
 	Profile.worn = {"belt": Gear.piece("belt_1"), "pack": Gear.piece("pack_1")}
-	Profile.gear = [Gear.piece("vest_1"), Gear.piece("helmet_1")]
+	Profile.gear = [Gear.piece("helmet_1")]
 	Profile.contents = {}
 	REJ.al_dia()
 	StashScreen.hoja = "equipo"
@@ -50,7 +50,7 @@ func _ready() -> void:
 	ok(_st() != null and str(_st().contrato.mapa) == "nightfall" and m.partida == null, "abre la preparación, no la partida")
 	var a := _ids()
 	print("  avisos con lo mínimo: ", a)
-	ok("vacia" in a and "vest" in a and "helmet" in a and "cura" in a, "sin preparar nada, avisa que faltan cargadores, chaleco, casco y curación")
+	ok("vacia" in a and not "vest" in a and "helmet" in a and "cura" in a, "sin preparar nada, avisa que faltan cargadores, casco y curación; el chaleco de entrada está siempre")
 	_st()._ir("cargadores")
 	await _w(3)
 	# se carga de a uno, con el botón
@@ -61,7 +61,7 @@ func _ready() -> void:
 	ok(c.mano == 4 and c.balas_mano == 120 and int(Profile.ammo["556_std"]) == 140, "«+» carga un cargador por toque (%s)" % c)
 	_toca(_st(), "mas_mano")
 	await _w(2)
-	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 4, "sin chaleco, en el cinturón entran cuatro")
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 5, "y otro más: entre cinturón y chaleco de entrada hay lugar")
 	for i in 2:
 		_toca(_st(), "mas_lejos")
 		await _w(2)
@@ -69,7 +69,7 @@ func _ready() -> void:
 	ok(c.lejos == 2, "y dos más en la mochila")
 	_toca(_st(), "menos_mano")
 	await _w(2)
-	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 3 and int(Profile.ammo["556_std"]) == 110, "«−» lo vacía y las balas vuelven al alijo")
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 4 and int(Profile.ammo["556_std"]) == 80, "«−» lo vacía y las balas vuelven al alijo")
 	_toca(_st(), "listo")
 	await _w(3)
 	ok(m.partida == null and _st()._avisos != null and "mochila" in _ids(), "LISTO avisa: hay cargadores en la mochila (%s)" % [_ids()])
@@ -85,13 +85,13 @@ func _ready() -> void:
 		AVI.arreglar(l[0])
 		await _w(2)
 	c = CARG.cuenta(Profile.contents, "m4a1")
-	ok(c.lejos == 0 and c.mano == 5 and AVI.lista().is_empty(), "con los botones queda todo corregido (%s, %s)" % [c, _ids()])
+	ok(c.lejos == 0 and c.mano == 6 and AVI.lista().is_empty(), "con los botones queda todo corregido (%s, %s)" % [c, _ids()])
 	ok(Profile.worn.get("vest") is Dictionary and Profile.worn.get("helmet") is Dictionary, "chaleco y casco puestos desde el aviso")
 	# uno a la mochila a propósito y se entra igual
-	for i in Profile.contents.belt.size():
-		if Profile.contents.belt[i] is Dictionary and CARG.va_con(str(Profile.contents.belt[i].id), "m4a1"):
-			REJ.a_la_mochila(Profile.contents, "belt", i)
-			break
+	for k in ["belt", "vest"]:
+		for i in Profile.contents[k].size():
+			if CARG.cuenta(Profile.contents, "m4a1").lejos == 0 and Profile.contents[k][i] is Dictionary and CARG.va_con(str(Profile.contents[k][i].id), "m4a1"):
+				REJ.a_la_mochila(Profile.contents, k, i)
 	Profile.changed.emit()
 	c = CARG.cuenta(Profile.contents, "m4a1")
 	_st()._cerrar_avisos()

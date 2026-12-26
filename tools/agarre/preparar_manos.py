@@ -21,6 +21,12 @@ for f in sorted(os.listdir(OP)):
     d = json.load(open(OP + "/" + f)); H = {}; nb = []
     for n, p, m in d["huesos"]:
         M = np.eye(4); M[:3, :3] = np.array(m[:9]).reshape(3, 3); M[:3, 3] = m[9:]; H[n] = M; nb.append(n)
+    for lado in ("Right", "Left"):                                  # cuerpo sin hueso en la punta del dedo (Oliver): la punta sale de la piel
+        for b in DE.values():
+            q = "mixamorig_%sHand%s" % (lado, b)
+            if q + "4" in H: continue
+            u = n_(H[q + "3"][:3, 3] - H[q + "2"][:3, 3]); k3 = str(nb.index(q + "3")); X = np.array([p for p, w in zip(d[lado]["P"], d[lado]["W"]) if w.get(k3, 0) > 0.5])
+            H[q + "4"] = H[q + "3"].copy(); H[q + "4"][:3, 3] = H[q + "3"][:3, 3] + u * ((X - H[q + "3"][:3, 3]) @ u).max()
     for lado, L in (("Right", "R"), ("Left", "L")):
         ES = np.diag([1.0 if L == "R" else -1.0, 1, 1, 1]); hb = lambda n: ES @ H["mixamorig_" + n] @ ES
         V = np.array(d[lado]["P"]) @ ES[:3, :3]; F = np.array(d[lado]["F"]); F = F if L == "R" else F[:, [0, 2, 1]]

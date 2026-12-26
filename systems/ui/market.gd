@@ -10,6 +10,7 @@ signal closed
 signal armeria
 
 const K := preload("res://systems/ui/kit_ui.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
@@ -352,6 +353,8 @@ func _lista(tab: String) -> Array:
 	match tab:
 		"ofertas":
 			for d in Progression.deals():
+				if str(d.t) == "gear" and int(Gear.def(str(d.id)).price) <= 0:
+					continue                                      # lo de entrada no se vende
 				o.append(_compra(("eq_" if str(d.t) == "gear" else "") + str(d.id)))
 			for b in Progression.bundles():
 				var pr := Progression.bundle_price(b)
@@ -389,10 +392,9 @@ func _lista(tab: String) -> Array:
 					var pc: int = REJ.CAJA_PRECIO[c + 1]
 					o.append({"k": "caja", "que": "caja", "e": {"t": "supply", "id": "caja_seg", "n": 1}, "nom": "Caja de seguridad %s" % ["", "3×2", "3×3"][c + 1], "precio": Armory._fmt(pc), "cr": pc,
 						"col": K.FUERTE if Profile.credits >= pc else K.ROJO, "marca": "NO SE PIERDE", "marca_col": K.VERDE})
-			for kind in (["helmet", "vest", "lateral", "ingle", "cuello", "hombros"] if tab == "proteccion" else ["pack", "belt"]):
-				for id in Gear.data():
-					if not str(id).begins_with("_") and str(Gear.def(str(id)).kind) == kind:
-						o.append(_compra("eq_" + str(id)))
+			for kind in (["helmet", "vest", "ingle", "oidos", "ojos", "noche", "cara"] if tab == "proteccion" else ["pack", "belt", "bolsa"]):
+				for id in EQUIPO.en_venta(kind):
+					o.append(_compra("eq_" + str(id)))
 		"curacion":
 			for id in ["bandage", "torniquete", "medkit", "analgesico", "inj_life", "inj_adrenaline", "surgical_kit", "placa_rep"]:
 				o.append(_compra(id))

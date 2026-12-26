@@ -18,8 +18,8 @@ const TOPE := {"rifle": 120, "smg": 120, "dmr": 60, "sniper": 30, "shotgun": 40,
 const PARTE := {"std": 1.0, "hp": 1.0, "tr": 1.0, "fl": 0.75, "in": 0.75, "ap": 0.5}
 const PARTE_12 := {"std": 1.0, "hp": 0.6, "tr": 0.6, "in": 0.5, "ap": 0.4, "fl": 0.2}
 ## Qué llevan los demás, según tu nivel: [desde qué nivel, cascos, chalecos]. («» = nada.) Compañeros y rivales por igual.
-const RIVALES := [[1, ["", "", "helmet_1"], ["", "vest_1"]], [3, ["", "helmet_1", "helmet_2"], ["vest_1", "vest_2"]], [7, ["helmet_1", "helmet_2", "helmet_2"], ["vest_2", "vest_2", "vest_3"]],
-	[13, ["helmet_2", "helmet_3", "helmet_4"], ["vest_2", "vest_3", "vest_3", "vest_4"]]]
+const RIVALES := [[1, ["gorro_1", "", "helmet_1"], ["vest_1"]], [3, ["gorro_2", "helmet_1", "helmet_1"], ["vest_1", "vest_2"]], [7, ["helmet_1", "helmet_1", "helmet_3"], ["vest_2", "vest_2", "vest_3"]],
+	[13, ["helmet_1", "helmet_3", "helmet_3"], ["vest_2", "vest_3", "vest_3", "vest_4"]]]
 
 static func reglas() -> Dictionary:
 	return Progression.cfg("rapidas")
@@ -87,10 +87,12 @@ static func piezas(k: String) -> Array:
 			o.append(q)
 	o.sort_custom(func(x, y): return [float(PROTE.CLASE.get(str(x.id), 0.0)), float(x.dur)] > [float(PROTE.CLASE.get(str(y.id), 0.0)), float(y.dur)])
 	return o
+## Mochila y visión nocturna son de la extracción: acá se pueden llevar, pero pesan y no hacen nada. De entrada, no van.
+const SOLO_PESA := ["pack", "noche"]
 ## La elegida (null = nada). Sin elegir todavía, la que llevás a la extracción. Si la perdiste allá, otra igual; si no hay, nada.
 static func pieza(k: String) -> Variant:
 	if not _eq().has(k):
-		return Profile.worn.get(k)
+		return Profile.worn.get(k) if not k in SOLO_PESA else null
 	var e = _eq()[k]
 	if not e is Dictionary:
 		return null
@@ -106,9 +108,17 @@ static func elegir_pieza(k: String, q) -> void:
 	_eq()[k] = {"id": str(q.id), "dur": float(q.dur)} if q is Dictionary else null
 	_listo()
 
-## Lo que se le ve puesto: lo elegido, tu cinturón y tu camuflaje. Sin mochila: en un combate no hace falta.
+## Lo que se le ve puesto: lo elegido y tu camuflaje. Lo que no va junto (auriculares con el casco reglamentario) se queda afuera.
 static func vestido() -> Dictionary:
-	return EQUIPO.de_piezas(PROTE.KINDS.map(func(k): return pieza(k)) + [Profile.worn.get("belt")], EQUIPO.traje())
+	var o := {}
+	for k in EQUIPO.LUGARES:
+		var q = pieza(k)
+		if q is Dictionary:
+			o[k] = q
+	for k in ["oidos", "noche", "bolsa"]:
+		if o.has(k) and EQUIPO.choca(k, str(o[k].id), o) != "":
+			o.erase(k)
+	return EQUIPO.de_piezas(o.values(), EQUIPO.traje())
 
 # ------------------------------------------------------------------------------------------------ cada vida
 
@@ -218,7 +228,7 @@ static func proteger(a) -> void:
 	a.armor = {}
 	for k in PROTE.KINDS:
 		var q = pieza(k)
-		if q is Dictionary:
+		if PROTE.frena(q):
 			a.armor[k] = q.duplicate(true)
 
 static func proteger_otro(a) -> void:
@@ -227,10 +237,24 @@ static func proteger_otro(a) -> void:
 		if Progression.level() >= int(x[0]):
 			f = x
 	a.armor = {}
+	var l := []
 	for q in [["helmet", f[1]], ["vest", f[2]]]:
 		var id: String = q[1].pick_random()
 		if id != "":
-			a.armor[q[0]] = Gear.piece(id)
+			l.append(Gear.piece(id))
+			if PROTE.frena(l[-1]):
+				a.armor[q[0]] = l[-1]
+	if randf() < 0.5:
+		l.append(Gear.piece("cara_%d" % (1 + randi() % 3)))
+	if randf() < 0.35:
+		l.append(Gear.piece("ojos_1"))
+	var c: Array = BANDOS.get(int(a.team), [])
+	if c.is_empty():                                             # todos contra todos: cada uno a su gusto
+		var t: Array = EQUIPO.telas().orden
+		c = [t[(int(a.team) * 5) % t.size()], t[(int(a.team) * 3 + 1) % 5]]
+	EQUIPO.vestir(a, EQUIPO.de_piezas(l, c[0]), c[1])
+## Por equipos, cada bando de un color: [uniforme, equipo]. Los tuyos, arena; los otros, oscuros.
+const BANDOS := {1: ["multi", "coyote"], 2: ["negro", "grafito"]}
 
 # ------------------------------------------------------------------------------------------------ comprar para la bolsa
 

@@ -73,20 +73,92 @@ static func manga(sk: Skeleton3D) -> void:
 
 const EN := {"cargador_pistola": ["ac_pistola", 4, Vector3(.25, 0, 0)], "torniquete": ["me_botica", 1, Vector3.ZERO], "jeringa": ["me_botica", 2, Vector3(-.2, 0, 0)], "venda": ["me_botica", 3, Vector3(-.4, 0, 0)]}
 const CAPAS := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]
+const DE_ENTRADA := ["ch_basico", "ci_basico", "bo_gota"]        ## lo que ya trae puesto assets/equipo/oliver/puesto.res
 static var _juntas := {}
 static var _leidas := {}
+static var _llave := Mutex.new()
 
 static func _lee(n: String) -> Dictionary:
 	if not _leidas.has(n):
-		var m: ArrayMesh = load(D + n + ".res")
-		_leidas[n] = {"a": m.surface_get_arrays(0), "tapa": m.get_meta("tapa"), "lejos": m.get_meta("lejos")}
+		var m: Resource = load(D + n + ".res")
+		_leidas[n] = {"a": m.get_meta("a"), "tapa": m.get_meta("tapa"), "lejos": m.get_meta("lejos")}
 	return _leidas[n]
+
+static func _clave(mallas: Array) -> String:
+	return "+".join(mallas)
+## La malla de esa combinación si ya está hecha (o null). Vive mientras alguien la lleve puesta; las últimas quedan a mano para no rehacerlas al cambiar y volver.
+static func _hecha(k: String) -> ArrayMesh:
+	var m: ArrayMesh = _juntas[k].get_ref() if _juntas.has(k) else null
+	if m == null and k == _clave(de_verdad(DE_ENTRADA)) and ResourceLoader.exists(D + "puesto.res"):
+		m = load(D + "puesto.res")
+		_guarda(k, m)
+	return m
+static var _ultimas := []
+static func _guarda(k: String, m: ArrayMesh) -> void:
+	_juntas[k] = weakref(m)
+	_ultimas.append(m)
+	if _ultimas.size() > 6:
+		_ultimas.pop_front()
 
 ## `mallas`: las piezas puestas (de_verdad). Se arma una vez por combinación. meta «vistas»: [pieza, qué cosa] de cada hueco a medida, en el orden de los bits de `oculto`.
 static func malla(mallas: Array) -> ArrayMesh:
-	var k := "+".join(mallas)
-	if _juntas.has(k):
-		return _juntas[k]
+	var k := _clave(mallas)
+	var m := _hecha(k)
+	return m if m != null else _terminar(k, _numeros(mallas))
+
+static func _terminar(k: String, q: Array) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q[0], [], q[1])
+	m.set_meta("vistas", q[2])
+	_guarda(k, m)
+	return m
+
+## Le pone a `mi` esa combinación. Si todavía no se armó y está en plena partida, se arma aparte (≈ 60 ms) y se cambia sola al terminar: no frena el juego.
+static func poner(mi: MeshInstance3D, mallas: Array) -> void:
+	var k := _clave(mallas)
+	mi.set_meta("quiere", k)
+	var m := _hecha(k)
+	if m != null:
+		mi.mesh = m
+	elif not mi.is_inside_tree():
+		mi.mesh = malla(mallas)
+	elif _pedidas.has(k):
+		_pedidas[k].append(weakref(mi))
+	else:
+		var r := mi.get_tree().root
+		if not r.tree_exiting.is_connected(_cerrar):
+			r.tree_exiting.connect(_cerrar)
+		_pedidas[k] = [weakref(mi)]
+		_tareas[k] = WorkerThreadPool.add_task(_aparte.bind(k, mallas))
+static var _pedidas := {}
+static var _tareas := {}
+static var _cierra := false
+static func _aparte(k: String, mallas: Array) -> void:
+	if not _cierra:
+		_llego.call_deferred(k, _numeros(mallas))
+static func _llego(k: String, q: Array) -> void:
+	if _cierra:
+		return
+	WorkerThreadPool.wait_for_task_completion(_tareas[k])
+	_tareas.erase(k)
+	var m := _terminar(k, q)
+	for r in _pedidas[k]:
+		var mi = r.get_ref()
+		if mi != null and str(mi.get_meta("quiere")) == k:
+			mi.mesh = m
+	_pedidas.erase(k)
+## Al salir del juego no puede quedar nada a medio armar.
+static func _cerrar() -> void:
+	_cierra = true
+	for k in _tareas:
+		WorkerThreadPool.wait_for_task_completion(_tareas[k])
+	_tareas.clear()
+static func trabajando() -> bool:
+	return not _pedidas.is_empty()
+
+## La cuenta, sin tocar nada del motor: [arrays, versiones para lejos, vistas].
+static func _numeros(mallas: Array) -> Array:
+	_llave.lock()
 	var sal := []
 	sal.resize(Mesh.ARRAY_MAX)
 	var ix := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
@@ -100,15 +172,40 @@ static func malla(mallas: Array) -> ArrayMesh:
 			var e: Array = EN[q.que]
 			vistas.append([n, q.que])
 			_hueco(sal, ix, _lee(e[0]), e, q, vistas.size())
+	_llave.unlock()
 	sal[Mesh.ARRAY_INDEX] = ix[0]
 	var lod := {}
 	for i in 3:
 		lod[LEJOS[i]] = ix[i + 1]
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sal, [], lod)
-	m.set_meta("vistas", vistas)
-	_juntas[k] = m
-	return m
+	return [sal, lod, vistas]
+
+## Una pieza suelta, sin cuerpo: para el piso, las manos o la foto. Su centro queda en el origen; meta «centro»: dónde estaba, con Oliver parado.
+static var _solas := {}
+static func suelta(n: String) -> ArrayMesh:
+	if not _solas.has(n):
+		if not ResourceLoader.exists(D + n + ".res"):
+			return null
+		_llave.lock()
+		var p := _lee(n)
+		_llave.unlock()
+		var a: Array = p.a.duplicate()
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX].duplicate()
+		var c := AABB(v[0], Vector3.ZERO)
+		for q in v:
+			c = c.expand(q)
+		for i in v.size():
+			v[i] -= c.get_center()
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_BONES] = null
+		a[Mesh.ARRAY_WEIGHTS] = null
+		var lod := {}
+		for i in 3:
+			lod[LEJOS[i]] = p.lejos[i][1]
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lod)
+		m.set_meta("centro", c.get_center())
+		_solas[n] = m
+	return _solas[n]
 
 ## Los triángulos que hay que dibujar: sin los que tapa lo que lleva encima. [cerca, y las tres versiones para lejos]
 static func _visibles(p: Dictionary, puestas: Array) -> Array:

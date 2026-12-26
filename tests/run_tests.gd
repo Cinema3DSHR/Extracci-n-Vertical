@@ -1271,7 +1271,7 @@ func g_deposito(p: Actor) -> String:
 		return "con el depósito lleno no se debía poder comprar"
 	Profile.stash_cap = 30
 	# protección: casco frena el daño a la cabeza y gasta vida útil
-	Profile.gear.append(Gear.piece("helmet_2"))
+	Profile.gear.append(Gear.piece("helmet_1"))
 	if not Profile.wear(Profile.gear.size() - 1):
 		return "no se vistió el casco"
 	p.armor = {"helmet": Profile.worn["helmet"], "vest": Profile.worn["vest"]}
@@ -1606,10 +1606,11 @@ func g_economia(p: Actor) -> String:
 		return "arma sin lugar: se cobró %d y quedó %d en el botín" % [Profile.credits - cr, loot_after]
 	Profile.stash_cap = 30
 	# reparación
+	Profile.worn["vest"] = Gear.piece("vest_2")
 	Profile.worn["vest"].dur = 10.0
 	var rc := Progression.repair_cost("vest")
 	cr = Profile.credits
-	if rc <= 0 or not Progression.repair("vest") or Profile.credits != cr - rc or float(Profile.worn["vest"].dur) != float(Gear.def("vest_1").dur):
+	if rc <= 0 or not Progression.repair("vest") or Profile.credits != cr - rc or float(Profile.worn["vest"].dur) != float(Gear.def("vest_2").dur):
 		return "la reparación no cobró o no reparó"
 	if Progression.repair_cost("vest") != 0:
 		return "una pieza nueva no debe costar reparación"

@@ -102,7 +102,7 @@ func _perfil() -> void:
 	Profile.worn["vest"] = Gear.piece("vest_3")
 	Profile.worn["vest"].dur = float(Gear.def("vest_3").dur) * 0.5
 	Profile.worn.erase("helmet")
-	Profile.gear.append(Gear.piece("helmet_2"))
+	Profile.gear.append(Gear.piece("helmet_1"))
 	DOT.elegir_pieza("helmet", Profile.gear.back())
 	Profile.supplies["inj_life"] = 4
 
@@ -111,7 +111,7 @@ func _entrada() -> void:
 	var m := float(Gear.def("vest_3").dur)
 	ok(w.id == "ak47" and w.ammo_type == "ap" and w.mag + w.reserve == 50 and int(w.reserves.get("std", 0)) > 0, "entra con el AK y sus 50 perforantes; lo que falta, con la común")
 	ok(is_equal_approx(float(p.armor.vest.dur), m * 0.5), "el chaleco entra a la mitad (%.0f de %.0f)" % [float(p.armor.vest.dur), m])
-	ok(str(p.armor.helmet.id) == "helmet_2", "el casco elegido, aunque esté en el alijo")
+	ok(str(p.armor.helmet.id) == "helmet_1", "el casco elegido, aunque esté en el alijo")
 	ok(p.inventory.count("inj_life") == 3 and int(p.grenades.frag) == 2 and int(p.grenades.smoke) == 1, "tres jeringas y sus granadas por vida (%s)" % p.grenades)
 	ok(p.get_node_or_null("mochila") == null and str(DOT.vestido().get("pack", "")) == "", "sin mochila")
 
@@ -138,7 +138,7 @@ func _muere() -> void:
 	p = g.player
 	var m := float(Gear.def("vest_3").dur)
 	ok(is_equal_approx(float(p.armor.vest.dur), m * 0.5) and float(p.armor.helmet.dur) > 1.0, "al volver, el chaleco otra vez a la mitad y el casco como lo tenías")
-	ok(is_equal_approx(float(Profile.worn.vest.dur), m * 0.5) and Profile.gear.any(func(q): return str(q.id) == "helmet_2"), "y en la extracción siguen igual que antes")
+	ok(is_equal_approx(float(Profile.worn.vest.dur), m * 0.5) and Profile.gear.any(func(q): return str(q.id) == "helmet_1"), "y en la extracción siguen igual que antes")
 	ok(p.inventory.count("inj_life") == 3 and int(p.grenades.frag) == 2 and p.weapons.primary.mag + p.weapons.primary.reserve == 40, "con lo que te queda en la bolsa")
 	DOT.bolsa()["inj_life"] = 0
 	DOT.bolsa()["g_frag"] = 0

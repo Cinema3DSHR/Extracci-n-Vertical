@@ -30,14 +30,8 @@ const PUNO := [-34.0, 50.0, 14.0, 0.0, 66.0, 0.0,  62.0, 2.0, 92.0, 0.0, 56.0, 0
 const DEDOS := ["Pulgar", "Indice", "Mayor", "Anular", "Menique"]
 const ESPEJO := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)), Vector3.ZERO)
 
-## Uniforme de cada personaje: [guante: tela, goma, cuero, detalle] y [manga: cuatro tonos] (los mismos colores de su textura de 3.ª persona).
-const ROPA := {
-	"alfa": [["2b2f36", "15161a", "23262c", "39414e"], ["27313f", "27313f", "2b3646", "222b38"]],
-	"vigia": [["3a4034", "1b1d19", "3a352c", "565c44"], ["4b5340", "4b5340", "515a45", "434a39"]],
-	"doc": [["3b3f42", "1d1e20", "2d2a27", "8a4b22"], ["3a3d40", "3a3d40", "404346", "333638"]],
-	"fantasma": [["39402f", "1a1c17", "39322a", "4c5138"], ["6b6a4c", "3d4a30", "4b3a2a", "1f2119"]],
-	"mortero": [["7a6a50", "2a2620", "6b5439", "8b7a5c"], ["a08d6c", "8a7656", "b19f80", "6f5f45"]],
-	"zapador": [["4a4d50", "1c1d1f", "35363a", "62666a"], ["7a7e82", "55595d", "969a9c", "36393c"]]}
+## Los colores de Oliver sin camuflaje: [guante: tela, goma, cuero, detalle] y [manga: cuatro tonos].
+const ROPA := [["3a3d38", "17181a", "2b2a27", "565c50"], ["3a3d42", "3a3d42", "42454a", "33363a"]]
 
 var jugador                                ## c90_actor
 var camara: Camera3D                       ## c90_camera
@@ -271,8 +265,7 @@ static func _preparar(mi: GeometryInstance3D) -> void:
 	mi.set_meta("no_tech", true)
 
 func vestir() -> void:
-	var id := str(jugador.character_id) if jugador else "alfa"
-	var r: Array = ROPA.get(id, ROPA.alfa)
+	var r := ROPA
 	for p in 2:
 		for k in 4:
 			_mats_brazo[p].set_shader_parameter("c%d" % k, Color(r[p][k]))

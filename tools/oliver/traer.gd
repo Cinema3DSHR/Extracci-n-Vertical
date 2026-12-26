@@ -5,6 +5,7 @@ extends SceneTree
 ## Deja:
 ##   assets/lined/characters/oliver.scn     esqueleto Mixamo en metros (escala 1), a la altura de nuestros operadores (1,74 m: cápsula, coberturas y puertas quedan iguales)
 ##   assets/equipo/oliver/<pieza>.res       el cuerpo y cada pieza: atados al mismo esqueleto, con menos triángulos, versiones para lejos y qué tapa cada una (metas)
+##   assets/equipo/oliver/puesto.res       el cuerpo con el equipo de entrada, ya junto (ropa.tres: su material)
 ##   assets/equipo/oliver/colores.res       tabla de colores (textura)
 ##   data/oliver.json                       medidas: bolsillos de cargadores, pistolera, boca de cada bolsa, huecos a medida
 ## COLOR de cada vértice: r sombra propia · g lámina · b material (fila de la tabla; en el cuerpo, 0 tela … 1 accesorio) · a número de parte que se puede esconder (en el cuerpo, 1 = toma el color del traje)
@@ -16,6 +17,7 @@ var lam: Array
 var fuera := {}
 
 func _initialize() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAL + "puesto.res"))          # si no, junta el viejo
 	R = OS.get_cmdline_user_args()[0].trim_suffix("/") + "/"
 	var col: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/oliver/colores.json"))
 	lam = col.laminas
@@ -40,8 +42,8 @@ func _initialize() -> void:
 		var m: ArrayMesh = load(R + "equipo/%s.res" % f)
 		tri[f] = _guardar(f, [_pieza(m.surface_get_arrays(0), _lamina(f), liv[f], false)])
 	for f in fuera: print("OJO ", f, " ", fuera[f])
-	_personaje(sk, cu)
 	_datos(eq, tri)
+	_personaje(sk, cu)
 	print("LISTO ", tri)
 	quit()
 
@@ -149,8 +151,8 @@ func _guardar(nom: String, partes: Array) -> int:
 			if mejor < 0 or absf(r - q) < absf(float(im.get_surface_lod_indices(0, mejor).size()) / a[Mesh.ARRAY_INDEX].size() - q):
 				mejor = i
 		lejos.append([im.get_surface_lod_size(0, mejor), im.get_surface_lod_indices(0, mejor)] if mejor >= 0 else [0.0, a[Mesh.ARRAY_INDEX]])
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var m := Resource.new()                                         # los números sueltos y no una malla: leerlos de una malla se los pide a la placa de video
+	m.set_meta("a", a)
 	m.set_meta("tapa", tapa)
 	m.set_meta("lejos", lejos)
 	ResourceSaver.save(m, SAL + nom + ".res", ResourceSaver.FLAG_COMPRESS)
@@ -182,7 +184,14 @@ func _personaje(sk: Skeleton3D, cu: MeshInstance3D) -> void:
 	ResourceSaver.save(piel, SAL + "piel.res")
 	var m := MeshInstance3D.new()
 	m.name = "oliver_cuerpo"
-	m.mesh = load(SAL + "cuerpo.res")
+	var ropa = load("res://systems/actor/ropa.gd")                   # con el equipo de entrada ya puesto: nunca se lo ve sin nada
+	var b0: Array = ropa.de_verdad(ropa.DE_ENTRADA)
+	ResourceSaver.save(ropa.malla(b0), SAL + "puesto.res", ResourceSaver.FLAG_COMPRESS)
+	m.mesh = load(SAL + "puesto.res")
+	var mt: ShaderMaterial = ropa.material()
+	ropa.pintar(mt, {}, "")
+	ResourceSaver.save(mt, SAL + "ropa.tres")
+	m.material_override = load(SAL + "ropa.tres")
 	m.skin = load(SAL + "piel.res")
 	s.add_child(m)
 	m.owner = raiz

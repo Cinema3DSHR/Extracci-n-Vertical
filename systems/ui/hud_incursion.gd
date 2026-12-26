@@ -466,7 +466,7 @@ class Cuerpo extends Control:
 		"hom_i": [[-31, 32], [-22, 29], [-21.5, 43], [-29, 44]], "hom_d": [[22, 29], [31, 32], [29, 44], [21.5, 43]],
 		"ant_i": [[-29, 46], [-22, 45], [-23, 66], [-28, 66]], "ant_d": [[22, 45], [29, 46], [28, 66], [23, 66]],
 		"pie_i": [[-16, 70], [-2, 75], [-4, 112], [-13, 112]], "pie_d": [[2, 75], [16, 70], [13, 112], [4, 112]]}
-	const VA := {"helmet": "helmet", "cuello": "cuello", "df": "df", "lat_i": "lateral", "lat_d": "lateral", "ingle": "ingle", "hom_i": "hombros", "hom_d": "hombros"}
+	const VA := {"helmet": "helmet", "df": "df", "lat_i": "lado", "lat_d": "lado", "ingle": "ingle"}
 	const GOTA := {"cabeza": Vector2(0, 9), "cuello": Vector2(0, 26), "torso": Vector2(0, 42), "abdomen": Vector2(0, 65), "brazo_d": Vector2(-26, 48), "brazo_i": Vector2(26, 48),
 		"pierna_d": Vector2(-9, 90), "pierna_i": Vector2(9, 90)}
 	var _e := {}
