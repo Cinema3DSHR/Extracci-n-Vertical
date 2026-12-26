@@ -17,7 +17,7 @@
    "y": -10.8,
    "pisos": 2,
    "estado": "nuevo",
-   "modulo": "subte",
+   "modulo": "m_subte",
    "giro": 0,
    "dentro": "Andén, tren blindado de tres coches entre dos locomotoras, vía por la que pasa otro tren, boletería, café, objetos perdidos, casa de cambio, seguridad",
    "rapidas": [
@@ -44,7 +44,7 @@
    "y": -3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "cochera_o",
+   "modulo": "m_cochera_o",
    "giro": 0,
    "dentro": "Autos, columnas, lavadero de autos, garita",
    "rapidas": [
@@ -67,7 +67,7 @@
    "y": -3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "cochera_e",
+   "modulo": "m_cochera_e",
    "giro": 0,
    "dentro": "Autos, rampa de salida, motos, taller chico",
    "rapidas": [
@@ -90,7 +90,7 @@
    "y": -3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "deposito_super",
+   "modulo": "m_deposito_super",
    "giro": 0,
    "dentro": "Racks altos, cámaras frigoríficas, montacargas al supermercado",
    "rapidas": [
@@ -113,7 +113,7 @@
    "y": -3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "muelles",
+   "modulo": "m_muelles",
    "giro": 0,
    "dentro": "Tres dársenas con camión, contenedores, aduana, oficina de despacho",
    "rapidas": [
@@ -136,7 +136,7 @@
    "y": -3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "tecnica",
+   "modulo": "m_tecnica",
    "giro": 0,
    "dentro": "Generadores, transformadores, bombas de agua, aire, tableros: acá se corta y se devuelve la luz",
    "rapidas": [
@@ -159,7 +159,7 @@
    "y": -3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "armeria",
+   "modulo": "m_armeria",
    "giro": 0,
    "dentro": "Vestuario de guardias, celdas, polígono de tiro, armería con reja, búnker con tarjeta",
    "rapidas": [
@@ -244,7 +244,7 @@
    "y": 0.0,
    "pisos": 2,
    "estado": "nuevo",
-   "modulo": "galeria_o",
+   "modulo": "m_galeria_o",
    "giro": 0,
    "dentro": "Patio de doble altura con fuente y escaleras mecánicas; relojería, ropa, electrónica, farmacia en dos pisos",
    "rapidas": [
@@ -268,7 +268,7 @@
    "y": 0.0,
    "pisos": 2,
    "estado": "nuevo",
-   "modulo": "galeria_e",
+   "modulo": "m_galeria_e",
    "giro": 0,
    "dentro": "Entrada principal, patio de comidas en el balcón, joyería, librería, juguetería, cafés",
    "rapidas": [
@@ -292,7 +292,7 @@
    "y": 0.0,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "super",
+   "modulo": "m_super",
    "giro": 0,
    "dentro": "Góndolas, cajas, panadería, carnicería, depósito",
    "rapidas": [
@@ -315,7 +315,7 @@
    "y": 0.0,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "banco",
+   "modulo": "m_banco",
    "giro": 0,
    "dentro": "Hall con cajeros, cajas, oficinas, bóveda",
    "rapidas": [
@@ -338,7 +338,7 @@
    "y": 0.0,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "pileta",
+   "modulo": "m_pileta",
    "giro": 0,
    "dentro": "Pileta de 16 m, sauna, vestuarios, duchas, bar",
    "rapidas": [
@@ -361,7 +361,7 @@
    "y": 0.0,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "bolera",
+   "modulo": "m_bolera",
    "giro": 0,
    "dentro": "Seis pistas, salón de videojuegos, billares, barra",
    "rapidas": [
@@ -448,7 +448,7 @@
    "y": 3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "cine",
+   "modulo": "m_cine",
    "giro": 0,
    "dentro": "Hall con candy bar, dos salas en pendiente, cabina de proyección",
    "rapidas": [
@@ -471,7 +471,7 @@
    "y": 3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "gimnasio",
+   "modulo": "m_gimnasio",
    "giro": 0,
    "dentro": "Máquinas, ring, vestuarios, ventanal a la pileta",
    "rapidas": [
@@ -493,7 +493,7 @@
    "y": 3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "laboratorio",
+   "modulo": "m_laboratorio",
    "giro": 0,
    "dentro": "Pasillo vidriado, salas limpias, observación, muestras, esclusa",
    "rapidas": [
@@ -517,7 +517,7 @@
    "y": 3.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "electronica",
+   "modulo": "m_electronica",
    "giro": 0,
    "dentro": "Salón con pantallas, cámaras, consolas, servicio técnico, depósito",
    "rapidas": [
@@ -604,35 +604,13 @@
    "y": 7.2,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "terraza",
+   "modulo": "m_terraza",
    "giro": 0,
    "dentro": "Claraboya del patio, jardín, máquinas de aire, tirolesa a la torre chica",
    "rapidas": [
     "franco"
    ],
    "botin": "mochilas de tiradores"
-  },
-  {
-   "id": "deptos",
-   "nombre": "DEPARTAMENTOS",
-   "tipo": "v",
-   "rect": [
-    -30,
-    -13,
-    24,
-    26
-   ],
-   "nivel": 2,
-   "y": 7.2,
-   "pisos": 1,
-   "estado": "hecho",
-   "modulo": "deptos",
-   "giro": 1,
-   "dentro": "Dos departamentos completos",
-   "rapidas": [
-    "caza"
-   ],
-   "botin": "lo de cada casa"
   },
   {
    "id": "nucleo_2",
@@ -655,7 +633,28 @@
    "botin": ""
   },
   {
-   "id": "hotel_2",
+   "id": "t02_o",
+   "nombre": "HOTEL",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 2,
+   "y": 7.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "hotel",
+   "giro": 1,
+   "dentro": "Seis suites",
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "t02_e",
    "nombre": "HOTEL",
    "tipo": "v",
    "rect": [
@@ -667,37 +666,13 @@
    "nivel": 2,
    "y": 7.2,
    "pisos": 1,
-   "estado": "hecho",
-   "modulo": "hotel",
+   "estado": "version",
+   "modulo": "hotel_2",
    "giro": 0,
    "dentro": "Seis suites",
-   "rapidas": [
-    "caza",
-    "duelo"
-   ],
-   "botin": "valijas, cajas fuertes"
-  },
-  {
-   "id": "obra",
-   "nombre": "PISO EN OBRA",
-   "tipo": "t",
-   "rect": [
-    -30,
-    -13,
-    24,
-    26
-   ],
-   "nivel": 3,
-   "y": 10.8,
-   "pisos": 1,
-   "estado": "hecho",
-   "modulo": "obra",
-   "giro": 1,
-   "dentro": "Andamios, nailon, materiales",
-   "rapidas": [
-    "duelo"
-   ],
-   "botin": "herramientas"
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
   },
   {
    "id": "nucleo_3",
@@ -713,15 +688,36 @@
    "y": 10.8,
    "pisos": 1,
    "estado": "hecho",
-   "modulo": "nucleo_c",
+   "modulo": "nucleo_a",
    "giro": 0,
    "dentro": "",
    "rapidas": [],
    "botin": ""
   },
   {
-   "id": "hotel_3",
-   "nombre": "SUITES",
+   "id": "t03_o",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 3,
+   "y": 10.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deptos",
+   "giro": 1,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [],
+   "botin": "lo de cada casa",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "t03_e",
+   "nombre": "HOTEL",
    "tipo": "v",
    "rect": [
     6,
@@ -732,34 +728,13 @@
    "nivel": 3,
    "y": 10.8,
    "pisos": 1,
-   "estado": "hecho",
-   "modulo": "deptos",
+   "estado": "version",
+   "modulo": "hotel_3",
    "giro": 0,
-   "dentro": "Departamentos de alquiler",
+   "dentro": "Seis suites",
    "rapidas": [],
-   "botin": "lo de cada casa"
-  },
-  {
-   "id": "presidencia",
-   "nombre": "PRESIDENCIA",
-   "tipo": "a",
-   "rect": [
-    6,
-    -13,
-    24,
-    26
-   ],
-   "nivel": 4,
-   "y": 14.4,
-   "pisos": 1,
-   "estado": "hecho",
-   "modulo": "presidencia",
-   "giro": 0,
-   "dentro": "Despacho, sala de crisis, bóveda privada",
-   "rapidas": [
-    "maletin"
-   ],
-   "botin": "lo más caro"
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
   },
   {
    "id": "nucleo_4",
@@ -782,9 +757,9 @@
    "botin": ""
   },
   {
-   "id": "oficinas_4",
-   "nombre": "DIRECCIÓN",
-   "tipo": "a",
+   "id": "t04_o",
+   "nombre": "HOTEL",
+   "tipo": "v",
    "rect": [
     -30,
     -13,
@@ -794,12 +769,1398 @@
    "nivel": 4,
    "y": 14.4,
    "pisos": 1,
+   "estado": "version",
+   "modulo": "hotel_2",
+   "giro": 1,
+   "dentro": "Seis suites",
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "t04_e",
+   "nombre": "CASINO",
+   "tipo": "o",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 4,
+   "y": 14.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "club",
+   "giro": 0,
+   "dentro": "Pista, barra, mesas",
+   "rapidas": [],
+   "botin": "caja, fichas",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "nucleo_5",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 5,
+   "y": 18.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t05_o",
+   "nombre": "HOTEL",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 5,
+   "y": 18.0,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "hotel_3",
+   "giro": 1,
+   "dentro": "Seis suites",
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "t05_e",
+   "nombre": "HOTEL",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 5,
+   "y": 18.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "hotel",
+   "giro": 0,
+   "dentro": "Seis suites",
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "nucleo_6",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 6,
+   "y": 21.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t06_o",
+   "nombre": "RESTAURANTE",
+   "tipo": "c",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 6,
+   "y": 21.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "restaurante",
+   "giro": 1,
+   "dentro": "Salón con vista, cocina, cava",
+   "rapidas": [],
+   "botin": "caja, cava",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "t06_e",
+   "nombre": "HOTEL",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 6,
+   "y": 21.6,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "hotel_2",
+   "giro": 0,
+   "dentro": "Seis suites",
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "nucleo_7",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 7,
+   "y": 25.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t07_o",
+   "nombre": "HOTEL",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 7,
+   "y": 25.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "hotel",
+   "giro": 1,
+   "dentro": "Seis suites",
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "t07_e",
+   "nombre": "HOTEL",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 7,
+   "y": 25.2,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "hotel_3",
+   "giro": 0,
+   "dentro": "Seis suites",
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "HOTEL MERIDIANO"
+  },
+  {
+   "id": "nucleo_8",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 8,
+   "y": 28.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t08_o",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 8,
+   "y": 28.8,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "deptos_2",
+   "giro": 1,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [],
+   "botin": "lo de cada casa",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "t08_e",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 8,
+   "y": 28.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deptos",
+   "giro": 0,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [],
+   "botin": "lo de cada casa",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "nucleo_9",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 9,
+   "y": 32.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t09_o",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 9,
+   "y": 32.4,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "deptos_3",
+   "giro": 1,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [],
+   "botin": "lo de cada casa",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "t09_e",
+   "nombre": "HOTEL",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 9,
+   "y": 32.4,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "hotel_2",
+   "giro": 0,
+   "dentro": "Seis suites",
+   "rapidas": [],
+   "botin": "valijas, cajas fuertes",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "nucleo_10",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 10,
+   "y": 36.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t10_o",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 10,
+   "y": 36.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deptos",
+   "giro": 1,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [],
+   "botin": "lo de cada casa",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "t10_e",
+   "nombre": "EN OBRA",
+   "tipo": "t",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 10,
+   "y": 36.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "obra",
+   "giro": 0,
+   "dentro": "Andamios, nailon, materiales",
+   "rapidas": [],
+   "botin": "herramientas",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "nucleo_11",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 11,
+   "y": 39.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t11_o",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 11,
+   "y": 39.6,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "deptos_2",
+   "giro": 1,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [],
+   "botin": "lo de cada casa",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "t11_e",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 11,
+   "y": 39.6,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "deptos_3",
+   "giro": 0,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [],
+   "botin": "lo de cada casa",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "nucleo_12",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 12,
+   "y": 43.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t12_o",
+   "nombre": "DEPÓSITO",
+   "tipo": "t",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 12,
+   "y": 43.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deposito",
+   "giro": 1,
+   "dentro": "Estanterías y archivo",
+   "rapidas": [],
+   "botin": "cajas",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "t12_e",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 12,
+   "y": 43.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deptos",
+   "giro": 0,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [],
+   "botin": "lo de cada casa",
+   "barrio": "RESIDENCIAS"
+  },
+  {
+   "id": "nucleo_13",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 13,
+   "y": 46.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t13_o",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 13,
+   "y": 46.8,
+   "pisos": 1,
    "estado": "hecho",
    "modulo": "oficinas",
    "giro": 1,
-   "dentro": "Oficinas de la dirección",
+   "dentro": "Planta abierta, gerencia, reuniones",
    "rapidas": [],
-   "botin": "computadoras"
+   "botin": "computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "t13_e",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 13,
+   "y": 46.8,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "oficinas_2",
+   "giro": 0,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [],
+   "botin": "computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "nucleo_14",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 14,
+   "y": 50.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t14_o",
+   "nombre": "SERVIDORES",
+   "tipo": "t",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 14,
+   "y": 50.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "datos",
+   "giro": 1,
+   "dentro": "Racks y monitoreo",
+   "rapidas": [],
+   "botin": "discos, computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "t14_e",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 14,
+   "y": 50.4,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "oficinas_3",
+   "giro": 0,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [],
+   "botin": "computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "nucleo_15",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 15,
+   "y": 54.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t15_o",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 15,
+   "y": 54.0,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "oficinas_2",
+   "giro": 1,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [],
+   "botin": "computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "t15_e",
+   "nombre": "FINANCIERA",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 15,
+   "y": 54.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "banco",
+   "giro": 0,
+   "dentro": "Cajas de seguridad y bóveda",
+   "rapidas": [],
+   "botin": "cajas de seguridad",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "nucleo_16",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 16,
+   "y": 57.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t16_o",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 16,
+   "y": 57.6,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "oficinas_3",
+   "giro": 1,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [],
+   "botin": "computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "t16_e",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 16,
+   "y": 57.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "oficinas",
+   "giro": 0,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [],
+   "botin": "computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "nucleo_17",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 17,
+   "y": 61.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t17_o",
+   "nombre": "RESTAURANTE",
+   "tipo": "c",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 17,
+   "y": 61.2,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "restaurante",
+   "giro": 1,
+   "dentro": "Salón con vista, cocina, cava",
+   "rapidas": [],
+   "botin": "caja, cava",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "t17_e",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 17,
+   "y": 61.2,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "oficinas_2",
+   "giro": 0,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [],
+   "botin": "computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "nucleo_18",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 18,
+   "y": 64.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t18_o",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 18,
+   "y": 64.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "oficinas",
+   "giro": 1,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [],
+   "botin": "computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "t18_e",
+   "nombre": "SERVIDORES",
+   "tipo": "t",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 18,
+   "y": 64.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "datos",
+   "giro": 0,
+   "dentro": "Racks y monitoreo",
+   "rapidas": [],
+   "botin": "discos, computadoras",
+   "barrio": "OFICINAS"
+  },
+  {
+   "id": "nucleo_19",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 19,
+   "y": 68.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t19_o",
+   "nombre": "SANATORIO",
+   "tipo": "l",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 19,
+   "y": 68.4,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "clinica_2",
+   "giro": 1,
+   "dentro": "Consultorios, quirófano, internación",
+   "rapidas": [],
+   "botin": "medicinas",
+   "barrio": "SANATORIO"
+  },
+  {
+   "id": "t19_e",
+   "nombre": "DEPÓSITO",
+   "tipo": "t",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 19,
+   "y": 68.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deposito",
+   "giro": 0,
+   "dentro": "Estanterías y archivo",
+   "rapidas": [],
+   "botin": "cajas",
+   "barrio": "SANATORIO"
+  },
+  {
+   "id": "nucleo_20",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 20,
+   "y": 72.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t20_o",
+   "nombre": "SANATORIO",
+   "tipo": "l",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 20,
+   "y": 72.0,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "clinica_3",
+   "giro": 1,
+   "dentro": "Consultorios, quirófano, internación",
+   "rapidas": [],
+   "botin": "medicinas",
+   "barrio": "SANATORIO"
+  },
+  {
+   "id": "t20_e",
+   "nombre": "SERVIDORES",
+   "tipo": "t",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 20,
+   "y": 72.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "datos",
+   "giro": 0,
+   "dentro": "Racks y monitoreo",
+   "rapidas": [],
+   "botin": "discos, computadoras",
+   "barrio": "SANATORIO"
+  },
+  {
+   "id": "nucleo_21",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 21,
+   "y": 75.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t21_o",
+   "nombre": "DEPÓSITO",
+   "tipo": "t",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 21,
+   "y": 75.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deposito",
+   "giro": 1,
+   "dentro": "Estanterías y archivo",
+   "rapidas": [],
+   "botin": "cajas",
+   "barrio": "SANATORIO"
+  },
+  {
+   "id": "t21_e",
+   "nombre": "SANATORIO",
+   "tipo": "l",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 21,
+   "y": 75.6,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "clinica_2",
+   "giro": 0,
+   "dentro": "Consultorios, quirófano, internación",
+   "rapidas": [],
+   "botin": "medicinas",
+   "barrio": "SANATORIO"
+  },
+  {
+   "id": "nucleo_22",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 22,
+   "y": 79.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_c",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t22_o",
+   "nombre": "EN OBRA",
+   "tipo": "t",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 22,
+   "y": 79.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "obra",
+   "giro": 1,
+   "dentro": "Andamios, nailon, materiales",
+   "rapidas": [],
+   "botin": "herramientas",
+   "barrio": "PISOS SIN TERMINAR"
+  },
+  {
+   "id": "t22_e",
+   "nombre": "EN OBRA",
+   "tipo": "t",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 22,
+   "y": 79.2,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "obra_2",
+   "giro": 0,
+   "dentro": "Andamios, nailon, materiales",
+   "rapidas": [],
+   "botin": "herramientas",
+   "barrio": "PISOS SIN TERMINAR"
+  },
+  {
+   "id": "nucleo_23",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 23,
+   "y": 82.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_c",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t23_o",
+   "nombre": "EN OBRA",
+   "tipo": "t",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 23,
+   "y": 82.8,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "obra_2",
+   "giro": 1,
+   "dentro": "Andamios, nailon, materiales",
+   "rapidas": [],
+   "botin": "herramientas",
+   "barrio": "PISOS SIN TERMINAR"
+  },
+  {
+   "id": "t23_e",
+   "nombre": "DEPÓSITO",
+   "tipo": "t",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 23,
+   "y": 82.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deposito",
+   "giro": 0,
+   "dentro": "Estanterías y archivo",
+   "rapidas": [],
+   "botin": "cajas",
+   "barrio": "PISOS SIN TERMINAR"
+  },
+  {
+   "id": "nucleo_24",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 24,
+   "y": 86.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t24_o",
+   "nombre": "PRESIDENCIA",
+   "tipo": "a",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 24,
+   "y": 86.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "presidencia",
+   "giro": 1,
+   "dentro": "Despacho, sala de crisis, bóveda privada",
+   "rapidas": [],
+   "botin": "lo más caro",
+   "barrio": "LA CIMA"
+  },
+  {
+   "id": "t24_e",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 24,
+   "y": 86.4,
+   "pisos": 1,
+   "estado": "version",
+   "modulo": "oficinas_3",
+   "giro": 0,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [],
+   "botin": "computadoras",
+   "barrio": "LA CIMA"
+  },
+  {
+   "id": "nucleo_25",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 25,
+   "y": 90.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t25_o",
+   "nombre": "CASINO",
+   "tipo": "o",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 25,
+   "y": 90.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "club",
+   "giro": 1,
+   "dentro": "Pista, barra, mesas",
+   "rapidas": [],
+   "botin": "caja, fichas",
+   "barrio": "LA CIMA"
+  },
+  {
+   "id": "t25_e",
+   "nombre": "PENTHOUSE",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 25,
+   "y": 90.0,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "penthouse",
+   "giro": 0,
+   "dentro": "Dos plantas de lujo, arte, vestidor",
+   "rapidas": [],
+   "botin": "arte, joyas",
+   "barrio": "LA CIMA"
+  },
+  {
+   "id": "nucleo_26",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 26,
+   "y": 93.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "t26_o",
+   "nombre": "PENTHOUSE",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 26,
+   "y": 93.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "penthouse",
+   "giro": 1,
+   "dentro": "Dos plantas de lujo, arte, vestidor",
+   "rapidas": [],
+   "botin": "arte, joyas",
+   "barrio": "LA CIMA"
+  },
+  {
+   "id": "t26_e",
+   "nombre": "PRESIDENCIA",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 26,
+   "y": 93.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "presidencia",
+   "giro": 0,
+   "dentro": "Despacho, sala de crisis, bóveda privada",
+   "rapidas": [],
+   "botin": "lo más caro",
+   "barrio": "LA CIMA"
   },
   {
    "id": "azotea",
@@ -811,8 +2172,8 @@
     60,
     26
    ],
-   "nivel": 5,
-   "y": 18.0,
+   "nivel": 27,
+   "y": 97.2,
    "pisos": 1,
    "estado": "hecho",
    "modulo": "azotea",
@@ -1330,8 +2691,8 @@
    2
   ],
   [
-   "Tirolesa de la azotea a la terraza",
-   5,
+   "Tirolesa del piso 8 a la terraza",
+   8,
    2
   ]
  ],
@@ -1372,5 +2733,37 @@
    "sector": "terraza",
    "pide": "Nada, pero te ve toda la terraza"
   }
+ ],
+ "barrios": [
+  [
+   "HOTEL MERIDIANO",
+   2,
+   7
+  ],
+  [
+   "RESIDENCIAS",
+   8,
+   12
+  ],
+  [
+   "OFICINAS",
+   13,
+   18
+  ],
+  [
+   "SANATORIO",
+   19,
+   21
+  ],
+  [
+   "PISOS SIN TERMINAR",
+   22,
+   23
+  ],
+  [
+   "LA CIMA",
+   24,
+   26
+  ]
  ]
 }

@@ -7,10 +7,10 @@ import json, os
 RAIZ = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 PISO = 3.6
 # tipo: c comercio · o ocio · t técnico · l laboratorio · v vivienda y hotel · a administración · s seguridad · x transporte · n núcleo (escaleras y ascensores) · e exterior
-# estado: nuevo (hay que construirlo) · hecho (interior de la torre que ya está horneado y se coloca acá)
+# estado: nuevo (hay que construirlo) · version (otra versión de un interior que ya está: mismas paredes, otros muebles) · hecho (ya está horneado y se coloca acá)
 S = []
 def pon(id, nombre, tipo, x, z, w, d, nivel, pisos=1, estado="nuevo", modulo=None, giro=0, dentro="", rapidas=(), botin=""):
-    S.append({"id": id, "nombre": nombre, "tipo": tipo, "rect": [x, z, w, d], "nivel": nivel, "y": round(nivel * PISO, 2), "pisos": pisos, "estado": estado, "modulo": modulo or id, "giro": giro, "dentro": dentro, "rapidas": list(rapidas), "botin": botin})
+    S.append({"id": id, "nombre": nombre, "tipo": tipo, "rect": [x, z, w, d], "nivel": nivel, "y": round(nivel * PISO, 2), "pisos": pisos, "estado": estado, "modulo": modulo or "m_" + id, "giro": giro, "dentro": dentro, "rapidas": list(rapidas), "botin": botin})
 
 # ---------------------------------------------------------------- −3: el subte (ocupa dos alturas)
 pon("subte", "ESTACIÓN MERIDIANO · EXPRESO 47", "x", -44, 10, 88, 30, -3, 2, dentro="Andén, tren blindado de tres coches entre dos locomotoras, vía por la que pasa otro tren, boletería, café, objetos perdidos, casa de cambio, seguridad",
@@ -45,16 +45,28 @@ pon("nucleo_1", "NÚCLEO", "n", -6, -13, 12, 26, 1, 1, "hecho", "nucleo_b", 0)
 pon("oficinas", "OFICINAS", "a", 6, -13, 24, 26, 1, 1, "hecho", "oficinas", 0, "Planta abierta, gerencia, reuniones", ["duelo"], "computadoras")
 # ---------------------------------------------------------------- 2.º piso: el techo de la base y donde arranca la torre
 pon("terraza", "TERRAZA JARDÍN", "e", -60, 13, 120, 26, 2, dentro="Claraboya del patio, jardín, máquinas de aire, tirolesa a la torre chica", rapidas=["franco"], botin="mochilas de tiradores")
-pon("deptos", "DEPARTAMENTOS", "v", -30, -13, 24, 26, 2, 1, "hecho", "deptos", 1, "Dos departamentos completos", ["caza"], "lo de cada casa")
-pon("nucleo_2", "NÚCLEO", "n", -6, -13, 12, 26, 2, 1, "hecho", "nucleo_a", 0)
-pon("hotel_2", "HOTEL", "v", 6, -13, 24, 26, 2, 1, "hecho", "hotel", 0, "Seis suites", ["caza", "duelo"], "valijas, cajas fuertes")
-pon("obra", "PISO EN OBRA", "t", -30, -13, 24, 26, 3, 1, "hecho", "obra", 1, "Andamios, nailon, materiales", ["duelo"], "herramientas")
-pon("nucleo_3", "NÚCLEO", "n", -6, -13, 12, 26, 3, 1, "hecho", "nucleo_c", 0)
-pon("hotel_3", "SUITES", "v", 6, -13, 24, 26, 3, 1, "hecho", "deptos", 0, "Departamentos de alquiler", (), "lo de cada casa")
-pon("presidencia", "PRESIDENCIA", "a", 6, -13, 24, 26, 4, 1, "hecho", "presidencia", 0, "Despacho, sala de crisis, bóveda privada", ["maletin"], "lo más caro")
-pon("nucleo_4", "NÚCLEO", "n", -6, -13, 12, 26, 4, 1, "hecho", "nucleo_a", 0)
-pon("oficinas_4", "DIRECCIÓN", "a", -30, -13, 24, 26, 4, 1, "hecho", "oficinas", 1, "Oficinas de la dirección", (), "computadoras")
-pon("azotea", "AZOTEA Y HELIPUERTO", "e", -30, -13, 60, 26, 5, 1, "hecho", "azotea", 0, "Helipuerto, máquinas de aire", ["franco"], "")
+# La torre: pisos 2 a 26 (con los 3 subsuelos, la planta baja y el primero, 30 pisos; dueño, 26/12/2026: «al menos 20… hasta 30»). Seis barrios: cada uno tiene su botín, su
+# gente y su manera de pelear. El edificio es SIEMPRE el mismo (conocerlo vale); lo que cambia en cada partida son luces, puertas, botín y sucesos.
+# Las alas terminadas en _2 y _3 son versiones del mismo interior con otros muebles, colores y arreglo: el mismo módulo no aparece en pisos vecinos.
+TORRE = (2, 26)
+ALAS = {"hotel": ("HOTEL", "v", "Seis suites", "valijas, cajas fuertes"), "deptos": ("DEPARTAMENTOS", "v", "Dos departamentos completos", "lo de cada casa"), "oficinas": ("OFICINAS", "a", "Planta abierta, gerencia, reuniones", "computadoras"),
+        "clinica": ("SANATORIO", "l", "Consultorios, quirófano, internación", "medicinas"), "datos": ("SERVIDORES", "t", "Racks y monitoreo", "discos, computadoras"), "banco": ("FINANCIERA", "a", "Cajas de seguridad y bóveda", "cajas de seguridad"),
+        "obra": ("EN OBRA", "t", "Andamios, nailon, materiales", "herramientas"), "deposito": ("DEPÓSITO", "t", "Estanterías y archivo", "cajas"), "club": ("CASINO", "o", "Pista, barra, mesas", "caja, fichas"),
+        "restaurante": ("RESTAURANTE", "c", "Salón con vista, cocina, cava", "caja, cava"), "presidencia": ("PRESIDENCIA", "a", "Despacho, sala de crisis, bóveda privada", "lo más caro"), "penthouse": ("PENTHOUSE", "v", "Dos plantas de lujo, arte, vestidor", "arte, joyas")}
+BARRIOS = [("HOTEL MERIDIANO", 2, 7, [("hotel", "hotel_2"), ("deptos", "hotel_3"), ("hotel_2", "club"), ("hotel_3", "hotel"), ("restaurante", "hotel_2"), ("hotel", "hotel_3")]),
+ ("RESIDENCIAS", 8, 12, [("deptos_2", "deptos"), ("deptos_3", "hotel_2"), ("deptos", "obra"), ("deptos_2", "deptos_3"), ("deposito", "deptos")]),
+ ("OFICINAS", 13, 18, [("oficinas", "oficinas_2"), ("datos", "oficinas_3"), ("oficinas_2", "banco"), ("oficinas_3", "oficinas"), ("restaurante", "oficinas_2"), ("oficinas", "datos")]),
+ ("SANATORIO", 19, 21, [("clinica_2", "deposito"), ("clinica_3", "datos"), ("deposito", "clinica_2")]),
+ ("PISOS SIN TERMINAR", 22, 23, [("obra", "obra_2"), ("obra_2", "deposito")]),
+ ("LA CIMA", 24, 26, [("presidencia", "oficinas_3"), ("club", "penthouse"), ("penthouse", "presidencia")])]
+NUEVAS = {"restaurante", "penthouse"}; HECHAS = {"hotel", "deptos", "oficinas", "datos", "banco", "obra", "deposito", "club", "presidencia"}      # las demás son versiones por hornear
+for bn, p0, p1, pisos in BARRIOS:
+    assert len(pisos) == p1 - p0 + 1, bn
+    for k, par in enumerate(pisos):
+        n = p0 + k; pon("nucleo_%d" % n, "NÚCLEO", "n", -6, -13, 12, 26, n, 1, "hecho", "nucleo_" + ("c" if bn.startswith("PISOS") else "b" if bn in ("OFICINAS", "SANATORIO") else "a"), 0)
+        for lado, m in enumerate(par):
+            q = m.split("_")[0]; a = ALAS[q]; pon("t%02d_%s" % (n, "oe"[lado]), a[0], a[1], -30 if lado == 0 else 6, -13, 24, 26, n, 1, "nuevo" if q in NUEVAS else "hecho" if m in HECHAS else "version", m, 1 - lado, a[2], (), a[3]); S[-1]["barrio"] = bn
+pon("azotea", "AZOTEA Y HELIPUERTO", "e", -30, -13, 60, 26, TORRE[1] + 1, 1, "hecho", "azotea", 0, "Helipuerto, máquinas de aire", ["franco"], "")
 # ---------------------------------------------------------------- por dónde se pasa de un sector a otro: (a, b, x, z, eje de la pared, ancho, alto, qué hoja lleva)
 # Sale de acá para los DOS lados: cada módulo pide sus huecos con huecos(id) y así siempre coinciden. eje v = pared que corre en z (se cruza en x) · h = corre en x.
 PASOS = [("tecnica", "archivo", -30, -6.5, "v", 1.8, 2.4, "cortafuego"), ("tecnica", "deposito_super", -45, 13, "h", 2.4, 2.5, "cortafuego"), ("deposito_super", "cochera_o", -30, 20, "v", 4.0, 2.7, "persiana"), ("deposito_super", "cochera_o", -30, 33, "v", 1.6, 2.3, "cortafuego"),
@@ -76,7 +88,7 @@ def huecos(id):
         if id in (a, b): n = max(sector(a)["nivel"], sector(b)["nivel"]); o.append({"con": b if id == a else a, "x": round((x - cx) * k, 3), "z": round((z - cz) * k, 3), "y": round((n - s["nivel"]) * PISO, 2), "eje": e, "w": w, "h": h, "hoja": m})
     return o
 # ---------------------------------------------------------------- cómo se sube y se baja (además de los dos ascensores y las dos escaleras del núcleo)
-VERTICAL = [["Escaleras mecánicas del patio", 0, 1], ["Rampa de autos", -1, 0], ["Montacargas del supermercado", -1, 0], ["Dos escaleras al subte", -3, -1], ["Escalera de emergencia oeste", -1, 2], ["Escalera de emergencia este", -1, 2], ["Tirolesa de la azotea a la terraza", 5, 2]]
+VERTICAL = [["Escaleras mecánicas del patio", 0, 1], ["Rampa de autos", -1, 0], ["Montacargas del supermercado", -1, 0], ["Dos escaleras al subte", -3, -1], ["Escalera de emergencia oeste", -1, 2], ["Escalera de emergencia este", -1, 2], ["Tirolesa del piso 8 a la terraza", 8, 2]]
 # ---------------------------------------------------------------- por dónde se escapa
 SALIDAS = [{"id": "helicoptero", "n": "Helicóptero", "sector": "azotea", "pide": "Llamarlo por radio y aguantar hasta que se pose"},
  {"id": "tren", "n": "El tren que pasa", "sector": "subte", "pide": "Darle paso desde la sala de señales; para 25 segundos"},
@@ -104,8 +116,12 @@ if __name__ == "__main__":
             for o in S:
                 if o is not n and o["nivel"] == n["nivel"] and o["modulo"] != "x" and o["rect"][1] == -13 and (abs(o["rect"][0] - 6) < 0.1 or abs(o["rect"][0] + o["rect"][2] + 6) < 0.1): union[raiz(o["id"])] = raiz(n["id"])
                 if o is not n and o["tipo"] == "n" and o["nivel"] == n["nivel"] + 1: union[raiz(o["id"])] = raiz(n["id"])
-    union[raiz("azotea")] = raiz("nucleo_4")
+    union[raiz("azotea")] = raiz("nucleo_%d" % TORRE[1])
     assert len({raiz(i) for i in ids}) == 1, "hay sectores a los que no se llega: %s" % {raiz(i): i for i in ids}
-    json.dump({"_doc": "Generado por tools/mundo/plano.py: no editar a mano.", "nombre": "MERIDIANO", "piso": PISO, "sectores": S, "pasos": [list(p) for p in PASOS], "cajas": [list(p) for p in CAJAS], "vertical": VERTICAL, "salidas": SALIDAS}, open(os.path.join(RAIZ, "data", "mundo.json"), "w"), indent=1, ensure_ascii=False)
-    m2 = sum(s["rect"][2] * s["rect"][3] * (s["pisos"] if s["id"] != "subte" else 1) for s in S); nu = [s for s in S if s["estado"] == "nuevo"]
-    print("%d sectores (%d nuevos, %d con interiores que ya están) · %d m² · %d arenas posibles · %d salidas" % (len(S), len(nu), len(S) - len(nu), m2, sum(len(s["rapidas"]) for s in S), len(SALIDAS)))
+    json.dump({"_doc": "Generado por tools/mundo/plano.py: no editar a mano.", "nombre": "MERIDIANO", "piso": PISO, "sectores": S, "pasos": [list(p) for p in PASOS], "cajas": [list(p) for p in CAJAS], "vertical": VERTICAL, "salidas": SALIDAS, "barrios": [[b[0], b[1], b[2]] for b in BARRIOS]}, open(os.path.join(RAIZ, "data", "mundo.json"), "w"), indent=1, ensure_ascii=False)
+    for a in S:                                                   # el mismo módulo, nunca en pisos vecinos
+        for b in S:
+            if a is not b and a["tipo"] not in "nx" and a["modulo"] == b["modulo"]: assert abs(a["nivel"] - b["nivel"]) >= 2, "%s repetido en %s y %s" % (a["modulo"], a["id"], b["id"])
+    m2 = sum(s["rect"][2] * s["rect"][3] * (s["pisos"] if s["id"] != "subte" else 1) for s in S); mods = {}
+    for s in S: mods.setdefault(s["estado"], set()).add(s["modulo"])
+    print("%d sectores en %d pisos · %d m² · módulos: %d nuevos, %d versiones, %d hechos · %d arenas posibles · %d salidas" % (len(S), TORRE[1] + 4, m2, len(mods["nuevo"]), len(mods["version"]), len(mods["hecho"]), sum(len(s["rapidas"]) for s in S), len(SALIDAS)))
