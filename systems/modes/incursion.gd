@@ -342,10 +342,10 @@ func _repartir() -> void:
 				_afuera(b)
 		i += 1
 
-## El que ya andaba adentro no estuvo parado: abrió muebles de su piso (y del de abajo) y se guardó lo que servía. Lo que dejó, quedó ahí.
+## El que ya andaba adentro no estuvo parado: abrió muebles de su piso (y de los de abajo) y se guardó lo que servía. Lo que dejó, quedó ahí.
 func _ya_reviso(b, k: int) -> void:
 	var l := []
-	for z in [k, maxi(k - 1, 0)]:
+	for z in ([k, k - 1, k - 2] if k > 1 else [k, 0] if k > 0 else [0]):
 		for s in torre.planta(z):
 			for c in s.botines:
 				if not c.hecho and not botin.en_llave(c) and not c.t in BOTIN.LLENOS:      # lo gordo queda para jugarlo
@@ -353,7 +353,7 @@ func _ya_reviso(b, k: int) -> void:
 	l.sort_custom(func(x, y): return x[0] > y[0])
 	var va: bool = b.activo
 	b.activo = false
-	for i in mini(roundi(_rng.randf_range(4.0, 8.0) + b.q.codicia * 7.0), l.size()):
+	for i in mini(roundi(_rng.randf_range(6.0, 12.0) + b.q.codicia * 10.0), l.size()):
 		var c: Dictionary = l[i][1]
 		botin.llenar(c)
 		c.hecho = true

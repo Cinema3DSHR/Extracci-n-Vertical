@@ -432,14 +432,14 @@ func _que_hago() -> Dictionary:
 		d = k + 1
 	return {"t": "subir", "k": d, "pos": _lugar_en(d, false)}
 
-## Antes de cambiar de cuarto espera a los que todavía revisan (hasta nueve segundos).
+## Antes de cambiar de cuarto espera a los que todavía revisan (hasta seis segundos).
 func _esperar_a_los_mios() -> bool:
 	if esc == null or esc.l.size() < 2 or not esc.trabajando(self):
 		_aguarda = 0.0
 		return false
 	if _aguarda <= 0.0:
 		_aguarda = m.transcurrido
-	return m.transcurrido - _aguarda < 9.0
+	return m.transcurrido - _aguarda < 6.0
 
 func _una_puerta() -> Vector3:
 	var am: Array = torre.ambiente(pos())
@@ -766,7 +766,7 @@ func desperto() -> void:
 func _revisar(c: Dictionary) -> void:
 	var mu: Dictionary = m.botin.mueble(c.t)
 	m.suena_mueble(c, a, self)
-	_ponerse(float(mu.s) * randf_range(1.0, 1.5), "tapa" if not mu.pie and c.t != "cuerpo" else "revisa", c.p, func():
+	_ponerse(float(mu.s) * (randf_range(0.7, 1.25) if q.codicia > 0.5 else randf_range(0.85, 1.4)), "tapa" if not mu.pie and c.t != "cuerpo" else "revisa", c.p, func():
 		m.botin.llenar(c)
 		c.hecho = true
 		_hechos += 1

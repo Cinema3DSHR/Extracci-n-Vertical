@@ -140,7 +140,8 @@ func entrar(_b) -> Dictionary:
 func puesto(b) -> Dictionary:
 	if asalto.is_empty():
 		return {}
-	if m.transcurrido - asalto.t > (4.5 if asalto.fase == "entra" else 14.0):
+	var pj: Dictionary = jefe().plan
+	if m.transcurrido - asalto.t > (4.5 if asalto.fase == "entra" else 14.0) or (asalto.fase == "apila" and not (pj.has("apila") or pj.has("arco") or pj.has("junto"))):      # el que manda cambió de idea
 		asalto = {}
 		return {}
 	return asalto.puesto.get(b, {})
