@@ -209,6 +209,36 @@ static func suelta(n: String) -> ArrayMesh:
 		_solas[n] = m
 	return _solas[n]
 
+## Una pieza entera atada a los huesos (lo que queda puesto al curarse).
+static func con_huesos(n: String) -> ArrayMesh:
+	if not _solas.has("h:" + n):
+		_llave.lock()
+		var p := _lee(n)
+		_llave.unlock()
+		var m := ArrayMesh.new()
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, p.a)
+		_solas["h:" + n] = m
+	return _solas["h:" + n]
+
+## Una sola parte de una pieza (la jeringa de me_botica…), con el origen en su centro `cr`.
+static func parte(n: String, q: int, cr: Vector3) -> ArrayMesh:
+	_llave.lock()
+	var p := _lee(n)
+	_llave.unlock()
+	var sal := []
+	sal.resize(Mesh.ARRAY_MAX)
+	var ix := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	for c in CAPAS:
+		sal[c] = p.a[c].duplicate()
+		sal[c].clear()
+	_hueco(sal, ix, p, ["", q, cr], {"xf": [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], "b": [0, 0, 0, 0], "w": [1, 0, 0, 0]}, 0)
+	sal[Mesh.ARRAY_INDEX] = ix[0]
+	sal[Mesh.ARRAY_BONES] = null
+	sal[Mesh.ARRAY_WEIGHTS] = null
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sal)
+	return m
+
 ## Los triángulos que hay que dibujar: sin los que tapa lo que lleva encima. [cerca, y las tres versiones para lejos]
 static func _visibles(p: Dictionary, puestas: Array) -> Array:
 	var todo: PackedInt32Array = p.a[Mesh.ARRAY_INDEX]

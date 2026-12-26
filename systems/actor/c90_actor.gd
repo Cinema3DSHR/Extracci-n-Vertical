@@ -1521,8 +1521,15 @@ func _prop_mesh(kind: String) -> MeshInstance3D:
 
 var _t_dia := 0.0                       ## cada cuánto se repasa lo que se ve en los bolsillos (EQUIPO.al_dia)
 var _saca := false                       ## el cargador nuevo ya está en la mano
+var _gesto: Node = null                  ## las manos que se curan (systems/actor/gesto.gd)
 func _update_props(pose: Dictionary) -> void:
 	_ver_objeto()
+	var ge: Dictionary = _proc.get("gesto", {})
+	if not ge.is_empty() and _gesto == null:
+		_gesto = preload("res://systems/actor/gesto.gd").de(self)
+	if _gesto != null:
+		var esp := float(_proc.get("hold", 0.0)) > 0.0 or state == State.DEAD
+		_gesto.pasar({} if esp else ge, float(_proc.get("t", 0.0)) / maxf(float(_proc.get("dur", 1.0)), 0.01), get_physics_process_delta_time())
 	_t_dia -= get_physics_process_delta_time()
 	var saca := bool(pose.get("saco", false))
 	if (_t_dia <= 0.0 or saca != _saca) and model.visible:
@@ -1976,6 +1983,7 @@ func revivir(donde: Vector3) -> bool:
 	inp.fire = false
 	inp.move = Vector2.ZERO
 	skel.reset_bone_poses()
+	EQUIPO.poner_venda(self, -1)
 	_anim = ""
 	ap.play()
 	global_position = donde

@@ -435,6 +435,19 @@ static func weapon_strike_pose(a, w: Firearm, k: float) -> Dictionary:
 # ------------------------------------------------------------------------------------------------ PUERTAS
 
 ## Abrir con la mano: la izquierda deja el guardamanos, toma el picaporte (handle, mundo) y empuja; la derecha sostiene el fusil apuntando.
+## Curarse con una mano: el arma baja al pecho en la mano que la sostiene; la otra la maneja el gesto (systems/actor/gesto.gd).
+static func una_mano_pose(a, w: Firearm, k: float, zur: bool) -> Dictionary:
+	var B := body(a)
+	var e := env(k, 0.0, 0.10, 0.92, 1.0)
+	var ax := aim_xf(a, w, B)
+	var wx := reload_work_xf(a, w, B)
+	if not w.is_pistol:                                      # más bajo que para recargar: deja libre el pecho
+		wx.basis = Basis(B.r, deg_to_rad(-16.0)) * wx.basis
+		wx.origin -= (B.u as Vector3) * 0.05
+	var xf := lerp_about(ax, wx, e, w.grip)
+	var p := {"xf": xf, "r": {}, "rw": 1.0, "l": AOP.marco(xf, w, false), "lw": 1.0 - e}
+	return zurda(a, w, p) if zur else p
+
 static func door_hand_pose(a, w: Firearm, k: float, handle: Vector3, push_dir: Vector3) -> Dictionary:
 	var B := body(a)
 	var xf := aim_xf(a, w, B)

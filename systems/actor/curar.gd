@@ -1,6 +1,6 @@
 extends RefCounted
 ## CURARSE (incursión). Cada cosa sirve para lo suyo, tarda lo suyo y se ve en la mano. Las heridas las pone systems/actor/c90_heridas.gd.
-##   torniquete 1,7 s   corta del todo el peor sangrado de un brazo o una pierna, por fuerte que sea
+##   torniquete 3 s     corta del todo el peor sangrado de un brazo o una pierna, por fuerte que sea
 ##   venda      2,4 s   corta un sangrado leve; uno fuerte lo deja en leve; +8 de vida
 ##   botiquín   5,5 s   100 puntos: cierra todos los sangrados (12 cada uno) y repone vida con el resto; si se interrumpe, queda lo que no se usó
 ##   quirúrgico 8 s     lo anterior completo y además los huesos: te deja entero
@@ -11,9 +11,11 @@ extends RefCounted
 
 const HER := preload("res://systems/actor/c90_heridas.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const GESTO := preload("res://systems/actor/gesto.gd")
+const MV := preload("res://systems/actor/c90_moves.gd")
 const DOTACION := preload("res://systems/modes/dotacion.gd")
 const ESPACIO := preload("res://systems/audio/espacio.gd")
-const T := {"torniquete": 1.7, "bandage": 2.4, "medkit": 5.5, "surgical_kit": 8.0, "analgesico": 1.3, "inj_life": 1.2, "inj_adrenaline": 1.0, "placa_rep": 4.2}
+const T := {"torniquete": 3.0, "bandage": 2.4, "medkit": 5.5, "surgical_kit": 8.0, "analgesico": 1.3, "inj_life": 1.6, "inj_adrenaline": 1.6, "placa_rep": 4.2}
 const DE_PIE := ["torniquete", "bandage", "analgesico", "inj_life", "inj_adrenaline"]
 const SON := {"torniquete": "nf_torniquete", "analgesico": "nf_pastillas", "inj_life": "nf_inyeccion", "inj_adrenaline": "nf_inyeccion", "placa_rep": "nf_placa_pone"}
 const NOMBRE := {"torniquete": "TORNIQUETE", "bandage": "VENDA", "medkit": "BOTIQUÍN", "surgical_kit": "OPERAR", "analgesico": "ANALGÉSICO", "inj_life": "INYECCIÓN", "inj_adrenaline": "ADRENALINA", "placa_rep": "PLACA"}
@@ -108,13 +110,51 @@ static func usar(a, id: String) -> bool:
 		for i in 20:
 			var k := k0 + (1.0 - k0) * (i + 1) / 21.0
 			ev.append([k, func(): _de_a_poco(a, id, i)])
-	a._start_proc("curar", dur, {"anim": "" if parado else "kneel_work", "speed": 1.0, "lock": not parado, "busy": not parado, "stow_first": not parado and not ojos, "events": ev,
-		"done": func(): _listo(a, id)})
+	var h: Dictionary = a.injuries.peor(true) if id == "torniquete" else a.injuries.peor()
+	var lugar := str(h.get("lugar", "")) if id in ["torniquete", "bandage", "medkit", "surgical_kit"] else ""
+	var g := {} if ojos else _gesto(a, id, lugar, busca > 0.0)
+	var o := {"anim": "" if parado else "kneel_work", "speed": 1.0, "lock": not parado, "busy": not parado, "stow_first": not parado and not ojos, "events": ev,
+		"done": func():
+			_puesto(a, id, lugar)
+			_listo(a, id)}
+	if not g.is_empty():
+		var w = a.weapon()
+		var guarda: bool = g.dos or bool(g.guarda)
+		o.merge({"anim": "crouch_aim" if g.agachado else "", "lock": g.agachado, "busy": guarda, "stow_first": guarda}, true)
+		if not guarda and w != null:
+			o.pose = func(k: float): return MV.una_mano_pose(a, w, k, a._zurdo(w))
+	a._start_proc("curar", dur, o)
+	a._proc["gesto"] = g
+	a._proc["busy"] = not g.is_empty() and (bool(g.dos) or bool(g.guarda))          # el fusil, a la espalda
 	a._proc["que"] = id
 	a._proc["k0"] = k0
-	if not parado and not ojos:
+	if not parado and not ojos and g.is_empty():
 		a._objeto_mano(id)
 	return true
+
+## Qué gesto le toca. La mano libre atiende su mismo lado: si la herida está en el otro, primero guarda el fusil. Lo largo, con una rodilla en el piso.
+static func _gesto(a, id: String, lugar: String, de_mochila: bool) -> Dictionary:
+	var w = a.weapon()
+	var zur: bool = w != null and a._zurdo(w)
+	var lado := lugar.get_slice("_", 1)
+	var donde := lugar.get_slice("_", 0)
+	if not donde in ["brazo", "pierna"]:
+		donde = "torso"
+		lado = ""
+	var j: bool = zur if lado == "" else lado == "d"
+	var g: Dictionary = GESTO.plan(id, donde, a.posture == "crouch" or id in ["medkit", "surgical_kit"], j, de_mochila)
+	if not g.is_empty():
+		g.guarda = w != null and j != zur
+	return g
+
+## La venda o el torniquete quedan a la vista donde se pusieron (assets/equipo/oliver/cu_puesto.res: nueve partes, un bit cada una).
+static func _puesto(a, id: String, lugar: String) -> void:
+	if not id in ["torniquete", "bandage", "medkit", "surgical_kit"]:
+		return
+	var n := ["brazo_i", "brazo_d", "pierna_i", "pierna_d"].find(lugar)
+	if n < 0 and (id == "torniquete" or not lugar in ["torso", "abdomen"]):
+		return
+	EQUIPO.poner_venda(a, 5 + n if id == "torniquete" else (4 if n < 0 else n))
 
 ## Botiquín y kit quirúrgico: 20 partes. Primero cierra los sangrados, después repone vida. Lo gastado queda gastado aunque se corte.
 static func _de_a_poco(a, id: String, i: int) -> void:

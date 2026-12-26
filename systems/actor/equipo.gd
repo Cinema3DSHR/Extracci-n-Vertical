@@ -455,6 +455,38 @@ static func al_dia(a, en_la_mano := 0) -> void:
 		cu.set_meta("oculto", bits)
 		(cu.material_override as ShaderMaterial).set_shader_parameter("oculto", bits)
 
+## Lo que le quedó puesto al curarse: 0-3 venda en brazo izquierdo, derecho, muslo izquierdo, derecho · 4 en el tronco · 5-8 torniquetes en el mismo orden. -1 = se saca todo.
+static func poner_venda(a, n: int) -> void:
+	var cu: MeshInstance3D = a.skel.get_node_or_null("oliver_cuerpo") if a.skel != null else null
+	if cu == null:
+		return
+	var v: MeshInstance3D = a.skel.get_node_or_null("Vendas")
+	if n < 0:
+		if v != null:
+			v.queue_free()
+			v.name = "Vendas_fuera"
+		return
+	if v == null:
+		if not ResourceLoader.exists(ROPA.D + "cu_puesto.res"):
+			return
+		v = MeshInstance3D.new()
+		v.name = "Vendas"
+		v.mesh = ROPA.con_huesos("cu_puesto")
+		v.skin = cu.skin
+		v.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		v.extra_cull_margin = 1.0
+		v.layers = cu.layers
+		v.visibility_range_end = 30.0
+		v.material_override = material("coyote").duplicate()
+		v.set_meta("no_tech", true)
+		v.set_meta("puestas", 0)
+		a.skel.add_child(v)
+		a.skel.move_child(v, cu.get_index() + 1)
+		v.skeleton = NodePath("..")
+	var p := int(v.get_meta("puestas")) | (1 << n)
+	v.set_meta("puestas", p)
+	(v.material_override as ShaderMaterial).set_shader_parameter("oculto", ~p & 0x1ff)
+
 ## De dónde sale el próximo cargador, en el mundo: [punto por donde se lo agarra, para dónde van los dedos, para dónde mira la palma]; vacío = no lleva ninguno a la vista.
 static func de_donde(a, w: Firearm) -> Array:
 	if a.skel == null or not a.has_meta("mallas"):
