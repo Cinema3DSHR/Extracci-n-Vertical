@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 25/12/2026, versión 0.99.9)
+# Guía para un chat nuevo (estado al 26/12/2026, versión 0.99.9)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/NIGHTFALL.md` (el modo principal) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -15,6 +15,9 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Munición y humo:** `systems/actor/piezas.gd` (cifras del arma según bala y piezas; `bala_dice` = lo que muestra la tienda), `systems/map/c90_shots.gd` (qué hace cada bala al pegar), `systems/fx/humo.gd` (estela, bocanada y niebla roja en los cuerpos), `systems/fx/granadas.gd` (humo, aturdidora e incendiaria). Prueba: `tests/municion.tscn` (`--fixed-fps 60`).
 * **Dos mundos (0.99.7):** PARTIDAS RÁPIDAS = `systems/modes/dotacion.gd` (reglas y bolsa) + `systems/ui/preparar_rapida.gd` (MI EQUIPO); lo guardado, en `Profile.selected.rap` (bolsa) y `rap_eq` (qué se pone). EXTRACCIÓN = `stash_screen.gd` (PREPARAR EQUIPO) + `cargadores_ui.gd` + `avisos_salida.gd`, con `Profile.contents`. Nunca mezclar sus menús. Pruebas: `tests/rapidas`, `tests/preparar`.
 * **Qué se dibuja de la torre (0.99.9):** `systems/torre/torre_visibles.gd` (cuartos que se alcanzan por los vanos) + `torre_map._recortar`; `por_puertas = false` lo apaga. `systems/core/medir.gd` compara en el teléfono. Pruebas: `tests/visibles_torre.tscn -- <piso> <vistas> <semilla>` y `tests/visibles_gente.tscn`.
+* **Qué se dibuja en los mapas rápidos (0.99.9):** `systems/map/ver_celdas.gd` consulta `h/ve*.bin` (`tools/mapas/ver_rapidas.py`). Si se mueve o agrega una pieza hay que rehacerlo: orden completo en `docs/MAPAS_Y_MODOS.md`. Pruebas: `tests/visibles_rapidas.tscn` y `tests/apariciones.tscn`.
+* **Rivales de la torre (0.99.9):** `systems/ai/bot_humano.gd` (qué hace) + `escuadra.gd` (en grupo) + `riesgo.gd` (si le conviene) + `equipado.gd` (qué trae). Pruebas: `tests/escuadras.tscn -- <semilla>` y `tests/grados.tscn`.
+* **Agarre de pistolas en 3.ª persona (0.99.9):** `systems/actor/agarre_op.gd` + `data/agarres_op.json`, por operador y arma. Arma corta o cuerpo nuevo = correr `tools/agarre/` (exportar_manos → preparar_manos → resolver_operador → juntar_operador). La colisión existe sólo ahí.
 * **Medallas (0.99.8, sólo partidas rápidas):** `systems/modes/medallas.gd` (cuál toca) + `systems/ui/medallas_ui.gd` (fila y cuadro del final); imagen `systems/ui/medallas.webp`, hecha por `tools/medallas/medallas.py`. Prueba: `tests/medallas.tscn`.
 * **Cargadores:** `systems/inventory/cargadores.gd`. Objeto `carg:<calibre>:<clase>:<tipo>`, uno por casilla. En el alijo sólo hay balas sueltas. Chaleco y cinturón = reserva del arma; mochila y caja = no recarga.
 * **Piezas por arma:** `Profile.selected["pzt:<arma>"]` es la lista de piezas de esa arma (`systems/inventory/tienda.gd`: `comprar_para`, `montar`, `desmontar`, `perder`). Ninguna otra arma las usa.
@@ -60,7 +63,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 2. Multijugador real: sólo hay diseño (`docs/MULTIJUGADOR.md`); hoy son bots.
 3. Poses que todavía marca el auditor (`tests/anim_audit.tscn`): patada a la puerta (7,5 cm), golpe con la pistola (6,5 cm), recarga de pistola (5 cm).
 4. Propuestas sin respuesta del dueño: normales más livianas en armas largas, archivar documentos viejos, puntos P5–P8 de `docs/AUDITORIA_LIMPIEZA.md`.
-5. **Analizar el barco y la petrolera** con 12 bots: el dueño los sintió pesados. No está hecho.
+5. **El barco y la petrolera** se aligeraron en la 0.99.9 (tabla en `docs/CHANGELOG.md`); falta medirlos en el Z2356 con 12 bots: el dueño los había sentido pesados.
 6. **Cobrar créditos con dinero real:** la tienda los muestra; falta la cuenta de comercio, Google Play Billing y verificar la compra en el servidor (`docs/ECONOMIA_Y_PROGRESION.md` §10).
 7. **Día de la torre por servidor:** falta aplicar `supabase/migrations/20261225000000_nightfall_dia.sql`; el proyecto del juego está pausado (ver `docs/ONLINE.md`).
 8. **Hornear de nuevo** las zonas con ambulancias (HOSPITAL) y con ruedas de tren (EXPRESO 47): les faltan por la falla corregida en la 0.99.1 (`hornear.py`, tornos en eje z).

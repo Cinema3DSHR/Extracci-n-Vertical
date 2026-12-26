@@ -126,7 +126,7 @@ Dos o tres pasos lentos de costado y el operador se inclina para ese lado; con u
 (2) caras grandes tapadas justo en el centro y las puntas (trompa del auto): darles una pieza propia en la parte que se ve. `preparar_torre.py` saca además las caras enterradas (`enterradas.py`).
 
 ## 11. Pruebas
-`tests/torre` (edificio y caminos) · `tests/incursion.tscn -- <plantas> <segundos> <quieto|juega> <semilla>` (una incursión entera) · `tests/sucesos` · `tests/vidrios` · `tests/llevar` · `tests/curar` ·
+`tests/torre` (edificio y caminos) · `tests/escuadras.tscn -- <semilla>` (juntarse, puerta, esquinas, emboscada; `--fixed-fps 30`) · `tests/grados` (qué equipo trae cada nivel) · `tests/incursion.tscn -- <plantas> <segundos> <quieto|juega> <semilla>` (una incursión entera) · `tests/sucesos` · `tests/vidrios` · `tests/llevar` · `tests/curar` ·
 `tests/proteccion` · `tests/preparar` (contrato → equipo → avisos → adentro) · `tests/piezas` · `tests/granada` · `tests/asomarse` · `tools/test_mapas.sh nightfall` (la descarga). Fotos: `tests/torre_shots`, `tests/alijo`, `tests/tienda_fotos`, `tests/armeria_shots`.
 
 ## 12. Qué falta

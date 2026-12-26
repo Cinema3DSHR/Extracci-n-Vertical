@@ -216,3 +216,5 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 - **Medallas (0.99.8):** propias, hechas por código (`tools/medallas/medallas.py` → `systems/ui/medallas.webp`); el operador, la escopeta y la granada son normales sacadas de nuestros modelos (`tools/medallas/rel/`). Letra Barlow (OFL).
 - **Láseres de escopeta y pistola (0.99.3):** propios (`tools/objetos/piezas.py`).
 - **Dibujar por las puertas (0.99.9):** técnica y parche del dueño, de su PRUEBA NIGHTFALL en Operación Nexus (`docs/NIGHTFALL_TECNICAS_PARA_EV.md` de ese repositorio); acá está en `systems/torre/torre_visibles.gd`. No se modificó ese repositorio.
+- **Torre amueblada (0.99.9):** muebles y objetos propios, hechos por código (`tools/mapas/vida.py`, `vestir.py` y `recetas.py`); la idea de qué lleva cada cuarto sale de mirar el EDIFICIO 01 y la PRUEBA NIGHTFALL del dueño en Operación Nexus (sólo lectura: no se copió ninguna malla ni imagen de ahí).
+- **Agarre de pistolas (0.99.9):** poses propias, calculadas con colisión (`tools/agarre/`); las ocho fotos del dueño se usaron sólo para mirar.
