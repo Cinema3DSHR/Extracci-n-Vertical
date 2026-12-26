@@ -14,6 +14,13 @@ Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, 
 - **MEDIR** ahora recorre MERIDIANO (galería, estación, cocheras, hotel y terraza).
 - **Sin probar en el teléfono.**
 
+### Se ve todo lo que hay que ver (30 niveles comparados punto por punto)
+- **Pasos entre sectores:** cada sector trae su pared de medio metro y el paso queda como un túnel de 1 m; `torre_visibles.gd` sólo reconocía pasos de hasta 35 cm y del otro lado se veía vacío. Ahora reconoce hasta 1,1 m, y parado adentro del túnel se ven los dos lados.
+- **Puerta cerrada que da a otro sector:** el marco es del vecino y se dibuja (sólo la pieza que lo tiene, no el ambiente entero). **Caños y vigas largas:** cada pieza sabe todos los ambientes que tiene al frente. Las dos cosas las calcula una vez `tools/mapas/alcance.py` (lo llama `preparar_torre.py`) y viajan en `h/indice.json`.
+- **Espacios sin ambiente propio** (la vía delante y detrás del tren, las esquinas de la azotea, el aire a los costados de la torre): lista `vista` de `tools/mapas/torre_juego.py`.
+- **Más barato:** no se vuelve a mirar por donde ya se miró y cada hueco se proyecta una vez por cuadro.
+- **Contado en el contenedor** (`tests/visibles_torre.tscn`, 18 a 24 vistas por nivel, sin rivales; promedio): estación 23 → 17 dibujos; subsuelo 65 → 19; planta baja 86 → 22; primer piso 138 → 26 (182 mil → 40 mil triángulos); terraza 44 → 22. Diferencias: ninguna de más de 20 puntos. Con cinco rivales cerca (`tests/visibles_gente.tscn`): 0 diferencias. Falta medir en el Z2356.
+
 ### Un solo mapa en el menú
 - **Se retiran los siete mapas de antes** (represa, petrolera, tren, barco, hospital, laboratorio y contenedores): no salen en el menú, no se publican y el juego los borra del teléfono al leer la lista nueva (`paquetes.gd _retirar`; unos 80 MB menos). Los archivos siguen en el repositorio.
 - **Las partidas rápidas son 18 arenas de MERIDIANO** y vienen con él: no hay nada más para bajar. CONQUISTA DE VAGONES se juega ahora en el túnel (EXPRESO 47: `mer_expreso`), con el tren parado en el medio y bases en las dos puntas.

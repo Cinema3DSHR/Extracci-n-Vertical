@@ -81,6 +81,7 @@ def modulo(mod, tar):
             t.append([round(float(x), 3) for x in np.clip(h * k, 0.05, 1.25)])
         tonos[str(i)] = t
     idx["tonos"] = tonos; json.dump(idx, open(os.path.join(dst, "indice.json"), "w"), separators=(",", ":"), ensure_ascii=False); shutil.rmtree(tmp)
+    import alcance; alcance.modulo(mod)
     print("%-12s %2d zonas · %6d triángulos · %5.1f Mpx ≈ %4.1f MB en la placa · corregidos %.1f m² · %d caras enterradas afuera" % (mod, len(idx) - 1, tri, px / 1e6, px / 1e6 * 0.667, m2, ent), flush=True)
 
 if __name__ == "__main__":

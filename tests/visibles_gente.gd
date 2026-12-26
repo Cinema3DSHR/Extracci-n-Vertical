@@ -6,8 +6,8 @@ func _w(n): for i in n: await get_tree().process_frame
 func _ready() -> void:
 	seed(5)
 	g = GameS.new()
-	g.map_script = load("res://systems/torre/torre_map.gd")
-	g.map_estilo = "mapa"; g.map_id = "nightfall"; g.map_variante = "12:77"
+	g.map_script = load("res://systems/torre/mundo_map.gd")
+	g.map_estilo = "mapa"; g.map_id = "nightfall"; g.map_variante = "29:5"
 	g.modo = "incursion"; g.modo_n = 0
 	add_child(g)
 	g.partida.sin_premio = true

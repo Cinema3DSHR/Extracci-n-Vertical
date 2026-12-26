@@ -203,7 +203,8 @@ func _leer_zonas() -> void:
 	var mx := Mutex.new()
 	var t := WorkerThreadPool.add_group_task(func(i: int):
 		var r = _leer_bin(orden_z[i])
-		zonas[orden_z[i]].ambs = load("res://systems/torre/torre_visibles.gd").ambientes_de(r[2]) if r.size() > 2 else PackedInt32Array()
+		var am_ = zonas[orden_z[i]].cab.get("amb")                  # calculado al preparar el módulo (tools/mapas/alcance.py)
+		zonas[orden_z[i]].ambs = PackedInt32Array(am_) if am_ != null else (load("res://systems/torre/torre_visibles.gd").ambientes_de(r[2]) if r.size() > 2 else PackedInt32Array())
 		mx.lock()
 		crudo[orden_z[i]] = r
 		mx.unlock(), orden_z.size())

@@ -930,7 +930,7 @@ func _recortar() -> void:
 		var algo := false
 		for q in s.mallas:
 			var m: MeshInstance3D = q[0]
-			var on: bool = todo or (v != null and v.pieza(s, s.mod.zonas[q[1]].ambs))
+			var on: bool = todo or (v != null and v.pieza(s, q[1], s.mod.zonas[q[1]].ambs))
 			algo = algo or on
 			dibujadas += int(on)
 			if m.visible != on:

@@ -7,6 +7,10 @@ import numpy as np
 import torre
 AQUI = os.path.dirname(os.path.abspath(__file__)); MAPAS = os.path.join(AQUI, "..", "..", "assets", "mapas"); DST = os.path.join(MAPAS, "nightfall")
 MUROS = ("pared", "dintel", "marco_mina")
+# Espacios sin ambiente propio por los que igual se ve de un lado al otro [x0, z0, x1, z1, y0, y1]: la vía 1 delante y detrás del tren; las esquinas de la azotea; el aire a los
+# costados de la torre (desde la ventana de una habitación se ve la terraza). Los usa systems/torre/torre_visibles.gd.
+VISTA = {"m_subte": [[-33.0, -2.5, -22.5, 2.5, -1.4, 5.7], [22.5, -2.5, 33.0, 2.5, -1.4, 5.7]], "azotea": [[-6, 10, -3, 13, 0, 6], [3.5, 10, 6, 13, 0, 6], [-6, -13, -3.5, -10, 0, 6], [3, -13, 6, -10, 0, 6], [-6, -2, -1.5, 2, 0, 6], [1.5, -2, 6, 2, 0, 6]], "m_terraza": [[-60, -39, -30, -12.7, 0, 6], [30, -39, 60, -12.7, 0, 6]]}
+
 def sup(p):
     m, t = p.get("m", ""), p.get("tag", "")
     if t in ("ventana", "mampara") or m.startswith("vidrio") or m == "espejo": return "glass"
@@ -130,7 +134,8 @@ for m in sys.argv[1:] or [m for m in TODOS if os.path.exists(os.path.join(MAPAS,
     # y en un espacio de más de un piso de alto (la estación, el patio con sus balcones) la luz es una sola: a medias se nota el corte en el techo
     alto = [i for i, a in enumerate(A) if d["modulo"] == "sector" and a["y"] + a["alto"] > 4.4 and not d.get("doble")]; J += [[alto[0], i] for i in alto[1:]]
     for v in V: J += [[v[0], i] for i, b in enumerate(A) if 2.5 < b["y"] - A[v[0]]["y"] < 4.5 and min(b["rect"][2], v[3]) - max(b["rect"][0], v[1]) > -0.1 and min(b["rect"][3], v[4]) - max(b["rect"][1], v[2]) > -0.1 and [v[0], i] not in J]
-    j = {"juntos": J, "vacios": V, "id": m, "nombre": d["nombre"], "modulo": d["modulo"], "tema": d.get("tema", ""), "choques": P, "pisos": d["pisos"], "rampas": d["rampas"], "ambientes": d["ambientes"], "zonas": [{k: z[k] for k in ("id", "n", "rect", "y")} for z in d["zonas"]]}
+    vista = VISTA.get(m, [])
+    j = {"juntos": J, "vacios": V, **({"vista": vista} if vista else {}), "id": m, "nombre": d["nombre"], "modulo": d["modulo"], "tema": d.get("tema", ""), "choques": P, "pisos": d["pisos"], "rampas": d["rampas"], "ambientes": d["ambientes"], "zonas": [{k: z[k] for k in ("id", "n", "rect", "y")} for z in d["zonas"]]}
     puntos(d)
     for k in ("botines", "vivas", "llaves", "portales"): j[k] = d.get(k, [])
     nav_ = json.load(open(os.path.join(src, "nav.json"))); j["salas"] = salas(d, nav_) if nav_.get("p") and d["ambientes"] else []

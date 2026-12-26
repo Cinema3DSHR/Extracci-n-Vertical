@@ -7,12 +7,14 @@ const PASA := ["vidriada", "vidrio", "reja"]          ## hojas por las que se ve
 var amb: Array = []                                    ## [instancia, índice en su módulo, Rect2 (x, z) en el mundo, piso, techo]
 var huecos: Array = []                                 ## {a, b, q: esquinas en el mundo, n: normal de a hacia b, r: registro de la puerta o null, pared: no se pasa}
 var ve := PackedByteArray()                            ## ambiente → 0 no se ve · 1 se ve · 2 sólo su pared, desde el otro lado
+var _marcos := {}                                      ## instancia → {pieza: [lugares en `ve`]}: las que tienen el marco de una puerta cerrada que da a otro sector
 var _de: Array = []                                    ## ambiente → sus huecos
 var _base := {}                                        ## instancia → número de su primer ambiente
 var _caja: Array = []                                  ## [Rect2 de la instancia, primer ambiente, último + 1]: la mirada empieza buscando sólo donde está la cámara
 var _inv := Transform3D()
 var _ojo := Vector3.ZERO
 var _tx := 1.0
+const JUNTA := 1.1                                    ## m que puede haber entre dos sectores que se tocan: cada uno trae su pared (medio metro) y el paso es un túnel cortito
 var _ty := 1.0
 
 ## `insts`: las instancias que se ven unas a otras (un piso de la torre; en la base, los dos pisos que comparte una doble altura), con su xf y sus puertas (`vivas`).
@@ -32,7 +34,7 @@ func armar(insts: Array) -> void:
 			amb.append([s, i, Rect2(minf(p.x, q.x), minf(p.z, q.z), absf(q.x - p.x), absf(q.z - p.z)), p.y, q.y])
 			_de.append([])
 			todo = amb[-1][2] if i == 0 else todo.merge(amb[-1][2])
-		_caja.append([todo.grow(0.25), _base[s], amb.size()])
+		_caja.append([todo.grow(0.7), _base[s], amb.size()])
 		for c in s.mod.d.choques:                      # sólo tapan las paredes enteras: de su piso a más de 2,2 m y que no sean de vidrio
 			if str(c[9]) == "glass" or float(c[4]) < 1.8 or int(c[7]) == 1:
 				continue
@@ -56,8 +58,9 @@ func armar(insts: Array) -> void:
 			aire.append([u, amb.size() - 1])
 	for i in amb.size():
 		var a: Rect2 = (amb[i][2] as Rect2).grow(0.36)
+		var a2: Rect2 = (amb[i][2] as Rect2).grow(JUNTA + 0.01)
 		for j in range(i + 1, amb.size()):
-			if a.intersects(amb[j][2]) and amb[i][3] < amb[j][4] - 0.3 and amb[j][3] < amb[i][4] - 0.3:      # se tocan y comparten altura
+			if (a if amb[i][0] == amb[j][0] else a2).intersects(amb[j][2]) and amb[i][3] < amb[j][4] - 0.3 and amb[j][3] < amb[i][4] - 0.3:      # se tocan y comparten altura
 				var si = amb[i][0]
 				var sj = amb[j][0]
 				_borde(i, j, muros[si] if si == sj else muros[si] + muros[sj], hojas[si] if si == sj else hojas[si] + hojas[sj])
@@ -65,7 +68,37 @@ func armar(insts: Array) -> void:
 		var r: Rect2 = amb[o[1]][2]
 		var y: float = amb[o[1]][3]
 		_hueco(o[1], o[0], [Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y)], null, Vector3.DOWN, false)
-	ve.resize(amb.size())
+	for s in insts:                                    # espacios sin ambiente propio por los que igual se ve de un lado al otro (la vía entre dos andenes)
+		for v in s.mod.d.get("vista", []):
+			var p: Vector3 = s.xf * Vector3(v[0], v[4], v[1])
+			var q: Vector3 = s.xf * Vector3(v[2], v[5], v[3])
+			var u := amb.size()
+			amb.append([s, -1, Rect2(minf(p.x, q.x), minf(p.z, q.z), absf(q.x - p.x), absf(q.z - p.z)), p.y, q.y])
+			_de.append([])
+			for i in u:
+				if (amb[i][2] as Rect2).grow(0.36).intersects(amb[u][2]) and amb[i][3] < q.y - 0.3 and p.y < amb[i][4] - 0.3:
+					var o = amb[i][0]
+					_borde(i, u, muros[s] if o == s else muros[o] + muros[s], hojas[s] if o == s else hojas[o] + hojas[s])
+	var n := amb.size()                                # después de los ambientes, un lugar por marco
+	for h in huecos:
+		if h.r == null or not h.tunel:
+			continue
+		h.marco = n
+		for i: int in [h.a, h.b]:
+			var s = amb[i][0]
+			var p: Vector3 = (s.xf as Transform3D).affine_inverse() * (h.r.p as Vector3)
+			for zid in s.mod.zonas:
+				for f in s.mod.zonas[zid].cab.get("fuera", []):
+					if absf(f[0] - p.x) < 1.6 and absf(f[2] - p.z) < 1.6 and f[1] > p.y - 0.4 and f[1] < p.y + 3.1:
+						((_marcos.get_or_add(s, {}) as Dictionary).get_or_add(zid, []) as Array).append(n)
+						break
+		n += 1
+	ve.resize(n)
+	_vr.resize(amb.size())
+	_vn.resize(amb.size())
+	_vt.resize(amb.size())
+	_mr.resize(huecos.size())
+	_mt.resize(huecos.size())
 
 ## Los huecos entre dos ambientes que se tocan: el borde común, menos las paredes; cada puerta, aparte.
 func _borde(i: int, j: int, muros: Array, hojas: Array) -> void:
@@ -84,10 +117,14 @@ func _borde(i: int, j: int, muros: Array, hojas: Array) -> void:
 		var u1 := minf(a.end.y, b.end.y) if x else minf(a.end.x, b.end.x)
 		var k := NAN
 		var s := 1.0
-		if absf(a1 - b0) < 0.35:
+		var g := 0.0                                     # medio ancho del túnel entre dos sectores
+		var tope := 0.35 if amb[i][0] == amb[j][0] else JUNTA
+		if absf(a1 - b0) < tope:
 			k = (a1 + b0) * 0.5
-		elif absf(b1 - a0) < 0.35:
+			g = absf(a1 - b0) * 0.5
+		elif absf(b1 - a0) < tope:
 			k = (b1 + a0) * 0.5
+			g = absf(b1 - a0) * 0.5
 			s = -1.0
 		if u1 - u0 < 0.08 or is_nan(k):
 			continue
@@ -98,22 +135,24 @@ func _borde(i: int, j: int, muros: Array, hojas: Array) -> void:
 			if w[1] > y0 + 0.1 or w[2] < y0 + 2.2:
 				continue
 			var m: Rect2 = w[0]
-			if (m.position.x if x else m.position.y) < k + 0.12 and (m.end.x if x else m.end.y) > k - 0.12:
+			if (m.position.x if x else m.position.y) < k + maxf(g, 0.12) and (m.end.x if x else m.end.y) > k - maxf(g, 0.12):
 				libre = _sacar(libre, m.position.y if x else m.position.x, m.end.y if x else m.end.x)
 		var n := Vector3(s, 0, 0) if x else Vector3(0, 0, s)
 		for h in hojas:
 			var u: float = h[0].z if x else h[0].x
-			if h[1] == x or absf((h[0].x if x else h[0].z) - k) > 0.35 or u < u0 - 0.1 or u > u1 + 0.1 or h[0].y < y0 - 0.6 or h[0].y > y0 + 1.0:
+			if h[1] == x or absf((h[0].x if x else h[0].z) - k) > maxf(g + 0.1, 0.35) or u < u0 - 0.1 or u > u1 + 0.1 or h[0].y < y0 - 0.6 or h[0].y > y0 + 1.0:
 				continue
 			h[4].lados.append_array([i, j])
 			if str(h[4].hoja) in PASA:
 				continue
 			libre = _sacar(libre, u - h[2] - 0.03, u + h[2] + 0.03)
 			_hueco(i, j, _esquinas(x, k, maxf(u - h[2], u0), minf(u + h[2], u1), y0, y0 + h[3]), h[4], n, false)
+			huecos[-1].tunel = g >= 0.18
 		for l in libre:
 			if l[1] - l[0] > 0.06:
 				_hueco(i, j, _esquinas(x, k, l[0], l[1], y0, y1), null, n, false)
-		_hueco(i, j, _esquinas(x, k, u0, u1, y0, y1), null, n, true)      # la pared común: la cara que se ve de este lado puede estar en la pieza del otro
+		if g < 0.18:
+			_hueco(i, j, _esquinas(x, k, u0, u1, y0, y1), null, n, true)      # la pared común: la cara que se ve de este lado puede estar en la pieza del otro
 
 static func _esquinas(x: bool, k: float, d: float, h: float, y0: float, y1: float) -> Array:
 	var q := []
@@ -136,7 +175,7 @@ static func _sacar(l: Array, d: float, h: float) -> Array:
 func _hueco(a: int, b: int, q: Array, r, n: Vector3, pared: bool) -> void:
 	_de[a].append(huecos.size())
 	_de[b].append(huecos.size())
-	huecos.append({"a": a, "b": b, "q": q, "n": n, "r": r, "pared": pared})
+	huecos.append({"a": a, "b": b, "q": q, "n": n, "r": r, "pared": pared, "tunel": false, "marco": -1})
 
 static func abierta(r) -> bool:                       # `giro`: la hoja se está moviendo (lo pone la puerta mientras dura el movimiento)
 	return r == null or r.abierta or r.rota or r.get("giro", false)
@@ -149,12 +188,16 @@ func mirar(cam: Camera3D, tam: Vector2) -> bool:
 	_ty = tan(deg_to_rad(cam.fov) * 0.5)
 	_tx = _ty * tam.x / maxf(tam.y, 1.0)
 	ve.fill(0)
+	_turno += 1
 	_cupo = 900
+	return _donde(0.2) or _donde(0.65)                 # 20 cm de margen: parado en un vano, se está en los dos; en el túnel entre dos sectores, 65
+
+func _donde(margen: float) -> bool:
 	var hay := false
 	for c in _caja:
 		if (c[0] as Rect2).has_point(Vector2(_ojo.x, _ojo.z)):
-			for i in range(c[1], c[2]):                    # 20 cm de margen: parado en un vano, se está en los dos
-				if (amb[i][2] as Rect2).grow(0.2).has_point(Vector2(_ojo.x, _ojo.z)) and _ojo.y > amb[i][3] - 0.3 and _ojo.y < amb[i][4] + 0.5:
+			for i in range(c[1], c[2]):
+				if (amb[i][2] as Rect2).grow(margen).has_point(Vector2(_ojo.x, _ojo.z)) and _ojo.y > amb[i][3] - 0.3 and _ojo.y < amb[i][4] + 0.5:
 					hay = true
 					_paso(i, Rect2(-1, -1, 2, 2), 0, -1)
 	return hay
@@ -166,11 +209,21 @@ func desde(s, a: int) -> void:
 ## ¿Se ve ese ambiente?
 func ambiente(s, a: int) -> bool:
 	return a >= 0 and ve[_base[s] + a] == 1
+var _vr: Array[Rect2] = []                             ## por dónde ya se miró cada ambiente en este cuadro (el marco más grande) y a cuántos pasos: por ahí no se vuelve
+var _vn := PackedInt32Array()
+var _vt := PackedInt32Array()
+var _turno := 0
+var _mr: Array[Rect2] = []                             ## hueco → dónde cae en la pantalla en este cuadro
+var _mt := PackedInt32Array()
 var _cupo := 0                                         ## tope de pasos por cuadro: en un lugar muy abierto, lo que falte se da por visto
 
 func _paso(i: int, r: Rect2, n: int, vino: int) -> void:
 	ve[i] = 1
 	_cupo -= 1
+	if _vt[i] != _turno or r.get_area() >= _vr[i].get_area():
+		_vt[i] = _turno
+		_vr[i] = r
+		_vn[i] = n
 	if n > 10:
 		return
 	if _cupo < 0:
@@ -182,6 +235,10 @@ func _paso(i: int, r: Rect2, n: int, vino: int) -> void:
 			continue
 		var h: Dictionary = huecos[k]
 		if not abierta(h.r):
+			if h.marco >= 0 and ve[h.marco] == 0:      # cerrada, pero alrededor se ve el marco, que es del otro sector
+				var c := _en_pantalla(k).intersection(r)
+				if c.size.x > 0.0005 and c.size.y > 0.0005:
+					ve[h.marco] = 1
 			continue
 		var otro: int = h.b if h.a == i else h.a
 		if h.q.is_empty():
@@ -191,30 +248,42 @@ func _paso(i: int, r: Rect2, n: int, vino: int) -> void:
 		var s: Vector3 = h.n if h.a == i else -h.n
 		if s.dot(h.q[0] - _ojo) < -0.25:               # ya quedó atrás: la mirada no vuelve
 			continue
-		var m := _marco(h.q).intersection(r)
+		var m := _en_pantalla(k).intersection(r)
 		if m.size.x <= 0.0005 or m.size.y <= 0.0005:
 			continue
 		if not h.pared:
-			_paso(otro, m, n + 1, k)
+			if _vt[otro] != _turno or _vn[otro] > n + 1 or not _vr[otro].encloses(m):
+				_paso(otro, m, n + 1, k)
 		elif ve[otro] == 0:
 			ve[otro] = 2
 
+func _en_pantalla(k: int) -> Rect2:
+	if _mt[k] != _turno:
+		_mt[k] = _turno
+		_mr[k] = _marco(huecos[k].q)
+	return _mr[k]
+
 ## El hueco en la pantalla (−1…1). Lo que queda detrás de la cámara se corta en un plano a 2 cm.
 func _marco(q: Array) -> Rect2:
-	var l := []
+	var d := Vector2(99, 99)
+	var h := Vector2(-99, -99)
+	var a: Vector3 = _inv * (q[3] as Vector3)
+	var va := a.z < -0.02
 	for i in 4:
-		var a: Vector3 = _inv * q[i]
-		var b: Vector3 = _inv * q[(i + 1) % 4]
-		if a.z < -0.02:
-			l.append(a)
-		if (a.z < -0.02) != (b.z < -0.02):
-			l.append(a.lerp(b, (-0.02 - a.z) / (b.z - a.z)))
-	if l.is_empty():
-		return Rect2(5, 5, 0, 0)
-	var r := Rect2(l[0].x / (-l[0].z * _tx), l[0].y / (-l[0].z * _ty), 0, 0)
-	for v in l:
-		r = r.expand(Vector2(v.x / (-v.z * _tx), v.y / (-v.z * _ty)))
-	return r
+		var b: Vector3 = _inv * (q[i] as Vector3)
+		var vb := b.z < -0.02
+		if va != vb:
+			var c := a.lerp(b, (-0.02 - a.z) / (b.z - a.z))
+			var p := Vector2(c.x / (-c.z * _tx), c.y / (-c.z * _ty))
+			d = d.min(p)
+			h = h.max(p)
+		if vb:
+			var p := Vector2(b.x / (-b.z * _tx), b.y / (-b.z * _ty))
+			d = d.min(p)
+			h = h.max(p)
+		a = b
+		va = vb
+	return Rect2(d, h - d) if h.x >= d.x else Rect2(5, 5, 0, 0)
 
 # ------------------------------------------------------------------------------------------------ preguntas
 
@@ -230,10 +299,14 @@ static func ambientes_de(colores: PackedColorArray) -> PackedInt32Array:
 			r.append(a)
 	return r
 
-func pieza(s, ambs: PackedInt32Array) -> bool:
+func pieza(s, zid: String, ambs: PackedInt32Array) -> bool:
 	for a in ambs:
 		if ve[_base[s] + a]:
 			return true
+	if _marcos.has(s):
+		for i: int in _marcos[s].get(zid, []):
+			if ve[i]:
+				return true
 	return false
 
 func puerta(r: Dictionary) -> bool:                   # sin ambientes conocidos: se dibuja
