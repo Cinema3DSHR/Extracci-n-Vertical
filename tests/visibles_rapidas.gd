@@ -2,7 +2,7 @@ extends Node
 ## Qué se dibuja en los mapas de partidas rápidas, sin y con `por_vista` (sólo lo que se puede ver): dibujos, triángulos y comparación de la imagen píxel por píxel.
 ## Mira a los cuatro lados desde las dos bases, el centro de cada zona de captura y puntos al azar, sin rivales y con cinco cerca (2–20 m, delante de la cámara).
 ## LUG=18 = cuántos lugares (SEG = tope de segundos). FOV=10 = como por una mira de mucho aumento (lo que falte se nota diez veces más).
-## GUARDAR=<carpeta> guarda las fotos; REF=<carpeta> las compara con las de otra versión del mapa (p. ej. antes de recortar la geometría).
+## GUARDAR=<carpeta> guarda las fotos; REF=<carpeta> las compara con las de otra versión del mapa (p. ej. antes de recortar la geometría o reacomodar los atlas): ahí cuenta los que cambian más de 30 niveles por color.
 ##   MAPA=represa TAM=chico SEM=1 xvfb-run -a godot --rendering-driver opengl3 --resolution 800x360 --path . tests/visibles_rapidas.tscn
 const GameS := preload("res://systems/core/c90_game.gd")
 var g
@@ -12,9 +12,9 @@ func _foto() -> Image:
 	var im := get_viewport().get_texture().get_image()
 	im.convert(Image.FORMAT_RGB8)
 	return im
-static func distintos(a: Image, b: Image) -> int:
+static func distintos(a: Image, b: Image, u := 12) -> int:
 	var x: PackedByteArray = a.get_data(); var y: PackedByteArray = b.get_data(); var dif := 0
-	if x != y: for q in range(0, x.size(), 3): dif += int(absi(x[q] - y[q]) + absi(x[q + 1] - y[q + 1]) + absi(x[q + 2] - y[q + 2]) > 12)
+	if x != y: for q in range(0, x.size(), 3): dif += int(absi(x[q] - y[q]) + absi(x[q + 1] - y[q + 1]) + absi(x[q + 2] - y[q + 2]) > u)
 	return dif
 func _ready() -> void:
 	seed(5)
@@ -102,7 +102,7 @@ func _ready() -> void:
 			if OS.has_environment("GUARDAR"): im[0].save_png(OS.get_environment("GUARDAR") + "/%s_%d_%d.png" % [id, sem, S.size()])
 			if OS.has_environment("REF") and FileAccess.file_exists(OS.get_environment("REF") + "/%s_%d_%d.png" % [id, sem, S.size()]):      # contra las fotos de otra versión del mapa
 				var otra := Image.load_from_file(OS.get_environment("REF") + "/%s_%d_%d.png" % [id, sem, S.size()]); otra.convert(Image.FORMAT_RGB8)
-				var dr := distintos(im[0], otra); refs += 1; ref_mal += int(dr > 20); ref_px = maxi(ref_px, dr)
+				var dr := distintos(im[0], otra, 90); refs += 1; ref_mal += int(dr > 20); ref_px = maxi(ref_px, dr)
 				if dr > 20: print("  contra la otra versión, distinto ", dr, " en ", l[0], " ", cam.global_position, cam.rotation); im[0].save_png(OS.get_environment("REF") + "/%s_%d_%d_nuevo.png" % [id, sem, S.size()])
 			for q in [0, 2]:
 				var dif := distintos(im[q], im[q + 1])
