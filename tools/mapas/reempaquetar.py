@@ -10,6 +10,7 @@ from PIL import Image
 from scipy.ndimage import maximum_filter1d
 
 MARGEN = {"lab": 5}                 # píxeles de borde de cada isla (los otros, 3): LAB-02 se horneó con 10 entre dos y los otros con 1 o 2; nunca menos que eso
+GRANDE = 12                         # y una de 12 × 14 píxeles o más, 1/12 de su lado corto, hasta 14
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
 
 
@@ -42,7 +43,9 @@ def uno(a):
     uv = np.concatenate([np.frombuffer(raw, "<f4", n * 2, q).reshape(-1, 2) for q, n in T]).astype(float)
     if not len(uv): return id, w * h, w * h, None
     g = islas(uv, w, h); p = (uv * [w, h]).reshape(-1, 3, 2); N = g.max() + 1; lo = np.full((N, 2), 1e9); hi = np.full((N, 2), -1e9); np.minimum.at(lo, g, p.min(1)); np.maximum.at(hi, g, p.max(1))
-    d0 = np.floor(lo + 1e-3).astype(int); d1 = np.maximum(np.ceil(hi - 1e-3).astype(int), d0 + 1); lo = (np.floor(lo + 1e-3).astype(int) - margen) // 2 * 2; s = (np.ceil(hi - 1e-3).astype(int) + margen - lo + 1) // 2 * 2       # de a pares: el WebP guarda el color cada 2 píxeles
+    d0 = np.floor(lo + 1e-3).astype(int); d1 = np.maximum(np.ceil(hi - 1e-3).astype(int), d0 + 1)
+    mg = np.clip((d1 - d0).min(1) // GRANDE, margen, 14)[:, None]        # las grandes (pisos y paredes, que se ven de lejos) llevan más borde
+    lo = (np.floor(lo + 1e-3).astype(int) - mg) // 2 * 2; s = (np.ceil(hi - 1e-3).astype(int) + mg - lo + 1) // 2 * 2       # de a pares: el WebP guarda el color cada 2 píxeles
     ar = np.prod(s, 1).sum(); mejor = None; A = np.asarray(im)
     tono = A[np.clip((d0[:, 1] + d1[:, 1]) // 2, 0, h - 1), np.clip((d0[:, 0] + d1[:, 0]) // 2, 0, w - 1)].astype(float); tono = np.floor(tono @ [.3, .59, .11] / 32) * 1000 + tono @ [1, 0, -1]
     orden = np.lexsort((tono, -(s[:, 1] // 6)))                       # las de alto parecido, juntas por color: lo poco que se mezcla de lejos no se nota
