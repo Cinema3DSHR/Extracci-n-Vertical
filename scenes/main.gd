@@ -158,6 +158,7 @@ func start_partida(cfg := {}) -> void:
 	if not cfg.is_empty():
 		partida.modo = str(cfg.modo)
 		partida.modo_n = int(cfg.n)
+		partida.reglas = cfg.get("reglas", {})
 	partida.por_partes = true
 	partida.medir = bool(cfg.get("medir", false))
 	add_child(partida)

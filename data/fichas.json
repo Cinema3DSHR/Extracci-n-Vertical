@@ -1,0 +1,1823 @@
+{
+ "_doc": "Fichas de los mapas de partidas rápidas (docs/REGLAMENTO_MAPAS.md). SEMILLA: todavía sin medir ni validar.",
+ "semilla": true,
+ "arquetipos": {
+  "A": "TRES CARRILES",
+  "B": "ARENA",
+  "C": "CONTROL DE ZONAS",
+  "D": "COMBATE CERRADO",
+  "E": "TÁCTICO",
+  "F": "FRANCOTIRADORES",
+  "G": "MIXTO"
+ },
+ "mapas": {
+  "represa": {
+   "ficha": "EV_MP_002",
+   "tema": "Represa de montaña",
+   "tipos": [
+    "C",
+    "G"
+   ],
+   "medidas": [
+    0,
+    0,
+    0
+   ],
+   "jugadores": {
+    "min": 2,
+    "rec": 10,
+    "max": 12
+   },
+   "distancias": {
+    "corta": 0,
+    "media": 0,
+    "larga": 0
+   },
+   "rasgos": [],
+   "modos": {
+    "duelo": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "conquista": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "colina": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "bomba": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "maletin": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "caza": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "todos": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "practica": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    }
+   }
+  },
+  "petrolera": {
+   "ficha": "EV_MP_003",
+   "tema": "Plataforma en el mar",
+   "tipos": [
+    "C"
+   ],
+   "medidas": [
+    0,
+    0,
+    0
+   ],
+   "jugadores": {
+    "min": 2,
+    "rec": 10,
+    "max": 12
+   },
+   "distancias": {
+    "corta": 0,
+    "media": 0,
+    "larga": 0
+   },
+   "rasgos": [],
+   "modos": {
+    "duelo": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "conquista": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "colina": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "bomba": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "maletin": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "caza": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "todos": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "practica": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    }
+   }
+  },
+  "tren": {
+   "ficha": "EV_MP_004",
+   "tema": "Tren blindado",
+   "tipos": [
+    "A"
+   ],
+   "medidas": [
+    0,
+    0,
+    0
+   ],
+   "jugadores": {
+    "min": 2,
+    "rec": 10,
+    "max": 12
+   },
+   "distancias": {
+    "corta": 0,
+    "media": 0,
+    "larga": 0
+   },
+   "rasgos": [],
+   "modos": {
+    "duelo": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "conquista": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "vagones": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "colina": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "bomba": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "maletin": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "caza": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "todos": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "practica": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "_5",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_7",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_9",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "",
+       "variante": "_11",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    }
+   }
+  },
+  "barco": {
+   "ficha": "EV_MP_005",
+   "tema": "Barco carguero",
+   "tipos": [
+    "G"
+   ],
+   "medidas": [
+    0,
+    0,
+    0
+   ],
+   "jugadores": {
+    "min": 2,
+    "rec": 10,
+    "max": 12
+   },
+   "distancias": {
+    "corta": 0,
+    "media": 0,
+    "larga": 0
+   },
+   "rasgos": [],
+   "modos": {
+    "duelo": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "conquista": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "colina": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "bomba": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "maletin": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "caza": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "todos": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "practica": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3
+       ]
+      }
+     ],
+     "nota": ""
+    }
+   }
+  },
+  "hospital": {
+   "ficha": "EV_MP_006",
+   "tema": "Hospital de noche",
+   "tipos": [
+    "C",
+    "D"
+   ],
+   "medidas": [
+    0,
+    0,
+    0
+   ],
+   "jugadores": {
+    "min": 2,
+    "rec": 10,
+    "max": 12
+   },
+   "distancias": {
+    "corta": 0,
+    "media": 0,
+    "larga": 0
+   },
+   "rasgos": [],
+   "modos": {
+    "duelo": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "conquista": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "colina": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "bomba": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "maletin": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "caza": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "todos": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "practica": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      },
+      {
+       "tam": "chico",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    }
+   }
+  },
+  "laboratorio": {
+   "ficha": "EV_MP_007",
+   "tema": "Laboratorio subterráneo",
+   "tipos": [
+    "A",
+    "D"
+   ],
+   "medidas": [
+    0,
+    0,
+    0
+   ],
+   "jugadores": {
+    "min": 2,
+    "rec": 10,
+    "max": 12
+   },
+   "distancias": {
+    "corta": 0,
+    "media": 0,
+    "larga": 0
+   },
+   "rasgos": [],
+   "modos": {
+    "duelo": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "conquista": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "colina": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "bomba": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "maletin": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "caza": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "todos": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "practica": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+       ]
+      }
+     ],
+     "nota": ""
+    }
+   }
+  },
+  "contenedores": {
+   "ficha": "EV_MP_008",
+   "tema": "Patio de contenedores",
+   "tipos": [
+    "B"
+   ],
+   "medidas": [
+    0,
+    0,
+    0
+   ],
+   "jugadores": {
+    "min": 2,
+    "rec": 8,
+    "max": 8
+   },
+   "distancias": {
+    "corta": 0,
+    "media": 0,
+    "larga": 0
+   },
+   "rasgos": [],
+   "modos": {
+    "duelo": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "conquista": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "colina": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "bomba": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "maletin": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "caza": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "todos": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    },
+    "practica": {
+     "estado": "APROBADA",
+     "opciones": [
+      {
+       "tam": "",
+       "variante": "",
+       "n": [
+        1,
+        2,
+        3,
+        4
+       ]
+      }
+     ],
+     "nota": ""
+    }
+   }
+  }
+ }
+}

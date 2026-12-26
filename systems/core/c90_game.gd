@@ -35,6 +35,7 @@ var map_variante := ""                 ## tren: "_5" / "_7" / "_9" / "_11"
 var map_tam := ""                      ## "" = completo · "chico" = con pasos cerrados
 var modo := ""                         ## modo de juego (data/modos.json); "" = recorrido libre del laboratorio
 var modo_n := 5                        ## jugadores por equipo
+var reglas := {}                      ## lo elegido antes de jugar: {clave: valor} de `reglas` en data/modos.json
 var luz_viva = null                    ## la luz del ambiente sobre lo vivo (systems/torre/luz_viva.gd)
 var torre                              ## el mapa, si es un edificio por pisos (NIGHTFALL)
 var espacio_s                          ## sonido con lugar (systems/audio/espacio.gd)

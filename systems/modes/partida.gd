@@ -61,7 +61,8 @@ static func modos() -> Dictionary:
 func preparar(j) -> void:
 	juego = j
 	mapa = j.map
-	cfg = modos().modos[modo]
+	cfg = modos().modos[modo].duplicate()
+	cfg.merge(j.reglas, true)                               # lo que se eligió antes de jugar pisa lo de siempre
 	tiempo = float(cfg.min) * 60.0
 	_rng.randomize()
 	var d: Dictionary = mapa.d

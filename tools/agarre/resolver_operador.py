@@ -24,7 +24,7 @@ def resolver(R, L, id, a):
     T = R.orientar(id, np.fromfile("%s/%s.bin" % (AR, id), np.float32).reshape(-1, 3, 3).astype(float)); A = R.Arma(T); aj = R.AJUSTES.get(id, {}); g = a["grip"]
     y0, y1 = aj.get("y") or R.AGA.get(id, {}).get("empunadura") or (g[1] + 0.012, g[1] - 0.055); z = aj.get("z", g[2]); zc = z + 0.01; R.TECHO[0] = L.TECHO[0] = min(a["sight"][1] - 0.004, a["muzzle"][1] + 0.004)
     F = R.Campo(T, (-0.075, min(y1, y0 - 0.09) - 0.03, zc - 0.13), (0.085, y0 + 0.075, zc + 0.13), id + "_r")
-    guarda = "%s/der_%s_%s.pkl" % (OP, R.CUERPO, id)          # (temporal) la derecha ya resuelta: para rehacer sólo la de apoyo
+    guarda = "%s/der_%s_%s.pkl" % (OP, R.CUERPO, id)          # la derecha ya resuelta: para rehacer sólo la de apoyo sin esperar
     if os.path.exists(guarda): xf, d, ag, geo, c = pickle.load(open(guarda, "rb"))
     else: xf, d, ag, geo, c = R.puno(A, F, y0, y1, z, aj.get("oblicua", 13.0), R.sube(id, aj), aj.get("pulgar", [0.05, -0.22, -1])); pickle.dump((xf, d, ag, geo, c), open(guarda, "wb"))
     yh = geo[3] - 0.010; tr = np.array(aj["gatillo"]) if "gatillo" in aj else R.gatillo(A, yh, np.polyval(geo[1], yh)); gat = R.poner_indice(F, xf, d, tr + [0.000, -0.001, -0.003], True)
