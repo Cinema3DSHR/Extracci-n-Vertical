@@ -3,6 +3,7 @@ extends "res://systems/torre/torre_map.gd"
 ## (subte, estacionamiento, galería, comercios) y la torre encima, todo un solo edificio. El piso k de acá es el nivel k − 3 del plano (0 = andén del subte).
 ## Lo que todavía no está construido no se carga, y la abertura que daría ahí queda cerrada. Sin class_name (paquete de código).
 
+const TERRAZA := 5                        ## piso (k) de la terraza: nivel 2
 const SUBSUELOS := 3
 const NOMBRES := {0: "SUBTE", 1: "SUBTE", 2: "SUBSUELO", 3: "PLANTA BAJA"}
 ## Qué tan rico es cada tipo de sector de la base (0 … 1). En la torre, según la altura.
@@ -95,6 +96,55 @@ func etiqueta(s: Inst, k: int) -> String:
 
 func piso_al_azar(rng: RandomNumberGenerator) -> int:
 	return rng.randi_range(0, 5) if rng.randf() < 0.6 else rng.randi_range(6, 24)
+
+# ------------------------------------------------------------------------------------------------ los techos de abajo
+
+## Desde las ventanas de la torre se ve el techo del shopping y la terraza: una foto desde arriba (tools/mundo/techos.py) en tres planos y sus pretiles. Un dibujo.
+func _hacer_ciudad() -> void:
+	super()
+	var f := dir_nav() + "h/techos.webp"
+	if ciudad == null or not ResourceLoader.exists(f):
+		return
+	var y := TERRAZA * ALTO - 0.12
+	var v := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var co := PackedColorArray()
+	for r: Rect2 in [Rect2(-60, -13, 30, 26), Rect2(30, -13, 30, 26), Rect2(-60, 13, 120, 26)]:
+		for e in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+			var p: Vector2 = r.position + r.size * (e as Vector2)
+			v.append(Vector3(p.x, y, p.y))
+			uv.append(Vector2((p.x + 60.0) / 120.0, (p.y + 13.0) / 52.0).clamp(Vector2(0.001, 0.002), Vector2(0.999, 0.998)))
+			co.append(Color.WHITE)
+	for l in [[-60, 39, 60, 39], [-60, -13, -60, 39], [60, -13, 60, 39], [-60, -13, -30, -13], [30, -13, 60, -13]]:       # el pretil: 1 m
+		for e in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+			v.append(Vector3(lerpf(l[0], l[2], e[0]), y + 1.1 * e[1], lerpf(l[1], l[3], e[0])))
+			uv.append(Vector2(0.83, 0.6))
+			co.append(Color(0.5, 0.5, 0.5))
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_TEX_UV] = uv
+	arr[Mesh.ARRAY_COLOR] = co
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var m := ShaderMaterial.new()
+	m.shader = Shader.new()
+	m.shader.code = CIUDAD.replace(", depth_draw_never", "")
+	m.set_shader_parameter("img", load(f))
+	m.render_priority = 90                                     # después de los cuartos: sólo lo que se ve por la ventana
+	var mi := MeshInstance3D.new()
+	mi.name = "Techos"
+	mi.mesh = mesh
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_meta("no_tech", true)
+	add_child(mi)
+	techos = mi
+
+func _mover_ciudad() -> void:
+	super()
+	if techos != null:
+		techos.visible = piso >= TERRAZA
 
 # ------------------------------------------------------------------------------------------------ lo que falta construir
 

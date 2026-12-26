@@ -21,6 +21,9 @@ Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, 
 - **Más barato:** no se vuelve a mirar por donde ya se miró y cada hueco se proyecta una vez por cuadro.
 - **Contado en el contenedor** (`tests/visibles_torre.tscn`, 18 a 24 vistas por nivel, sin rivales; promedio): estación 23 → 17 dibujos; subsuelo 65 → 19; planta baja 86 → 22; primer piso 138 → 26 (182 mil → 40 mil triángulos); terraza 44 → 22. Diferencias: ninguna de más de 20 puntos. Con cinco rivales cerca (`tests/visibles_gente.tscn`): 0 diferencias. Falta medir en el Z2356.
 
+### El techo del shopping desde las ventanas
+- Desde los pisos altos se veía la calle donde está el shopping, y la terraza parecía flotar. Ahora se ve el techo con sus equipos y la terraza entera (`techos.webp`, 59 KB, una foto desde arriba de lo ya horneado: `tools/mundo/techos.tscn` y `techos.py`). Un dibujo y 48 triángulos (`mundo_map.gd`, `_hacer_ciudad`). La ciudad se dibuja más lejos (230 m), así nada de la terraza queda tapado por ella.
+
 ### Un solo mapa en el menú
 - **Se retiran los siete mapas de antes** (represa, petrolera, tren, barco, hospital, laboratorio y contenedores): no salen en el menú, no se publican y el juego los borra del teléfono al leer la lista nueva (`paquetes.gd _retirar`; unos 80 MB menos). Los archivos siguen en el repositorio.
 - **Las partidas rápidas son 18 arenas de MERIDIANO** y vienen con él: no hay nada más para bajar. CONQUISTA DE VAGONES se juega ahora en el túnel (EXPRESO 47: `mer_expreso`), con el tren parado en el medio y bases en las dos puntas.

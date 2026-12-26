@@ -90,6 +90,7 @@ var _orden: Array = []                   ## los montados, primero los de cerca
 var _cola: Array = []                    ## instancias a medio armar
 var _foco_ult := Vector3(0, -999, 0)
 var ciudad: Node3D
+var techos: Node3D                      ## los techos de abajo, vistos desde las ventanas (mundo_map.gd)
 const VIDRIOS := preload("res://systems/torre/vidrios.gd")
 const VISIBLES := preload("res://systems/torre/torre_visibles.gd")
 var por_puertas := true                  ## se dibuja sólo lo que se ve por las puertas y los vidrios (false: el piso entero, como antes; para medir)
@@ -734,8 +735,10 @@ func mirar_con(v: int, lente := false) -> void:
 	RenderingServer.global_shader_parameter_set("vista_x", Vector4(v, 1.0 if lente and v > 0 else 0.0, 0, 0))
 	if lente:
 		v = 0                                                          # las puertas y la ciudad las pinta la lente
-	if ciudad != null:
-		((ciudad as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("tono", [Vector3.ONE, Vector3(0.3, 1.5, 0.45), Vector3(0.22, 0.26, 0.34)][v])
+	for q in [ciudad, techos]:
+		if q == null:
+			continue
+		((q as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("tono", [Vector3.ONE, Vector3(0.3, 1.5, 0.45), Vector3(0.22, 0.26, 0.34)][v])
 	_elegir_dibujo()
 	for s in insts:
 		if s.nodo != null:
@@ -805,7 +808,7 @@ func _hacer_ciudad() -> void:
 	for f in filas:
 		for i in nu + 1:
 			var az := (float(i) / nu - 0.5) * TAU
-			v.append(Vector3(sin(az) * cos(f[0]), sin(f[0]), -cos(az) * cos(f[0])) * 80.0)
+			v.append(Vector3(sin(az) * cos(f[0]), sin(f[0]), -cos(az) * cos(f[0])) * 230.0)
 			uv.append(Vector2(clampf(float(i) / nu, 0.0002, 0.9998), f[1]))
 			co.append(Color(f[2], f[2], f[2]))
 	for j in filas.size() - 1:
