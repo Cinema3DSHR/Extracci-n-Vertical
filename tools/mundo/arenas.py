@@ -99,6 +99,9 @@ class Red:
             if fuera: viva[al & (np.abs(co) <= h + 0.4) & (de * fuera > -0.45) & (de * fuera < 2.0)] = False
             a, b = de[e[:, 0]], de[e[:, 1]]; t = np.divide(a, a - b, out=np.zeros_like(a), where=np.abs(a - b) > 1e-6); q = co[e[:, 0]] + (co[e[:, 1]] - co[e[:, 0]]) * t
             corta[(al[e[:, 0]] | al[e[:, 1]]) & (a * b < 0) & (np.abs(q) <= h)] = True
+        for a in w["amb"]:                                              # en una partida rápida los ascensores no andan: adentro no se juega
+            if a["n"].startswith("Ascensor"):
+                x0, z0, x1, z1 = a["rect"]; viva[(np.abs(p[:, 1] - a["y"]) < 1.2) & (p[:, 0] > x0) & (p[:, 0] < x1) & (p[:, 2] > z0 - 0.25) & (p[:, 2] < z1 + 0.25)] = False      # con el umbral
         for x, y, z, eje, a, f in pasos_cerrados(ids): barrera(x, y, z, eje == "v", a, f)
         for v in w["cerradas"]: barrera(v["c"][0], v["y"], v["c"][1], v["ori"] == "v", v["w"])
         for s_, x, y, z, en_x, a, h in mas:

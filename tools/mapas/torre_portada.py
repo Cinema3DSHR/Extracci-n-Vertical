@@ -39,8 +39,8 @@ Bx, B0z, Bz = 52.0, -20.0, 32.0; PB = 5.4
 M.caja(0, (B0z + 25.6) / 2, 0, 2 * Bx - 1, B - 0.5, 25.6 - B0z, "fachada_torre", False, 0, "torre")                          # el cuerpo, 6 m detrás del frente
 for y, h in ((0.0, 0.16), (PB - 0.42, 0.84), (B - 0.7, 1.5)): M.caja(0, (25.6 + Bz) / 2, y, 2 * Bx + (0.8 if y > 9 else 0), h, Bz - 25.6 + (0.8 if y > 9 else 0.1), "hormigon_claro" if y else "marmol", False, 0, "torre")
 M.caja(0, Bz + 0.42, B - 0.5, 2 * Bx + 0.9, 0.09, 0.05, "neon_ambar", False, 0, "torre"); M.caja(0, Bz + 0.08, PB - 0.05, 2 * Bx, 0.07, 0.05, "neon_ambar", False, 0, "torre")
-LOC = [("LIBRERÍA", "libros", "cartel_verde", "tela_crema"), ("CAFÉ", "perfumes", "cartel_ambar", "madera_oscura"), ("JUGUETES", "juguetes", "cartel_rojo", "tela_crema"), ("JOYERÍA", "joyas", "cartel_negro", "tela_bordo"), ("ELECTRÓNICA", "teles", "cartel_azul", "metal_negro"), ("ROPA", "ropa", "cartel_negro", "tela_crema"),
-       ("CINE", "musica", "cartel_rojo", "tela_bordo"), ("GIMNASIO", "deporte", "cartel_azul", "equipo_blanco"), ("ZAPATOS", "zapatos", "cartel_ambar", "madera_clara"), ("DISCOS", "musica", "cartel_negro", "tela_oscura"), ("CELULARES", "celulares", "cartel_azul", "equipo_blanco"), ("RELOJES", "relojes", "cartel_negro", "madera_oscura")]
+LOC = [("LIBRERÍA", "libros", "cartel_verde", "tela_crema"), ("CAFÉ", "perfumes", "cartel_ambar", "madera_oscura"), ("JUGUETES", "juguetes", "cartel_rojo", "tela_crema"), ("JOYERÍA", "joyas", "cartel_negro", "cortina_bordo"), ("ELECTRÓNICA", "teles", "cartel_azul", "metal_negro"), ("ROPA", "ropa", "cartel_negro", "tela_crema"),
+       ("CINE", "musica", "cartel_rojo", "cortina_bordo"), ("GIMNASIO", "deporte", "cartel_azul", "equipo_blanco"), ("ZAPATOS", "zapatos", "cartel_ambar", "madera_clara"), ("DISCOS", "musica", "cartel_negro", "tela_oscura"), ("CELULARES", "celulares", "cartel_azul", "equipo_blanco"), ("RELOJES", "relojes", "cartel_negro", "madera_oscura")]
 PASO = 7.0; k = 0
 for lado in (-1, 1):
     for i in range(5):
