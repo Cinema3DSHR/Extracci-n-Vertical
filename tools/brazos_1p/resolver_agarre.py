@@ -286,6 +286,10 @@ def techo(M):
     """Castigo por cada falange que asoma sobre la línea de mira (el dedo tiene ~9 mm de radio con el guante)."""
     y = np.stack([M[:, I[d + k], 1, 3] + M[:, I[d + k], 1, 1] * l for d in ("Pulgar", "Indice") for k, l in (("2", 0.0), ("3", 0.0), ("3", 0.026))], 1)
     return (np.maximum(y * MM + 9 - TECHO[0] * MM, 0) ** 2).sum(1) * 0.35
+def su_lado(M, x0=0.017):
+    """(espejado) el pulgar de apoyo va adelante, por SU costado del arma: nunca cruza por atrás ni por arriba de la corredera."""
+    x = np.stack([M[:, I["Pulgar" + k], 0, 3] + M[:, I["Pulgar" + k], 0, 1] * l for k, l in (("2", 0.0), ("3", 0.0), ("3", 0.026))], 1)
+    return (np.maximum(x0 * MM - x * MM, 0) ** 2).sum(1) * 0.6
 def rumbo(M, hueso, eje): return 1 - M[:, I[hueso], :3, 1] @ norm(eje)
 
 VEC = [("Mayor", "Anular"), ("Anular", "Menique"), ("Pulgar", "Mayor"), ("Pulgar", "Anular")]
@@ -357,7 +361,7 @@ def envuelve(F, geo, vuelta=0):
     at, ad, med, ya, yb = geo; ym = ya - 0.034; c0 = np.array([0, ym, (np.polyval(at, ym) + np.polyval(ad, ym)) / 2 - 0.006]); dedos = DEDOS; mejor = None; ye = [d + k for d in dedos[1:] for k in "123"]
     def costo(x, M, P_, s, ini):
         c = meter(s) + apoyo(s, "palma") * 0.5 + toque(s, ye) * 1.4 + toque(s, ["Pulgar3", "Pulgar2"]) * 0.6 + rumbo(M, "Pulgar3", [0.02, 0.10, -1]) * 34
-        c = c + np.maximum(rumbo(M, "Mano", ANTEBRAZO_IZQ) - 0.30, 0) * 420 + techo(M)                                  # la muñeca acompaña al antebrazo, que sube desde abajo y del costado (hasta 45°)
+        c = c + np.maximum(rumbo(M, "Mano", ANTEBRAZO_IZQ) - 0.30, 0) * 420 + techo(M) + su_lado(M)                                  # la muñeca acompaña al antebrazo, que sube desde abajo y del costado (hasta 45°)
         return c + cruce(M, VEC + [("Indice", "Mayor"), ("Pulgar", "Indice")]) + ((x[:, :3] / np.array([14, 11, 11])) ** 2).sum(1) * 1.2 + ((x[:, 3:6] / np.array([12, 9, 12])) ** 2).sum(1) + pareja(x, dedos, dedos[1:]) * 0.8
     a0 = {"Pulgar": [0, 0, 8, 8], "Indice": [50, JUNTA["Indice"], 50, 28], "Mayor": [52, JUNTA["Mayor"], 50, 28], "Anular": [54, JUNTA["Anular"], 50, 28], "Menique": [56, JUNTA["Menique"], 50, 28]}
     for k, (f, p) in enumerate((([0.30, -0.42, -0.86], [-0.95, 0.0, -0.33]), ([0.05, -0.45, -0.89], [-1, 0.0, -0.05]), ([0.45, -0.30, -0.84], [-0.88, 0.0, -0.47]))):

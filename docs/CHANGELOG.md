@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.99.9 Torre amueblada, rivales que juegan de verdad y pistolas bien tomadas
+## 0.99.9 Torre amueblada, rivales que juegan de verdad, mapas más fluidos y pistolas bien tomadas
 ### La torre dibuja sólo lo que se ve por las puertas
 Pedido del dueño (25/12/2026): «analizá y aplicá para nuestra torre y quiero saber si ganamos algo… si ganamos, ¿podríamos tener una torre con más detalles y objetos?», con el informe `NIGHTFALL_TECNICAS_PARA_EV.md` de Operación Nexus. Se aplicó el paso 1 (`torre_por_puertas.patch`); los demás no se tocaron.
 - **Por las puertas** (`systems/torre/torre_visibles.gd`): desde el cuarto donde está la cámara se pasa de cuarto en cuarto por puertas abiertas, vidrios y pasos; lo que no se alcanza no se dibuja. En la escalera, afuera del edificio o muerto se dibuja el piso entero, como antes.
@@ -41,8 +41,31 @@ Pedido del dueño (26/12/2026): «al camuflado con pistola se le mete el hombro 
 - **Qué pasaba en 3.ª persona:** el pecho quedaba de costado como con un fusil y la pistola se sostenía por fuera del hombro derecho; el brazo izquierdo cruzaba el pecho y el hombro se hundía en el chaleco. Además las manos usaban una pose genérica y quedaban debajo del arma.
 - **Las manos se resolvieron con colisión, afuera del juego** (`tools/agarre/resolver_operador.py`, el programa de los guantes de 1.ª persona): primero la derecha en la empuñadura con el índice en el gatillo, después la izquierda contra el arma y contra la derecha. Una por una para los 5 cuerpos y las 15 armas cortas, porque cada cuerpo tiene los huesos de la mano distintos. **Al juego va sólo la pose** (`data/agarres_op.json`, `agarre_op.gd`): no hay colisiones ni costo en el teléfono.
 - **El cuerpo** (`c90_arm_ik._pistola`, `c90_moves.pistola_xf`): pecho de frente, brazos casi estirados, pistola al centro y a la altura del mentón. El arma va en la mano también caminando, corriendo y al guardarla. La recarga se hace delante de la cara, con el cargador entrando por el eje de la empuñadura.
-- **El índice va siempre adentro del guardamonte** con pistola, en las dos vistas.
+- **El índice va siempre adentro del guardamonte** con pistola, en las dos vistas, y **los dos pulgares van adelante, del lado izquierdo**: el cálculo dejaba cruzar el de apoyo por atrás de la corredera.
+- **Dos pistolas estaban cargadas como fusiles** (`flat_pistol_c` y `flat_pistol_f`, `hold` en `data/weapons.json`): se sostenían como un fusil y ocupaban el lugar del arma larga. Ahora son arma secundaria. El que tenga una puesta de principal la conserva ahí hasta que la cambie.
 - **Revólveres en 1.ª persona:** la mano trepaba por el lomo hasta el martillo y tapaba la mira; ahora se corta antes (`resolver_agarre.sube`).
+
+### Partidas rápidas más fluidas
+Pedido del dueño (25/12/2026): «¿nuestros mapas de partidas rápidas ya usan las técnicas para que vayan más fluidos?… que audite objetos que no se ven y se están dibujando, como la coraza del barco»; «que revise el respawn en la represa: cuando achicó el mapa me deja fuera de los límites».
+- **Ya cargaban por cuadrantes, pero dibujaban también lo que tapan las paredes.** Como son mapas quietos, ahora viene calculado qué se puede ver desde cada lugar (`tools/mapas/ver_rapidas.py` → `h/ve*.bin`, celdas de medio metro) y el juego sólo lo consulta (`systems/map/ver_celdas.gd`). Un rival cercano en un cuarto que no se ve tampoco se dibuja.
+- **Lo que nadie puede ver se sacó del mapa:** 54.551 de los 238.953 triángulos de LAB-02 (23 %), cerca del 28 % del EXPRESO 47 y 2.196 de LA REPRESA. **La coraza del barco no era un desperdicio:** son 232 triángulos y se ve desde la cubierta; de EL AUSTRAL sobraban 1.152 de 84.018.
+- **Memoria de imágenes en la placa** (atlas reacomodados, `reempaquetar.py`): LAB-02 197 → 150 MB, petrolera 78 → 54, barco 56 → 41, hospital 61 → 55, tren 22 → 19, represa 51 → 49.
+- **LA REPRESA chica:** el tamaño chico se medía con un rectángulo, y adentro quedaban las dos puntas del coronamiento, del otro lado de las persianas. El que aparecía ahí quedaba afuera de la partida. Ahora vale sólo la parte que se recorre caminando (`nav_mapa._una_sola_zona`), en todos los mapas y modos; la petrolera chica, además, tenía un paso sin cerrar.
+
+| Contado en el contenedor, sin rivales (promedio de las mismas 72 vistas) | Dibujos: 0.99.8 → 0.99.9 | Miles de triángulos |
+|---|---|---|
+| LAB-02 | 27 → 7 | 67 → 14 |
+| HOSPITAL SAN TELMO | 26 → 14 | 42 → 21 |
+| EL AUSTRAL (barco) | 23 → 16 | 55 → 34 |
+| LA REPRESA | 27 → 22 | 47 → 31 |
+| EXPRESO 47 (7 vagones) | 13 → 19 | 129 → 87 |
+| PLATAFORMA TIFÓN (petrolera) | 24 → 24 | 51 → 42 |
+| PATIO 9 | 15 → 18 | 24 → 22 |
+
+- En los tres mapas abiertos se ve casi todo desde cualquier lado: bajan los triángulos, no los dibujos (lo de afuera va en cuatro trozos). Falta ver en el Z2356 si ahí se nota.
+- **La imagen no cambia:** punto por punto contra dibujar todo. La primera pasada encontró una vista del hospital con un cuarto negro por una ventanita; se corrigió (`ver_rapidas.cerrar`) y las 72 vistas quedaron iguales.
+- **Pruebas:** `tests/visibles_rapidas.tscn` (dibujos, triángulos y comparación) y `tests/apariciones.tscn` (3.200 apariciones por mapa en todos los modos: 0 fuera de lugar).
+- Los siete paquetes de mapas se vuelven a bajar una vez.
 
 ### Las piezas del arma, donde se compra
 Pedido del dueño (25/12/2026): «no puedo modificar mis piezas apenas termino de comprar el arma… si o sí tengo que ir a extracción a cambiar, es muy engorroso»; «hay una pantalla que dice piezas de esta arma, sale ahí en negro»; «revisá cómo hace Black Veil para comprar armas equipadas en el momento».

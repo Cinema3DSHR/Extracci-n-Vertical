@@ -89,7 +89,7 @@ Sólo en las partidas rápidas; en la extracción no hay (regla del dueño: es m
    - `python3 tools/mapas/ver_rapidas.py <id> recortar`: saca los triángulos que no se ven desde ningún lugar donde pueda estar la cámara.
    - `python3 tools/mapas/reempaquetar.py <id>`: junta las islas de cada atlas y tira lo vacío. Una sola vez por horneado (vuelve a comprimir la imagen).
    - `python3 tools/mapas/ver_rapidas.py <id> celdas`: qué se ve desde cada celda, por tamaño y por variante (4 a 8 min cada una). **Si se mueve, agrega o parte
-     una pieza hay que rehacerlo.**
+     una pieza hay que rehacerlo.** (`cerrar` es sólo el último paso, sobre lo ya calculado.)
    - `python3 tools/mapas/juego_rapidas.py`: `mapa*.json` → `juego*.json`, lo único que entra al paquete. **Después de tocar un `mapa*.json`, siempre**
      (`tools/run_tests.sh datos` avisa si quedó viejo).
    - `tests/visibles_rapidas.tscn` (MAPA, TAM, VAR): compara dibujar todo con dibujar lo que se ve, punto por punto, y cuenta dibujos y triángulos.

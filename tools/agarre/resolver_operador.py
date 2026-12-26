@@ -3,7 +3,7 @@
 La colisión existe sólo acá: al juego va la pose (data/agarres_op.json, juntar_operador.py) y nada más.
 Por cuerpo y arma: r / l = 12 números (base por filas y origen) del hueso Hand en el espacio del arma; rd / ld = 15 giros (cuaternión x y z w) de Thumb1…3, Index1…3,
 Middle1…3, Ring1…3, Pinky1…3 respecto de su padre; rg = los 3 del índice en el gatillo."""
-import sys, json, os, importlib.util
+import sys, json, os, pickle, importlib.util
 import numpy as np
 from mathutils import Matrix
 OP, AR, SAL, CU = sys.argv[sys.argv.index("--") + 1:][:4]; SOLO = sys.argv[sys.argv.index("--") + 1:][4:]
@@ -24,7 +24,9 @@ def resolver(R, L, id, a):
     T = R.orientar(id, np.fromfile("%s/%s.bin" % (AR, id), np.float32).reshape(-1, 3, 3).astype(float)); A = R.Arma(T); aj = R.AJUSTES.get(id, {}); g = a["grip"]
     y0, y1 = aj.get("y") or R.AGA.get(id, {}).get("empunadura") or (g[1] + 0.012, g[1] - 0.055); z = aj.get("z", g[2]); zc = z + 0.01; R.TECHO[0] = L.TECHO[0] = min(a["sight"][1] - 0.004, a["muzzle"][1] + 0.004)
     F = R.Campo(T, (-0.075, min(y1, y0 - 0.09) - 0.03, zc - 0.13), (0.085, y0 + 0.075, zc + 0.13), id + "_r")
-    xf, d, ag, geo, c = R.puno(A, F, y0, y1, z, aj.get("oblicua", 13.0), R.sube(id, aj), aj.get("pulgar", [0.05, -0.22, -1]))
+    guarda = "%s/der_%s_%s.pkl" % (OP, R.CUERPO, id)          # (temporal) la derecha ya resuelta: para rehacer sólo la de apoyo
+    if os.path.exists(guarda): xf, d, ag, geo, c = pickle.load(open(guarda, "rb"))
+    else: xf, d, ag, geo, c = R.puno(A, F, y0, y1, z, aj.get("oblicua", 13.0), R.sube(id, aj), aj.get("pulgar", [0.05, -0.22, -1])); pickle.dump((xf, d, ag, geo, c), open(guarda, "wb"))
     yh = geo[3] - 0.010; tr = np.array(aj["gatillo"]) if "gatillo" in aj else R.gatillo(A, yh, np.polyval(geo[1], yh)); gat = R.poner_indice(F, xf, d, tr + [0.000, -0.001, -0.003], True)
     c_ = A.P[(np.abs(A.P[:, 1] - (tr[1] + 0.022)) < 0.006) & (np.abs(A.P[:, 2] - (tr[2] - 0.02)) < 0.02)]
     d.update(R.poner_indice(F, xf, d, np.array([(c_[:, 0].max() if len(c_) else 0.015) + 0.0015, min(tr[1] + 0.018, R.TECHO[0] - 0.016), tr[2] - 0.024]), False))

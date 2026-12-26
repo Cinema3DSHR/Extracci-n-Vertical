@@ -246,6 +246,27 @@ def _c_vecinas(a):
     return (np.concatenate(R), np.concatenate(PU)) if R else (np.zeros((0, 2), int), np.zeros((0, 3), np.float32))
 
 
+def _corre(V, dx, dz):
+    A = np.zeros_like(V); s = lambda n, k: (slice(max(k, 0), n + min(k, 0)), slice(max(-k, 0), n + min(-k, 0)))
+    (a, b), (e, f) = s(V.shape[0], dz), s(V.shape[2], dx); A[b, :, f] = V[a, :, e]; return A
+
+
+def cerrar(ruta):
+    """Lo que se ve desde los dos lados de una celda también se ve desde ella: los rayos no encuentran todo lo que asoma por una rendija lejana (por una ventanita
+    del hospital, a través de otra puerta, faltaba un cuarto entero). Tapa huecos de una y dos celdas en las cuatro direcciones; atrás de una pared no agrega nada."""
+    b = open(ruta, "rb").read(); raw = gzip.decompress(b[4:]); h = struct.unpack("<I", raw[:4])[0]; cab = json.loads(raw[4:4 + h])
+    if cab.get("cerrado"): return
+    d = cab["d"]; n = d[0] * d[1] * d[2]; G = np.frombuffer(raw[4 + h:4 + h + 2 * n], "<u2")
+    J = np.unpackbits(np.frombuffer(raw[4 + h + 2 * n:], np.uint8).reshape(cab["j"], -1), axis=1, bitorder="little")[:, :len(cab["n"])].astype(bool)
+    V = np.vstack([np.zeros((1, J.shape[1]), bool), J])[G].reshape(d[2], d[1], d[0], -1); A = V.copy()
+    for x, z in ((1, 0), (0, 1), (1, 1), (1, -1)):
+        A |= (_corre(V, x, z) & _corre(V, -x, -z)) | (_corre(V, x, z) & _corre(V, -2 * x, -2 * z)) | (_corre(V, -x, -z) & _corre(V, 2 * x, 2 * z))
+    cel = np.flatnonzero(G); V2 = A.reshape(n, -1)[cel]; js, inv = np.unique(V2, axis=0, return_inverse=True); G2 = np.zeros(n, "<u2"); G2[cel] = inv.reshape(-1) + 1; assert len(js) < 65535
+    cab.update(j=len(js), cerrado=1); q = json.dumps(cab).encode(); q += b" " * (-len(q) % 4)
+    raw = struct.pack("<I", len(q)) + q + G2.tobytes() + np.packbits(js, axis=1, bitorder="little").tobytes(); open(ruta, "wb").write(struct.pack("<I", len(raw)) + gzip.compress(raw, 9, mtime=0))
+    print("%s: por celda %.1f → %.1f piezas · %d listas · %d KB" % (os.path.relpath(ruta, RAIZ), J[G[cel] - 1].sum(1).mean(), V2.sum(1).mean(), len(js), os.path.getsize(ruta) // 1024))
+
+
 def celdas(id, trab):
     for var in variantes(id):
         for tam in [""] + (list(mapa_de(id, var).get("tamanos", {})) if id != "lab" else []):
@@ -270,7 +291,7 @@ def celdas(id, trab):
             js, inv = np.unique(V2, axis=0, return_inverse=True); G = np.zeros(len(V), "<u2"); G[cel] = inv.reshape(-1) + 1; assert len(js) < 65535
             cab = json.dumps({"n": M.nom + ["Cielo"], "o": o.tolist(), "c": CELDA.tolist(), "d": dim, "j": len(js)}).encode(); cab += b" " * (-len(cab) % 4)
             raw = struct.pack("<I", len(cab)) + cab + G.tobytes() + np.packbits(js, axis=1, bitorder="little").tobytes()
-            f = dir_h(id) + f"ve{var}{'_' + tam if tam else ''}.bin"; open(f, "wb").write(struct.pack("<I", len(raw)) + gzip.compress(raw, 9, mtime=0))
+            f = dir_h(id) + f"ve{var}{'_' + tam if tam else ''}.bin"; open(f, "wb").write(struct.pack("<I", len(raw)) + gzip.compress(raw, 9, mtime=0)); cerrar(f)
             print(f"{id}{var} {tam or 'completo'}: {len(M.T)} triángulos en {M.NP} piezas · desde un lugar se ven {e[1] / e[0]:.1f} piezas ({e[2] / e[0]:.0f} tri); la celda dibuja {(V2[:, :-1].sum(1) * peso).sum() / peso.sum():.1f} ({((V2 @ ntri) * peso).sum() / peso.sum():.0f} tri) · {len(cel)} celdas, {len(js)} listas · {os.path.getsize(f) // 1024} KB · {time.time() - t0:.0f} s", flush=True)
 
 
@@ -279,3 +300,6 @@ if __name__ == "__main__":
     if "contar" in ar: contar(ar[0], trab)
     if "recortar" in ar: recortar(ar[0], trab)
     if "celdas" in ar: celdas(ar[0], trab)
+    if "cerrar" in ar:                                              # sólo el último paso, sobre lo ya calculado
+        import glob
+        for f in sorted(glob.glob(dir_h(ar[0]) + "ve*.bin")): cerrar(f)
