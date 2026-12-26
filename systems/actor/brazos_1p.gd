@@ -752,7 +752,7 @@ func _ritmo(dt: float) -> void:
 	_rp.z = clampf(_rp.z, -0.022, 0.085)
 	_pared = lerpf(_pared, clampf(float(jugador._push) / 0.7, 0.0, 1.0), clampf(dt * 9.0, 0.0, 1.0))
 	_cae = lerpf(_cae, clampf(float(jugador._vcae) * 0.012, 0.0, 0.08), clampf(dt * 14.0, 0.0, 1.0))
-	_gat = move_toward(_gat, 1.0 if (jugador.inp.fire or jugador._gatillo_t > 0.0 or apuntar > 0.6) else 0.0, dt * 9.0)
+	_gat = move_toward(_gat, 1.0 if (_a.get("pistola", false) or jugador.inp.fire or jugador._gatillo_t > 0.0 or apuntar > 0.6) else 0.0, dt * 9.0)
 
 ## Dónde va el arma en la vista. Origen = la empuñadura.
 func _posturas() -> Array:

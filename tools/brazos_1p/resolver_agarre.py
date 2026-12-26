@@ -17,7 +17,7 @@ E = np.load(BR + "/esqueleto.npz"); G = np.load(BR + "/uv_guante.npz")
 NOM = [str(x) for x in E["nombres"]]; I = {n: i for i, n in enumerate(NOM)}; PAD = E["padre"]; M0 = E["M"]; W = E["P"]; V = G["V"]
 DEDOS = ["Pulgar", "Indice", "Mayor", "Anular", "Menique"]
 norm = lambda a: np.asarray(a, float) / max(np.linalg.norm(a), 1e-12)
-INV0 = np.linalg.inv(M0); LOC0 = np.array([M0[i] if PAD[i] < 0 else np.linalg.inv(M0[PAD[i]]) @ M0[i] for i in range(len(NOM))])
+INV0 = np.linalg.inv(E["MV"] if "MV" in E.files else M0); LOC0 = np.array([M0[i] if PAD[i] < 0 else np.linalg.inv(M0[PAD[i]]) @ M0[i] for i in range(len(NOM))])
 MANO = I["Mano"]
 VH = np.c_[V, np.ones(len(V))]
 dom = W.argmax(1)
@@ -40,7 +40,7 @@ palma_i = np.nonzero(palma)[0][::4]
 _t = BVHTree.FromPolygons([tuple(p) for p in V], [tuple(int(i) for i in f) for f in G["F"]])
 # horqueta: el fondo del valle de piel entre el pulgar y el índice (medido en el guante: 4 cm detrás de los nudillos, al costado del índice)
 _c = (VM - aM(k3)); _f, _p, _l = _c @ Fm, _c @ Pm, _c @ Lm
-horq = V[(_l > 0.045) & (_l < 0.054) & (_p > 0.003) & (_p < 0.020) & (_f > -0.055) & (_f < 0.0)].mean(0)
+horq = E["horq"] if "horq" in E.files else V[(_l > 0.045) & (_l < 0.054) & (_p > 0.003) & (_p < 0.020) & (_f > -0.055) & (_f < 0.0)].mean(0)
 HORQ = aM(horq)                                                        # horqueta pulgar-índice (apoya arriba y atrás en la empuñadura)
 PC = VM[palma_i].mean(0)
 cen_p = VM[palma][(G["X"][palma] > 0.45) & (G["X"][palma] < 0.85)].mean(0)
@@ -400,14 +400,17 @@ def hito(n):
     if os.environ.get("TIEMPOS"): print("   %-10s %5.1f s" % (n, time.time() - _t0[0]), flush=True)
     _t0[0] = time.time()
 
+def sube(id, aj):
+    """Cuánto puede trepar la horqueta por el lomo de la empuñadura. En los revólveres el lomo sigue hasta el martillo: se corta antes, o la mano tapa la mira."""
+    return aj.get("sube", 0.026 if id.startswith("revolver") else 0.075)
 def resolver(id, a):
     hito("")
     T = np.fromfile("%s/%s.bin" % (AR, id), np.float32).reshape(-1, 3, 3).astype(float); T = orientar(id, T); A = Arma(T)
     ag0 = AGA.get(id, {}); emp = ag0.get("empunadura"); g = a["grip"]; aj = AJUSTES.get(id, {}); res = {}
     y0, y1 = aj.get("y") or emp or (g[1] + 0.012, g[1] - 0.055); z = aj.get("z", g[2]); zc = z + 0.01
-    TECHO[0] = a["sight"][1] - 0.004 if a["pistola"] or a["clase"] == "pistol" else 9.0
+    TECHO[0] = min(a["sight"][1] - 0.004, a["muzzle"][1] + 0.004) if a["pistola"] or a["clase"] == "pistol" else 9.0      # los pulgares van por el costado, a la altura del caño
     F = Campo(T, (-0.075, min(y1, y0 - 0.09) - 0.03, zc - 0.13), (0.085, y0 + 0.075, zc + 0.13), id + "_r")
-    hito("campo der"); xf, d, ag, geo, c = puno(A, F, y0, y1, z, aj.get("oblicua", 13.0), 0.075, aj.get("pulgar", [0.05, -0.22, -1]))
+    hito("campo der"); xf, d, ag, geo, c = puno(A, F, y0, y1, z, aj.get("oblicua", 13.0), sube(id, aj), aj.get("pulgar", [0.05, -0.22, -1]))
     hito("puño der"); yh = geo[3] - 0.010; tr = np.array(aj["gatillo"]) if "gatillo" in aj else gatillo(A, yh, np.polyval(geo[1], yh))
     gat = poner_indice(F, xf, d, tr + [0.000, -0.001, -0.003], True)
     c_ = A.P[(np.abs(A.P[:, 1] - (tr[1] + 0.022)) < 0.006) & (np.abs(A.P[:, 2] - (tr[2] - 0.02)) < 0.02)]

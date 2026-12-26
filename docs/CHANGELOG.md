@@ -1,6 +1,7 @@
 # Registro de cambios
 
-## 0.99.9 La torre dibuja sólo lo que se ve por las puertas
+## 0.99.9 Torre amueblada, rivales que juegan de verdad y pistolas bien tomadas
+### La torre dibuja sólo lo que se ve por las puertas
 Pedido del dueño (25/12/2026): «analizá y aplicá para nuestra torre y quiero saber si ganamos algo… si ganamos, ¿podríamos tener una torre con más detalles y objetos?», con el informe `NIGHTFALL_TECNICAS_PARA_EV.md` de Operación Nexus. Se aplicó el paso 1 (`torre_por_puertas.patch`); los demás no se tocaron.
 - **Por las puertas** (`systems/torre/torre_visibles.gd`): desde el cuarto donde está la cámara se pasa de cuarto en cuarto por puertas abiertas, vidrios y pasos; lo que no se alcanza no se dibuja. En la escalera, afuera del edificio o muerto se dibuja el piso entero, como antes.
 - **Agregado sobre el parche:** si nada cambió no se vuelve a repartir (`_rehacer`, `_corte_ve`), y **un rival a menos de 7 m en un cuarto que no se ve** tampoco se dibuja (`puede_verse` en `c90_game._update_vision`); aparece en el mismo cuadro en que su cuarto entra en la vista. Antes, de cerca se dibujaba siempre: un rival son unos 30.000 triángulos, más que todo el piso.
@@ -15,9 +16,33 @@ Pedido del dueño (25/12/2026): «analizá y aplicá para nuestra torre y quiero
 | Cinco rivales a menos de 7 m: pisos 3, 6 y 12 | 108 (241 mil triángulos) | 64 (163 mil) |
 
 - **La imagen no cambia:** 112 vistas comparadas punto por punto, con y sin rivales; la peor difiere en 11 puntos de 288.000.
-- **Peso de la torre:** 146 MB; 132 son imágenes y 5 las formas. Cada m² de superficie pesa 2,9 KB. Los muebles suman unos 10.400 m²: duplicarlos serían unos 30 MB. Sobran 7 MB de planos de trabajo (`nf_*/mapa.json`) que entran al paquete sin usarse: sacarlos la próxima vez que haya que rehacerlo.
+- **Peso de la torre:** 146 MB; 132 son imágenes y 5 las formas. Cada m² de superficie pesa 2,9 KB. Los muebles suman unos 10.400 m²: duplicarlos serían unos 30 MB. (La torre amueblada de abajo pesa 158,6 MB.)
 - **Densidad:** nuestras oficinas tienen 45 triángulos por m² y el hotel 32; la oficina de PRUEBA NIGHTFALL, 117. Es lo que el dueño ve vacío.
 - **Sin medir en el teléfono:** los FPS los tiene que decir MEDIR en el Z2356.
+
+### La torre amueblada
+Pedido del dueño (25/12/2026): «es un edificio muy vacío; viste cómo eran las oficinas y habitaciones en el edificio anterior, muchos detalles y muy lindas»; «que al ingresar me den ganas de explorar»; «cuartos de humanos reales, los muebles básicos al igual en oficinas»; «no vayas a llenar de rastros».
+- **Los 15 módulos vueltos a hornear** (Cinema3DSHR, Release `mapas-20`) con cuartos completos: cada oficina, habitación, baño, cocina, sala y depósito tiene los muebles que tendría en la vida real, con cosas arriba y en las paredes. Las ideas salen del Edificio 01 y de la PRUEBA NIGHTFALL; las piezas son propias (`tools/mapas/vida.py`, `vestir.py`, `recetas.py`). **Sin rastros en el piso.**
+- **Peso:** 146,4 → 158,6 MB. **Forma:** 312.034 → 623.703 triángulos en toda la torre; en pantalla sólo entra lo que se ve por las puertas.
+- **Planos de trabajo afuera de los paquetes:** los `nf_*` viajaban sin usarse en los siete paquetes de mapas. Al salir, esos siete se vuelven a bajar una vez, un poco más chicos.
+- **Sin tirón al entrar a un piso:** el lugar donde se para quien revisa cada mueble ya viene calculado en los datos (`botines[].p`): ahorra hasta 50 ms por módulo.
+- **Escalera:** la búsqueda de caminos mandaba los últimos escalones al piso de arriba (`torre_nav.cerca`): uno de cada 300 caminos no llegaba.
+
+### Los rivales juegan de verdad
+Pedidos del dueño (25 y 26/12/2026): «ellos son los que van a limpiar el mapa… deben medir los riesgos, defenderse, correr si ven que no pueden, usar corte de pastel, sigilo, curarse, cambiar de armas»; «grupos de 2, 3 o 4 al azar»; «hay quienes van a saco o los tácticos que hacen emboscadas»; «un bot más pro usa equipo acorde y combinado; un noob… que vaya mejorando su equipo a medida que lootea».
+- **Escuadras** (`systems/ai/escuadra.gd`): solos o de a 2, 3 y 4 al azar. Las que van **a saco** entran rápido y todas juntas; las **tácticas** se apilan en la puerta, cortan el pastel, se reparten las esquinas y se cubren; otras **emboscan** en la escalera o al que vuelve cargado.
+- **Miden el riesgo** (`systems/ai/riesgo.gd`): cuántos son, qué arma y protección tienen, cuánta vida y balas les quedan y cuánto llevan encima. Con eso pelean, rodean, esperan o se van corriendo. Al que lleva mucho le conviene más irse.
+- **Limpian la torre:** más rivales por contrato (7, 10, 13, 15, 17 y 18), entran de a poco hasta el final, revisan más muebles y salen a extraerse. Dejando al jugador quieto, en la torre de 4 plantas pasaron de vaciar el 15 % de los muebles al 61 %, y en la de 8, del 12 % al 62 %.
+- **Equipo de la tienda, por nivel** (`systems/ai/equipado.gd`): nuevo, principiante, normal, veterano y chetado. Cada uno trae arma, piezas, balas, placas, casco, mochila, cinturón y remedios que combinan con lo que gasta y con cómo juega. **Siempre hay un nuevo**, que entra con lo puesto y se va armando con lo que encuentra: busca donde suele haber armas, cambia la suya por una mejor, le pasa las piezas, se pone el casco o el chaleco que encuentra y carga mejores balas. Ejemplo de una partida: entró con una escopeta de $950 y terminó con un subfusil de $7.450.
+- **Pruebas:** `tests/escuadras.tscn` (juntarse, puerta, esquinas, emboscada), `tests/grados.tscn` (240 rivales por nivel: todo se vende, combina y vale más cuanto más alto) y el resumen de equipo en `tests/incursion.tscn`.
+
+### Pistolas y revólveres bien tomados
+Pedido del dueño (26/12/2026): «al camuflado con pistola se le mete el hombro en el torso»; ocho fotos de referencia; «usá colisión para hacer que agarre bien, luego quitala»; «primero la mano hábil, con el dedo ya metido dentro del guardamonte, y luego la otra mano, y como queda naturalmente el brazo».
+- **Qué pasaba en 3.ª persona:** el pecho quedaba de costado como con un fusil y la pistola se sostenía por fuera del hombro derecho; el brazo izquierdo cruzaba el pecho y el hombro se hundía en el chaleco. Además las manos usaban una pose genérica y quedaban debajo del arma.
+- **Las manos se resolvieron con colisión, afuera del juego** (`tools/agarre/resolver_operador.py`, el programa de los guantes de 1.ª persona): primero la derecha en la empuñadura con el índice en el gatillo, después la izquierda contra el arma y contra la derecha. Una por una para los 5 cuerpos y las 15 armas cortas, porque cada cuerpo tiene los huesos de la mano distintos. **Al juego va sólo la pose** (`data/agarres_op.json`, `agarre_op.gd`): no hay colisiones ni costo en el teléfono.
+- **El cuerpo** (`c90_arm_ik._pistola`, `c90_moves.pistola_xf`): pecho de frente, brazos casi estirados, pistola al centro y a la altura del mentón. El arma va en la mano también caminando, corriendo y al guardarla. La recarga se hace delante de la cara, con el cargador entrando por el eje de la empuñadura.
+- **El índice va siempre adentro del guardamonte** con pistola, en las dos vistas.
+- **Revólveres en 1.ª persona:** la mano trepaba por el lomo hasta el martillo y tapaba la mira; ahora se corta antes (`resolver_agarre.sube`).
 
 ### Las piezas del arma, donde se compra
 Pedido del dueño (25/12/2026): «no puedo modificar mis piezas apenas termino de comprar el arma… si o sí tengo que ir a extracción a cambiar, es muy engorroso»; «hay una pantalla que dice piezas de esta arma, sale ahí en negro»; «revisá cómo hace Black Veil para comprar armas equipadas en el momento».

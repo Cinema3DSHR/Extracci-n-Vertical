@@ -39,6 +39,14 @@ const LEAN_MAX := 0.2                    ## rad (~11°): inclinación hacia adel
 var lean_now := 0.0                     ## inclinación medida del tronco hacia adelante (rad; −9 = no se midió): para el auditor
 var lean_fix := 0.0                    ## diagnóstico: corrección aplicada (rad)
 var twist_now := 0.0                   ## diagnóstico: giro de torso aplicado en este cuadro (rad)
+## MANOS EN LA PISTOLA, RESUELTAS CON COLISIÓN (agarre_op.gd): transform de cada mano en el espacio del arma y giro de cada dedo. {} = marcos genéricos.
+const AOP := preload("res://systems/actor/agarre_op.gd")
+const MV := preload("res://systems/actor/c90_moves.gd")
+var toma := {}
+var mira := Vector3.ZERO               ## hacia dónde se tira, también recargando (weapon_aim_dir queda en cero en las poses de títere)
+var frente := 0.0                      ## 0 = el pecho como lo trae el clip … 1 = de frente, para tirar a dos manos con la pistola (lo anima c90_actor)
+var hombros := []                      ## [derecho, izquierdo] de este cuadro ya con el pecho girado (espacio del esqueleto): los usa c90_moves
+var _dq := [[], []]                    ## huesos de los dedos: derecha, izquierda (Thumb1…3, Index1…3, Middle, Ring, Pinky)
 var _yaw_base := 0.0
 var _head_base := 0.0
 
@@ -178,7 +186,7 @@ func _pierna(sk: Skeleton3D, l: Array, t: Array[Transform3D]) -> void:
 func _giro_pecho(sk: Skeleton3D) -> float:
 	var inv := sk.global_transform.affine_inverse()
 	var up := (inv.basis * body_up).normalized()
-	var d := inv.basis * weapon_aim_dir
+	var d := inv.basis * (mira if weapon_is_pistol and mira.length_squared() > 0.1 else weapon_aim_dir)
 	d = (d - up * d.dot(up)).normalized()
 	var v := sk.get_bone_global_pose(_b.LeftArm).origin - sk.get_bone_global_pose(_b.RightArm).origin
 	v = v - up * v.dot(up)
@@ -192,7 +200,7 @@ func _process_modification() -> void:
 	if sk == null or _b.is_empty():
 		return
 	var cruza := not puppet and _rifle_switch() and weapon_aim_dir.length_squared() > 0.1
-	var corta := _corta()
+	var corta := use_attached_weapon and weapon_is_pistol and frente > 0.001 and mira.length_squared() > 0.1
 	var pecho := _giro_pecho(sk) if cruza or corta else 9.0   # como lo trae el clip, antes del espejo
 	_espejar(sk)
 	_yaw_base = spine_yaw
@@ -222,7 +230,7 @@ func _process_modification() -> void:
 		# pistola a dos manos: el pecho va casi de frente. De costado (como lo trae el clip) el brazo izquierdo cruzaba el pecho y el hombro se hundía en el chaleco
 		var th := _giro_pecho(sk)
 		if th < 8.0:
-			twist_now = clampf(wrapf(pecho * 0.22 * (1.0 - 2.0 * espejo) - th, -PI, PI), -TWIST_MAX, TWIST_MAX) * weapon_target_w
+			twist_now = clampf(wrapf(pecho * 0.22 * (1.0 - 2.0 * espejo) - th, -PI, PI), -TWIST_MAX, TWIST_MAX) * smoothstep(0.0, 1.0, frente)
 			spine_yaw = _yaw_base + twist_now
 			head_yaw = _head_base - twist_now
 	if not perfil_r.is_empty() and use_attached_weapon and not grip_r.is_empty():
@@ -236,29 +244,66 @@ func _process_modification() -> void:
 	head_yaw = _head_base
 	spine_pitch = pitch_base
 
-func _corta() -> bool:
-	return not puppet and use_attached_weapon and weapon_is_pistol and not weapon_extended and weapon_target_w > 0.001 and weapon_aim_dir.length_squared() > 0.1
+## Pone (o saca) el agarre resuelto de la pistola que tiene en la mano y deja en el arma los marcos de las dos manos, para las poses de c90_moves.
+func tomar(w: Firearm, t: Dictionary) -> void:
+	toma = t
+	if t.is_empty():
+		return
+	var sk := get_skeleton()
+	if (_dq[0] as Array).is_empty():
+		for l in 2:
+			for f in ["Thumb", "Index", "Middle", "Ring", "Pinky"]:
+				for k in 3:
+					(_dq[l] as Array).append(sk.find_bone("mixamorig_%sHand%s%d" % ["Right" if l == 0 else "Left", f, k + 1]))
+	w.set_meta(&"toma_r", {"wrist": t.xr.origin, "finger": t.xr.basis * finger_local_r, "palm": t.xr.basis * palm_local_r})
+	w.set_meta(&"toma_l", {"wrist": t.xl.origin, "finger": t.xl.basis * finger_local_l, "palm": t.xl.basis * palm_local_l})
 
-## La pistola a dos manos, al centro y a la altura de los hombros (ArmIK la ponía por fuera del hombro derecho). Al tirar patea en las manos: el mismo lugar,
-## corrido hacia atrás (ArmIK sólo mueve la culata, y la pistola no tiene).
-func _a_dos_manos(sk: Skeleton3D, inv: Transform3D) -> void:
-	var sr := sk.global_transform * sk.get_bone_global_pose(_b.RightArm).origin
-	var sl := sk.global_transform * sk.get_bone_global_pose(_b.LeftArm).origin
-	var d := weapon_aim_dir.normalized()
-	var bb := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.97 else Vector3(weapon_aim_facing, 0, 0))
-	weapon_target = Transform3D(bb, sr.lerp(sl, 0.40) + Vector3(0, -0.06, 0) + d * (0.50 - retro) - bb * weapon_grip_local)
-	var ad := weapon_aim_dir
-	weapon_aim_dir = Vector3.ZERO                      # con la mira en cero, ArmIK usa weapon_target tal cual
-	super._process_attached(sk, inv)
-	weapon_aim_dir = ad
+func _mano_a(sk: Skeleton3D, inv: Transform3D, der: bool, f: Dictionary, w: float) -> void:
+	var b := WeaponGrip.frame_basis(finger_local_r, palm_local_r, inv.basis * f.finger, inv.basis * f.palm) if der else WeaponGrip.frame_basis(finger_local_l, palm_local_l, inv.basis * f.finger, inv.basis * f.palm)
+	_solve_pole(sk, der, Transform3D(b, inv * f.wrist), w)
+
+## Dedos resueltos: enteros con la mano en su lugar sobre el arma, y se van soltando a medida que se aleja (recarga, corredera).
+func _dedos_a(sk: Skeleton3D, der: bool, lejos: float, w: float) -> void:
+	var k := (1.0 - smoothstep(0.015, 0.09, lejos)) * w
+	if k < 0.01:
+		return
+	var h: Array = _dq[0 if der else 1]
+	var q: Array = toma.rd if der else toma.ld
+	for i in 15:
+		var g: Quaternion = q[i]
+		if der and i >= 3 and i < 6 and gatillo > 0.001:
+			g = g.slerp(toma.rg[i - 3], gatillo)
+		sk.set_bone_pose_rotation(h[i], g if k > 0.99 else sk.get_bone_pose_rotation(h[i]).slerp(g, k))
+
+## PISTOLA A DOS MANOS: al centro, a la altura de los hombros y con los brazos casi estirados (ArmIK la ponía por fuera del hombro derecho). El arma va en la mano
+## derecha tal como la resolvió la colisión, en cualquier animación; la izquierda la envuelve. Al tirar patea en las manos.
+func _pistola(sk: Skeleton3D, inv: Transform3D) -> void:
+	if shoulder_open > 0.001 and weapon_target_w > 0.001:
+		_open_shoulders(sk, inv)
+	var xr: Transform3D = toma.xr
+	var a_mano := xr.affine_inverse()
+	last_weapon_skel = sk.get_bone_global_pose(_b.RightHand) * a_mano
+	if weapon_target_w > 0.001:
+		if weapon_aim_dir.length_squared() > 0.1:
+			weapon_target = MV.pistola_xf(sk.global_transform * (hombros[0] as Vector3), sk.global_transform * (hombros[1] as Vector3), weapon_aim_dir.normalized(), weapon_grip_local, retro)
+		last_weapon_skel = last_weapon_skel.interpolate_with(inv * weapon_target, weapon_target_w)
+		_solve_pole(sk, true, last_weapon_skel * xr, weapon_target_w)
+		last_weapon_skel.origin = (sk.get_bone_global_pose(_b.RightHand) * a_mano).origin.lerp(last_weapon_skel.origin, 1.0 - weapon_target_w)      # si el brazo no llega, el arma se queda en la mano
+	if weapon_node:
+		weapon_node.transform = last_weapon_skel
+	_dedos_a(sk, true, 0.0, 1.0)
+	if left_grip_weight > 0.001:
+		_solve_pole(sk, false, last_weapon_skel * (toma.xl as Transform3D), left_grip_weight)
+		_dedos_a(sk, false, 0.0, left_grip_weight)
 
 func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
+	hombros = [sk.get_bone_global_pose(_b.RightArm).origin, sk.get_bone_global_pose(_b.LeftArm).origin]
 	if puppet:
 		_process_puppet(sk, inv)
 		return
 	if not _rifle_switch():
-		if _corta():
-			_a_dos_manos(sk, inv)
+		if weapon_is_pistol and not weapon_extended and not toma.is_empty() and not right_override_active and not left_override_active:
+			_pistola(sk, inv)
 		elif support_slide > 0.001 and not weapon_is_pistol:
 			var keep := weapon_support
 			weapon_support = weapon_support.lerp(weapon_grip_local, clampf(support_slide, 0.0, 0.8))
@@ -333,9 +378,23 @@ func _process_puppet(sk: Skeleton3D, inv: Transform3D) -> void:
 	last_weapon_skel = inv * puppet_xf
 	if weapon_node:
 		weapon_node.transform = last_weapon_skel
-	var rf := puppet_r if not puppet_r.is_empty() else WeaponGrip.hand_frame(puppet_xf, weapon_grip_local, true, weapon_is_pistol)
-	var lf := puppet_l if not puppet_l.is_empty() else WeaponGrip.hand_frame(puppet_xf, weapon_support, false, weapon_is_pistol, weapon_support_kind)
+	var res := weapon_is_pistol and not toma.is_empty()
+	var r0 := _en_arma(true) if res or puppet_r.is_empty() else {}
+	var l0 := _en_arma(false) if res or puppet_l.is_empty() else {}
+	var rf := puppet_r if not puppet_r.is_empty() else r0
+	var lf := puppet_l if not puppet_l.is_empty() else l0
 	if puppet_rw > 0.001:
-		_solve_pole(sk, true, Transform3D(WeaponGrip.frame_basis(finger_local_r, palm_local_r, inv.basis * rf.finger, inv.basis * rf.palm), inv * rf.wrist), puppet_rw)
+		_mano_a(sk, inv, true, rf, puppet_rw)
+		if res:
+			_dedos_a(sk, true, (rf.wrist as Vector3).distance_to(r0.wrist), puppet_rw)
 	if puppet_lw > 0.001:
-		_solve_pole(sk, false, Transform3D(WeaponGrip.frame_basis(finger_local_l, palm_local_l, inv.basis * lf.finger, inv.basis * lf.palm), inv * lf.wrist), puppet_lw)
+		_mano_a(sk, inv, false, lf, puppet_lw)
+		if res:
+			_dedos_a(sk, false, (lf.wrist as Vector3).distance_to(l0.wrist), puppet_lw)
+
+## Marco de la mano agarrando el arma del títere.
+func _en_arma(der: bool) -> Dictionary:
+	if weapon_is_pistol and not toma.is_empty():
+		var x: Transform3D = puppet_xf * (toma.xr if der else toma.xl)
+		return {"wrist": x.origin, "finger": x.basis * (finger_local_r if der else finger_local_l), "palm": x.basis * (palm_local_r if der else palm_local_l)}
+	return WeaponGrip.hand_frame(puppet_xf, weapon_grip_local if der else weapon_support, der, weapon_is_pistol, weapon_support_kind)

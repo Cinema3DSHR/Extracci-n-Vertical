@@ -7,6 +7,7 @@ extends RefCounted
 ## Sin class_name (paquete de código).
 
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const AOP := preload("res://systems/actor/agarre_op.gd")
 const P := "mixamorig_"
 
 ## Pose devuelta: {"xf": Transform3D arma (mundo), "r": marco mano derecha ({} = en la empuñadura), "rw": peso, "l": marco mano izquierda
@@ -21,6 +22,10 @@ static func body(a) -> Dictionary:
 	var sl: Vector3 = gt * sk.get_bone_global_pose(sk.find_bone(P + "LeftArm")).origin
 	var chest: Vector3 = gt * sk.get_bone_global_pose(sk.find_bone(P + "Spine2")).origin
 	var hips: Vector3 = gt * sk.get_bone_global_pose(sk.find_bone(P + "Hips")).origin
+	var w: Firearm = a.weapon()
+	if w != null and w.is_pistol and a.xik != null and (a.xik.hombros as Array).size() == 2:      # con pistola el pecho está girado de frente por el IK: los hombros de verdad
+		sr = gt * (a.xik.hombros[0] as Vector3)
+		sl = gt * (a.xik.hombros[1] as Vector3)
 	var f: Vector3 = a.aim_world()
 	var r := f.cross(Vector3.UP).normalized()
 	return {"sr": sr, "sl": sl, "chest": chest, "hips": hips, "f": f, "r": r, "u": Vector3.UP}
@@ -65,13 +70,17 @@ static func aim_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	var sr: Vector3 = B.sr
 	var sl: Vector3 = B.sl
 	if w.is_pistol:
-		var c := sr.lerp(sl, -0.3) + Vector3(0, -0.15, 0)
-		return Transform3D(bb, c + d * 0.56 - bb * w.grip)
+		return pistola_xf(sr, sl, d, w.grip, 0.0)
 	if w.extended:
 		var c2 := sr.lerp(sl, -0.2) + Vector3(0, -0.13, 0)
 		return Transform3D(bb, c2 + d * 0.46 - bb * w.grip)
 	var pocket := sr + d * (0.17 if w.length < 0.72 else 0.13) + Vector3(0, -0.02, 0)
 	return Transform3D(bb, pocket - bb * w.butt)
+
+## Pistola a dos manos: al centro del pecho, a la altura de los hombros, brazos casi estirados. La usan el IK al apuntar y el principio y el final de la recarga.
+static func pistola_xf(sr: Vector3, sl: Vector3, d: Vector3, grip: Vector3, retro: float) -> Transform3D:
+	var bb := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.97 else Vector3(1, 0, 0))
+	return Transform3D(bb, sr.lerp(sl, 0.42) + Vector3(0, -0.02, 0) + d * (0.52 - retro) - bb * grip)
 
 ## Marco de mano libre: palma en p, dedos hacia fdir, palma mirando hacia pdir.
 static func hand(p: Vector3, fdir: Vector3, pdir: Vector3) -> Dictionary:
@@ -160,7 +169,8 @@ static func reload_work_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	if w.is_pistol or w.extended:
 		var d := (f * cos(deg_to_rad(30.0)) + u * sin(deg_to_rad(30.0))).rotated(Vector3.UP, deg_to_rad(6.0))
 		var bb := Basis.looking_at(d, Vector3.UP) * Basis(Vector3(0, 0, 1), deg_to_rad(-15.0))
-		var gp: Vector3 = (B.sr as Vector3).lerp(B.sl, 0.35) + f * 0.30 - u * 0.22
+		# la pistola, delante de la cara y no en la panza: se ve el cargador sin dejar de mirar al frente
+		var gp: Vector3 = (B.sr as Vector3).lerp(B.sl, 0.35) + (f * 0.34 - u * 0.09 if w.is_pistol else f * 0.30 - u * 0.22)
 		return Transform3D(bb, gp - bb * w.grip)
 	# fusil/subfusil: al «espacio de trabajo» (delante del pecho, boca un poco abajo, brocal girado hacia la mano de apoyo).
 	# Escopeta: la ventana de carga hacia arriba-izquierda. Cerrojo/DMR: la culata sigue en el hombro y el ojo cerca de la mira.
@@ -191,7 +201,7 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 	var wb := xf.basis.orthonormalized()
 	var wup := wb.y
 	var wfw := -wb.z
-	var sup := WeaponGrip.hand_frame(xf, w.support, false, w.is_pistol, w.support_kind)
+	var sup := AOP.marco(xf, w, false)
 	var cls := wclass(w)
 	var res := {"xf": xf, "r": {}, "rw": 1.0, "l": {}, "lw": 1.0, "prop": "", "drop": -1.0, "mag_out": false}
 	if cls == "shotgun":
@@ -226,8 +236,9 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 		pouch = (B.chest as Vector3) + f * 0.20 - r * 0.07 - u * 0.12         # portacargador del chaleco
 	var dump: Vector3 = (B.hips as Vector3) - r * 0.20 + f * 0.04 + u * 0.02     # bolsillo de descarte (cadera izquierda)
 	var at_pouch := hand(pouch, -u, f)
-	var under := hand(mw - wup * (mag_len + 0.02), wfw, wup)
-	var seated := hand(mw - wup * (mag_len - 0.03), wfw, wup)
+	var eje := (wup + wfw * 0.27).normalized() if w.is_pistol else wup           # el de la pistola entra por la empuñadura, que está inclinada
+	var under := hand(mw - eje * (mag_len + 0.02), wfw, eje)
+	var seated := hand(mw - eje * (mag_len - 0.03), wfw, eje)
 	var list2: Array
 	if tactical:
 		list2 = [[0.0, sup], [0.14, at_pouch], [0.32, under], [0.40, seated], [0.48, under], [0.60, hand(dump, -u, f)], [0.74, sup]]
@@ -439,7 +450,7 @@ static func door_hand_pose(a, w: Firearm, k: float, handle: Vector3, push_dir: V
 	var xf := aim_xf(a, w, B)
 	if not w.is_pistol:
 		xf = Transform3D(xf.basis, xf.origin - (B.u as Vector3) * 0.03 * env(k, 0.0, 0.2, 0.8, 1.0))
-	var sup := WeaponGrip.hand_frame(xf, w.support, false, w.is_pistol, w.support_kind)
+	var sup := AOP.marco(xf, w, false)
 	var grab := hand(handle, push_dir, -(B.r as Vector3))
 	var pushed := hand(handle + push_dir * 0.35, push_dir, -(B.r as Vector3))
 	return {"xf": xf, "r": {}, "rw": 1.0, "l": keys([[0.0, sup], [0.3, grab], [0.6, pushed], [1.0, sup]], k), "lw": 1.0}

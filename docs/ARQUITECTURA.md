@@ -68,6 +68,8 @@
 | `torre/*` (paquete) | NIGHTFALL: `plan` (qué módulo va en cada piso), `modulo` (horneado compartido), `torre_map` (dibuja sólo tu piso, luces por ambiente), `torre_nav` (caminos entre pisos), `puerta`, `ascensor`, `vidrios`, `botin`, `llevar`, `helicoptero`, `mano`, `luz_viva` | `c90_game`, `data/torre.json` |
 | `incursion`, `sucesos`, `dia` (paquete, `systems/modes/`) | La incursión: contratos, entradas, relevos, riesgo, sucesos, día de la torre, extracción y pago | `partida`, `torre/*` |
 | `bot_humano`, `rivales` (paquete) | Rival de incursión que hereda `bot_tactico`; personalidades, nombres y dificultad que se acomoda | `torre_nav`, `botin` |
+| `escuadra`, `riesgo`, `equipado` (paquete, `systems/ai/`) | Grupos de 1 a 4 con jefe y estilo; cuándo pelear, rodear o irse; qué equipo de la tienda trae cada nivel y cómo mejora con lo que encuentra | `bot_humano`, `incursion`, `tienda` |
+| `agarre_op` (paquete, `systems/actor/`) | Pose ya resuelta de las dos manos en cada pistola o revólver, por cuerpo (`data/agarres_op.json`). La aplica `c90_arm_ik._pistola`; `c90_moves` toma de ahí el marco de cada mano | `c90_arm_ik`, `c90_moves` |
 | `rejilla`, `tienda`, `rejilla_ui`, `mochila_ui` (paquete) | Inventario por casillas, precios, trueque y sus pantallas | `Profile`, `Inventory` |
 | `cargadores`, `cargador_dib`, `cargadores_ui`, `avisos_salida` (paquete) | Cargadores por calibre y clase de arma (a mano o en la mochila), su dibujo, la hoja para cargarlos y los avisos antes de entrar | `rejilla`, `llevar`, `stash_screen` |
 | `preparar_rapida` (paquete, `systems/ui/`) | MI EQUIPO de las partidas rápidas: operador, armas, protección, tela y consumibles | `dotacion`, `banco_armas` |

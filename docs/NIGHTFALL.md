@@ -1,4 +1,4 @@
-# NIGHTFALL · la torre de extracción (0.99 · 25/12/2026)
+# NIGHTFALL · la torre de extracción (0.99.9 · 26/12/2026)
 
 El modo principal del juego: una torre nocturna de 4 a 30 plantas, contra rivales que hacen lo mismo que vos. Entrás por el estacionamiento, revisás, juntás dinero
 y oro, y para quedártelo subís a la azotea y te vas en helicóptero. Si te bajan perdés lo que llevabas, salvo la caja de seguridad y el cinturón.
@@ -22,19 +22,24 @@ y oro, y para quedártelo subís a la azotea y te vas en helicóptero. Si te baj
 ## 2. Contratos (`plan.gd CONTRATOS`)
 | Nivel | Contrato | Plantas | Rivales | Minutos | Botín |
 |---|---|---|---|---|---|
-| 1 | RECONOCIMIENTO | 4 | 5 | 12 | ×1,0 |
-| 5 | INCURSIÓN | 8 | 7 | 16 | ×1,25 |
-| 10 | ASALTO | 12 | 9 | 20 | ×1,5 |
-| 15 | TORRE MEDIA | 18 | 11 | 24 | ×1,8 |
-| 20 | TORRE ALTA | 24 | 12 | 28 | ×2,1 |
-| 25 | NIGHTFALL TOTAL | 30 | 14 | 34 | ×2,5 |
+| 1 | RECONOCIMIENTO | 4 | 7 | 12 | ×1,0 |
+| 5 | INCURSIÓN | 8 | 10 | 16 | ×1,25 |
+| 10 | ASALTO | 12 | 13 | 20 | ×1,5 |
+| 15 | TORRE MEDIA | 18 | 15 | 24 | ×1,8 |
+| 20 | TORRE ALTA | 24 | 17 | 28 | ×2,1 |
+| 25 | NIGHTFALL TOTAL | 30 | 18 | 34 | ×2,5 |
 
-Los rivales no entran todos juntos: unos ya andan adentro, otros entran con vos por la otra punta y el resto llega repartido a lo largo de la incursión. Si quedan pocos, entra gente nueva.
+Los rivales no entran todos juntos: algo más de la mitad ya anda adentro, otros entran con vos por la otra punta y el resto llega repartido. A medida que se van o caen entra gente nueva, hasta otro tanto en total.
 
 ## 3. Los rivales (`systems/ai/bot_humano.gd`, `systems/ai/rivales.gd`)
 * **Hacen lo que harías vos:** revisan muebles, se llevan lo que vale, cambian el arma si encuentran una mejor, se curan, llaman el ascensor, prenden y apagan luces, escuchan pasos y puertas de
   su piso y de los de al lado, y cuando les alcanza lo que juntaron suben y se extraen.
-* **Ocho personalidades** (agresivo, táctico, prudente, oculto, saqueador, fantasma, emboscador, corredor) con desvío propio: dos agresivos no juegan igual. **Parejas:** uno revisa y el otro cubre.
+* **Ocho personalidades** (agresivo, táctico, prudente, oculto, saqueador, fantasma, emboscador, corredor) con desvío propio: dos agresivos no juegan igual. 
+* **Escuadras** (`escuadra.gd`): solos o de a 2, 3 y 4 al azar, con un jefe. Estilos: a saco (rápido y juntos), táctica (se apilan en la puerta, cortan el pastel, cada uno a su esquina, uno cubre mientras otro
+  revisa) y emboscada (esperan en la escalera o al que vuelve cargado). Si el jefe cae, manda otro.
+* **Riesgo** (`riesgo.gd`): comparan gente, armas, protección, vida, balas y lo que llevan encima; con eso pelean, rodean, esperan o se van corriendo.
+* **Niveles de equipo** (`equipado.gd`): nuevo, principiante, normal, veterano y chetado, siempre con cosas de la tienda y combinadas entre sí. El nivel cambia también la puntería, el ojo para el riesgo y la técnica (el nuevo
+  entra a los cuartos sin cortar el pastel). Siempre hay un nuevo, que se va armando con lo que encuentra. Los contratos altos traen más veteranos. `PESO`, `G` y `ROL` son las tablas para balancear.
 * **Pelean con esquina:** se agachan, asoman el cuerpo, tiran y se esconden; se retiran, escuchan un momento y siguen; el fantasma tira una granada y desaparece.
 * **Emboscador en la azotea:** a lo sumo uno por incursión y sólo desde los contratos de 8 plantas.
 * **Los que no ves se simulan** (caminan, revisan, pelean y se extraen sin costo de dibujo). Al acercarte ya están donde tenían que estar, con lo que juntaron.

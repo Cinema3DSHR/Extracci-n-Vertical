@@ -711,6 +711,8 @@ func _update_visual(delta: float) -> void:
 	ik.body_right = -mb.x
 	ik.body_up = Vector3.UP
 	xik.puppet = not pose.is_empty()
+	xik.mira = fire_dir() if w != null and w.is_pistol else Vector3.ZERO
+	xik.frente = move_toward(xik.frente, 1.0 if w != null and w.is_pistol and state != State.DEAD and posture != "prone" and (_ik_w > 0.001 or xik.puppet) and _back < 0.5 else 0.0, delta * 6.0)
 	if xik.puppet:
 		xik.puppet_xf = pose.xf
 		xik.puppet_r = pose.get("r", {})
@@ -1001,13 +1003,13 @@ func _back_pose(w: Firearm, hp: Dictionary) -> Dictionary:
 	if float(hp.get("rw", 0.0)) > 0.0 and not (hp.get("r", {}) as Dictionary).is_empty():
 		var tr := smoothstep(0.85, 1.0, _back)
 		if tr > 0.0:
-			var gr: Dictionary = sp.r if not (sp.r as Dictionary).is_empty() else WeaponGrip.hand_frame(sp.xf, w.grip, true, w.is_pistol)
+			var gr: Dictionary = sp.r if not (sp.r as Dictionary).is_empty() else MV.AOP.marco(sp.xf, w, true)
 			res.r = MV.keys([[0.0, gr], [1.0, hp.r]], tr)
 			res.rw = lerpf(maxf(float(sp.rw), 1.0 - tr), float(hp.rw), tr) if float(sp.rw) > 0.0 else float(hp.rw) * tr
 	if float(hp.get("lw", 0.0)) > 0.0 and not (hp.get("l", {}) as Dictionary).is_empty():
 		var tl := smoothstep(0.3, 0.6, _back)
 		if tl > 0.0:
-			var gl: Dictionary = sp.l if not (sp.l as Dictionary).is_empty() else WeaponGrip.hand_frame(sp.xf, w.support, false, w.is_pistol, w.support_kind)
+			var gl: Dictionary = sp.l if not (sp.l as Dictionary).is_empty() else MV.AOP.marco(sp.xf, w, false)
 			res.l = MV.keys([[0.0, gl], [1.0, hp.l]], tl)
 			res.lw = maxf(float(sp.lw), float(hp.lw) * tl)
 	return res
@@ -1323,17 +1325,19 @@ func _agarre(w: Firearm, delta: float) -> void:
 			xik.perfil_l = {}
 			xik.perfil_gatillo = []
 			xik.set_meta("agarre", "")
+		xik.toma = {}
 		return
-	if str(xik.get_meta("agarre", "")) != w.id:
+	if str(xik.get_meta("agarre", "")) != w.id or (not (xik.toma as Dictionary).is_empty() and not w.has_meta(&"toma_r")):
 		var a := agarre_de(w.id)
 		xik.perfil_r = a.get("r", {})
 		xik.perfil_l = a.get("l", {})
 		xik.perfil_gatillo = a.get("r_gatillo", [])
+		xik.tomar(w, MV.AOP.de(character_id, w.id) if w.is_pistol else {})
 		xik.set_meta("agarre", w.id)
 	if inp.fire:
 		_gatillo_t = 0.4
 	_gatillo_t -= delta
-	var on := _gatillo_t > 0.0
+	var on := _gatillo_t > 0.0 or w.is_pistol          # con pistola el índice va siempre adentro del guardamonte (dueño 26/12)
 	xik.gatillo = move_toward(float(xik.gatillo), 1.0 if on else 0.0, delta * 9.0)
 
 ## CAMBIO DE CARGADOR VISIBLE. El arma es UNA malla: el cargador se «saca» con un recorte por caja en el shader (systems/render/
@@ -2004,6 +2008,8 @@ func door_open(d) -> void:
 	var w := weapon()
 	var hp: Vector3 = d.handle_world()
 	var push: Vector3 = d.push_dir_from(global_position)
+	var pu: WeakRef = weakref(d)
+	var abrir := func(): if pu.get_ref(): pu.get_ref().swing(self, false)          # (el piso de la puerta puede haberse descargado mientras la abría)
 	# acercarse: el picaporte tiene que quedar adelante y a la IZQUIERDA del pecho (la mano de apoyo abre; la de tiro no suelta el arma):
 	# ~0,32 m adelante y ~0,2 m a la izquierda del centro; la manija está a 1 m y el hombro a ~1,4 m, así el brazo llega sin estirarse.
 	var f: Vector3 = push
@@ -2015,10 +2021,10 @@ func door_open(d) -> void:
 		var tw := create_tween()
 		tw.tween_property(self, "global_position", stand_at, 0.22)
 	if w == null:
-		_start_proc("puerta_mano", 0.6, {"anim": "button", "speed": 1.6, "events": [[0.5, func(): d.swing(self, false)]]})
+		_start_proc("puerta_mano", 0.6, {"anim": "button", "speed": 1.6, "events": [[0.5, abrir]]})
 		return
 	_start_proc("puerta_mano", 0.75, {"lock": true, "pose": func(k: float) -> Dictionary: return MV.door_hand_pose(self, w, k, hp, push),
-		"events": [[0.45, func(): d.swing(self, false)]]})
+		"events": [[0.45, abrir]]})
 
 ## PATADA: gira y patea con el fusil en las manos (clip medido: el pie llega a la altura de la cadera a los 0,5 s del recorte).
 func door_kick(d) -> void:
@@ -2027,10 +2033,12 @@ func door_kick(d) -> void:
 	var a := ap.get_animation("lab_a_kick_door")
 	var sp := 1.3
 	var dur := (a.length if a else 1.7) / sp
+	var pu: WeakRef = weakref(d)
 	_start_proc("patada", dur, {"anim": "lab_a_kick_door", "speed": sp, "blend": 0.0, "yaw_off": PI,
 		"events": [[0.29, func():
-			Sfx.play("kick", d.global_position, 2.0, 0.8, 20.0, self)
-			d.swing(self, true)]]})
+			if pu.get_ref() == null: return
+			Sfx.play("kick", pu.get_ref().global_position, 2.0, 0.8, 20.0, self)
+			pu.get_ref().swing(self, true)]]})
 
 ## VOLAR: rodilla a tierra, pega la carga en la cerradura (gasta una C4) y se aparta; la carga detona sola y la hoja vuela.
 ## Con ESCOPETA en la mano: entrada balística (dos tiros a la cerradura a quemarropa).
