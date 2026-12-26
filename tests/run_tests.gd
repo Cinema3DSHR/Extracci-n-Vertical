@@ -143,7 +143,22 @@ func t_laboratorio() -> String:
 					falta.append(id + ":" + str(M.zonas[id].amb))
 			err = "zonas sin camino desde el inicio (%d): %s" % [falta.size(), str(falta.slice(0, 6))]
 	if err == "":
-		# cercanía: radio 14, mismo nivel; sin cámara sólo cercanía
+		# lo que se ve (0.99.9): sin cámara se dibuja todo; parada en el puente, algo, pero no todo
+		var n_ve := func() -> int: return M.zonas.values().filter(func(z): return z.mi != null and z.mi.visible).size()
+		M._ver_celda()
+		var sin_cam: int = n_ve.call()
+		var cam := Camera3D.new()
+		add_child(cam)
+		cam.global_position = Vector3(37, 6.2, 5.5)
+		cam.make_current()
+		M._ver_celda()
+		var con_cam: int = n_ve.call()
+		cam.free()
+		if M.ver == null or sin_cam != M.zonas.size() or con_cam < 3 or con_cam > M.zonas.size() / 2:
+			err = "lo que se ve: %d piezas sin cámara y %d desde el puente, de %d" % [sin_cam, con_cam, M.zonas.size()]
+	if err == "":
+		# cercanía (sin la lista de lo que se ve): radio 14, mismo nivel; sin cámara sólo cercanía
+		M.por_vista = false
 		M.radius = 14.0
 		M.set_focus(Vector3(37, 4.6, 5.5))                     # puente (P1)
 		M._cam_fwd = Vector3.ZERO
@@ -188,6 +203,7 @@ func t_laboratorio() -> String:
 					if M.zonas[id].alta and (M.zonas[id].centro as Vector2).x < 8.0:
 						err = "campo visual: no soltó la zona %s al girar (pr %.1f, edad %.1f, foco %s)" % [id, M.prioridad(id, M._focus, M.saltos_desde(M.zona_actual), true, M._cam_fwd, 70.0), Time.get_ticks_msec() * 0.001 - float(M.zonas[id].t), str(M._focus)]
 	if err == "":
+		M.por_vista = true
 		# TODO EN ALTA: al armar se cargan ya las más urgentes; el resto llega por el hilo y no se suelta ninguna al girar
 		M.todo_alta = true
 		M._actualizar(true)

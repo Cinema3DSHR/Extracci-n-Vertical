@@ -482,6 +482,7 @@ func _process(dt: float) -> void:
 		if b == yo:
 			continue
 		if b.vivo and not b.activo:
+			b.a.protegido = maxf(b.a.protegido - dt, 0.0)             # dormido no corre su reloj: llegaba protegido hasta vos y tus primeros tiros no le hacían nada
 			b.lejos(dt)
 	_volver_los_que_tocan(dt)
 	_lod(dt)
@@ -627,6 +628,7 @@ func _cada_segundo() -> void:
 		"caza":
 			if presa != null and presa.vivo:
 				presa.puntos += 1
+				presa_s[presa] = int(presa_s.get(presa, 0)) + 1
 	var meta := float(cfg.meta)
 	if meta <= 0.0 or fin:
 		return
@@ -646,8 +648,10 @@ func _cada_segundo() -> void:
 				_final_solo(b)
 				return
 
+## Los segundos se cuentan aparte: sacados de los puntos, cada tiro a la cabeza valía 25 segundos de presa y la partida se terminaba sola.
+var presa_s := {}
 func segundos_presa(b) -> int:
-	return b.puntos % 100 if b.bajas == 0 else b.puntos - b.bajas * 100
+	return int(presa_s.get(b, 0))
 
 func _por_tiempo() -> void:
 	if equipos():

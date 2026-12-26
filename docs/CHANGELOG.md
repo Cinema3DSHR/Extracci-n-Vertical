@@ -66,6 +66,7 @@ Pedido del dueño (25/12/2026): «¿nuestros mapas de partidas rápidas ya usan 
 - En los tres mapas abiertos se ve casi todo desde cualquier lado: bajan los triángulos, no los dibujos (lo de afuera va en cuatro trozos). Falta ver en el Z2356 si ahí se nota.
 - **La imagen no cambia:** punto por punto contra dibujar todo. La primera pasada encontró una vista del hospital con un cuarto negro por una ventanita; se corrigió (`ver_rapidas.cerrar`) y con los datos finales las 14 combinaciones de mapa, tamaño y largo dan 0 vistas distintas (864 vistas).
 - **Pruebas:** `tests/visibles_rapidas.tscn` (dibujos, triángulos y comparación) y `tests/apariciones.tscn` (3.200 apariciones por mapa en todos los modos: 0 fuera de lugar).
+- **Dos errores de las partidas rápidas** (salieron de medir 98 partidas simuladas para aplicar el reglamento de mapas): (1) un rival recién aparecido y lejos del jugador no perdía nunca la protección de 1,8 s, porque su reloj estaba detenido: llegaba protegido y los primeros tiros no le hacían nada; (2) en LOCALIZÁ Y DESTRUÍ cada tiro a la cabeza contaba como 25 segundos de presa y la partida se terminaba sola. Los comprueba `tests/rapidas.tscn`.
 - Los siete paquetes de mapas se vuelven a bajar una vez.
 
 ### Las piezas del arma, donde se compra
