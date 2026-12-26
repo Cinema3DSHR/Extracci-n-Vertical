@@ -189,11 +189,13 @@ func _pensar(dt: float) -> void:
 			_cubre_t = randf_range(1.6, 3.0)
 	if _cubre_t <= 0.0:
 		_agacha = false
-		if ve and not bool(orden.get("urgente", false)):
+		if ve and not _empuja():
 			return                                           # en tiroteo: lo mueve _pelear
 		var d: Vector3 = orden.get("pos", pos())
 		if orden.get("sigue") != null and orden.sigue.vivo:
 			d = orden.sigue.pos()
+			if orden.has("al"):                                    # la escolta va alrededor, no encima
+				d = nav.punto(maxi(nav.cerca(d + orden.al), 0))
 		elif blanco != null and perdido_t > 0.4 and orden.get("tipo", "") in ["patrulla", "caza"]:
 			d = ult                                            # lo persigue hasta donde lo vio
 		elif _oido != null and orden.get("tipo", "") == "patrulla":
@@ -217,6 +219,10 @@ func _ir(d: Vector3) -> void:
 			break
 	if ri == 0 and ruta.size() > 1 and pos().distance_to(ruta[1]) <= ruta[0].distance_to(ruta[1]) + 0.05:      # ya lo pasó (en una escalera no hay atajo recto que mirar)
 		ri = 1
+
+## Sigue de largo aunque le tiren: va a lo urgente, o le falta poco para meterse en la zona que tiene que tomar (parado en la puerta no se toma nada).
+func _empuja() -> bool:
+	return bool(orden.get("urgente", false)) or (orden.has("entra") and not llego() and pos().distance_to(orden.pos) < float(orden.entra))
 
 func llego() -> bool:
 	return ri >= ruta.size()
@@ -337,7 +343,7 @@ func _pelear(dt: float, dir: Vector3, dist: float, fw: Vector3, w) -> void:
 		_andar(dt, inp)
 		inp.melee = ve and dist < 1.7
 		return
-	if _cubre_t > 0.0 or bool(orden.get("urgente", false)):
+	if _cubre_t > 0.0 or _empuja():
 		_andar(dt, inp)
 	else:
 		_mov_t -= dt
@@ -404,7 +410,7 @@ func lejos(dt: float) -> void:
 		_pensar(0.35)
 		_piensa = randf_range(0.3, 0.42)
 	var p: Vector3 = a.global_position
-	if not ve and ri < ruta.size():
+	if (not ve or _empuja()) and ri < ruta.size():
 		var falta: float = 2.75 * dt * (1.0 if alerta <= 0.0 else 0.8) * a.lastre
 		while falta > 0.0 and ri < ruta.size():
 			var d := ruta[ri] - p
@@ -459,8 +465,15 @@ func lejos(dt: float) -> void:
 		var o: Dictionary = SHOTS.de_arma(w)
 		for _i in int(o.pellets):
 			SHOTS.fire(a.get_tree(), ojo(), dd if int(o.pellets) == 1 else dd.rotated(Vector3.UP, deg_to_rad(randfn(0.0, float(w.stats.spread) * 0.5))) + Vector3.UP * randfn(0.0, 0.02), float(w.stats.damage), a, a.hitbox_rids(), o)
-	elif randf() < clampf(0.62 - dist * 0.014, 0.12, 0.6) * (1.0 - err1 * 6.0):
+	elif randf() < clampf(0.62 - dist * 0.014, 0.12, 0.6) * (1.0 - err1 * 6.0) * (0.6 if blanco.a_cubierto(a.global_position) else 1.0):
 		blanco.herido_lejos(randf_range(26.0, 58.0), self)
+
+## Está parado y tiene algo que lo tapa para el lado de `de`: de lejos le pegan menos (de cerca lo resuelven la bala y la pared).
+func a_cubierto(de: Vector3) -> bool:
+	if ri < ruta.size():
+		return false
+	var i: int = nav.cerca(pos())
+	return i >= 0 and nav.cobertura(i, de - nav.p[i]) > 0
 
 func herido_lejos(dano: float, por) -> void:
 	if not vivo or (a.protegido > 0.0 and m.ap != null):

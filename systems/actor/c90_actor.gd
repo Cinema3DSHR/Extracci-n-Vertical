@@ -1723,7 +1723,7 @@ func _melee_hit(anim_name: String, _dir: float) -> void:
 	for r in get_world_3d().direct_space_state.intersect_shape(q, 16):
 		var c: Object = r.collider
 		if c is Area3D and (c as Area3D).has_meta("actor") and (c as Area3D).get_meta("actor") != self \
-				and not (preload("res://systems/map/c90_shots.gd").fuego_amigo == 0 and preload("res://systems/map/c90_shots.gd").amigos(self, (c as Area3D).get_meta("actor"))):
+				and not (SHOTS.fuego_amigo == 0 and SHOTS.amigos(self, (c as Area3D).get_meta("actor"))):
 			var rank: int = ["head", "neck", "torso", "pelvis", "arm", "leg"].find(str((c as Area3D).get_meta("zone")))
 			if anim_name.begins_with("kick") and rank <= 1:
 				rank += 2

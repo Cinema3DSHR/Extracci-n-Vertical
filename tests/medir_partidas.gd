@@ -2,10 +2,12 @@ extends Node
 ## MEDIR PARTIDAS (reglamento de mapas, R10 a R16): juega solas partidas de cualquier mapa × modo × tamaño × cantidad y anota, una línea de JSON por partida, lo que
 ## hace que un modo ande o frustre. Sirve igual para los mapas que vengan. Los umbrales que deciden si se aprueba están en tools/mapas/ficha.py, no acá.
 ##   godot --headless --path . --fixed-fps 20 tests/medir_partidas.tscn -- <mapa|lab> <chico|-> <variante|-> <modo,modo…> <por equipo,…> <segundos> <salida.jsonl> \
-##       [jugador: persona|parejo|quieto] [semilla]
+##       [jugador: persona|parejo|quieto|cuentas] [semilla[,semilla…]]
 ##  · persona: al jugador lo lleva la cabeza de un bot, dos niveles mejor que los rivales y con las ayudas de siempre (le erran más, le pegan menos).
 ##  · parejo: igual que los demás y sin ayudas; sirve para ver si el MAPA favorece a un lado.
 ##  · quieto: el jugador no se mueve ni tira: se ve qué le pasa al que se queda parado.
+##  · cuentas: nadie tiene cuerpo, los diez pelean con las cuentas de lejos (bot_tactico.lejos), todos iguales. Diez veces más rápido: para juntar muchas partidas y
+##    poder decir algo con margen de error (lados, apariciones, zonas). Con --fixed-fps 10 alcanza.
 ## Una partida que ya está en la salida no se repite (se puede cortar y seguir).
 const GameS := preload("res://systems/core/c90_game.gd")
 const NIVEL := 4
@@ -40,12 +42,14 @@ var lider := 0
 var cambios := 0
 var lento := 0.0
 var _duenio := {}
+var pz := {}                           ## s con alguna zona viva, con alguna peleada (uno adentro y un rival a menos de 6 m) y con los dos equipos adentro
+var juntos := 0.0
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	salida = a[6]
 	quien = a[7] if a.size() > 7 else "persona"
-	var sem := int(a[8]) if a.size() > 8 else 1
+	var sems: PackedStringArray = a[8].split(",") if a.size() > 8 else PackedStringArray(["1"])
 	var hechas := {}
 	if FileAccess.file_exists(salida):
 		for l in FileAccess.get_file_as_string(salida).split("\n", false):
@@ -54,16 +58,19 @@ func _ready() -> void:
 				hechas[q.clave] = true
 	for m in a[3].split(","):
 		for n in a[4].split(","):
-			var clave := "%s|%s|%s|%s|%s|%s|%d" % [a[0], a[1], a[2], m, n, quien, sem]
-			if hechas.has(clave):
-				continue
-			seed(sem * 131 + hash(clave) % 1000)
-			await _jugar(a[0], "" if a[1] == "-" else a[1], "" if a[2] == "-" else a[2], m, int(n), float(a[5]), clave)
+			for q in sems:
+				var sem := int(q)
+				var clave := "%s|%s|%s|%s|%s|%s|%d" % [a[0], a[1], a[2], m, n, quien, sem]
+				if hechas.has(clave):
+					continue
+				seed(sem * 131 + hash(clave) % 1000)
+				await _jugar(a[0], "" if a[1] == "-" else a[1], "" if a[2] == "-" else a[2], m, int(n), float(a[5]), clave)
 	get_tree().quit()
 
 func _jugar(mapa: String, tam: String, vari: String, modo: String, n: int, seg: float, clave: String) -> void:
 	vidas = {}; antes = {}; lista = []; ap = []; bajas = []; pisado = {}; sect = {}; quieto_t = {}; ultimo = {}; trab = []; zonas = {}; fin = {}; rondas = []
 	_ronda_n = -1; _ronda_e = ""; _plantada = false; entregas = 0; mal = {"lleva": 0.0, "suelto": 0.0, "eq": {}}; lider = 0; cambios = 0; lento = 0.0; _duenio = {}
+	pz = {"viva": 0.0, "pelea": 0.0, "dos": 0.0}; juntos = 0.0
 	g = GameS.new()
 	g.map_script = load("res://systems/map/laboratorio_map.gd" if mapa == "lab" else "res://systems/map/mapa_horneado.gd")
 	g.map_estilo = "laboratorio" if mapa == "lab" else "mapa"
@@ -83,8 +90,16 @@ func _jugar(mapa: String, tam: String, vari: String, modo: String, n: int, seg: 
 	g.controller.set_physics_process(false)
 	for b in p.gente:
 		b.destreza(NIVEL + (2 if b == p.yo and quien == "persona" else 0))
-		if quien == "parejo":
+		if quien in ["parejo", "cuentas"]:
 			b.contra_jugador = 1.0
+	if quien == "cuentas":
+		p.max_activos = 0
+		Engine.physics_ticks_per_second = 20                                 # no hay cuerpos que mover: alcanza y sobra
+		g.hud.process_mode = Node.PROCESS_MODE_DISABLED                      # nadie mira la pantalla
+		g.hud.visible = false
+		p.yo.es_jugador = false
+		p.yo.activo = false
+		p.yo.a.process_mode = Node.PROCESS_MODE_DISABLED
 	p.termino.connect(func(q): fin = q)
 	p.baja.connect(func(q, v, _c): bajas.append([p.transcurrido, q.nombre if q != null else "", q.eq if q != null else 0, v.nombre, v.eq]))
 	for i in p.nav.activos:
@@ -108,6 +123,11 @@ func _physics_process(dt: float) -> void:
 		return
 	var y = p.yo
 	if y == null or not y.vivo or not is_instance_valid(g.player):
+		return
+	if quien == "cuentas":
+		y.activo = false
+		y.a.process_mode = Node.PROCESS_MODE_DISABLED
+		y.lejos(dt)
 		return
 	y.tick(dt)
 	var pl = g.player
@@ -187,20 +207,43 @@ func _mirar(dt: float) -> void:
 		else:
 			quieto_t[b] = 0.0
 			ultimo[b] = q
+	# dos del mismo equipo parados uno adentro del otro
+	for i in p.gente.size():
+		var x = p.gente[i]
+		for j in range(i + 1, p.gente.size()):
+			var y = p.gente[j]
+			if x.vivo and y.vivo and p.equipos() and x.eq == y.eq and x.ri >= x.ruta.size() and y.ri >= y.ruta.size() and x.pos().distance_to(y.pos()) < 0.4:
+				juntos += dt
 	# ---- lo que se disputa
+	var alguna := false
+	var alguna_d := false
 	for z in p.zonas_vivas():
 		if not zonas.has(z.id):
-			zonas[z.id] = {"tomas": 0, "disputa": 0.0, "gente": 0.0, "viva": 0.0, "dos": 0}
+			zonas[z.id] = {"tomas": 0, "disputa": 0.0, "gente": 0.0, "viva": 0.0, "cerco": 0.0}
 		var k: Dictionary = zonas[z.id]
 		k.viva += dt
 		var n1 := 0
 		var n2 := 0
+		var c1 := 0
+		var c2 := 0
+		var rr := Rect2(z.rect[0], z.rect[1], z.rect[2] - z.rect[0], z.rect[3] - z.rect[1]).grow(6.0)
 		for b in p.gente:
 			if p.en_zona(b, z):
 				if b.eq == 1: n1 += 1
 				else: n2 += 1
+			if b.vivo and rr.has_point(Vector2(b.pos().x, b.pos().z)) and absf(b.pos().y - z.y) < 1.4:
+				if b.eq == 1: c1 += 1
+				else: c2 += 1
+		if n1 + n2 > 0 and c1 > 0 and c2 > 0:                                # hay alguien adentro y un rival a menos de 6 m: se está peleando por ella
+			k.cerco += dt
+			alguna = true
 		if n1 + n2 > 0: k.gente += dt
-		if n1 > 0 and n2 > 0: k.disputa += dt
+		if n1 > 0 and n2 > 0:
+			k.disputa += dt
+			alguna_d = true
+	pz.viva += dt * int(not p.zonas_vivas().is_empty())
+	pz.pelea += dt * int(alguna)
+	pz.dos += dt * int(alguna_d)
 	for z in p.zonas:
 		var de: int = _duenio.get(z.id, z.duenio)
 		if z.duenio != de:
@@ -272,11 +315,11 @@ func _anotar(clave: String, mapa: String, tam: String, vari: String, modo: Strin
 		"sectores": sect.size(), "pisados": sect.keys().filter(func(k): return pisado.get(k, 0.0) > 0.5).size(), "trabados": trab,
 		"yo": {"vidas": mio.size(), "bajas": p.yo.bajas, "muertes": p.yo.muertes, "r15": pronto.call(mio.filter(func(v): return not v.ini)).size(), "vuelta": _med(con.call(mio.filter(func(v): return not v.ini))),
 			"vida": _med(mio.filter(func(v): return v.vida >= 0.0).map(func(v): return v.vida)), "primer": mio[0].contacto if not mio.is_empty() else -1.0},
-		"zonas": zonas, "rondas": rondas, "maletin": mal, "tabla": tabla, "cpu": snappedf(cpu, 0.1)}
+		"zonas": zonas, "pz": pz, "juntos": snappedf(juntos, 0.1), "rondas": rondas, "maletin": mal, "tabla": tabla, "cpu": snappedf(cpu, 0.1)}
 	if p.has_method("medir"):
 		r["extra"] = p.medir()
 	for k in zonas:
-		for j in ["disputa", "gente", "viva"]:
+		for j in ["disputa", "cerco", "gente", "viva"]:
 			zonas[k][j] = snappedf(zonas[k][j], 0.1)
 	var f := FileAccess.open(salida, FileAccess.READ_WRITE) if FileAccess.file_exists(salida) else FileAccess.open(salida, FileAccess.WRITE)
 	f.seek_end()

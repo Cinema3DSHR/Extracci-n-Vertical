@@ -15,9 +15,10 @@ const TOPE := 110                        ## candidatos por mapa, como mucho
 const SECTOR := 7.0                      ## m
 const CERCA := 10.0                      ## m: con un rival más cerca que esto no se vuelve si hay otra
 const JUSTO := 17.0                      ## m: de acá para arriba un rival ya no molesta
+const ALCANCE := 28.0                    ## m caminando: un rival a menos que esto llega (o se lo cruza) antes de los cinco segundos
 const LEJOS := 34.0                      ## m: más lejos que esto, se pierde tiempo caminando
 const MARGEN := 12.0                     ## puntos por debajo del mejor que todavía entran en el sorteo
-const MIRA := 45.0                       ## m: hasta dónde importa que lo vean
+const MIRA := 60.0                       ## m: hasta dónde importa que lo vean
 
 var m                                    ## partida.gd
 var nav
@@ -26,6 +27,9 @@ var base_de := {}                        ## "A" / "B" → lugar
 var usados: Array = []                   ## [lugar, momento, quién, qué]: 0 apareció · 1 cayó
 var tiros: Array = []                    ## [lugar, momento] de los últimos tiroteos
 var vuelta := false                      ## las bases están dadas vuelta (sólo para reaparecer)
+var vueltas := 0                         ## cuántas veces se eligió lugar, cuántas quedó un rival a menos de CERCA y cuántas de ésas había otro posible (tests/medir_partidas)
+var cerca := 0
+var cerca_pudiendo := 0
 var _vuelta_t := -99.0
 var _tomada := 0.0
 var _puestos := {}                       ## al empezar: quién ya tiene lugar
@@ -207,13 +211,24 @@ func lugar(b) -> Vector3:
 		ok.sort_custom(func(x, y): return x[0] > y[0])
 		var e: Array = _sorteo(ok)
 		p = e[1].p
-		if _ocupado(b, p) or (ok.size() > 1 and _lo_ven(b, p + Vector3(0, 1.3, 0)) > float(e[2]) + 1.0):      # mientras lo pensaba, alguien se asomó
+		if _ocupado(b, p) or (ok.size() > 1 and _cerca(b, p) < CERCA and ok.any(func(x): return x[1] != e[1] and _cerca(b, x[1].p) >= CERCA)) or (ok.size() > 1 and _lo_ven(b, p + Vector3(0, 1.3, 0)) > float(e[2]) + 1.0):      # mientras lo pensaba, alguien se asomó
 			ok.erase(e)
 			continue
 		break
 	p = _libre(b, p)
+	vueltas += 1
+	if _cerca(b, p) < CERCA:                                       # para medir: con un rival a menos de 10 m, ¿había otro lugar bueno?
+		cerca += 1
+		cerca_pudiendo += int(ok.any(func(e): return float(e[2]) <= 0.0 and _cerca(b, e[1].p) >= CERCA and not _ocupado(b, e[1].p)))
 	usados.append([p, m.transcurrido, b, 0])
 	return p
+
+func _cerca(b, p: Vector3) -> float:
+	var md := 99.0
+	for o in m.gente:
+		if o.vivo and o.eq != b.eq and o.a != null:
+			md = minf(md, o.pos().distance_to(p))
+	return md
 
 func _sorteo(ok: Array) -> Array:
 	var tope: float = ok[0][0]
@@ -268,7 +283,7 @@ func _liviano(b, s: Dictionary) -> float:
 			if not m.equipos():
 				v -= maxf(14.0 - d, 0.0) * 1.6                    # todos contra todos: cuenta cuánta gente hay alrededor, no sólo el más cercano
 	if md < CERCA:
-		v -= 60.0
+		v -= 150.0                                                # sólo si no queda otra
 	elif md < JUSTO:
 		v -= (JUSTO - md) * 5.0
 	elif md > LEJOS and md < 99.0:
@@ -302,32 +317,29 @@ func _liviano(b, s: Dictionary) -> float:
 func _pesado(b, s: Dictionary) -> Array:
 	var ven := _lo_ven(b, s.p + Vector3(0, 1.3, 0))
 	var r := ven
-	var q = _rival_cerca(b, s.p)
-	if q != null:
+	for q in _rivales_cerca(b, s.p):
 		var d: float = q.pos().distance_to(s.p)
-		if d < 26.0:
+		if d < ALCANCE:
 			var c: PackedVector3Array = nav.camino(q.pos(), s.p)
 			var l := 0.0
 			for i in range(1, c.size()):
 				l += c[i].distance_to(c[i - 1])
-			if c.size() > 1 and l < 16.0:                          # a la vuelta de la pared: en cuatro segundos está encima
-				r += (16.0 - l) * 4.0
+			if c.size() > 1 and l < ALCANCE:                       # caminando los dos se encuentran en l / 6 segundos: con menos de cinco, volver es volver a caer
+				r += (ALCANCE - l) * 2.2 + maxf(16.0 - l, 0.0) * 2.5
 			elif l > d * 1.8:                                      # cerca en línea recta pero lejos caminando: es buen lugar
 				r -= 6.0
 	return [r, ven]
 
-func _rival_cerca(b, p: Vector3):
-	var q = null
-	var md := 1e9
+## Los dos rivales más cercanos.
+func _rivales_cerca(b, p: Vector3) -> Array:
+	var l := []
 	for o in m.gente:
 		if o.vivo and o.eq != b.eq and o.a != null:
-			var d: float = o.pos().distance_squared_to(p)
-			if d < md:
-				md = d
-				q = o
-	return q
+			l.append([o.pos().distance_squared_to(p), o])
+	l.sort_custom(func(x, y): return x[0] < y[0])
+	return l.slice(0, 2).map(func(e): return e[1])
 
-## Lo que resta que haya rivales con línea de tiro a ese punto (0 = no lo ve nadie). De cerca pesa más, y más si ya está mirando para ese lado. Como mucho 5 rayos.
+## Lo que resta que haya rivales con línea de tiro a ese punto (0 = no lo ve nadie). De cerca pesa más, y más si ya está mirando para ese lado. Un rayo por rival.
 func _lo_ven(b, p: Vector3) -> float:
 	var l := []
 	for o in m.gente:
@@ -337,13 +349,13 @@ func _lo_ven(b, p: Vector3) -> float:
 				l.append([d, o])
 	l.sort_custom(func(x, y): return x[0] < y[0])
 	var n := 0.0
-	for i in mini(l.size(), 5):
+	for i in l.size():
 		var o = l[i][1]
 		var ojo: Vector3 = o.pos() + Vector3(0, 1.55, 0)
 		if m.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(ojo, p, 1 | 16)).is_empty():
 			var d := sqrt(l[i][0])
 			var dir := p - ojo
-			n += (60.0 if d < 18.0 else 45.0) + (12.0 if Vector2(dir.x, dir.z).normalized().dot(Vector2(o.a.aim_dir.x, -o.a.aim_dir.y)) > 0.5 else 0.0)
+			n += (100.0 if d < 18.0 else (80.0 if d < 40.0 else 60.0)) + (12.0 if Vector2(dir.x, dir.z).normalized().dot(Vector2(o.a.aim_dir.x, -o.a.aim_dir.y)) > 0.5 else 0.0)
 	return n
 
 ## Hasta dónde llegan los propios, de −1 (la base) a 1: se vuelve detrás de eso.

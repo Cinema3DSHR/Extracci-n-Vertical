@@ -52,19 +52,21 @@ static func _malla() -> ArrayMesh:
 				st.add_vertex(q[0] + Vector3(0, 0, z))
 	return st.commit()
 
-func cayo(b, _por, _info: Dictionary) -> void:
+func cayo(b, por, _info: Dictionary) -> void:
 	var p: Vector3 = b.pos()
 	var i: int = m.nav.cerca(p)
 	if i < 0:
 		i = m.nav.a.get_closest_point(p)
 	if i < 0:
 		return
-	chapas.append({"p": m.nav.p[i], "eq": b.eq, "t": DURA, "de": b.nombre})
+	chapas.append({"p": m.nav.p[i], "eq": b.eq, "t": DURA, "de": b.nombre, "por": por, "niega": m._rng.randf() < 0.4})
 	if chapas.size() > MAXIMO:
 		chapas.pop_front()
 	for o in m.gente:                                          # los que estén cerca lo piensan de nuevo ya
 		if o.vivo and o.pos().distance_to(p) < 16.0:
 			o.orden_t = minf(o.orden_t, m._rng.randf_range(0.2, 0.9))
+	if por != null and por.vivo:                               # el que lo bajó va a buscar lo suyo
+		por.orden_t = minf(por.orden_t, 0.3)
 
 func tic(dt: float) -> void:
 	_t += dt
@@ -77,7 +79,7 @@ func tic(dt: float) -> void:
 		_busca = 0.1
 		for c in chapas.duplicate():
 			for b in m.gente:
-				if b.vivo and b.pos().distance_squared_to(c.p) < RADIO * RADIO:
+				if b.vivo and b.pos().distance_squared_to(c.p) < RADIO * RADIO and (b.eq != c.eq or b == m.yo or b.orden.get("chapa") == c):      # un compañero que sólo pasa por arriba no la niega
 					_levanta(b, c)
 					break
 	var mm := _mm.multimesh
@@ -105,18 +107,22 @@ func _levanta(b, c: Dictionary) -> void:
 
 func orden(b) -> Dictionary:
 	var mejor := {}
-	var md := 24.0
+	var md := 38.0
 	for c in chapas:
 		var d: float = b.pos().distance_to(c.p) + absf(b.pos().y - (c.p as Vector3).y) * 3.0
-		if c.eq == b.eq:                                       # negar la de un compañero, sólo si queda a mano: lo que da puntos es la del rival
-			d = d * 1.6 + 5.0
+		if c.eq == b.eq:                                       # negar la de un compañero: a veces, y sólo si queda a mano (si la niegan siempre, nadie suma)
+			if not c.niega or d > 9.0:
+				continue
+			d = d * 1.5 + 6.0
+		elif c.por == b:
+			d *= 0.6
 		for o in m.gente:                                      # si ya va otro más cerca, que vaya ése
 			if o != b and o.vivo and o.eq == b.eq and o.orden.get("chapa") == c:
 				d += 14.0
 		if d < md:
 			md = d
 			mejor = c
-	return {} if mejor.is_empty() else m._orden("chapa", mejor.p, 0.5, {"chapa": mejor})
+	return {} if mejor.is_empty() else m._orden("chapa", mejor.p, 0.5, {"chapa": mejor, "entra": 5.0})
 
 func orden_vale(_b, o: Dictionary) -> bool:
 	return not o.has("chapa") or o.chapa in chapas

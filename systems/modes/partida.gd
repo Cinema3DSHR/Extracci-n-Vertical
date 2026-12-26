@@ -26,6 +26,7 @@ const ARMAS := ["m4a1", "ak47", "mp5_1", "g36c", "scarh", "p90"]
 const COLOR := {0: Color(0.86, 0.88, 0.9), 1: Color(0.36, 0.72, 1.0), 2: Color(1.0, 0.42, 0.32)}
 const ACTIVA_M := 13.0                       ## a esta distancia el cuerpo está siempre vivo
 const MAX_ACTIVOS := 7
+var max_activos := MAX_ACTIVOS                ## cuerpos de bots animados a la vez (tests/medir_partidas lo pone en 0 para jugar todo con cuentas)
 const CUERPO_S := 9.0                        ## s que queda el caído antes de volver a usarse
 
 static var _datos := {}
@@ -637,7 +638,7 @@ func _lod(dt: float) -> void:
 	l.sort_custom(func(x, y): return x[0] < y[0])
 	for i in l.size():
 		var b = l[i][1]
-		var on := i < MAX_ACTIVOS
+		var on := i < max_activos
 		if on != b.activo:
 			b.activo = on
 			b.a.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
@@ -671,6 +672,8 @@ func _tomar(z: Dictionary, dt: float) -> void:
 		if en_zona(b, z):
 			n[b.eq] = n.get(b.eq, 0) + 1
 	z.pelea = n[1] > 0 and n[2] > 0
+	if int(z.duenio) != 0 and n[3 - int(z.duenio)] > 0 and int(z.get("n%d" % (3 - int(z.duenio)), 0)) == 0:
+		_a_defender(z)
 	z.n1 = n[1]
 	z.n2 = n[2]
 	if z.pelea or (n[1] == 0 and n[2] == 0):
@@ -689,6 +692,16 @@ func _tomar(z: Dictionary, dt: float) -> void:
 		for b in gente:
 			if b.eq == z.duenio and en_zona(b, z):
 				b.puntos += 150
+
+## Se le metieron a un equipo en lo suyo: los dos más cercanos que no estén en otra pelea dejan lo que hacían y van a sacarlos.
+func _a_defender(z: Dictionary) -> void:
+	var l: Array = gente.filter(func(b): return b != yo and b.vivo and b.eq == int(z.duenio) and not b.ve and not en_zona(b, z) and b.orden.get("zona") != z)
+	l.sort_custom(func(a, b): return a.pos().distance_squared_to(z.c) < b.pos().distance_squared_to(z.c))
+	for b in l.slice(0, 2):
+		b.orden = orden_zona(b, z)
+		b.orden_t = _rng.randf_range(6.0, 9.0)
+		b._destino = Vector3.INF                               # que rehaga el camino en el próximo pensamiento
+		b.ri = b.ruta.size()
 
 const COLINA_S := 60.0
 const COLINA_AVISO := 10.0
@@ -854,7 +867,7 @@ func _ronda_nueva(primera := false) -> void:
 	var tramo := maxi(int(float(cfg.meta)) - 1, 1)             # se cambia de lado cuando alguien puede estar a una de ganar, no siempre en la cuarta
 	var at := 1 if ((n - 1) / tramo) % 2 == 0 else 2
 	var cambio: bool = not primera and at != int(ronda.ataca)
-	ronda = {"n": n, "ataca": at, "t": float(cfg.min) * 60.0, "estado": "libre", "plantada": null, "bt": 0.0, "prog": {}, "espera": 0.0, "lleva": null,
+	ronda = {"n": n, "ataca": at, "t": float(cfg.min) * 60.0, "estado": "libre", "plantada": null, "bt": 0.0, "prog": {}, "espera": 0.0, "lleva": null, "alarma": -1, "alarma_t": 0.0,
 		"sitio": _rng.randi() % maxi(sitios().size(), 1)}
 	if not primera:
 		_lados = {1: "A", 2: "B"} if at == 1 else {1: "B", 2: "A"}
@@ -901,6 +914,7 @@ func _bomba(dt: float) -> void:
 			_fin_ronda(at, "DEFENSORES ELIMINADOS")
 		elif ronda.t <= 0.0:
 			_fin_ronda(de, "SE TERMINÓ EL TIEMPO")
+		_alarma(de, dt)
 		for s in sitios():
 			_accion_bomba(at, s, 3.5, dt, func(b):
 				ronda.estado = "plantada"
@@ -927,6 +941,26 @@ func _bomba(dt: float) -> void:
 			_accion_bomba(de, ronda.plantada, 5.0, dt, func(b):
 				b.puntos += 250
 				_fin_ronda(de, "CARGA DESACTIVADA"))
+
+## Los que defienden se avisan: si uno está a los tiros cerca de un sitio, a los dos segundos los demás dejan el otro y van a ayudar.
+func _alarma(de: int, dt: float) -> void:
+	if int(ronda.alarma) >= 0:
+		return
+	var ss := sitios()
+	var k := -1
+	for b in gente:
+		if b.vivo and b.eq == de and b.ve:
+			for i in ss.size():
+				if b.pos().distance_to(ss[i].c) < 14.0 and (k < 0 or b.pos().distance_to(ss[i].c) < b.pos().distance_to(ss[k].c)):
+					k = i
+	if k < 0:
+		return
+	ronda.alarma_t += dt
+	if float(ronda.alarma_t) > 2.0:
+		ronda.alarma = k
+		for b in gente:
+			if b.eq == de:
+				b.orden_t = minf(b.orden_t, _rng.randf_range(0.1, 1.2))
 
 func _accion_bomba(eq: int, s: Dictionary, seg: float, dt: float, hecho: Callable) -> void:
 	for b in gente:
@@ -1023,6 +1057,28 @@ func _orden(tipo: String, p: Vector3, radio := 1.0, extra := {}) -> Dictionary:
 	o.merge(extra)
 	return o
 
+## Un punto cerca de ahí donde no haya parado (ni esté por pararse) uno de los propios: dos en el mismo lugar se ven uno adentro del otro.
+## `a_la_vista`: además, desde donde se vea ese lugar (el que cuida un sitio desde el cuarto de al lado no cuida nada).
+func _hueco(b, c: Vector3, r: float, a_la_vista := false) -> Vector3:
+	var q: Vector3 = nav.azar_cerca(c, r)
+	for k in 12 if a_la_vista else 5:
+		if _suelto(b, q) and (not a_la_vista or _cuida(q, c, k < 7)):
+			break
+		q = nav.azar_cerca(c, r)
+	return q
+
+## Desde `q` se cuida `c`: lo ve y, si se puede pedir, tiene algo al lado donde cubrirse.
+func _cuida(q: Vector3, c: Vector3, con_reparo: bool) -> bool:
+	if con_reparo and nav.cob[maxi(nav.cerca(q), 0)] == 0:
+		return false
+	return espacio().intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3(0, 1.5, 0), c + Vector3(0, 0.9, 0), 1 | 16)).is_empty()
+
+func _suelto(b, q: Vector3) -> bool:
+	for o in gente:
+		if o != b and o.vivo and o.eq == b.eq and (o.pos().distance_to(q) < 1.1 or (o != yo and (o.orden.get("pos", Vector3.INF) as Vector3).distance_to(q) < 1.1)):
+			return false
+	return true
+
 ## Ir a esa zona: los primeros, adentro; si ya hay dos propios sosteniéndola, los demás se plantan en los accesos en vez de amontonarse.
 func orden_zona(b, z: Dictionary) -> Dictionary:
 	var adentro := 0
@@ -1030,10 +1086,16 @@ func orden_zona(b, z: Dictionary) -> Dictionary:
 		if o != b and o.eq == b.eq and o.vivo and (en_zona(o, z) or (o != yo and o.orden.get("zona") == z and not o.orden.get("cubre", false))):
 			adentro += 1
 	if z.duenio == b.eq and adentro >= 2 and not z.pelea:
-		return _orden("zona", nav.azar_cerca(z.c, maxf(float(z.rect[2]) - float(z.rect[0]), float(z.rect[3]) - float(z.rect[1])) * 0.5 + 4.0), 1.0, {"zona": z, "cubre": true})
-	var c := Vector3(_rng.randf_range(z.rect[0] + 0.4, z.rect[2] - 0.4), z.y, _rng.randf_range(z.rect[1] + 0.4, z.rect[3] - 0.4))
-	var i: int = nav.cerca(c)
-	return _orden("zona", nav.p[i] if i >= 0 else z.c, 0.8, {"zona": z})
+		return _orden("zona", _hueco(b, z.c, maxf(float(z.rect[2]) - float(z.rect[0]), float(z.rect[3]) - float(z.rect[1])) * 0.5 + 4.0), 1.0, {"zona": z, "cubre": true})
+	var i := -1
+	for _k in 5:
+		i = nav.cerca(Vector3(_rng.randf_range(z.rect[0] + 0.4, z.rect[2] - 0.4), z.y, _rng.randf_range(z.rect[1] + 0.4, z.rect[3] - 0.4)))
+		if i >= 0 and _suelto(b, nav.p[i]):
+			break
+	var o := _orden("zona", nav.p[i] if i >= 0 else z.c, 0.8, {"zona": z})
+	if z.duenio != b.eq or z.pelea:
+		o["entra"] = _rng.randf_range(7.0, 16.0)
+	return o
 
 func orden_para(b) -> Dictionary:
 	if regla != null:
@@ -1053,23 +1115,29 @@ func orden_para(b) -> Dictionary:
 					if b.eq != atacan():
 						if b == primero:
 							return _orden("accion", ronda.plantada.c, 0.6)
-						return _orden("zona", nav.azar_cerca(ronda.plantada.c, 5.0), 1.0)
-					return _orden("zona", nav.azar_cerca(ronda.plantada.c, 8.0), 1.0)
+						return _orden("zona", _hueco(b, ronda.plantada.c, 5.0), 1.0)
+					return _orden("zona", _hueco(b, ronda.plantada.c, 8.0), 1.0)
 				if b.eq == atacan():
 					var s: Dictionary = ss[int(ronda.sitio) % ss.size()]
 					if b == _mas_cerca(b.eq, s.c):
 						return _orden("accion", s.c, 0.6)
-					return _orden("zona", nav.azar_cerca(s.c, 6.0), 1.0)
-				var k: int = gente.find(b) % ss.size()
-				return _orden("zona", nav.azar_cerca(ss[k].c, 6.5), 1.0)
+					if _puesto(b) >= 3 and ronda.t > float(cfg.min) * 30.0:            # de cinco van tres; los otros aprietan por el otro sitio, así no se lo dejan solo
+						s = ss[(int(ronda.sitio) + 1) % ss.size()]
+					return _orden("zona", _hueco(b, s.c, 6.0), 1.0)
+				var k: int = _puesto(b) % ss.size()
+				if int(ronda.alarma) >= 0 and _puesto(b) != 4:             # se sabe por dónde vienen: van todos ahí menos uno, que cuida el otro
+					k = int(ronda.alarma)
+				return _orden("zona", _hueco(b, ss[k].c, 6.5, true), 1.0)
 		"maletin":
 			var l = maletin.lleva
 			if l == b:
 				return _orden("base", base(b.eq), 0.8, {"urgente": b.pos().distance_to(base(b.eq)) < 14.0})
 			if l == null:
-				return _orden("maletin", maletin.pos, 0.4)
+				if b == _mas_cerca(b.eq, maletin.pos) or b.pos().distance_to(maletin.pos) < 5.0:
+					return _orden("maletin", maletin.pos, 0.4)
+				return _orden("zona", _hueco(b, maletin.pos, 7.0), 1.0)      # el resto cubre al que lo va a buscar
 			if l.eq == b.eq:
-				return _orden("escolta", l.pos(), 3.0, {"sigue": l, "persona": l})
+				return _orden("escolta", l.pos(), 1.0, {"sigue": l, "persona": l, "al": Vector3(2.4, 0, 0).rotated(Vector3.UP, TAU * float(gente.find(b) % 5) / 5.0)})
 			return _orden("caza", l.pos(), 2.0, {"sigue": l, "persona": l})
 		"caza":
 			if presa == b:
@@ -1104,8 +1172,11 @@ func orden_para(b) -> Dictionary:
 		if v > mv:
 			mv = v
 			mejor = c
-	var j: int = nav.cerca(mejor)
-	return _orden("patrulla", nav.p[j] if j >= 0 else mejor, 1.5)
+	return _orden("patrulla", _hueco(b, mejor, 2.2), 1.2)
+
+## Qué número es en su equipo (0, 1, 2…).
+func _puesto(b) -> int:
+	return gente.filter(func(o): return o.eq == b.eq).find(b)
 
 func _mas_cerca(eq: int, p: Vector3) -> Variant:
 	var r = null
@@ -1156,7 +1227,9 @@ func _zona_para(b) -> Dictionary:
 			v += 24.0                                           # nos la están sacando
 		elif cuida:
 			v += 12.0
-		v -= b.pos().distance_to(z.c) * 0.35 + (maxi(asignados - 1, 0) * 7.0 if zs.size() > 1 else 0.0)       # de a dos: uno solo no toma nada
+		if z.pelea:
+			v += 18.0                                           # donde ya se está peleando hace falta uno más
+		v -= b.pos().distance_to(z.c) * 0.25 + (maxi(asignados - 1, 0) * 6.0 if zs.size() > 1 else 0.0) - (6.0 if asignados == 1 else 0.0)       # de a dos: uno solo no toma nada
 		v += _rng.randf() * 6.0
 		if v > mv:
 			mv = v
@@ -1166,6 +1239,9 @@ func _zona_para(b) -> Dictionary:
 ## Para tests/medir_partidas: lo propio del modo, en números.
 func medir() -> Dictionary:
 	var r := {"subita": subita, "vuelta": ap != null and ap.vuelta}
+	if ap != null:
+		r["cerca"] = ap.cerca
+		r["cerca_pudiendo"] = ap.cerca_pudiendo
 	if regla != null:
 		r.merge(regla.medir())
 	return r

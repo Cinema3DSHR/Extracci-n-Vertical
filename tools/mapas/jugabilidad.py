@@ -8,16 +8,23 @@ Claves que lee systems/modes/partida.gd (en la raíz del mapa o adentro de taman
 import json, os
 
 RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
-Z = lambda id, n, rect, y: {"id": id, "n": n, "rect": rect, "y": y}
 EQ = lambda y, a, b, ya=90, yb=270: {"A": {"yaw": ya, "y": y, "puntos": a}, "B": {"yaw": yb, "y": y, "puntos": b}}
 
+# zonas agrandadas hasta la pared del ambiente (adentro de 5 × 5 m no entran dos equipos: la zona se tomaba o se perdía, nunca se peleaba): {mapa: {zona: rect}}
+ZONAS = {
+    "represa": {"A": [-17.6, 9.5, -10.4, 15.1], "C": [10.4, 9.5, 17.6, 15.1], "B": [-4.4, 0.6, 4.4, 8.6]},
+    "petrolera": {"A": [-15.3, 8.2, -5.9, 13.3], "C": [5.9, -13.3, 15.3, -8.2]},
+    "barco": {"A": [-23.5, -3.8, -10.5, 3.8], "C": [10.5, -3.8, 23.5, 3.8]},
+    "hospital": {"A": [-12.5, -15.5, -0.7, -10.1], "C": [0.7, 10.1, 12.5, 15.5], "D": [-6.5, -15.5, 6.5, -7.5], "E": [-6.5, 7.5, 6.5, 15.5]},
+    "laboratorio": {"A": [11.5, 19.5, 22.5, 28.0], "C": [51.5, 19.5, 62.5, 28.0]},
+}
 # mapa → {raíz: {…}, chico: {…}}
 QUE = {
     "represa": {
         # las bases se veían de punta a punta por los patios (4 de 64 pares): corridas atrás del galpón
         "raiz": {"equipos": EQ(0.0, [[-34.0, 8.1], [-32.0, 8.1], [-33.0, 9.1], [-34.0, 6.1], [-32.0, 6.1], [-36.0, 6.1], [-32.0, 10.1], [-34.0, 10.1]],
                                     [[34.0, 8.1], [32.0, 8.1], [33.0, 9.1], [34.0, 6.1], [32.0, 6.1], [36.0, 6.1], [32.0, 10.1], [34.0, 10.1]]),
-                 "juego": {"conquista": ["A", "B", "C"], "colina": ["B", "D", "A", "C", "F"]}},
+                 "juego": {"conquista": ["A", "D", "C"], "colina": ["B", "D", "A", "C", "F"]}},
         # el tamaño chico arrancaba con un solo punto por equipo y los dos se veían: seis personas empezaban a los tiros antes de moverse
         "chico": {"equipos": EQ(0.0, [[-17.0, 17.0], [-15.9, 16.1], [-15.9, 18.0], [-17.0, 19.0]], [[14.9, 17.0], [15.9, 15.9], [16.3, 18.0], [13.9, 16.0]]),
                   "juego": {"conquista": ["A", "B", "C"], "colina": ["B", "D", "A", "C", "F"]}},
@@ -55,12 +62,20 @@ QUE = {
                              "juego": {"conquista": ["A", "B", "C"], "colina": ["B", "A", "D", "C", "E"]}}},
 }
 
+# el tren tiene un solo pasillo y las dos bases se veían de punta a punta por él (49 de 49 pares): arrancan del lado de los asientos, fuera de esa línea
+TREN = [[29.0, -1.1], [29.0, -0.1], [27.0, -0.1], [27.0, -1.1], [31.0, -0.1], [25.0, -1.6], [32.0, -0.1]]
+def tren(vagones):
+    s = (vagones - 5) * 7.5
+    return {"raiz": {"equipos": EQ(0.0, [[-x - s, z] for x, z in TREN], [[x + s, z] for x, z in TREN])}}
 
-def poner(f, q):
+
+def poner(f, q, zonas):
     b = open(f).read(); d = json.loads(b)
     d.update(q.get("raiz", {}))
     for t, x in q.items():
         if t != "raiz": d["tamanos"][t].update(x)
+    for z in d["captura"]:
+        if str(z["id"]) in zonas: z["rect"] = zonas[str(z["id"])]
     ids = {str(z["id"]) for z in d["captura"]}
     for x in [d] + list(d.get("tamanos", {}).values()):
         for k, l in x.get("juego", {}).items():
@@ -73,4 +88,6 @@ def poner(f, q):
 
 if __name__ == "__main__":
     for m, q in QUE.items():
-        poner(f"{RAIZ}/data/maps/laboratorio.json" if m == "laboratorio" else f"{RAIZ}/assets/mapas/{m}/mapa.json", q)
+        poner(f"{RAIZ}/data/maps/laboratorio.json" if m == "laboratorio" else f"{RAIZ}/assets/mapas/{m}/mapa.json", q, ZONAS.get(m, {}))
+    for v in (5, 7, 9, 11):
+        poner(f"{RAIZ}/assets/mapas/tren/mapa_{v}.json", tren(v), {})
