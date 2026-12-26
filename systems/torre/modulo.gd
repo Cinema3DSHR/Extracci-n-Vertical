@@ -171,7 +171,7 @@ func cerca(q: Vector3) -> int:
 				for dz in range(-r, r + 1):
 					for i in nav.celdas.get(c + Vector3i(dx, dy, dz), PackedInt32Array()):
 						var dd := pts[i].distance_squared_to(q) + absf(pts[i].y - q.y) * 2.0
-						if dd < md:
+						if dd < md and not nav.a.is_point_disabled(i):      # tapado: hay un auto encima
 							md = dd
 							mejor = i
 		if mejor >= 0:

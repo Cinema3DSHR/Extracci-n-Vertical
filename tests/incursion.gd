@@ -20,7 +20,7 @@ func _ready() -> void:
 	var sem := int(a[3]) if a.size() > 3 else 7
 	seed(sem)
 	g = GameS.new()
-	g.map_script = load("res://systems/torre/torre_map.gd")
+	g.map_script = load("res://systems/torre/%s.gd" % ("mundo_map" if plantas == 29 else "torre_map"))              # 29 = MERIDIANO
 	g.map_estilo = "mapa"
 	g.map_id = "nightfall"
 	g.map_variante = "%d:%d" % [plantas, sem]

@@ -20,7 +20,7 @@ def nave(M, lado, norte, medio, est_m, letra):
         for x, q in fila.items():
             plaza(M, x, z, 0, num, z0, z1); q = q if isinstance(q, tuple) else (q, 90 if fila is norte or r.random() < 0.5 else 270); t, rot = q
             if fila is norte: tope(M, x, -12.0); M.cartel(letra + "%02d" % num, x, -ZL + 0.115, 2.05, 0, 0.62, 0.26, "cartel_negro")
-            if t is None: plazas.append({"c": [x, 0, z], "r": rot, "n": letra + "%02d" % num}); M.pintado(letra + "%02d" % num, x, z, 0, 1.3, 0.7, 0)
+            if t is None: cx = {c - x for c, cz in COL[lado] if z0 - 0.5 < cz < z1 + 0.5 and abs(c - x) < 1.75}; plazas.append({"c": [round(x - sum((1.75 - abs(q)) * (1 if q > 0 else -1) for q in cx) if len(cx) else x, 2), 0, z], "r": rot, "n": letra + "%02d" % num}); M.pintado(letra + "%02d" % num, x, z, 0, 1.3, 0.7, 0)
             else: F.auto(M, x, z, 0, rot, AUT[k % 6], t); k += 1
             num += 1
     for x, z in COL[lado]: columna(M, x, z, letra, est_m)

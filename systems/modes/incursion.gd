@@ -17,6 +17,7 @@ const ESC := preload("res://systems/ai/escuadra.gd")
 const EQ := preload("res://systems/ai/equipado.gd")
 const BOTIN := preload("res://systems/torre/botin.gd")
 const HELI := preload("res://systems/torre/helicoptero.gd")
+const SALIDAS := preload("res://systems/modes/salidas.gd")
 const MANO := preload("res://systems/torre/mano.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PLAN := preload("res://systems/torre/plan.gd")
@@ -31,6 +32,7 @@ const ULTIMO_S := 80.0                         ## s antes del final en que viene
 var torre
 var botin
 var heli
+var salidas                                    ## systems/modes/salidas.gd: las otras maneras de irse (los autos del estacionamiento)
 var mano
 var contrato: Array = []                       ## [nivel, plantas, bots, minutos, multiplicador, nombre]
 var mult := 1.0
@@ -134,6 +136,11 @@ func armar(jugador) -> void:
 	heli.torre = torre
 	torre.add_child(heli)
 	heli.cambio.connect(_heli_cambio)
+	salidas = SALIDAS.new()
+	salidas.inc = self
+	salidas.torre = torre
+	salidas.armar(_rng)
+	add_child(salidas)
 	mano = MANO.new()
 	mano.inc = self
 	mano.torre = torre
@@ -1008,7 +1015,7 @@ func _fin_inc(res: String, por = null) -> void:
 		return
 	fin = true
 	var p = yo.a
-	var r := {"res": res, "gano": res == "extraido", "mapa": "nightfall", "modo": "incursion", "contrato": contrato, "bajas": yo.bajas, "cabezas": yo.cabezas, "revisados": revisados,
+	var r := {"auto": salidas.fuga.ficha.nombre if res == "extraido" and salidas != null and salidas.fuga != null else "", "res": res, "gano": res == "extraido", "mapa": "nightfall", "modo": "incursion", "contrato": contrato, "bajas": yo.bajas, "cabezas": yo.cabezas, "revisados": revisados,
 		"segundos": int(transcurrido), "plantas": torre.plantas, "por": por.nombre if por != null else "", "arma": por.arma if por != null else "", "perso": por.perso if por != null else "",
 		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "alijo": [], "cobro": 0, "lleno": false, "extraidos": extraidos,
 		"xp": 0, "cr": 0, "niveles": [], "contratos": []}

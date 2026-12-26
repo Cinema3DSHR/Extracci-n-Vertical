@@ -11,6 +11,7 @@ var que := ""                           ## mueble · luz · llamar · pisos · r
 var c = null                            ## mueble
 var _llave := {}
 var _asc = null
+var _auto = null
 var _t := 0.0
 
 func _init() -> void:
@@ -46,6 +47,12 @@ func _process(dt: float) -> void:
 	if que == "" and w.distance_to(r) < 1.9 and inc.heli.estado == "lejos":
 		que = "radio"
 		punto = r + Vector3.UP
+	# ---- un auto para escapar
+	if que == "" and inc.salidas != null:
+		_auto = inc.salidas.a_mano(w)
+		if _auto != null and Vector3(_auto.global_position.x - w.x, 0, _auto.global_position.z - w.z).normalized().dot(fw) > 0.1:
+			que = "auto"
+			punto = w + fw * 0.6 + Vector3.UP
 	# ---- mueble
 	if que == "":
 		c = inc.botin.a_mano(w, fw)
@@ -91,6 +98,7 @@ func prompt_for(_a: Actor) -> String:
 		"llamar": return "Llamar el ascensor" if _asc.clausurado <= 0.0 else "Ascensor fuera de servicio"
 		"pisos": return "Elegir piso"
 		"radio": return "Llamar al helicóptero"
+		"auto": return inc.salidas.texto(_auto, inc.yo)
 	return ""
 
 func use(a: Actor) -> void:
@@ -106,3 +114,4 @@ func use(a: Actor) -> void:
 			_asc.preparar_menu()
 			inc.menu_pisos(_asc)
 		"radio": inc.llamar_heli(inc.yo)
+		"auto": inc.salidas.subir(inc.yo, _auto)

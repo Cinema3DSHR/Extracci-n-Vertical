@@ -113,7 +113,6 @@ func build() -> void:
 	await _planear()
 	_enlazar()
 	nav = NAVT.new(self)
-	start = Vector3(0, 0, -5)
 	for c in 2:
 		var a = ASC.new()
 		a.torre = self

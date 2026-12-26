@@ -3,7 +3,7 @@ extends RefCounted
 ## dónde dar la vuelta para aparecer del otro lado. Los datos salen solos del mapa (tools/mapas/torre_juego.py → modulo.json «salas»): si cambian los
 ## muebles, cambian ellos. Lo usa bot_humano.gd. Sin class_name (paquete de código).
 
-const AFUERA := ["Ascensor", "Escalera"]                          ## por acá se pasa, no se revisa
+const AFUERA := ["Ascensor", "Escalera", "Rampa a la calle"]                          ## por acá se pasa, no se revisa
 
 static func clave(s, a: int) -> int:
 	return s.i * 64 + a

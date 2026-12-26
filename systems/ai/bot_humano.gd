@@ -388,6 +388,9 @@ func _que_hago() -> Dictionary:
 	if k == arriba and techo and falta > 75.0 and m.heli.estado == "lejos":
 		return {"t": "acecho", "pos": m.escondite_azotea(self), "hasta": m.transcurrido + randf_range(18.0, 40.0), "mira": torre.boca(arriba, randi() % 2)}
 	if (tengo >= meta and not recien) or falta < viaje * 1.3 + 15.0 or (lleno and tengo > meta * 0.5 and not recien) or (vida() < 0.4 and meds <= 0 and valor() > 300):
+		var au = m.salidas.auto_de(self) if m.salidas != null and k < arriba - 6 else null      # tiene la llave de un auto y está más cerca del estacionamiento que de la azotea
+		if au != null:
+			return {"t": "auto", "auto": au, "pos": m.salidas.al_lado(au)}
 		if k == arriba:
 			return {"t": "bordo", "pos": m.punto_heli(self)}
 		return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
@@ -591,6 +594,16 @@ func _hacer(_dt: float) -> void:
 				if not plan.has("ya"):
 					plan.ya = true
 					plan.hasta = minf(float(plan.hasta), m.transcurrido + randf_range(1.5, 4.5))
+				return
+		"auto":
+			if plan.auto.estado == "fuera" or plan.auto.estado == "sale" or plan.auto.estado == "arranca" and plan.auto.quien != self:      # se lo llevaron
+				plan = {}
+				return
+			if cerca:
+				_agacha = true
+				_oido = m.salidas.boca()
+				if plan.auto.estado == "quieto":
+					m.salidas.subir(self, plan.auto)
 				return
 		"bordo":
 			m.quiere_heli(self)
@@ -1265,7 +1278,7 @@ func _prisa() -> float:
 		"acecho": p = 0.55
 		"cuida": p = 1.0 if pos().distance_to(esc.jefe().pos()) > 5.0 else 0.72
 		"domina": p = 0.9
-		"bordo": p = 0.95
+		"bordo", "auto": p = 0.95
 	if alerta > 0.0 and _oido != null and q.caza < 0.8:
 		p = minf(p, 0.55)
 	if m.tiempo < 60.0 + (torre.plantas + 1 - piso()) * 9.0 and str(plan.get("t", "")) in ["subir", "cuida", "bordo"]:      # se va el último helicóptero: corren todos

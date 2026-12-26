@@ -47,6 +47,7 @@ def modulo(mod, tar):
         d.pop("malla"); d.pop("det", None); V = np.asarray(sanas[zid]).reshape(-1, 3, 3); UV = Z[zid][1].reshape(-1, 3, 2)
         a = Z[zid][2]; c = UV.mean(1); osc = a[np.clip((c[:, 1] * a.shape[0]).astype(int), 0, a.shape[0] - 1), np.clip((c[:, 0] * a.shape[1]).astype(int), 0, a.shape[1] - 1)].max(1) < 24      # enterrada en una pared y horneada en negro: afuera
         v_ = ~(enterradas.buscar(V, MAPA["partes"]) & osc); ent += int((~v_).sum()); V, UV = V[v_], UV[v_]
+        if mod.startswith("auto_"): v_ = (V[:, :, 1].max(1) > 0.004) & (V[:, :, 1].min(1) > -0.03); V, UV = V[v_], UV[v_]      # el piso donde se horneó el auto no viaja con él
         n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); ar = np.linalg.norm(n, axis=1) / 2; n /= np.maximum(ar * 2, 1e-9)[:, None]
         q = V.mean(1) + n * 0.10; quien = np.zeros(len(V), int); mejor = np.full(len(V), 1e9)
         for i in range(len(AMB)):                                       # el ambiente que contiene el frente de la cara; si ninguno, el más cercano

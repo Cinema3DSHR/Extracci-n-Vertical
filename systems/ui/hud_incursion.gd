@@ -23,6 +23,7 @@ var _amb_t := 0.0
 var _amb := ""
 var _plano: Plano
 var _cuerpo: Cuerpo
+var _llave: Button                         ## la llave de un auto: al tocarla, el auto contesta si está cerca
 
 func _ready() -> void:
 	super._ready()
@@ -43,6 +44,14 @@ func _ready() -> void:
 		_pista = t
 		_avisos = [[t, K.FUERTE, 6.0]])
 	p.pide_pisos.connect(_pisos)
+	_llave = K.boton("", "", Vector2(58, 58), "")
+	_llave.expand_icon = true
+	_llave.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for q in ["normal", "hover", "pressed", "hover_pressed"]:
+		_llave.add_theme_stylebox_override(q, K.caja(Color(K.PIZARRA, 0.92 if q == "normal" else 0.6), 2, K.FUERTE, 1, 3, 3))
+	_llave.visible = false
+	_llave.pressed.connect(func(): juego.hud.toast(p.salidas.llave(p.yo)))
+	juego.hud_layer.add_child(_llave)
 	juego.hud.con_mochila = true
 	juego.hud.tarea = "REVISANDO…"
 
@@ -114,11 +123,23 @@ func _draw() -> void:
 			_marca(cam, h.base() + Vector3(0, 1.8, 0), "", c, {}, "volar")
 	elif p.torre.piso == p.torre.plantas + 1:
 		_marca(cam, p.radio() + Vector3(0, 1.3, 0), "", K.FUERTE, {}, "radar")
-	if p.bordo.has(p.yo):
+	var au = p.salidas.auto_de(p.yo) if p.salidas != null and not p.fin else null
+	_llave.visible = au != null and _panel == null and juego.hud.visible
+	if au != null:
+		var ic: Texture2D = EQUIPO.icono("llave_" + au.id)
+		if _llave.icon != ic:
+			_llave.icon = ic
+			for q in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color"]:
+				_llave.add_theme_color_override(q, Color.WHITE)
+		_llave.position = Vector2(s.x - 254, 12)
+		if au.visto > 0.0:
+			_marca(cam, au.global_position + Vector3(0, 1.7, 0), "", K.VERDE, {}, "auto")
+	var sube: Array = ["SUBIENDO", p.bordo[p.yo] / 4.5] if p.bordo.has(p.yo) else (p.salidas.progreso(p.yo) if p.salidas != null else [])
+	if not sube.is_empty():
 		var by := s.y * 0.70
-		K.pinta(self, "SUBIENDO", Vector2(cx, by - 8), 20, K.VERDE, 1, 700)
+		K.pinta(self, sube[0], Vector2(cx, by - 8), 20, K.VERDE, 1, 700)
 		K.bloque(self, Rect2(cx - 120, by, 240, 6), Color(0, 0, 0, 0.6))
-		K.bloque(self, Rect2(cx - 120, by, 240 * clampf(p.bordo[p.yo] / 4.5, 0.0, 1.0), 6), K.VERDE)
+		K.bloque(self, Rect2(cx - 120, by, 240 * clampf(sube[1], 0.0, 1.0), 6), K.VERDE)
 	# ---- de dónde viene el ruido: un arco alrededor del centro; ▲ arriba, ▼ abajo
 	var o := Vector2(cx, s.y * 0.5)
 	var ad: Vector2 = p.yo.a.aim_dir
@@ -298,7 +319,7 @@ func _termino(r: Dictionary) -> void:
 	var t := K.texto({"extraido": "EXTRAÍDO", "muerto": "CAÍSTE EN LA TORRE", "perdido": "TE QUEDASTE ADENTRO"}[r.res], 64, c, 800)
 	t.position = Vector2(56, 22)
 	_final.add_child(t)
-	var sub := K.texto("NIGHTFALL   ·   %s   ·   %d plantas   ·   %d:%02d   ·   %d bajas   ·   %d lugares revisados" % [str(r.contrato[5]), r.plantas, r.segundos / 60, r.segundos % 60, r.bajas, r.revisados], 20, K.SUAVE, 500)
+	var sub := K.texto(("EN EL %s   ·   " % r.auto if str(r.get("auto", "")) != "" else "") + "%s   ·   %d plantas   ·   %d:%02d   ·   %d bajas   ·   %d lugares revisados" % [str(r.contrato[5]), r.plantas, r.segundos / 60, r.segundos % 60, r.bajas, r.revisados], 20, K.SUAVE, 500)
 	sub.position = Vector2(60, 100)
 	_final.add_child(sub)
 	var sc := ScrollContainer.new()
