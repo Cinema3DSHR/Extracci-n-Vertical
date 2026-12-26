@@ -41,6 +41,21 @@ func _ir() -> void:
 				bien = bien and mod.zonas[z].malla != null and mod.zonas[z].on_b != null
 			n += 1
 		print("USABLE %d módulos y %d arenas %s bin=%s" % [n, are, bien and n >= 43 and are >= 18, idx != null])
+	elif P.estado(id) == "listo" and id == "liviano":             # no es un mapa suelto: se apoya en MERIDIANO (EV_MAS) y le cambia lo que se dibuja en los sectores que trae
+		var MOD = load("res://systems/torre/modulo.gd")
+		var bien: bool = ProjectSettings.load_resource_pack(OS.get_environment("EV_MAS"), false) and MOD.hay_liviano()
+		MOD.usar_liviano(true)
+		var n := 0
+		for m in DirAccess.get_directories_at("res://assets/mapas/liviano"):
+			if m == "h":
+				continue
+			var mod = MOD.de(m)
+			bien = bien and mod != null and "liviano" in mod._h and not mod.orden_z.is_empty()
+			for z in mod.orden_z:
+				bien = bien and mod.zonas[z].malla != null and mod.zonas[z].on_b != null and load(mod._h + z + ".webp") != null
+			n += 1
+		bien = bien and MOD.de("hotel") != null and not "liviano" in MOD.de("hotel")._h      # y el que no tiene versión liviana sale del completo
+		print("USABLE %d sectores %s bin=%s" % [n, bien and n > 0, bien])
 	elif P.estado(id) == "listo":
 		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/juego%s.json" % [id, "_7" if id == "tren" else ""]))
 		var idx = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/h/indice.json" % id))

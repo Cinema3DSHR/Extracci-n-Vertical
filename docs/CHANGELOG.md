@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.99.11 MERIDIANO LIVIANO, el mismo edificio con caras planas (sin publicar)
+## 0.99.11 MERIDIANO LIVIANO, el mismo edificio con caras planas (26/12/2026)
 Pedido del dueño (26/12/2026): probar en MERIDIANO el método de «mapas livianos» de Operación Nexus, sólo en EXTRACCIÓN, para compararlo con el de siempre. Todo en `docs/MERIDIANO_LIVIANO.md`.
 - **EXTRACCIÓN › MAPA COMPLETO / MAPA LIVIANO.** Mismo plano, botín, puertas, rivales y salidas; cambia sólo lo que se dibuja. Es un paquete aparte y se baja sólo si se lo elige. Las partidas rápidas van con el completo.
 - **Cada mueble es una caja o un prisma de pocos lados**; cajones, manijas, teclas, platos, cuadros y zócalos quedan en la imagen. Las bolas del bowling siguen redondas. Entre 20 y 35 % de los triángulos en casi todos los sectores.
