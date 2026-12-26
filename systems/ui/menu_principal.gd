@@ -3,40 +3,35 @@ extends Control
 ##  · PORTADA: EXTRACCIÓN y PARTIDAS RÁPIDAS, Armería, Tienda, Ranking, nivel y contratos del día.
 ##  · TORRE (extracción): el contrato y PREPARAR EQUIPO (systems/ui/preparar_incursion.gd → alijo → LISTO).
 ##  · EQUIPO (partidas rápidas): con qué se entra (systems/ui/preparar_rapida.gd), sin alijo ni mochila.
-##  · ELEGIR (partidas rápidas): mapa (fotos, ficha y el plano en líneas finas), modo, tamaño o vagones, cuántos por equipo, y bajar el mapa si falta.
-## Datos: data/mapas.json (tools/mapas/catalogo_menu.py), data/modos.json, systems/ui/fotos/. Lo que se baja: systems/core/paquetes.gd.
+##  · ELEGIR (partidas rápidas): modo → mapa → reglas → jugar (systems/ui/elegir_partida.gd); qué se puede y qué está elegido, en systems/ui/opciones_partida.gd.
+## Datos: data/mapas.json (tools/mapas/catalogo_menu.py), systems/ui/fotos/. Lo que se baja: systems/core/paquetes.gd.
 ## Emite `jugar(cfg)` y `abrir(pantalla)`; scenes/main.gd hace el resto. Sin class_name (paquete de código).
 
 signal jugar(cfg: Dictionary)
 signal abrir(que: String)
 
 const K := preload("res://systems/ui/kit_ui.gd")
-const PaqS := preload("res://systems/core/paquetes.gd")
 const PREP := preload("res://systems/ui/preparar_incursion.gd")
 const GUARDADO := "user://menu.cfg"
 const MARGEN := 48.0
 const ANCHO := 400.0
 const PRAP := preload("res://systems/ui/preparar_rapida.gd")
+const ELEGIR := preload("res://systems/ui/elegir_partida.gd")
+const OPCIONES := preload("res://systems/ui/opciones_partida.gd")
+const BotonMapa := preload("res://systems/ui/boton_mapa.gd")
 
 var paquetes                                  ## systems/core/paquetes.gd (lo pasa main: sigue bajando aunque se cierre el menú)
 var aviso := ""
-var sel := {"rap": "contenedores", "mapa": "contenedores", "modo": "duelo", "n": 4, "tam": "", "vagones": 7, "contrato": -1}
+var sel := {"contrato": -1}                   ## lo elegido para la extracción
+var ops                                       ## lo elegido para las partidas rápidas (systems/ui/opciones_partida.gd)
 var _mapas := {}
-var _modos := {}
 var _fondo: Fondo
 var _pag: Control
 var _en := ""
-var _foto_i := 0
 var _ficha: Control
-var _plano: Plano
 var _panel: VBoxContainer
-var _jugar: Button
-var _tarjetas := {}
-var _barra: Control
+var _elegir: Control
 static var _tex := {}
-
-static func datos() -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://data/mapas.json"))
 
 static func foto(id: String, n: String) -> Texture2D:
 	var r := "res://systems/ui/fotos/%s_%s.webp" % [id, n]
@@ -47,33 +42,31 @@ static func foto(id: String, n: String) -> Texture2D:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	theme = UiTheme.make()
-	_mapas = datos()
-	_modos = JSON.parse_string(FileAccess.get_file_as_string("res://data/modos.json"))
+	ops = OPCIONES.new()
+	ops.cargar()
+	_mapas = ops.mapas
 	var c := ConfigFile.new()
-	if c.load(GUARDADO) == OK:
-		for k in sel:
-			sel[k] = c.get_value("jugar", k, sel[k])
-	if not _mapas.mapas.has(sel.mapa):
-		sel.mapa = "contenedores"
+	c.load(GUARDADO)
+	sel.contrato = OPCIONES.entero(c.get_value("jugar", "contrato", -1), -1)
 	_fondo = Fondo.new()
 	_fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_fondo)
 	if paquetes:
-		paquetes.cambio.connect(_cambio_paquete)
 		paquetes.listo.connect(func(_id): Sfx.play_ui("ui_confirm", -8.0))
 	if _en == "":
 		portada()
 
 func _guardar() -> void:
 	var c := ConfigFile.new()
-	for k in sel:
-		c.set_value("jugar", k, sel[k])
+	c.load(GUARDADO)                              # lo de las partidas rápidas queda como está
+	c.set_value("jugar", "contrato", sel.contrato)
 	c.save(GUARDADO)
 
 func _hoja(nombre: String) -> Control:
 	if _pag:
 		_pag.queue_free()
 	_en = nombre
+	_elegir = null
 	_pag = Control.new()
 	_pag.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_pag.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -101,13 +94,14 @@ func _pon(p: Control, n: Control, pos: Vector2) -> Control:
 func portada() -> void:
 	var p := _hoja("portada")
 	_fondo.velo = 0
+	_fondo.luz = 1.0
 	_fondo.pasar(_mapas.orden.map(func(i): return foto(i, _mapas.mapas[i].fotos[0])), 9.0)
 	_pon(p, K.texto("EXTRACCIÓN", 31, K.TEXTO, 500), Vector2(MARGEN + 3, 28))
 	_pon(p, K.texto("VERTICAL", 84, K.TEXTO, 800), Vector2(MARGEN, 48))
 	_linea(p, Vector2(MARGEN + 3, 156), 64, K.FUERTE, 4)
 	var y := 176.0
 	for q in [["EXTRACCIÓN", "Entrás con lo tuyo, juntás y salís por la azotea.\nLo que perdés, lo perdés de verdad.", "mochila", "nightfall", K.FUERTE, torre],
-			["PARTIDAS RÁPIDAS", "Duelo, conquista, bomba y seis modos más.\nTus armas no se pierden.", "duelo", "contenedores", K.AZUL, elegir]]:
+			["PARTIDAS RÁPIDAS", "Elegís el modo, el mapa y las reglas.\nTus armas no se pierden.", "duelo", "contenedores", K.AZUL, func(): elegir(0)]]:
 		var d0 := Puerta.new()
 		d0.tit = q[0]
 		d0.txt = q[1]
@@ -118,8 +112,19 @@ func portada() -> void:
 		d0.pressed.connect(q[5])
 		_pon(p, d0, Vector2(MARGEN, y))
 		y += 128.0
+	var b := K.boton("", "", Vector2(96, 118), "", 14)              # al lado de su puerta: un toque y a jugar
+	b.name = "AlAzar"
+	b.add_theme_stylebox_override("normal", K.caja(Color(K.NOCHE, 0.86), 0, Color(K.AZUL, 0.45), 1))
+	b.pressed.connect(al_azar)
+	_pon(p, b, Vector2(MARGEN + ANCHO + 8, y - 128.0))
+	var ia := _icono("cambiar", 34, K.AZUL)
+	ia.size = Vector2(34, 34)
+	_pon(b, ia, Vector2(31, 26))
+	var ta := K.texto("AL AZAR", 18, K.TEXTO, 700)
+	ta.size = Vector2(96, 24)
+	ta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pon(b, ta, Vector2(0, 70))
 	y += 2.0
-	var b: Button
 	for q in [["ARMERÍA", "fusil", "armeria"], ["TIENDA", "tienda", "tienda"], ["RANKING", "trofeo", "ranking"]]:
 		_linea(p, Vector2(MARGEN, y), ANCHO)
 		b = K.boton(q[0], q[1], Vector2(ANCHO, 50), "plano", 21)
@@ -266,200 +271,95 @@ static func _miles(n: int) -> String:
 		s = s.left(s.length() - 3)
 	return ("-" if n < 0 else "") + s + o
 
-## Un toque y a jugar: un mapa que ya esté bajado y un modo que le vaya bien, distinto del último.
-func _rapida() -> void:
-	var hay: Array = _mapas.orden.filter(func(i): return PaqS.esta(i) and not _mapas.mapas[i].has("torre"))          # la incursión arriesga tu equipo: se elige, no toca al azar
-	if hay.is_empty():
-		elegir()
-		return
-	sel.rap = ""
-	if hay.size() > 1:
-		hay.erase(sel.mapa)
-	sel.mapa = hay.pick_random()
-	var m: Dictionary = _mapas.mapas[sel.mapa]
-	sel.modo = [str(m.modo), "duelo", str(m.modo), "colina", "todos"].pick_random()
-	sel.tam = ""
-	_ajustar()
-	sel.rap = sel.mapa
-	_lanzar()
+# ------------------------------------------------------------------------------------------------ PARTIDAS RÁPIDAS
 
-# ------------------------------------------------------------------------------------------------ ELEGIR MAPA Y MODO
+## Un toque y a jugar: un modo cualquiera y un mapa aprobado que ya esté bajado, con las reglas recomendadas. No cambia lo que tenías elegido.
+func al_azar() -> void:
+	var c: Dictionary = ops.al_azar()
+	if c.is_empty():
+		elegir(0)
+	else:
+		jugar.emit(c)
 
-## Los mapas de las partidas rápidas (la torre es de la extracción).
-func _rapidos() -> Array:
-	return _mapas.orden.filter(func(i): return not _mapas.mapas[i].has("torre"))
-
-## EXTRACCIÓN: el edificio, el contrato y PREPARAR EQUIPO.
-func torre() -> void:
-	if not _mapas.mapas[sel.mapa].has("torre"):
-		sel.rap = sel.mapa
-	sel.mapa = _mapas.orden.filter(func(i): return _mapas.mapas[i].has("torre"))[0]
-	_pagina("torre", "EXTRACCIÓN")
-
-func elegir() -> void:
-	if _mapas.mapas[sel.mapa].has("torre"):
-		sel.mapa = str(sel.rap) if str(sel.rap) in _rapidos() else "contenedores"
-	_pagina("elegir", "PARTIDAS RÁPIDAS")
+## Modo → mapa → reglas → jugar. `etapa` = -1 deja la que estaba.
+func elegir(etapa := -1) -> void:
+	var p := _hoja("elegir")
+	if etapa >= 0:
+		ELEGIR.etapa = etapa
+	_elegir = ELEGIR.new()
+	_elegir.menu = self
+	_elegir.paquetes = paquetes
+	_elegir.ops = ops
+	_elegir.volver.connect(portada)
+	_elegir.azar.connect(al_azar)
+	_elegir.equipo.connect(equipo)
+	_elegir.jugar.connect(func(c): jugar.emit(c))
+	p.add_child(_elegir)
 
 ## MI EQUIPO para las partidas rápidas.
 func equipo() -> void:
-	if _mapas.mapas[sel.mapa].has("torre"):
-		sel.mapa = str(sel.rap) if str(sel.rap) in _rapidos() else "contenedores"
-	_ajustar()
+	if ops.modo == "":
+		elegir(0)
+		return
 	var p := _hoja("equipo")
 	_fondo.velo = 0
-	_poner_foto()
+	_fondo.luz = 1.0
+	var c: Dictionary = ops.cfg()
+	_fondo.pasar([foto(c.mapa, c.fotos[0])], 0.0)
 	var e := PRAP.new()
-	var hay: bool = (paquetes.estado(sel.mapa) == "listo") if paquetes else PaqS.esta(sel.mapa)
-	e.destino = {"t": "%s · %s" % [str(_mapas.mapas[sel.mapa].nombre), str(_modos.modos[sel.modo].corto)], "boton": "JUGAR" if hay else "BAJAR EL MAPA", "icono": "jugar" if hay else "bajar"}
+	var hay := BotonMapa.estado_de(paquetes, c.mapa) == "listo"
+	e.destino = {"t": "%s · %s · %s" % [ops.def(c.modo).corto, c.nombre, ops.gente(c.modo, c.n)], "boton": "JUGAR" if hay else "BAJAR EL MAPA", "icono": "jugar" if hay else "bajar"}
 	e.volver.connect(elegir)
 	e.abrir.connect(func(q): abrir.emit(q))
 	e.jugar.connect(func():
 		if hay:
-			_lanzar()
+			jugar.emit(c)
 		else:
 			elegir()
-			_apretar_jugar())
+			if paquetes:
+				paquetes.bajar(c.mapa))
 	p.add_child(e)
 
-func _pagina(en: String, tit: String) -> void:
-	var p := _hoja(en)
+# ------------------------------------------------------------------------------------------------ EXTRACCIÓN
+
+func _torre() -> String:
+	return _mapas.orden.filter(func(i): return _mapas.mapas[i].has("torre"))[0]
+
+## El edificio, el contrato y PREPARAR EQUIPO.
+func torre() -> void:
+	var p := _hoja("torre")
 	_fondo.velo = 1
-	_foto_i = 0
+	_fondo.luz = 1.0
 	var b := K.boton("", "atras", Vector2(54, 48))
 	b.pressed.connect(portada)
 	_pon(p, b, Vector2(MARGEN, 24))
-	var es_torre := en == "torre"
-	var ti := K.texto(tit, 30, K.FUERTE if es_torre else K.AZUL, 800)
-	_pon(p, ti, Vector2(MARGEN + 72, 28))
-	_pon(p, K.texto("elegí el contrato y prepará tu equipo" if es_torre else "elegí el mapa y el modo", 18, K.SUAVE, 500), Vector2(MARGEN + 72 + K.letra(800).get_string_size(tit, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 16, 38))
+	_pon(p, K.texto("EXTRACCIÓN", 30, K.FUERTE, 800), Vector2(MARGEN + 72, 28))
+	_pon(p, K.texto("elegí el contrato y prepará tu equipo", 18, K.SUAVE, 500), Vector2(MARGEN + 72 + K.letra(800).get_string_size("EXTRACCIÓN", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 16, 38))
 	_ficha = Control.new()
 	_ficha.position = Vector2(MARGEN, 92)
 	_ficha.size = Vector2(620, 460)
 	_ficha.mouse_filter = Control.MOUSE_FILTER_PASS
 	p.add_child(_ficha)
-	# panel derecho
 	var c := PanelContainer.new()
 	c.anchor_left = 1.0
 	c.anchor_right = 1.0
 	c.offset_left = -MARGEN - 440
 	c.offset_right = -MARGEN
 	c.offset_top = 24
-	c.offset_bottom = 690 if es_torre else 564
+	c.offset_bottom = 690
 	c.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.8), 2, K.LINEA, 1, 18, 12))
 	p.add_child(c)
 	_panel = VBoxContainer.new()
 	_panel.add_theme_constant_override("separation", 8)
 	c.add_child(_panel)
-	# tira de mapas
-	_barra = HBoxContainer.new()
-	_barra.anchor_right = 1.0
-	_barra.anchor_top = 1.0
-	_barra.anchor_bottom = 1.0
-	_barra.offset_left = MARGEN
-	_barra.offset_right = -MARGEN
-	_barra.offset_top = -150
-	_barra.offset_bottom = -20
-	_barra.add_theme_constant_override("separation", 10)
-	p.add_child(_barra)
-	_tarjetas = {}
-	_barra.visible = not es_torre
-	for id in ([] if es_torre else _rapidos()):
-		var t := Tarjeta.new()
-		t.id = id
-		t.menu = self
-		t.tapa = foto(id, _mapas.mapas[id].fotos[0])
-		t.nombre = str(_mapas.mapas[id].nombre)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		t.pressed.connect(func(): _elegir_mapa(id))
-		_barra.add_child(t)
-		_tarjetas[id] = t
-	_elegir_mapa(str(sel.mapa), true)
-
-func _elegir_mapa(id: String, primera := false) -> void:
-	if id == str(sel.mapa) and not primera:
-		_foto_i += 1                                  # tocar de nuevo la misma tarjeta: otra foto
-		_poner_foto()
-		return
-	sel.mapa = id
-	sel.tam = "" if not primera else sel.tam
-	_foto_i = 0
-	_ajustar()
-	_poner_foto()
+	_fondo.pasar([foto(_torre(), _mapas.mapas[_torre()].fotos[0])], 0.0)
 	_armar_ficha()
 	_armar_panel()
-	for t in _tarjetas.values():
-		t.queue_redraw()
-
-func _poner_foto() -> void:
-	var f: Array = _mapas.mapas[sel.mapa].fotos
-	_foto_i = posmod(_foto_i, f.size())
-	_fondo.pasar([foto(sel.mapa, f[_foto_i])], 0.0)
-	if _ficha and _ficha.has_meta("puntos"):
-		_ficha.get_meta("puntos").queue_redraw()
 
 func _armar_ficha() -> void:
-	if _ficha.has_meta("puntos"):
-		_ficha.remove_meta("puntos")                          # (la incursión no los tiene: quedaba apuntando a un nodo ya borrado y el juego se cerraba)
 	for h in _ficha.get_children():
 		h.queue_free()
-	var m: Dictionary = _mapas.mapas[sel.mapa]
-	_plano = null
-	if m.has("torre"):
-		PREP.ficha(self, _ficha, m)
-		return
-	_pon(_ficha, K.texto(str(m.lugar).to_upper(), 18, K.FUERTE, 600), Vector2(2, 0))
-	var n := K.texto(str(m.nombre), 62, K.TEXTO, 800)
-	_pon(_ficha, n, Vector2(0, 14))
-	var l := K.texto(str(m.lema), 21, K.TEXTO, 500)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.size = Vector2(540, 60)
-	_pon(_ficha, l, Vector2(2, 92))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 8)
-	for q in [["gente", "%d a %d" % [int(m.jugadores[0]), int(m.jugadores[1])]], ["mapa", "%d ambientes" % int(m.ambientes)],
-			["tamano", "%d niveles" % int(m.niveles)]]:
-		h.add_child(_icono(q[0], 22, K.FUERTE))
-		h.add_child(K.texto(q[1] + "   ", 18, K.TEXTO, 600))
-	_pon(_ficha, h, Vector2(2, 158))
-	_plano = Plano.new()
-	_plano.menu = self
-	_plano.d = m.plano
-	_plano.size = Vector2(560, 236)
-	_pon(_ficha, _plano, Vector2(2, 200))
-	_plano.create_tween().tween_property(_plano, "k", 1.0, 0.7).from(0.0)
-	var pt := K.texto(str(m.patron), 17, K.SUAVE, 500)
-	pt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	pt.size = Vector2(560, 24)
-	pt.position = Vector2(2, 440)
-	_ficha.add_child(pt)
-	# fotos: flechas y rayitas
-	var r := Rayitas.new()
-	r.menu = self
-	r.size = Vector2(120, 40)
-	_pon(_ficha, r, Vector2(430, 148))
-	_ficha.set_meta("puntos", r)
-
-## Modos que se pueden jugar en ese mapa.
-func _modos_de(id: String) -> Array:
-	return _modos.orden.filter(func(q): return not _modos.modos[q].has("solo") or id in _modos.modos[q].solo)
-
-func _max_n() -> int:
-	var m: Dictionary = _mapas.mapas[sel.mapa]
-	var tope := int(m.jugadores[1])
-	if str(sel.tam) != "" and m.has("tamanos") and m.tamanos.has(sel.tam):
-		tope = int(m.tamanos[sel.tam].max)
-	return maxi(tope / 2, 1)
-
-func _ajustar() -> void:
-	var m: Dictionary = _mapas.mapas[sel.mapa]
-	if not str(sel.modo) in _modos_de(sel.mapa):
-		sel.modo = str(m.modo)
-	if not m.has("tamanos"):
-		sel.tam = ""
-	if m.has("vagones") and not int(sel.vagones) in m.vagones.map(func(v): return int(v)):
-		sel.vagones = 7
-	sel.n = clampi(int(sel.n), 1, _max_n())
+	PREP.ficha(self, _ficha, _mapas.mapas[_torre()])
 
 func _titulo(t: String) -> void:
 	_panel.add_child(K.texto(t, 15, K.SUAVE, 600))
@@ -467,177 +367,30 @@ func _titulo(t: String) -> void:
 func _armar_panel() -> void:
 	for h in _panel.get_children():
 		h.queue_free()
-	if _mapas.mapas[sel.mapa].has("torre"):
-		PREP.panel(self, _panel)
-		_boton_jugar()
-		return
-	_titulo("MODO DE JUEGO")
-	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 6)
-	_panel.add_child(g)
-	for q in _modos_de(sel.mapa):
-		var b := K.boton(str(_modos.modos[q].corto), str(_modos.modos[q].icono), Vector2(130, 50), "fuerte" if q == sel.modo else "", 16)
-		for e in ["normal", "hover", "pressed"]:
-			(b.get_theme_stylebox(e) as StyleBoxFlat).content_margin_left = 10
-			(b.get_theme_stylebox(e) as StyleBoxFlat).content_margin_right = 4
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.clip_text = true
-		b.pressed.connect(func():
-			sel.modo = q
-			_armar_panel())
-		g.add_child(b)
-	var md: Dictionary = _modos.modos[sel.modo]
-	var de := K.texto(str(md.desc), 17, K.TEXTO, 500)
-	de.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	de.custom_minimum_size = Vector2(400, 44)
-	_panel.add_child(de)
-	var m: Dictionary = _mapas.mapas[sel.mapa]
-	if m.has("tamanos"):
-		_fila("TAMAÑO", [["COMPLETO", ""], ["CHICO", "chico"]], "tam")
-	elif m.has("vagones"):
-		_fila("VAGONES", m.vagones.map(func(v): return [str(int(v)), int(v)]), "vagones")
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
-	_panel.add_child(h)
-	var eq := bool(md.equipos)
-	var t := K.texto("JUGADORES", 18, K.TEXTO, 600)
-	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(t)
-	if sel.modo == "practica":
-		h.add_child(K.texto("VOS Y 4 RIVALES", 20, K.FUERTE, 700))
-		t.custom_minimum_size.y = 46
-	else:
-		for s in [-1, 0, 1]:
-			if s == 0:
-				var v := K.texto(("%d CONTRA %d" % [sel.n, sel.n]) if eq else "%d EN TOTAL" % (int(sel.n) * 2), 20, K.FUERTE, 700)
-				v.custom_minimum_size.x = 132
-				v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				h.add_child(v)
-				continue
-			var b := K.boton("−" if s < 0 else "+", "", Vector2(56, 46), "", 26)
-			b.disabled = (s < 0 and int(sel.n) <= 1) or (s > 0 and int(sel.n) >= _max_n())
-			b.pressed.connect(func():
-				sel.n = clampi(int(sel.n) + s, 1, _max_n())
-				_armar_panel())
-			h.add_child(b)
-	_boton_jugar()
-	if _plano:
-		_plano.queue_redraw()
-
-func _boton_jugar() -> void:
+	PREP.panel(self, _panel)
 	var hueco := Control.new()
 	hueco.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_panel.add_child(hueco)
-	if not _mapas.mapas[sel.mapa].has("torre"):
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 6)
-		_panel.add_child(h)
-		var e := MiEquipo.new()
-		e.pressed.connect(equipo)
-		h.add_child(e)
-		var az := K.boton("AL AZAR", "cambiar", Vector2(118, 58), "", 16)
-		az.pressed.connect(_rapida)
-		h.add_child(az)
-	_jugar = K.boton("JUGAR", "jugar", Vector2(400, 60), "fuerte", 30)
-	_jugar.pressed.connect(_apretar_jugar)
-	_panel.add_child(_jugar)
-	_ver_jugar()
+	var j := BotonMapa.new()
+	j.paquetes = paquetes
+	j.id = _torre()
+	j.texto = "PREPARAR EQUIPO"
+	j.icono = "mochila"
+	j.listo.connect(func():
+		_guardar()
+		abrir.emit("preparar"))
+	_panel.add_child(j)
 
-func _fila(t: String, ops: Array, clave: String) -> void:
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
-	_panel.add_child(h)
-	var l := K.texto(t, 18, K.TEXTO, 600)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(l)
-	for o in ops:
-		var b := K.boton(o[0], "", Vector2(124 if ops.size() < 3 else 62, 46), "fuerte" if str(sel[clave]) == str(o[1]) else "", 18)
-		b.pressed.connect(func():
-			sel[clave] = o[1]
-			_ajustar()
-			_armar_panel())
-		h.add_child(b)
-
-# ------------------------------------------------------------------------------------------------ jugar / bajar
-
-func _ver_jugar() -> void:
-	if _jugar == null or not is_instance_valid(_jugar):
-		return
-	var e: String = paquetes.estado(sel.mapa) if paquetes else ("listo" if PaqS.esta(sel.mapa) else "falta")
-	var mb: float = paquetes.mb(sel.mapa) if paquetes else 0.0
-	var pide := (" · %d MB" % roundi(mb)) if mb > 0.0 else ""
-	match e:
-		"listo": _jugar.text = "  PREPARAR EQUIPO" if _mapas.mapas[sel.mapa].has("torre") else "  JUGAR"
-		"nuevo": _jugar.text = "  ACTUALIZAR MAPA" + pide
-		"falta": _jugar.text = "  BAJAR MAPA" + pide
-		"error": _jugar.text = "  SEGUIR BAJANDO" + pide
-		"espera": _jugar.text = "  EN ESPERA…"
-		"bajando": _jugar.text = "  BAJANDO %d %%" % int(paquetes.avance() * 100.0)
-	_jugar.icon = K.icono(("mochila" if _mapas.mapas[sel.mapa].has("torre") else "jugar") if e == "listo" else ("reloj" if e == "espera" else "bajar"))
-	_jugar.add_theme_font_size_override("font_size", 30 if e == "listo" else 25)
-	var err := ""
-	if e == "error":
-		err = str(paquetes.error.get(sel.mapa, ""))
-	if _panel.has_node("Error"):
-		_panel.get_node("Error").text = err
-	elif err != "":
-		var t := K.texto(err, 15, K.ROJO, 500)
-		t.name = "Error"
-		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		t.custom_minimum_size.x = 400
-		_panel.add_child(t)
-
-func _apretar_jugar() -> void:
-	var e: String = paquetes.estado(sel.mapa) if paquetes else "listo"
-	match e:
-		"listo":
-			if _mapas.mapas[sel.mapa].has("torre"):
-				_guardar()
-				abrir.emit("preparar")
-			else:
-				_lanzar()
-		"bajando", "espera": paquetes.cancelar(sel.mapa)
-		_: paquetes.bajar(sel.mapa)
-	_ver_jugar()
-
-func _lanzar() -> void:
-	_guardar()
-	jugar.emit(cfg_de(sel, _mapas.mapas[sel.mapa]))
-
+## La extracción elegida (scenes/main.gd la guarda mientras se prepara el equipo).
 func cfg_actual() -> Dictionary:
-	return cfg_de(sel, _mapas.mapas[sel.mapa])
-static func cfg_de(s: Dictionary, m: Dictionary) -> Dictionary:
-	if m.has("torre"):
-		return PREP.cfg(s, m)
-	return {"mapa": str(s.mapa), "modo": str(s.modo), "n": int(s.n), "tam": str(s.tam), "variante": ("_%d" % int(s.vagones)) if m.has("vagones") else "",
-		"nombre": str(m.nombre), "lema": str(m.lema), "fotos": m.fotos}
-
-var _ref := 0.0
-func _process(dt: float) -> void:
-	_ref -= dt
-	if _ref <= 0.0:
-		_ref = 0.25
-		if _en in ["elegir", "torre"] and paquetes and paquetes.actual != "":
-			_ver_jugar()
-			if _tarjetas.has(paquetes.actual):
-				_tarjetas[paquetes.actual].queue_redraw()
-
-func _cambio_paquete(id: String) -> void:
-	if not _en in ["elegir", "torre"]:
-		return
-	if id == str(sel.mapa):
-		_ver_jugar()
-	if _tarjetas.has(id):
-		_tarjetas[id].queue_redraw()
+	return PREP.cfg(sel, _mapas.mapas[_torre()])
 
 func _notification(q: int) -> void:
 	if q == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree():
-		if _en in ["elegir", "torre"]:
-			portada()
-		elif _en == "equipo":
-			elegir()
+		match _en:
+			"torre": portada()
+			"equipo": elegir()
+			"elegir": _elegir.atras()
 
 # ================================================================================================ dibujos
 
@@ -649,7 +402,9 @@ class Fondo extends Control:
 	var t := 0.0
 	var antes: Texture2D
 	var fundido := 1.0
-	var velo := 0                                     ## 0 portada (sombra a la izquierda) · 1 elegir (también abajo)
+	var velo := 0                                     ## 0 sombra a la izquierda · 1 también abajo · 2 ninguna (con la foto apagada)
+	var luz := 1.0                                    ## la foto misma más oscura: nada encima de toda la pantalla
+	var _l := 1.0
 	static var _sombra: GradientTexture2D
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -675,6 +430,7 @@ class Fondo extends Control:
 	func _process(dt: float) -> void:
 		t += dt
 		fundido = minf(fundido + dt / 0.6, 1.0)
+		_l = move_toward(_l, luz, dt * 3.0)
 		if cada > 0.0 and t > cada and fotos.size() > 1:
 			antes = fotos[i]
 			i = (i + 1) % fotos.size()
@@ -684,7 +440,7 @@ class Fondo extends Control:
 	func _una(f: Texture2D, k: float, a: float) -> void:
 		var fs := f.get_size()
 		var e := maxf(size.x / fs.x, size.y / fs.y) * k
-		draw_texture_rect(f, Rect2((size - fs * e) * Vector2(0.5, 0.5), fs * e), false, Color(1, 1, 1, a))
+		draw_texture_rect(f, Rect2((size - fs * e) * Vector2(0.5, 0.5), fs * e), false, Color(_l, _l, _l, a))
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.047, 0.062))
 		if fotos.is_empty():
@@ -692,64 +448,13 @@ class Fondo extends Control:
 		if fundido < 1.0 and antes:
 			_una(antes, 1.06, 1.0)
 		_una(fotos[i], 1.02 + 0.05 * (1.0 - exp(-t * 0.12)), fundido)
+		if velo == 2:
+			return
 		draw_texture_rect(_sombra, Rect2(0, 0, size.x * 0.62, size.y), false)
 		if velo == 1:
 			draw_set_transform(Vector2(0, size.y), -PI / 2.0)
 			draw_texture_rect(_sombra, Rect2(0, 0, 330, size.x), false)
 			draw_set_transform(Vector2.ZERO)
-
-## Plano del mapa en líneas finas: ambientes, paredes por piso, bases y las zonas del modo elegido. Se dibuja solo de izquierda a derecha.
-class Plano extends Control:
-	var menu
-	var d := {}
-	var k := 1.0:
-		set(v):
-			k = v
-			queue_redraw()
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-	func _draw() -> void:
-		var K2 = menu.K
-		var r: Array = d.rect
-		var e := minf(size.x / float(r[2]), size.y / float(r[3]))
-		var o := Vector2(0, (size.y - float(r[3]) * e) * 0.5) - Vector2(r[0], r[1]) * e
-		var xk := float(r[0]) + float(r[2]) * k
-		var tam: String = str(menu.sel.tam)
-		var lim = menu._mapas.mapas[menu.sel.mapa].get("tamanos", {}).get(tam, {}).get("rect") if tam != "" else null
-		for a in d.amb:
-			if a[0] > xk:
-				continue
-			var q := Rect2(Vector2(a[0], a[1]) * e + o, Vector2(minf(a[2], xk) - a[0], a[3] - a[1]) * e)
-			draw_rect(q, Color(0.7, 0.8, 0.9, 0.05 if a[5] else 0.085))
-		var n: int = d.niv.size()
-		for w in d.muros:
-			if minf(w[0], w[2]) > xk:
-				continue
-			var alto := float(w[4]) / maxf(n - 1, 1)
-			var c := Color(0.93, 0.96, 1.0).lerp(K2.FUERTE, alto * 0.55)
-			c.a = 0.85 if w[4] == mini(1, n - 1) else 0.42
-			if lim and (maxf(w[0], w[2]) < lim[0] - 0.3 or minf(w[0], w[2]) > lim[2] + 0.3 or maxf(w[1], w[3]) < lim[1] - 0.3 or minf(w[1], w[3]) > lim[3] + 0.3):
-				c.a *= 0.22
-			draw_line(Vector2(w[0], w[1]) * e + o, Vector2(minf(w[2], xk) if w[2] > w[0] else w[2], w[3]) * e + o, c, 1.0, true)
-		if lim:
-			draw_rect(Rect2(Vector2(lim[0], lim[1]) * e + o, Vector2(lim[2] - lim[0], lim[3] - lim[1]) * e), Color(K2.FUERTE, 0.8), false, 1.0)
-		if k < 1.0:
-			draw_line(Vector2(xk * e + o.x, 0), Vector2(xk * e + o.x, size.y), Color(K2.FUERTE, 0.7), 1.0)
-			return
-		if menu.sel.modo in ["conquista", "vagones", "colina"]:
-			var ya: Array = []
-			for z in d.zonas:
-				var c := Vector2((z[1] + z[3]) * 0.5, (z[2] + z[4]) * 0.5) * e + o
-				while ya.any(func(u): return u.distance_to(c) < 26.0):      # una arriba de la otra (distinto piso): se corren
-					c.x += 28.0
-				ya.append(c)
-				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -13), c + Vector2(13, 0), c + Vector2(0, 13), c + Vector2(-13, 0)]), K2.NOCHE)
-				draw_polyline(PackedVector2Array([c + Vector2(0, -13), c + Vector2(13, 0), c + Vector2(0, 13), c + Vector2(-13, 0), c + Vector2(0, -13)]), K2.FUERTE, 1.5, true)
-				K2.pinta(self, str(z[0]), c + Vector2(0, 6), 16, K2.FUERTE, 1, 700, false)
-		for b in d.bases:
-			var c: Vector2 = Vector2(d.bases[b][0], d.bases[b][1]) * e + o
-			draw_circle(c, 6.0, K2.AZUL if b == "A" else K2.ROJO)
-			draw_arc(c, 10.0, 0, TAU, 24, Color(K2.AZUL if b == "A" else K2.ROJO, 0.7), 1.2, true)
 
 ## Cada mundo del juego, en la portada: su foto, qué es y su color.
 class Puerta extends BaseButton:
@@ -791,73 +496,3 @@ class Puerta extends BaseButton:
 			y += 23.0
 		PRAP.K.pinta_icono(self, "adelante", Vector2(size.x - 24, size.y * 0.5), 26, col)
 		draw_rect(r.grow(-0.5), Color(col, 0.95 if toca else 0.45), false, 2.0 if toca else 1.0)
-
-## Con qué entrás a la partida rápida, en un botón: el arma, lo puesto y las jeringas que quedan.
-class MiEquipo extends BaseButton:
-	func _init() -> void:
-		custom_minimum_size = Vector2(0, 58)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		focus_mode = Control.FOCUS_NONE
-		pressed.connect(func(): Sfx.play_ui("ui_click", -12.0))
-	func _draw() -> void:
-		var D := PRAP.DOT
-		draw_rect(Rect2(Vector2.ZERO, size), Color(PRAP.K.PIZARRA, 0.95))
-		var w: String = D.arma("primary")
-		PRAP.RUI.pinta_objeto(self, Rect2(1, 1, 92, size.y - 2), {"t": "weapon", "id": w, "n": 1})
-		PRAP.K.pinta(self, "MI EQUIPO", Vector2(103, 23), 19, PRAP.K.TEXTO, 0, 700, false)
-		var x := 112.0
-		for q in [["escudo", "%d/6" % PRAP.CUERPO.filter(func(c): return D.pieza(c[0]) is Dictionary).size()], ["jeringa", str(D.hay("inj_life"))], ["granada", str(D.hay("g_frag"))]]:
-			PRAP.K.pinta_icono(self, q[0], Vector2(x, 41), 17, PRAP.K.AZUL)
-			x += 11.0 + PRAP.K.pinta(self, q[1], Vector2(x + 11, 47), 15, PRAP.K.SUAVE, 0, 600, false) + 17.0
-		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(PRAP.K.AZUL, 0.6), false, 1.0)
-
-## Rayitas de las fotos del mapa: tocá para ver la siguiente.
-class Rayitas extends Control:
-	var menu
-	func _gui_input(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-			menu._foto_i += 1
-			menu._poner_foto()
-			Sfx.play_ui("ui_click", -14.0)
-	func _draw() -> void:
-		var n: int = menu._mapas.mapas[menu.sel.mapa].fotos.size()
-		var w := (size.x - 6.0 * (n - 1)) / n
-		for i in n:
-			draw_rect(Rect2(i * (w + 6.0), size.y * 0.5, w, 3), menu.K.FUERTE if i == menu._foto_i else Color(1, 1, 1, 0.35))
-
-## Tarjeta de un mapa: tapa, nombre y si está bajado.
-class Tarjeta extends BaseButton:
-	var menu
-	var id := ""
-	var nombre := ""
-	var tapa: Texture2D
-	func _init() -> void:
-		custom_minimum_size = Vector2(120, 130)
-		focus_mode = Control.FOCUS_NONE
-		mouse_entered.connect(queue_redraw)
-		mouse_exited.connect(queue_redraw)
-		button_down.connect(queue_redraw)
-		pressed.connect(func(): Sfx.play_ui("ui_click", -12.0))
-	func _draw() -> void:
-		var K2 = menu.K
-		var act: bool = id == str(menu.sel.mapa)
-		var e: String = menu.paquetes.estado(id) if menu.paquetes else "listo"
-		var alto := size.y - 34.0
-		if tapa:
-			var fs := tapa.get_size()
-			var h := fs.x * alto / size.x
-			var src := Rect2(0, (fs.y - h) * 0.5, fs.x, h) if h <= fs.y else Rect2((fs.x - fs.y * size.x / alto) * 0.5, 0, fs.y * size.x / alto, fs.y)
-			draw_texture_rect_region(tapa, Rect2(0, 0, size.x, alto), src, Color.WHITE if act else Color(0.62, 0.66, 0.72))
-		draw_rect(Rect2(0, alto, size.x, 34), Color(K2.NOCHE, 0.9))
-		var tam := 19
-		while tam > 13 and K2.letra(700).get_string_size(nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > size.x - 20.0:
-			tam -= 1
-		K2.pinta(self, nombre, Vector2(10, alto + 23), tam, K2.TEXTO if act else K2.SUAVE, 0, 700, false)
-		if e != "listo":
-			var c := Vector2(size.x - 20, 20)
-			draw_circle(c, 15, Color(K2.NOCHE, 0.85))
-			if e == "bajando":
-				draw_arc(c, 12, -PI / 2, -PI / 2 + TAU * menu.paquetes.avance(), 32, K2.FUERTE, 3.0, true)
-			else:
-				K2.pinta_icono(self, "reloj" if e == "espera" else "bajar", c, 18, K2.ROJO if e == "error" else K2.TEXTO)
-		draw_rect(Rect2(Vector2.ZERO, size), K2.FUERTE if act else K2.LINEA, false, 2.0 if act else 1.0)

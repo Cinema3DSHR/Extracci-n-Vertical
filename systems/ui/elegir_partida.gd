@@ -1,0 +1,792 @@
+extends Control
+## PARTIDAS RÁPIDAS en cuatro etapas y siempre en este orden (dueño 26/12/2026, docs/REGLAMENTO_MAPAS.md §2): MODO → MAPA → REGLAS → JUGAR.
+##  · Los pasos quedan arriba con lo elegido en cada uno; tocar uno ya hecho vuelve a él. Elegir un modo pasa solo a los mapas; elegir un mapa pasa a las reglas, ya puestas
+##    en lo recomendado, y desde ahí se puede JUGAR sin pasar por el resumen.
+##  · Todo sale de los datos (systems/ui/opciones_partida.gd): esta pantalla dibuja lo que haya sin saber qué significa. Lo que falte (medidas, rasgos, foto) no se muestra.
+## La crea menu_principal.gd, que pone la foto de fondo y escucha las señales. Sin class_name (paquete de código).
+
+signal jugar(cfg: Dictionary)
+signal equipo
+signal azar
+signal volver
+
+const K := preload("res://systems/ui/kit_ui.gd")
+const PRAP := preload("res://systems/ui/preparar_rapida.gd")
+const BotonMapa := preload("res://systems/ui/boton_mapa.gd")
+const PASOS := ["MODO", "MAPA", "REGLAS", "JUGAR"]
+const AYUDA := ["elegí qué jugar", "elegí dónde", "a tu gusto", "todo listo"]
+const MARGEN := 48.0
+const ARRIBA := 92.0                          ## donde termina el encabezado
+const ABAJO := 16.0
+const HUECO := 12.0
+
+static var etapa := 0                         ## queda donde estaba al volver de MI EQUIPO, la tienda o la armería
+
+var menu                                      ## menu_principal.gd: la foto de fondo
+var paquetes
+var ops                                       ## systems/ui/opciones_partida.gd
+var _hecho := 0                               ## hasta qué paso está todo elegido
+var _tam := Vector2.ZERO
+var _pasos: Array = []
+var _azar: Button
+var _cuerpo: Control
+var _panel: PanelContainer
+var _filas: VBoxContainer                     ## las reglas (se rearman al tocar algo)
+var _recomendado: Button
+var _plano: Plano
+var _alto_boton := 46.0
+var _nota := ""                               ## por qué se movió la cantidad de jugadores
+var _sin_foto: Array = []                     ## tarjetas que esperan su foto: se cargan de a una por cuadro
+var _foto_i := 0
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hecho = 3 if ops.modo != "" else 0            # si ya se jugó algo, los pasos vienen hechos con eso: se puede ir directo a cualquiera
+	etapa = mini(etapa, _hecho)
+	_armar()
+	get_viewport().size_changed.connect(_armar)
+
+func _armar() -> void:
+	if get_viewport_rect().size == _tam:
+		return
+	_tam = get_viewport_rect().size
+	for h in get_children():
+		h.queue_free()
+	_cuerpo = null
+	_cabeza()
+	ir(etapa)
+
+func atras() -> void:
+	if etapa == 0:
+		volver.emit()
+	else:
+		ir(etapa - 1)
+
+func ir(e: int) -> void:
+	var lado := signf(e - etapa)
+	etapa = e
+	_hecho = maxi(_hecho, e)
+	_sin_foto = []
+	_foto_i = 0
+	_nota = ""
+	if _cuerpo:
+		_cuerpo.queue_free()
+	_cuerpo = Control.new()
+	_cuerpo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cuerpo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_cuerpo)
+	_poner_foto()
+	match e:
+		0: _los_modos()
+		1: _los_mapas()
+		2: _las_reglas()
+		3: _confirmar()
+	_azar.visible = e == 0
+	_ver_pasos()
+	if lado != 0.0:                                     # entra corrido desde el lado al que se va
+		var t := _cuerpo.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		t.tween_property(_cuerpo, "position:x", 0.0, 0.2).from(36.0 * lado)
+		t.tween_property(_cuerpo, "modulate:a", 1.0, 0.16).from(0.0)
+
+func _process(_dt: float) -> void:
+	if not _sin_foto.is_empty():
+		var t = _sin_foto.pop_front()
+		if is_instance_valid(t):
+			t.tapa = menu.foto(t.id, _fotos(t.id)[0])
+			t.queue_redraw()
+
+func _fotos(id: String) -> Array:
+	return ops.mapa(id).get("fotos", [])
+
+func _poner_foto() -> void:
+	var id := str(ops.c().get("mapa", "contenedores"))
+	var f := _fotos(id)
+	if not f.is_empty():
+		menu._fondo.pasar([menu.foto(id, f[_foto_i % f.size()])], 0.0)
+	menu._fondo.velo = [2, 2, 0, 1][etapa]
+	menu._fondo.luz = [0.16, 0.16, 0.6, 1.0][etapa]
+
+func _pon(n: Control, p: Vector2, en: Control = null) -> Control:
+	n.position = p
+	(en if en else _cuerpo).add_child(n)
+	return n
+
+func _parrafo(t: String, tam: int, c: Color, ancho: float) -> Label:
+	var l := K.texto(t, tam, c, 500)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size = Vector2(ancho, 10)
+	return l
+
+## Lista que se desplaza con el dedo si no entra, con una hoja adentro donde se acomoda a mano.
+func _rollo(alto_total: float) -> Control:
+	var sc := SafeScroll.new()
+	sc.size = Vector2(_tam.x - MARGEN * 2.0 + 12.0, _tam.y - ARRIBA - ABAJO)
+	_pon(sc, Vector2(MARGEN, ARRIBA))
+	var h := Control.new()
+	h.custom_minimum_size = Vector2(_tam.x - MARGEN * 2.0, alto_total)
+	h.mouse_filter = Control.MOUSE_FILTER_PASS
+	sc.add_child(h)
+	return h
+
+## El tamaño de letra con que un texto entra en ese ancho.
+static func entra(t: String, peso: int, tam: int, ancho: float, minimo := 13) -> int:
+	while tam > minimo and K.letra(peso).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > ancho:
+		tam -= 1
+	return tam
+
+## Varios renglones que se achican hasta entrar en `lineas`.
+static func parrafo(c: CanvasItem, t: String, p: Vector2, ancho: float, lineas: int, tam: int, col: Color) -> void:
+	var f := K.letra(500)
+	while tam > 13 and f.get_multiline_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, ancho, tam).y > f.get_height(tam) * (lineas + 0.5):
+		tam -= 1
+	c.draw_multiline_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, ancho, tam, lineas, col)
+
+# ------------------------------------------------------------------------------------------------ encabezado: los cuatro pasos
+
+func _cabeza() -> void:
+	var b := K.boton("", "atras", Vector2(54, 48))
+	b.name = "Atras"
+	b.pressed.connect(atras)
+	_pon(b, Vector2(MARGEN, 24), self)
+	_pon(K.texto("PARTIDAS RÁPIDAS", 30, K.AZUL, 800), Vector2(MARGEN + 72, 28), self)
+	var x := MARGEN + 72 + K.letra(800).get_string_size("PARTIDAS RÁPIDAS", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 28.0
+	var w := minf((_tam.x - MARGEN - 150.0 - x) / 4.0, 236.0)
+	_pasos = []
+	for i in 4:
+		var p := Paso.new()
+		p.yo = self
+		p.i = i
+		p.size = Vector2(w - 8.0, 52)
+		p.pressed.connect(func():
+			if i != etapa and i <= _hecho:
+				ir(i))
+		_pon(p, Vector2(x + w * i, 22), self)
+		_pasos.append(p)
+	_azar = K.boton("AL AZAR", "cambiar", Vector2(134, 48), "", 18)
+	_azar.pressed.connect(func(): azar.emit())
+	_pon(_azar, Vector2(_tam.x - MARGEN - 134, 24), self)
+
+func _ver_pasos() -> void:
+	for p in _pasos:
+		p.queue_redraw()
+
+## Qué se eligió en cada paso.
+func _elegido(i: int) -> String:
+	match i:
+		0: return str(ops.def(ops.modo).get("corto", ""))
+		1: return str(ops.mapa(str(ops.c().get("mapa", ""))).get("nombre", ""))
+		2: return ops.gente(ops.modo, ops.c().n)
+	return AYUDA[3]
+
+# ------------------------------------------------------------------------------------------------ 1 · MODO
+
+func _los_modos() -> void:
+	var g: Array = ops.grupos()
+	var col := 4 if _tam.x > 1400.0 else 3
+	var lugares := []                                   # [grupo, columna, renglón] de cada tarjeta; un grupo que entra entero en lo que queda del renglón va al lado
+	var titulos := []
+	var r := 0
+	var x := 0
+	for q in g:
+		if x > 0 and q[1].size() > col - x:
+			r += 1
+			x = 0
+		titulos.append([q[0], x, r, mini(q[1].size(), col - x)])
+		for m in q[1]:
+			if x == col:
+				r += 1
+				x = 0
+			lugares.append([m, x, r])
+			x += 1
+		if x == col:
+			r += 1
+			x = 0
+	var n := r + (1 if x > 0 else 0)
+	var tit := 28.0
+	var alto := clampf((_tam.y - ARRIBA - ABAJO - (n - 1) * HUECO) / maxf(n, 1.0) - tit, 112.0, 148.0)
+	var h := _rollo(n * (alto + tit) + (n - 1) * HUECO)
+	var w := (h.custom_minimum_size.x - (col - 1) * HUECO) / col
+	for q in titulos:
+		var t := Titulo.new()
+		t.t = q[0]
+		t.size = Vector2(q[3] * (w + HUECO) - HUECO, tit)
+		_pon(t, Vector2(q[1] * (w + HUECO), q[2] * (alto + tit + HUECO)), h)
+	for q in lugares:
+		var b := Modo.new()
+		b.yo = self
+		b.m = q[0]
+		b.size = Vector2(w, alto)
+		b.pressed.connect(func(): elegir_modo(q[0]))
+		_pon(b, Vector2(q[1] * (w + HUECO), q[2] * (alto + tit + HUECO) + tit), h)
+
+func elegir_modo(m: String) -> void:
+	_hecho = 3 if ops.por_modo.has(m) else 0             # de un modo ya jugado se recuerda todo
+	ops.elegir_modo(m)
+	ir(1)
+
+# ------------------------------------------------------------------------------------------------ 2 · MAPA
+
+func _los_mapas() -> void:
+	var l: Array = ops.lista_mapas(ops.modo)
+	var ancho := _tam.x - MARGEN * 2.0
+	var col := (4 if l.size() > 3 else 3) if _tam.x > 1400.0 else mini(maxi(l.size(), 2), 3)
+	var w := (ancho - (col - 1) * HUECO) / col
+	if l.size() == 1:
+		w = minf(ancho, 760.0)
+	var n := ceili(l.size() / float(col))
+	var alto := clampf((_tam.y - ARRIBA - ABAJO - (n - 1) * HUECO) / n, 296.0, 470.0)
+	var h := _rollo(n * (alto + HUECO) - HUECO)
+	var x0 := maxf(ancho - l.size() * (w + HUECO) + HUECO, 0.0) * 0.5          # pocos: al medio
+	for i in l.size():
+		var b := Mapa.new()
+		b.yo = self
+		b.id = l[i]
+		b.size = Vector2(w, alto)
+		b.pressed.connect(func(): elegir_mapa(l[i]))
+		_pon(b, Vector2(x0 + (i % col) * (w + HUECO), (i / col) * (alto + HUECO)), h)
+		if not _fotos(l[i]).is_empty():
+			_sin_foto.append(b)
+
+func elegir_mapa(id: String) -> void:
+	ops.elegir_mapa(id)
+	_hecho = 3
+	ir(2)
+
+# ------------------------------------------------------------------------------------------------ 3 · REGLAS
+
+func _las_reglas() -> void:
+	var c: Dictionary = ops.c()
+	var d: Dictionary = ops.def(ops.modo)
+	var m: Dictionary = ops.mapa(str(c.mapa))
+	var izq := 520.0 if _tam.x > 1400.0 else 384.0
+	_pon(K.texto(str(d.n), 19, K.FUERTE, 700), Vector2(MARGEN + 2, ARRIBA + 4))
+	var nom := str(m.nombre)
+	_pon(K.texto(nom, entra(nom, 800, 58, izq), K.TEXTO, 800), Vector2(MARGEN, ARRIBA + 22))
+	_pon(_parrafo(str(d.get("desc", "")), 19, K.TEXTO, izq), Vector2(MARGEN + 2, ARRIBA + 98))
+	_plano = null
+	if m.has("plano"):
+		_plano = Plano.new()
+		_plano.d = m.plano
+		_plano.size = Vector2(izq, minf(250.0, float(m.plano.rect[3]) * izq / float(m.plano.rect[2]) + 30.0))          # un mapa finito no necesita tanto alto
+		_plano.zonas = ops.con_zonas(ops.modo)
+		_plano.limite = _limite()
+		_pon(_plano, Vector2(MARGEN + 2, ARRIBA + 196))
+		_plano.create_tween().tween_property(_plano, "k", 1.0, 0.6).from(0.0)
+		_pon(_parrafo(str(m.get("patron", "")), 17, K.SUAVE, izq), Vector2(MARGEN + 2, ARRIBA + 210 + _plano.size.y))
+	# las filas
+	var x := MARGEN + izq + 32.0
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.84), 2, K.LINEA, 1, 18, 14))
+	p.size.x = _tam.x - MARGEN - x
+	_pon(p, Vector2(x, ARRIBA))
+	_panel = p
+	var sc := SafeScroll.new()
+	p.add_child(sc)
+	_filas = VBoxContainer.new()
+	_filas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_filas.add_theme_constant_override("separation", 9)
+	sc.add_child(_filas)
+	_filas.minimum_size_changed.connect(_medir_panel)
+	# abajo: volver a lo recomendado, ver el resumen o jugar ya
+	var y := _tam.y - ABAJO - 64.0
+	_recomendado = K.boton("RECOMENDADO", "recargar", Vector2(182, 64), "", 18)
+	_recomendado.pressed.connect(func():
+		ops.recomendar()
+		_nota = ""
+		_armar_filas())
+	_pon(_recomendado, Vector2(x, y))
+	_jugador(330.0)
+	var b := K.boton("RESUMEN", "adelante", Vector2(168, 64), "", 20)
+	b.pressed.connect(func(): ir(3))
+	_pon(b, Vector2(_tam.x - MARGEN - 330.0 - 10.0 - 168.0, y))
+	_armar_filas()
+
+## El botón de jugar (o de bajar el mapa), abajo a la derecha. Si hay un problema para contar, crece para arriba.
+func _jugador(ancho: float) -> void:
+	var j := BotonMapa.new()
+	j.name = "Jugar"
+	j.paquetes = paquetes
+	j.id = str(ops.c().mapa)
+	j.tam = Vector2(ancho, 64)
+	j.listo.connect(func(): jugar.emit(ops.cfg()))
+	j.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	j.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	j.offset_left = -MARGEN - ancho
+	j.offset_right = -MARGEN
+	j.offset_top = -ABAJO - 64.0
+	j.offset_bottom = -ABAJO
+	_cuerpo.add_child(j)
+
+func _limite() -> Variant:
+	return ops.mapa(str(ops.c().mapa)).get("tamanos", {}).get(str(ops.c().tam), {}).get("rect")
+
+func _armar_filas() -> void:
+	for h in _filas.get_children():
+		h.visible = false                                 # (hasta que se borra, que no ocupe lugar)
+		h.queue_free()
+	var c: Dictionary = ops.c()
+	var m: Dictionary = ops.mapa(str(c.mapa))
+	var eq: bool = ops.por_equipos(ops.modo)
+	var n: int = 1 + ops.reglas_de(ops.modo).size() + ["tam", "variante"].filter(func(q): return ops.lugares(q).size() > 1).size()
+	_alto_boton = clampf((_tam.y - ARRIBA - ABAJO - 106.0) / n - 19.0, 46.0, 56.0)
+	# jugadores
+	var fija: String = ops.gente_fija(ops.modo)
+	var l := []
+	if fija != "":
+		l = [[fija, true, Callable()]]
+	else:
+		for x in ops.cantidades():
+			l.append([ops.gente(ops.modo, x) if eq else str(x * 2), x == c.n, func(): _toca(func(): ops.poner_n(x))])
+	_fila("JUGADORES", "dos equipos" if eq and fija == "" else ("" if eq else "cada uno por su cuenta"), l, false, _nota)
+	# tamaño y variante, si el mapa los tiene
+	for q in [["tam", "TAMAÑO"], ["variante", "VAGONES" if m.has("vagones") else "VERSIÓN"]]:
+		var lu: Array = ops.lugares(q[0])
+		if lu.size() < 2:
+			continue
+		var chico := str(m.get("tamanos", {}).get(str(c.tam), {}).get("n", "")) if q[0] == "tam" else ""
+		_fila(q[1], chico.to_lower(), lu.map(func(v): return [ops.nombre_lugar(q[0], v), v == c[q[0]], func(): _toca(func(): _mover(q[0], v))]), false, "")
+	# las del modo, como vengan
+	for r in ops.reglas_de(ops.modo):
+		var k := str(r.k)
+		_fila(str(r.get("t", k)), "", r.ops.map(func(o): return [ops.texto_de(r, o[0]), ops.igual(o[0], c.reglas[k]), func(): _toca(func(): ops.poner_regla(k, o[0]))]), ops.es_cambio(r), "")
+	_recomendado.visible = not ops.es_recomendada()
+	if _plano:
+		_plano.visible = str(c.variante) == str(ops.recomendada(ops.modo, str(c.mapa)).variante)              # el dibujo es del largo de siempre: con otro no va
+		_plano.limite = _limite()
+		_plano.queue_redraw()
+	_ver_pasos()
+
+## Con pocas filas, un panel más chico; con muchas, hasta el botón de jugar y se desplaza.
+func _medir_panel() -> void:
+	_panel.size.y = minf(_filas.get_combined_minimum_size().y + 30.0, _tam.y - ARRIBA - ABAJO - 76.0)
+
+func _toca(que: Callable) -> void:
+	_nota = ""
+	que.call()
+	_armar_filas()
+
+func _mover(k: String, v: String) -> void:
+	if ops.poner_lugar(k, v):
+		_nota = "Acá se juega %s: se ajustó a %s." % [ops.rango_de(ops.cantidades()), ops.gente(ops.modo, ops.c().n)]
+
+## Una fila: a la izquierda qué es, a la derecha las opciones; la elegida, llena. Con una sola opción no hay nada que tocar: se lee y listo.
+func _fila(t: String, sub: String, opciones: Array, cambiada: bool, nota: String) -> void:
+	if _filas.get_child_count() > 0 and not _filas.get_child(-1).is_queued_for_deletion():
+		var l := ColorRect.new()
+		l.color = Color(K.LINEA, 0.14)
+		l.custom_minimum_size.y = 1
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_filas.add_child(l)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	_filas.add_child(h)
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(178, _alto_boton)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", 0)
+	h.add_child(v)
+	v.add_child(K.texto(t, entra(t, 600, 18, 178), K.FUERTE if cambiada else K.TEXTO, 600))
+	if sub != "":
+		v.add_child(K.texto(sub, 15, K.SUAVE, 500))
+	var d := VBoxContainer.new()
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d.add_theme_constant_override("separation", 6)
+	d.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(d)
+	if opciones.size() == 1:
+		d.add_child(K.texto(str(opciones[0][0]), 21, K.FUERTE, 700))
+	else:
+		var f := HFlowContainer.new()
+		f.add_theme_constant_override("h_separation", 6)
+		f.add_theme_constant_override("v_separation", 6)
+		d.add_child(f)
+		for o in opciones:
+			var b := K.boton(str(o[0]), "", Vector2(110 if _tam.x > 1400.0 else 84, _alto_boton), "fuerte" if o[1] else "", 20)
+			for e in ["normal", "hover", "pressed"]:
+				(b.get_theme_stylebox(e) as StyleBoxFlat).content_margin_left = 8
+				(b.get_theme_stylebox(e) as StyleBoxFlat).content_margin_right = 8
+			b.pressed.connect(o[2])
+			f.add_child(b)
+	if nota != "":
+		var a := K.texto(nota, 17, K.FUERTE, 600)
+		d.add_child(a)
+		a.create_tween().set_loops(2).tween_property(a, "modulate:a", 1.0, 0.35).from(0.25)
+
+# ------------------------------------------------------------------------------------------------ 4 · CONFIRMAR
+
+func _confirmar() -> void:
+	var c: Dictionary = ops.c()
+	var d: Dictionary = ops.def(ops.modo)
+	var m: Dictionary = ops.mapa(str(c.mapa))
+	var ancho := minf(_tam.x - MARGEN * 2.0 - 60.0, 860.0)
+	var ic := Icono.new()
+	ic.n = str(d.get("icono", ""))
+	ic.size = Vector2(44, 44)
+	_pon(ic, Vector2(MARGEN, ARRIBA + 26))
+	_pon(K.texto(str(d.n), 30, K.FUERTE, 800), Vector2(MARGEN + 56, ARRIBA + 28))
+	var nom := str(m.nombre)
+	_pon(K.texto(nom, entra(nom, 800, 92, ancho), K.TEXTO, 800), Vector2(MARGEN - 2, ARRIBA + 62))
+	var lugar: Array = [str(ops.ficha(str(c.mapa)).get("tema", "")), str(m.get("lugar", ""))]
+	_pon(K.texto("   ·   ".join(lugar.filter(func(s): return s != "")), 20, K.TEXTO, 500), Vector2(MARGEN + 2, ARRIBA + 176))
+	# lo que define la partida, en grande
+	var l := []
+	if ops.gente_fija(ops.modo) != "":
+		l.append([ops.gente_fija(ops.modo), "SIN CONTAR PUNTOS"])
+	elif ops.por_equipos(ops.modo):
+		l.append([ops.gente(ops.modo, c.n), "2 EQUIPOS · %d JUGADORES" % (c.n * 2)])
+	else:
+		l.append([str(c.n * 2), "JUGADORES, TODOS RIVALES"])
+	if not ops.objetivo().is_empty():
+		l.append(ops.objetivo())
+	l.append(ops.duracion())
+	for q in [["tam", "TAMAÑO"], ["variante", "VAGONES" if m.has("vagones") else "VERSIÓN"]]:
+		if ops.lugares(q[0]).size() > 1:
+			l.append([ops.nombre_lugar(q[0], str(c[q[0]])), q[1]])
+	var x := MARGEN
+	for q in l:
+		var t := Dato.new()
+		t.v = str(q[0])
+		t.t = str(q[1])
+		t.size = Vector2(t.ancho(), 86)
+		_pon(t, Vector2(x, ARRIBA + 226))
+		x += t.size.x + HUECO
+	# las reglas que tocaste
+	var cam: Array = ops.cambios().filter(func(q): return not q[0] in l.map(func(z): return z[1]))
+	_pon(K.texto("REGLAS CAMBIADAS" if not cam.is_empty() else "LAS DEMÁS REGLAS, COMO SE RECOMIENDA", 16, K.SUAVE, 600), Vector2(MARGEN + 2, ARRIBA + 334))
+	var f := HFlowContainer.new()
+	f.add_theme_constant_override("h_separation", 8)
+	f.add_theme_constant_override("v_separation", 8)
+	f.size = Vector2(ancho, 40)
+	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pon(f, Vector2(MARGEN, ARRIBA + 362))
+	for q in cam:
+		var p := PanelContainer.new()
+		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.8), 2, Color(K.FUERTE, 0.6), 1, 12, 5))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		p.add_child(h)
+		h.add_child(K.texto(q[0], 17, K.TEXTO, 500))
+		h.add_child(K.texto(q[1], 17, K.FUERTE, 700))
+		f.add_child(p)
+	if _fotos(str(c.mapa)).size() > 1:
+		var r := Rayitas.new()
+		r.yo = self
+		r.size = Vector2(200, 48)
+		_pon(r, Vector2(_tam.x - MARGEN - 200, ARRIBA))
+	var e := MiEquipo.new()
+	e.name = "MiEquipo"
+	e.size = Vector2(330, 64)
+	e.pressed.connect(func(): equipo.emit())
+	_pon(e, Vector2(_tam.x - MARGEN - 400 - 10 - 330, _tam.y - ABAJO - 64))
+	_jugador(400.0)
+
+# ================================================================================================ dibujos
+
+## Un paso de arriba: su número (o el tilde), qué es y qué se eligió.
+class Paso extends BaseButton:
+	var yo
+	var i := 0
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		pressed.connect(func():
+			if i <= yo._hecho:
+				Sfx.play_ui("ui_click", -12.0))
+	func _draw() -> void:
+		var act: bool = i == yo.etapa
+		var ya: bool = i <= yo._hecho and not act
+		var col := K.FUERTE if act else (K.TEXTO if ya else Color(K.SUAVE, 0.55))
+		draw_rect(Rect2(Vector2.ZERO, size), K.NOCHE.lerp(K.FUERTE, 0.16) if act else (Color(0.12, 0.15, 0.19) if ya and is_hovered() else Color(K.NOCHE, 0.86)))
+		draw_rect(Rect2(0, size.y - 3, size.x, 3), K.FUERTE if act else (Color(K.FUERTE, 0.45) if ya else Color(K.LINEA, 0.16)))
+		var c := Vector2(24, size.y * 0.5 - 1)
+		if act:
+			draw_circle(c, 13, K.FUERTE)
+			K.pinta(self, str(i + 1), c + Vector2(0, 7), 18, K.NOCHE, 1, 800, false)
+		elif ya:
+			K.pinta_icono(self, "listo", c, 22, K.FUERTE)
+		else:
+			draw_arc(c, 12.5, 0, TAU, 28, col, 1.4, true)
+			K.pinta(self, str(i + 1), c + Vector2(0, 6), 16, col, 1, 600, false)
+		var t: String = AYUDA[i] if act else (yo._elegido(i) if ya else "")
+		K.pinta(self, PASOS[i], Vector2(46, 22 if t != "" else 32), 18, col, 0, 700, false)
+		if t != "":
+			K.pinta(self, t, Vector2(46, 41), yo.entra(t, 500, 16, size.x - 54.0, 11), K.SUAVE if act else K.TEXTO, 0, 500, false)
+
+class Titulo extends Control:
+	var t := ""
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		var w := K.pinta(self, t, Vector2(1, 17), 16, K.SUAVE, 0, 700, false)
+		draw_rect(Rect2(w + 14, 11, size.x - w - 14, 1), Color(K.LINEA, 0.2))
+
+class Icono extends Control:
+	var n := ""
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _draw() -> void:
+		K.pinta_icono(self, n, size * 0.5, size.x, K.FUERTE)
+
+## Lo que tienen en común las tarjetas que se tocan.
+class Tarjeta extends BaseButton:
+	var yo
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		for s in [mouse_entered, mouse_exited, button_down, button_up]:
+			s.connect(queue_redraw)
+		pressed.connect(func(): Sfx.play_ui("ui_click", -10.0))
+	func borde(act: bool) -> void:
+		var toca := is_pressed() or is_hovered()
+		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), K.FUERTE if act else (Color(K.FUERTE, 0.55) if toca else K.LINEA), false, 2.0 if act else 1.0)
+
+## Un modo: icono, nombre, en cuántos mapas se juega y de qué se trata.
+class Modo extends Tarjeta:
+	var m := ""
+	func _draw() -> void:
+		var d: Dictionary = yo.ops.def(m)
+		var act: bool = m == yo.ops.modo
+		var ic := str(d.get("icono", ""))
+		if K.icono(ic) == null and not K.LAM.has(ic):
+			ic = "duelo"
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.115, 0.135, 0.16, 0.96) if is_pressed() or is_hovered() else Color(K.PIZARRA, 0.94))
+		K.pinta_icono(self, ic, Vector2(size.x - size.y * 0.42, size.y * 0.52), size.y * 0.82, Color(K.TEXTO, 0.045))
+		draw_rect(Rect2(0, 0, 4, size.y), K.FUERTE if act else Color(K.FUERTE, 0.35))
+		var alta := size.y >= 136.0                       # con lugar: la letra más grande y, abajo, dónde se juega y cuántos entran
+		var y := 16.0 if alta else 11.0
+		K.pinta_icono(self, ic, Vector2(38, y + 19), 38, K.FUERTE)
+		var l: Array = yo.ops.lista_mapas(m)
+		var t := "%d mapas" % l.size() if l.size() > 1 else str(yo.ops.mapa(l[0]).nombre)
+		var w := 0.0
+		if alta:
+			draw_rect(Rect2(20, size.y - 34, size.x - 36, 1), Color(K.LINEA, 0.16))
+			K.pinta(self, t, Vector2(20, size.y - 13), 15, K.SUAVE, 0, 600, false)
+			K.pinta(self, yo.ops.rango(m, l).to_lower(), Vector2(size.x - 16, size.y - 13), 15, K.SUAVE, 2, 600, false)
+		else:
+			w = K.pinta(self, t, Vector2(size.x - 14, y + 24), 14, K.SUAVE, 2, 600, false)
+		var n := str(d.n)
+		K.pinta(self, n, Vector2(68, y + 28), yo.entra(n, 800, 28 if alta else 25, size.x - 68 - w - 24), K.TEXTO, 0, 800, false)
+		yo.parrafo(self, str(d.get("desc", "")), Vector2(20, y + 58), size.x - 36, 2, 17, Color(K.TEXTO, 0.84))
+		borde(act)
+
+## Un mapa aprobado para ese modo: foto, nombre, si está bajado, cuántos entran, medidas, a qué distancia se pelea y qué tiene.
+class Mapa extends Tarjeta:
+	var id := ""
+	var tapa: Texture2D:
+		set(v):
+			tapa = v
+			_k = 0.0
+			create_tween().tween_property(self, "_k", 1.0, 0.18)
+	var _k := 0.0:
+		set(v):
+			_k = v
+			queue_redraw()
+	var _ref := 0.0
+	const INFO := 140.0
+	static var _somb: GradientTexture2D
+	func _ready() -> void:
+		if yo.paquetes:
+			yo.paquetes.cambio.connect(_cambio)
+		if _somb == null:
+			var g := Gradient.new()
+			g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+			g.colors = PackedColorArray([Color(K.NOCHE, 0.0), Color(K.NOCHE, 0.72), Color(K.NOCHE, 0.95)])
+			_somb = GradientTexture2D.new()
+			_somb.gradient = g
+			_somb.width = 4
+			_somb.height = 64
+			_somb.fill_to = Vector2(0, 1)
+	func _cambio(q: String) -> void:
+		if q == id:
+			queue_redraw()
+	func _process(dt: float) -> void:
+		_ref -= dt
+		if _ref <= 0.0:
+			_ref = 0.25
+			if yo.paquetes and yo.paquetes.actual == id:
+				queue_redraw()
+	func _draw() -> void:
+		var m: Dictionary = yo.ops.mapa(id)
+		var f: Dictionary = yo.ops.ficha(id)
+		var modo: String = yo.ops.modo
+		var act: bool = yo._hecho >= 2 and id == str(yo.ops.c().mapa)
+		var fh := size.y - INFO
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.115, 0.135, 0.16, 0.97) if is_pressed() or is_hovered() else Color(K.PIZARRA, 0.96))
+		if tapa:
+			var fs := tapa.get_size()
+			var e := minf(fs.x / size.x, fs.y / fh)
+			var q := Vector2(size.x, fh) * e
+			draw_texture_rect_region(tapa, Rect2(0, 0, size.x, fh), Rect2((fs - q) * 0.5, q), Color(_k, _k, _k))
+		draw_texture_rect(_somb, Rect2(0, fh - 104, size.x, 104), false)
+		var n := str(m.nombre)
+		K.pinta(self, str(f.get("tema", m.get("lugar", ""))).to_upper(), Vector2(14, fh - 38), 15, K.FUERTE, 0, 600)
+		K.pinta(self, n, Vector2(13, fh - 10), yo.entra(n, 800, 32, size.x - 28), K.TEXTO, 0, 800)
+		_estado()
+		# cuántos
+		var y := fh + 25.0
+		K.pinta_icono(self, "gente", Vector2(24, y - 6), 21, K.FUERTE)
+		var r: String = yo.ops.rango(modo, [id])
+		var w := K.pinta(self, r, Vector2(42, y), yo.entra(r, 700, 18, size.x - 160), K.TEXTO, 0, 700, false)
+		if yo.ops.gente_fija(modo) == "":
+			var rec: String = yo.ops.gente(modo, yo.ops.recomendada(modo, id).n)
+			if not r.ends_with(rec) and w < size.x - 170:
+				var a := K.pinta(self, rec.trim_suffix(" JUGADORES"), Vector2(size.x - 14, y), 18, K.FUERTE, 2, 700, false)
+				K.pinta(self, "IDEAL", Vector2(size.x - 20 - a, y), 14, K.SUAVE, 2, 600, false)
+		# medidas
+		y += 25.0
+		var t := _medidas(m, f)
+		if t != "":
+			K.pinta_icono(self, "tamano", Vector2(24, y - 6), 19, K.SUAVE)
+			K.pinta(self, t, Vector2(42, y), yo.entra(t, 500, 17, size.x - 56), K.SUAVE, 0, 500, false)
+			y += 14.0
+		# a qué distancia se pelea
+		var di: Dictionary = f.get("distancias", {})
+		var hay: bool = di.values().any(func(v): return float(v) > 0.0)
+		if hay:
+			var a := (size.x - 28.0 - 24.0) / 3.0
+			var x := 14.0
+			for q in [["corta", "DE CERCA"], ["media", "MEDIA"], ["larga", "DE LEJOS"]]:
+				var v := clampf(float(di.get(q[0], 0.0)), 0.0, 1.0)
+				var b := K.pinta(self, q[1], Vector2(x, y + 10), 13, K.SUAVE, 0, 600, false) + 8.0
+				draw_rect(Rect2(x + b, y + 3, a - b, 5), Color(1, 1, 1, 0.13))
+				draw_rect(Rect2(x + b, y + 3, (a - b) * v, 5), K.FUERTE)
+				x += a + 12.0
+			y += 18.0
+		var ra: Array = f.get("rasgos", [])
+		yo.parrafo(self, " · ".join(ra) if not ra.is_empty() else str(m.get("lema", "")), Vector2(14, y + 18), size.x - 28, 2 if hay or t != "" else 3, 16, Color(K.TEXTO, 0.82))
+		borde(act)
+	func _medidas(m: Dictionary, f: Dictionary) -> String:
+		var d: Array = f.get("medidas", [])
+		var l := []
+		if d.size() > 1 and float(d[0]) > 0.0 and float(d[1]) > 0.0:
+			l.append("%d × %d m" % [roundi(d[0]), roundi(d[1])])
+			if d.size() > 2 and float(d[2]) > 0.0:
+				l.append("%d m de alto" % roundi(d[2]))
+		elif int(m.get("ambientes", 0)) > 0:
+			l.append("%d ambientes" % int(m.ambientes))
+		if int(m.get("niveles", 0)) > 1:
+			l.append("%d pisos" % int(m.niveles))
+		return " · ".join(l)
+	## Arriba a la derecha: si está en el teléfono, cuánto pesa o por dónde va la descarga.
+	func _estado() -> void:
+		var e: String = BotonMapa.estado_de(yo.paquetes, id)
+		var t: String = {"listo": "BAJADO", "espera": "EN ESPERA", "error": "SE CORTÓ", "nuevo": "ACTUALIZAR"}.get(e, BotonMapa.peso(yo.paquetes, id))
+		if e == "bajando":
+			t = "%d %%" % int(yo.paquetes.avance() * 100.0)
+		elif t == "":
+			t = "SIN BAJAR"
+		var c := K.VERDE if e == "listo" else (K.ROJO if e == "error" else K.FUERTE)
+		var w := K.letra(700).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 40.0
+		var r := Rect2(size.x - w - 8, 8, w, 26)
+		draw_rect(r, Color(K.NOCHE, 0.86))
+		K.pinta_icono(self, "listo" if e == "listo" else ("reloj" if e == "espera" else "bajar"), r.position + Vector2(16, 13), 16, c)
+		K.pinta(self, t, r.position + Vector2(30, 18), 14, K.TEXTO, 0, 700, false)
+		if e == "bajando":
+			draw_rect(Rect2(0, size.y - INFO - 3, size.x * yo.paquetes.avance(), 3), K.FUERTE)
+
+## Un dato en grande con qué es debajo.
+class Dato extends Control:
+	var v := ""
+	var t := ""
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func ancho() -> float:
+		return maxf(maxf(K.letra(800).get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x, K.letra(600).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 36.0, 150.0)
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(K.NOCHE, 0.8))
+		draw_rect(Rect2(0, 0, 4, size.y), K.FUERTE)
+		K.pinta(self, v, Vector2(18, 46), 38, K.TEXTO, 0, 800, false)
+		K.pinta(self, t, Vector2(18, 70), 15, K.SUAVE, 0, 600, false)
+
+## Plano del mapa en líneas finas: ambientes, paredes por piso, bases y, si el modo las usa, las zonas. Se dibuja solo de izquierda a derecha.
+class Plano extends Control:
+	var d := {}
+	var zonas := false
+	var limite = null                                    ## rectángulo que se juega en el tamaño chico
+	var k := 1.0:
+		set(v):
+			k = v
+			queue_redraw()
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clip_contents = true
+	func _draw() -> void:
+		var r: Array = d.rect
+		var e := minf(size.x / float(r[2]), size.y / float(r[3]))
+		var o := Vector2(0, (size.y - float(r[3]) * e) * 0.5) - Vector2(r[0], r[1]) * e
+		var xk := float(r[0]) + float(r[2]) * k
+		for a in d.amb:
+			if a[0] > xk:
+				continue
+			var q := Rect2(Vector2(a[0], a[1]) * e + o, Vector2(minf(a[2], xk) - a[0], a[3] - a[1]) * e)
+			draw_rect(q, Color(0.7, 0.8, 0.9, 0.05 if a[5] else 0.085))
+		var n: int = d.niv.size()
+		for w in d.muros:
+			if minf(w[0], w[2]) > xk:
+				continue
+			var alto := float(w[4]) / maxf(n - 1, 1)
+			var c := Color(0.93, 0.96, 1.0).lerp(K.FUERTE, alto * 0.55)
+			c.a = 0.85 if w[4] == mini(1, n - 1) else 0.42
+			if limite and (maxf(w[0], w[2]) < limite[0] - 0.3 or minf(w[0], w[2]) > limite[2] + 0.3 or maxf(w[1], w[3]) < limite[1] - 0.3 or minf(w[1], w[3]) > limite[3] + 0.3):
+				c.a *= 0.22
+			draw_line(Vector2(w[0], w[1]) * e + o, Vector2(minf(w[2], xk) if w[2] > w[0] else w[2], w[3]) * e + o, c, 1.0, true)
+		if limite:
+			draw_rect(Rect2(Vector2(limite[0], limite[1]) * e + o, Vector2(limite[2] - limite[0], limite[3] - limite[1]) * e), Color(K.FUERTE, 0.8), false, 1.0)
+		if k < 1.0:
+			draw_line(Vector2(xk * e + o.x, 0), Vector2(xk * e + o.x, size.y), Color(K.FUERTE, 0.7), 1.0)
+			return
+		var adentro := func(x: float, y: float) -> bool: return not limite or (x > limite[0] and x < limite[2] and y > limite[1] and y < limite[3])
+		if zonas:
+			var ya: Array = []
+			for z in d.zonas:
+				if not adentro.call((z[1] + z[3]) * 0.5, (z[2] + z[4]) * 0.5):
+					continue
+				var c := Vector2((z[1] + z[3]) * 0.5, (z[2] + z[4]) * 0.5) * e + o
+				while ya.any(func(u): return u.distance_to(c) < 26.0):      # una arriba de la otra (distinto piso): se corren
+					c.x += 28.0
+				ya.append(c)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -13), c + Vector2(13, 0), c + Vector2(0, 13), c + Vector2(-13, 0)]), K.NOCHE)
+				draw_polyline(PackedVector2Array([c + Vector2(0, -13), c + Vector2(13, 0), c + Vector2(0, 13), c + Vector2(-13, 0), c + Vector2(0, -13)]), K.FUERTE, 1.5, true)
+				K.pinta(self, str(z[0]), c + Vector2(0, 6), 16, K.FUERTE, 1, 700, false)
+		for b in d.bases:
+			if not adentro.call(d.bases[b][0], d.bases[b][1]):
+				continue                                      # en el chico cada equipo entra desde adentro
+			var c: Vector2 = Vector2(d.bases[b][0], d.bases[b][1]) * e + o
+			draw_circle(c, 6.0, K.AZUL if b == "A" else K.ROJO)
+			draw_arc(c, 10.0, 0, TAU, 24, Color(K.AZUL if b == "A" else K.ROJO, 0.7), 1.2, true)
+
+## Con qué entrás a la partida rápida, en un botón: el arma, lo puesto y las jeringas que quedan.
+class MiEquipo extends BaseButton:
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		pressed.connect(func(): Sfx.play_ui("ui_click", -12.0))
+	func _draw() -> void:
+		var D := PRAP.DOT
+		var h := size.y * 0.5
+		draw_rect(Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.95))
+		PRAP.RUI.pinta_objeto(self, Rect2(1, 1, 104, size.y - 2), {"t": "weapon", "id": D.arma("primary"), "n": 1})
+		K.pinta(self, "MI EQUIPO", Vector2(117, h - 6), 20, K.TEXTO, 0, 700, false)
+		var x := 126.0
+		for q in [["escudo", "%d/6" % PRAP.CUERPO.filter(func(c): return D.pieza(c[0]) is Dictionary).size()], ["jeringa", str(D.hay("inj_life"))], ["granada", str(D.hay("g_frag"))]]:
+			K.pinta_icono(self, q[0], Vector2(x, h + 13), 18, K.AZUL)
+			x += 12.0 + K.pinta(self, q[1], Vector2(x + 12, h + 19), 16, K.SUAVE, 0, 600, false) + 18.0
+		K.pinta_icono(self, "adelante", Vector2(size.x - 20, h), 20, K.AZUL)
+		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(K.AZUL, 0.6), false, 1.0)
+
+## Las fotos del mapa: tocá para ver la siguiente.
+class Rayitas extends Control:
+	var yo
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			yo._foto_i += 1
+			yo._poner_foto()
+			queue_redraw()
+			Sfx.play_ui("ui_click", -14.0)
+	func _draw() -> void:
+		var n: int = yo._fotos(str(yo.ops.c().mapa)).size()
+		K.pinta(self, "VER OTRA FOTO", Vector2(size.x, 20), 15, K.TEXTO, 2, 600)
+		var w := (size.x - 6.0 * (n - 1)) / n
+		for i in n:
+			draw_rect(Rect2(i * (w + 6.0), 32, w, 3), K.FUERTE if i == yo._foto_i % n else Color(1, 1, 1, 0.45))
