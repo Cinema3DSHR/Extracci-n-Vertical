@@ -9,7 +9,7 @@ estar la cámara: a hasta 3,2 m de cada punto pisable, sin atravesar lo que la f
 
   pip install --target <dir> embreex ; PYTHONPATH=<dir> python3 tools/mapas/ver_rapidas.py <id|lab> [contar] [recortar] [celdas] [--trabajo carpeta]
 Después de hornear de nuevo un mapa (preparar.py) hay que volver a correr las dos cosas, en ese orden. Prueba: tests/visibles_rapidas.tscn."""
-import gzip, json, os, struct, subprocess, sys, time
+import gzip, json, multiprocessing as mp, os, struct, subprocess, sys, time
 import numpy as np
 from concurrent.futures import ProcessPoolExecutor
 from embreex import rtcore_scene as rs
@@ -20,7 +20,10 @@ LARGO = 120.0                       # m que se repite el paisaje del tren (mapa.
 RADIO = 3.2                         # hasta dónde se aleja la cámara del operador (2,4 m más el hombro, la inclinación y el paso lateral)
 CELDA = np.array([float(x) for x in os.environ.get("CELDA", "0.5,1,0.5").split(",")])   # m
 MARGEN = float(os.environ.get("MARGEN", "0.1"))   # la lista de una celda vale también este poco por fuera
-NR = 1500                           # rayos por lugar de cámara
+NR = 2000                           # rayos por lugar de cámara: la mitad a cualquier lado y la mitad a los bordes de lo que se vio
+RENDIJA = 0.0015                    # m
+KP = 4                              # puntos que se guardan por celda y pieza
+RONDAS = 8
 PROC = int(os.environ.get("PROC", "3"))
 
 
@@ -39,9 +42,9 @@ def mapa_de(id, var): return json.load(open(f"{RAIZ}/data/maps/laboratorio.json"
 def malla_de(nom): return nom[5:] if nom.startswith("Zona_") else nom[2:].rsplit("_", 1)[0]
 
 
-def sacar(id, var, tam, trab):
+def sacar(id, var, tam, trab, entero=False):
     out = f"{trab}/{id}{var}_{tam or 'todo'}"
-    r = subprocess.run(["godot", "--headless", "--path", RAIZ, "-s", "tools/mapas/geometria.gd", "--", id, var or "-", tam or "-", out], capture_output=True, text=True, timeout=120)
+    r = subprocess.run(["godot", "--headless", "--path", RAIZ, "-s", "tools/mapas/geometria.gd", "--", id, var or "-", tam or "-", out] + ["entero"] * entero, capture_output=True, text=True, timeout=120)
     assert "LISTO" in r.stdout, r.stdout[-800:] + r.stderr[-800:]
     return out
 
@@ -92,9 +95,15 @@ class Mapa:
         return np.where(ta <= tb, r, np.where(pb >= 0, s.m[pb], -1)), np.minimum(ta, tb)
 
     def panorama(s, rg, c):
-        """todo lo que se ve alrededor de cada cámara: índice de cámara y triángulo de cada rayo"""
-        o = np.repeat(c, NR, 0); d = rg.normal(size=(len(o), 3)); d = (d / np.linalg.norm(d, axis=1)[:, None]).astype(np.float32)
-        return s.ver(o, d, rg.uniform(0, LARGO, len(o)).astype(np.float32))[0]
+        """todo lo que se ve alrededor de cada cámara: triángulo de cada rayo, y el punto (sin mover el paisaje)"""
+        n = NR // 2; o = np.repeat(c, n, 0); d = rg.normal(size=(len(o), 3)); d = (d / np.linalg.norm(d, axis=1)[:, None]).astype(np.float32); off = rg.uniform(0, LARGO, len(o)).astype(np.float32)
+        a, ha = s.ver(o, d, off)
+        # la otra mitad apunta a los BORDES de lo que se vio, un par de milímetros al costado: entre dos piezas pegadas queda una rendija por la que asoma la de atrás
+        k = rg.integers(3, size=len(a)); t = s.T[a]; q = t[np.arange(len(a)), k]; q = q + (t[np.arange(len(a)), (k + 1) % 3] - q) * rg.random((len(a), 1)) + rg.normal(size=(len(a), 3)) * RENDIJA
+        mv = s.mov[a]; q[mv, 0] -= off[mv]; e = q - o; e = np.where((a >= 0)[:, None], e / (np.linalg.norm(e, axis=1)[:, None] + 1e-9), d).astype(np.float32); b, hb = s.ver(o, e, off)
+        def punto(t, u, h):
+            x = o + u * np.minimum(h, 500.)[:, None]; m = (t >= 0) & s.mov[t]; x[m, 0] += off[m]; return x
+        return np.stack([a.reshape(-1, n), b.reshape(-1, n)], 1).reshape(-1), np.stack([punto(a, d, ha).reshape(-1, n, 3), punto(b, e, hb).reshape(-1, n, 3)], 1).reshape(-1, 3).astype(np.float32)
 
     def hacia(s, rg, c, tri):
         """¿desde c se ve un punto al azar de ese triángulo? (o el de otra cara pegada a la suya, en el mismo plano)"""
@@ -118,7 +127,7 @@ def _t_vistos(sem):
     for _ in range(12):
         c = M.camaras(rg, M.P)
         for k in range(0, len(c), 1000):
-            t = M.panorama(rg, c[k:k + 1000]); v[t[t >= 0]] = True
+            t = M.panorama(rg, c[k:k + 1000])[0]; v[t[t >= 0]] = True
     return v
 
 
@@ -141,7 +150,7 @@ def contar(id, trab):
     """qué triángulos no se ven nunca → <trabajo>/<id>_marcas.json; no toca nada"""
     marcas = {}; area = {}
     for var in variantes(id):
-        a = (sacar(id, var, "", trab), id, var, "")
+        a = (sacar(id, var, "", trab, True), id, var, "")
         with ProcessPoolExecutor(PROC, initializer=_abre, initargs=a) as ex:
             v = np.any(list(ex.map(_t_vistos, range(PROC))), axis=0); n0 = (~v).sum()
             tri = np.flatnonzero(~v); tr = np.array_split(tri, PROC); w = np.concatenate(list(ex.map(_t_dirigidos, [(x, 50 + i) for i, x in enumerate(tr)]))); v[tri] = w > 0; print("aciertos 0/1/2/3/4+:", np.bincount(np.minimum(w, 4), minlength=5))
@@ -167,21 +176,28 @@ def recortar(id, trab):
     json.dump(I, open(f, "w"), ensure_ascii=False, separators=(",", ":"))
 
 
+def puntos(ks, ps):
+    """suma puntos (clave = celda · piezas + pieza), sin pasar de KP por clave; quedan ordenados por clave"""
+    k = np.concatenate(ks); p = np.concatenate(ps); o = np.argsort(k, kind="stable"); k = k[o]; r = np.arange(len(k)) - np.searchsorted(k, k); f = r < KP; return k[f], p[o[f]]
+
+
 def _c_azar(a):
-    """vistas desde lugares al azar → (celda, pieza)"""
-    sem, o, dim, n = a; M = _M; rg = np.random.default_rng(1000 + sem); W = M.NP + 1; V = np.zeros((int(np.prod(dim)), W), bool); G = []; ex = [0, 0, 0]
+    """vistas desde lugares al azar → (celda, pieza) y hasta KP puntos por donde se vio cada una"""
+    sem, o, dim, n = a; M = _M; rg = np.random.default_rng(1000 + sem); W = M.NP + 1; V = np.zeros((int(np.prod(dim)), W), bool); LQ = []; G = []; ex = [0, 0, 0]
     ntri = np.append(np.bincount(M.pi, minlength=M.NP), 0)
     for _ in range(n):
         c = M.camaras(rg, M.P); c = c[rg.permutation(len(c))]
         for k in range(0, len(c), 1000):
-            cc = c[k:k + 1000]; t = M.panorama(rg, cc); q = np.where(t >= 0, M.pi[t], M.NP); U = np.zeros((len(cc), W), bool); U[np.repeat(np.arange(len(cc)), NR), q] = True
-            ex[0] += len(cc); ex[1] += U[:, :-1].sum(); ex[2] += (U @ ntri).sum()
+            cc = c[k:k + 1000]; t, pu = M.panorama(rg, cc); q = np.where(t >= 0, M.pi[t], M.NP); ci = np.repeat(np.arange(len(cc)), NR); U = np.zeros((len(cc), W), bool); U[ci, q] = True
+            ex[0] += len(cc); ex[1] += U[:, :-1].sum(); ex[2] += (U @ ntri).sum(); pc = rg.permutation(len(q)); z = celda(cc, o, dim)[ci[pc]]
+            u, i = np.unique(z.astype(int) * W + q[pc], return_index=True); LQ.append((u, pu[pc[i]]))
             for dx in (-MARGEN, MARGEN):
                 for dy in (-MARGEN, MARGEN):
                     for dz in (-MARGEN, MARGEN):
                         i = celda(cc + np.array([dx, dy, dz]), o, dim); np.logical_or.at(V, i, U)
         G.append(c)
-    return V, np.concatenate(G), ex
+        if len(LQ) > 40: LQ = [puntos(*zip(*LQ))]
+    return V, np.concatenate(G), ex, puntos(*zip(*LQ))
 
 
 def celda(c, o, dim):
@@ -189,11 +205,11 @@ def celda(c, o, dim):
 
 
 def _c_dirigido(a):
-    """las piezas que una celda todavía no tiene: 400 rayos apuntados a cada una"""
+    """las piezas que una celda todavía no tiene: 100 rayos apuntados a cada una"""
     cel, V, c, o, dim, vivos, sem = a; M = _M; rg = np.random.default_rng(5000 + sem); ar = np.linalg.norm(np.cross(M.T[:, 1] - M.T[:, 0], M.T[:, 2] - M.T[:, 0]), axis=1)
     i = celda(c, o, dim); orden = np.argsort(i); i = i[orden]; c = c[orden]; ini = np.searchsorted(i, cel); fin = np.searchsorted(i, cel, "right"); V = V.copy()
     porp = [np.flatnonzero(M.pi == p) for p in range(M.NP)]; acum = [np.cumsum(np.sqrt(ar[x])) for x in porp]
-    for ronda in range(4):
+    for ronda in range(1):
         for p in range(M.NP):
             f = np.flatnonzero(~V[:, p] & (fin > ini)); N = 100
             for k in range(0, len(f), 3000):
@@ -203,22 +219,59 @@ def _c_dirigido(a):
     return V
 
 
+_V = _Q = _CO = _NU = None
+def _c_vecinas(a):
+    """lo que ve una celda de al lado y ésta no: se apunta a los mismos puntos (y cerca) desde toda la celda. Lo que aparezca, se anota"""
+    cel, o, dim, sem = a; M = _M; rg = np.random.default_rng(9000 + sem); c, ini, fin = _CO; W = M.NP + 1; N = 300 if _NU is not None else 500; paso = np.array([x + dim[0] * (y + dim[1] * z) for z in (-1, 0, 1) for y in (-1, 0, 1) for x in (-1, 0, 1)]); R = []; PU = []
+    for k in range(0, len(cel), 200):
+        g = cel[k:k + 200]; vz = np.clip(g[:, None] + paso[None], 0, len(_V) - 1); falta = (_V if _NU is None else _NU)[vz].any(1) & ~_V[g]        # las dos primeras vueltas, todo; después sólo lo que trajo la anterior
+        x, p = np.nonzero(falta)
+        if not len(x): continue
+        for k2 in range(0, len(x), 2000):
+            xx, pp = x[k2:k2 + 2000], p[k2:k2 + 2000]; cl = vz[xx].astype(int) * W + pp[:, None]; lo = np.searchsorted(_Q[0], cl); nb = np.searchsorted(_Q[0], cl, "right") - lo
+            s_ = nb.sum(1) > 0; xx, pp, lo, nb = xx[s_], pp[s_], lo[s_], nb[s_]
+            if not len(xx): continue
+            r = np.repeat(np.arange(len(xx)), N); ac = np.cumsum(nb, 1); e = (rg.random(len(r)) * ac[r, -1]).astype(int); j = (ac[r] <= e[:, None]).sum(1); q = _Q[1][lo[r, j] + e - (ac[r, j] - nb[r, j])] + rg.normal(size=(len(r), 3)) * (10 ** rg.uniform(-2.5, .3, len(r)))[:, None]
+            # desde dónde: una cámara de la celda (o de la de al lado si no cayó ninguna), corrida dentro de la celda sin atravesar nada
+            z = g[xx][r]; vac = fin[z] <= ini[z]; ca = c[np.minimum(ini[z] + (rg.random(len(r)) * np.maximum(fin[z] - ini[z], 1)).astype(int), len(c) - 1)]
+            esq = o + np.c_[z % dim[0], z // dim[0] % dim[1], z // (dim[0] * dim[1])] * CELDA; cb = esq + (rg.random((len(r), 3)) * (CELDA + 2 * MARGEN) - MARGEN); u = cb - ca; l = np.linalg.norm(u, axis=1) + 1e-6
+            libre = M.CC.run(ca.astype(np.float32), (u / l[:, None]).astype(np.float32), query="DISTANCE") > l + .1; ca = np.where(libre[:, None], cb, ca).astype(np.float32); val = ~vac
+            ca, q, z, r = ca[val], q[val], z[val], r[val]
+            if not len(z): continue
+            off = rg.uniform(0, LARGO, len(z)).astype(np.float32); mv = _MUEVE[pp[r]]; q[mv, 0] -= off[mv]
+            d = q - ca; d = (d / (np.linalg.norm(d, axis=1)[:, None] + 1e-9)).astype(np.float32); t, h = M.ver(ca, d, off); w = np.where(t >= 0, M.pi[t], M.NP)
+            f = np.flatnonzero(~_V[z, w])
+            if len(f):
+                x_ = ca[f] + d[f] * np.minimum(h[f], 500.)[:, None]; m = (t[f] >= 0) & M.mov[t[f]]; x_[m, 0] += off[f][m]; R.append(np.c_[z[f], w[f]]); PU.append(x_.astype(np.float32))
+    return (np.concatenate(R), np.concatenate(PU)) if R else (np.zeros((0, 2), int), np.zeros((0, 3), np.float32))
+
+
 def celdas(id, trab):
     for var in variantes(id):
         for tam in [""] + (list(mapa_de(id, var).get("tamanos", {})) if id != "lab" else []):
             t0 = time.time(); a = (sacar(id, var, tam, trab), id, var, tam); _abre(*a); M = _M
             o = np.floor(M.P.min(0) - [4, 1, 4]); dim = [int(x) for x in np.ceil((np.ceil(M.P.max(0) + [4, 5, 4]) - o) / CELDA)]
+            global _V, _Q, _CO, _MUEVE, _NU; _NU = None
             with ProcessPoolExecutor(PROC, initializer=_abre, initargs=a) as ex:
-                n = int(max(90, 300000 / len(M.P)) / PROC); R = list(ex.map(_c_azar, [(i, o, dim, n) for i in range(PROC)])); V = np.any([r[0] for r in R], axis=0); c = np.concatenate([r[1] for r in R]); e = np.sum([r[2] for r in R], axis=0)
-                cel = np.flatnonzero(V.any(1)); c = c[::2]; tr = np.array_split(cel, PROC * 4)
-                V2 = np.concatenate(list(ex.map(_c_dirigido, [(x, V[x], c, o, dim, None, i) for i, x in enumerate(tr)])))
+                n = int(max(60, 150000 / len(M.P)) / PROC); R = list(ex.map(_c_azar, [(i, o, dim, n) for i in range(PROC)])); V = np.any([r[0] for r in R], axis=0); c = np.concatenate([r[1] for r in R]); e = np.sum([r[2] for r in R], axis=0)
+                Q = puntos(*zip(*[r[3] for r in R]))
+                del R; cel = np.flatnonzero(V.any(1)); n0 = V.sum(); tr = np.array_split(cel, PROC * 4)
+                print("   al azar: %.0f s" % (time.time() - t0), flush=True); V[cel] = np.concatenate(list(ex.map(_c_dirigido, [(x, V[x], c[::2], o, dim, None, i) for i, x in enumerate(tr)]))); n1 = V.sum()
+            ic = celda(c, o, dim); od = np.argsort(ic, kind="stable"); ic = ic[od]; _CO = (c[od], np.searchsorted(ic, np.arange(len(V))), np.searchsorted(ic, np.arange(len(V)), "right"))
+            _MUEVE = np.zeros(M.NP + 1, bool); _MUEVE[M.pi[M.m]] = True; _V, _Q = V, Q; sumo = []
+            for ronda in range(RONDAS):                                    # cada vuelta reparte lo encontrado a las celdas de al lado
+                with ProcessPoolExecutor(PROC, mp_context=mp.get_context("fork")) as ex: R = list(ex.map(_c_vecinas, [(x, o, dim, ronda * 100 + i) for i, x in enumerate(np.array_split(cel, PROC * 6))]))
+                r = np.concatenate([x[0] for x in R]); pu = np.concatenate([x[1] for x in R]); s0 = V.sum(); _NU = None if ronda < 1 else np.zeros_like(V)
+                if ronda >= 1: _NU[r[:, 0], r[:, 1]] = True
+                V[r[:, 0], r[:, 1]] = True; k_, i_ = np.unique(r[:, 0].astype(int) * (M.NP + 1) + r[:, 1], return_index=True); _Q = puntos([_Q[0], k_], [_Q[1], pu[i_]]); sumo.append(int(V.sum() - s0)); print('   vuelta %d: +%.3f por celda · %.0f s' % (ronda, sumo[-1] / len(cel), time.time() - t0), flush=True)
+                if sumo[-1] < len(cel) * .002: break
+            V2 = V[cel]; print("  por celda: al azar %.2f, apuntando %.2f más, por las vecinas %s" % (n0 / len(cel), (n1 - n0) / len(cel), " ".join("%.3f" % (x / len(cel)) for x in sumo)), flush=True)
             ntri = np.append(np.bincount(M.pi, minlength=M.NP), 0); peso = np.bincount(celda(c, o, dim), minlength=len(V))[cel]
             js, inv = np.unique(V2, axis=0, return_inverse=True); G = np.zeros(len(V), "<u2"); G[cel] = inv.reshape(-1) + 1; assert len(js) < 65535
             cab = json.dumps({"n": M.nom + ["Cielo"], "o": o.tolist(), "c": CELDA.tolist(), "d": dim, "j": len(js)}).encode(); cab += b" " * (-len(cab) % 4)
             raw = struct.pack("<I", len(cab)) + cab + G.tobytes() + np.packbits(js, axis=1, bitorder="little").tobytes()
             f = dir_h(id) + f"ve{var}{'_' + tam if tam else ''}.bin"; open(f, "wb").write(struct.pack("<I", len(raw)) + gzip.compress(raw, 9, mtime=0))
-            print(f"{id}{var} {tam or 'completo'}: {len(M.T)} triángulos en {M.NP} piezas · desde un lugar se ven {e[1] / e[0]:.1f} piezas ({e[2] / e[0]:.0f} tri); la celda dibuja {(V2[:, :-1].sum(1) * peso).sum() / peso.sum():.1f} ({((V2 @ ntri) * peso).sum() / peso.sum():.0f} tri) · {len(cel)} celdas, {len(js)} listas, los rayos apuntados sumaron {(V2.sum() - V[cel].sum()) / len(cel):.2f} por celda · {os.path.getsize(f) // 1024} KB · {time.time() - t0:.0f} s", flush=True)
-            if var == variantes(id)[-1] and not tam: pass
+            print(f"{id}{var} {tam or 'completo'}: {len(M.T)} triángulos en {M.NP} piezas · desde un lugar se ven {e[1] / e[0]:.1f} piezas ({e[2] / e[0]:.0f} tri); la celda dibuja {(V2[:, :-1].sum(1) * peso).sum() / peso.sum():.1f} ({((V2 @ ntri) * peso).sum() / peso.sum():.0f} tri) · {len(cel)} celdas, {len(js)} listas · {os.path.getsize(f) // 1024} KB · {time.time() - t0:.0f} s", flush=True)
 
 
 if __name__ == "__main__":

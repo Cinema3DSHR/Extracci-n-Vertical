@@ -278,11 +278,66 @@ func _crear_pieza(dirh: String, id: String) -> void:
 		add_child(_movil)
 		var largo := float(d.marcha.largo)
 		var n := int(d.marcha.get("copias", 2))
+		var tr := _trozos(mesh, false) if trozos else [mesh]
 		for j in range(-n, n + 1):
-			_poner_pieza(_movil, mesh, float(j) * largo, "P_%s_%d" % [id, j + n])
+			for c in tr.size():
+				_poner_pieza(_movil, tr[c], float(j) * largo, "P_%s_%d" % [id, (j + n) * tr.size() + c])
+	elif q.esc and trozos:
+		var tr := _trozos(mesh, true)
+		for c in tr.size():
+			_poner_pieza(self, tr[c], q.dx[0], "P_%s_%d" % [id, c])
 	else:
 		for j in q.dx.size():
 			_poner_pieza(self, mesh, q.dx[j], "P_%s_%d" % [id, j])
+
+## Lo de afuera es una malla enorme que rodea al mapa (el paisaje del tren: 30 mil triángulos por cada 120 m, cinco copias). Entera, se dibujaba toda con sólo
+## asomar una punta en cámara. En cuatro trozos la placa descarta lo que queda a los costados y ver_celdas.gd, lo que no se ve por puertas y ventanas.
+## `det` = partir también las caras con textura de detalle (la roca de la represa); el piso nevado del tren son pocos triángulos y queda entero.
+var trozos := true
+func _trozos(mesh: ArrayMesh, det: bool) -> Array:
+	var r := []
+	var resto := ArrayMesh.new()
+	for k in 4:
+		r.append(ArrayMesh.new())
+	for s in mesh.get_surface_count():
+		var arr := mesh.surface_get_arrays(s)
+		if s > 0 and not det:
+			resto.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			resto.surface_set_material(resto.get_surface_count() - 1, mesh.surface_get_material(s))
+			continue
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+		var u2 := PackedVector2Array()
+		if arr[Mesh.ARRAY_TEX_UV2] != null:
+			u2 = arr[Mesh.ARRAY_TEX_UV2]
+		var vs := []
+		var us := []
+		var us2 := []
+		for k in 4:
+			vs.append(PackedVector3Array())
+			us.append(PackedVector2Array())
+			us2.append(PackedVector2Array())
+		for i in range(0, v.size(), 3):
+			var c := v[i] + v[i + 1] + v[i + 2]
+			var k := (1 if c.x > 0.0 else 0) + (2 if c.z > 0.0 else 0)
+			for j in 3:
+				vs[k].append(v[i + j])
+				us[k].append(uv[i + j])
+				if not u2.is_empty():
+					us2[k].append(u2[i + j])
+		for k in 4:
+			if vs[k].is_empty():
+				continue
+			var a := []
+			a.resize(Mesh.ARRAY_MAX)
+			a[Mesh.ARRAY_VERTEX] = vs[k]
+			a[Mesh.ARRAY_TEX_UV] = us[k]
+			if not u2.is_empty():
+				a[Mesh.ARRAY_TEX_UV2] = us2[k]
+			(r[k] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+			r[k].surface_set_material(r[k].get_surface_count() - 1, mesh.surface_get_material(s))
+	r.append(resto)
+	return r.filter(func(m): return m.get_surface_count() > 0)
 
 func _poner_pieza(padre: Node3D, mesh: Mesh, dx: float, nombre: String) -> void:
 	var mi := MeshInstance3D.new()
@@ -347,6 +402,8 @@ func _process(dt: float) -> void:
 	_first = false
 
 func _pedir_alta(sync: bool) -> void:
+	if todo_alta and cargadas == piezas.size():                       # ya está todo en alta: nada que ordenar
+		return
 	var p := Vector2(_focus.x, _focus.z)
 	var orden: Array = []
 	for id in piezas:
@@ -565,27 +622,28 @@ func _build_water() -> void:
 		if tipo == "canal" and pie > -900.0:
 			m.set_shader_parameter("pie_z", pie)
 		var r: Array = a.rect
-		var mesh: Mesh
+		var mallas := []
 		if tipo == "mar":
 			m.set_shader_parameter("ola", 1.0)
 			m.set_shader_parameter("lejos", 1.0)
-			mesh = _malla_mar(float(d.rect[0]) - 24.0, float(d.rect[0]) + float(d.rect[2]) + 24.0, float(d.rect[1]) - 24.0, float(d.rect[1]) + float(d.rect[3]) + 24.0)
+			mallas = _mallas_mar(float(d.rect[0]) - 24.0, float(d.rect[0]) + float(d.rect[2]) + 24.0, float(d.rect[1]) - 24.0, float(d.rect[1]) + float(d.rect[3]) + 24.0)
 		else:
-			mesh = _quad(float(r[0]), float(r[2]), float(r[1]), float(r[3]))
-		var mi := MeshInstance3D.new()
-		mi.name = "Agua_%s_%d" % [tipo, aguas.find(a)]
-		mi.mesh = mesh
-		mi.material_override = m
-		mi.position.y = float(a.y)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.extra_cull_margin = 4.0
-		mi.set_meta("no_tech", true)
-		add_child(mi)
+			mallas = [_quad(float(r[0]), float(r[2]), float(r[1]), float(r[3]))]
+		for k in mallas.size():
+			var mi := MeshInstance3D.new()
+			mi.name = "Agua_%s_%d" % [tipo, aguas.find(a) * 10 + k]
+			mi.mesh = mallas[k]
+			mi.material_override = m
+			mi.position.y = float(a.y)
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.extra_cull_margin = 4.0
+			mi.set_meta("no_tech", true)
+			add_child(mi)
 	for c in d.get("caidas_agua", []):
 		_cascada(c, hor)
 
-## Grilla del mar: cada 3 m cerca del mapa y creciendo hacia el horizonte.
-func _malla_mar(x0: float, x1: float, z0: float, z1: float) -> ArrayMesh:
+## Grilla del mar: cada 3 m cerca del mapa y creciendo hacia el horizonte. En cuatro cuartos, para no dibujar el que queda atrás.
+func _mallas_mar(x0: float, x1: float, z0: float, z1: float) -> Array:
 	var ejes := []
 	for q in [[x0, x1], [z0, z1]]:
 		var der := PackedFloat32Array()
@@ -604,23 +662,28 @@ func _malla_mar(x0: float, x1: float, z0: float, z1: float) -> ArrayMesh:
 			der.insert(0, lo)
 			der.append(hi)
 		ejes.append(der)
-	var v := PackedVector3Array()
-	var ix := PackedInt32Array()
-	var nx: int = ejes[0].size()
-	for z in ejes[1]:
-		for x in ejes[0]:
-			v.append(Vector3(x, 0.0, z))
-	for j in ejes[1].size() - 1:
-		for i in nx - 1:
-			var k: int = j * nx + i
-			ix.append_array(PackedInt32Array([k, k + 1, k + nx + 1, k, k + nx + 1, k + nx]))
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = v
-	arr[Mesh.ARRAY_INDEX] = ix
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	return mesh
+	var r := []
+	var mx: int = ejes[0].size() / 2
+	var mz: int = ejes[1].size() / 2
+	for q in [[0, mx, 0, mz], [mx, ejes[0].size() - 1, 0, mz], [0, mx, mz, ejes[1].size() - 1], [mx, ejes[0].size() - 1, mz, ejes[1].size() - 1]]:
+		var v := PackedVector3Array()
+		var ix := PackedInt32Array()
+		var nx: int = q[1] - q[0] + 1
+		for j in range(q[2], q[3] + 1):
+			for i in range(q[0], q[1] + 1):
+				v.append(Vector3(ejes[0][i], 0.0, ejes[1][j]))
+		for j in int(q[3] - q[2]):
+			for i in nx - 1:
+				var k: int = j * nx + i
+				ix.append_array(PackedInt32Array([k, k + 1, k + nx + 1, k, k + nx + 1, k + nx]))
+		var arr := []
+		arr.resize(Mesh.ARRAY_MAX)
+		arr[Mesh.ARRAY_VERTEX] = v
+		arr[Mesh.ARRAY_INDEX] = ix
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		r.append(mesh)
+	return r
 
 ## Cortina de agua: parábola desde el labio hasta el canal.
 func _cascada(c: Dictionary, hor: Color) -> void:

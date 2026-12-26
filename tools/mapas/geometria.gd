@@ -1,6 +1,7 @@
 extends SceneTree
 ## Saca la geometría de un mapa prerenderizado TAL COMO LA ARMA EL JUEGO, para tools/mapas/ver_rapidas.py: triángulos de cada malla (en el mundo) y formas de choque.
-##   godot --headless --path . -s tools/mapas/geometria.gd -- <id|lab> <variante|-> <tamaño|-> <salida sin extensión>
+##   godot --headless --path . -s tools/mapas/geometria.gd -- <id|lab> <variante|-> <tamaño|-> <salida sin extensión> [entero]
+## «entero»: el paisaje del tren sin partir en trozos (para recortar: los triángulos en el orden del archivo)
 ## Y rehace los .bin dejando sólo los triángulos marcados:  … -- recortar <carpeta h/> <archivo.json {malla: "0110…"}> <salida.json con lo que cambia en el índice>
 func _init() -> void:
 	_ir.call_deferred(OS.get_cmdline_user_args())
@@ -16,6 +17,7 @@ func _ir(a: PackedStringArray) -> void:
 		m.id_mapa = a[0]
 		m.variante = "" if a[1] == "-" else a[1]
 		m.tam = "" if a[2] == "-" else a[2]
+		m.trozos = a.size() < 5
 	root.add_child(m)
 	await m.build()
 	var f := FileAccess.open(a[3] + ".bin", FileAccess.WRITE)
@@ -65,9 +67,10 @@ func _ir(a: PackedStringArray) -> void:
 func _recortar(dir: String, marcas: Dictionary, salida: String) -> void:
 	var cambia := {}
 	var idx: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir + "indice.json"))
+	var pre := "lab_" if "laboratorio" in dir else ""
 	for id in marcas:
 		var cab: Dictionary = idx[id]
-		var raw := FileAccess.get_file_as_bytes(dir + id + ".bin")
+		var raw := FileAccess.get_file_as_bytes(dir + pre + id + ".bin")
 		var antes := raw.size()
 		raw = raw.decompress(int(cab.bytes), FileAccess.COMPRESSION_GZIP)
 		var cortes = cab.get("cortes")
@@ -105,10 +108,10 @@ func _recortar(dir: String, marcas: Dictionary, salida: String) -> void:
 			co.append(b.size())
 			out.append_array(b)
 		cambia[id] = {"bytes": out.size(), "cortes": co, "tri": m.count("1")}
-		var fa := FileAccess.open(dir + id + ".bin", FileAccess.WRITE)
+		var fa := FileAccess.open(dir + pre + id + ".bin", FileAccess.WRITE)
 		fa.store_buffer(out.compress(FileAccess.COMPRESSION_GZIP))
 		fa.close()
-		print("%s: %d → %d triángulos, %d → %d bytes" % [id, m.length(), m.count("1"), antes, FileAccess.get_file_as_bytes(dir + id + ".bin").size()])
+		print("%s: %d → %d triángulos, %d → %d bytes" % [id, m.length(), m.count("1"), antes, FileAccess.get_file_as_bytes(dir + pre + id + ".bin").size()])
 	var h := FileAccess.open(salida, FileAccess.WRITE)
 	h.store_string(JSON.stringify(cambia))
 	h.close()
