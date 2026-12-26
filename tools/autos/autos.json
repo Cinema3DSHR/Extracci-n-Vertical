@@ -1,0 +1,380 @@
+{
+ "kaze": {
+  "nombre": "KAZE RS",
+  "de": "elegy_4",
+  "patente": "KZE 034",
+  "color": [
+   34,
+   74,
+   148
+  ],
+  "largo": 4.6,
+  "fuera": "tuning|hood2|spoiler|salon",
+  "negro": "101010|resh|nfsheat",
+  "escudos": [
+   [
+    -2.4,
+    -1.95,
+    0.3,
+    0.62,
+    -0.3,
+    0.3
+   ]
+  ],
+  "espejo": [
+   0.49,
+   0.98
+  ],
+  "pat": [
+   0.36,
+   0.46
+  ],
+  "escape": [
+   0.52
+  ],
+  "ala": [
+   -1.98,
+   0.2,
+   1.5,
+   0
+  ],
+  "llanta": {
+   "n": 6,
+   "abre": 0.13,
+   "g": 0.034,
+   "m": "acero_cepillado",
+   "r": 0.72
+  },
+  "cuenta": "Coupé azul con alerón"
+ },
+ "rugido": {
+  "nombre": "RUGIDO 440",
+  "de": "elegy_1",
+  "patente": "RGD 440",
+  "color": [
+   128,
+   18,
+   20
+  ],
+  "largo": 4.95,
+  "fuera": "INTER$",
+  "vidrio_nodo": "GlassMtl \\(2|Logi",
+  "ventanas": [
+   [
+    [
+     0.74,
+     0.95
+    ],
+    [
+     0.3,
+     1.21
+    ],
+    [
+     -0.4,
+     1.26
+    ],
+    [
+     -0.56,
+     1.2
+    ],
+    [
+     -0.62,
+     0.97
+    ]
+   ],
+   [
+    [
+     -0.68,
+     0.99
+    ],
+    [
+     -0.62,
+     1.17
+    ],
+    [
+     -0.94,
+     1.02
+    ]
+   ]
+  ],
+  "espejo": [
+   0.42,
+   1.0
+  ],
+  "pat": [
+   0.38,
+   0.5
+  ],
+  "escape": [
+   -0.62,
+   0.62
+  ],
+  "c_espejo": 1,
+  "llanta": {
+   "n": 5,
+   "g": 0.062,
+   "m": "metal_negro",
+   "r": 0.7
+  },
+  "goma": 0.25,
+  "cuenta": "Muscle negro con el capó rojo"
+ },
+ "patagon": {
+  "nombre": "PATAGÓN 4x4",
+  "de": "huntley",
+  "patente": "PTG 804",
+  "color": [
+   186,
+   156,
+   96
+  ],
+  "largo": 5.3,
+  "ejes": [
+   -1.63,
+   1.6
+  ],
+  "rueda": 0.4,
+  "suelo": 0.0,
+  "yc": 0.8,
+  "fuera": "Interior$|Asiento|Volante|Tablero",
+  "tapa": "darkford",
+  "negro": "preto|negro|plasti|plastic|gris|darkford",
+  "tapa_negra": "darkford",
+  "lona": [
+   -0.85,
+   1.13,
+   0.74
+  ],
+  "escudos": [
+   [
+    -2.8,
+    -2.2,
+    0.75,
+    1.12,
+    -0.3,
+    0.3
+   ],
+   [
+    -2.8,
+    -2.2,
+    0.85,
+    1.12,
+    0.35,
+    0.8
+   ],
+   [
+    -2.8,
+    -2.2,
+    0.85,
+    1.12,
+    -0.8,
+    -0.35
+   ],
+   [
+    2.3,
+    2.8,
+    0.72,
+    1.0,
+    -0.2,
+    0.2,
+    "n"
+   ],
+   [
+    2.3,
+    2.8,
+    0.4,
+    0.68,
+    -0.32,
+    0.32
+   ]
+  ],
+  "fondo": 0.36,
+  "espejo": [
+   0.94,
+   1.12
+  ],
+  "pat": [
+   0.55,
+   0.62
+  ],
+  "escape": [
+   0.6
+  ],
+  "llanta": {
+   "n": 6,
+   "g": 0.06,
+   "m": "acero_estructura",
+   "r": 0.6
+  },
+  "goma": 0.26,
+  "cuenta": "Camioneta color arena con faros en el techo"
+ },
+ "pampero": {
+  "nombre": "PAMPERO RS",
+  "de": "sultan",
+  "patente": "PMP 226",
+  "color": [
+   226,
+   226,
+   222
+  ],
+  "largo": 4.5,
+  "aleron": [
+   -1.6,
+   1.0,
+   0.0
+  ],
+  "fuera": "interior|seat|engine|movsteer|dials",
+  "escudos": [
+   [
+    -2.4,
+    -1.9,
+    0.7,
+    1.1,
+    -0.5,
+    0.5
+   ],
+   [
+    0.92,
+    1.18,
+    0.55,
+    0.74,
+    0.5,
+    1
+   ],
+   [
+    0.92,
+    1.18,
+    0.55,
+    0.74,
+    -1,
+    -0.5
+   ],
+   [
+    1.95,
+    2.4,
+    0.48,
+    0.76,
+    -0.13,
+    0.13,
+    "n"
+   ]
+  ],
+  "franja": [
+   0.14,
+   0.36,
+   [
+    186,
+    34,
+    30
+   ]
+  ],
+  "espejo": [
+   0.75,
+   0.92
+  ],
+  "pat": [
+   0.36,
+   0.5
+  ],
+  "escape": [
+   0.5
+  ],
+  "ala": [
+   -1.95,
+   0.22,
+   1.42,
+   10
+  ],
+  "detalle": [
+   186,
+   34,
+   30
+  ],
+  "llanta": {
+   "n": 7,
+   "abre": 0.1,
+   "g": 0.03,
+   "m": "equipo_blanco",
+   "r": 0.7
+  },
+  "cuenta": "Sedán de rally blanco con franjas rojas"
+ },
+ "lucero": {
+  "nombre": "LUCERO 73",
+  "de": "hustler",
+  "patente": "LCR 073",
+  "color": [
+   214,
+   132,
+   28
+  ],
+  "largo": 4.15,
+  "fuera": "plate|salon|seat|obsh|rul|badge|vn|coo_ok",
+  "cromo": "A3A3A3|808080",
+  "escudos": [
+   [
+    -1.92,
+    -1.6,
+    0.66,
+    0.86,
+    0.5,
+    1
+   ],
+   [
+    -1.92,
+    -1.6,
+    0.66,
+    0.86,
+    -1,
+    -0.5
+   ],
+   [
+    -2.2,
+    -1.7,
+    0.86,
+    1.02,
+    -0.4,
+    0.4
+   ],
+   [
+    -2.2,
+    -1.9,
+    0.55,
+    0.86,
+    -0.1,
+    0.1
+   ],
+   [
+    1.85,
+    2.2,
+    0.38,
+    0.74,
+    -0.14,
+    0.14,
+    "n"
+   ]
+  ],
+  "espejo": [
+   0.66,
+   0.93
+  ],
+  "pat": [
+   0.33,
+   0.36
+  ],
+  "escape": [
+   0.45
+  ],
+  "c_espejo": 3,
+  "llanta": {
+   "n": 4,
+   "g": 0.07,
+   "m": "acero_brillo",
+   "r": 0.66,
+   "fondo": "metal_negro"
+  },
+  "goma": 0.19,
+  "cuenta": "Clásico naranja con paragolpes cromados"
+ }
+}
