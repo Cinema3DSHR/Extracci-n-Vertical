@@ -28,7 +28,8 @@ del laboratorio, «frenéticos, muy intuitivos, con varias opciones», sin traba
 | `laboratorio` | LAB-02 | 49 / 3 | 4–12 | Galería, puente o túnel: tres caminos que se cruzan en el núcleo | — |
 | `contenedores` | PATIO 9 | 6 / 2 | 2–8 | Volvés a entrar y ya estás peleando | — |
 
-«Chico» cierra pasos con cosas del lugar (`tamanos.chico` del mapa) y achica la pelea: mismo mapa, menos gente. El tren es modular: los
+«Chico» cierra pasos con cosas del lugar (`tamanos.chico` del mapa) y achica la pelea: mismo mapa, menos gente. Vale sólo la parte a la que se llega
+caminando con los cierres puestos: el rectángulo solo no alcanza (en la represa dejaba adentro las dos puntas del coronamiento, del otro lado de las persianas). El tren es modular: los
 vagones se repiten con variantes y hay una versión del mapa y de la red de caminos por largo (`mapa_5.json`, `nav_5.json`…).
 
 ## 3. Los modos (`data/modos.json`, `systems/modes/partida.gd`)
@@ -84,7 +85,16 @@ Sólo en las partidas rápidas; en la extracción no hay (regla del dueño: es m
    con textura de detalle repetida; el cielo es una imagen chica y el agua es un shader liviano (idea del agua de Black Veil), no horneada.
 4. **Integrar:** `python3 tools/mapas/preparar.py <id> <mapa.tar>` (también limpia franjas negras y juntas con `coplanares.py`: 1 a 2 min por mapa) (y `--fotos` para el menú) → `godot --headless --path . --import` →
    `python3 tools/mapas/catalogo_menu.py` (plano y datos del menú, `data/mapas.json`).
-5. **Mirar y jugar:** `tests/mapa_shots.tscn` (fotos) y `tests/partida_prueba.tscn -- <mapa> <modo> <segundos> - <por equipo> [chico|-] [_variante]`
+5. **Aligerar (partidas rápidas, 0.99.9), en este orden, y otra vez `--import` al final:**
+   - `python3 tools/mapas/ver_rapidas.py <id> recortar`: saca los triángulos que no se ven desde ningún lugar donde pueda estar la cámara.
+   - `python3 tools/mapas/reempaquetar.py <id>`: junta las islas de cada atlas y tira lo vacío. Una sola vez por horneado (vuelve a comprimir la imagen).
+   - `python3 tools/mapas/ver_rapidas.py <id> celdas`: qué se ve desde cada celda, por tamaño y por variante (4 a 8 min cada una). **Si se mueve, agrega o parte
+     una pieza hay que rehacerlo.**
+   - `python3 tools/mapas/juego_rapidas.py`: `mapa*.json` → `juego*.json`, lo único que entra al paquete. **Después de tocar un `mapa*.json`, siempre**
+     (`tools/run_tests.sh datos` avisa si quedó viejo).
+   - `tests/visibles_rapidas.tscn` (MAPA, TAM, VAR): compara dibujar todo con dibujar lo que se ve, punto por punto, y cuenta dibujos y triángulos.
+   - `tests/apariciones.tscn -- <id> [chico|-] [_variante]`: en todos los modos, todos aparecen adentro de los límites y donde se llega caminando.
+6. **Mirar y jugar:** `tests/mapa_shots.tscn` (fotos) y `tests/partida_prueba.tscn -- <mapa> <modo> <segundos> - <por equipo> [chico|-] [_variante]`
    (partida sola: bajas por minuto, trabados, fuera del mapa, cuadros lentos).
 
 En el juego los carga `systems/map/mapa_horneado.gd` (hereda de `laboratorio_map.gd`): nada de luces, sombras ni niebla de Godot.
@@ -97,4 +107,4 @@ SHA-256. Prueba local: `tools/test_mapas.sh <id>`.
 
 ## 6. Medido y no medido
 
-En el contenedor (no en el teléfono): ver `docs/CHANGELOG.md` 0.94. **Ningún mapa nuevo se probó todavía en el Z2356.**
+En el contenedor (no en el teléfono): ver `docs/CHANGELOG.md` 0.94 y «Partidas rápidas más fluidas» (0.99.9). **Ningún mapa nuevo se probó todavía en el Z2356.**
