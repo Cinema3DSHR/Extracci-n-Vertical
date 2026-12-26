@@ -606,7 +606,7 @@ func _medidas() -> void:
 func _guardados() -> void:
 	var r: String = OPC.GUARDADO
 	for q in [["de la versión anterior", {"jugar": {"rap": "represa", "mapa": "represa", "modo": "conquista", "n": 3, "tam": "chico", "vagones": 7, "contrato": 2}}, "conquista", "", 0],
-			["anterior, del tren", {"jugar": {"rap": "tren", "mapa": "tren", "modo": "vagones", "n": 6, "tam": "", "vagones": 11, "contrato": -1}}, "vagones", "mer_expreso", -1],
+			["anterior, del tren", {"jugar": {"rap": "tren", "mapa": "tren", "modo": "vagones", "n": 6, "tam": "", "vagones": 11, "contrato": -1}}, "vagones", "mer_expreso", 5],
 			["anterior, parado en la extracción", {"jugar": {"rap": "hospital", "mapa": "nightfall", "modo": "duelo", "n": 4, "tam": "", "vagones": 7, "contrato": 0}}, "duelo", "", 0],
 			["un modo que no existe", {"rapidas": {"modo": "zombis", "por_modo": {"zombis": {"mapa": "represa", "n": 4}, "duelo": {"mapa": "hacienda", "n": 40, "tam": "enorme", "variante": 7, "reglas": {"meta": 9999, "nada": 1}}}}}, "", "", 0],
 			["un mapa que no existe", {"rapidas": {"modo": "duelo", "por_modo": {"duelo": {"mapa": "hacienda", "n": 40, "tam": "enorme", "variante": 7, "reglas": {"meta": 9999, "nada": 1}}}}}, "duelo", "", 0],
