@@ -91,3 +91,4 @@ if __name__ == "__main__":
         poner(f"{RAIZ}/data/maps/laboratorio.json" if m == "laboratorio" else f"{RAIZ}/assets/mapas/{m}/mapa.json", q, ZONAS.get(m, {}))
     for v in (5, 7, 9, 11):
         poner(f"{RAIZ}/assets/mapas/tren/mapa_{v}.json", tren(v), {})
+    poner(f"{RAIZ}/assets/mapas/tren/mapa.json", tren(7), {})
