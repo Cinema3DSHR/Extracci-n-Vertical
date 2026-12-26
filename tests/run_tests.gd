@@ -143,10 +143,12 @@ func t_laboratorio() -> String:
 					falta.append(id + ":" + str(M.zonas[id].amb))
 			err = "zonas sin camino desde el inicio (%d): %s" % [falta.size(), str(falta.slice(0, 6))]
 	if err == "":
-		# lo que se ve (0.99.9): sin cámara se dibuja todo; parada en el puente, algo, pero no todo
+		# lo que se ve (0.99.9): apagado se dibuja todo; con la cámara en el puente, algo, pero no todo
 		var n_ve := func() -> int: return M.zonas.values().filter(func(z): return z.mi != null and z.mi.visible).size()
+		M.por_vista = false
 		M._ver_celda()
 		var sin_cam: int = n_ve.call()
+		M.por_vista = true
 		var cam := Camera3D.new()
 		add_child(cam)
 		cam.global_position = Vector3(37, 6.2, 5.5)
@@ -155,7 +157,7 @@ func t_laboratorio() -> String:
 		var con_cam: int = n_ve.call()
 		cam.free()
 		if M.ver == null or sin_cam != M.zonas.size() or con_cam < 3 or con_cam > M.zonas.size() / 2:
-			err = "lo que se ve: %d piezas sin cámara y %d desde el puente, de %d" % [sin_cam, con_cam, M.zonas.size()]
+			err = "lo que se ve: %d piezas con el recorte apagado y %d desde el puente, de %d" % [sin_cam, con_cam, M.zonas.size()]
 	if err == "":
 		# cercanía (sin la lista de lo que se ve): radio 14, mismo nivel; sin cámara sólo cercanía
 		M.por_vista = false
