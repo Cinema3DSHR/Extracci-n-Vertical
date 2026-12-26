@@ -1,6 +1,7 @@
 extends Node
 ## Capturas del menú: portada, extracción, las cuatro etapas de PARTIDAS RÁPIDAS (modo, mapa, reglas, jugar) y las pantallas del cuartel. Con «solo», sin el cuartel;
-## con «rapidas», sólo las cuatro etapas. Con «rapidas <carpeta de datos>» lee modos.json, fichas.json y mapas.json de ahí (para ver casos que todavía no existen).
+## con «rapidas», sólo las cuatro etapas. Con «rapidas <carpeta de datos>» lee modos.json, fichas.json y mapas.json de ahí (para ver casos que todavía no existen);
+## con «corto» al final no saca las reglas de cada modo.
 ##   xvfb-run -a -s "-screen 0 2400x1080x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 30 tests/menu_shots.tscn -- <carpeta> [solo|cuartel|torre|rapidas]
 var out := ""
 func _ready() -> void:
@@ -8,7 +9,7 @@ func _ready() -> void:
 	out = a[0]
 	var que := a[1] if a.size() > 1 else ""
 	DirAccess.make_dir_recursive_absolute(out)
-	if a.size() > 2:
+	if a.size() > 2 and a[2] != "corto":
 		load("res://systems/ui/opciones_partida.gd").carpeta = a[2]
 	DirAccess.remove_absolute("user://menu.cfg")
 	var m: Node = load("res://scenes/main.tscn").instantiate()
@@ -71,7 +72,7 @@ func _ready() -> void:
 	Profile.reset()
 	get_tree().quit()
 
-## Todos los modos en la primera etapa, los mapas del primero y del que menos mapas tiene, las reglas de tres modos y dos resúmenes: uno recomendado y uno tocado.
+## Todos los modos en la primera etapa, los mapas del primero y del que menos mapas tiene, las reglas de cada modo, dos resúmenes (uno recomendado y uno tocado) y un mapa que falta bajar.
 func _rapidas(m: Node) -> void:
 	m.menu.elegir(0)
 	await _w(40)
@@ -85,7 +86,7 @@ func _rapidas(m: Node) -> void:
 		await _w(40)
 		await _snap("r2_mapa_" + q)
 		e.ir(0)
-	for q in l:
+	for q in l if not "corto" in OS.get_cmdline_user_args() else []:
 		e.elegir_modo(q)
 		e.elegir_mapa(o.lista_mapas(q)[0])
 		await _w(40)
@@ -112,6 +113,25 @@ func _rapidas(m: Node) -> void:
 	e.ir(3)
 	await _w(50)
 	await _snap("r4_jugar")
+	var b = load("res://tests/flujo.gd").Bajador.new()          # como en el teléfono: la represa todavía no está
+	add_child(b)
+	e.paquetes = b
+	e.ir(1)
+	await _w(40)
+	await _snap("r5_falta_mapa")
+	e.elegir_mapa("represa")
+	await _w(50)
+	await _snap("r5_falta_reglas")
+	b.bajar("represa")
+	await _w(30)
+	await _snap("r5_bajando")
+	e.ir(1)
+	await _w(40)
+	await _snap("r5_bajando_mapa")
+	if o.lista_mapas(l[0]).has("fabrica"):
+		e.elegir_mapa("fabrica")
+		await _w(50)
+		await _snap("r6_sin_foto_reglas")
 
 func _w(n: int) -> void:
 	for i in n:

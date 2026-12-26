@@ -21,7 +21,7 @@ func _ready() -> void:
 	boton = K.boton(texto, icono, tam, "fuerte", 30)
 	boton.pressed.connect(apretar)
 	add_child(boton)
-	_error = K.texto("", 15, K.ROJO, 500)
+	_error = K.texto("", 18, K.ROJO, 500)
 	_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_error.custom_minimum_size.x = tam.x
 	add_child(_error)

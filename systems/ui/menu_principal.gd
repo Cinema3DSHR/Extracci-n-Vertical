@@ -30,14 +30,19 @@ var _pag: Control
 var _en := ""
 var _ficha: Control
 var _panel: VBoxContainer
+var _jugar: Button                            ## PREPARAR EQUIPO (o bajar la torre)
 var _elegir: Control
 static var _tex := {}
 
+## Foto de un mapa: la del menú o, si no hay, la que venga adentro del paquete del mapa. null = todavía no hay (se vuelve a buscar: puede llegar con la descarga).
 static func foto(id: String, n: String) -> Texture2D:
-	var r := "res://systems/ui/fotos/%s_%s.webp" % [id, n]
-	if not _tex.has(r):
-		_tex[r] = load(r) if ResourceLoader.exists(r) else null
-	return _tex[r]
+	var k := id + "_" + n
+	if not _tex.has(k):
+		for r in ["res://systems/ui/fotos/%s.webp" % k, "res://assets/mapas/%s/%s.webp" % [id, n]]:
+			if ResourceLoader.exists(r):
+				_tex[k] = load(r)
+				break
+	return _tex.get(k)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -95,7 +100,7 @@ func portada() -> void:
 	var p := _hoja("portada")
 	_fondo.velo = 0
 	_fondo.luz = 1.0
-	_fondo.pasar(_mapas.orden.map(func(i): return foto(i, _mapas.mapas[i].fotos[0])), 9.0)
+	_fondo.pasar(_mapas.orden.map(func(i): return foto(i, ops.fotos(i)[0])), 9.0)
 	_pon(p, K.texto("EXTRACCIÓN", 31, K.TEXTO, 500), Vector2(MARGEN + 3, 28))
 	_pon(p, K.texto("VERTICAL", 84, K.TEXTO, 800), Vector2(MARGEN, 48))
 	_linea(p, Vector2(MARGEN + 3, 156), 64, K.FUERTE, 4)
@@ -107,7 +112,7 @@ func portada() -> void:
 		d0.txt = q[1]
 		d0.icono = q[2]
 		d0.col = q[4]
-		d0.foto = foto(q[3], _mapas.mapas[q[3]].fotos[0])
+		d0.foto = foto(q[3], ops.fotos(q[3])[0])
 		d0.size = Vector2(ANCHO, 118)
 		d0.pressed.connect(q[5])
 		_pon(p, d0, Vector2(MARGEN, y))
@@ -352,7 +357,7 @@ func torre() -> void:
 	_panel = VBoxContainer.new()
 	_panel.add_theme_constant_override("separation", 8)
 	c.add_child(_panel)
-	_fondo.pasar([foto(_torre(), _mapas.mapas[_torre()].fotos[0])], 0.0)
+	_fondo.pasar([foto(_torre(), ops.fotos(_torre())[0])], 0.0)
 	_armar_ficha()
 	_armar_panel()
 
@@ -380,6 +385,7 @@ func _armar_panel() -> void:
 		_guardar()
 		abrir.emit("preparar"))
 	_panel.add_child(j)
+	_jugar = j.boton
 
 ## La extracción elegida (scenes/main.gd la guarda mientras se prepara el equipo).
 func cfg_actual() -> Dictionary:
@@ -405,6 +411,7 @@ class Fondo extends Control:
 	var velo := 0                                     ## 0 sombra a la izquierda · 1 también abajo · 2 ninguna (con la foto apagada)
 	var luz := 1.0                                    ## la foto misma más oscura: nada encima de toda la pantalla
 	var _l := 1.0
+	var base := Color(0.035, 0.047, 0.062)
 	static var _sombra: GradientTexture2D
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -427,6 +434,12 @@ class Fondo extends Control:
 		i = 0 if cada_s <= 0.0 else randi() % l.size()
 		t = 0.0
 		fundido = 0.0 if antes != null and antes != fotos[i] else 1.0
+	## Sin foto: un color y nada más.
+	func liso(c: Color) -> void:
+		fotos = []
+		antes = null
+		fundido = 1.0
+		base = c.darkened(0.3)
 	func _process(dt: float) -> void:
 		t += dt
 		fundido = minf(fundido + dt / 0.6, 1.0)
@@ -442,9 +455,10 @@ class Fondo extends Control:
 		var e := maxf(size.x / fs.x, size.y / fs.y) * k
 		draw_texture_rect(f, Rect2((size - fs * e) * Vector2(0.5, 0.5), fs * e), false, Color(_l, _l, _l, a))
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.047, 0.062))
 		if fotos.is_empty():
+			draw_rect(Rect2(Vector2.ZERO, size), Color(base.r * _l, base.g * _l, base.b * _l))
 			return
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.035, 0.047, 0.062))
 		if fundido < 1.0 and antes:
 			_una(antes, 1.06, 1.0)
 		_una(fotos[i], 1.02 + 0.05 * (1.0 - exp(-t * 0.12)), fundido)

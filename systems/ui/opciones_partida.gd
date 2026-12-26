@@ -53,6 +53,11 @@ func mapa(id: String) -> Dictionary:
 func ficha(id: String) -> Dictionary:
 	return _dic(fichas.get(id))
 
+## Las fotos del mapa, la portada primero. A un mapa nuevo que todavía no las tiene anotadas se le busca la portada igual.
+func fotos(id: String) -> Array:
+	var l := _lista(mapa(id).get("fotos"))
+	return l if not l.is_empty() else ["portada"]
+
 ## Tamaños, variantes y cantidades aprobadas de ese mapa en ese modo; [] = no se muestra.
 func opciones(m: String, id: String) -> Array:
 	var f := _dic(_dic(ficha(id).get("modos")).get(m))
@@ -80,9 +85,9 @@ func lista_modos() -> Array:
 func por_equipos(m: String) -> bool:
 	return bool(def(m).get("equipos", true))
 
-## A una sola vida: no se vuelve a entrar hasta la ronda siguiente.
+## A una sola vida: no se vuelve a entrar hasta la ronda siguiente (0; los negativos son oleadas).
 func por_rondas(m: String) -> bool:
-	return por_equipos(m) and float(def(m).get("reaparece", 1)) <= 0.0
+	return por_equipos(m) and is_zero_approx(float(def(m).get("reaparece", 1)))
 
 ## Los modos juntados como se muestran: [[título, [modos]], …], cada grupo en el orden de los datos.
 func grupos() -> Array:
@@ -303,8 +308,8 @@ func cfg() -> Dictionary:
 	var t := [gente(modo, c().n)]
 	if not objetivo().is_empty():
 		t.append("%s: %s" % [objetivo()[1], objetivo()[0]])
-	t.append(duracion()[0])
-	return {"mapa": str(c().mapa), "modo": modo, "n": int(c().n), "tam": str(c().tam), "variante": str(c().variante), "nombre": str(m.nombre), "lema": str(m.lema), "fotos": m.fotos,
+	t.append(duracion()[0] if duracion()[1] == "DURACIÓN" else "%s: %s" % [duracion()[1], duracion()[0]])
+	return {"mapa": str(c().mapa), "modo": modo, "n": int(c().n), "tam": str(c().tam), "variante": str(c().variante), "nombre": str(m.nombre), "lema": str(m.get("lema", "")), "fotos": fotos(str(c().mapa)),
 		"reglas": c().reglas.duplicate(), "resumen": "   ·   ".join(t)}
 
 ## AL AZAR: un modo cualquiera (menos la práctica) y un mapa aprobado que ya esté bajado, con lo recomendado y distinto del último sorteo. No cambia lo guardado. {} = no hay.
@@ -342,7 +347,10 @@ func cargar() -> void:
 	por_modo = _dic(f.get_value("rapidas", "por_modo", {})).duplicate(true)
 	if not f.has_section("rapidas"):
 		modo = str(f.get_value("jugar", "modo", ""))
-		por_modo[modo] = {"mapa": str(f.get_value("jugar", "mapa", "")), "tam": str(f.get_value("jugar", "tam", "")), "variante": "_%d" % entero(f.get_value("jugar", "vagones", 7)), "n": f.get_value("jugar", "n", 0)}
+		var id := str(f.get_value("jugar", "mapa", ""))
+		if mapa(id).has("torre"):                     # estaba parado en la extracción: el de las rápidas era el otro
+			id = str(f.get_value("jugar", "rap", ""))
+		por_modo[modo] = {"mapa": id, "tam": str(f.get_value("jugar", "tam", "")), "variante": "_%d" % entero(f.get_value("jugar", "vagones", 7)), "n": f.get_value("jugar", "n", 0)}
 	var hay := lista_modos()
 	for m in por_modo.keys():
 		if not m in hay:
