@@ -153,9 +153,9 @@ func tic(dt: float) -> void:
 			a.protegido = 0.0
 	if m.equipos():
 		_mirar_bases(dt)
-	for b in m.gente:
-		if not b.vivo and b.reaparece_t < 0.45 and m.vuelve_solo():
-			pensar(b, maxi(1, roundi(dt * 50.0)))
+	for b in m._en_orden():
+		if not b.vivo and b.reaparece_t < 0.6 and m.vuelve_solo():
+			pensar(b, maxi(1, roundi(dt * 70.0)))
 			break                                                  # de a uno
 
 ## La base propia está TOMADA: la mitad de los rivales adentro de tu tercio y menos compañeros que ellos, durante 4 s. Recién ahí se dan vuelta los dos lados.
@@ -202,8 +202,13 @@ func lugar(b) -> Vector3:
 	usados = usados.filter(func(u): return m.transcurrido - u[1] < MEMORIA_S)
 	if m.al_empezar():
 		return _inicial(b)
+	b.set_meta("espero", 0.0)
 	if not _cola.has(b):
 		pensar(b, 8)
+	var k := 0
+	while k < 5 and not _cola[b].ok.any(func(e): return float(e[2]) <= 0.0 and _cerca(b, e[1].p) >= CERCA):      # nada bueno todavía: unos cuantos más, con tope
+		pensar(b, 8)
+		k += 1
 	var ok: Array = _cola[b].ok
 	_cola.erase(b)
 	var p: Vector3 = m.base(b.eq) if m.equipos() else m.mapa.start
@@ -222,6 +227,22 @@ func lugar(b) -> Vector3:
 		cerca_pudiendo += int(ok.any(func(e): return float(e[2]) <= 0.0 and _cerca(b, e[1].p) >= CERCA and not _ocupado(b, e[1].p)))
 	usados.append([p, m.transcurrido, b, 0])
 	return p
+
+## Ya le toca volver pero todo lo bueno está a la vista de alguien: se vuelve a mirar en un ratito (los rivales se mueven). Nunca mucho: el jugador, un segundo y medio como tope.
+func conviene_esperar(b) -> bool:
+	var lleva: float = b.get_meta("espero", 0.0)
+	if lleva >= (1.5 if b == m.yo else 3.0):
+		return false
+	if not _cola.has(b):
+		pensar(b, 8)
+	var ok: Array = _cola[b].ok
+	for e in ok:
+		if float(e[2]) <= 0.0 and _cerca(b, e[1].p) >= CERCA and not _ocupado(b, e[1].p) and _lo_ven(b, e[1].p + Vector3(0, 1.3, 0)) <= 0.0:
+			return false
+	_cola.erase(b)
+	b.set_meta("espero", lleva + 0.4)
+	b.reaparece_t = 0.4
+	return true
 
 func _cerca(b, p: Vector3) -> float:
 	var md := 99.0
@@ -252,7 +273,7 @@ func pensar(b, n: int) -> void:
 		for s in sitios:
 			l.append([_liviano(b, s), s])
 		l.sort_custom(func(x, y): return x[0] > y[0])
-		_cola[b] = {"l": l.slice(0, 26), "i": 0, "ok": []}
+		_cola[b] = {"l": l, "i": 0, "ok": []}
 	var c: Dictionary = _cola[b]
 	for _k in n:
 		if c.i >= c.l.size():
@@ -317,6 +338,8 @@ func _liviano(b, s: Dictionary) -> float:
 func _pesado(b, s: Dictionary) -> Array:
 	var ven := _lo_ven(b, s.p + Vector3(0, 1.3, 0))
 	var r := ven
+	if ven > 0.0:
+		return [ven + 100.0, ven]                                  # sólo si no hay otra: no vale la pena buscarle caminos, y tiene que quedar peor que el más incómodo de los que no se ven
 	for q in _rivales_cerca(b, s.p):
 		var d: float = q.pos().distance_to(s.p)
 		if d < ALCANCE:
@@ -397,12 +420,14 @@ func _inicial(b) -> Vector3:
 					md = minf(md, (_puestos[o] as Vector3).distance_to(s.p))
 			l.append([md + float(s.rep) * 3.0 + m._rng.randf() * 7.0 - (10.0 if int(s.sal) < 2 else 0.0), s])
 		l.sort_custom(func(x, y): return x[0] > y[0])
-		for e in l.slice(0, 8):
+		for e in l:
 			var v: float = e[0]
+			if v <= mejor:
+				break                                                # de acá para abajo ya no hay nada mejor
 			for o in _puestos:
 				var ojo: Vector3 = _puestos[o] + Vector3(0, 1.55, 0)
 				if o != b and ojo.distance_to(e[1].p) < 50.0 and m.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(ojo, e[1].p + Vector3(0, 1.3, 0), 1 | 16)).is_empty():
-					v -= 25.0
+					v -= 80.0
 			if v > mejor:
 				mejor = v
 				p = e[1].p

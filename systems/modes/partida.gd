@@ -549,11 +549,19 @@ func todos_a_su_lugar() -> void:
 func _physics_process(dt: float) -> void:
 	if fin or yo == null:
 		return
-	for b in gente:
+	for b in _en_orden():
 		if b == yo or not b.vivo:
 			continue
 		if b.activo:
 			b.tick(dt)
+
+## Todos, un cuadro del derecho y otro del revés: si dos se tiran en el mismo cuadro, no gana siempre el que está primero en la lista (o sea, el equipo 1).
+var _reves := []
+func _en_orden() -> Array:
+	if _reves.size() != gente.size():
+		_reves = gente.duplicate()
+		_reves.reverse()
+	return gente if Engine.get_process_frames() % 2 == 0 else _reves
 
 const DOTACION := preload("res://systems/modes/dotacion.gd")
 var _junta_t := 0.0
@@ -577,10 +585,8 @@ func _process(dt: float) -> void:
 		return
 	transcurrido += dt
 	_juntar(dt)
-	for b in gente:
-		if b == yo:
-			continue
-		if b.vivo and not b.activo:
+	for b in _en_orden():
+		if b.vivo and not b.activo and not b.es_jugador:
 			b.lejos(dt)
 	ap.tic(dt)
 	_volver_los_que_tocan(dt)
@@ -594,20 +600,23 @@ func _process(dt: float) -> void:
 func _volver_los_que_tocan(dt: float) -> void:
 	if not vuelve_solo():
 		return
-	for b in gente:
+	var listo := false
+	for b in _en_orden():
 		if b.vivo:
 			continue
 		b.reaparece_t -= dt
+		if listo:
+			continue
 		if regla != null and not regla.puede_volver(b):       # el que tiene el cuartel no vuelve: cuando se termina, enseguida y no todos en el mismo cuadro
 			b.reaparece_t = maxf(b.reaparece_t, 0.5)
 			continue
 		if b != yo:
 			b.set_meta("cuerpo_t", float(b.get_meta("cuerpo_t", 0.0)) - dt)
 			# el cuerpo queda un rato; si lo estás mirando espera un poco más
-			if b.reaparece_t <= 0.0 and (float(b.get_meta("cuerpo_t")) <= 0.0 or not _a_la_vista(b.a.global_position + Vector3(0, 0.4, 0))):
+			if b.reaparece_t <= 0.0 and (float(b.get_meta("cuerpo_t")) <= 0.0 or not _a_la_vista(b.a.global_position + Vector3(0, 0.4, 0))) and not ap.conviene_esperar(b):
 				_volver(b)
-				return                                     # uno por cuadro: sin tirones
-		elif b.reaparece_t <= 0.0:
+				listo = true                               # uno por cuadro: sin tirones (a los demás igual les corre el reloj)
+		elif b.reaparece_t <= 0.0 and not ap.conviene_esperar(b):
 			b.vivo = true
 			juego.volver_jugador()
 			b.a.protegido = ActorS.PROTEGE_S

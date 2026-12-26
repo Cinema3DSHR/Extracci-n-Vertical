@@ -4,12 +4,14 @@ extends Node
 ##   godot --headless --path . --fixed-fps 20 tests/medir_partidas.tscn -- <mapa|lab> <chico|-> <variante|-> <modo,modo…> <por equipo,…> <segundos> <salida.jsonl> \
 ##       [jugador: persona|parejo|quieto|cuentas] [semilla[,semilla…]]
 ##  · persona: al jugador lo lleva la cabeza de un bot, dos niveles mejor que los rivales y con las ayudas de siempre (le erran más, le pegan menos).
-##  · parejo: igual que los demás y sin ayudas; sirve para ver si el MAPA favorece a un lado.
+##  · parejo: mismo nivel que los demás y sin ayudas, pero con su cuerpo y su mira. NO sirve para saber si el mapa favorece a un lado: el equipo 1 gana casi siempre.
 ##  · quieto: el jugador no se mueve ni tira: se ve qué le pasa al que se queda parado.
 ##  · cuentas: nadie tiene cuerpo, los diez pelean con las cuentas de lejos (bot_tactico.lejos), todos iguales. Diez veces más rápido: para juntar muchas partidas y
-##    poder decir algo con margen de error (lados, apariciones, zonas). Con --fixed-fps 10 alcanza.
+##    poder decir algo con margen de error (lados, apariciones, zonas). Con --fixed-fps 10 alcanza. Una semilla con x («4x») cambia los lados de base: así se separa el
+##    mapa del equipo.
 ## Una partida que ya está en la salida no se repite (se puede cortar y seguir).
 const GameS := preload("res://systems/core/c90_game.gd")
+const DOTACION := preload("res://systems/modes/dotacion.gd")
 const NIVEL := 4
 const PRONTO := 5.0                    ## s después de volver: la prueba de los cinco segundos (R15)
 const CELDA := 7.0                     ## m: lado de un sector
@@ -49,6 +51,10 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	salida = a[6]
 	quien = a[7] if a.size() > 7 else "persona"
+	if not quien in ["persona", "parejo", "quieto", "cuentas"]:
+		push_error("medir_partidas: no existe «%s» (persona, parejo, quieto o cuentas)" % quien)
+		get_tree().quit(1)
+		return
 	var sems: PackedStringArray = a[8].split(",") if a.size() > 8 else PackedStringArray(["1"])
 	var hechas := {}
 	if FileAccess.file_exists(salida):
@@ -60,7 +66,7 @@ func _ready() -> void:
 		for n in a[4].split(","):
 			for q in sems:
 				var sem := int(q)
-				var clave := "%s|%s|%s|%s|%s|%s|%d" % [a[0], a[1], a[2], m, n, quien, sem]
+				var clave := "%s|%s|%s|%s|%s|%s|%s" % [a[0], a[1], a[2], m, n, quien, q]
 				if hechas.has(clave):
 					continue
 				seed(sem * 131 + hash(clave) % 1000)
@@ -100,6 +106,9 @@ func _jugar(mapa: String, tam: String, vari: String, modo: String, n: int, seg: 
 		p.yo.es_jugador = false
 		p.yo.activo = false
 		p.yo.a.process_mode = Node.PROCESS_MODE_DISABLED
+	if clave.ends_with("x"):
+		p._lados = {1: "B", 2: "A"}
+		p.todos_a_su_lugar()
 	p.termino.connect(func(q): fin = q)
 	p.baja.connect(func(q, v, _c): bajas.append([p.transcurrido, q.nombre if q != null else "", q.eq if q != null else 0, v.nombre, v.eq]))
 	for i in p.nav.activos:
@@ -119,15 +128,10 @@ func _celda(q: Vector3) -> Vector3i:
 	return Vector3i(floori(q.x / CELDA), roundi(q.y / 3.0), floori(q.z / CELDA))
 
 func _physics_process(dt: float) -> void:
-	if p == null or g.player == null or not fin.is_empty() or quien == "quieto":
+	if p == null or g.player == null or not fin.is_empty() or quien in ["quieto", "cuentas"]:
 		return
 	var y = p.yo
 	if y == null or not y.vivo or not is_instance_valid(g.player):
-		return
-	if quien == "cuentas":
-		y.activo = false
-		y.a.process_mode = Node.PROCESS_MODE_DISABLED
-		y.lejos(dt)
 		return
 	y.tick(dt)
 	var pl = g.player
@@ -142,6 +146,8 @@ func _linea(o, q: Vector3) -> bool:
 	return p.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(o.pos() + Vector3(0, 1.55, 0), q, 1 | 16)).is_empty()
 
 func _nace(b, inicial: bool) -> void:
+	if quien == "cuentas" and b == p.yo:                                     # todos iguales: sin tu chaleco, que es mejor que el de los demás
+		DOTACION.proteger_otro(b.a)
 	var q: Vector3 = b.pos()
 	var v := {"b": b.nombre, "eq": b.eq, "yo": b == p.yo, "t": p.transcurrido, "ini": inicial, "p": q, "contacto": -1.0, "lo_ven": 0, "cerca": 99.0, "vida": -1.0, "hp": b.a.health, "sin_ver": true}
 	for o in p.rivales(b):
@@ -154,6 +160,9 @@ func _nace(b, inicial: bool) -> void:
 		ap.append([b.nombre, b.eq, q, p.transcurrido])
 
 func _mirar(dt: float) -> void:
+	if quien == "cuentas":
+		p.yo.activo = false
+		p.yo.a.process_mode = Node.PROCESS_MODE_DISABLED
 	lento = maxf(lento, dt)
 	var r_nueva := false
 	if p.ronda is Dictionary and p.ronda.has("n"):
@@ -304,7 +313,7 @@ func _anotar(clave: String, mapa: String, tam: String, vari: String, modo: Strin
 	var ord: Array = p.gente.map(func(b): return b.bajas)
 	ord.sort()
 	r = {"clave": clave, "mapa": mapa, "tam": tam, "var": vari, "modo": modo, "n": n, "quien": quien, "seg": snappedf(dur, 0.1), "fin": not fin.is_empty(), "gano": int(fin.get("equipo", -1)) if not fin.is_empty() else -1,
-		"p1": int(p.puntos[1]), "p2": int(p.puntos[2]), "meta": float(p.cfg.meta), "min": float(p.cfg.min), "cambios": cambios,
+		"base1": "B" if clave.ends_with("x") else "A", "p1": int(p.puntos[1]), "p2": int(p.puntos[2]), "meta": float(p.cfg.meta), "min": float(p.cfg.min), "cambios": cambios,
 		"bajas": bajas.size(), "bpm": snappedf(bajas.size() * 60.0 / dur, 0.1), "bpmj": snappedf(bajas.size() * 60.0 / dur / gn, 0.01),
 		"max_bajas": ord.back(), "med_bajas": ord[ord.size() / 2],
 		"primer": _med(primero, 0.0), "primer_med": _med(primero), "vuelta": _med(con.call(vuel)), "vuelta90": _med(con.call(vuel), 0.9),
@@ -315,7 +324,7 @@ func _anotar(clave: String, mapa: String, tam: String, vari: String, modo: Strin
 		"sectores": sect.size(), "pisados": sect.keys().filter(func(k): return pisado.get(k, 0.0) > 0.5).size(), "trabados": trab,
 		"yo": {"vidas": mio.size(), "bajas": p.yo.bajas, "muertes": p.yo.muertes, "r15": pronto.call(mio.filter(func(v): return not v.ini)).size(), "vuelta": _med(con.call(mio.filter(func(v): return not v.ini))),
 			"vida": _med(mio.filter(func(v): return v.vida >= 0.0).map(func(v): return v.vida)), "primer": mio[0].contacto if not mio.is_empty() else -1.0},
-		"zonas": zonas, "pz": pz, "juntos": snappedf(juntos, 0.1), "rondas": rondas, "maletin": mal, "tabla": tabla, "cpu": snappedf(cpu, 0.1)}
+		"zonas": zonas, "pz": pz, "juntos": snappedf(juntos, 0.1), "rondas": rondas, "maletin": mal, "tabla": tabla, "cpu": snappedf(cpu, 0.1), "codigo": OS.get_environment("CODIGO")}
 	if p.has_method("medir"):
 		r["extra"] = p.medir()
 	for k in zonas:

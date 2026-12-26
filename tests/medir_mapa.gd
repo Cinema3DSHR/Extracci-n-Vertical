@@ -223,7 +223,7 @@ func _accesos(rc: Array, y: float) -> int:
 		n += 1 + int(m > 5.0) + int(m > 10.0)
 	return n
 
-## Caminos distintos de una base a la otra: el más corto, después otro que no pase a menos de 2,5 m de su parte del medio, y así. Largos en m.
+## Caminos distintos de una base a la otra: el más corto, después otro que no pase a menos de 2,5 m de su cuarto del medio, y así (en el tren: por adentro y por los techos). Largos en m.
 func _rutas(A: Vector3, B: Vector3) -> Array:
 	var r := []
 	var tapados := []
@@ -238,7 +238,7 @@ func _rutas(A: Vector3, B: Vector3) -> Array:
 		var u := 0.0
 		for i in range(1, c.size()):
 			u += c[i].distance_to(c[i - 1])
-			if u < l * 0.3 or u > l * 0.7:
+			if u < l * 0.38 or u > l * 0.62:
 				continue
 			for j in nav.activos:
 				if nav.p[j].distance_to(c[i]) < 2.5 and not nav.a.is_point_disabled(j):

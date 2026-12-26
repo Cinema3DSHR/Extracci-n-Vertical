@@ -222,6 +222,8 @@ func _marca_chica(cam: Camera3D, m: Dictionary) -> void:
 		return
 	var q := cam.unproject_position(m.p)
 	var d: float = (m.p as Vector3).distance_to(cam.global_position)
+	if d < 7.0:
+		return                                                 # de cerca ya se ve la cosa
 	K.pinta_icono(self, str(m.icono), q, clampf(46.0 - d, 20.0, 34.0), Color(m.col, clampf(1.6 - d / 26.0, 0.45, 1.0)))
 
 ## Marca de un objetivo: donde está, o pegada al borde de la pantalla si queda fuera de cuadro.
