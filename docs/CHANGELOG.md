@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.99.10 (en preparación) MERIDIANO, el mapa único, y partidas rápidas por modo
+## 0.99.10 MERIDIANO, el mapa único, y partidas rápidas por modo
 ### MERIDIANO: plano del mapa nuevo
 Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, del que salgan también las partidas rápidas. La Fábrica de Vidrio Blindado se canceló.
 - Plano general con 103 sectores (30 niveles, tres de ellos bajo tierra, y azotea; 65.040 m²), sus puertas, escaleras y salidas en `data/mundo.json` (`tools/mundo/plano.py`); lámina en `docs/meridiano/`; reglas y estado de obra en `docs/MERIDIANO.md`.
