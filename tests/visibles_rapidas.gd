@@ -22,7 +22,7 @@ func _ready() -> void:
 	var sem := int(OS.get_environment("SEM"))
 	var lim := (float(OS.get_environment("SEG")) if OS.has_environment("SEG") else 50.0) * 1000.0
 	g = GameS.new()
-	g.map_script = load("res://systems/map/laboratorio_map.gd" if id == "lab" else "res://systems/map/mapa_horneado.gd")
+	g.map_script = preload("res://systems/map/cual.gd").de(id)
 	g.map_estilo = "laboratorio" if id == "lab" else "mapa"
 	if id != "lab":
 		g.map_id = id; g.map_tam = OS.get_environment("TAM"); g.map_variante = OS.get_environment("VAR")

@@ -114,7 +114,7 @@ func build() -> void:
 	await _planear()
 	_enlazar()
 	nav = NAVT.new(self)
-	for c in 2:
+	for c in (2 if range(_pisos.size()).any(func(k): return nucleo(k) != null) else 0):      # una arena puede no tener ninguno
 		var a = ASC.new()
 		a.torre = self
 		a.lado = -1.0 if c == 0 else 1.0
@@ -185,6 +185,9 @@ func lugar_jugador(rng: RandomNumberGenerator) -> Array:
 
 ## Junta los portales que caen en el mismo lugar (por ahí se pasa de un módulo a otro), las escaleras que cambian de módulo y los pisos que se ven entre sí.
 func _enlazar() -> void:
+	var hay := range(_pisos.size()).filter(func(k): return not _pisos[k].is_empty())
+	_k0 = hay[0]
+	_k1 = hay[-1]
 	var celdas := {}
 	for s: Inst in insts:
 		var ps: Array = s.mod.d.get("portales", [])
@@ -298,8 +301,11 @@ func _inst(k: int, mid: String, giro: bool, rng: RandomNumberGenerator, lugar: R
 
 # ------------------------------------------------------------------------------------------------ dónde está cada cosa
 
+var _k0 := 0                             ## primer y último piso con algo armado (una arena tiene uno o dos)
+var _k1 := 0
+
 func piso_de(y: float) -> int:
-	return clampi(floori((y + 0.6) / ALTO), 0, _pisos.size() - 1)
+	return clampi(floori((y + 0.6) / ALTO), _k0, _k1)
 
 func planta(k: int) -> Array:
 	return _pisos[k]

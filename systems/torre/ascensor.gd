@@ -65,6 +65,8 @@ func adentro(w: Vector3) -> bool:
 func _ubicar() -> void:
 	_ficha.position = puerta_en(torre.piso) if torre.nucleo(torre.piso) != null else Vector3(0, -300, 0)      # donde no llega, no hay puerta
 	_mover()
+	if torre.nucleo(torre.piso) == null:
+		return
 	var c: Color = torre.tinte(_ficha.position + Vector3(0, 1, lado * 0.5))
 	for m in _mats:
 		if m is ShaderMaterial:

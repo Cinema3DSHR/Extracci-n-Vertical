@@ -78,7 +78,7 @@ func _jugar(mapa: String, tam: String, vari: String, modo: String, n: int, seg: 
 	_ronda_n = -1; _ronda_e = ""; _plantada = false; entregas = 0; mal = {"lleva": 0.0, "suelto": 0.0, "eq": {}}; lider = 0; cambios = 0; lento = 0.0; _duenio = {}
 	pz = {"viva": 0.0, "pelea": 0.0, "dos": 0.0}; juntos = 0.0
 	g = GameS.new()
-	g.map_script = load("res://systems/map/laboratorio_map.gd" if mapa == "lab" else "res://systems/map/mapa_horneado.gd")
+	g.map_script = preload("res://systems/map/cual.gd").de(mapa)
 	g.map_estilo = "laboratorio" if mapa == "lab" else "mapa"
 	if mapa != "lab":
 		g.map_id = mapa

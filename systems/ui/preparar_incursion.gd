@@ -1,7 +1,7 @@
 extends RefCounted
 ## PREPARAR LA INCURSIÓN (Nightfall): lo que el menú pone en «elegir» cuando el mapa es la torre, en lugar del plano y los modos.
 ##  · izquierda: lo que llevás puesto y cargado, y cuánto vale (eso es lo que se pierde si no salís). El equipo se arma en el paso siguiente (stash_screen.gd);
-##  · derecha: el corte de la torre y los contratos. Cada contrato pide un nivel y trae más pisos, más rivales, más tiempo y más botín.
+##  · derecha: MERIDIANO de costado y los contratos. Cada contrato pide un nivel y trae más rivales, más tiempo y más botín; el edificio es siempre el mismo.
 ## Sin class_name (paquete de código).
 
 const K := preload("res://systems/ui/kit_ui.gd")
@@ -25,8 +25,8 @@ static func elegido(sel: Dictionary) -> int:
 	return tope if c < 0 or c > tope else c
 
 static func cfg(sel: Dictionary, m: Dictionary) -> Dictionary:
-	var c: Array = PLAN.CONTRATOS[elegido(sel)]
-	return {"mapa": "nightfall", "modo": "incursion", "n": int(c[2]), "tam": "", "variante": "", "plantas": int(c[1]), "semilla": 0,
+	var c: Array = PLAN.MERIDIANO[elegido(sel)]
+	return {"mapa": "nightfall", "mundo": true, "contrato": elegido(sel), "modo": "incursion", "n": int(c[2]), "tam": "", "variante": "", "plantas": int(c[1]), "semilla": 0,
 		"nombre": str(m.nombre), "lema": str(m.lema), "fotos": m.fotos}
 
 ## Cuánto vale lo que se pierde si no salís: armas con sus piezas, lo puesto y lo cargado (menos el cinturón y la caja, que se salvan).
@@ -190,7 +190,6 @@ static func panel(menu, v: VBoxContainer) -> void:
 	h.add_theme_constant_override("separation", 12)
 	v.add_child(h)
 	var t := Corte.new()
-	t.plantas = int(PLAN.CONTRATOS[cual][1])
 	t.custom_minimum_size = Vector2(74, 301)
 	h.add_child(t)
 	t.create_tween().tween_property(t, "k", 1.0, 0.45).from(0.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -198,11 +197,11 @@ static func panel(menu, v: VBoxContainer) -> void:
 	l.add_theme_constant_override("separation", 5)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(l)
-	for i in PLAN.CONTRATOS.size():
+	for i in PLAN.MERIDIANO.size():
 		var f := Fila.new()
-		f.c = PLAN.CONTRATOS[i]
+		f.c = PLAN.MERIDIANO[i]
 		f.act = i == cual
-		f.puede = niv >= int(PLAN.CONTRATOS[i][0])
+		f.puede = niv >= int(PLAN.MERIDIANO[i][0])
 		f.custom_minimum_size = Vector2(300, 46)
 		f.disabled = not f.puede
 		f.pressed.connect(func():
@@ -258,47 +257,51 @@ class Fila extends BaseButton:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(K.FUERTE, 0.16) if act else Color(K.PIZARRA, 0.9 if puede else 0.4))
 		draw_rect(Rect2(Vector2.ZERO, size), K.FUERTE if act else Color(K.LINEA, 0.2), false, 2.0 if act else 1.0)
 		K.pinta(self, str(c[5]), Vector2(12, 19), 18, K.FUERTE if act else col, 0, 700, false)
-		K.pinta(self, "%d pisos · %d rivales · %d min" % [c[1], c[2], c[3]], Vector2(12, 38), 14, K.SUAVE if puede else col, 0, 500, false)
+		K.pinta(self, "%d rivales · %d min" % [c[2], c[3]], Vector2(12, 38), 14, K.SUAVE if puede else col, 0, 500, false)
 		if puede:
 			K.pinta(self, "BOTÍN ×%s" % str(c[4]).replace(".", ","), Vector2(size.x - 12, 29), 17, K.FUERTE, 2, 700, false)
 		else:
 			K.pinta_icono(self, "candado", Vector2(size.x - 86, 23), 18, col)
 			K.pinta(self, "NIVEL %d" % int(c[0]), Vector2(size.x - 12, 29), 17, col, 2, 600, false)
 
-## La torre de costado: un renglón por piso, ventanas prendidas al azar, el estacionamiento abajo y el helicóptero arriba.
+## MERIDIANO de costado: la base ancha (estación, estacionamiento, galería y terraza), la torre encima y un punto verde en cada salida.
 class Corte extends Control:
-	var plantas := 4
+	const SALE := [[-3, 0.0], [-1, 20.0], [-1, 56.0], [0, 0.0], [2, 0.0], [30, 0.0]]      ## [nivel, x en m]
 	var k := 1.0:
 		set(v):
 			k = v
 			queue_redraw()
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
+	func _medio(n: int) -> float:
+		return 44.0 if n < -1 else (60.0 if n < 2 else 30.0)
 	func _draw() -> void:
-		var n := plantas
-		var alto := (size.y - 58.0) / 30.0
-		var base := size.y - 18.0
-		draw_rect(Rect2(0, base, size.x, 12), Color(K.FUERTE, 0.8))
-		K.pinta(self, "P", Vector2(size.x * 0.5, base + 11), 12, K.NOCHE, 1, 700, false)
-		var hasta := int(ceilf(n * k))
-		for i in 30:
-			var y := base - (i + 1) * alto
+		var alto := (size.y - 26.0) / 34.0
+		var m := size.x / 122.0
+		var cx := size.x * 0.5
+		var y0 := size.y - 2.0
+		var calle := y0 - 3.0 * alto
+		draw_rect(Rect2(0, calle, size.x, y0 - calle), Color(0.10, 0.085, 0.07))
+		var hasta := int(ceilf(33.0 * k))
+		for i in 33:
 			if i >= hasta:
-				if i < 30 and i % 2 == 0:
-					draw_line(Vector2(8, y + alto), Vector2(size.x - 8, y + alto), Color(1, 1, 1, 0.05), 1.0)
-				continue
-			draw_rect(Rect2(6, y + 1, size.x - 12, alto - 1.5), Color(0.13, 0.16, 0.2))
-			for j in 7:
+				break
+			var n := i - 3
+			var w := _medio(n) * m
+			var y := y0 - (i + 1) * alto
+			draw_rect(Rect2(cx - w, y + 0.5, w * 2.0, alto - 1.0), Color(0.13, 0.16, 0.2) if n > 1 else Color(0.17, 0.19, 0.22))
+			var c := int(w * 2.0 / 7.0)
+			for j in c:
 				var a := absi(hash(i * 31 + j * 7 + 5)) % 10
 				if a < 5:
-					draw_rect(Rect2(10 + j * 8, y + 2.5, 5, alto - 4.5), Color(K.FUERTE, 0.25 + a * 0.13) if a < 4 else Color(K.AZUL, 0.55))
+					draw_rect(Rect2(cx - w + 2.5 + j * (w * 2.0 - 4.0) / c, y + 2.0, 4.0, alto - 4.0), Color(K.FUERTE, 0.25 + a * 0.13) if a < 4 else Color(K.AZUL, 0.55))
+		draw_line(Vector2(0, calle), Vector2(size.x, calle), Color(K.TEXTO, 0.5), 1.0)
 		if k >= 1.0:
-			var y := base - n * alto
-			draw_rect(Rect2(2, y - 2, size.x - 4, 2), K.TEXTO)
-			var c := Vector2(size.x * 0.56, y - 15)
-			draw_line(c + Vector2(-24, -8), c + Vector2(24, -8), K.TEXTO, 1.5)
-			draw_line(c + Vector2(0, -8), c, K.TEXTO, 2.0)
-			draw_circle(c + Vector2(2, 1), 6.0, K.TEXTO)
-			draw_line(c, c + Vector2(-20, -2), K.TEXTO, 2.5)
-			draw_line(c + Vector2(-20, -6), c + Vector2(-20, 2), K.TEXTO, 1.5)
-			draw_line(c + Vector2(-7, 9), c + Vector2(11, 9), K.TEXTO, 1.5)
+			for q in SALE:
+				var p := Vector2(cx + q[1] * m, y0 - (q[0] + 3.5) * alto)
+				draw_circle(p, 4.5, K.NOCHE)
+				draw_circle(p, 3.0, K.VERDE)
+			var t := Vector2(cx + 3.0, y0 - 33.0 * alto - 9.0)
+			draw_line(t + Vector2(-14, -6), t + Vector2(14, -6), K.TEXTO, 1.5)
+			draw_circle(t, 4.0, K.TEXTO)
+			draw_line(t, t + Vector2(-13, -1), K.TEXTO, 2.0)

@@ -21,7 +21,7 @@ func _ready() -> void:
 func _medir(salida: String, mapa: String, tam: String, vari: String) -> void:
 	seed(5)
 	g = GameS.new()
-	g.map_script = load("res://systems/map/laboratorio_map.gd" if mapa == "lab" else "res://systems/map/mapa_horneado.gd")
+	g.map_script = preload("res://systems/map/cual.gd").de(mapa)
 	g.map_estilo = "laboratorio" if mapa == "lab" else "mapa"
 	if mapa != "lab":
 		g.map_id = mapa

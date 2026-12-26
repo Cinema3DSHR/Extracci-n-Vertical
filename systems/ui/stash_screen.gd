@@ -303,7 +303,7 @@ func _armar_pie() -> Control:
 		var a := "NIGHTFALL" if contrato.is_empty() else str(contrato.nombre)
 		var w := K.pinta(t, a, Vector2(0, 22), 21, K.FUERTE, 0, 800, false)
 		if not contrato.is_empty():
-			K.pinta(t, "%d pisos · %d rivales" % [int(contrato.get("plantas", 0)), int(contrato.n)], Vector2(w + 12, 22), 17, K.TEXTO, 0, 600, false)
+			K.pinta(t, "%d rivales" % int(contrato.n), Vector2(w + 12, 22), 17, K.TEXTO, 0, 600, false)
 		var c := CARG.cuenta(Profile.contents, str(Profile.equipped.get("primary", "")))
 		var x := K.pinta(t, "%d cargadores a mano" % c.mano, Vector2(0, 45), 16, K.ROJO if c.mano == 0 else K.VERDE, 0, 600, false)
 		if c.lejos > 0:

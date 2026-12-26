@@ -20,7 +20,7 @@ func _ready() -> void:
 	seed(11)
 	var a := OS.get_cmdline_user_args()
 	g = GameS.new()
-	g.map_script = load("res://systems/map/laboratorio_map.gd" if a[0] == "lab" else "res://systems/map/mapa_horneado.gd")
+	g.map_script = preload("res://systems/map/cual.gd").de(a[0])
 	g.map_estilo = "laboratorio" if a[0] == "lab" else "mapa"
 	if a[0] != "lab":
 		g.map_id = a[0]

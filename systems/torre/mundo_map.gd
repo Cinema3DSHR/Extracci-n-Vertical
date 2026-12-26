@@ -11,6 +11,7 @@ const VALE := {"m_banco": 1.0, "m_armeria": 1.0, "m_galeria_e": 0.75, "m_electro
 const ENTRADAS := [["subte", -40.0, 0, 25.0], ["subte", 40.0, 0, 25.0], ["cochera_e", 4.0, 2, 40.0], ["cochera_o", -27.0, 2, 16.0], ["galeria_e", 14.0, 3, 37.0], ["muelles", 56.0, 2, 20.0], ["super", -56.0, 3, 18.0], ["tecnica", -56.0, 2, -8.0]]
 
 var plan := {}
+var solo: Array = []                     ## si no está vacío, sólo se arman esos sectores (una arena: arena_map.gd)
 var _por := {}                           ## id del sector → Inst
 var _sect := {}                          ## Inst → sector
 var _tapones := {}                       ## Inst → [[posición local, a lo largo de x, ancho, alto, ambiente], …]
@@ -20,7 +21,8 @@ func _planear() -> void:
 	plantas = 29
 	piso_calle = SUBSUELOS
 	piso_entrada = SUBSUELOS
-	contrato = [1, plantas, 16, 32, 1.7, "MERIDIANO"]
+	var v := variante.split(":")                                  # "plantas:semilla:contrato"
+	contrato = PLAN.MERIDIANO[clampi(int(v[2]), 0, PLAN.MERIDIANO.size() - 1)] if v.size() > 2 else [1, plantas, 16, 32, 1.7, "MERIDIANO"]
 	d = {"id": "nightfall", "niveles": {}, "pisos": [], "rampas": [], "partes": [], "sonido": "edificio", "rect": [-62, -15, 124, 58]}
 	rect = Rect2(-62, -15, 124, 58)
 	var rng := RandomNumberGenerator.new()
@@ -29,6 +31,8 @@ func _planear() -> void:
 		_pisos.append([])
 		plano.append({"n": NOMBRES.get(k, "AZOTEA" if k == plantas + 1 else "PISO %d" % (k - SUBSUELOS)), "mods": []})
 	for q in plan.sectores:
+		if not solo.is_empty() and not q.id in solo:
+			continue
 		var m := _modulo(q)
 		if m == "":
 			continue

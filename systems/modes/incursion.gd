@@ -186,10 +186,10 @@ func armar(jugador) -> void:
 func _escuadra(g: Array, e: Dictionary) -> void:
 	var esc = ESC.new(self, e.estilo)
 	esc.l = g
-	var niv := clampi(nivel + RIV.ajuste() + PLAN.CONTRATOS.find(contrato), 1, 10)
+	var niv := clampi(nivel + RIV.ajuste() + PLAN.grado(contrato), 1, 10)
 	var nom: Array = RIV.nombres(g.size(), _rng)
 	var sig := RIV.sigla(_rng) if g.size() > 1 and _rng.randf() < 0.7 else ""
-	var c: float = PLAN.CONTRATOS.find(contrato) / float(PLAN.CONTRATOS.size() - 1)
+	var c: float = PLAN.grado(contrato) / float(PLAN.CONTRATOS.size() - 1)
 	var gr: int = _deben.pop_back() if not _deben.is_empty() else EQ.al_azar(c, RIV.temple(), _rng)
 	for k in g.size():
 		var b = g[k]

@@ -45,12 +45,12 @@ for i, (lugar, patron, tapa, modo) in FICHA.items():
     vs = sorted(int(os.path.basename(f)[5:-5]) for f in glob.glob(os.path.join(M, i, "mapa_*.json")))
     if vs: m["vagones"] = vs
     out["mapas"][i] = m
-tor = os.path.join(M, "nightfall", "modulos.json")                    # la torre no es un mapa fijo: se arma por contrato (systems/torre/plan.gd)
+tor = os.path.join(M, "nightfall", "modulos.json")                    # MERIDIANO: se arma al entrar (data/mundo.json, systems/torre/mundo_map.gd)
 if os.path.exists(tor):
     fotos = sorted((os.path.basename(f)[10:-5] for f in glob.glob(os.path.join(F, "nightfall_*.webp"))), key=lambda f: (f != "portada", f))
     out["orden"].insert(0, "nightfall")
-    out["mapas"]["nightfall"] = {"nombre": "NIGHTFALL", "lema": "Entrás por el estacionamiento, subís piso por piso y salís en helicóptero desde la azotea. Con lo que puedas cargar.",
-        "lugar": "Centro financiero · medianoche", "patron": "Lo que se escucha arriba también te escucha a vos.", "modo": "incursion", "jugadores": [6, 15], "fotos": fotos or ["portada"], "torre": True,
-        "plano": {"rect": [-34, -18, 68, 36], "amb": [], "muros": [], "niv": [0], "zonas": [], "bases": {}}, "ambientes": 25, "niveles": 30, "bombas": 0, "zonas": 0}
+    out["mapas"]["nightfall"] = {"nombre": "MERIDIANO", "lema": "Un centro comercial entero, una torre de treinta pisos encima y una estación de tren abajo. Seis maneras de salir.",
+        "lugar": "Centro financiero · medianoche", "patron": "Elegí la salida antes de llenar la mochila.", "modo": "incursion", "jugadores": [9, 18], "fotos": fotos or ["portada"], "torre": True,
+        "plano": {"rect": [-34, -18, 68, 36], "amb": [], "muros": [], "niv": [0], "zonas": [], "bases": {}}, "ambientes": 103, "niveles": 33, "bombas": 0, "zonas": 0}
 p = os.path.join(R, "data", "mapas.json"); json.dump(out, open(p, "w"), ensure_ascii=False, separators=(",", ":"))
 print("data/mapas.json · %.0f KB ·" % (os.path.getsize(p) / 1024), ", ".join("%s %d muros %d fotos" % (k, len(v["plano"]["muros"]), len(v["fotos"])) for k, v in out["mapas"].items()))

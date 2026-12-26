@@ -4,7 +4,6 @@ extends Node
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 960x540 --fixed-fps 30 tests/partida_prueba.tscn -- \
 ##       <mapa> <modo> <segundos> [carpeta|-] [por equipo] [tamaño|-] [variante]
 const GameS := preload("res://systems/core/c90_game.gd")
-const MapaS := preload("res://systems/map/mapa_horneado.gd")
 var g
 var trab := {}
 var quieto := {}
@@ -33,7 +32,7 @@ func _ready() -> void:
 	if a[0] == "lab":
 		g.map_script = preload("res://systems/map/laboratorio_map.gd")
 	else:
-		g.map_script = MapaS
+		g.map_script = preload("res://systems/map/cual.gd").de(a[0])
 		g.map_id = a[0]
 	g.modo = a[1]
 	g.modo_n = int(a[4]) if a.size() > 4 else 5

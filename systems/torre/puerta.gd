@@ -96,6 +96,9 @@ static func hoja(tipo: String, w: float, h: float) -> MeshInstance3D:
 func armar(r: Dictionary, donde: Vector3, rot: float, t) -> void:
 	reg = r
 	torre = t
+	if bool(r.get("fija", false)):                        # en las partidas rápidas no se abren ni se cierran
+		remove_from_group("interactables")
+		remove_from_group("c90_doors")
 	_tipo = str(r.hoja)
 	llave = str(r.get("llave", ""))
 	var n := int(r.get("n", 1))
