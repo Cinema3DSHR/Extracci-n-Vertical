@@ -69,8 +69,8 @@ for bn, p0, p1, pisos in BARRIOS:
 pon("azotea", "AZOTEA Y HELIPUERTO", "e", -30, -13, 60, 26, TORRE[1] + 1, 1, "hecho", "azotea", 0, "Helipuerto, máquinas de aire", ["franco"], "")
 # ---------------------------------------------------------------- por dónde se pasa de un sector a otro: (a, b, x, z, eje de la pared, ancho, alto, qué hoja lleva)
 # Sale de acá para los DOS lados: cada módulo pide sus huecos con huecos(id) y así siempre coinciden. eje v = pared que corre en z (se cruza en x) · h = corre en x.
-PASOS = [("tecnica", "archivo", -30, -6.5, "v", 1.8, 2.4, "cortafuego"), ("tecnica", "deposito_super", -45, 13, "h", 2.4, 2.5, "cortafuego"), ("deposito_super", "cochera_o", -30, 20, "v", 4.0, 2.7, "persiana"), ("deposito_super", "cochera_o", -30, 33, "v", 1.6, 2.3, "cortafuego"),
- ("cochera_o", "cochera_e", 0, 19.5, "v", 6.0, 2.7, "persiana"), ("cochera_o", "cochera_e", 0, 32.5, "v", 6.0, 2.7, "persiana"), ("cochera_e", "muelles", 30, 20, "v", 4.0, 2.7, "persiana"), ("cochera_e", "muelles", 30, 33, "v", 1.6, 2.3, "cortafuego"),
+PASOS = [("tecnica", "archivo", -30, -6.5, "v", 1.8, 2.4, "cortafuego"), ("tecnica", "deposito_super", -45, 13, "h", 2.4, 2.5, "cortafuego"), ("deposito_super", "cochera_o", -30, 21.5, "v", 4.0, 2.7, "persiana"), ("deposito_super", "cochera_o", -30, 33, "v", 1.6, 2.3, "cortafuego"),
+ ("cochera_o", "cochera_e", 0, 21.5, "v", 5.0, 2.7, "persiana"), ("cochera_o", "cochera_e", 0, 32, "v", 4.4, 2.7, "persiana"), ("cochera_e", "muelles", 30, 21.5, "v", 4.0, 2.7, "persiana"), ("cochera_e", "muelles", 30, 33, "v", 1.6, 2.3, "cortafuego"),
  ("muelles", "armeria", 45, 13, "h", 2.4, 2.5, "blindada"), ("datos", "armeria", 30, 6.5, "v", 1.8, 2.4, "blindada"), ("nucleo_s", "cochera_o", -3, 13, "h", 1.8, 2.4, "cortafuego"), ("nucleo_s", "cochera_e", 3, 13, "h", 1.8, 2.4, "cortafuego"), ("archivo", "cochera_o", -18, 13, "h", 1.4, 2.3, "metal"), ("datos", "cochera_e", 18, 13, "h", 1.4, 2.3, "metal"),
  ("pileta", "clinica", -30, 6.5, "v", 1.8, 2.4, "vidrio"), ("pileta", "super", -45, 13, "h", 1.8, 2.4, "metal"), ("super", "galeria_o", -30, 20, "v", 5.0, 2.8, "persiana"), ("super", "galeria_o", -30, 33, "v", 1.6, 2.3, "metal"), ("galeria_o", "galeria_e", 0, 26, "v", 20.0, 3.2, "abierto"),
  ("galeria_e", "banco", 30, 20, "v", 3.0, 2.8, "persiana"), ("galeria_e", "banco", 30, 33, "v", 1.6, 2.3, "blindada"), ("banco", "bolera", 45, 13, "h", 1.8, 2.4, "metal"), ("club", "bolera", 30, 6.5, "v", 1.8, 2.4, "metal"), ("nucleo_0", "galeria_o", -3, 13, "h", 2.4, 2.6, "vidrio"), ("nucleo_0", "galeria_e", 3, 13, "h", 2.4, 2.6, "vidrio"),
@@ -88,7 +88,7 @@ def huecos(id):
         if id in (a, b): n = max(sector(a)["nivel"], sector(b)["nivel"]); o.append({"con": b if id == a else a, "x": round((x - cx) * k, 3), "z": round((z - cz) * k, 3), "y": round((n - s["nivel"]) * PISO, 2), "eje": e, "w": w, "h": h, "hoja": m})
     return o
 # ---------------------------------------------------------------- cómo se sube y se baja (además de los dos ascensores y las dos escaleras del núcleo)
-VERTICAL = [["Escaleras mecánicas del patio", 0, 1], ["Rampa de autos", -1, 0], ["Montacargas del supermercado", -1, 0], ["Dos escaleras al subte", -3, -1], ["Escalera de emergencia oeste", -1, 2], ["Escalera de emergencia este", -1, 2], ["Tirolesa del piso 8 a la terraza", 8, 2]]
+VERTICAL = [["Escaleras mecánicas del patio", 0, 1], ["Montacargas del supermercado", -1, 0], ["Dos escaleras al subte", -3, -1], ["Escalera de emergencia oeste", -1, 2], ["Escalera de emergencia este", -1, 2], ["Tirolesa del piso 8 a la terraza", 8, 2]]
 # ---------------------------------------------------------------- por dónde se escapa
 SALIDAS = [{"id": "helicoptero", "n": "Helicóptero", "sector": "azotea", "pide": "Llamarlo por radio y aguantar hasta que se pose"},
  {"id": "tren", "n": "El tren que pasa", "sector": "subte", "pide": "Darle paso desde la sala de señales; para 25 segundos"},

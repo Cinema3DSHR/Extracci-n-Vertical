@@ -2210,7 +2210,7 @@
    "deposito_super",
    "cochera_o",
    -30,
-   20,
+   21.5,
    "v",
    4.0,
    2.7,
@@ -2230,9 +2230,9 @@
    "cochera_o",
    "cochera_e",
    0,
-   19.5,
+   21.5,
    "v",
-   6.0,
+   5.0,
    2.7,
    "persiana"
   ],
@@ -2240,9 +2240,9 @@
    "cochera_o",
    "cochera_e",
    0,
-   32.5,
+   32,
    "v",
-   6.0,
+   4.4,
    2.7,
    "persiana"
   ],
@@ -2250,7 +2250,7 @@
    "cochera_e",
    "muelles",
    30,
-   20,
+   21.5,
    "v",
    4.0,
    2.7,
@@ -2664,11 +2664,6 @@
    "Escaleras mecánicas del patio",
    0,
    1
-  ],
-  [
-   "Rampa de autos",
-   -1,
-   0
   ],
   [
    "Montacargas del supermercado",
