@@ -39,6 +39,7 @@ func _ready() -> void:
 	_entrada()
 	_gasta()
 	await _muere()
+	_dormido()
 	g.partida.set_process(false)
 	g.partida.set_physics_process(false)
 	var st := StaticBody3D.new()
@@ -52,6 +53,28 @@ func _ready() -> void:
 	await _granadas()
 	print("RÁPIDAS: %d FALLAS" % fallas)
 	get_tree().quit(1 if fallas else 0)
+
+## Un rival lejos (dormido) también pierde la protección de recién aparecido; y en LOCALIZÁ Y DESTRUÍ un tiro a la cabeza no suma segundos de presa.
+func _dormido() -> void:
+	var pt = g.partida
+	var b = pt.gente.filter(func(x): return x != pt.yo)[0]
+	var activo: bool = b.activo
+	b.activo = false
+	b.a.process_mode = Node.PROCESS_MODE_DISABLED
+	b.vivo = true
+	b.a.protegido = 1.8
+	for _i in 120:
+		if not b.activo:
+			pt._process(1.0 / 60.0)
+			b.activo = false
+			b.a.process_mode = Node.PROCESS_MODE_DISABLED
+	ok(b.a.protegido <= 0.0, "un rival lejos deja de estar protegido a los 1,8 s (%.2f)" % b.a.protegido)
+	b.activo = activo
+	pt.presa_s = {}
+	var antes: int = b.puntos
+	b.puntos += 125
+	ok(pt.segundos_presa(b) == 0, "un tiro a la cabeza no suma segundos de presa")
+	b.puntos = antes
 
 func _perfil() -> void:
 	Profile.owned = []

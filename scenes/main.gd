@@ -53,7 +53,7 @@ func _borrar_paquetes_viejos() -> void:
 		if fl:
 			fl.store_string(JSON.stringify(inst))
 
-## Portada nueva (0.94): systems/ui/menu_principal.gd. `en` = "elegir" abre directo la elección de mapa y modo.
+## Portada nueva (0.94): systems/ui/menu_principal.gd. `en` = "elegir" abre directo PARTIDAS RÁPIDAS desde el modo.
 func show_menu(notice := "", en := "") -> void:
 	if en == "preparar":
 		_loadout()
@@ -84,7 +84,7 @@ func show_menu(notice := "", en := "") -> void:
 	menu.jugar.connect(start_partida)
 	menu.abrir.connect(_abrir)
 	match en:
-		"elegir": menu.elegir()
+		"elegir": menu.elegir(0)
 		"torre": menu.torre()
 		"equipo": menu.equipo()
 	_conectar_cuenta()
@@ -124,7 +124,7 @@ func _free_stage() -> void:
 		stage.queue_free()
 		stage = null
 
-## cfg = {mapa, modo, n, tam, variante, nombre, fotos} (menu_principal.gd). Vacío = recorrido libre de LAB-02.
+## cfg = {mapa, modo, n, tam, variante, nombre, fotos, reglas, resumen} (systems/ui/opciones_partida.gd › cfg). Vacío = recorrido libre de LAB-02.
 func start_partida(cfg := {}) -> void:
 	_free_stage()
 	_cfg = cfg

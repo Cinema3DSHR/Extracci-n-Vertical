@@ -5,7 +5,7 @@ dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, fra
 viejo lo nombra, es historia. La versión larga de esta guía está en el historial de Git (commit `af89e04`).
 
 ## 1. Qué es el juego hoy
-Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Una torre de extracción (NIGHTFALL) y siete mapas prerenderizados en Blender, nueve modos más contra
+Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Una torre de extracción (NIGHTFALL) y siete mapas prerenderizados en Blender, quince modos más contra
 bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o con una marca chica), sin cámara lenta ni anatomía. Teléfono del dueño: ZTE Blade V60 (Z2356, Mali-G57).
 
 * **Motor de la partida:** `systems/core/c90_game.gd` (el prefijo `c90_` es histórico) + `systems/modes/partida.gd` (modos) + `systems/ai/bot_tactico.gd`.
@@ -21,14 +21,14 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Medallas (0.99.8, sólo partidas rápidas):** `systems/modes/medallas.gd` (cuál toca) + `systems/ui/medallas_ui.gd` (fila y cuadro del final); imagen `systems/ui/medallas.webp`, hecha por `tools/medallas/medallas.py`. Prueba: `tests/medallas.tscn`.
 * **Cargadores:** `systems/inventory/cargadores.gd`. Objeto `carg:<calibre>:<clase>:<tipo>`, uno por casilla. En el alijo sólo hay balas sueltas. Chaleco y cinturón = reserva del arma; mochila y caja = no recarga.
 * **Piezas por arma:** `Profile.selected["pzt:<arma>"]` es la lista de piezas de esa arma (`systems/inventory/tienda.gd`: `comprar_para`, `montar`, `desmontar`, `perder`). Ninguna otra arma las usa.
-* **Menú:** `systems/ui/menu_principal.gd`, piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
+* **Menú:** `systems/ui/menu_principal.gd` (portada y extracción) y `systems/ui/elegir_partida.gd` (PARTIDAS RÁPIDAS: modo → mapa → reglas → jugar, todo desde los datos; `docs/MAPAS_Y_MODOS.md`), piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
 * **Paquetes:** el lanzador de la APK está congelado; los mapas grandes los baja `systems/core/paquetes.gd` desde el menú.
 * **49 scripts congelados** en la APK (`python3 tools/closure.py --list`): no editarlos ni borrarlos; `--sig` tiene que seguir igual o hay que
   reinstalar. Los scripts nuevos van sin `class_name`.
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
-2. **Probar de verdad:** `tools/run_tests.sh` (27 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`), `tests/puertas.tscn -- 120 <semilla>` (nadie ni ninguna bala cruza una hoja cerrada; `--fixed-fps 30`), `tests/pasos.tscn` y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
+2. **Probar de verdad:** `tools/run_tests.sh` (29 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`), `tests/puertas.tscn -- 120 <semilla>` (nadie ni ninguna bala cruza una hoja cerrada; `--fixed-fps 30`), `tests/pasos.tscn` y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
 3. Una prueba nueva debe **fallar sin el arreglo** (comprobarlo, como se hizo con el alcance de la bala).
 4. Actualizar la documentación del sistema tocado y `docs/CHANGELOG.md` en el mismo cambio.
 5. Reglas del proyecto (`CLAUDE.md`): `Actor.aim_dir` nunca lo cambia el movimiento; no destruir estructura (losas, paredes); efectos siempre desde los grupos fijos de `Fx`; nada de luces de Godot en los mapas.

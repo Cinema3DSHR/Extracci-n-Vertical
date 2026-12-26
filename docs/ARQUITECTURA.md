@@ -62,7 +62,7 @@
 | `c90_anim_set` (paquete) | Registro único de papeles → clip/velocidad/qué/para qué/dónde, muertes con dirección medida, recarga por clase (genera `docs/ANIMACIONES_OPERADOR.md`) | — |
 | `c90_door` (paquete) | Puerta viva: bisagra y hoja con colisión; abrir, patear, escopetazo, C4 | `Interactable`, `Explosion` |
 
-| `partida` (paquete, `systems/modes/`) | Los nueve modos: equipos, reaparición, zonas, bomba, maletín, presa, puntaje y final. Activa cerca del jugador hasta `MAX_ACTIVOS` bots completos; el resto se simula. `premios` paga XP, créditos y contratos | `c90_game`, `bot_tactico`, `data/modos.json` |
+| `partida` (paquete, `systems/modes/`) | Los modos de las partidas rápidas: equipos, zonas, bomba, maletín, presa, puntaje y final. Dónde se vuelve a entrar está en `aparicion.gd`, y los modos nuevos, uno por archivo, en `reglas/`. No nombra ningún mapa: qué tiene que traer uno, `docs/MAPAS_Y_MODOS.md` §3 bis. Activa cerca del jugador hasta `MAX_ACTIVOS` bots completos; el resto se simula. `premios` paga XP, créditos y contratos | `c90_game`, `bot_tactico`, `data/modos.json` |
 | `bot_tactico` / `nav_mapa` (paquete) | Cabeza de los bots y red de caminos del mapa (`nav.json`: puntos, conexiones y coberturas; A* propio) | `partida`, `c90_shots` |
 | `mapa_horneado` (paquete) | Los seis mapas de Blender: zonas con atlas en alta/baja por cercanía, texturas de detalle, cielo, agua, nieve en movimiento (tren), tamaño chico y variantes. Lo de afuera, el paisaje y el mar van en cuatro trozos cada uno, para no dibujarlos enteros. Lee `juego*.json` (lo que se usa jugando), no `mapa*.json` | `laboratorio_map` |
 | `ver_celdas` (paquete, `systems/map/`) | Partidas rápidas: qué piezas del mapa se ven desde cada celda de 0,5 × 1 × 0,5 m, ya calculado (`h/ve*.bin`). Se consulta con la cámara en su lugar (`laboratorio_map._ver_celda`); si no cambió de celda no hace nada. Sin archivo, o afuera de lo calculado, se dibuja todo. `puede_verse(p)` dice si un rival en `p` puede verse | `laboratorio_map`, `c90_game._update_vision`, `tools/mapas/ver_rapidas.py` |
@@ -87,7 +87,8 @@
 | `lente` (paquete) | Miras con aumento vistas desde el arma: segunda cámara chica y su imagen en el vidrio (`docs/PRIMERA_PERSONA.md`) | `data/piezas.json` (`lente`) |
 | `detalle` (paquete) | Versiones con menos triángulos de operadores, brazos y equipo (`data/detalle.json`); el umbral lo pone AJUSTES › IMAGEN (`c90_options.imagen`) | `tools/detalle` |
 | `paquetes` (paquete) | Baja los mapas opcionales desde el menú (partes de 16 MB, retoma, SHA-256) y los monta sin reiniciar | manifiesto de la Release |
-| `menu_principal`, `cargando`, `hud_partida`, `golpes_hud`, `kit_ui` (paquete) | Portada y elección de mapa/modo, pantalla de carga (precarga sonidos y efectos), marcador y mapa chico, marcas de impacto, letra/colores/íconos comunes | `data/mapas.json` |
+| `opciones_partida`, `elegir_partida`, `boton_mapa` (paquete) | PARTIDAS RÁPIDAS en cuatro pasos: qué se puede jugar y qué se eligió, la pantalla, y el botón de jugar o bajar el mapa (también el de la extracción). No conocen ningún modo ni mapa: dibujan los datos | `data/modos.json`, `data/fichas.json`, `data/mapas.json` |
+| `menu_principal`, `cargando`, `hud_partida`, `golpes_hud`, `kit_ui` (paquete) | Portada y contrato de la extracción, pantalla de carga (precarga sonidos y efectos), marcador y mapa chico, marcas de impacto, letra/colores/íconos comunes | `data/mapas.json` |
 
 ## Números fijos importantes
 

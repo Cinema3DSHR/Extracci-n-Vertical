@@ -483,7 +483,7 @@ func _elegir_mueble(k: int, aca := false) -> Variant:
 		if c.inst.piso != k or _vistos.has(c) or c.t == "entrega" or c.items.is_empty() or (c.get("quien") != null and c.quien != self and c.quien.vivo):
 			continue
 		var d: float = p.distance_to(c.p)
-		if d < 11.0 and torre.ambiente(c.p)[1] == am and c.inst == mio:
+		if d < 11.0 and torre.ambiente(c.p)[1] == am and c.inst == mio and not esc.tomado(self, c.p):
 			var v: float = 13.0 * (0.5 + q.codicia) - d * 0.5
 			if v > mv:
 				mv = v
@@ -495,6 +495,8 @@ func _elegir_mueble(k: int, aca := false) -> Variant:
 			if m.botin.en_llave(c) and not (tiene("tarjeta_bunker") if k == 0 else tiene("tarjeta_boveda")):
 				continue
 			var d: float = p.distance_to(c.p)
+			if d < 9.0 and s == mio and esc.tomado(self, m.botin.frente(c)):      # ahí ya está parado (o yendo) un compañero
+				continue
 			if s != mio:
 				if aca:
 					continue
@@ -559,8 +561,8 @@ func _hacer(_dt: float) -> void:
 		"sala":
 			if _entrar_a_sala(cerca):
 				return
-		"ver":
-			if cerca or pos().distance_to(d) < 2.0:                  # no era nada… o ya se fue
+		"ver", "caza":
+			if cerca or pos().distance_to(d) < (2.0 if plan.t == "ver" else 1.6):      # no era nada… o ya se fue
 				_oido = null
 				plan = {}
 				if alerta > 0.0 and randf() < 0.35 + q.caza * 0.4 and _registrar(d, 1):      # ya que vino, mira el cuarto de al lado
@@ -1264,7 +1266,7 @@ func _prisa() -> float:
 		"bordo": p = 0.95
 	if alerta > 0.0 and _oido != null and q.caza < 0.8:
 		p = minf(p, 0.55)
-	if m.tiempo < 100.0 and str(plan.get("t", "")) == "subir":
+	if m.tiempo < 60.0 + (torre.plantas + 1 - piso()) * 9.0 and str(plan.get("t", "")) in ["subir", "cuida", "bordo"]:      # se va el último helicóptero: corren todos
 		p = 1.0
 	return p
 
@@ -1304,6 +1306,24 @@ func tick(dt: float) -> void:
 			inp.aim = Vector2(d.x, -d.z).normalized()
 	if inp.fire and _amigo_delante():
 		inp.fire = false
+	_hacer_lugar(inp)
+
+## Los del mismo grupo se atraviesan para no trabarse en las puertas, pero dos personas no ocupan el mismo lugar: si quedan encimados, éste se corre.
+func _hacer_lugar(inp) -> void:
+	if not _viaje.is_empty():
+		return
+	for c in esc.cerca(self, 0.66):
+		if not c.activo:
+			continue
+		var w := Vector3(pos().x - c.pos().x, 0, pos().z - c.pos().z)
+		var d := w.length()
+		w = w / d if d > 0.05 else Vector3(1, 0, 0).rotated(Vector3.UP, TAU * esc.l.find(self) / 4.0)
+		for g in [0.0, 1.1, -1.1]:
+			var x := w.rotated(Vector3.UP, g)
+			if nav.pisable(pos() + x * 0.45):
+				var mv := Vector2(x.x, -x.z) * (1.0 - d / 0.8)
+				inp.move = (inp.move + mv).limit_length(maxf(inp.move.length(), 0.6))
+				return
 
 ## ¿Uno de los suyos está justo en la línea de tiro? Espera a que pase.
 func _amigo_delante() -> bool:

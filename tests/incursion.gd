@@ -78,7 +78,7 @@ func _ready() -> void:
 		if p.transcurrido >= limpio_t:
 			limpio_t += 120.0
 			limpio.append(_limpieza(p))
-		if OS.has_environment("SIGUE") and n % 45 == 0:
+		if OS.has_environment("SIGUE") and n % 45 == 0 and p.transcurrido >= float(OS.get_environment("DESDE")):
 			for b in p.gente:
 				if b.nombre == OS.get_environment("SIGUE") or (OS.get_environment("SIGUE") == "activos" and b.activo and b != p.yo) or (OS.get_environment("SIGUE") == "todos" and b != p.yo and b.vivo and not b.afuera):
 					print("%6.1f %s %s %s · %s c/%s · ruta %d/%d · ocup %.1f %s · %s v %.1f · blanco %s ve %s alerta %.1f huye %.1f vida %.0f" % [p.transcurrido, b.nombre, b.pos().snapped(Vector3.ONE * 0.1), g.map.nombre_amb(b.pos()), b.plan.get("t", "-"),

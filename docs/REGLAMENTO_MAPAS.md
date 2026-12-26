@@ -18,7 +18,40 @@ Una ficha por mapa: `ficha` (EV_MP_001…), `tema`, `tipos` (arquetipos A a G), 
 - `modos.<modo>.opciones`: `[{"tam": "" | "chico", "variante": "" | "_7", "n": [jugadores por equipo aprobados]}]`. En los modos sin equipos, `n` es la mitad del total.
 - `modos.<modo>.nota`: por qué es condicional o no va, en una frase.
 
-Las medidas salen del mapa, no se escriben a mano, y un modo no se aprueba sin pasar las pruebas.
+- `modos.<modo>.partidas`: cuántas partidas simuladas respaldan esa fila.
+
+Las medidas salen del mapa, no se escriben a mano, y un modo no se aprueba sin pasar las pruebas. **El archivo lo escribe `tools/mapas/ficha.py`** con lo medido (`docs/mapas/mediciones.json`), lo que cuenta cada mapa (`docs/mapas/descripciones.json`)
+y los topes, que están todos juntos en `UMBRALES`. Sin partidas suficientes, queda CONDICIONAL: no se muestra.
+
+### Los topes (lo que mide `ficha.py` en la computadora)
+| Qué | Tope |
+|---|---|
+| Partidas por combinación | 3 como mínimo |
+| Cae antes de los 5 s de volver | 8 % de las vueltas |
+| Vuelve a la vista de un rival | 3 % |
+| Vuelve a menos de 10 m de un rival habiendo otro lugar | 0,5 % |
+| Arranca con un rival a la vista · invulnerable pasados los 2 s | ninguno |
+| Tarda en volver a pelear | 20 s la mitad de las veces, 45 s casi siempre |
+| Zonas peleadas (uno adentro y un rival a menos de 6 m) | 10 % del tiempo o más |
+| Conquista | 4 minutos o más |
+| Rondas | bomba 20 s, eliminación 15 s, 2 vs 2 9 s, 1 vs 1 7 s, o más (la del medio) |
+| Una misma base gana · el que ataca en bomba | 60 % como mucho · entre 40 y 60 %. Se rechaza sólo si ni con el margen de error entra |
+
+### `data/modos.json`: lo que se sumó
+- `que`: la frase corta de qué hay que hacer. `cupo`: cantidades por equipo que admite (1 vs 1, 2 vs 2). `armas`: el modo sólo deja ésas (francotiradores).
+- `reaparece` negativo = por oleadas: −10 es «todos juntos cada 10 s». En los modos por rondas es 0.
+- Reglas que lee la partida: `meta`, `min`, `reaparece`, `armas` (`todas`, `pistolas`, `escopetas`, `precision`) y `fuego_amigo` (0 o 1). Cada una se comprueba en `tests/modos.tscn`.
+
+### Reapariciones (R11 a R16)
+En `systems/modes/aparicion.gd`; resumen en `docs/MAPAS_Y_MODOS.md` §3. Qué tiene que traer un mapa, campo por campo y modo por modo: ahí mismo, §3 bis.
+
+### Lo que todavía no aplica o no se cumple
+- **Servidor autoritativo, sincronización y pruebas con jugadores reales:** las partidas rápidas son contra bots y sin red. No aplica hasta que haya multijugador.
+- **Rendimiento medido:** nada de esto se midió en el teléfono (Z2356).
+- **Diagramas de rutas y de líneas de visión:** las herramientas los calculan en números (`tests/medir_mapa`), pero no los dibujan.
+- **Casi todos los modos de los siete mapas viejos quedaron CONDICIONAL por falta de partidas**, no porque hayan fallado: se dejó de medir porque esos mapas se retiran. Hoy sólo DUELO en cuatro tamaños chicos y PRÁCTICA están aprobados.
+- **PRÁCTICA** se aprueba con el terreno medido y sin partidas: no tiene reloj, puntos ni lados.
+- **FRANCOTIRADORES** no tiene ningún mapa: el modo está hecho y probado, y espera uno con tiro largo.
 
 ## Parte 2 · El texto del dueño
 

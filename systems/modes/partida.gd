@@ -814,6 +814,7 @@ func _cada_segundo() -> void:
 				_final_solo(b)
 				return
 
+## Los segundos se cuentan aparte: sacados de los puntos, cada tiro a la cabeza valía 25 segundos de presa y la partida se terminaba sola.
 var presa_s := {}                            ## quién → segundos que aguantó siendo la presa
 var _par := false
 func segundos_presa(b) -> int:

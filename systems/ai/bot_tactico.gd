@@ -410,7 +410,7 @@ func lejos(dt: float) -> void:
 		_pensar(0.35)
 		_piensa = randf_range(0.3, 0.42)
 	var p: Vector3 = a.global_position
-	if (not ve or _empuja()) and ri < ruta.size():
+	if (not ve or (m.ap != null and _empuja())) and ri < ruta.size():
 		var falta: float = 2.75 * dt * (1.0 if alerta <= 0.0 else 0.8) * a.lastre
 		while falta > 0.0 and ri < ruta.size():
 			var d := ruta[ri] - p
@@ -435,7 +435,7 @@ func lejos(dt: float) -> void:
 		if hasta.distance_to(p) > 1.4:
 			var i: int = nav.cerca(p.move_toward(hasta, 3.4 * dt))
 			if i >= 0:
-				a.global_position = p.move_toward(nav.p[i] if hasta.distance_to(p) > 3.0 else hasta, 3.4 * dt)
+				a.global_position = p.move_toward(nav.punto(i) if hasta.distance_to(p) > 3.0 else hasta, 3.4 * dt)
 			return
 		a.protegido = 0.0
 		if blanco.activo or blanco.es_jugador:
@@ -465,7 +465,7 @@ func lejos(dt: float) -> void:
 		var o: Dictionary = SHOTS.de_arma(w)
 		for _i in int(o.pellets):
 			SHOTS.fire(a.get_tree(), ojo(), dd if int(o.pellets) == 1 else dd.rotated(Vector3.UP, deg_to_rad(randfn(0.0, float(w.stats.spread) * 0.5))) + Vector3.UP * randfn(0.0, 0.02), float(w.stats.damage), a, a.hitbox_rids(), o)
-	elif randf() < clampf(0.62 - dist * 0.014, 0.12, 0.6) * (1.0 - err1 * 6.0) * (0.6 if blanco.a_cubierto(a.global_position) else 1.0):
+	elif randf() < clampf(0.62 - dist * 0.014, 0.12, 0.6) * (1.0 - err1 * 6.0) * (0.6 if m.ap != null and blanco.a_cubierto(a.global_position) else 1.0):
 		blanco.herido_lejos(randf_range(26.0, 58.0), self)
 
 ## Está parado y tiene algo que lo tapa para el lado de `de`: de lejos le pegan menos (de cerca lo resuelven la bala y la pared).
@@ -473,7 +473,7 @@ func a_cubierto(de: Vector3) -> bool:
 	if ri < ruta.size():
 		return false
 	var i: int = nav.cerca(pos())
-	return i >= 0 and nav.cobertura(i, de - nav.p[i]) > 0
+	return i >= 0 and nav.cobertura(i, de - nav.punto(i)) > 0
 
 func herido_lejos(dano: float, por) -> void:
 	if not vivo or (a.protegido > 0.0 and m.ap != null):

@@ -1,5 +1,31 @@
 # Registro de cambios
 
+## 0.99.10 (en preparación) Partidas rápidas nuevas: menú por modo, reglamento de mapas y la Fábrica de Vidrio Blindado
+### Partidas rápidas: primero el modo
+Pedido del dueño (26/12/2026): «Hacé ese nuevo menú partida rápida: elijo el modo y se despliega el mapa y sus configuraciones, yo elijo cuál y qué van a aparecer. Si es 5 V 5 o Bomba o lo que sea.» Sigue `docs/REGLAMENTO_MAPAS.md` §2.
+- **Cuatro pasos siempre a la vista: MODO → MAPA → REGLAS → JUGAR** (`systems/ui/elegir_partida.gd`). Cada modo muestra sólo sus mapas aprobados, y cada mapa sólo las cantidades que admite (de 1 VS 1 a 6 VS 6). Las reglas vienen puestas en lo
+  recomendado: se tocan o se juega directo. RECOMENDADO las devuelve.
+- **Lo que se elige llega a la partida:** bajas o puntos para ganar, duración, volver a entrar, fuego amigo y lo que cada modo agregue en `data/modos.json`. Vale también para OTRA VEZ y se lee en la pantalla de carga.
+- **Se acuerda** de lo último de cada modo, también al volver de una partida. ATRÁS no pierde nada. Los guardados de antes siguen sirviendo.
+- **AL AZAR** en la portada: un toque y a jugar, sólo con modos aprobados y mapas ya bajados.
+- **Mapa sin bajar:** se baja desde su tarjeta o después de elegirlo, sin perder lo elegido. **Sin foto:** color de su tema e icono, hasta que llegue la portada.
+- **Para el dedo y el ojo:** letra de 16 o más (18 lo que se lee) y botones de 48 o más, con 8 de separación, en la pantalla de 1600×720. Lo mide `tests/flujo.tscn`.
+- **La pantalla lee los datos** (`docs/MAPAS_Y_MODOS.md`): un modo, un mapa o una regla nueva no toca el menú. La extracción sigue igual.
+- **Sin probar en el teléfono:** todo lo anterior se verificó en el contenedor.
+
+### Reglamento de mapas y modos
+Pedido del dueño (26/12/2026): «Acá va un reglamento para los mapas de partidas rápidas. Aplicalos porque en los otros mapas algunos modos no convencen, se vuelve frustrante». Norma: `docs/REGLAMENTO_MAPAS.md`.
+- **Qué frustraba** (medido con bots): se volvía a la vista de un rival o en el mismo lugar donde uno había caído; muchos rivales lejanos seguían invulnerables al encontrarlos; las zonas casi no se peleaban y la conquista duraba un minuto y medio;
+  en CAZA, cada tiro a la cabeza valía 25 segundos de presa.
+- **Volver a entrar, de nuevo** (`systems/modes/aparicion.gd`): busca solo los lugares del mapa, evita los que alguien ve, casi no repite y espera un ratito si todo está a la vista. La torre no cambia.
+- **Siete modos nuevos:** BAJA CONFIRMADA, CUARTEL GENERAL, JUEGO DE ARMAS, ELIMINACIÓN POR RONDAS, 1 VS 1, 2 VS 2 y FRANCOTIRADORES, cada uno con su icono, su marca en pantalla y sus órdenes para los bots.
+- **Reglas que se eligen:** meta, minutos, volver a entrar (o por oleadas), armas permitidas y fuego amigo.
+- **Los de siempre:** la conquista es de tres zonas y dura más; los bots van de a dos y defienden lo suyo; en la bomba avisan y rotan; el maletín pesa y se escolta; empatados, muerte súbita.
+- **Orden parejo:** el equipo 1 ya no se procesa siempre primero.
+- **Ningún modo nombra un mapa:** alcanza con bases y red de caminos; zonas y sitios, según el modo. Una arena puede ser un pedazo de un mapa grande (`docs/MAPAS_Y_MODOS.md` §3 bis).
+- **Fichas con lo medido** (`tools/mapas/ficha.py`): los números, antes y después, y lo que quedó sin medir, en `docs/MAPAS_Y_MODOS.md`. Aprobados hoy: DUELO en cuatro tamaños chicos y PRÁCTICA. **En el menú se ve sólo eso** hasta que haya arenas nuevas medidas.
+- **Pruebas:** `tests/modos.tscn` (reglas y modos) y `tools/run_tests.sh fichas`. **Sin probar en el teléfono.**
+
 ## 0.99.9 Torre amueblada, rivales que juegan de verdad, mapas más fluidos y pistolas bien tomadas
 ### La torre dibuja sólo lo que se ve por las puertas
 Pedido del dueño (25/12/2026): «analizá y aplicá para nuestra torre y quiero saber si ganamos algo… si ganamos, ¿podríamos tener una torre con más detalles y objetos?», con el informe `NIGHTFALL_TECNICAS_PARA_EV.md` de Operación Nexus. Se aplicó el paso 1 (`torre_por_puertas.patch`); los demás no se tocaron.
@@ -33,7 +59,7 @@ Pedido del dueño (25/12/2026): «es un edificio muy vacío; viste cómo eran la
 Pedidos del dueño (25 y 26/12/2026): «ellos son los que van a limpiar el mapa… deben medir los riesgos, defenderse, correr si ven que no pueden, usar corte de pastel, sigilo, curarse, cambiar de armas»; «grupos de 2, 3 o 4 al azar»; «hay quienes van a saco o los tácticos que hacen emboscadas»; «un bot más pro usa equipo acorde y combinado; un noob… que vaya mejorando su equipo a medida que lootea».
 - **Escuadras** (`systems/ai/escuadra.gd`): solos o de a 2, 3 y 4 al azar. Las que van **a saco** entran rápido y todas juntas; las **tácticas** se apilan en la puerta, cortan el pastel, se reparten las esquinas y se cubren; otras **emboscan** en la escalera o al que vuelve cargado.
 - **Miden el riesgo** (`systems/ai/riesgo.gd`): cuántos son, qué arma y protección tienen, cuánta vida y balas les quedan y cuánto llevan encima. Con eso pelean, rodean, esperan o se van corriendo. Al que lleva mucho le conviene más irse.
-- **Limpian la torre:** más rivales por contrato (7, 10, 13, 15, 17 y 18), entran de a poco hasta el final, revisan más muebles y salen a extraerse. Dejando al jugador quieto, en la torre de 4 plantas pasaron de vaciar el 15 % de los muebles al 61 %, y en la de 8, del 12 % al 62 %.
+- **Limpian la torre:** más rivales por contrato (7, 10, 13, 15, 17 y 18), entran de a poco hasta el final, revisan más muebles y salen a extraerse. Dejando al jugador quieto (tres partidas de cada una), en la torre de 4 plantas pasaron de vaciar el 15 % de los muebles a entre 53 y 70 %; en la de 8, del 12 % a entre 41 y 48 %; en la de 12, del 18 % a entre 38 y 47 %. En cada partida se extraen entre 0 y 10 rivales y caen entre 1 y 11. Cuando queda poco para el último helicóptero corren todos, también el que cierra el grupo. Dos compañeros ya no quedan uno dentro del otro: el que está libre se corre, y nadie va a revisar un mueble en la esquina que ya tomó otro.
 - **Equipo de la tienda, por nivel** (`systems/ai/equipado.gd`): nuevo, principiante, normal, veterano y chetado. Cada uno trae arma, piezas, balas, placas, casco, mochila, cinturón y remedios que combinan con lo que gasta y con cómo juega. **Siempre hay un nuevo**, que entra con lo puesto y se va armando con lo que encuentra: busca donde suele haber armas, cambia la suya por una mejor, le pasa las piezas, se pone el casco o el chaleco que encuentra y carga mejores balas. Ejemplo de una partida: entró con una escopeta de $950 y terminó con un subfusil de $7.450.
 - **Pruebas:** `tests/escuadras.tscn` (juntarse, puerta, esquinas, emboscada), `tests/grados.tscn` (240 rivales por nivel: todo se vende, combina y vale más cuanto más alto) y el resumen de equipo en `tests/incursion.tscn`.
 
@@ -57,15 +83,16 @@ Pedido del dueño (25/12/2026): «¿nuestros mapas de partidas rápidas ya usan 
 |---|---|---|
 | LAB-02 | 27 → 7 | 67 → 14 |
 | HOSPITAL SAN TELMO | 26 → 14 | 42 → 21 |
-| EL AUSTRAL (barco) | 23 → 16 | 55 → 34 |
+| EL AUSTRAL (barco) | 23 → 17 | 55 → 35 |
 | LA REPRESA | 27 → 22 | 47 → 31 |
 | EXPRESO 47 (7 vagones) | 13 → 19 | 129 → 87 |
-| PLATAFORMA TIFÓN (petrolera) | 24 → 24 | 51 → 42 |
+| PLATAFORMA TIFÓN (petrolera) | 24 → 24 | 51 → 43 |
 | PATIO 9 | 15 → 18 | 24 → 22 |
 
 - En los tres mapas abiertos se ve casi todo desde cualquier lado: bajan los triángulos, no los dibujos (lo de afuera va en cuatro trozos). Falta ver en el Z2356 si ahí se nota.
-- **La imagen no cambia:** punto por punto contra dibujar todo. La primera pasada encontró una vista del hospital con un cuarto negro por una ventanita; se corrigió (`ver_rapidas.cerrar`) y las 72 vistas quedaron iguales.
+- **La imagen no cambia:** punto por punto contra dibujar todo. La primera pasada encontró una vista del hospital con un cuarto negro por una ventanita; se corrigió (`ver_rapidas.cerrar`) y con los datos finales las 14 combinaciones de mapa, tamaño y largo dan 0 vistas distintas (864 vistas).
 - **Pruebas:** `tests/visibles_rapidas.tscn` (dibujos, triángulos y comparación) y `tests/apariciones.tscn` (3.200 apariciones por mapa en todos los modos: 0 fuera de lugar).
+- **Dos errores de las partidas rápidas** (salieron de medir 98 partidas simuladas para aplicar el reglamento de mapas): (1) un rival recién aparecido y lejos del jugador no perdía nunca la protección de 1,8 s, porque su reloj estaba detenido: llegaba protegido y los primeros tiros no le hacían nada; (2) en LOCALIZÁ Y DESTRUÍ cada tiro a la cabeza contaba como 25 segundos de presa y la partida se terminaba sola. Los comprueba `tests/rapidas.tscn`.
 - Los siete paquetes de mapas se vuelven a bajar una vez.
 
 ### Las piezas del arma, donde se compra

@@ -1,8 +1,8 @@
 # Mapas y modos (0.94 · 24/12/2026)
 
-> El modo principal desde la 0.99 es **NIGHTFALL**, la torre de extracción: está en `docs/NIGHTFALL.md`. Acá siguen los otros siete mapas y sus nueve modos.
+> El modo principal desde la 0.99 es **NIGHTFALL**, la torre de extracción: está en `docs/NIGHTFALL.md`. Acá siguen los otros siete mapas y los modos de las partidas rápidas (reglamento: `docs/REGLAMENTO_MAPAS.md`).
 
-Siete mapas prerenderizados y nueve modos, todos jugables contra bots. Pedido del dueño (23/12): seis mapas nuevos con el estilo y la compresión
+Siete mapas prerenderizados, todos jugables contra bots. Pedido del dueño (23/12): seis mapas nuevos con el estilo y la compresión
 del laboratorio, «frenéticos, muy intuitivos, con varias opciones», sin trabas ni lugares inaccesibles; modos de juego; menú con fotos.
 
 ## 1. Qué se investigó y qué se aplicó
@@ -34,16 +34,48 @@ vagones se repiten con variantes y hay una versión del mapa y de la red de cami
 
 ## 3. Los modos (`data/modos.json`, `systems/modes/partida.gd`)
 
-DUELO por equipos · CONQUISTA de zonas · VAGONES (sólo el tren) · REY DE LA COLINA · BOMBA · EXTRACCIÓN DEL MALETÍN · LOCALIZÁ Y DESTRUÍ («caza»)
-· TODOS CONTRA TODOS · PRÁCTICA. Metas, minutos y tiempo de reaparición están en el JSON. Al terminar, `premios.gd` paga experiencia y créditos y
-anota los contratos del día (`data/economy.json`: bajas, victorias, tiros a la cabeza, ganar en un mapa o en un modo).
+Quince modos contra bots más PRÁCTICA. Metas, minutos, reaparición y todo lo que se puede elegir están en el JSON (`reglas`); **ningún modo nombra un mapa**.
+
+| Grupo | Modos |
+|---|---|
+| Por equipos | DUELO · BAJA CONFIRMADA · CONQUISTA (tres zonas) · REY DE LA COLINA · CUARTEL GENERAL · CONQUISTA DE VAGONES · EXTRACCIÓN DEL MALETÍN · FRANCOTIRADORES |
+| Rondas a una vida | BOMBA · ELIMINACIÓN POR RONDAS · 1 VS 1 · 2 VS 2 |
+| Cada uno por su cuenta | TODOS CONTRA TODOS · JUEGO DE ARMAS · LOCALIZÁ Y DESTRUÍ («caza») |
+
+- **Los modos nuevos** son una clase chica cada uno en `systems/modes/reglas/` (`chapas`, `cuartel`, `escalera`, `rondas`), sobre `regla.gd`. Para sumar otro: heredar de ahí, anotarlo en `partida.REGLAS` y en `data/modos.json`.
+- **Volver a entrar** (`systems/modes/aparicion.gd`, reglas R11 a R16): arma solo su lista de lugares con la red de caminos; nunca a la vista de un rival ni a menos de 10 m si hay otro lugar; no repite; por equipos,
+  detrás de los propios. Si en ese momento todo está a la vista, espera un ratito: 1,5 s como mucho el jugador y 2,5 s los demás. La torre no lo usa.
+- **Orden parejo:** en cada cuadro los participantes se procesan del derecho o del revés, para que el equipo 1 no tire siempre primero.
+- **Final:** por meta o por reloj; empatados, muerte súbita (90 s). Las rondas sin definir abren un PUNTO FINAL en el medio.
+- Al terminar, `premios.gd` paga experiencia y créditos y anota los contratos del día (`data/economy.json`: bajas, victorias, tiros a la cabeza, ganar en un mapa o en un modo).
 
 **Bots** (`systems/ai/bot_tactico.gd`): caminan por la red de cada mapa (`nav_mapa.gd`), oyen los tiros, miran por turnos, reaccionan con demora
 humana, tiran ráfagas, se cubren para recargar y no atraviesan paredes con la vista. Lejos del jugador se simulan con cuentas simples: por eso
 entran 12. En duelo cada equipo empuja hacia el medio por caminos distintos.
 
+### Cómo se elige la partida (0.99.9, `systems/ui/elegir_partida.gd`)
+Siempre en este orden (`docs/REGLAMENTO_MAPAS.md` §2): **MODO → MAPA → REGLAS → JUGAR**. Los cuatro pasos quedan arriba con lo elegido; tocar uno hecho vuelve a él, y ATRÁS (el de la pantalla
+o el del teléfono) desanda un paso sin perder nada. Desde REGLAS ya se puede jugar; el último paso es el resumen con MI EQUIPO. **AL AZAR**, en la portada y en el primer paso, arranca de un toque.
+
+**La pantalla no conoce ningún modo ni ningún mapa: dibuja lo que dicen los datos.** Lo que falta (medidas, barras de distancia, rasgos) no se muestra.
+
+| Archivo | Qué toma de ahí |
+|---|---|
+| `data/modos.json` | orden, nombre, icono, descripción y `reglas`: cada una es una fila de botones con el texto de sus opciones. El valor (número, negativo o texto) llega a la partida tal cual, en `reglas` |
+| `data/fichas.json` | qué mapa está APROBADO para cada modo, con qué tamaño, largo y cantidades; temática, medidas, distancias y rasgos |
+| `data/mapas.json` | nombre, lugar, fotos y plano |
+
+- **Un modo sin ningún mapa APROBADO no aparece**, y un mapa que no está aprobado para ese modo tampoco. Las cantidades son sólo las aprobadas; si se cambia el tamaño y la elegida no vale, va a la más cercana y avisa.
+- **Mapa sin bajar:** se baja desde su tarjeta o se elige igual: donde iría JUGAR dice cuánto pesa, lo baja y muestra el avance (`systems/ui/boton_mapa.gd`, el mismo de la extracción). AL AZAR usa sólo mapas bajados.
+- **Mapa sin foto:** el color de su tema (`color` en la ficha, si se quiere elegir) y un icono. La portada se busca en `systems/ui/fotos/<id>_portada.webp` y después en `assets/mapas/<id>/portada.webp`: si llega con el paquete del mapa, aparece sola.
+- **Se acuerda** de lo último de cada modo (`user://menu.cfg`, sección `rapidas`; `systems/ui/opciones_partida.gd`). Lo que ya no existe o dejó de estar aprobado cae en lo recomendado.
+- **Campos opcionales en `modos.json`:** `gente` (texto fijo en lugar de la cantidad de jugadores) y `zonas` (marcarlas en el plano).
+- **Medidas** (pantalla de 1600×720): lo que se lee, 18 o más; lo secundario, 16. Lo que se toca, 48 o más de alto y 8 o más de separación.
+- **Prueba:** `tests/flujo.tscn` toca los botones de verdad en todos los modos y mide lo anterior (`-- menu`: sólo estas pantallas, unos segundos; `-- menu <carpeta>/`: con los tres archivos de esa carpeta, para probar
+  datos antes de ponerlos). Fotos: `tests/menu_shots.tscn -- <salida> rapidas [carpeta/] [corto]`.
+
 ### Con qué se entra (0.99.7, `systems/modes/dotacion.gd`)
-| | EXTRACCIÓN (la torre) | PARTIDAS RÁPIDAS (los otros nueve modos) |
+| | EXTRACCIÓN (la torre) | PARTIDAS RÁPIDAS (los demás modos) |
 |---|---|---|
 | Dónde se prepara | contrato → PREPARAR EQUIPO → LISTO → avisos | MI EQUIPO, sin alijo ni mochila |
 | Armas, piezas y protección | los tuyos, y si no salís se pierden | los mismos, nunca se pierden ni se gastan; el M4A1 y la M1911 de fábrica están siempre |
@@ -73,6 +105,119 @@ Sólo en las partidas rápidas; en la extracción no hay (regla del dueño: es m
 | 3 | PRIMERA SANGRE · VENGANZA | la primera baja de la partida · al último que te eliminó |
 | 4 | RACHA DE 5 · RACHA DE 10 | sin morir (la de 10, cada diez) |
 | 4 | COLATERAL | dos con la misma bala |
+
+## 3 bis. Qué tiene que traer un mapa (o una arena)
+
+Los modos, las apariciones y la herramienta de medir andan con cualquier mapa que traiga esto. **Una arena puede ser un pedazo de un mapa más grande:** se anota como un tamaño, `tamanos.<nombre>`, con sus propios límites, cierres,
+bases, zonas y sitios; el nombre es libre y puede haber muchas en el mismo mapa. Comprobado con un mapa pelado (sólo bases y red de caminos) y con una arena inventada adentro de otro mapa (`tests/medir_partidas`, `tests/apariciones`): anduvieron todos los modos menos VAGONES (una partida de cada uno, sin errores).
+
+**Siempre** (`assets/mapas/<id>/mapa.json` → `juego.json`; coordenadas en metros, `[x, z]`, y la altura aparte en `y`):
+
+| Campo | Forma | Para qué |
+|---|---|---|
+| `nav.json` | `p` puntos, `e` uniones, `c` reparo; lo escribe `tools/mapas/validar.py` | Por dónde caminan los bots, dónde se vuelve a entrar, coberturas. Sin esto no hay partida |
+| `equipos.A` y `equipos.B` | `{"yaw", "y", "puntos": [[x, z], …]}` | Dónde arranca cada equipo. Un punto por jugador del equipo, a 1,1 m o más entre sí. Es también la base donde se entrega el maletín. **La base A es siempre la que ataca en BOMBA** |
+| `inicio`, `inicio_y` | `[x, z]`, altura | Dónde se para el que recorre el mapa; las partidas casi no lo usan |
+| `rect`, `niveles`, `pisos`, `rampas`, `partes`, `accesos`, `zonas` | los del validador y el horneado | Choques, plano del visor e imagen |
+
+**Si el modo lo pide, y opcionales:**
+
+| Campo | Forma | Sin él |
+|---|---|---|
+| `captura` | `[{"id", "n", "rect": [x0, z0, x1, z1], "y"}]` | No hay conquista, colina, cuartel ni vagones. Las rondas arman solas su punto final de 6 × 6 m a mitad de camino |
+| `bombas` | dos: `[{"id": "A", "c": [x, z], "y"}, {"id": "B", …}]` | No hay bomba |
+| `juego` | `{"conquista": [3 ids], "colina": [ids en orden], "vagones": [ids de A a B]}` | Conquista: la primera, la del medio y la última yendo de A a B. Colina y cuartel: todas |
+| `centro` | id de una zona | El maletín y el punto final van a la zona más pareja entre las dos bases |
+| `reaparecer` | `[[x, z, y], …]` (ojo: la altura va al final) | Los lugares salen solos de la red de caminos: hasta 110 |
+| `tamanos.<nombre>` | `{"n", "rect", "cierres", "max"}` y, si son propios, `equipos`, `captura` (ids), `bombas`, `juego`, `centro` | El mapa se juega entero. Vale sólo el pedazo más grande al que se llega caminando con los cierres puestos |
+| `jugadores` | `[mín, máx]` en total | `ficha.py` prueba de 4 a 12 |
+
+**Mínimos por modo.** Lo de la izquierda lo exige `ficha.py` (`UMBRALES`); lo de la derecha es lo que hay detrás de las únicas combinaciones aprobadas, no una regla.
+
+| Modo | Zonas y sitios | Terreno |
+|---|---|---|
+| Todos los de equipos | — | Dos caminos distintos entre las bases, y que desde una base no se vea la otra |
+| CONQUISTA | 3 zonas; dos entradas o más cada una | igual |
+| COLINA · CUARTEL | 3 zonas o más (la partida las va recorriendo); dos entradas o más | igual |
+| VAGONES | Zonas en fila, impar, de A a B; el modo lleva `solo` con el id del mapa en `data/modos.json` | Por adentro y por arriba, o dos pasillos |
+| BOMBA | 2 sitios a 12 m o más entre sí (o en otro piso), dos entradas o más, más cerca de B que de A | igual |
+| MALETÍN | Un centro (o lo busca solo) | igual |
+| RONDAS · 1 VS 1 · 2 VS 2 | Nada (o una zona en el medio) | igual. Si se cruzan antes de unos 10 s las rondas quedan cortas |
+| FRANCOTIRADORES | Nada | 10 % o más de las líneas de tiro de más de 35 m, y tres caminos para rodear al que tiene la línea |
+| TODOS · ARMAS · CAZA | Nada | Es el que más lugares escondidos pide: con seis, en 533 m² de pasillos abiertos (hospital chico), no siempre había uno libre |
+
+**Referencia medida (DUELO de 3 contra 3, 20 partidas cada uno, aprobados):** de 315 a 577 m² caminables (52 a 96 por jugador), de 29 a 42 m caminando entre las bases, tres a cinco caminos y de 44 a 77 lugares para volver.
+Son cuatro mapas que se van a retirar: sirve de punto de partida, y **cada arena se mide igual**.
+
+### Medir un mapa nuevo
+1. `python3 tools/mapas/validar.py <id>` y, si se tocó el mapa, `python3 tools/mapas/juego_rapidas.py <id>`.
+2. Anotar el mapa en `docs/mapas/descripciones.json` (número de ficha, tema, tipos, rasgos).
+3. `python3 tools/mapas/ficha.py medir <carpeta> <id>` → `juntar <carpeta> [versión]` → `escribir`. Unos 7 s por partida; se puede cortar y seguir. Escribe `data/fichas.json` y la tabla de abajo.
+4. `tools/run_tests.sh fichas`, `tests/modos.tscn` (reglas y modos) y `tests/apariciones.tscn -- <id> [tamaño|-]`.
+
+Para mirar de cerca: `tests/medir_mapa.tscn` (terreno: caminos, líneas de tiro, entradas) y `tests/medir_partidas.tscn` (partidas). En esta última, **para comparar lados se usa sólo «cuentas»** y semillas con `x` (mismo mapa, lados cambiados);
+los otros modos de medir le dan ayudas al jugador y el equipo 1 gana casi siempre.
+
+### Mapas y modos aprobados
+<!-- fichas:desde -->
+| Modo | represa | petrolera | tren | barco | hospital | laboratorio | contenedores |
+|---|---|---|---|---|---|---|---|
+| DUELO | chico 3 (20) | chico 3 (20) | faltan partidas | chico 3 (20) | chico 3 (20) | faltan partidas | faltan partidas |
+| CONFIRMADA | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| CONQUISTA | faltan partidas | faltan partidas | no | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| COLINA | faltan partidas | faltan partidas | no | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| CUARTEL | faltan partidas | faltan partidas | no | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| VAGONES | — | — | faltan partidas | — | — | — | — |
+| BOMBA | faltan partidas | faltan partidas | no | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| ELIMINACIÓN | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| MALETÍN | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| ARMAS | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| TODOS | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| CAZA | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| 1 VS 1 | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| 2 VS 2 | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas | faltan partidas |
+| FRANCOS | faltan partidas | no | no | no | no | no | no |
+| PRÁCTICA | grande 1 a 6<br>chico 1 a 3 | grande 1 a 6<br>chico 1 a 3 | 5 vagones 1 a 6<br>7 vagones 1 a 6<br>9 vagones 1 a 6<br>11 vagones 1 a 6 | grande 1 a 6<br>chico 1 a 3 | grande 1 a 6<br>chico 1 a 4 | 1 a 6 | 1 a 4 |
+
+Los números son jugadores por equipo aprobados (en los modos sin equipos, la mitad del total). Entre paréntesis, las partidas en que se apoya.
+
+**Por qué no, o a medias:**
+
+- `petrolera`: FRANCOS — No tiene líneas largas.
+- `tren`: CONQUISTA — Las zonas están en fila: para eso está la conquista de vagones. COLINA — Las zonas están en fila: para eso está la conquista de vagones. CUARTEL — Las zonas están en fila: para eso está la conquista de vagones. BOMBA — Los dos sitios quedan en el mismo pasillo. FRANCOS — A las líneas largas no hay por dónde rodearlas.
+- `barco`: FRANCOS — No tiene líneas largas.
+- `hospital`: FRANCOS — No tiene líneas largas.
+- `laboratorio`: FRANCOS — No tiene líneas largas.
+- `contenedores`: FRANCOS — No tiene líneas largas.
+<!-- fichas:hasta -->
+
+### Antes y después (26/12/2026, todo en la computadora)
+Mismos mapas, modos y semilla, con la cabeza de un bot llevando al jugador: 17 partidas antes (código `cda76b6`) y las mismas 17 después (`4282595`): represa y petrolera grandes (7 cada una) y barco grande (3).
+
+| 17 partidas | Antes | Después |
+|---|---|---|
+| Vuelve a la vista de un rival | 24 de 767 (3,1 %) | 10 de 1.115 (0,9 %) |
+| Vuelve a menos de 10 m de un rival | 15 (2,0 %) | 0 |
+| Vuelve donde ya había aparecido o caído | 12,4 % | 5,3 % |
+| Arranca con un rival a la vista | 29 de 240 | 2 de 240 (los dos en TODOS, represa) |
+| **Cae antes de los 5 s de volver** | 20 (2,6 %) | **55 (4,9 %): empeoró** |
+| Conquista, cuánto dura (3 partidas) | 86, 74 y 93 s | más de 240 s las tres (se cortaron ahí) |
+
+- **Por qué se cae antes:** en estos tres mapas grandes ahora se vuelve a pelear antes (de 7,4 a 6,2 s, la mediana de las partidas); es la explicación más probable, no está probada. Por mapa quedó en 4,9 % (represa), 6,1 % (petrolera) y 2,0 % (barco), dentro del tope de 8 %. TODOS (9,3 %) y CAZA (8,7 %) lo pasan.
+- **Todo junto, el 4,9 % está pegado al tope de 5 %:** con esta cantidad de partidas no alcanza para asegurar que se cumple.
+
+Con «cuentas» (todos iguales), DUELO de 3 contra 3 en los tamaños chicos, 82 partidas y 7.645 vueltas: cae antes de los 5 s el 3,5 %; a la vista, 0,3 %; arranques con un rival a la vista, 0; invulnerables pasados los 2 s, 0.
+
+**Lados** (las mismas 82, mitad con los lados cambiados): el equipo 1 ganó 48 (59 %, entre 48 y 69 con el margen de error) con el 50,7 % de las bajas; la base A ganó 42 (51 %, entre 41 y 62). No alcanza para decir que haya ventaja, ni para descartar una chica.
+
+| Mapa (chico) | Partidas | Ganó la base A | Margen del 95 % |
+|---|---|---|---|
+| represa | 20 | 35 % | 18 a 57 |
+| petrolera | 20 | 60 % | 39 a 78 |
+| barco | 20 | 55 % | 34 a 74 |
+| hospital | 20 | 50 % | 30 a 70 |
+
+**Después de esas partidas** se corrigió otra cosa en las apariciones: cuando había que esperar, miraba siempre los mismos primeros lugares y podía rendirse habiendo otros libres (lo encontró `tools/run_tests.sh reaparecer`). Los números de arriba son de antes de esa corrección; repetidas las 20 de hospital chico con el código final, cae antes de los 5 s el 6,0 % (antes 5,8 %) y vuelve a la vista el 0,9 % (antes 0,8 %): igual.
 
 ## 4. Cómo se hace un mapa
 

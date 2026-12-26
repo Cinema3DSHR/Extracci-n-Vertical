@@ -16,6 +16,7 @@ const SECTOR := 7.0                      ## m
 const CERCA := 10.0                      ## m: con un rival más cerca que esto no se vuelve si hay otra
 const JUSTO := 17.0                      ## m: de acá para arriba un rival ya no molesta
 const ALCANCE := 28.0                    ## m caminando: un rival a menos que esto llega (o se lo cruza) antes de los cinco segundos
+const PRONTO := 40.0                     ## lo que resta tener a los rivales a unos 13 m caminando: con más que esto conviene esperar otro lugar
 const LEJOS := 34.0                      ## m: más lejos que esto, se pierde tiempo caminando
 const MARGEN := 12.0                     ## puntos por debajo del mejor que todavía entran en el sorteo
 const MIRA := 60.0                       ## m: hasta dónde importa que lo vean
@@ -228,7 +229,7 @@ func lugar(b) -> Vector3:
 	usados.append([p, m.transcurrido, b, 0])
 	return p
 
-## Ya le toca volver pero todo lo bueno está a la vista de alguien: se vuelve a mirar en un ratito (los rivales se mueven). Nunca mucho: el jugador, un segundo y medio como tope.
+## Ya le toca volver pero todo lo bueno está a la vista de alguien, o a pocos pasos: se vuelve a mirar en un ratito (los rivales se mueven). Nunca mucho: el jugador, un segundo y medio como tope.
 func conviene_esperar(b) -> bool:
 	var lleva: float = b.get_meta("espero", 0.0)
 	if lleva >= (1.5 if b == m.yo else 2.5):
@@ -236,7 +237,7 @@ func conviene_esperar(b) -> bool:
 	pensar(b, 8)
 	var ok: Array = _cola[b].ok
 	for e in ok:
-		if float(e[2]) <= 0.0 and _cerca(b, e[1].p) >= CERCA and not _ocupado(b, e[1].p) and _lo_ven(b, e[1].p + Vector3(0, 1.3, 0)) <= 0.0:
+		if float(e[2]) <= 0.0 and float(e[3]) < PRONTO and _cerca(b, e[1].p) >= CERCA and not _ocupado(b, e[1].p) and _lo_ven(b, e[1].p + Vector3(0, 1.3, 0)) <= 0.0:
 			return false
 	var falta: bool = _cola[b].i < _cola[b].l.size()               # todavía quedan lugares sin mirar: se sigue con ésos antes de empezar de nuevo
 	if not falta:
@@ -278,7 +279,7 @@ func pensar(b, n: int) -> void:
 		for s in sitios:
 			l.append([_liviano(b, s), s])
 		l.sort_custom(func(x, y): return x[0] > y[0])
-		_cola[b] = {"l": l, "i": 0, "ok": []}
+		_cola[b] = {"l": l, "i": 0, "ok": []}      # ok: [puntaje, sitio, cuánto lo ven, cuánto resta todo]
 	var c: Dictionary = _cola[b]
 	for _k in n:
 		if c.i >= c.l.size():
@@ -286,7 +287,7 @@ func pensar(b, n: int) -> void:
 		var e: Array = c.l[c.i]
 		c.i += 1
 		var v: Array = _pesado(b, e[1])
-		c.ok.append([float(e[0]) - v[0], e[1], v[1]])
+		c.ok.append([float(e[0]) - v[0], e[1], v[1], v[0]])
 
 ## Lo que se sabe sin tirar rayos.
 func _liviano(b, s: Dictionary) -> float:
