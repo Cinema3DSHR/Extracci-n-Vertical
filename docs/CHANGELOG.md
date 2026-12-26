@@ -3,7 +3,8 @@
 ## 0.99.10 (en preparación) MERIDIANO, el mapa único, y partidas rápidas por modo
 ### MERIDIANO: plano del mapa nuevo
 Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, del que salgan también las partidas rápidas. La Fábrica de Vidrio Blindado se canceló.
-- Plano general con 37 sectores, sus puertas, escaleras y salidas en `data/mundo.json` (`tools/mundo/plano.py`); lámina en `docs/meridiano/`; reglas y estado de obra en `docs/MERIDIANO.md`.
+- Plano general con 103 sectores (30 plantas, azotea y tres subsuelos; 65.040 m²), sus puertas, escaleras y salidas en `data/mundo.json` (`tools/mundo/plano.py`); lámina en `docs/meridiano/`; reglas y estado de obra en `docs/MERIDIANO.md`.
+- **Hechos y horneados, todavía sin enchufar al juego:** la estación del EXPRESO 47 (`nf_m_subte`), las dos mitades del estacionamiento con la rampa de salida (`nf_m_cochera_o`, `nf_m_cochera_e`), la galería central de dos pisos (`nf_m_galeria_o`, `nf_m_galeria_e`) y los cinco autos para escapar (`tools/autos/`).
 
 ### Partidas rápidas: primero el modo
 Pedido del dueño (26/12/2026): «Hacé ese nuevo menú partida rápida: elijo el modo y se despliega el mapa y sus configuraciones, yo elijo cuál y qué van a aparecer. Si es 5 V 5 o Bomba o lo que sea.» Sigue `docs/REGLAMENTO_MAPAS.md` §2.
@@ -16,6 +17,21 @@ Pedido del dueño (26/12/2026): «Hacé ese nuevo menú partida rápida: elijo e
 - **Para el dedo y el ojo:** letra de 16 o más (18 lo que se lee) y botones de 48 o más, con 8 de separación, en la pantalla de 1600×720. Lo mide `tests/flujo.tscn`.
 - **La pantalla lee los datos** (`docs/MAPAS_Y_MODOS.md`): un modo, un mapa o una regla nueva no toca el menú. La extracción sigue igual.
 - **Sin probar en el teléfono:** todo lo anterior se verificó en el contenedor.
+
+### Reglamento de mapas y modos
+Pedido del dueño (26/12/2026): «Acá va un reglamento para los mapas de partidas rápidas. Aplicalos porque en los otros mapas algunos modos no convencen, se vuelve frustrante». Norma: `docs/REGLAMENTO_MAPAS.md`.
+- **Qué frustraba** (medido con bots): se volvía a la vista de un rival o en el mismo lugar donde uno había caído; muchos rivales lejanos seguían invulnerables al encontrarlos; las zonas casi no se peleaban y la conquista duraba un minuto y medio;
+  en CAZA, cada tiro a la cabeza valía 25 segundos de presa.
+- **Volver a entrar, de nuevo** (`systems/modes/aparicion.gd`): busca solo los lugares del mapa, evita los que alguien ve, casi no repite y espera un ratito si todo está a la vista. La torre no cambia.
+- **Siete modos nuevos:** BAJA CONFIRMADA, CUARTEL GENERAL, JUEGO DE ARMAS, ELIMINACIÓN POR RONDAS, 1 VS 1, 2 VS 2 y FRANCOTIRADORES, cada uno con su icono, su marca en pantalla y sus órdenes para los bots.
+- **Reglas que se eligen:** meta, minutos, volver a entrar (o por oleadas), armas permitidas y fuego amigo.
+- **Los de siempre:** la conquista es de tres zonas y dura más; los bots van de a dos y defienden lo suyo; en la bomba avisan y rotan; el maletín pesa y se escolta; empatados, muerte súbita.
+- **Orden parejo:** el equipo 1 ya no se procesa siempre primero.
+- **Ningún modo nombra un mapa:** alcanza con bases y red de caminos; zonas y sitios, según el modo. Una arena puede ser un pedazo de un mapa grande (`docs/MAPAS_Y_MODOS.md` §3 bis).
+- **Fichas con lo medido** (`tools/mapas/ficha.py`): los números, antes y después, y lo que quedó sin medir, en `docs/MAPAS_Y_MODOS.md`. Con la vara del reglamento aprueban DUELO en cuatro tamaños chicos y PRÁCTICA.
+- **Los mapas viejos son de paso** (`DE_PASO` en `ficha.py`): mientras no estén las arenas de MERIDIANO también ofrecen los modos que su terreno permite aunque no lleguen a la vara o falte medirlos, marcados `"sin_medir"`. Lo que no puede jugarse ahí por falta de lugar no aparece.
+- **Lo que empeoró o no llega a la vara:** caer a menos de 5 segundos de volver pasó de 2,6 % a 4,9 %; TODOS (9,3 %) y CAZA (8,7 %) pasan el tope de 8 %. Queda para las arenas nuevas.
+- **Pruebas:** `tests/modos.tscn` (reglas y modos) y `tools/run_tests.sh fichas`. **Sin probar en el teléfono.**
 
 ## 0.99.9 Torre amueblada, rivales que juegan de verdad, mapas más fluidos y pistolas bien tomadas
 ### La torre dibuja sólo lo que se ve por las puertas

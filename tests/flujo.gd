@@ -7,11 +7,15 @@ const OPC := preload("res://systems/ui/opciones_partida.gd")
 const K := preload("res://systems/ui/kit_ui.gd")
 var m
 var mal := 0
+var datos := ""                              ## de dónde lee el menú mientras dura la prueba
 func _ready() -> void:
 	Profile.reset()
+	print("con los datos del juego se ofrecen: ", OPC.new().lista_modos())
+	_todo_aprobado()
 	for q in OS.get_cmdline_user_args():
 		if q.ends_with("/"):
 			OPC.carpeta = q
+	datos = OPC.carpeta
 	DirAccess.remove_absolute(OPC.GUARDADO)
 	m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
@@ -133,13 +137,31 @@ func _ready() -> void:
 	Profile.reset()
 	print("FLUJO: %d fallas" % mal)
 	get_tree().quit(mal)
+## Las pantallas se prueban con todos los modos y tamaños abiertos, estén o no aprobados hoy (eso cambia con cada medición y lo cuida tools/run_tests.sh fichas).
+func _todo_aprobado() -> void:
+	var d := "user://datos_flujo/"
+	DirAccess.make_dir_recursive_absolute(d)
+	var j := {}
+	for q in ["modos", "fichas", "mapas"]:
+		j[q] = JSON.parse_string(FileAccess.get_file_as_string(OPC.carpeta + q + ".json"))
+	for id in j.fichas.mapas:
+		var suyos: Dictionary = j.fichas.mapas[id].modos
+		var todas: Array = suyos.practica.opciones
+		for k in j.modos.orden:
+			var q: Dictionary = j.modos.modos[k]
+			if not q.has("solo") or id in q.solo:
+				suyos[k] = {"estado": "APROBADA", "nota": "", "opciones": todas.map(func(o): return {"tam": o.tam, "variante": o.variante, "n": q.get("cupo", o.n)})}
+	for q in j:
+		FileAccess.open(d + q + ".json", FileAccess.WRITE).store_string(JSON.stringify(j[q]))
+	OPC.carpeta = d
+
 ## Reglas que no son un número positivo: reaparición por oleadas (−10) y armas («pistolas»). Se lee siempre el texto de la opción y el valor llega tal cual a la partida.
 ## Usa una copia de los datos con las dos opciones puestas, estén o no en data/modos.json.
 func _valores_raros() -> void:
 	var d := "user://datos_prueba/"
 	DirAccess.make_dir_recursive_absolute(d)
 	for q in ["modos", "fichas", "mapas"]:
-		var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/%s.json" % q))
+		var j = JSON.parse_string(FileAccess.get_file_as_string(datos + q + ".json"))
 		if q == "modos":
 			var rr: Array = j.modos.duelo.reglas.filter(func(r): return not r.k in ["reaparece", "armas"])
 			rr.append({"k": "reaparece", "t": "VOLVER A ENTRAR", "ops": [[3, "3 S"], [5, "5 S"], [-10, "OLEADAS"]], "def": 3})
@@ -169,7 +191,7 @@ func _valores_raros() -> void:
 	m.partida.match_over.emit({"result": "elegir"})
 	await _w(5)
 	ok(m.menu.ops.c().reglas.reaparece == -10 and m.menu.ops.c().reglas.armas == "pistolas", "y siguen puestos al volver")
-	OPC.carpeta = "res://data/"
+	OPC.carpeta = datos
 	for q in ["modos", "fichas", "mapas"]:
 		DirAccess.remove_absolute(d + q + ".json")
 	DirAccess.remove_absolute(d)

@@ -1,0 +1,10 @@
+{
+ "_doc": "Lo que no sale de una medida: número de ficha, de qué se trata y para qué se aprende. tools/mapas/ficha.py lo junta con lo medido y escribe data/fichas.json. Un mapa nuevo se agrega acá. Opcionales: json (dónde está si no es assets/mapas/<id>/mapa.json), clave (cómo se llama en las pruebas), variantes, en_fila (un solo pasillo: sin zonas en triángulo ni dos sitios de bomba).",
+ "represa": {"ficha": "EV_MP_002", "tema": "Represa de montaña", "tipos": ["C", "G"], "rasgos": ["Dos patios al sol y una central en el medio", "Tres pisos: turbinas, control y coronamiento", "Líneas largas arriba, columnas abajo"]},
+ "petrolera": {"ficha": "EV_MP_003", "tema": "Plataforma en el mar", "tipos": ["C"], "rasgos": ["Una torre en el centro que todos quieren", "Rejilla abajo para sorprender desde el piso", "Corta: a los cuatro segundos ya hay pelea"]},
+ "tren": {"ficha": "EV_MP_004", "tema": "Tren blindado", "tipos": ["A"], "rasgos": ["Un frente que avanza vagón por vagón", "Por adentro o por los techos", "De 5 a 11 vagones"], "variantes": ["_5", "_7", "_9", "_11"], "en_fila": true},
+ "barco": {"ficha": "EV_MP_005", "tema": "Barco carguero", "tipos": ["C", "G"], "rasgos": ["Bodega, cubierta y puente", "El que sube y baja le gana al que espera", "Casi todo a corta distancia"]},
+ "hospital": {"ficha": "EV_MP_006", "tema": "Hospital de noche", "tipos": ["C", "D"], "rasgos": ["Patio en el medio y dos quirófanos", "Pasillos claros y pasillos a oscuras", "Terrazas que miran al patio"]},
+ "laboratorio": {"ficha": "EV_MP_007", "tema": "Laboratorio subterráneo", "tipos": ["A", "E"], "rasgos": ["Tres carriles: galería, puente y túnel", "El más grande: se camina antes de pelear", "Cuartos chicos y puertas"], "json": "data/maps/laboratorio.json", "clave": "lab"},
+ "contenedores": {"ficha": "EV_MP_008", "tema": "Patio de contenedores", "tipos": ["B"], "rasgos": ["El más chico y el más rápido", "Todo se cruza en la grúa", "Se pelea sobre los techos"]}
+}

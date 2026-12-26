@@ -17,6 +17,7 @@ const HUMO := preload("res://systems/fx/humo.gd")
 ## Penetración que se gasta: [de entrada, por centímetro, tope por centímetro contado]. La chapa es hueca (puerta, auto, armario): cuesta entrar y poco cruzarla.
 const CUESTA := {"hormigon": [1.0, 1.6], "yeso": [0.4, 0.28], "madera": [0.3, 0.45], "chapa": [3.0, 0.07], "acero": [2.0, 4.0], "piso": [1.0, 1.6], "tierra": [0.5, 0.7], "tela": [0.1, 0.12], "vidrio": [0.4, 0.6]}
 const POR_TIRO := 6                 ## de un escopetazo se dibujan hasta seis estelas y bocanadas (con veinte dardos no se distinguen más)
+static var fuego_amigo := -1       ## partidas rápidas: 0 = al compañero no le pasa nada, 1 = le hace daño; −1 = la torre y las pruebas, como siempre
 static var oyente                   ## el jugador (c90_game): escucha las balas que le pasan cerca
 static var baked := false
 static var inclinado := false       ## cámara inclinada (mapa horneado): las paredes se ven de costado, impactos y sangre van en su cara real
@@ -83,7 +84,7 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 			info["fuerza"] = opts.fuerza
 		if col is Area3D and (col as Area3D).has_meta("actor"):
 			var actor: Node = (col as Area3D).get_meta("actor")
-			if actor == shooter or (shooter is Actor and actor is Actor and (shooter as Actor).team == (actor as Actor).team and (shooter as Actor).team != 0):
+			if actor == shooter or amigos(shooter, actor):
 				ex.append(hit.rid)
 				p = point + dir * 0.01
 				continue
@@ -221,6 +222,10 @@ static func _grosor(col: CollisionObject3D, rid: RID, forma: int, p: Vector3, di
 			l = minf(l, ((medio[e] if d[e] > 0.0 else -medio[e]) - o[e]) / d[e])
 	return maxf(l, 0.0) if l < 1e6 else -1.0
 
+## ¿El tiro de `a` lo atraviesa a `b` sin hacerle nada? Los del mismo equipo, salvo que se haya elegido FUEGO AMIGO.
+static func amigos(a, b) -> bool:
+	return fuego_amigo != 1 and a is Actor and b is Actor and (a as Actor).team == (b as Actor).team and (a as Actor).team != 0
+
 ## Cartucho explosivo: una granada chica. Daño a todos los que estén a menos de `radio` (el que tiró también; los compañeros no), menos si hay una pared en el medio.
 ## Sin luces ni nubes a pantalla completa (mapas prerenderizados): una llamarada corta, humo y cascotes de los mismos grupos fijos.
 static func _explota(tree: SceneTree, p: Vector3, normal: Vector3, radio: float, dano: float, quien: Node) -> void:
@@ -235,7 +240,7 @@ static func _explota(tree: SceneTree, p: Vector3, normal: Vector3, radio: float,
 		VIDRIOS.yo.onda(p, radio + 0.8, quien)
 	var space := (quien as Node3D).get_world_3d().direct_space_state
 	for a in tree.get_nodes_in_group("actors"):
-		if not is_instance_valid(a) or a.is_dead() or (a != quien and quien is Actor and a.team == quien.team and a.team != 0):
+		if not is_instance_valid(a) or a.is_dead() or (a != quien and amigos(quien, a)):
 			continue
 		var c: Vector3 = a.global_position + Vector3.UP * (1.1 if not a.crouching else 0.7)
 		var cerca: Vector3 = Geometry3D.get_closest_point_to_segment(p, a.global_position + Vector3.UP * 0.2, c + Vector3.UP * 0.4)

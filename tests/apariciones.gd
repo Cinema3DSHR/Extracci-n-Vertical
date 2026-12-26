@@ -46,14 +46,13 @@ func _ready() -> void:
 	var modos: Dictionary = p.modos().modos
 	var total := 0
 	for m in modos:
-		if m == "incursion" or (m == "vagones" and a[0] != "tren"):
+		if m == "incursion" or (modos[m].has("solo") and not a[0] in modos[m].solo):
 			continue
 		var antes := fallas
 		NoiseBus.heard.disconnect(p._ruido)
 		p.modo = m
 		p._reap.clear()
 		p.zonas.clear()
-		p._usados.clear()
 		p.preparar(g)
 		for i in p.gente.size():
 			var b = p.gente[i]

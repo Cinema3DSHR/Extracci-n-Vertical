@@ -1,6 +1,6 @@
 # EXTRACCIÓN VERTICAL
 
-Shooter táctico de extracción en 1.ª y 3.ª persona para Android: la torre NIGHTFALL (4 a 30 plantas, contra rivales que juegan como personas) y siete mapas más con nueve modos contra bots, todo prerenderizado en Blender. Motor **Godot 4.7.2**
+Shooter táctico de extracción en 1.ª y 3.ª persona para Android: la torre NIGHTFALL (4 a 30 plantas, contra rivales que juegan como personas) y siete mapas más con quince modos contra bots, todo prerenderizado en Blender. Motor **Godot 4.7.2**
 (GL Compatibility, para teléfonos de gama baja), física **Jolt**.
 
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
@@ -25,7 +25,7 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: la torre NI
 
 ## Probar
 
-* `tools/run_tests.sh` (27 pruebas) · `tools/test_cliente_liviano.sh` (actualización y modo seguro) · `tools/test_mapas.sh <id>` (bajar un mapa).
+* `tools/run_tests.sh` (29 pruebas) · `tools/test_cliente_liviano.sh` (actualización y modo seguro) · `tools/test_mapas.sh <id>` (bajar un mapa).
 * Una partida sola: `godot --headless --path . --fixed-fps 30 tests/partida_prueba.tscn -- <mapa|lab> <modo> <segundos> - <por equipo>`.
 * Una incursión entera: `godot --headless --path . --fixed-fps 30 tests/incursion.tscn -- <plantas> <segundos> <quieto|juega> <semilla>`.
 * Recorrido completo del menú: `godot --headless --path . --fixed-fps 60 tests/flujo.tscn` · fotos del menú: `tests/menu_shots.tscn`, del HUD:

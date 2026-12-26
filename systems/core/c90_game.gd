@@ -350,6 +350,8 @@ func _spawn_player() -> void:
 	if partida and partida.has_method("equipar"):            # incursión: sale con lo que hay en el alijo
 		partida.equipar(player)
 	else:
+		if partida:
+			partida.permitir(player)                    # ARMAS PERMITIDAS: sólo pistolas, sólo precisión…
 		proteger(player)
 		DOTACION.cargar(player, gasta())
 	if partida:

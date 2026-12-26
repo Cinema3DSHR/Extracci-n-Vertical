@@ -6,6 +6,7 @@ extends Node3D
 ##   INCENDIARIA: 8 s de fuego en el piso, sin pasar paredes. Quema mientras estás adentro y un segundo más. Los rivales salen corriendo; a tus compañeros no los toca.
 ## Todo con los grupos fijos de systems/fx/humo.gd: ni luces ni nodos nuevos por granada. Es hija de la granada hasta que revienta. Sin class_name (paquete de código).
 const HUMO := preload("res://systems/fx/humo.gd")
+const TIROS := preload("res://systems/map/c90_shots.gd")
 const COPOS := 12
 const COPO_R := 0.95                         ## radio que de verdad tapa la vista
 const TAPA_M := 1.1                          ## metros de humo de por medio que alcanzan para no ver
@@ -153,7 +154,7 @@ func _aturde(p: Vector3) -> void:
 func _afuera(a) -> bool:
 	return not a.visible and a.process_mode == Node.PROCESS_MODE_DISABLED
 func _amigo(a) -> bool:
-	return a != quien and is_instance_valid(quien) and quien is Actor and a.team == quien.team and a.team != 0
+	return a != quien and is_instance_valid(quien) and TIROS.amigos(quien, a)
 
 # ------------------------------------------------------------------------------------------------ fuego
 

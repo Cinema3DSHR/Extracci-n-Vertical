@@ -53,6 +53,8 @@ var _drag = null                        ## compañero / cuerpo que arrastra
 var _drag_prev := "stand"
 var _stowed := {}                       ## slot → copia visual del arma guardada (fusil en la espalda, pistola en la funda)
 var _props := {}                        ## utilería: cargador / cartucho en la mano, mochila
+var filo := 1.0                         ## > 1: JUEGO DE ARMAS, el cuchillo del último escalón (baja de una) y también pega con el botón de tirar
+var lastre := 1.0                       ## < 1: lleva algo que pesa (el maletín): no puede correr a fondo
 var _melee_keep := false                ## el golpe se da con el arma en la mano (culatazo): no se esconde
 var _cycle_t := 0.0                     ## bombeo / cerrojo en curso
 var _cycle_len := 0.0
@@ -216,6 +218,8 @@ func _peso_arma(delta: float) -> void:
 	PZ.al_dia(weapon())                                          # cambiar de munición (actor.gd) repone las cifras de fábrica
 	_sin_tiro += delta
 	protegido = maxf(protegido - delta, 0.0)
+	if filo > 1.0 and current == "knife" and inp.fire:
+		inp.melee = true
 	calor = maxf(calor - delta * (0.5 if _sin_tiro < 0.15 else 1.9), 0.0)
 	supresion = maxf(supresion - delta * 0.7, 0.0)
 	_retro_v += (-retro * 330.0 - _retro_v * 20.0) * delta      # hombro: cede, aguanta y vuelve con un rebote chico
@@ -476,7 +480,7 @@ func _move_top(delta: float) -> void:
 		spd = minf(spd, 0.9)
 	elif injuries.breath:
 		spd = minf(spd, 1.3)
-	spd *= peso_arma() * lerpf(1.0, 0.58, apunta_mira) * (1.0 - 0.18 * supresion)
+	spd *= lastre * peso_arma() * lerpf(1.0, 0.58, apunta_mira) * (1.0 - 0.18 * supresion)
 	speed_target = spd
 	var want := dir * spd
 	var v := Vector3(velocity.x, 0.0, velocity.z)
@@ -926,6 +930,7 @@ func _action(anim_name: String, speed := 1.0, done := Callable(), events := []) 
 const SUELTA := 0.578
 const SACA := 0.13
 func _throw_grenade() -> void:
+	protegido = 0.0
 	super._throw_grenade()
 	if _action_anim != "throw_grenade":
 		return
@@ -1662,6 +1667,7 @@ const MELEE_C90 := {
 ## GOLPE: con fusil en la mano = culatazo (el arma NO se guarda); con pistola = golpe con la pistola; arma blanca según melee_style;
 ## sin nada = puños (combinación de siempre). Cerca de una puerta cerrada = PATADA a la puerta.
 func _melee() -> void:
+	protegido = 0.0
 	var d = _door_near()
 	if d != null and d.can_kick():
 		door_kick(d)
@@ -1716,7 +1722,8 @@ func _melee_hit(anim_name: String, _dir: float) -> void:
 	var best_rank := 99
 	for r in get_world_3d().direct_space_state.intersect_shape(q, 16):
 		var c: Object = r.collider
-		if c is Area3D and (c as Area3D).has_meta("actor") and (c as Area3D).get_meta("actor") != self:
+		if c is Area3D and (c as Area3D).has_meta("actor") and (c as Area3D).get_meta("actor") != self \
+				and not (SHOTS.fuego_amigo == 0 and SHOTS.amigos(self, (c as Area3D).get_meta("actor"))):
 			var rank: int = ["head", "neck", "torso", "pelvis", "arm", "leg"].find(str((c as Area3D).get_meta("zone")))
 			if anim_name.begins_with("kick") and rank <= 1:
 				rank += 2
@@ -1727,7 +1734,7 @@ func _melee_hit(anim_name: String, _dir: float) -> void:
 		return
 	var target: Node = best.get_meta("actor")
 	var blade := current == "knife"
-	var info := {"damage": float(m.dmg), "type": "knife" if blade else ("kick" if anim_name.begins_with("kick") else "punch"),
+	var info := {"damage": float(m.dmg) * (filo if blade else 1.0), "type": "knife" if blade else ("kick" if anim_name.begins_with("kick") else "punch"),
 		"zone": best.get_meta("zone"), "bone": best.get_meta("bone"), "point": center, "dir": fw, "shooter": self, "force": m.force, "anim": anim_name}
 	target.take_damage(info)
 	Sfx.play(str(m.sound), center, 0.0, randf_range(0.9, 1.1), 14.0, self)
@@ -1844,7 +1851,8 @@ func _elegir_muerte(info: Dictionary, dir: Vector3, tipo: String, vel: Vector3) 
 
 ## Vuelve a ponerse de pie en otro lugar (modos de juego): se reutiliza el cuerpo, porque crear un personaje nuevo da un tirón.
 ## false = le falta un miembro, hay que crear uno nuevo.
-## Recién aparecido no recibe daño: PROTEGE_S segundos o hasta que tire (lo que pase primero).
+## Recién aparecido no recibe daño: PROTEGE_S segundos o hasta que tire, pegue, apunte o lance algo (lo que pase primero).
+## En las partidas rápidas dura menos: aparicion.PROTEGE_S.
 const PROTEGE_S := 1.8
 var protegido := 0.0
 func take_damage(info: Dictionary) -> void:
