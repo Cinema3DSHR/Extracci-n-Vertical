@@ -642,6 +642,7 @@ func _boton(n: String) -> void:
 			Opt.vista = 3 if Opt.vista == 1 else 1
 			Opt.save()
 		"linterna": player.linterna = not player.linterna
+		"visor": player.set_meta("visor", not player.get_meta("visor", false))
 		"pack": _mochila()
 		"ctx": _ctx_action()
 		"ctx2":
@@ -747,6 +748,9 @@ func _update_ctx() -> void:
 	hud.marcar("laser", Settings.laser)
 	hud.contexto("linterna", "linterna" if torre != null and player.weapon() != null and player.weapon().stats.has("pz_luz") else "", "LINTERNA")
 	hud.marcar("linterna", player.linterna)
+	var nv: bool = modo == "incursion" and preload("res://systems/actor/equipo.gd").lleva(player, "noche")      # la visión nocturna del casco: sólo sirve en la extracción
+	hud.contexto("visor", "vista" if nv else "", "VISOR")
+	hud.marcar("visor", nv and player.get_meta("visor", false))
 	hud.marcar("prone", player.prone_in)
 	hud.marcar("shoulder", player._izq)
 	hud.marcar("lean_l", _lean_val < -0.5)

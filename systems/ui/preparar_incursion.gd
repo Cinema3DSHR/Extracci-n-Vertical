@@ -162,7 +162,7 @@ class Equipo extends Control:
 			var r := Rect2(x, 120, 70.5, 92)
 			var p = Profile.worn.get(q[0])
 			if p is Dictionary:
-				P.RUI.pinta_objeto(self, r, {"t": "worn", "kind": q[0], "id": str(p.id), "dur": float(p.dur), "n": 1})
+				P.RUI.pinta_objeto(self, r, {"t": "worn", "kind": q[0], "id": str(p.id), "dur": float(p.dur), "col": str(p.get("col", "")), "n": 1})
 			else:
 				draw_rect(r, Color(K.NOCHE, 0.78))
 				draw_rect(r.grow(-0.5), Color(K.ROJO, 0.4) if q[0] == "helmet" else Color(K.LINEA, 0.2), false, 1.0)

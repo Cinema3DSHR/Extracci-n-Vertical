@@ -341,11 +341,44 @@ static func al_costado(a, w: Firearm, lado: float) -> Transform3D:
 
 # ------------------------------------------------------------------------------------------------ íconos
 
-## Foto de la pieza (assets/equipo/ic_<id>.webp, tools/equipo/iconos.gd); si no hay, el ícono de siempre.
-static func icono(id: String) -> Texture2D:
+## Foto de un objeto (assets/equipo o assets/piezas/ic_<id>.webp). Las piezas del equipo se fotografían solas, una vez, con su modelo y su color ("" = el que elegiste).
+static func icono(id: String, col := "") -> Texture2D:
+	if Gear.is_gear(id) and hay():
+		return _foto(id, col if col != "" else tela())
 	if not _icono.has(id):
 		var r := "res://assets/equipo/ic_%s.webp" % id
 		if not ResourceLoader.exists(r):
 			r = "res://assets/piezas/ic_%s.webp" % id
 		_icono[id] = load(r) if ResourceLoader.exists(r) else Gear.icon(id)
 	return _icono[id]
+
+const DE_ATRAS := ["pack", "bolsa"]
+static func _foto(id: String, col: String) -> Texture2D:
+	var k := id + "|" + col
+	if _icono.has(k):
+		return _icono[k]
+	var m := pieza(id, col)
+	if m == null:
+		return null
+	var v := SubViewport.new()
+	v.name = "Foto_" + k.validate_node_name()
+	v.own_world_3d = true
+	v.transparent_bg = true
+	v.msaa_3d = Viewport.MSAA_4X
+	v.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var ki := str(Gear.def(id).kind)
+	m.basis = Basis(Vector3.RIGHT, deg_to_rad(28.0 if ki == "belt" else 12.0)) * Basis(Vector3.UP, deg_to_rad((180.0 if ki in DE_ATRAS else 0.0) + (0.0 if ki == "belt" else 24.0)))
+	v.add_child(m)
+	var a := Transform3D(m.basis, Vector3.ZERO) * m.mesh.get_aabb()
+	var c := Camera3D.new()
+	c.projection = Camera3D.PROJECTION_ORTHOGONAL
+	c.near = 0.01
+	c.far = 4.0
+	c.position = Vector3(a.get_center().x, a.get_center().y, 2.0)
+	var r: float = a.size.x / a.size.y                                  # el cuadro, justo a la forma de la pieza
+	v.size = Vector2i(208, maxi(int(208.0 / r), 16)) if r > 1.0 else Vector2i(maxi(int(208.0 * r), 16), 208)
+	c.size = a.size.y * 1.04
+	v.add_child(c)
+	(Engine.get_main_loop() as SceneTree).root.add_child.call_deferred(v)
+	_icono[k] = v.get_texture()
+	return _icono[k]

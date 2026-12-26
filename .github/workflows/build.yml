@@ -129,7 +129,7 @@ jobs:
             packs=$(echo "$packs" | jq -c --argjson e "$entry" '. + [$e]')
           }
           NEW_FILES=""
-          add_pack personajes "Paquete personajes" "personajes, armas, anatomía y sonidos" assets/lined assets/weapons_tex assets/characters_tex assets/anatomy assets/anims assets/weapons assets/ammo assets/sounds assets/icons
+          add_pack personajes "Paquete personajes" "personajes, armas, anatomía y sonidos" assets/lined assets/weapons_tex assets/anatomy assets/anims assets/weapons assets/ammo assets/sounds assets/icons
           add_pack mapa_torre_alfa "Paquete mapa Torre Alfa" "mapa Torre Alfa (decorado y texturas)" assets/props assets/textures build/paquete_torre_alfa.txt
           # MERIDIANO es el único mapa (0.99.10): trae la extracción y todas las partidas rápidas. Los siete de antes siguen en el repositorio pero no se publican más,
           # y el juego los borra del teléfono (paquetes.gd _retirar). Para volver a ofrecer uno: agregarlo a esta lista y a tools/mapas/catalogo_menu.py.

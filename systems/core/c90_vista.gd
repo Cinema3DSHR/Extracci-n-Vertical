@@ -1,9 +1,10 @@
 extends Node
-## LO QUE SE VE POR LA MIRA NOCTURNA Y LA TÉRMICA, Y LAS LINTERNAS (dueño 25/12/2026). No hay capas transparentes ni luces del motor: por la nocturna y la térmica se
+## LO QUE SE VE POR LA MIRA NOCTURNA Y LA TÉRMICA, CON LA VISIÓN NOCTURNA DEL CASCO Y CON LAS LINTERNAS (dueño 25/12/2026). No hay capas transparentes ni luces del motor: por la nocturna y la térmica se
 ## cambia el dibujo del mapa y el color de los cuerpos (luz_sala.gdshaderinc); la linterna deja asomar, adentro del haz, la imagen del ambiente con la luz prendida.
 ## Dos haces a la vez: el tuyo y el del rival más cercano que la lleve prendida. En los mapas de equipos (siempre iluminados) no hay linterna. Sin class_name.
 
 const PZ := preload("res://systems/actor/piezas.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const ALCANCE := 17.0
 var juego
 var viva = null                      ## luz_viva.gd (en los mapas sin pisos se crea la primera vez que hace falta)
@@ -17,7 +18,10 @@ func _process(dt: float) -> void:
 	if p == null or not is_instance_valid(p):
 		return
 	var v := _por_la_mira(p)
-	_mirar(v, v > 0 and juego.brazos != null and juego.brazos.activo and juego.brazos.con_lente())
+	var lente := v > 0
+	if v == 0 and juego.modo == "incursion" and p.get_meta("visor", false) and not p.is_dead() and EQUIPO.lleva(p, "noche"):      # la del casco, bajada: toda la pantalla
+		v = 1
+	_mirar(v, lente and juego.brazos != null and juego.brazos.activo and juego.brazos.con_lente())
 	if juego.torre == null:
 		return
 	var w = p.weapon()

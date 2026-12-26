@@ -251,7 +251,7 @@ func _izquierda() -> void:
 		var alto := 76.0
 		_celda(Rect2((i % 4) * (an + 6.0), y + (i / 4) * (alto + 7.0), an, alto), k, func(c: Control):
 			if q is Dictionary:
-				RUI.pinta_objeto(c, Rect2(0, 0, an, alto), {"t": "worn", "kind": k, "id": str(q.id), "dur": float(q.dur), "n": 1})
+				RUI.pinta_objeto(c, Rect2(0, 0, an, alto), {"t": "worn", "kind": k, "id": str(q.id), "dur": float(q.dur), "col": str(q.get("col", "")), "n": 1})
 				if float(Gear.def(str(q.id)).dur) > 0.0:
 					K.pinta(c, "%d %%" % roundi(100.0 * float(q.dur) / float(Gear.def(str(q.id)).dur)), Vector2(an - 5, alto - 8), 13, K.TEXTO, 2, 700)
 			else:
@@ -373,7 +373,7 @@ func _proteccion(k: String) -> void:
 		var m := float(Gear.def(str(q.id)).dur)
 		var f := float(q.dur) / maxf(m, 1.0)
 		var cr := TIENDA.costo_reparar(q)
-		var d := {"e": {"t": "gear", "id": str(q.id), "dur": float(q.dur), "n": 1}, "nom": str(Gear.def(str(q.id)).name), "txt": "Aguanta %d de %d" % [int(q.dur), int(m)] if m > 0.0 else _kg(str(q.id)),
+		var d := {"e": {"t": "gear", "id": str(q.id), "dur": float(q.dur), "col": str(q.get("col", "")), "n": 1}, "nom": str(Gear.def(str(q.id)).name), "txt": "Aguanta %d de %d" % [int(q.dur), int(m)] if m > 0.0 else _kg(str(q.id)),
 			"txt2": _frena(str(q.id)), "on": act is Dictionary and is_same(act, q), "marca": "%d %%" % roundi(f * 100.0) if m > 0.0 else ""}
 		if cr > 0 and f < 0.99:
 			d["boton"] = "REPARAR"

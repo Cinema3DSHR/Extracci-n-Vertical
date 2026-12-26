@@ -121,7 +121,7 @@ func refrescar() -> void:
 		var l := []
 		for i in c.items.size():
 			var it: Array = c.items[i]
-			var e := {"t": "loot", "k": i, "id": str(it[0]), "n": int(it[1])}
+			var e := {"t": "loot", "k": i, "id": str(it[0]) + ("@%d@%s" % [int(it[2]), it[3]] if it.size() > 3 and str(it[3]) != "" else ""), "n": int(it[1])}
 			if e.id.begins_with("ammo_"):
 				e.n = int(it[1]) * int(LLEVAR.balas_de(e.id)[1])
 			if it.size() > 2:

@@ -629,7 +629,7 @@ func _ver_equipo() -> void:
 			if w != "":
 				p.e = {"t": "wslot", "slot": k, "id": w, "n": 1}
 		elif Profile.worn.get(k) is Dictionary:
-			p.e = {"t": "worn", "slot": k, "id": str(Profile.worn[k].id), "dur": float(Profile.worn[k].dur), "n": 1}
+			p.e = {"t": "worn", "slot": k, "id": str(Profile.worn[k].id), "dur": float(Profile.worn[k].dur), "col": str(Profile.worn[k].get("col", "")), "n": 1}
 		if not p.e.is_empty():
 			claves[RUI.clave(p.e)] = p.e
 	var ck := RUI.clave(_sel) if not _sel.is_empty() else ""
@@ -742,7 +742,7 @@ func _ver_telas() -> void:
 		f.add_child(b)
 	var act: String = EQUIPO.color_de(_que_tela)
 	var g := GridContainer.new()
-	g.columns = 4
+	g.columns = 5
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
 	v.add_child(g)
@@ -762,7 +762,7 @@ func _ver_telas() -> void:
 
 func _muestra(id: String, on: bool) -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(138, 92)
+	c.custom_minimum_size = Vector2(110, 92)
 	var mia: bool = id == "" or EQUIPO.tiene_tela(id)
 	var tex: Texture2D = load("res://assets/equipo/camo_%s.webp" % id) if id != "" else null
 	c.draw.connect(func():

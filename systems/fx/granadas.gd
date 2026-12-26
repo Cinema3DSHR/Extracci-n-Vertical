@@ -143,6 +143,8 @@ func _aturde(p: Vector3) -> void:
 		var h := p - ojo
 		var mira: float = a.aim_world().dot(Vector3(h.x, 0, h.z).normalized()) if Vector2(h.x, h.z).length() > 0.6 else 1.0
 		var k := (1.0 - l / r * 0.55) * (1.0 if mira > 0.15 else 0.5)
+		if preload("res://systems/actor/equipo.gd").lleva(a, "ojos"):          # los lentes balísticos: encandila bastante menos
+			k *= 0.6
 		a.stun(float(d.stun) * k)
 		if a.is_player:
 			get_tree().call_group("hud", "flashbang", k)

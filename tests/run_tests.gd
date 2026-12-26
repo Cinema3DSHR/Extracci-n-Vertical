@@ -1070,6 +1070,17 @@ func g_apuntado(p: Actor) -> String:
 		return "el movimiento cambió el apuntado"
 	if p.facing != 1.0:
 		return "el cuerpo no mira hacia donde apunta"
+	var sk: Skeleton3D = p.find_children("*", "Skeleton3D", true, false)[0]       # el pecho y las manos, para el lado del fusil (nunca los brazos para atrás)
+	var i := sk.find_bone("mixamorig_Spine2")
+	var giro := (sk.global_transform * sk.get_bone_global_pose(i)).basis.orthonormalized() * (sk.global_basis * sk.get_bone_global_rest(i).basis).orthonormalized().inverse()
+	var hombros := sk.get_bone_global_rest(sk.find_bone("mixamorig_LeftArm")).origin - sk.get_bone_global_rest(sk.find_bone("mixamorig_RightArm")).origin
+	var pecho := giro * (sk.global_basis * hombros).cross(Vector3.UP).normalized()
+	if pecho.x < 0.25:
+		return "el pecho no mira hacia donde apunta (%.2f)" % pecho.x
+	for m in ["RightHand", "LeftHand"]:
+		var d := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("mixamorig_" + m)).origin - sk.global_transform * sk.get_bone_global_pose(i).origin
+		if d.dot(pecho) < 0.05:
+			return "los brazos van para atrás (%s a %.2f m del pecho)" % [m, d.dot(pecho)]
 	if x0 - p.global_position.x < 0.35:                         # contra lo que se movió: el lugar de partida cambia unos centímetros (la pared lo acomoda)
 		return "no retrocedió (%.2f m)" % (x0 - p.global_position.x)
 	return ""

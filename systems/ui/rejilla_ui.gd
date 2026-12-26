@@ -72,12 +72,12 @@ static func icono(id: String) -> Texture2D:
 	if id.begins_with("w_"):
 		return WeaponIcons.get_icon(id.substr(2))
 	if id.begins_with("eq_"):
-		return EQUIPO.icono(id.substr(3).get_slice("@", 0))
+		return EQUIPO.icono(id.substr(3).get_slice("@", 0), id.get_slice("@", 2) if id.get_slice_count("@") > 2 else "")
 	return EQUIPO.icono(id)
 static func icono_e(e: Dictionary) -> Texture2D:
 	match str(e.get("t", "")):
 		"weapon", "wslot": return icono(PZ.id_arma(str(e.id), TIENDA.piezas(str(e.id))))
-		"gear", "worn": return EQUIPO.icono(str(e.id))
+		"gear", "worn": return EQUIPO.icono(str(e.id), str(e.get("col", "")))
 	return icono(str(e.id))
 
 static func nombre(id: String) -> String:

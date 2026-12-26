@@ -167,7 +167,7 @@ func _personaje(sk: Skeleton3D, cu: MeshInstance3D) -> void:
 	s.name = "Skeleton3D"
 	raiz.add_child(s)
 	s.owner = raiz
-	s.transform = Transform3D(sk.transform.basis.orthonormalized(), Vector3.ZERO)
+	# sin giro propio: CharacterModel ya lo pone de frente mirando los hombros (si además viniera girado, quedaría un cuarto de vuelta de más y con los brazos para atrás)
 	for i in sk.get_bone_count():
 		s.add_bone(sk.get_bone_name(i))
 	for i in sk.get_bone_count():

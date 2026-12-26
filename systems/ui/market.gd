@@ -379,7 +379,7 @@ func _lista(tab: String) -> Array:
 		"proteccion", "bolsos":
 			if tab == "proteccion":
 				for q in TIENDA.gastados():
-					o.append({"k": "rep:%s:%s" % [q.donde, q.p.id], "que": "reparar", "p": q.p, "e": {"t": "gear", "id": str(q.p.id), "dur": float(q.p.dur), "n": 1}, "nom": str(Gear.def(str(q.p.id)).name), "cr": q.cr,
+					o.append({"k": "rep:%s:%s" % [q.donde, q.p.id], "que": "reparar", "p": q.p, "e": {"t": "gear", "id": str(q.p.id), "dur": float(q.p.dur), "col": str(q.p.get("col", "")), "n": 1}, "nom": str(Gear.def(str(q.p.id)).name), "cr": q.cr,
 						"precio": Armory._fmt(q.cr), "col": K.FUERTE if Profile.credits >= q.cr else K.ROJO, "marca": "REPARAR", "marca_col": K.ROJO, "puesto": q.donde == "puesto"})
 				o.append(_compra("placa_rep"))
 			else:
