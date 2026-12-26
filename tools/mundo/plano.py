@@ -57,8 +57,8 @@ BARRIOS = [("HOTEL MERIDIANO", 2, 7, [("hotel", "hotel_2"), ("deptos", "hotel_3"
  ("RESIDENCIAS", 8, 12, [("deptos_2", "deptos"), ("deptos_3", "hotel_2"), ("deptos", "obra"), ("deptos_2", "deptos_3"), ("deposito", "deptos")]),
  ("OFICINAS", 13, 18, [("oficinas", "oficinas_2"), ("datos", "oficinas_3"), ("oficinas_2", "banco"), ("oficinas_3", "oficinas"), ("restaurante", "oficinas_2"), ("oficinas", "datos")]),
  ("SANATORIO", 19, 21, [("clinica_2", "deposito"), ("clinica_3", "datos"), ("deposito", "clinica_2")]),
- ("PISOS SIN TERMINAR", 22, 23, [("obra", "obra_2"), ("obra_2", "deposito")]),
- ("LA CIMA", 24, 26, [("presidencia", "oficinas_3"), ("club", "penthouse"), ("penthouse", "presidencia")])]
+ ("PISOS SIN TERMINAR", 22, 23, [("obra", "obra_2"), ("obra_3", "deposito")]),
+ ("LA CIMA", 24, 26, [("presidencia", "oficinas_3"), ("club", "penthouse"), ("restaurante", "presidencia")])]
 NUEVAS = {"restaurante", "penthouse"}; HECHAS = {"hotel", "deptos", "oficinas", "datos", "banco", "obra", "deposito", "club", "presidencia"}      # las demás son versiones por hornear
 for bn, p0, p1, pisos in BARRIOS:
     assert len(pisos) == p1 - p0 + 1, bn

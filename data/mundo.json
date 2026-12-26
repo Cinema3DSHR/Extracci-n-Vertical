@@ -1948,7 +1948,7 @@
    "y": 82.8,
    "pisos": 1,
    "estado": "version",
-   "modulo": "obra_2",
+   "modulo": "obra_3",
    "giro": 1,
    "dentro": "Andamios, nailon, materiales",
    "rapidas": [],
@@ -2122,8 +2122,8 @@
   },
   {
    "id": "t26_o",
-   "nombre": "PENTHOUSE",
-   "tipo": "v",
+   "nombre": "RESTAURANTE",
+   "tipo": "c",
    "rect": [
     -30,
     -13,
@@ -2134,11 +2134,11 @@
    "y": 93.6,
    "pisos": 1,
    "estado": "nuevo",
-   "modulo": "penthouse",
+   "modulo": "restaurante",
    "giro": 1,
-   "dentro": "Dos plantas de lujo, arte, vestidor",
+   "dentro": "Salón con vista, cocina, cava",
    "rapidas": [],
-   "botin": "arte, joyas",
+   "botin": "caja, cava",
    "barrio": "LA CIMA"
   },
   {
