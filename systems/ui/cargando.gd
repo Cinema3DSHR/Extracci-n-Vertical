@@ -51,6 +51,8 @@ func _ready() -> void:
 	_c.add_child(v)
 	v.add_child(K.texto(str(md.get("n", "RECORRIDO LIBRE")), 24, K.FUERTE, 700))
 	v.add_child(K.texto(str(cfg.get("nombre", "")), 76, K.TEXTO, 800))
+	if cfg.has("resumen"):                                 # lo elegido: cuántos, a cuánto y cuánto dura
+		v.add_child(K.texto(str(cfg.resumen), 21, K.FUERTE, 600))
 	for t in [str(md.get("desc", "")), CONSEJOS.pick_random()]:
 		var l := K.texto(t, 20, K.TEXTO if t == md.get("desc", "") else K.SUAVE, 500)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

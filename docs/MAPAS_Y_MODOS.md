@@ -42,6 +42,27 @@ anota los contratos del día (`data/economy.json`: bajas, victorias, tiros a la 
 humana, tiran ráfagas, se cubren para recargar y no atraviesan paredes con la vista. Lejos del jugador se simulan con cuentas simples: por eso
 entran 12. En duelo cada equipo empuja hacia el medio por caminos distintos.
 
+### Cómo se elige la partida (0.99.9, `systems/ui/elegir_partida.gd`)
+Siempre en este orden (`docs/REGLAMENTO_MAPAS.md` §2): **MODO → MAPA → REGLAS → JUGAR**. Los cuatro pasos quedan arriba con lo elegido; tocar uno hecho vuelve a él, y ATRÁS (el de la pantalla
+o el del teléfono) desanda un paso sin perder nada. Desde REGLAS ya se puede jugar; el último paso es el resumen con MI EQUIPO. **AL AZAR**, en la portada y en el primer paso, arranca de un toque.
+
+**La pantalla no conoce ningún modo ni ningún mapa: dibuja lo que dicen los datos.** Lo que falta (medidas, barras de distancia, rasgos) no se muestra.
+
+| Archivo | Qué toma de ahí |
+|---|---|
+| `data/modos.json` | orden, nombre, icono, descripción y `reglas`: cada una es una fila de botones con el texto de sus opciones. El valor (número, negativo o texto) llega a la partida tal cual, en `reglas` |
+| `data/fichas.json` | qué mapa está APROBADO para cada modo, con qué tamaño, largo y cantidades; temática, medidas, distancias y rasgos |
+| `data/mapas.json` | nombre, lugar, fotos y plano |
+
+- **Un modo sin ningún mapa APROBADO no aparece**, y un mapa que no está aprobado para ese modo tampoco. Las cantidades son sólo las aprobadas; si se cambia el tamaño y la elegida no vale, va a la más cercana y avisa.
+- **Mapa sin bajar:** se baja desde su tarjeta o se elige igual: donde iría JUGAR dice cuánto pesa, lo baja y muestra el avance (`systems/ui/boton_mapa.gd`, el mismo de la extracción). AL AZAR usa sólo mapas bajados.
+- **Mapa sin foto:** el color de su tema (`color` en la ficha, si se quiere elegir) y un icono. La portada se busca en `systems/ui/fotos/<id>_portada.webp` y después en `assets/mapas/<id>/portada.webp`: si llega con el paquete del mapa, aparece sola.
+- **Se acuerda** de lo último de cada modo (`user://menu.cfg`, sección `rapidas`; `systems/ui/opciones_partida.gd`). Lo que ya no existe o dejó de estar aprobado cae en lo recomendado.
+- **Campos opcionales en `modos.json`:** `gente` (texto fijo en lugar de la cantidad de jugadores) y `zonas` (marcarlas en el plano).
+- **Medidas** (pantalla de 1600×720): lo que se lee, 18 o más; lo secundario, 16. Lo que se toca, 48 o más de alto y 8 o más de separación.
+- **Prueba:** `tests/flujo.tscn` toca los botones de verdad en todos los modos y mide lo anterior (`-- menu`: sólo estas pantallas, unos segundos; `-- menu <carpeta>/`: con los tres archivos de esa carpeta, para probar
+  datos antes de ponerlos). Fotos: `tests/menu_shots.tscn -- <salida> rapidas [carpeta/] [corto]`.
+
 ### Con qué se entra (0.99.7, `systems/modes/dotacion.gd`)
 | | EXTRACCIÓN (la torre) | PARTIDAS RÁPIDAS (los otros nueve modos) |
 |---|---|---|

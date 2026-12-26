@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.99.10 (en preparación) Partidas rápidas nuevas: menú por modo, reglamento de mapas y la Fábrica de Vidrio Blindado
+### Partidas rápidas: primero el modo
+Pedido del dueño (26/12/2026): «Hacé ese nuevo menú partida rápida: elijo el modo y se despliega el mapa y sus configuraciones, yo elijo cuál y qué van a aparecer. Si es 5 V 5 o Bomba o lo que sea.» Sigue `docs/REGLAMENTO_MAPAS.md` §2.
+- **Cuatro pasos siempre a la vista: MODO → MAPA → REGLAS → JUGAR** (`systems/ui/elegir_partida.gd`). Cada modo muestra sólo sus mapas aprobados, y cada mapa sólo las cantidades que admite (de 1 VS 1 a 6 VS 6). Las reglas vienen puestas en lo
+  recomendado: se tocan o se juega directo. RECOMENDADO las devuelve.
+- **Lo que se elige llega a la partida:** bajas o puntos para ganar, duración, volver a entrar, fuego amigo y lo que cada modo agregue en `data/modos.json`. Vale también para OTRA VEZ y se lee en la pantalla de carga.
+- **Se acuerda** de lo último de cada modo, también al volver de una partida. ATRÁS no pierde nada. Los guardados de antes siguen sirviendo.
+- **AL AZAR** en la portada: un toque y a jugar, sólo con modos aprobados y mapas ya bajados.
+- **Mapa sin bajar:** se baja desde su tarjeta o después de elegirlo, sin perder lo elegido. **Sin foto:** color de su tema e icono, hasta que llegue la portada.
+- **Para el dedo y el ojo:** letra de 16 o más (18 lo que se lee) y botones de 48 o más, con 8 de separación, en la pantalla de 1600×720. Lo mide `tests/flujo.tscn`.
+- **La pantalla lee los datos** (`docs/MAPAS_Y_MODOS.md`): un modo, un mapa o una regla nueva no toca el menú. La extracción sigue igual.
+- **Sin probar en el teléfono:** todo lo anterior se verificó en el contenedor.
+
 ## 0.99.9 Torre amueblada, rivales que juegan de verdad, mapas más fluidos y pistolas bien tomadas
 ### La torre dibuja sólo lo que se ve por las puertas
 Pedido del dueño (25/12/2026): «analizá y aplicá para nuestra torre y quiero saber si ganamos algo… si ganamos, ¿podríamos tener una torre con más detalles y objetos?», con el informe `NIGHTFALL_TECNICAS_PARA_EV.md` de Operación Nexus. Se aplicó el paso 1 (`torre_por_puertas.patch`); los demás no se tocaron.

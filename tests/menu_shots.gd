@@ -1,12 +1,17 @@
 extends Node
-## Capturas del menú (portada, elegir mapa y modo, carga) y de las pantallas del cuartel. Con «solo» como segundo argumento, sólo portada y elegir.
-##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 30 tests/menu_shots.tscn -- <carpeta> [solo|cuartel|torre]
+## Capturas del menú: portada, extracción, las cuatro etapas de PARTIDAS RÁPIDAS (modo, mapa, reglas, jugar) y las pantallas del cuartel. Con «solo», sin el cuartel;
+## con «rapidas», sólo las cuatro etapas. Con «rapidas <carpeta de datos>» lee modos.json, fichas.json y mapas.json de ahí (para ver casos que todavía no existen);
+## con «corto» al final no saca las reglas de cada modo.
+##   xvfb-run -a -s "-screen 0 2400x1080x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 --fixed-fps 30 tests/menu_shots.tscn -- <carpeta> [solo|cuartel|torre|rapidas]
 var out := ""
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	out = a[0]
 	var que := a[1] if a.size() > 1 else ""
 	DirAccess.make_dir_recursive_absolute(out)
+	if a.size() > 2 and a[2] != "corto":
+		load("res://systems/ui/opciones_partida.gd").carpeta = a[2]
+	DirAccess.remove_absolute("user://menu.cfg")
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
 	await _w(30)
@@ -25,26 +30,15 @@ func _ready() -> void:
 		Profile.reset()
 		get_tree().quit()
 		return
-	if que != "cuartel":
+	if que == "rapidas":
+		await _rapidas(m)
+	elif que != "cuartel":
 		await _snap("1_portada")
-		m.menu.elegir()
+		m.menu.torre()
 		await _w(40)
-		await _snap("2_elegir")
-		Profile.credits = 24500
-		Profile.xp = 9000
-		for q in ["nightfall", "represa", "tren", "hospital", "laboratorio"]:
-			if q == "nightfall":
-				m.menu.torre()
-				await _w(40)
-				await _snap("3_nightfall")
-				m.menu.elegir()
-				continue
-			m.menu._elegir_mapa(q)
-			m.menu.sel.modo = "conquista" if q != "tren" else "vagones"
-			m.menu._armar_panel()
-			await _w(40)
-			await _snap("3_" + q)
-	if que != "solo":
+		await _snap("3_nightfall")
+		await _rapidas(m)
+	if not que in ["solo", "rapidas"]:
 		Profile.reset()
 		Profile.credits = 24500
 		Profile.supplies = {"inj_life": 3, "inj_adrenaline": 2, "bandage": 5, "medkit": 1, "surgical_kit": 1, "g_frag": 3}
@@ -77,6 +71,73 @@ func _ready() -> void:
 			await _w(4)
 	Profile.reset()
 	get_tree().quit()
+
+## Todos los modos en la primera etapa, los mapas del primero y del que menos mapas tiene, las reglas de cada modo, dos resúmenes (uno recomendado y uno tocado) y un mapa que falta bajar.
+func _rapidas(m: Node) -> void:
+	m.menu.elegir(0)
+	await _w(40)
+	await _snap("r1_modo")
+	var e = m.menu._elegir
+	var o = m.menu.ops
+	var l: Array = o.lista_modos()
+	var pocos: String = l.reduce(func(x, y): return y if o.lista_mapas(y).size() < o.lista_mapas(x).size() else x)
+	for q in [l[0], pocos]:
+		e.elegir_modo(q)
+		await _w(40)
+		await _snap("r2_mapa_" + q)
+		e.ir(0)
+	for q in l if not "corto" in OS.get_cmdline_user_args() else []:
+		e.elegir_modo(q)
+		e.elegir_mapa(o.lista_mapas(q)[0])
+		await _w(40)
+		await _snap("r3_reglas_" + q)
+		e.ir(0)
+	await _w(20)
+	await _snap("r1_modo_volviendo")
+	e.elegir_modo(l[0])
+	var chico: Array = o.lista_mapas(l[0]).filter(func(id): return o.mapa(id).has("tamanos"))
+	e.elegir_mapa(chico[0])
+	await _w(5)
+	e._toca(func(): e._mover("tam", "chico"))
+	var r: Array = o.reglas_de(l[0])
+	for i in [1, 2, 3]:
+		if i < r.size():
+			o.poner_regla(str(r[i].k), r[i].ops[-1][0])
+	e._armar_filas()
+	await _w(50)
+	await _snap("r3_reglas_tocadas")
+	e.ir(3)
+	await _w(50)
+	await _snap("r4_jugar_tocado")
+	o.recomendar()
+	e.ir(3)
+	await _w(50)
+	await _snap("r4_jugar")
+	var ca = load("res://systems/ui/cargando.gd").new()           # la pantalla de carga, con lo elegido
+	ca.cfg = o.cfg()
+	add_child(ca)
+	await _w(20)
+	await _snap("r4_cargando")
+	ca.queue_free()
+	var b = load("res://tests/flujo.gd").Bajador.new()          # como en el teléfono: la represa todavía no está
+	add_child(b)
+	e.paquetes = b
+	e.ir(1)
+	await _w(40)
+	await _snap("r5_falta_mapa")
+	e.elegir_mapa("represa")
+	await _w(50)
+	await _snap("r5_falta_reglas")
+	b.bajar("represa")
+	await _w(30)
+	await _snap("r5_bajando")
+	e.ir(1)
+	await _w(40)
+	await _snap("r5_bajando_mapa")
+	if o.lista_mapas(l[0]).has("fabrica"):
+		e.elegir_mapa("fabrica")
+		await _w(50)
+		await _snap("r6_sin_foto_reglas")
 
 func _w(n: int) -> void:
 	for i in n:
