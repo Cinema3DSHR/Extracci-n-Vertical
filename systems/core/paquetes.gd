@@ -2,6 +2,8 @@ extends Node
 ## MAPAS QUE SE BAJAN APARTE, desde el menú. El lanzador (boot/boot.gd, dentro de la APK) sólo baja lo imprescindible («required»); los demás
 ## mapas vienen en el manifiesto con required = false y se bajan de a uno cuando el dueño los elige. Mismo sistema que el lanzador: partes de
 ## 16 MB con Range (se retoma donde quedó), SHA-256 al final, y queda en user://content/<nombre>.pck, que el lanzador monta solo la próxima vez.
+## MERIDIANO viaja comprimido (.pckz, tools/comprimir_pck.py): se verifica, se abre de a tramos en otro hilo y queda como .pck común. Es el único mapa: en cuanto
+## hay lista y falta o quedó viejo, se empieza a bajar solo. Las arenas (mer_*) vienen con él: todo lo que se pregunta por una se contesta por MERIDIANO.
 ## Sin class_name (paquete de código).
 
 signal cambio(id: String)                      ## cambió el estado o el avance de ese mapa
@@ -18,6 +20,8 @@ var cola: Array = []                           ## ids esperando
 var actual := ""                               ## id que se está bajando
 var error := {}                                ## id → texto del último problema
 var con_lista := false
+var instalando := -1.0                         ## 0…1 mientras se verifica y se abre lo que ya se bajó; −1 = nada
+var ocupado := Callable()                      ## hay una partida en marcha: lo nuevo no se monta hasta volver al menú (scenes/main.gd)
 var _http: HTTPRequest
 var _p := {}
 var _k := 0
@@ -28,6 +32,10 @@ var _montados := {}
 
 static func nombre_pack(id: String) -> String:
 	return "mapa_" + id
+
+## El paquete que trae ese mapa.
+static func de(id: String) -> String:
+	return "nightfall" if id.begins_with("mer_") else id
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -71,7 +79,9 @@ func pedir_lista() -> void:
 			_tomar(d)
 			_retirar(d)
 			for id in packs:
-				cambio.emit(id))
+				cambio.emit(id)
+			if estado("nightfall") in ["falta", "nuevo"]:
+				bajar("nightfall"))
 	if h.request(url) != OK:
 		h.queue_free()
 
@@ -79,6 +89,9 @@ func pedir_lista() -> void:
 
 ## "listo" · "nuevo" (está, pero hay una versión más nueva) · "falta" · "bajando" · "espera" · "error"
 func estado(id: String) -> String:
+	if de(id) != id:
+		var e := estado(de(id))
+		return "falta" if e == "listo" and not esta(id) else e
 	if id == actual:
 		return "bajando"
 	if id in cola:
@@ -90,24 +103,31 @@ func estado(id: String) -> String:
 static func esta(id: String) -> bool:
 	if id.begins_with("mer_"):                    # una arena de MERIDIANO: viene con él (systems/torre/arena_map.gd)
 		return FileAccess.file_exists("res://assets/mapas/nightfall/%s/juego.json" % id)
+	if id == "nightfall":                         # el edificio de antes de MERIDIANO (hasta la 0.99.9) no sirve: le faltan casi todos los módulos
+		return FileAccess.file_exists("res://assets/mapas/nightfall/h/indice.json") and FileAccess.file_exists("res://assets/mapas/nightfall/mer_galeria/juego.json")
 	return id == "laboratorio" or FileAccess.file_exists("res://assets/mapas/%s/h/indice.json" % id)
 
 func vieja(id: String) -> bool:
+	id = de(id)
 	if not packs.has(id) or not FileAccess.file_exists("%s/%s.pck" % [DIR, nombre_pack(id)]):
 		return false                           # viene en el proyecto (pruebas) o no hay lista: nada que comparar
 	return str(_json(INSTALADO).get(nombre_pack(id), {}).get("version", "")) != str(packs[id].version)
 
 func mb(id: String) -> float:
+	id = de(id)
 	return float(packs[id].get("size", 0)) / 1048576.0 if packs.has(id) else 0.0
 
 func avance() -> float:
 	if actual == "":
 		return 0.0
+	if instalando >= 0.0:
+		return instalando
 	return clampf((_k * float(PARTE) + maxf(_http.get_downloaded_bytes(), 0)) / maxf(float(_p.get("size", 1)), 1.0), 0.0, 1.0)
 
 # ------------------------------------------------------------------------------------------------ descarga
 
 func bajar(id: String) -> void:
+	id = de(id)
 	if id == actual or id in cola:
 		return
 	if not packs.has(id):
@@ -122,6 +142,9 @@ func bajar(id: String) -> void:
 		_siguiente()
 
 func cancelar(id: String) -> void:
+	id = de(id)
+	if id == actual and instalando >= 0.0:         # ya está todo bajado: falta un momento
+		return
 	cola.erase(id)
 	if id == actual:
 		_http.cancel_request()
@@ -182,7 +205,7 @@ func _pedir() -> void:
 	cambio.emit(actual)
 
 func _process(dt: float) -> void:
-	if actual == "" or _http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+	if actual == "" or instalando >= 0.0 or _http.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
 		return
 	var n := _http.get_downloaded_bytes()
 	if n == _antes:
@@ -250,15 +273,25 @@ func _unir() -> void:
 	_instalar(ruta)
 
 func _instalar(ruta: String) -> void:
-	var sha := FileAccess.get_sha256(ruta)
 	for k in _partes():
 		DirAccess.remove_absolute(_ruta(k))
-	if str(_p.get("sha256", "")) != "" and sha != str(_p.sha256):
+	instalando = 0.0
+	cambio.emit(actual)
+	var hilo := Thread.new()
+	hilo.start(_abrir.bind(ruta, _p.duplicate(true)))
+	while hilo.is_alive():
+		await get_tree().process_frame
+	var mal := str(hilo.wait_to_finish())
+	while mal == "" and ocupado.is_valid() and bool(ocupado.call()):
+		await get_tree().create_timer(1.0).timeout
+	instalando = -1.0
+	if mal != "":
 		DirAccess.remove_absolute(ruta)
-		_falla("El archivo llegó mal y se descartó. Tocá para bajarlo otra vez.")
+		_falla(mal)
 		return
+	var sha := str(_p.get("sha256", ""))
 	var id := actual
-	var habia := esta(id)
+	var habia := FileAccess.file_exists("res://assets/mapas/%s/h/indice.json" % id)
 	var fin := "%s/%s.pck" % [DIR, _p.name]
 	if FileAccess.file_exists(fin):
 		DirAccess.remove_absolute(fin)
@@ -276,6 +309,37 @@ func _instalar(ruta: String) -> void:
 		error[id] = "Se bajó, pero hay que cerrar y volver a abrir el juego"
 	cambio.emit(id)
 	_siguiente()
+
+## En otro hilo: verifica lo bajado y, si vino comprimido, lo abre en su lugar. Devuelve el problema, o "".
+func _abrir(ruta: String, p: Dictionary) -> String:
+	if str(p.get("sha256", "")) != "" and FileAccess.get_sha256(ruta) != str(p.sha256):
+		return "El archivo llegó mal y se descartó. Tocá para bajarlo otra vez."
+	if not p.has("abierto"):
+		return ""
+	var f := FileAccess.open(ruta, FileAccess.READ)
+	if f == null or f.get_buffer(4).get_string_from_ascii() != "EVZ1":
+		return "El archivo llegó mal y se descartó. Tocá para bajarlo otra vez."
+	var o := FileAccess.open(ruta + "2", FileAccess.WRITE)
+	if o == null:
+		return "No hay lugar en el teléfono"
+	var t := PackedInt64Array()
+	for i in f.get_32() * 2:
+		t.append(f.get_32())
+	for i in t.size() / 2:
+		o.store_buffer(f.get_buffer(t[i * 2 + 1]).decompress(t[i * 2], FileAccess.COMPRESSION_ZSTD))
+		if o.get_error() != OK:
+			o.close()
+			DirAccess.remove_absolute(ruta + "2")
+			return "No hay lugar en el teléfono"
+		set_deferred("instalando", float(i + 1) / (t.size() / 2))
+	f.close()
+	o.close()
+	if FileAccess.get_sha256(ruta + "2") != str(p.abierto.sha256):
+		DirAccess.remove_absolute(ruta + "2")
+		return "El archivo llegó mal y se descartó. Tocá para bajarlo otra vez."
+	DirAccess.remove_absolute(ruta)
+	DirAccess.rename_absolute(ruta + "2", ruta)
+	return ""
 
 ## Los mapas que ya no se publican dejan de ocupar lugar en el teléfono: los siete de antes de MERIDIANO (unos 80 MB). Sólo con la lista recién leída y completa.
 func _retirar(m: Dictionary) -> void:

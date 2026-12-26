@@ -64,4 +64,4 @@ Qué modo se juega en cada una lo decide lo medido: `docs/MAPAS_Y_MODOS.md` y `d
 Generados y con el validador en 0 fallas: todos. Horneado: estación (n=24), cocheras (n=26), galerías (n=27 y n=29), autos (n=28), plantas bajas de la torre (n=29); los trece sectores anchos y el tren que pasa, en las tandas n=30 y n=31; foto de presentación, n=32.
 Pruebas: `tests/mundo.tscn`, `tests/salidas.tscn`, `tests/puntos.tscn`, `tests/mundo_shots.tscn` (fotos dentro del juego). **Nada de esto se midió todavía en el Z2356.**
 
-**Falta:** versiones propias de algunos pisos de la torre (hoy repiten la mejor versión de su tipo), restaurante y penthouse con módulo propio.
+**Falta:** versiones propias de algunos pisos de la torre (hoy repiten la mejor versión de su tipo). Restaurante y penthouse ya tienen módulo propio.

@@ -30,7 +30,7 @@ func _ready() -> void:
 	ver()
 
 func _cambio(q: String) -> void:
-	if q == id:
+	if q == PaqS.de(id):
 		ver()
 
 static func estado_de(paq, q: String) -> String:
@@ -39,6 +39,9 @@ static func estado_de(paq, q: String) -> String:
 static func peso(paq, q: String) -> String:
 	var mb: float = paq.mb(q) if paq else 0.0
 	return "%d MB" % maxi(roundi(mb), 1) if mb > 0.0 else ""
+
+static func avance(paq) -> String:
+	return "  %s %d %%" % ["INSTALANDO" if paq.instalando >= 0.0 else "BAJANDO", int(paq.avance() * 100.0)]
 
 func ver() -> void:
 	var e := estado_de(paquetes, id)
@@ -51,10 +54,10 @@ func ver() -> void:
 		"falta": boton.text = "  BAJAR MAPA" + pide
 		"error": boton.text = "  SEGUIR BAJANDO" + pide
 		"espera": boton.text = "  EN ESPERA…"
-		"bajando": boton.text = "  BAJANDO %d %%" % int(paquetes.avance() * 100.0)
+		"bajando": boton.text = avance(paquetes)
 	boton.icon = K.icono(icono if e == "listo" else ("reloj" if e == "espera" else "bajar"))
 	boton.add_theme_font_size_override("font_size", 30 if e == "listo" else 25)
-	_error.text = str(paquetes.error.get(id, "")) if e == "error" else ""
+	_error.text = str(paquetes.error.get(PaqS.de(id), "")) if e == "error" else ""
 	_error.visible = _error.text != ""
 
 func apretar() -> void:
@@ -70,5 +73,5 @@ func _process(dt: float) -> void:
 	_ref -= dt
 	if _ref <= 0.0:
 		_ref = 0.25
-		if paquetes and paquetes.actual == id:
+		if paquetes and paquetes.actual == PaqS.de(id):
 			ver()

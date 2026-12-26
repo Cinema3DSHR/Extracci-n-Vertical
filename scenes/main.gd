@@ -63,6 +63,7 @@ func show_menu(notice := "", en := "") -> void:
 	if paquetes == null:
 		paquetes = PaquetesS.new()                              # vive acá: los mapas siguen bajando aunque se juegue o se cambie de pantalla
 		paquetes.name = "Paquetes"
+		paquetes.ocupado = func(): return partida != null
 		add_child(paquetes)
 	var notas: Array[String] = []
 	if notice != "":

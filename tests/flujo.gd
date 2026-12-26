@@ -427,16 +427,18 @@ class Bajador extends Node:
 	var actual := ""
 	var error := {}
 	var esta := false
-	func estado(id: String) -> String: return "listo" if id != "mer_terraza" or esta else ("bajando" if actual == id else ("error" if error.has(id) else "falta"))
+	var instalando := -1.0
+	const DE := preload("res://systems/core/paquetes.gd")      # todas las arenas vienen con MERIDIANO: falta una = faltan todas
+	func estado(id: String) -> String: return "listo" if esta else ("bajando" if actual == DE.de(id) else ("error" if error.has(DE.de(id)) else "falta"))
 	func mb(_id: String) -> float: return 118.4
 	func avance() -> float: return 0.43
 	func bajar(id: String) -> void:
-		actual = id
+		actual = DE.de(id)
 		error = {}
-		cambio.emit(id)
+		cambio.emit(actual)
 	func cancelar(id: String) -> void:
 		actual = ""
-		cambio.emit(id)
+		cambio.emit(DE.de(id))
 func _descarga() -> void:
 	var b := Bajador.new()
 	add_child(b)
@@ -448,21 +450,25 @@ func _descarga() -> void:
 	# también se baja desde la tarjeta del mapa, sin salir de los mapas
 	var tj = _de(m.menu._elegir._cuerpo, func(x): return x.get("id") == "mer_terraza")[0]
 	var tt := [tj.bajar.text.strip_edges()]
-	ok(_de(m.menu._elegir._cuerpo, func(x): return x.get("bajar") != null and x.bajar.visible).map(func(x): return x.id) == ["mer_terraza"] and tj.bajar.size.y >= 48.0 and Rect2(Vector2.ZERO, tj.size).encloses(tj.bajar.get_rect()), "en MAPA, sólo el que falta tiene el botón de bajar, de %d × %d" % [tj.bajar.size.x, tj.bajar.size.y])
+	ok(_de(m.menu._elegir._cuerpo, func(x): return x.get("bajar") != null and x.bajar.visible).size() == m.menu.ops.lista_mapas("duelo").size() and tj.bajar.size.y >= 48.0 and Rect2(Vector2.ZERO, tj.size).encloses(tj.bajar.get_rect()), "en MAPA, sólo el que falta tiene el botón de bajar, de %d × %d" % [tj.bajar.size.x, tj.bajar.size.y])
 	await _tocar(tj.bajar)
 	tt.append(tj.bajar.text.strip_edges())
-	ok(m.menu._elegir.etapa == 1 and b.actual == "mer_terraza", "se baja ahí mismo, sin salir de los mapas")
+	ok(m.menu._elegir.etapa == 1 and b.actual == "nightfall", "se baja ahí mismo, sin salir de los mapas")
+	b.instalando = 0.2
+	b.cambio.emit("nightfall")
+	tt.append(tj.bajar.text.strip_edges())
+	b.instalando = -1.0
 	await _tocar(tj.bajar)
 	tt.append(tj.bajar.text.strip_edges())
-	b.error = {"mer_terraza": "La descarga se cortó"}
-	b.cambio.emit("mer_terraza")
+	b.error = {"nightfall": "La descarga se cortó"}
+	b.cambio.emit("nightfall")
 	tt.append(tj.bajar.text.strip_edges())
 	b.error = {}
 	b.esta = true
-	b.cambio.emit("mer_terraza")
-	ok(tt == ["BAJAR · 118 MB", "BAJANDO 43 %", "BAJAR · 118 MB", "SEGUIR · 118 MB"] and not tj.bajar.visible, "y dice por dónde va: %s; al terminar, el botón se va" % [tt])
+	b.cambio.emit("nightfall")
+	ok(tt == ["BAJAR · 118 MB", "BAJANDO 43 %", "INSTALANDO 43 %", "BAJAR · 118 MB", "SEGUIR · 118 MB"] and not tj.bajar.visible, "y dice por dónde va: %s; al terminar, el botón se va" % [tt])
 	b.esta = false
-	b.cambio.emit("mer_terraza")
+	b.cambio.emit("nightfall")
 	await _mapa("mer_terraza")
 	await _opcion("2 VS 2")
 	var rg: Dictionary = m.menu.ops.reglas_de("duelo")[0]
@@ -475,11 +481,11 @@ func _descarga() -> void:
 	t.append(j.boton.text)
 	await _tocar(j.boton)
 	t.append(j.boton.text)
-	b.error = {"mer_terraza": "La descarga se cortó"}
-	b.cambio.emit("mer_terraza")
+	b.error = {"nightfall": "La descarga se cortó"}
+	b.cambio.emit("nightfall")
 	t.append(j.boton.text + " / " + j._error.text)
 	b.esta = true
-	b.cambio.emit("mer_terraza")
+	b.cambio.emit("nightfall")
 	t.append(j.boton.text)
 	t = t.map(func(x): return str(x).strip_edges())
 	ok(t == ["BAJAR MAPA · 118 MB", "BAJANDO 43 %", "BAJAR MAPA · 118 MB", "SEGUIR BAJANDO · 118 MB / La descarga se cortó", "JUGAR"], "un mapa que falta se elige igual y se baja ahí mismo: %s" % [t])
@@ -490,7 +496,7 @@ func _descarga() -> void:
 	await _w(5)
 	m.menu._pag.get_child(0).jugar.emit()
 	await _w(20)
-	ok(m.menu._en == "elegir" and b.actual == "mer_terraza", "MI EQUIPO › BAJAR EL MAPA: vuelve y lo baja")
+	ok(m.menu._en == "elegir" and b.actual == "nightfall", "MI EQUIPO › BAJAR EL MAPA: vuelve y lo baja")
 	m.menu.paquetes = de_verdad
 	m.menu.portada()
 	await _w(5)

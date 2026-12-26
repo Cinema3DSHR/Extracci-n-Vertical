@@ -2,6 +2,7 @@
 desplegado y caras que nunca se ven, ver_rapidas.py recortar). Cada isla de uv se copia tal cual, sin girar ni cambiar de tamaño, con su borde de MARGEN
 píxeles, a un atlas ajustado (rectangular, lados múltiplos de 64 y 16). Lo que se ve es el mismo píxel; el mapa baja y ocupa menos memoria.
   python3 tools/mapas/reempaquetar.py <id|lab> [--contar]      (después: godot --headless --import)
+  python3 tools/mapas/reempaquetar.py nightfall/<módulo> …      MERIDIANO: además la imagen con la luz apagada (_x, a la mitad), con las islas en el mismo lugar
 Orden al rehacer un mapa: preparar.py → ver_rapidas.py recortar → esto → ver_rapidas.py celdas → juego_rapidas.py. Pasarlo dos veces no gana nada."""
 import gzip, json, os, struct, sys
 import numpy as np
@@ -45,11 +46,13 @@ def uno(a):
     g = islas(uv, w, h); p = (uv * [w, h]).reshape(-1, 3, 2); N = g.max() + 1; lo = np.full((N, 2), 1e9); hi = np.full((N, 2), -1e9); np.minimum.at(lo, g, p.min(1)); np.maximum.at(hi, g, p.max(1))
     d0 = np.floor(lo + 1e-3).astype(int); d1 = np.maximum(np.ceil(hi - 1e-3).astype(int), d0 + 1)
     mg = np.clip((d1 - d0).min(1) // GRANDE, margen, 14)[:, None]        # las grandes (pisos y paredes, que se ven de lejos) llevan más borde
-    lo = (np.floor(lo + 1e-3).astype(int) - mg) // 2 * 2; s = (np.ceil(hi - 1e-3).astype(int) + mg - lo + 1) // 2 * 2       # de a pares: el WebP guarda el color cada 2 píxeles
+    X = Image.open(f + "_x.webp").convert("RGB") if os.path.exists(f + "_x.webp") else None; G = 4 if X else 2         # de a pares: el WebP guarda el color cada 2 píxeles; con luz apagada, de a cuatro (va a la mitad)
+    if X and (X.width * 2, X.height * 2) != (w, h): return id, w * h, w * h, None
+    lo = (np.floor(lo + 1e-3).astype(int) - mg) // G * G; s = (np.ceil(hi - 1e-3).astype(int) + mg - lo + G - 1) // G * G
     ar = np.prod(s, 1).sum(); mejor = None; A = np.asarray(im)
     tono = A[np.clip((d0[:, 1] + d1[:, 1]) // 2, 0, h - 1), np.clip((d0[:, 0] + d1[:, 0]) // 2, 0, w - 1)].astype(float); tono = np.floor(tono @ [.3, .59, .11] / 32) * 1000 + tono @ [1, 0, -1]
     orden = np.lexsort((tono, -(s[:, 1] // 6)))                       # las de alto parecido, juntas por color: lo poco que se mezcla de lejos no se nota
-    for k in (.94, 1.0, 1.06, 1.14, 1.3):
+    for k in (.94, 1.0, 1.06, 1.14, 1.3, *([ar * q / s[:, 1].max() / np.sqrt(ar * 1.05) for q in (1.04, 1.12, 1.25)] if s[:, 1].max() > np.sqrt(ar) else [])):      # con una isla larguísima (un riel, un cable), angosto
         W = int(np.ceil(max(np.sqrt(ar * 1.05) * k, s[:, 0].max()) / 64) * 64)
         if W > 4096: continue
         P, H = acomodar(s, W, orden); H = (H + 15) // 16 * 16
@@ -64,13 +67,26 @@ def uno(a):
         for q, n in T: raw[q:q + n * 8] = nu[o:o + n].tobytes(); o += n
         open(f + ".bin", "wb").write(gzip.compress(bytes(raw), 9, mtime=0)); im = Image.fromarray(B); im.save(f + ".webp", "WEBP", quality=96, method=4)
         im.resize((max(64, W // 8), max(64, H // 8)), Image.LANCZOS).save(f + "_b.webp", "WEBP", quality=88, method=6)
+        if X:
+            A = np.asarray(X); B = np.zeros((H // 2, W // 2, 3), np.uint8); B[:] = A.reshape(-1, 3).mean(0)
+            for i in range(N):
+                x, y = P[i] // 2; a_, b_ = s[i] // 2; r0 = np.maximum(d0[i] // 2, 0); r1 = np.minimum((d1[i] + 1) // 2, [w // 2, h // 2]); q = lo[i] // 2
+                B[y:y + b_, x:x + a_] = A[np.clip(np.arange(q[1], q[1] + b_), r0[1], r1[1] - 1)[:, None], np.clip(np.arange(q[0], q[0] + a_), r0[0], r1[0] - 1)[None]]
+            im = Image.fromarray(B); im.save(f + "_x.webp", "WEBP", quality=96, method=4)
+            im.resize((max(64, W // 8), max(64, H // 8)), Image.LANCZOS).save(f + "_xb.webp", "WEBP", quality=88, method=6)
     return id, w * h, W * H, [W, H]
 
 
-if __name__ == "__main__":
-    m = sys.argv[1]; d, pre = (f"{RAIZ}/assets/laboratorio/horneado/", "lab_") if m == "lab" else (f"{RAIZ}/assets/mapas/{m}/h/", ""); I = json.load(open(d + "indice.json")); contar = "--contar" in sys.argv
-    with ProcessPoolExecutor(int(os.environ.get("PROC", 3))) as ex: R = list(ex.map(uno, [(d, pre, k, I[k], MARGEN.get(m, 3), contar) for k in I]))
+def mapa(m, contar=False):
+    d, pre = (f"{RAIZ}/assets/laboratorio/horneado/", "lab_") if m == "lab" else (f"{RAIZ}/assets/mapas/{m}/h/", ""); I = json.load(open(d + "indice.json")); Zs = [k for k, v in I.items() if isinstance(v, dict) and "bytes" in v]
+    with ProcessPoolExecutor(int(os.environ.get("PROC", 3))) as ex: R = list(ex.map(uno, [(d, pre, k, I[k], MARGEN.get(m, 3), contar) for k in Zs]))
     for id, _, _, t in R:
         if t: I[id]["atlas"] = max(t); I[id]["lados"] = t
     if not contar: json.dump(I, open(d + "indice.json", "w"), ensure_ascii=False, separators=(",", ":"))
-    a, b = sum(r[1] for r in R), sum(r[2] for r in R); print(f"{m}: {a / 1e6:.0f} → {b / 1e6:.0f} millones de píxeles ({a * 2 / 3e6:.0f} → {b * 2 / 3e6:.0f} MB en la placa) · {sum(r[3] is not None for r in R)} de {len(R)} atlas")
+    a, b = sum(r[1] for r in R), sum(r[2] for r in R); print(f"{m}: {a / 1e6:.0f} → {b / 1e6:.0f} millones de píxeles ({a * 2 / 3e6:.0f} → {b * 2 / 3e6:.0f} MB en la placa) · {sum(r[3] is not None for r in R)} de {len(R)}", flush=True)
+    return a, b
+
+
+if __name__ == "__main__":
+    T = [mapa(m, "--contar" in sys.argv) for m in sys.argv[1:] if not m.startswith("--")]
+    if len(T) > 1: print("total %.0f → %.0f millones de píxeles" % (sum(t[0] for t in T) / 1e6, sum(t[1] for t in T) / 1e6))

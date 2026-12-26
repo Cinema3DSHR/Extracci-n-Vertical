@@ -26,6 +26,16 @@ extracciones** (semilla 31); a donde espera el jugador fueron 6 veces en los 22 
 `nf_restaurante` (recepción, salón con vista, barra, cocina, cava con caja fuerte atrás de las botellas) y `nf_penthouse` (la casa del dueño del edificio, con un cuarto seguro
 que tiene dos puertas: una blindada desde el vestidor y otra que da al lavadero). Antes esos pisos repetían otros.
 
+### La descarga: el juego abre enseguida y MERIDIANO se baja solo
+- **El lanzador ya no espera por el mapa.** Baja lo chico, abre el menú y ahí MERIDIANO se baja solo, con BAJANDO e INSTALANDO en su botón (`paquetes.gd`). Hasta la 0.99.9 había que esperar 333 MB de mapas antes de ver el menú.
+- **Viaja comprimido** (`tools/comprimir_pck.py`, `.pckz`: tramos de 16 MB con Zstandard): baja a la mitad y en el teléfono queda como un paquete común, así que cargar un piso cuesta lo mismo. Se verifica lo bajado y lo abierto, en otro hilo.
+- **Lo nuevo no se monta en medio de una partida** (`ocupado`). El edificio de la 0.99.9 no se confunde con MERIDIANO: si es lo único que hay, pide bajar.
+- **Arreglado:** si faltaba el mapa, BAJAR en una partida rápida no encontraba qué bajar (las arenas `mer_*` vienen adentro de MERIDIANO: `paquetes.de`).
+- **Imágenes sin huecos** (`tools/mapas/reempaquetar.py`, lo llama `preparar_torre.py`): dos piezas del subte ocupaban 4096 × 4096 y 3584 × 3584 con más del 80 % vacío por un caño que cruza toda la estación. Se reacomodan sin tocar un píxel de lo que se ve:
+  el subte baja de 49 a 34 MB en la placa, cada cochera de 9–10 a 7 y los autos para escapar a un tercio.
+- **Fotos del menú:** 23 → 2,4 MB en el paquete de código (se guardaban sin pérdida). La portada muestra el edificio y ocho de sus lugares.
+- Pruebas en el contenedor: `tools/test_mapas.sh` (baja, corte, instalación, archivo dañado) 3 de 3. Falta medir en el teléfono cuánto tarda INSTALANDO.
+
 ### Se ve todo lo que hay que ver (30 niveles comparados punto por punto)
 - **Pasos entre sectores:** cada sector trae su pared de medio metro y el paso queda como un túnel de 1 m; `torre_visibles.gd` sólo reconocía pasos de hasta 35 cm y del otro lado se veía vacío. Ahora reconoce hasta 1,1 m, y parado adentro del túnel se ven los dos lados.
 - **Puerta cerrada que da a otro sector:** el marco es del vecino y se dibuja (sólo la pieza que lo tiene, no el ambiente entero). **Caños y vigas largas:** cada pieza sabe todos los ambientes que tiene al frente. Las dos cosas las calcula una vez `tools/mapas/alcance.py` (lo llama `preparar_torre.py`) y viajan en `h/indice.json`.

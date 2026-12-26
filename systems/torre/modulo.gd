@@ -184,6 +184,11 @@ func cerca(q: Vector3) -> int:
 
 # ------------------------------------------------------------------------------------------------ piezas horneadas
 
+## Píxeles de la imagen de una zona: cuadrada, o con sus dos lados si se reacomodó (tools/mapas/reempaquetar.py).
+static func _area(z: Dictionary) -> float:
+	var l: Array = z.get("lados", [z.get("atlas", 1024), z.get("atlas", 1024)])
+	return float(l[0]) * float(l[1])
+
 func _leer_zonas() -> void:
 	var f := _dir + "h/indice.json"
 	if not FileAccess.file_exists(f):
@@ -195,7 +200,7 @@ func _leer_zonas() -> void:
 		if not idx.has(zid):
 			continue
 		zonas[zid] = {"n": str(z.n), "cab": idx[zid], "rect": z.rect, "malla": null, "on": null, "off": null, "on_b": null, "off_b": null, "pedido": false, "ambs": PackedInt32Array(),
-			"y": float(z.get("y", 0.0)), "mb": pow(float(idx[zid].get("atlas", 1024)), 2.0) * 1.25 * 0.667 / 1.0e6}
+			"y": float(z.get("y", 0.0)), "mb": _area(idx[zid]) * 1.25 * 0.667 / 1.0e6}
 		orden_z.append(zid)
 	if zonas.is_empty():
 		return

@@ -264,9 +264,9 @@ En el juego los carga `systems/map/mapa_horneado.gd` (hereda de `laboratorio_map
 
 ## 5. Descarga
 
-El lanzador de la APK baja sólo lo imprescindible (código, personajes, laboratorio, PATIO 9 y la torre NIGHTFALL). Los otros mapas son paquetes `mapa_<id>` con
-`required: false`: se bajan de a uno desde el menú (`systems/core/paquetes.gd`), por partes de 16 MB que se retoman si se corta, con verificación
-SHA-256. Prueba local: `tools/test_mapas.sh <id>`.
+El lanzador de la APK baja sólo lo imprescindible (código, personajes, sonidos, equipo). MERIDIANO es el paquete `mapa_nightfall`, con `required: false`, y trae las 18 arenas:
+el menú lo baja solo (`systems/core/paquetes.gd`) por partes de 16 MB que se retoman si se corta. Viaja comprimido (`.pckz`, `tools/comprimir_pck.py`; en el manifiesto, `abierto` = tamaño
+y SHA-256 del paquete ya abierto) y en el teléfono queda como un `.pck` común. Prueba local: `tools/test_mapas.sh nightfall`.
 
 ## 6. Medido y no medido
 

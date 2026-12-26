@@ -118,9 +118,13 @@ jobs:
             else
               godot --headless --path . --export-pack "$preset" "out/$name.pck" 2>&1 | grep -E "ERROR|DONE" | tail -n 3
               sha=$(sha256sum "out/$name.pck" | cut -d' ' -f1); size=$(stat -c%s "out/$name.pck")
-              entry=$(jq -nc --arg n "$name" --arg v "$ver" --arg d "$desc" --arg u "https://github.com/$REPO/releases/download/v$N/$name.pck" --arg s "$sha" --argjson z "$size" --argjson r "${REQ:-true}" \
-                '{name:$n, version:$v, desc:$d, url:$u, sha256:$s, size:$z, required:$r}')
-              NEW_FILES="$NEW_FILES out/$name.pck"
+              ext=pck; mas='{}'
+              if [ "${COMPRIMIR:-}" = si ]; then      # lo abre el menú al instalarlo (paquetes.gd): el lanzador no sabe, así que va con REQ=false
+                z=$(python3 tools/comprimir_pck.py "out/$name.pck"); ext=pckz; sha=$(echo "$z" | jq -r .pckz.sha256); size=$(echo "$z" | jq -r .pckz.size); mas=$(echo "$z" | jq -c '{abierto:.pck}')
+              fi
+              entry=$(jq -nc --arg n "$name" --arg v "$ver" --arg d "$desc" --arg u "https://github.com/$REPO/releases/download/v$N/$name.$ext" --arg s "$sha" --argjson z "$size" --argjson r "${REQ:-true}" --argjson m "$mas" \
+                '{name:$n, version:$v, desc:$d, url:$u, sha256:$s, size:$z, required:$r} + $m')
+              NEW_FILES="$NEW_FILES out/$name.$ext"
             fi
             packs=$(echo "$packs" | jq -c --argjson e "$entry" '. + [$e]')
           }
@@ -129,11 +133,13 @@ jobs:
           add_pack mapa_torre_alfa "Paquete mapa Torre Alfa" "mapa Torre Alfa (decorado y texturas)" assets/props assets/textures build/paquete_torre_alfa.txt
           # MERIDIANO es el único mapa (0.99.10): trae la extracción y todas las partidas rápidas. Los siete de antes siguen en el repositorio pero no se publican más,
           # y el juego los borra del teléfono (paquetes.gd _retirar). Para volver a ofrecer uno: agregarlo a esta lista y a tools/mapas/catalogo_menu.py.
+          # Viaja comprimido y no lo baja el lanzador: se abre el menú enseguida y MERIDIANO se baja solo desde ahí, con su avance a la vista.
+          REQ=false; COMPRIMIR=si
           for m in nightfall; do
             [ -f "assets/mapas/$m/h/indice.json" ] || [ -f "assets/mapas/$m/modulos.json" ] || continue
             add_pack "mapa_$m" "Paquete mapa $m" "mapa $m (horneado en Blender)" "assets/mapas/$m"
           done
-          REQ=true
+          REQ=true; COMPRIMIR=
           add_pack brazos "Paquete brazos" "brazos y manos de la 1.ª persona" assets/brazos
           add_pack sonidos "Paquete sonidos" "disparos, impactos, recargas y pisadas (ElevenLabs)" assets/sonidos
           add_pack equipo "Paquete equipo" "cascos, mochilas y telas camufladas" assets/equipo

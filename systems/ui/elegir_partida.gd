@@ -633,7 +633,7 @@ class Mapa extends Tarjeta:
 			_somb.height = 64
 			_somb.fill_to = Vector2(0, 1)
 	func _cambio(q: String) -> void:
-		if q == id:
+		if q == BotonMapa.PaqS.de(id):
 			if tapa == null:                                  # quizás la foto vino con el mapa que se acaba de bajar
 				yo._sin_foto.append(self)
 			_estado()
@@ -643,7 +643,7 @@ class Mapa extends Tarjeta:
 		_ref -= dt
 		if _ref <= 0.0:
 			_ref = 0.25
-			if yo.paquetes and yo.paquetes.actual == id:
+			if yo.paquetes and yo.paquetes.actual == BotonMapa.PaqS.de(id):
 				_estado()
 				queue_redraw()
 	func _draw() -> void:
@@ -731,7 +731,7 @@ class Mapa extends Tarjeta:
 			return
 		var t: String = {"espera": "EN ESPERA", "error": "SEGUIR", "nuevo": "ACTUALIZAR", "bajando": "BAJANDO"}.get(e, "BAJAR")
 		if e == "bajando":
-			t += " %d %%" % int(yo.paquetes.avance() * 100.0)
+			t = BotonMapa.avance(yo.paquetes).strip_edges()
 		elif e != "espera" and BotonMapa.peso(yo.paquetes, id) != "":
 			t += " · " + BotonMapa.peso(yo.paquetes, id)
 		bajar.text = " " + t
