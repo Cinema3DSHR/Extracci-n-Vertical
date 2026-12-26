@@ -479,9 +479,11 @@ func paso_lejos(b, d: float, prisa: float) -> void:
 		_oye_el_jugador(p, f, "paso")
 
 func suena_mueble(c: Dictionary, a, b) -> void:
-	var s := str(botin.mueble(c.t).son)
-	NoiseBus.emit_noise(c.p, 7.5, a)
-	if (c.p as Vector3).distance_to(yo.pos()) < 18.0 and absf(c.p.y - yo.pos().y) < 5.0:
+	var mu: Dictionary = botin.mueble(c.t)
+	var s := str(mu.son)
+	var r := float(mu.get("ruido", 7.5))                          # forzar un cajero o romper una vitrina se oye de lejos
+	NoiseBus.emit_noise(c.p, r, a)
+	if (c.p as Vector3).distance_to(yo.pos()) < maxf(18.0, r) and absf(c.p.y - yo.pos().y) < 5.0:
 		ESPACIO.sonar(s, c.p, -3.0 if b == yo else 0.0, _rng.randf_range(0.94, 1.06), 0.0, a)
 
 func abre_lejos(b, v: Dictionary) -> void:
@@ -528,6 +530,13 @@ func _medir_interes() -> void:
 
 func interes(t: String) -> float:
 	return float(_interes.get(t, 2.0))
+
+## En qué piso está el búnker: la planta baja de la torre vieja, el subsuelo de MERIDIANO.
+func piso_del_bunker() -> int:
+	for s in torre.insts:
+		if s.tipo == "base" or BOTIN.llave_de(s) == "tarjeta_bunker":
+			return s.piso
+	return 0
 
 func mueble_con_llave(k: int, b) -> Variant:
 	var mejor = null

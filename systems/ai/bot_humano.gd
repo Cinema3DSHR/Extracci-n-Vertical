@@ -399,7 +399,7 @@ func _que_hago() -> Dictionary:
 			return {"t": "bordo", "pos": m.punto_heli(self)}
 		return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
 	if tiene("tarjeta_bunker") and m.transcurrido > m.dura * 0.35 and falta > viaje + k * 7.5 + 60.0:
-		var c = m.mueble_con_llave(0, self)
+		var c = m.mueble_con_llave(m.piso_del_bunker(), self)
 		if c != null:
 			return {"t": "mueble", "c": c, "pos": m.botin.frente(c)}
 	var va = m.sucesos.quiere(self) if m.sucesos != null and not lleno else null

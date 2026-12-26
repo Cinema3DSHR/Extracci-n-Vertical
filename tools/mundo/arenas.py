@@ -1,6 +1,6 @@
 """ARENAS: las partidas rápidas de MERIDIANO. Cada una es un pedazo del edificio (uno o varios sectores de data/mundo.json) cerrado con persianas: no agrega imágenes ni
 descargas, usa las mismas de la extracción. De los módulos ya armados (assets/mapas/nightfall/<módulo>/) saca la red de caminos en el mundo y elige solo las dos bases
-(que no se vean y tengan más de un camino), las zonas, los sitios de la bomba y el centro. Escribe assets/mapas/mer_<id>/ con lo mismo que trae cualquier mapa rápido
+(que no se vean y tengan más de un camino), las zonas, los sitios de la bomba y el centro. Escribe assets/mapas/nightfall/mer_<id>/ con lo mismo que trae cualquier mapa rápido
 (docs/MAPAS_Y_MODOS.md §3 bis): mapa.json (para las herramientas y el plano del menú), juego.json (lo que lee el juego) y nav.json.
 
   python3 tools/mundo/arenas.py [id…]          arma y escribe
@@ -235,7 +235,7 @@ def armar(i, escribir):
         "inicio": [round(float(y[0]), 2), round(float(y[2]), 2)], "inicio_y": round(float(y[1]), 2), "equipos": {"A": eq(A, B), "B": eq(B, A)}, "captura": cap, "centro": ci, "juego": {"conquista": con} if len(con) == 3 else {},
         "bombas": [] if bo is None else [{"id": t, "c": [round(float(r.p[z["c"]][0]), 2), round(float(r.p[z["c"]][2]), 2)], "y": z["y"]} for t, z in zip("AB", bo[1:])], "jugadores": [2 if tope < 12 else 4, tope], "sectores": ids,
         "cerradas": [{"s": v["s"], "c": v["c"], "y": v["y"]} for v in w["cerradas"]], "cierres": mas, "pisos": [], "rampas": [], "partes": [], "fotos": []}
-    o = f"{M}/mer_{i}"; os.makedirs(o, exist_ok=True); J = lambda q, f: json.dump(q, open(f"{o}/{f}", "w"), ensure_ascii=False, separators=(",", ":"))
+    o = f"{N}/mer_{i}"; os.makedirs(o, exist_ok=True); J = lambda q, f: json.dump(q, open(f"{o}/{f}", "w"), ensure_ascii=False, separators=(",", ":"))
     J(d_, "juego.json"); J(dict(d_, ambientes=[{k: a[k] for k in ("n", "rect", "y", "ext")} for a in w["amb"]], partes=[{"c": [round(c[0], 2), round(c[1], 2)], "y0": round(c[2], 2), "t": [c[3], c[4], c[5]], "rot": c[6], "solid": 1} for c in w["choques"] if c[8] != 1]), "mapa.json")
     J({"p": [round(float(t), 2) for q in ks for t in r.p[q]], "e": [t for q in e for t in q], "c": [w["c"][q] for q in ks]}, "nav.json")
 

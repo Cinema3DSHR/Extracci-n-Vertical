@@ -45,6 +45,15 @@ for i, (lugar, patron, tapa, modo) in FICHA.items():
     vs = sorted(int(os.path.basename(f)[5:-5]) for f in glob.glob(os.path.join(M, i, "mapa_*.json")))
     if vs: m["vagones"] = vs
     out["mapas"][i] = m
+# las ARENAS de MERIDIANO (tools/mundo/arenas.py): van primero, con su foto si ya la tienen; qué se juega en cada una lo dice data/fichas.json
+FD = json.load(open(os.path.join(R, "docs", "mapas", "descripciones.json"))); NIV = {-3: "Estación", -1: "Subsuelo", 0: "Planta baja", 1: "Primer piso", 2: "Terraza"}; SEC = {s["id"]: s for s in json.load(open(os.path.join(R, "data", "mundo.json")))["sectores"]}
+MEJOR = {"mer_terraza": "franco", "mer_estacion": "conquista", "mer_galeria": "conquista"}; are = []
+for f in sorted(glob.glob(os.path.join(M, "nightfall", "mer_*", "mapa.json")), key=lambda f: FD.get(os.path.basename(os.path.dirname(f)), {}).get("ficha", "Z")):
+    d = json.load(open(f)); i = d["id"]; nv = SEC[d["sectores"][0]]["nivel"]; fo = sorted((os.path.basename(x)[len(i) + 1:-5] for x in glob.glob(os.path.join(F, i + "_*.webp"))), key=lambda x: (x != "portada", x))
+    out["mapas"][i] = {"nombre": d["nombre"], "lema": d["lema"], "lugar": "MERIDIANO · " + NIV.get(nv, "Piso %d" % nv), "patron": FD[i]["rasgos"][0] + ".", "modo": MEJOR.get(i, "duelo"), "jugadores": d["jugadores"], "fotos": fo or ["portada"], "plano": plano(d),
+        "ambientes": len(d["ambientes"]), "niveles": len(d["niveles"]), "bombas": len(d["bombas"]), "zonas": len(d["captura"])}
+    are.append(i)
+out["orden"] = are + out["orden"]
 tor = os.path.join(M, "nightfall", "modulos.json")                    # MERIDIANO: se arma al entrar (data/mundo.json, systems/torre/mundo_map.gd)
 if os.path.exists(tor):
     fotos = sorted((os.path.basename(f)[10:-5] for f in glob.glob(os.path.join(F, "nightfall_*.webp"))), key=lambda f: (f != "portada", f))

@@ -91,7 +91,7 @@ static func sirve(torre, s, a: int, tarjeta: bool) -> bool:
 	if not q.get("c") is Array or bool(s.mod.ambientes[a][7]):
 		return false
 	var n := str(s.mod.ambientes[a][6])
-	return not AFUERA.any(func(x): return n.begins_with(x)) and (tarjeta or not n in ["BÚNKER", "Bóveda"]) and s.piso <= torre.plantas
+	return not AFUERA.any(func(x): return n.begins_with(x)) and (tarjeta or not n in ["BÚNKER", "Búnker", "Bóveda"]) and s.piso <= torre.plantas
 
 ## El próximo cuarto de este piso: el más a mano de los que no vio, con algo de azar; el que está pegado al que se encuentra sale primero, como quien va
 ## puerta por puerta. `gana` = cuánto le importa lo que haya adentro. [instancia, ambiente] o [].

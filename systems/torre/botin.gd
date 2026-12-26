@@ -62,10 +62,21 @@ func altura(s) -> float:
 func esconder_tarjetas() -> void:
 	if torre.insts.any(func(s): return s.tipo == "base"):
 		_esconder("tarjeta_bunker", func(s): return s.piso > torre.plantas * 0.45 and s.piso <= torre.plantas)
-	for s in torre.insts:
-		if str(s.mod.id).begins_with("banco"):
-			_esconder("tarjeta_boveda", func(o): return o.piso != s.piso and o.piso > 0 and o.piso <= torre.plantas and absi(o.piso - s.piso) <= 8)
-			break
+	var visto := {}
+	for s in torre.insts:                                          # MERIDIANO: el búnker está en el subsuelo y la bóveda grande en la planta baja; una tarjeta por cerradura
+		var ll := llave_de(s)
+		if ll == "" or visto.has(ll) or s.tipo == "base":
+			continue
+		visto[ll] = true
+		var lejos := 16 if ll == "tarjeta_bunker" else 8
+		_esconder(ll, func(o): return o.piso != s.piso and o.piso > 0 and o.piso <= torre.plantas and absi(o.piso - s.piso) <= lejos and llave_de(o) == "")
+
+## La tarjeta que abre algún cuarto de ese pedazo ("" = ninguna).
+static func llave_de(s) -> String:
+	for v in s.mod.d.vivas:
+		if str(v.get("llave", "")).begins_with("tarjeta_"):
+			return str(v.llave)
+	return ""
 
 const ESCONDITES := ["escritorio", "comoda", "caja_fuerte", "archivador", "ropero", "casillero", "valija", "biblioteca", "computadora"]
 func _esconder(id: String, sirve: Callable) -> void:
@@ -86,14 +97,17 @@ func _esconder(id: String, sirve: Callable) -> void:
 func en_llave(c: Dictionary) -> bool:
 	if not c.has("cerrado"):
 		var a: int = c.inst.mod.ambiente(c.inst.inv * (c.p as Vector3))
-		c.cerrado = c.llave != "" or (a >= 0 and str(c.inst.mod.ambientes[a][6]) in ["BÚNKER", "Bóveda"])
+		c.cerrado = c.llave != "" or (a >= 0 and str(c.inst.mod.ambientes[a][6]) in ["BÚNKER", "Búnker", "Bóveda"])
 	return c.cerrado
 
 ## Con qué tarjeta se llega a ese mueble.
 func tarjeta_de(c: Dictionary) -> String:
-	return "tarjeta_bunker" if c.inst.tipo == "base" else "tarjeta_boveda"
+	if c.inst.tipo == "base":
+		return "tarjeta_bunker"
+	var ll := llave_de(c.inst)
+	return ll if ll != "" else "tarjeta_boveda"
 
-const LLENOS := ["caja_fuerte", "caja_armas", "caja_municion", "caja_militar", "caja_seguridad", "oro", "dinero", "arte", "entrega", "cuerpo", "suelo"]      ## éstos siempre traen algo
+const LLENOS := ["caja_fuerte", "caja_armas", "caja_municion", "caja_militar", "caja_seguridad", "oro", "dinero", "arte", "joyas", "cajero", "boveda", "entrega", "cuerpo", "suelo"]      ## éstos siempre traen algo
 func llenar(c: Dictionary) -> Array:
 	if c.items is Array:
 		return c.items

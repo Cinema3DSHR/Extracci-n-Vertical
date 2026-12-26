@@ -87,6 +87,8 @@ func estado(id: String) -> String:
 	return "error" if error.has(id) else "falta"
 
 static func esta(id: String) -> bool:
+	if id.begins_with("mer_"):                    # una arena de MERIDIANO: viene con él (systems/torre/arena_map.gd)
+		return FileAccess.file_exists("res://assets/mapas/nightfall/%s/juego.json" % id)
 	return id == "laboratorio" or FileAccess.file_exists("res://assets/mapas/%s/h/indice.json" % id)
 
 func vieja(id: String) -> bool:

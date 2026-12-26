@@ -1,9 +1,9 @@
 extends "res://systems/torre/mundo_map.gd"
 ## ARENA: una partida rápida en un pedazo de MERIDIANO. Se arman sólo sus sectores (los mismos módulos e imágenes de la extracción: nada nuevo que bajar), las aberturas
-## que dan a lo demás quedan cerradas con chapa y las puertas de adentro, abiertas y quietas. Bases, zonas, bombas y red de caminos: assets/mapas/mer_<id>/
+## que dan a lo demás quedan cerradas con chapa y las puertas de adentro, abiertas y quietas. Bases, zonas, bombas y red de caminos: assets/mapas/nightfall/mer_<id>/
 ## (tools/mundo/arenas.py). Para los modos es un mapa más (docs/MAPAS_Y_MODOS.md §3 bis). Sin class_name (paquete de código).
 
-const RAIZ_MAPAS := "res://assets/mapas/"
+const RAIZ_MAPAS := "res://assets/mapas/nightfall/"          ## viajan en el paquete del mapa
 
 static func es(id: String) -> bool:
 	return id.begins_with("mer_")

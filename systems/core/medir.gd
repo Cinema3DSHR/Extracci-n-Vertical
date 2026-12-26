@@ -1,19 +1,19 @@
 extends CanvasLayer
-## MEDIR LA TORRE EN EL TELÉFONO (0.99.9, AJUSTES › IMAGEN). Cinco lugares fijos de una torre siempre igual (12 plantas, semilla 77), con tres rivales quietos en
+## MEDIR LA TORRE EN EL TELÉFONO (0.99.9, AJUSTES › IMAGEN). Cinco lugares fijos de MERIDIANO (semilla 77), con tres rivales quietos en
 ## cada uno, y tres maneras de dibujar: como antes (el piso entero), como ahora (torre_visibles.gd) y como ahora con cada pieza dibujada dos veces, que dice
 ## cuánto aguanta el teléfono una torre con el doble de cosas. Cada medida: 1 s para asentar y 4 s contando; ida y vuelta (A B C, C B A), para que el calor no
 ## favorezca a ninguna. FPS = cuadros dibujados ÷ segundos. No usa ni toca lo guardado del jugador. Es una herramienta: se saca cuando no haga falta. Sin class_name.
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
-const CFG := {"mapa": "nightfall", "modo": "incursion", "n": 0, "tam": "", "variante": "", "plantas": 12, "semilla": 77, "nombre": "NIGHTFALL", "lema": "", "fotos": [], "medir": true}
+const CFG := {"mapa": "nightfall", "modo": "incursion", "n": 0, "tam": "", "variante": "", "mundo": true, "plantas": 29, "semilla": 77, "nombre": "MERIDIANO", "lema": "", "fotos": [], "medir": true}
 ## [nombre, piso, módulo, dónde, hacia dónde, rivales, con mira, puertas cerradas] (coordenadas del módulo)
 const LUGARES := [
-	["Pasillo largo", 3, "hotel", Vector3(10.2, 0, 0), Vector3(29, 0, 0), [Vector3(17, 0, 0.8), Vector3(25, 0, -0.8), Vector3(20, 0, -5)], false, false],
-	["Suite cerrada", 3, "hotel", Vector3(13, 0, -7.5), Vector3(13, 0, 3), [Vector3(12, 0, 0.5), Vector3(13, 0, 5), Vector3(15.5, 0, 0)], false, true],
-	["Servidores", 3, "datos", Vector3(13, 0, 0), Vector3(29, 0, -11), [Vector3(20, 0, -4), Vector3(27, 0, -9), Vector3(18, 0, 7)], false, false],
-	["Cocheras", 0, "base", Vector3(-8, 0, 15), Vector3(-26, 0, -12), [Vector3(-14, 0, 6), Vector3(-21, 0, -5), Vector3(9, 0, 8)], false, false],
-	["Con la mira", 3, "hotel", Vector3(10.2, 0, 0), Vector3(29, 0, 0), [Vector3(17, 0, 0.8), Vector3(25, 0, -0.8), Vector3(20, 0, -5)], true, false]]
+	["Galería", 3, "m_galeria_e", Vector3(-13, 0, 0), Vector3(14, 0, 1), [Vector3(-5, 0, 3), Vector3(3, 0, -4), Vector3(12, 0, 3)], false, false],
+	["Estación", 0, "m_subte", Vector3(-24, 0, 6), Vector3(24, 0, 6), [Vector3(-14, 0, 7), Vector3(-2, 0, 5), Vector3(12, 0, 7)], false, false],
+	["Cocheras", 2, "m_cochera_e", Vector3(-13, 0, 0), Vector3(14, 0, 0), [Vector3(-6, 0, 3), Vector3(2, 0, -3), Vector3(10, 0, 2)], false, false],
+	["Pasillo de hotel", 8, "hotel", Vector3(10.2, 0, 0), Vector3(29, 0, 0), [Vector3(17, 0, 0.8), Vector3(25, 0, -0.8), Vector3(20, 0, -5)], false, false],
+	["Terraza con mira", 5, "m_terraza", Vector3(-40, 0, 2), Vector3(40, 0, 0), [Vector3(-20, 0, 3), Vector3(0, 0, -3), Vector3(20, 0, 2)], true, false]]
 const MODOS := ["ANTES", "AHORA", "EL DOBLE"]
 signal fin
 static var asienta := 1.0
@@ -158,7 +158,7 @@ func _mostrar() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	f.add_child(v)
-	v.add_child(K.texto("TU TELÉFONO EN LA TORRE", 44, K.TEXTO, 800))
+	v.add_child(K.texto("TU TELÉFONO EN MERIDIANO", 44, K.TEXTO, 800))
 	v.add_child(K.texto("Cuadros por segundo (tope: %d) y, al lado, dibujos por cuadro. 3D a %s · detalle %d %% · %s" % [maxi(int(DisplayServer.screen_get_refresh_rate()), 60), "%d×%d" % [Opt.tam_3d().x, Opt.tam_3d().y], Opt.detalle, OS.get_model_name()], 19, K.SUAVE, 500))
 	var t := GridContainer.new()
 	t.columns = 4

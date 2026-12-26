@@ -67,6 +67,15 @@ def salas(d, nav):
                 if len(pu) == 3: break
             r["r"] += [[n(z[0]), n(z[1]), k] for z in pu]
     return R
+def puntos(d):
+    """Los puntos de interés de verdad: cajeros automáticos y vitrinas de joyas (data/torre.json). Se deduce de lo que ya dice el mapa, para no volver a hornear."""
+    r = []
+    for q in d.get("botines", []):
+        a = next((a["n"] for a in d["ambientes"] if a["rect"][0] <= q["c"][0] <= a["rect"][2] and a["rect"][1] <= q["c"][2] <= a["rect"][3] and abs(a["y"] - q["c"][1]) < 3), "")
+        if q["t"] == "registradora" and q["d"] == [0.7, 1.5, 0.6]: q["t"] = "cajero"
+        elif q["t"] in ("oro", "arte") and (a in ("Joyería", "Relojería") or a == "Patio" and q["d"][1] == 1.6): q["t"] = "joyas"
+        if q["t"] != "bunker": r.append(q)                     # el premio del búnker ya sale del primer mueble que se abre adentro
+    d["botines"] = r
 def frentes(d, nav):
     """Desde dónde se revisa cada mueble: el punto caminable del mismo cuarto más pegado a su frente (la misma cuenta que systems/torre/botin.gd frente(), que
     hecha en el teléfono tardaba lo suyo la primera vez que alguien pisaba un piso)."""
@@ -122,13 +131,14 @@ for m in sys.argv[1:] or [m for m in TODOS if os.path.exists(os.path.join(MAPAS,
     alto = [i for i, a in enumerate(A) if d["modulo"] == "sector" and a["y"] + a["alto"] > 4.4 and not d.get("doble")]; J += [[alto[0], i] for i in alto[1:]]
     for v in V: J += [[v[0], i] for i, b in enumerate(A) if 2.5 < b["y"] - A[v[0]]["y"] < 4.5 and min(b["rect"][2], v[3]) - max(b["rect"][0], v[1]) > -0.1 and min(b["rect"][3], v[4]) - max(b["rect"][1], v[2]) > -0.1 and [v[0], i] not in J]
     j = {"juntos": J, "vacios": V, "id": m, "nombre": d["nombre"], "modulo": d["modulo"], "tema": d.get("tema", ""), "choques": P, "pisos": d["pisos"], "rampas": d["rampas"], "ambientes": d["ambientes"], "zonas": [{k: z[k] for k in ("id", "n", "rect", "y")} for z in d["zonas"]]}
+    puntos(d)
     for k in ("botines", "vivas", "llaves", "portales"): j[k] = d.get(k, [])
     nav_ = json.load(open(os.path.join(src, "nav.json"))); j["salas"] = salas(d, nav_) if nav_.get("p") and d["ambientes"] else []
     if nav_.get("p"): frentes(d, nav_)
     for k in ("plazas", "calles", "rampa", "salida", "general", "auto"):                    # el estacionamiento y los autos para escapar, la salida de la galería
         if d.get(k): j[k] = d[k]
     # con el doble de muebles, no el doble de botín: en los de todos los días, a veces no hay nada (botin.gd)
-    comun = sum(1 for q in d.get("botines", []) if q["t"] not in ("caja_fuerte", "caja_armas", "caja_municion", "oro", "dinero", "arte")); j["lleno"] = round(min(1.0, max(0.42, 40 / max(comun, 1))), 2)
+    comun = sum(1 for q in d.get("botines", []) if q["t"] not in ("caja_fuerte", "caja_armas", "caja_municion", "oro", "dinero", "arte", "joyas", "cajero")); j["lleno"] = round(min(1.0, max(0.42, 40 / max(comun, 1))), 2)
     json.dump(j, open(os.path.join(o, "modulo.json"), "w"), separators=(",", ":"), ensure_ascii=False); shutil.copyfile(os.path.join(src, "nav.json"), os.path.join(o, "nav.json")); mods.append(m)
     print("%-12s %4d choques %3d botines %3d puertas · %2d entradas %3d emboscadas · lleno %.2f · %d KB" % (m, len(P), len(j["botines"]), len(j["vivas"]), sum(len(r["v"]) for r in j["salas"]), sum(len(r["r"]) for r in j["salas"]), j["lleno"], (os.path.getsize(os.path.join(o, "modulo.json")) + os.path.getsize(os.path.join(o, "nav.json"))) // 1024))
 if len(sys.argv) < 2: json.dump({"modulos": mods}, open(os.path.join(DST, "modulos.json"), "w"))
