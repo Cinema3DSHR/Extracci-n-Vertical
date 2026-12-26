@@ -1,0 +1,251 @@
+extends RefCounted
+## LA ROPA DE OLIVER: junta el cuerpo y las piezas que lleva puestas en una sola malla con un solo material (un dibujo por operador).
+## Los modelos salen de Operación Nexus (tools/oliver); qué pieza del catálogo es cada una lo dice data/gear.json («malla») y quién lleva qué, systems/actor/equipo.gd.
+## El color no está en las fotos: cada pieza toma el suyo de una tabla, así que cambiarlo no carga nada. Sin class_name.
+const D := "res://assets/equipo/oliver/"
+const SH := preload("res://systems/render/oliver.gdshader")
+## Láminas de cada lugar (el orden es el de tools/oliver/laminas.py)
+const LAMINAS := {"chaleco": [0, 1, 2, 3], "cinturon": [4, 5, 6], "cabeza": [7, 8, 9, 10, 11, 12], "bolsa": [14, 15], "ingle": [16], "cara": [17], "mochila": [18, 22, 23]}
+const COLORES := ["grafito", "negro", "coyote", "oliva", "bosque", "desierto", "urbano", "digital", "multi", "tigre", "nightfall", "berlin", "hormigon", "astilla", "azulejo", "ladrillo", "sombra", "arena_digital", "artico"]
+const LISOS := 4                      ## los primeros son lisos; los demás, telas camufladas (en el orden de telas.webp)
+## Trajes lisos: color de la tela y de lo que no es tela (rodilleras, guantes, botas); null = como viene.
+const TRAJES := {"negro": [Vector3(.020, .021, .024), Vector3(.018, .018, .020)], "gris": [Vector3(.105, .110, .122), null], "oliva": [Vector3(.085, .094, .050), Vector3(.050, .052, .034)], "coyote": [Vector3(.36, .27, .165), Vector3(.17, .118, .068)]}
+const ACCES := {"bosque": Vector3(.060, .058, .038), "digital": Vector3(.060, .058, .038), "multi": Vector3(.060, .058, .038), "tigre": Vector3(.052, .054, .032), "desierto": Vector3(.20, .145, .085), "arena_digital": Vector3(.20, .145, .085),
+	"artico": Vector3(.30, .315, .33), "ladrillo": Vector3(.10, .055, .045), "nightfall": Vector3(.020, .022, .030), "sombra": Vector3(.018, .018, .020)}
+## Desde qué tamaño en la pantalla se usa cada versión con menos triángulos (más chico = de más cerca)
+const LEJOS := [0.016, 0.045, 0.13]
+
+static var _d := {}
+static func datos() -> Dictionary:
+	if _d.is_empty():
+		_d = JSON.parse_string(FileAccess.get_file_as_string("res://data/oliver.json")).piezas
+	return _d
+
+static func hay() -> bool:
+	return ResourceLoader.exists(D + "cuerpo.res")
+
+static func xf(l: Array) -> Transform3D:
+	return Transform3D(Basis(Vector3(l[0], l[1], l[2]), Vector3(l[3], l[4], l[5]), Vector3(l[6], l[7], l[8])), Vector3(l[9], l[10], l[11]))
+
+## Los auriculares cambian según lo que va en la cabeza: en el riel del casco táctico, con vincha o por la nuca; el casco reglamentario tapa las orejas. La visión nocturna va sólo en el táctico.
+static func de_verdad(mallas: Array) -> Array:
+	var cab := ""
+	for m in mallas:
+		if str(m).begins_with("ca_"):
+			cab = m
+	var o := ["cuerpo"]
+	for m in mallas:
+		var n := str(m)
+		if n == "au":
+			n = {"ca_casco": "au_casco", "": "au_vincha", "ca_basico": ""}.get(cab, "au_nuca")
+		elif n == "no_casco" and cab != "ca_casco":
+			n = ""
+		if n != "" and not n in o:
+			o.append(n)
+	return o
+
+## El antebrazo gira con la muñeca: sin esto el guante se retuerce. Va después de todo lo que mueve los brazos (último hijo del esqueleto).
+class Manga extends SkeletonModifier3D:
+	var _b := []
+	func _process_modification() -> void:
+		var k := get_skeleton()
+		if _b.is_empty():
+			for l in ["Right", "Left"]:
+				_b.append([k.find_bone("antebrazo_" + l), k.find_bone("mixamorig_%sHand" % l)])
+		for x in _b:
+			var q := k.get_bone_pose_rotation(x[1])
+			var t := Vector2(q.y, q.w)
+			if t.length_squared() > 1e-6:
+				t = t.normalized()
+				k.set_bone_pose_rotation(x[0], Quaternion(0, t.x, 0, t.y))
+
+static func manga(sk: Skeleton3D) -> void:
+	var m := sk.get_node_or_null("Manga")
+	if m == null:
+		if sk.find_bone("antebrazo_Left") < 0:
+			return
+		m = Manga.new()
+		m.name = "Manga"
+		sk.add_child(m)
+	sk.move_child(m, -1)
+
+# ------------------------------------------------------------------------------------------------ la malla
+
+const EN := {"cargador_pistola": ["ac_pistola", 4, Vector3(.25, 0, 0)], "torniquete": ["me_botica", 1, Vector3.ZERO], "jeringa": ["me_botica", 2, Vector3(-.2, 0, 0)], "venda": ["me_botica", 3, Vector3(-.4, 0, 0)]}
+const CAPAS := [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]
+static var _juntas := {}
+static var _leidas := {}
+
+static func _lee(n: String) -> Dictionary:
+	if not _leidas.has(n):
+		var m: ArrayMesh = load(D + n + ".res")
+		_leidas[n] = {"a": m.surface_get_arrays(0), "tapa": m.get_meta("tapa"), "lejos": m.get_meta("lejos")}
+	return _leidas[n]
+
+## `mallas`: las piezas puestas (de_verdad). Se arma una vez por combinación. meta «vistas»: [pieza, qué cosa] de cada hueco a medida, en el orden de los bits de `oculto`.
+static func malla(mallas: Array) -> ArrayMesh:
+	var k := "+".join(mallas)
+	if _juntas.has(k):
+		return _juntas[k]
+	var sal := []
+	sal.resize(Mesh.ARRAY_MAX)
+	var ix := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+	var vistas := []
+	for n in mallas:
+		if not ResourceLoader.exists(D + n + ".res"):
+			continue
+		var p := _lee(n)
+		_suma(sal, ix, p.a, _visibles(p, mallas))
+		for q in datos().get(n, {}).get("cosas", []):
+			var e: Array = EN[q.que]
+			vistas.append([n, q.que])
+			_hueco(sal, ix, _lee(e[0]), e, q, vistas.size())
+	sal[Mesh.ARRAY_INDEX] = ix[0]
+	var lod := {}
+	for i in 3:
+		lod[LEJOS[i]] = ix[i + 1]
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sal, [], lod)
+	m.set_meta("vistas", vistas)
+	_juntas[k] = m
+	return m
+
+## Los triángulos que hay que dibujar: sin los que tapa lo que lleva encima. [cerca, y las tres versiones para lejos]
+static func _visibles(p: Dictionary, puestas: Array) -> Array:
+	var todo: PackedInt32Array = p.a[Mesh.ARRAY_INDEX]
+	var fuera := PackedByteArray()
+	fuera.resize(todo.size() / 3)
+	var hay_ := false
+	for q in puestas:
+		if p.tapa.has(q):
+			hay_ = true
+			for t in p.tapa[q]:
+				fuera[t] = 1
+	var o := [todo]
+	for l in p.lejos:
+		o.append(l[1])
+	if not hay_:
+		return o
+	var se_ve := PackedByteArray()                              # puntos que usa algún triángulo a la vista: con eso se limpian las versiones para lejos
+	se_ve.resize((p.a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	var cerca := PackedInt32Array()
+	for t in fuera.size():
+		if fuera[t] == 0:
+			for j in 3:
+				var i := todo[t * 3 + j]
+				cerca.append(i)
+				se_ve[i] = 1
+	o[0] = cerca
+	for l in range(1, 4):
+		var de: PackedInt32Array = o[l]
+		var q := PackedInt32Array()
+		for t in range(0, de.size(), 3):
+			if se_ve[de[t]] + se_ve[de[t + 1]] + se_ve[de[t + 2]] > 0:
+				q.append_array([de[t], de[t + 1], de[t + 2]])
+		o[l] = q
+	return o
+
+## Agrega una pieza dejando sólo los puntos que se usan (el teléfono mueve con los huesos cada punto, se dibuje o no).
+static func _suma(sal: Array, ix: Array, a: Array, caras: Array) -> void:
+	var nv: int = (a[0] as PackedVector3Array).size()
+	var de := PackedInt32Array()
+	de.resize(nv)
+	de.fill(-1)
+	var usa := PackedInt32Array()
+	var base: int = 0 if sal[0] == null else (sal[0] as PackedVector3Array).size()
+	for l in 4:
+		var o: PackedInt32Array = ix[l]
+		for i in (caras[l] as PackedInt32Array):
+			if de[i] < 0:
+				de[i] = usa.size()
+				usa.append(i)
+			o.append(de[i] + base)
+		ix[l] = o
+	for c in CAPAS:
+		var w: int = a[c].size() / nv
+		var x = a[c].duplicate()
+		x.resize(usa.size() * w)
+		if w == 1:
+			for i in usa.size():
+				x[i] = a[c][usa[i]]
+		else:
+			for i in usa.size():
+				for j in w:
+					x[i * w + j] = a[c][usa[i] * w + j]
+		if sal[c] == null:
+			sal[c] = x
+		else:
+			sal[c].append_array(x)
+
+## Una jeringa, un torniquete, una venda o un cargador de pistola en su hueco, atado a la tela que lo lleva; `bit`: con cuál se esconde.
+static func _hueco(sal: Array, ix: Array, p: Dictionary, e: Array, q: Dictionary, bit: int) -> void:
+	var a: Array = p.a
+	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var cr: Vector3 = e[2]
+	var x := xf(q.xf)
+	var su := PackedInt32Array()
+	var de: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	for t in range(0, de.size(), 3):
+		if roundi(c[de[t]].a * 255.0) == int(e[1]):
+			su.append_array([de[t], de[t + 1], de[t + 2]])
+	var b := {}
+	var usa := PackedInt32Array()
+	for i in su:
+		if not b.has(i):
+			b[i] = usa.size()
+			usa.append(i)
+	var base: int = (sal[0] as PackedVector3Array).size()
+	for l in 3:                                                  # de lejos del todo no se ven
+		var o: PackedInt32Array = ix[l]
+		for i in su:
+			o.append(b[i] + base)
+		ix[l] = o
+	for i in usa:
+		sal[Mesh.ARRAY_VERTEX].append(x * ((a[Mesh.ARRAY_VERTEX][i] as Vector3) + cr * ESC))
+		sal[Mesh.ARRAY_NORMAL].append((x.basis * (a[Mesh.ARRAY_NORMAL][i] as Vector3)).normalized())
+		var tg := x.basis * Vector3(a[Mesh.ARRAY_TANGENT][i * 4], a[Mesh.ARRAY_TANGENT][i * 4 + 1], a[Mesh.ARRAY_TANGENT][i * 4 + 2])
+		sal[Mesh.ARRAY_TANGENT].append_array([tg.x, tg.y, tg.z, a[Mesh.ARRAY_TANGENT][i * 4 + 3]])
+		sal[Mesh.ARRAY_COLOR].append(Color(c[i].r, c[i].g, c[i].b, bit / 255.0))
+		sal[Mesh.ARRAY_TEX_UV].append(a[Mesh.ARRAY_TEX_UV][i])
+		sal[Mesh.ARRAY_TEX_UV2].append(a[Mesh.ARRAY_TEX_UV2][i])
+		sal[Mesh.ARRAY_BONES].append_array(PackedInt32Array(q.b))
+		sal[Mesh.ARRAY_WEIGHTS].append_array(PackedFloat32Array(q.w))
+const ESC := 0.95245                   ## tools/oliver/traer.gd → ALTO
+
+# ------------------------------------------------------------------------------------------------ el color
+
+static func material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SH
+	for t in ["dibujo", "relieve", "telas"]:
+		m.set_shader_parameter(t, load(D + t + ".webp"))
+	m.set_shader_parameter("tabla", load(D + "colores.res"))
+	var z := PackedInt32Array()
+	z.resize(26)
+	m.set_shader_parameter("pal", z)
+	return m
+
+static func n_color(c: String) -> int:
+	return maxi(COLORES.find("grafito" if c == "gris" else c), 0)
+
+## `col`: lugar → color («chaleco», «cinturon», «cabeza», «bolsa», «ingle», «cara», «mochila»); `u`: la tela del uniforme ("" = como viene).
+static func pintar(m: ShaderMaterial, col: Dictionary, u: String) -> void:
+	var p := PackedInt32Array()
+	p.resize(26)
+	for z in LAMINAS:
+		for l in LAMINAS[z]:
+			p[l] = n_color(str(col.get(z, "grafito")))
+	m.set_shader_parameter("pal", p)
+	var t := Vector4.ZERO
+	var ac := Vector4.ZERO
+	if TRAJES.has(u):
+		var q: Vector3 = TRAJES[u][0]
+		t = Vector4(q.x, q.y, q.z, 1.0)
+		if TRAJES[u][1] != null:
+			ac = Vector4(TRAJES[u][1].x, TRAJES[u][1].y, TRAJES[u][1].z, 1.0)
+	elif COLORES.find(u) >= LISOS:
+		t.w = 2.0 + COLORES.find(u) - LISOS
+		if ACCES.has(u):
+			ac = Vector4(ACCES[u].x, ACCES[u].y, ACCES[u].z, 1.0)
+	m.set_shader_parameter("traje", t)
+	m.set_shader_parameter("accesorio", ac)
