@@ -7,6 +7,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
 	seed(5)
+	load("res://systems/torre/modulo.gd").liviano = OS.get_environment("LIVIANO") != ""      # con las caras planas (tools/mapas/liviano.py)
 	g = GameS.new()
 	g.map_script = load("res://systems/torre/mundo_map.gd")
 	g.map_estilo = "mapa"

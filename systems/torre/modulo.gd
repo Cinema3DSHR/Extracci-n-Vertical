@@ -22,6 +22,19 @@ var choques: Array = []                 ## [capa, superficie, forma, transformac
 var nav: Dictionary = {}                ## {a: AStar3D, p, c, l, celdas, q}
 var frentes := {}                       ## mueble → desde dónde se lo revisa (botin.frente)
 var _dir := ""
+var _h := ""                            ## de dónde salen las piezas horneadas
+
+const RAIZ_L := "res://assets/mapas/liviano/"
+static var liviano := false             ## MERIDIANO LIVIANO: el mismo módulo con caras planas (tools/mapas/liviano.py). Se elige antes de armar el mapa.
+
+static func usar_liviano(si: bool) -> void:
+	si = si and hay_liviano()
+	if si != liviano:
+		soltar_todos()
+	liviano = si
+
+static func hay_liviano() -> bool:
+	return FileAccess.file_exists(RAIZ_L + "h/indice.json")
 
 static func de(mid: String):
 	if not _todos.has(mid):
@@ -39,6 +52,7 @@ static func hay(mid: String) -> bool:
 func _leer(mid: String) -> void:
 	id = mid
 	_dir = RAIZ + mid + "/"
+	_h = RAIZ_L + mid + "/h/" if liviano and FileAccess.file_exists(RAIZ_L + mid + "/h/indice.json") else _dir + "h/"
 	d = JSON.parse_string(FileAccess.get_file_as_string(_dir + "modulo.json"))
 	for a in d.ambientes:
 		var r: Array = a.rect
@@ -190,7 +204,7 @@ static func _area(z: Dictionary) -> float:
 	return float(l[0]) * float(l[1])
 
 func _leer_zonas() -> void:
-	var f := _dir + "h/indice.json"
+	var f := _h + "indice.json"
 	if not FileAccess.file_exists(f):
 		return
 	var idx: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f))
@@ -236,13 +250,13 @@ func _leer_zonas() -> void:
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		zonas[zid].malla = am
-		zonas[zid].on_b = load(_dir + "h/" + zid + "_b.webp") as Texture2D
-		var xb: String = _dir + "h/" + zid + "_xb.webp"
+		zonas[zid].on_b = load(_h + zid + "_b.webp") as Texture2D
+		var xb: String = _h + zid + "_xb.webp"
 		zonas[zid].off_b = load(xb) as Texture2D if ResourceLoader.exists(xb) else zonas[zid].on_b
 
 func _leer_bin(zid: String) -> Array:
 	var cab: Dictionary = zonas[zid].cab
-	var fa := FileAccess.open(_dir + "h/" + zid + ".bin", FileAccess.READ)
+	var fa := FileAccess.open(_h + zid + ".bin", FileAccess.READ)
 	var raw := fa.get_buffer(fa.get_length()).decompress(int(cab.bytes), FileAccess.COMPRESSION_GZIP)
 	var out := []
 	var o := 0
@@ -252,9 +266,9 @@ func _leer_bin(zid: String) -> Array:
 	return out
 
 func _rutas(zid: String) -> Array:
-	var r := [_dir + "h/" + zid + ".webp"]
-	if ResourceLoader.exists(_dir + "h/" + zid + "_x.webp"):
-		r.append(_dir + "h/" + zid + "_x.webp")
+	var r := [_h + zid + ".webp"]
+	if ResourceLoader.exists(_h + zid + "_x.webp"):
+		r.append(_h + zid + "_x.webp")
 	return r
 
 ## Pide en alta las zonas que falten (hasta `cupo`). Devuelve cuántas pidió.

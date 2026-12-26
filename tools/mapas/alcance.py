@@ -13,8 +13,8 @@ def leer(f, cortes):
         t, k = struct.unpack("<II", raw[o:o + 8]); w = {35: 2, 36: 3, 37: 4}[t]; r.append(np.frombuffer(raw[o + 8:o + 8 + k * w * 4], "<f4").reshape(-1, w)); o += n
     return r
 
-def modulo(mod):
-    d = os.path.join(RAIZ, mod); fi = os.path.join(d, "h", "indice.json"); idx = json.load(open(fi)); A = json.load(open(os.path.join(d, "modulo.json")))["ambientes"]
+def modulo(mod, raiz=RAIZ):
+    d = os.path.join(raiz, mod); fi = os.path.join(d, "h", "indice.json"); idx = json.load(open(fi)); A = json.load(open(os.path.join(RAIZ, mod, "modulo.json")))["ambientes"]
     R = np.array([a["rect"] for a in A], float); Y = np.array([a["y"] for a in A], float); T = Y + np.array([a.get("alto", 3.0) for a in A], float); mas = 0
     def dentro(P):                                                              # puntos → [punto, ambiente]
         return (P[:, None, 0] > R[None, :, 0]) & (P[:, None, 0] < R[None, :, 2]) & (P[:, None, 2] > R[None, :, 1]) & (P[:, None, 2] < R[None, :, 3]) & (P[:, None, 1] > Y[None] - 0.6) & (P[:, None, 1] < T[None] + 0.4)

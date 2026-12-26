@@ -14,13 +14,15 @@ const LUGARES := [
 	["Cocheras", 2, "m_cochera_e", Vector3(-13, 0, 0), Vector3(14, 0, 0), [Vector3(-6, 0, 3), Vector3(2, 0, -3), Vector3(10, 0, 2)], false, false],
 	["Pasillo de hotel", 8, "hotel", Vector3(10.2, 0, 0), Vector3(29, 0, 0), [Vector3(17, 0, 0.8), Vector3(25, 0, -0.8), Vector3(20, 0, -5)], false, false],
 	["Terraza con mira", 5, "m_terraza", Vector3(-40, 0, 2), Vector3(40, 0, 0), [Vector3(-20, 0, 3), Vector3(0, 0, -3), Vector3(20, 0, 2)], true, false]]
-const MODOS := ["ANTES", "AHORA", "EL DOBLE"]
+const MOD := preload("res://systems/torre/modulo.gd")
 signal fin
+signal otra(cfg: Dictionary)
+static var pasada := 0                   ## con el mapa liviano bajado: 0 completo · 1 liviano · 2 completo otra vez (así el calor no favorece a ninguno)
 static var asienta := 1.0
 static var mide := 4.0
 static var vueltas := 2
 var juego
-var datos := {}                          ## "lugar:modo" → [[fps, ms p95, dibujos, triángulos], …]
+static var datos := {}                          ## "lugar:modo" → [[fps, ms p95, dibujos, triángulos], …]
 var _t: Label
 var _corta := false
 var _copias: Array = []
@@ -58,24 +60,35 @@ func _medir() -> void:
 			b.a.global_position = Vector3(0, -500, 0)
 	Engine.max_fps = 0
 	var n := 0
-	for vuelta in vueltas:
+	var dos := MOD.hay_liviano()                             # con el mapa liviano bajado se comparan las dos versiones; si no, las tres maneras de dibujar
+	if not dos or pasada == 0:
+		datos = {}
+	for vuelta in (1 if dos else vueltas):
 		for i in LUGARES.size():
 			_modo(1)                                        # (las copias son hijas de piezas que se van con el piso)
 			await _ir(LUGARES[i], quietos)
-			for q in ([0, 1, 2] if vuelta == 0 else [2, 1, 0]):
+			for q in ([1] if dos else ([0, 1, 2] if vuelta == 0 else [2, 1, 0])):
 				n += 1
-				_t.text = "MIDIENDO %d DE %d · %s · no toques la pantalla" % [n, LUGARES.size() * 3 * vueltas, str(LUGARES[i][0]).to_upper()]
+				_t.text = "MIDIENDO %d DE %d · %s · no toques la pantalla" % [n + (pasada * LUGARES.size() if dos else 0), LUGARES.size() * (3 if dos else 3 * vueltas), str(LUGARES[i][0]).to_upper()]
 				_modo(q)
 				var r: Array = await _contar()
 				if _corta or not is_instance_valid(g):
 					Settings.apply()
+					pasada = 0
 					fin.emit()
 					return
-				var k := "%d:%d" % [i, q]
+				var k := "%d:%d" % [i, int(MOD.liviano) if dos else q]
 				datos[k] = datos.get(k, []) + [r]
 	_modo(1)
 	Settings.apply()                                        # vuelve el tope de cuadros elegido
-	_mostrar()
+	if dos and pasada < 2:
+		pasada += 1
+		var c := CFG.duplicate()
+		c["liviano"] = pasada == 1
+		otra.emit(c)
+		return
+	pasada = 0
+	_mostrar(["COMPLETO", "LIVIANO"] if dos else ["ANTES", "AHORA", "EL DOBLE"])
 
 func _ir(l: Array, quietos: Array) -> void:
 	var g = juego
@@ -148,7 +161,7 @@ func prom(i: int, q: int, c: int) -> float:
 	var l: Array = datos.get("%d:%d" % [i, q], [])
 	return l.reduce(func(a, r): return a + r[c], 0.0) / maxi(l.size(), 1)
 
-func _mostrar() -> void:
+func _mostrar(modos: Array) -> void:
 	for c in get_children():
 		c.queue_free()
 	var f := PanelContainer.new()
@@ -161,26 +174,26 @@ func _mostrar() -> void:
 	v.add_child(K.texto("TU TELÉFONO EN MERIDIANO", 44, K.TEXTO, 800))
 	v.add_child(K.texto("Cuadros por segundo (tope: %d) y, al lado, dibujos por cuadro. 3D a %s · detalle %d %% · %s" % [maxi(int(DisplayServer.screen_get_refresh_rate()), 60), "%d×%d" % [Opt.tam_3d().x, Opt.tam_3d().y], Opt.detalle, OS.get_model_name()], 19, K.SUAVE, 500))
 	var t := GridContainer.new()
-	t.columns = 4
+	t.columns = modos.size() + 1
 	t.add_theme_constant_override("h_separation", 70)
 	t.add_theme_constant_override("v_separation", 8)
 	v.add_child(t)
 	t.add_child(K.texto("", 20))
-	for m in MODOS:
+	for m in modos:
 		t.add_child(K.texto(m, 20, K.FUERTE, 700))
 	var tot := [0.0, 0.0, 0.0]
 	for i in LUGARES.size():
 		t.add_child(K.texto(LUGARES[i][0], 26, K.TEXTO, 600))
-		for q in 3:
+		for q in modos.size():
 			tot[q] += prom(i, q, 0) / LUGARES.size()
 			t.add_child(K.texto(("%.1f   ·   %d" % [prom(i, q, 0), roundi(prom(i, q, 2))]).replace(".", ","), 26, K.TEXTO, 500))
 	t.add_child(K.texto("Promedio", 26, K.TEXTO, 800))
-	for q in 3:
+	for q in modos.size():
 		t.add_child(K.texto(("%.1f" % tot[q]).replace(".", ","), 30, K.VERDE if q == 1 else K.TEXTO, 800))
 	var peor := []
-	for q in 3:
-		peor.append(roundi(range(LUGARES.size()).map(func(i): return prom(i, q, 1)).max()))
-	v.add_child(K.texto("El peor tironcito: %d · %d · %d milésimas de segundo.  EL DOBLE = lo de ahora con todas las paredes y muebles dibujados dos veces." % peor, 19, K.SUAVE, 500))
+	for q in modos.size():
+		peor.append(str(roundi(range(LUGARES.size()).map(func(i): return prom(i, q, 1)).max())))
+	v.add_child(K.texto("El peor tironcito: %s milésimas de segundo.  %s" % [" · ".join(peor), "Triángulos por cuadro: %s" % " · ".join(range(modos.size()).map(func(q): return "%d mil" % roundi(range(LUGARES.size()).map(func(i): return prom(i, q, 3)).max() / 1000.0))) if modos.size() == 2 else "EL DOBLE = lo de ahora con todas las paredes y muebles dibujados dos veces."], 19, K.SUAVE, 500))
 	v.add_child(K.texto("Sacale una captura a esta pantalla y mandala por el chat.", 24, K.FUERTE, 700))
 	var b := K.boton("VOLVER AL MENÚ", "atras", Vector2(280, 56), "fuerte", 22)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

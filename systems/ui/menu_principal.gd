@@ -22,7 +22,7 @@ const BotonMapa := preload("res://systems/ui/boton_mapa.gd")
 
 var paquetes                                  ## systems/core/paquetes.gd (lo pasa main: sigue bajando aunque se cierre el menú)
 var aviso := ""
-var sel := {"contrato": -1}                   ## lo elegido para la extracción
+var sel := {"contrato": -1, "liviano": false}                   ## lo elegido para la extracción
 var ops                                       ## lo elegido para las partidas rápidas (systems/ui/opciones_partida.gd)
 var _mapas := {}
 var _fondo: Fondo
@@ -56,6 +56,7 @@ func _ready() -> void:
 	var c := ConfigFile.new()
 	c.load(GUARDADO)
 	sel.contrato = OPCIONES.entero(c.get_value("jugar", "contrato", -1), -1)
+	sel.liviano = bool(c.get_value("jugar", "liviano", false))
 	_fondo = Fondo.new()
 	_fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_fondo)
@@ -68,6 +69,7 @@ func _guardar() -> void:
 	var c := ConfigFile.new()
 	c.load(GUARDADO)                              # lo de las partidas rápidas queda como está
 	c.set_value("jugar", "contrato", sel.contrato)
+	c.set_value("jugar", "liviano", sel.liviano)
 	c.save(GUARDADO)
 
 func _hoja(nombre: String) -> Control:
@@ -382,6 +384,7 @@ func _armar_panel() -> void:
 	var j := BotonMapa.new()
 	j.paquetes = paquetes
 	j.id = _torre()
+	j.tambien = "liviano" if bool(sel.liviano) else ""
 	j.texto = "PREPARAR EQUIPO"
 	j.icono = "mochila"
 	j.listo.connect(func():

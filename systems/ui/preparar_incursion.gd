@@ -26,7 +26,7 @@ static func elegido(sel: Dictionary) -> int:
 
 static func cfg(sel: Dictionary, m: Dictionary) -> Dictionary:
 	var c: Array = PLAN.MERIDIANO[elegido(sel)]
-	return {"mapa": "nightfall", "mundo": true, "contrato": elegido(sel), "modo": "incursion", "n": int(c[2]), "tam": "", "variante": "", "plantas": int(c[1]), "semilla": 0,
+	return {"mapa": "nightfall", "mundo": true, "contrato": elegido(sel), "modo": "incursion", "liviano": bool(sel.get("liviano", false)), "n": int(c[2]), "tam": "", "variante": "", "plantas": int(c[1]), "semilla": 0,
 		"nombre": str(m.nombre), "lema": str(m.lema), "fotos": m.fotos}
 
 ## Cuánto vale lo que se pierde si no salís: armas con sus piezas, lo puesto y lo cargado (menos el cinturón y la caja, que se salvan).
@@ -208,6 +208,17 @@ static func panel(menu, v: VBoxContainer) -> void:
 			menu.sel["contrato"] = i
 			menu._armar_panel())
 		l.add_child(f)
+	var ver := HBoxContainer.new()                          # el mismo edificio, hecho de dos maneras (tools/mapas/liviano.py)
+	ver.add_theme_constant_override("separation", 8)
+	v.add_child(ver)
+	for q in [["MAPA COMPLETO", false], ["MAPA LIVIANO", true]]:
+		var b := K.boton(q[0], "", Vector2(0, 42), "fuerte" if bool(menu.sel.get("liviano", false)) == q[1] else "", 17)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			menu.sel["liviano"] = q[1]
+			menu._guardar()
+			menu._armar_panel())
+		ver.add_child(b)
 	var hoy := Hoy.new()
 	hoy.d = DIA.hoy()
 	hoy.pedido = DIA.texto_pedido()
