@@ -54,6 +54,13 @@ func cerca(b, r := 1e9) -> Array:
 			o.append(c)
 	return o
 
+## ¿Hay uno de los suyos parado en `p`, o es la esquina que le tocó?
+func tomado(b, p: Vector3) -> bool:
+	for c in cerca(b, 12.0):
+		if c.pos().distance_to(p) < 0.7 or (asalto.get("fase", "") == "entra" and m.transcurrido - asalto.t < 4.5 and asalto.puesto.has(c) and asalto.puesto[c].pos.distance_to(p) < 0.8):
+			return true
+	return false
+
 ## ¿Cuántos rivales tiene enfrente el grupo, contando a `o`? Sólo los que alguno vio recién.
 func ve_a(o) -> int:
 	var v := {o: true}

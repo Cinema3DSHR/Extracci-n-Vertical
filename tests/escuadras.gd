@@ -13,14 +13,19 @@ var p
 var cam: Camera3D
 var fotos := ""
 
-## Los rivales deciden al azar y con lo que oyen: una escena que sale mal se repite UNA vez (en otro lugar); mal dos veces seguidas es una falla.
-func _dos(que: Callable, a, b) -> void:
+## Los rivales deciden al azar y con lo que oyen (uno puede quedarse revisando un cajón): cada escena se juega en el MISMO cuarto hasta que salga bien dos veces de
+## tres. Antes la segunda oportunidad era en otro cuarto y tapaba los lugares donde fallaba siempre.
+func _dos(que: Callable, a) -> void:
 	var antes := fallas
-	await que.call(a)
-	if fallas > antes:
-		print("   otra vez:")
+	var mal := 0
+	var bien := 0
+	while bien < 2 and mal < 2:
+		var f := fallas
+		await que.call(a)
+		bien += 1 if fallas == f else 0
+		mal += 1 if fallas > f else 0
+	if mal < 2:
 		fallas = antes
-		await que.call(b)
 
 func ok(c: bool, q: String) -> void:
 	if not c:
@@ -74,10 +79,19 @@ func _ready() -> void:
 						l.append([s, i, v, af])
 	print("cuartos con puerta angosta y lugar para cortar el pastel: ", l.size())
 	ok(l.size() >= 1, "hay dónde (%d)" % l.size())
+	if OS.has_environment("BARRIDO"):                                 # todos los cuartos, tres veces cada uno, sin segunda oportunidad: BARRIDO=saco PARTE=0/3
+		var pt := OS.get_environment("PARTE").split("/")
+		for i in range(int(pt[0]), l.size(), int(pt[1])):
+			var f0 := fallas
+			for _k in 3:
+				await _entrada(l[i], OS.get_environment("BARRIDO"))
+			print("CUARTO %d %s, piso %d: %d fallas" % [i, l[i][0].mod.ambientes[l[i][1]][6], l[i][0].piso, fallas - f0])
+		get_tree().quit()
+		return
 	for i in [0, l.size() / 2]:
-		await _dos(func(x): await _entrada(x, "tactico"), l[i], l[(i + 1) % l.size()])
-	await _dos(func(x): await _entrada(x, "saco"), l[l.size() / 3], l[-1])
-	await _dos(_emboscada, l[l.size() / 2], l[0])
+		await _dos(func(x): await _entrada(x, "tactico"), l[i])
+	await _dos(func(x): await _entrada(x, "saco"), l[l.size() / 3])
+	await _dos(_emboscada, l[l.size() / 2])
 	print("HICIERON: ", p.cuenta)
 	print("ESCUADRAS %d fallas" % fallas)
 	get_tree().quit(1 if fallas else 0)
@@ -132,10 +146,13 @@ func _entrada(x: Array, estilo: String) -> void:
 	var apilados := false
 	var dentro := {}
 	var fin_t := 0.0
+	var entro := false
 	var foto := 0
 	while p.transcurrido - t0 < 16.0:
 		await get_tree().process_frame
 		j.alerta = maxf(j.alerta, 1.0)
+		if OS.has_environment("TRAZA") and Engine.get_process_frames() % 12 == 0:
+			print("   · %.1f fase %s a %s · " % [p.transcurrido - t0, j.esc.asalto.get("fase", "-"), j.esc.asalto.get("a", "")], " | ".join(gr.map(func(b): return "%s %s%s en %d v %.1f%s" % [b.pos().snapped(Vector3.ONE * 0.1), b.plan.get("t", "-"), str(b.plan.get("a", "")), p.torre.ambiente(b.pos())[1], b.a.velocity.length(), " ve" if b.ve else ""] + (" → " + str(j.esc.asalto.puesto[b].pos.snapped(Vector3.ONE * 0.1)) if j.esc.asalto.get("puesto", {}).has(b) else ""))))
 		if j.plan.has("corta"):
 			var d: Vector3 = j.pos() - v.p
 			angs.append(rad_to_deg(v.n.signed_angle_to(Vector3(d.x, 0, d.z).normalized(), Vector3.UP)))
@@ -149,10 +166,17 @@ func _entrada(x: Array, estilo: String) -> void:
 			if np % 14 == 1:
 				await _foto("%s_%d_pastel%d" % [estilo, s.piso, foto], v)
 				foto += 1
+		if entro and (j.esc.asalto.is_empty() or j.esc.asalto.a != x[1]):      # terminaron con este cuarto antes de sacar la cuenta: vale lo último que se vio
+			fin_t = p.transcurrido - t0
+			break
 		if not j.esc.asalto.is_empty():
 			if j.esc.asalto.fase == "apila" and j.esc.listos() and p.transcurrido - j.esc.asalto.t < 3.1:
 				apilados = true
-			if j.esc.asalto.fase == "entra" and (p.transcurrido - j.esc.asalto.t > 3.9 or (p.transcurrido - j.esc.asalto.t > 1.2 and j.pos().distance_to(j.plan.get("pos", j.pos())) < 1.2 and j.esc.asalto.puesto.keys().all(func(c): return c.pos().distance_to(j.esc.asalto.puesto[c].pos) < 0.8))):
+			if j.esc.asalto.fase == "entra" and j.esc.asalto.a == x[1]:
+				entro = true
+				for b in gr:
+					dentro[b] = p.torre.ambiente(b.pos())[1] == x[1] and p.torre.ambiente(b.pos())[0] == s
+			if j.esc.asalto.fase == "entra" and j.esc.asalto.a == x[1] and (p.transcurrido - j.esc.asalto.t > 3.9 or (p.transcurrido - j.esc.asalto.t > 1.2 and j.pos().distance_to(j.plan.get("pos", j.pos())) < 1.2 and j.esc.asalto.puesto.keys().all(func(c): return c.pos().distance_to(j.esc.asalto.puesto[c].pos) < 0.8))):
 				fin_t = p.transcurrido - t0
 				for b in gr:
 					dentro[b] = p.torre.ambiente(b.pos())[1] == x[1] and p.torre.ambiente(b.pos())[0] == s
