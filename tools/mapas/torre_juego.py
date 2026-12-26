@@ -125,7 +125,7 @@ for m in sys.argv[1:] or [m for m in TODOS if os.path.exists(os.path.join(MAPAS,
     for k in ("botines", "vivas", "llaves", "portales"): j[k] = d.get(k, [])
     nav_ = json.load(open(os.path.join(src, "nav.json"))); j["salas"] = salas(d, nav_) if nav_.get("p") and d["ambientes"] else []
     if nav_.get("p"): frentes(d, nav_)
-    for k in ("plazas", "calles", "rampa", "salida", "auto"):                    # el estacionamiento y los autos para escapar, la salida de la galería
+    for k in ("plazas", "calles", "rampa", "salida", "general", "auto"):                    # el estacionamiento y los autos para escapar, la salida de la galería
         if d.get(k): j[k] = d[k]
     # con el doble de muebles, no el doble de botín: en los de todos los días, a veces no hay nada (botin.gd)
     comun = sum(1 for q in d.get("botines", []) if q["t"] not in ("caja_fuerte", "caja_armas", "caja_municion", "oro", "dinero", "arte")); j["lleno"] = round(min(1.0, max(0.42, 40 / max(comun, 1))), 2)

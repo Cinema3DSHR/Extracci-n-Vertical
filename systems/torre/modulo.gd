@@ -206,6 +206,17 @@ func _leer_zonas() -> void:
 	WorkerThreadPool.wait_for_group_task_completion(t)
 	for zid in orden_z:
 		var m = crudo[zid]
+		var hj := int(zonas[zid].cab.get("hoja", 0)) * 3             # las últimas caras son la chapa que se levanta: van aparte (salida.gd)
+		if hj > 0:
+			var ah := []
+			ah.resize(Mesh.ARRAY_MAX)
+			for c in [[0, Mesh.ARRAY_VERTEX], [1, Mesh.ARRAY_TEX_UV], [2, Mesh.ARRAY_COLOR]]:
+				if c[0] < m.size():
+					var n: int = m[c[0]].size()
+					ah[c[1]] = m[c[0]].slice(n - hj)
+					m[c[0]] = m[c[0]].slice(0, n - hj)
+			zonas[zid].hoja = ArrayMesh.new()
+			zonas[zid].hoja.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ah)
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = m[0]

@@ -387,10 +387,14 @@ func _que_hago() -> Dictionary:
 		return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
 	if k == arriba and techo and falta > 75.0 and m.heli.estado == "lejos":
 		return {"t": "acecho", "pos": m.escondite_azotea(self), "hasta": m.transcurrido + randf_range(18.0, 40.0), "mira": torre.boca(arriba, randi() % 2)}
-	if (tengo >= meta and not recien) or falta < viaje * 1.3 + 15.0 or (lleno and tengo > meta * 0.5 and not recien) or (vida() < 0.4 and meds <= 0 and valor() > 300):
+	var sale: float = m.salidas.tarda(self, viaje) if m.salidas != null else viaje      # por la salida que le queda más a mano
+	if (tengo >= meta and not recien) or falta < sale * 1.3 + 15.0 or (lleno and tengo > meta * 0.5 and not recien) or (vida() < 0.4 and meds <= 0 and valor() > 300):
 		var au = m.salidas.auto_de(self) if m.salidas != null and k < arriba - 6 else null      # tiene la llave de un auto y está más cerca del estacionamiento que de la azotea
 		if au != null:
 			return {"t": "auto", "auto": au, "pos": m.salidas.al_lado(au)}
+		var e = m.salidas.mejor(self) if m.salidas != null else null
+		if e != null:
+			return {"t": "salida", "e": e, "pos": e.para(self)}
 		if k == arriba:
 			return {"t": "bordo", "pos": m.punto_heli(self)}
 		return {"t": "subir", "k": arriba, "pos": _lugar_en(arriba, true)}
@@ -604,6 +608,20 @@ func _hacer(_dt: float) -> void:
 				_oido = m.salidas.boca()
 				if plan.auto.estado == "quieto":
 					m.salidas.subir(self, plan.auto)
+				return
+		"salida":
+			if m.salidas.perdida(plan.e):                               # la cerraron: a buscar otra
+				plan = {}
+				return
+			var w: Vector3 = plan.e.para(self)
+			if w.distance_to(d) > 0.5:
+				plan.pos = w
+				d = w
+				cerca = pos().distance_to(w) < 0.9
+			if cerca:
+				_agacha = plan.e.estado != "abierta"
+				_oido = torre.boca(piso(), int(m.transcurrido / 4.0) % 2)
+				plan.e.rival(self)
 				return
 		"bordo":
 			m.quiere_heli(self)
@@ -910,6 +928,14 @@ func _en_equipo(dt: float) -> void:
 		return
 	var d := pos().distance_to(g)
 	var mismo := absf(g.y - pos().y) < 1.0
+	if str(j.plan.get("t", "")) == "salida" and mismo and d < 16.0:      # se van todos juntos
+		if pt != "salida":
+			_soltar_mueble()
+			plan = {"t": "salida", "e": j.plan.e, "pos": j.plan.e.para(self)}
+			meta = mini(meta, maxi(valor(), 200))
+			quiere = 0.0
+		_hacer(dt)
+		return
 	if str(j.plan.get("t", "")) == "bordo" and piso() == torre.plantas + 1 and mismo:      # se van todos juntos
 		if pt != "bordo":
 			_soltar_mueble()
@@ -1278,10 +1304,10 @@ func _prisa() -> float:
 		"acecho": p = 0.55
 		"cuida": p = 1.0 if pos().distance_to(esc.jefe().pos()) > 5.0 else 0.72
 		"domina": p = 0.9
-		"bordo", "auto": p = 0.95
+		"bordo", "auto", "salida": p = 0.95
 	if alerta > 0.0 and _oido != null and q.caza < 0.8:
 		p = minf(p, 0.55)
-	if m.tiempo < 60.0 + (torre.plantas + 1 - piso()) * 9.0 and str(plan.get("t", "")) in ["subir", "cuida", "bordo"]:      # se va el último helicóptero: corren todos
+	if m.tiempo < 60.0 + (torre.plantas + 1 - piso()) * 9.0 and str(plan.get("t", "")) in ["subir", "cuida", "bordo", "salida"]:      # se va el último helicóptero: corren todos
 		p = 1.0
 	return p
 

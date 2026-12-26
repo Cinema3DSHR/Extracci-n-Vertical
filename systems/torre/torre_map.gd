@@ -54,6 +54,7 @@ class Inst extends RefCounted:
 	var mats: Array = []                  ## [ShaderMaterial, zona]
 	var puertas: Array = []
 	var extras: Array = []                ## [MeshInstance3D, ambiente]: hojas fijas que tapan lo que no está construido
+	var hojas: Array = []                 ## la chapa de la salida que se levanta (systems/torre/salida.gd)
 	var paso_ := 0                        ## qué falta armar
 	func cubre(k: int) -> bool:
 		return k >= piso and k < piso + alto
@@ -401,7 +402,18 @@ func _candidatos(x: float, z: float, y: float) -> Array:
 				r.append(s)
 	return r
 
+## Pisos que van y vienen (el coche del tren parado en el andén): [Rect2 en planta, y].
+var tablados: Array = []
+
+func _tablado(x: float, z: float, y_ref: float) -> float:
+	for t in tablados:
+		if absf(t[1] - y_ref) < 1.0 and (t[0] as Rect2).has_point(Vector2(x, z)):
+			return t[1]
+	return -1e9
+
 func altura(x: float, z: float, y_ref: float) -> float:
+	if not tablados.is_empty() and _tablado(x, z, y_ref) > -1e8:
+		return _tablado(x, z, y_ref)
 	var c := _candidatos(x, z, y_ref)
 	var best := -1e9
 	for s in c:
@@ -425,6 +437,8 @@ func altura(x: float, z: float, y_ref: float) -> float:
 	return y_ref
 
 func superficie(w: Vector3) -> String:
+	if not tablados.is_empty() and _tablado(w.x, w.z, w.y) > -1e8:
+		return "metal"
 	for s in _candidatos(w.x, w.z, w.y):
 		var q: Vector3 = s.inv * w
 		var by := -1e9
@@ -579,6 +593,7 @@ func _desmontar(s: Inst) -> void:
 	s.choques = null
 	s.puertas = []
 	s.extras = []
+	s.hojas = []
 	s.mallas = []
 	s.mats = []
 	s.paso_ = 0
@@ -739,6 +754,13 @@ func _dibujar(s: Inst) -> void:
 		s.nodo.add_child(mi)
 		s.mats.append([m, zid])
 		s.mallas.append([mi, zid, str(z.n).begins_with("Escalera")])
+		if z.has("hoja"):
+			var h := mi.duplicate() as MeshInstance3D
+			h.mesh = z.hoja
+			h.set_meta("no_tech", true)
+			s.nodo.add_child(h)
+			s.mallas.append([h, zid, false])
+			s.hojas.append(h)
 	_mostrar_inst(s)
 
 # ------------------------------------------------------------------------------------------------ la ciudad, de noche, por las ventanas

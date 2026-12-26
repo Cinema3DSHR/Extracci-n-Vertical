@@ -52,6 +52,10 @@ func _ready() -> void:
 	_llave.visible = false
 	_llave.pressed.connect(func(): juego.hud.toast(p.salidas.llave(p.yo)))
 	juego.hud_layer.add_child(_llave)
+	_por = K.boton("", "salir", Vector2(58, 58), "")
+	_por.visible = false
+	_por.pressed.connect(_ver_salidas)
+	juego.hud_layer.add_child(_por)
 	juego.hud.con_mochila = true
 	juego.hud.tarea = "REVISANDO…"
 
@@ -134,6 +138,10 @@ func _draw() -> void:
 		_llave.position = Vector2(s.x - 254, 12)
 		if au.visto > 0.0:
 			_marca(cam, au.global_position + Vector3(0, 1.7, 0), "", K.VERDE, {}, "auto")
+	_por.visible = p.salidas != null and not p.salidas.puntos.is_empty() and not p.fin and _panel == null and juego.hud.visible
+	if _por.visible:
+		_por.position = Vector2(s.x - 254, 82)
+		_las_salidas(cam, cx)
 	var sube: Array = ["SUBIENDO", p.bordo[p.yo] / 4.5] if p.bordo.has(p.yo) else (p.salidas.progreso(p.yo) if p.salidas != null else [])
 	if not sube.is_empty():
 		var by := s.y * 0.70
@@ -277,6 +285,57 @@ func _ver_mochila(c, t: String) -> void:
 	await get_tree().process_frame
 	RASTRO.anota("panel a la vista")
 
+# ---- las salidas
+
+var _por: Button
+
+## Arriba, lo que está pasando con la salida que se eligió (y con el tren y el portón, si se abrieron); en el mundo, su marca.
+func _las_salidas(cam: Camera3D, cx: float) -> void:
+	var y := 84.0 if p.heli.estado == "lejos" else 108.0
+	for e in p.salidas.puntos:
+		if e.estado in ["viene", "abierta"] and e.id != "tirolesa":
+			var c: Color = K.VERDE if e.estado == "abierta" else K.FUERTE
+			K.pinta(self, "%s · %s %d s" % [{"tren": "TREN", "camion": "PORTÓN", "entrada": "PERSIANA"}[e.id], "SE VA EN" if e.id == "tren" and e.estado == "abierta" else ("SE CIERRA EN" if e.estado == "abierta" else ("LLEGA EN" if e.id == "tren" else "SE ABRE EN")), ceili(e.falta())], Vector2(cx, y), 17, c, 1, 700)
+			y += 22.0
+	if p.salidas.marcada == "":
+		return
+	for q in p.salidas.lista():
+		if q.id == p.salidas.marcada:
+			_marca(cam, q.pos + Vector3(0, 1.6, 0), "", K.VERDE if q.ok else K.FUERTE, {}, q.ico)
+
+func _ver_salidas() -> void:
+	var v := _abrir("salidas", "SALIDAS", 470.0)
+	var ky: int = p.torre.piso_de(p.yo.pos().y)
+	for q in p.salidas.lista():
+		var dk: int = q.k - ky
+		var b := K.boton("", "", Vector2(470, 62), "fuerte" if q.id == p.salidas.marcada else "")
+		var f := HBoxContainer.new()
+		f.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 10)
+		f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		f.add_theme_constant_override("separation", 12)
+		var ic := TextureRect.new()
+		ic.texture = K.icono(q.ico)
+		ic.custom_minimum_size = Vector2(34, 34)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.modulate = K.VERDE if q.ok else K.TEXTO
+		f.add_child(ic)
+		var t := VBoxContainer.new()
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		t.add_theme_constant_override("separation", -2)
+		t.add_child(K.texto(q.n, 20, K.TEXTO, 700))
+		t.add_child(K.texto(q.d, 15, K.VERDE if q.ok else K.SUAVE, 500))
+		f.add_child(t)
+		f.add_child(K.texto("acá" if dk == 0 else ("%d arriba" % dk if dk > 0 else "%d abajo" % -dk), 17, K.FUERTE, 600))
+		for x in [ic, t, f.get_child(2)] + t.get_children():
+			x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(f)
+		b.pressed.connect(func():
+			p.salidas.marcada = "" if p.salidas.marcada == q.id else str(q.id)
+			cerrar_panel())
+		v.add_child(b)
+	_acomodar()
+
 # ---- tablero del ascensor
 
 func _pisos(asc) -> void:
@@ -319,7 +378,7 @@ func _termino(r: Dictionary) -> void:
 	var t := K.texto({"extraido": "EXTRAÍDO", "muerto": "CAÍSTE EN LA TORRE", "perdido": "TE QUEDASTE ADENTRO"}[r.res], 64, c, 800)
 	t.position = Vector2(56, 22)
 	_final.add_child(t)
-	var sub := K.texto(("EN EL %s   ·   " % r.auto if str(r.get("auto", "")) != "" else "") + "%s   ·   %d plantas   ·   %d:%02d   ·   %d bajas   ·   %d lugares revisados" % [str(r.contrato[5]), r.plantas, r.segundos / 60, r.segundos % 60, r.bajas, r.revisados], 20, K.SUAVE, 500)
+	var sub := K.texto((str(r.salida) + "   ·   " if str(r.get("salida", "")) != "" else "") + "%s   ·   %d plantas   ·   %d:%02d   ·   %d bajas   ·   %d lugares revisados" % [str(r.contrato[5]), r.plantas, r.segundos / 60, r.segundos % 60, r.bajas, r.revisados], 20, K.SUAVE, 500)
 	sub.position = Vector2(60, 100)
 	_final.add_child(sub)
 	var sc := ScrollContainer.new()

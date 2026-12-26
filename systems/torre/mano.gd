@@ -12,6 +12,7 @@ var c = null                            ## mueble
 var _llave := {}
 var _asc = null
 var _auto = null
+var _mando := []
 var _t := 0.0
 
 func _init() -> void:
@@ -52,6 +53,12 @@ func _process(dt: float) -> void:
 		_auto = inc.salidas.a_mano(w)
 		if _auto != null and Vector3(_auto.global_position.x - w.x, 0, _auto.global_position.z - w.z).normalized().dot(fw) > 0.1:
 			que = "auto"
+			punto = w + fw * 0.6 + Vector3.UP
+	# ---- el mando de una salida o la llave general de la luz
+	if que == "" and inc.salidas != null:
+		_mando = inc.salidas.mando_a_mano(w)
+		if not _mando.is_empty():
+			que = "mando"
 			punto = w + fw * 0.6 + Vector3.UP
 	# ---- mueble
 	if que == "":
@@ -99,6 +106,7 @@ func prompt_for(_a: Actor) -> String:
 		"pisos": return "Elegir piso"
 		"radio": return "Llamar al helicóptero"
 		"auto": return inc.salidas.texto(_auto, inc.yo)
+		"mando": return inc.salidas.texto_mando(_mando)
 	return ""
 
 func use(a: Actor) -> void:
@@ -115,3 +123,4 @@ func use(a: Actor) -> void:
 			inc.menu_pisos(_asc)
 		"radio": inc.llamar_heli(inc.yo)
 		"auto": inc.salidas.subir(inc.yo, _auto)
+		"mando": inc.salidas.usar_mando(_mando, inc.yo)

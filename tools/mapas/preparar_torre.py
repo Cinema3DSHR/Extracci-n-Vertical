@@ -48,6 +48,8 @@ def modulo(mod, tar):
         a = Z[zid][2]; c = UV.mean(1); osc = a[np.clip((c[:, 1] * a.shape[0]).astype(int), 0, a.shape[0] - 1), np.clip((c[:, 0] * a.shape[1]).astype(int), 0, a.shape[1] - 1)].max(1) < 24      # enterrada en una pared y horneada en negro: afuera
         v_ = ~(enterradas.buscar(V, MAPA["partes"]) & osc); ent += int((~v_).sum()); V, UV = V[v_], UV[v_]
         if mod.startswith("auto_"): v_ = (V[:, :, 1].max(1) > 0.004) & (V[:, :, 1].min(1) > -0.03); V, UV = V[v_], UV[v_]      # el piso donde se horneó el auto no viaja con él
+        h = (MAPA.get("salida") or {}).get("hoja")                                # la chapa que se levanta (salida.gd): sus caras, al final
+        if h: k_ = ((V >= np.array(h[:3]) - 1e-3) & (V <= np.array(h[3:]) + 1e-3)).all((1, 2)); o_ = np.argsort(k_, kind="stable"); V, UV = V[o_], UV[o_]; d.pop("hoja", None); d.update({"hoja": int(k_.sum())} if k_.any() else {})
         n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); ar = np.linalg.norm(n, axis=1) / 2; n /= np.maximum(ar * 2, 1e-9)[:, None]
         q = V.mean(1) + n * 0.10; quien = np.zeros(len(V), int); mejor = np.full(len(V), 1e9)
         for i in range(len(AMB)):                                       # el ambiente que contiene el frente de la cara; si ninguno, el más cercano

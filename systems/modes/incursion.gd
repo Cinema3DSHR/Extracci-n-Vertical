@@ -1015,7 +1015,7 @@ func _fin_inc(res: String, por = null) -> void:
 		return
 	fin = true
 	var p = yo.a
-	var r := {"auto": salidas.fuga.ficha.nombre if res == "extraido" and salidas != null and salidas.fuga != null else "", "res": res, "gano": res == "extraido", "mapa": "nightfall", "modo": "incursion", "contrato": contrato, "bajas": yo.bajas, "cabezas": yo.cabezas, "revisados": revisados,
+	var r := {"salida": salidas.como() if res == "extraido" and salidas != null else "", "res": res, "gano": res == "extraido", "mapa": "nightfall", "modo": "incursion", "contrato": contrato, "bajas": yo.bajas, "cabezas": yo.cabezas, "revisados": revisados,
 		"segundos": int(transcurrido), "plantas": torre.plantas, "por": por.nombre if por != null else "", "arma": por.arma if por != null else "", "perso": por.perso if por != null else "",
 		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "alijo": [], "cobro": 0, "lleno": false, "extraidos": extraidos,
 		"xp": 0, "cr": 0, "niveles": [], "contratos": []}
