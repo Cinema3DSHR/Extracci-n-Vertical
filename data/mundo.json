@@ -1,0 +1,1376 @@
+{
+ "_doc": "Generado por tools/mundo/plano.py: no editar a mano.",
+ "nombre": "MERIDIANO",
+ "piso": 3.6,
+ "sectores": [
+  {
+   "id": "subte",
+   "nombre": "ESTACIÓN MERIDIANO · EXPRESO 47",
+   "tipo": "x",
+   "rect": [
+    -44,
+    10,
+    88,
+    30
+   ],
+   "nivel": -3,
+   "y": -10.8,
+   "pisos": 2,
+   "estado": "nuevo",
+   "modulo": "subte",
+   "giro": 0,
+   "dentro": "Andén, tren blindado de tres coches entre dos locomotoras, vía por la que pasa otro tren, boletería, café, objetos perdidos, casa de cambio, seguridad",
+   "rapidas": [
+    "conquista",
+    "duelo",
+    "colina",
+    "bomba",
+    "maletin",
+    "caza"
+   ],
+   "botin": "valijas, caja de cambio, armas del tren"
+  },
+  {
+   "id": "cochera_o",
+   "nombre": "ESTACIONAMIENTO OESTE",
+   "tipo": "x",
+   "rect": [
+    -30,
+    13,
+    30,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "cochera_o",
+   "giro": 0,
+   "dentro": "Autos, columnas, lavadero de autos, garita",
+   "rapidas": [
+    "duelo",
+    "todos"
+   ],
+   "botin": "baúles y guanteras"
+  },
+  {
+   "id": "cochera_e",
+   "nombre": "ESTACIONAMIENTO ESTE",
+   "tipo": "x",
+   "rect": [
+    0,
+    13,
+    30,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "cochera_e",
+   "giro": 0,
+   "dentro": "Autos, rampa de salida, motos, taller chico",
+   "rapidas": [
+    "duelo",
+    "todos"
+   ],
+   "botin": "baúles y guanteras"
+  },
+  {
+   "id": "deposito_super",
+   "nombre": "CÁMARAS FRÍAS Y DEPÓSITO",
+   "tipo": "t",
+   "rect": [
+    -60,
+    13,
+    30,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "deposito_super",
+   "giro": 0,
+   "dentro": "Racks altos, cámaras frigoríficas, montacargas al supermercado",
+   "rapidas": [
+    "bomba",
+    "maletin"
+   ],
+   "botin": "comida, medicinas"
+  },
+  {
+   "id": "muelles",
+   "nombre": "MUELLES DE CARGA",
+   "tipo": "t",
+   "rect": [
+    30,
+    13,
+    30,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "muelles",
+   "giro": 0,
+   "dentro": "Tres dársenas con camión, contenedores, aduana, oficina de despacho",
+   "rapidas": [
+    "bomba",
+    "duelo"
+   ],
+   "botin": "cajas sin abrir"
+  },
+  {
+   "id": "tecnica",
+   "nombre": "SALA DE MÁQUINAS",
+   "tipo": "t",
+   "rect": [
+    -60,
+    -13,
+    30,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "tecnica",
+   "giro": 0,
+   "dentro": "Generadores, transformadores, bombas de agua, aire, tableros: acá se corta y se devuelve la luz",
+   "rapidas": [
+    "conquista",
+    "colina"
+   ],
+   "botin": "herramientas, electrónica"
+  },
+  {
+   "id": "armeria",
+   "nombre": "SEGURIDAD Y ARMERÍA",
+   "tipo": "s",
+   "rect": [
+    30,
+    -13,
+    30,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "armeria",
+   "giro": 0,
+   "dentro": "Vestuario de guardias, celdas, polígono de tiro, armería con reja, búnker con tarjeta",
+   "rapidas": [
+    "bomba",
+    "caza"
+   ],
+   "botin": "armas, munición, el búnker"
+  },
+  {
+   "id": "archivo",
+   "nombre": "ARCHIVO",
+   "tipo": "a",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deposito",
+   "giro": 1,
+   "dentro": "Archivo y depósito",
+   "rapidas": [],
+   "botin": "papeles, cajas"
+  },
+  {
+   "id": "nucleo_s",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_c",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "datos",
+   "nombre": "CENTRO DE DATOS",
+   "tipo": "t",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": -1,
+   "y": -3.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "datos",
+   "giro": 0,
+   "dentro": "Servidores y monitoreo",
+   "rapidas": [
+    "duelo"
+   ],
+   "botin": "discos, computadoras"
+  },
+  {
+   "id": "galeria_o",
+   "nombre": "GALERÍA CENTRAL OESTE",
+   "tipo": "c",
+   "rect": [
+    -30,
+    13,
+    30,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 2,
+   "estado": "nuevo",
+   "modulo": "galeria_o",
+   "giro": 0,
+   "dentro": "Patio de doble altura con fuente y escaleras mecánicas; relojería, ropa, electrónica, farmacia en dos pisos",
+   "rapidas": [
+    "todos",
+    "conquista",
+    "duelo"
+   ],
+   "botin": "vitrinas y cajas registradoras"
+  },
+  {
+   "id": "galeria_e",
+   "nombre": "GALERÍA CENTRAL ESTE",
+   "tipo": "c",
+   "rect": [
+    0,
+    13,
+    30,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 2,
+   "estado": "nuevo",
+   "modulo": "galeria_e",
+   "giro": 0,
+   "dentro": "Entrada principal, patio de comidas en el balcón, joyería, librería, juguetería, cafés",
+   "rapidas": [
+    "todos",
+    "conquista",
+    "duelo"
+   ],
+   "botin": "joyería"
+  },
+  {
+   "id": "super",
+   "nombre": "SUPERMERCADO",
+   "tipo": "c",
+   "rect": [
+    -60,
+    13,
+    30,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "super",
+   "giro": 0,
+   "dentro": "Góndolas, cajas, panadería, carnicería, depósito",
+   "rapidas": [
+    "duelo",
+    "todos"
+   ],
+   "botin": "comida, medicinas, cajas registradoras"
+  },
+  {
+   "id": "banco",
+   "nombre": "BANCO MERIDIANO",
+   "tipo": "c",
+   "rect": [
+    30,
+    13,
+    30,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "banco",
+   "giro": 0,
+   "dentro": "Hall con cajeros, cajas, oficinas, bóveda",
+   "rapidas": [
+    "maletin",
+    "bomba"
+   ],
+   "botin": "la bóveda, los cajeros"
+  },
+  {
+   "id": "pileta",
+   "nombre": "PILETA Y SAUNA",
+   "tipo": "o",
+   "rect": [
+    -60,
+    -13,
+    30,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "pileta",
+   "giro": 0,
+   "dentro": "Pileta de 16 m, sauna, vestuarios, duchas, bar",
+   "rapidas": [
+    "colina",
+    "duelo"
+   ],
+   "botin": "casilleros"
+  },
+  {
+   "id": "bolera",
+   "nombre": "BOWLING Y JUEGOS",
+   "tipo": "o",
+   "rect": [
+    30,
+    -13,
+    30,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "bolera",
+   "giro": 0,
+   "dentro": "Seis pistas, salón de videojuegos, billares, barra",
+   "rapidas": [
+    "todos",
+    "colina"
+   ],
+   "botin": "caja del salón, premios"
+  },
+  {
+   "id": "clinica",
+   "nombre": "CENTRO MÉDICO",
+   "tipo": "l",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "clinica",
+   "giro": 1,
+   "dentro": "Guardia, consultorios, quirófano",
+   "rapidas": [
+    "duelo"
+   ],
+   "botin": "medicinas"
+  },
+  {
+   "id": "nucleo_0",
+   "nombre": "HALL DE LA TORRE",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "club",
+   "nombre": "CLUB",
+   "tipo": "o",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 0,
+   "y": 0.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "club",
+   "giro": 0,
+   "dentro": "Pista, barra, reservados",
+   "rapidas": [
+    "colina"
+   ],
+   "botin": "caja, bebidas"
+  },
+  {
+   "id": "cine",
+   "nombre": "CINE",
+   "tipo": "o",
+   "rect": [
+    -60,
+    13,
+    30,
+    26
+   ],
+   "nivel": 1,
+   "y": 3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "cine",
+   "giro": 0,
+   "dentro": "Hall con candy bar, dos salas en pendiente, cabina de proyección",
+   "rapidas": [
+    "caza",
+    "duelo"
+   ],
+   "botin": "caja, cabina"
+  },
+  {
+   "id": "gimnasio",
+   "nombre": "GIMNASIO",
+   "tipo": "o",
+   "rect": [
+    -60,
+    -13,
+    30,
+    26
+   ],
+   "nivel": 1,
+   "y": 3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "gimnasio",
+   "giro": 0,
+   "dentro": "Máquinas, ring, vestuarios, ventanal a la pileta",
+   "rapidas": [
+    "duelo"
+   ],
+   "botin": "casilleros"
+  },
+  {
+   "id": "laboratorio",
+   "nombre": "LABORATORIOS",
+   "tipo": "l",
+   "rect": [
+    30,
+    -13,
+    30,
+    26
+   ],
+   "nivel": 1,
+   "y": 3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "laboratorio",
+   "giro": 0,
+   "dentro": "Pasillo vidriado, salas limpias, observación, muestras, esclusa",
+   "rapidas": [
+    "conquista",
+    "bomba",
+    "duelo"
+   ],
+   "botin": "muestras, electrónica"
+  },
+  {
+   "id": "electronica",
+   "nombre": "HIPER ELECTRÓNICA",
+   "tipo": "c",
+   "rect": [
+    30,
+    13,
+    30,
+    26
+   ],
+   "nivel": 1,
+   "y": 3.6,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "electronica",
+   "giro": 0,
+   "dentro": "Salón con pantallas, cámaras, consolas, servicio técnico, depósito",
+   "rapidas": [
+    "duelo",
+    "todos"
+   ],
+   "botin": "electrónica"
+  },
+  {
+   "id": "banco_ofi",
+   "nombre": "OFICINAS DEL BANCO",
+   "tipo": "a",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 1,
+   "y": 3.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "banco",
+   "giro": 1,
+   "dentro": "Cajas de seguridad y bóveda chica",
+   "rapidas": [
+    "maletin"
+   ],
+   "botin": "cajas de seguridad"
+  },
+  {
+   "id": "nucleo_1",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 1,
+   "y": 3.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_b",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "oficinas",
+   "nombre": "OFICINAS",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 1,
+   "y": 3.6,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "oficinas",
+   "giro": 0,
+   "dentro": "Planta abierta, gerencia, reuniones",
+   "rapidas": [
+    "duelo"
+   ],
+   "botin": "computadoras"
+  },
+  {
+   "id": "terraza",
+   "nombre": "TERRAZA JARDÍN",
+   "tipo": "e",
+   "rect": [
+    -60,
+    13,
+    120,
+    26
+   ],
+   "nivel": 2,
+   "y": 7.2,
+   "pisos": 1,
+   "estado": "nuevo",
+   "modulo": "terraza",
+   "giro": 0,
+   "dentro": "Claraboya del patio, jardín, máquinas de aire, tirolesa a la torre chica",
+   "rapidas": [
+    "franco"
+   ],
+   "botin": "mochilas de tiradores"
+  },
+  {
+   "id": "deptos",
+   "nombre": "DEPARTAMENTOS",
+   "tipo": "v",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 2,
+   "y": 7.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deptos",
+   "giro": 1,
+   "dentro": "Dos departamentos completos",
+   "rapidas": [
+    "caza"
+   ],
+   "botin": "lo de cada casa"
+  },
+  {
+   "id": "nucleo_2",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 2,
+   "y": 7.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "hotel_2",
+   "nombre": "HOTEL",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 2,
+   "y": 7.2,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "hotel",
+   "giro": 0,
+   "dentro": "Seis suites",
+   "rapidas": [
+    "caza",
+    "duelo"
+   ],
+   "botin": "valijas, cajas fuertes"
+  },
+  {
+   "id": "obra",
+   "nombre": "PISO EN OBRA",
+   "tipo": "t",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 3,
+   "y": 10.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "obra",
+   "giro": 1,
+   "dentro": "Andamios, nailon, materiales",
+   "rapidas": [
+    "duelo"
+   ],
+   "botin": "herramientas"
+  },
+  {
+   "id": "nucleo_3",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 3,
+   "y": 10.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_c",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "hotel_3",
+   "nombre": "SUITES",
+   "tipo": "v",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 3,
+   "y": 10.8,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "deptos",
+   "giro": 0,
+   "dentro": "Departamentos de alquiler",
+   "rapidas": [],
+   "botin": "lo de cada casa"
+  },
+  {
+   "id": "presidencia",
+   "nombre": "PRESIDENCIA",
+   "tipo": "a",
+   "rect": [
+    6,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 4,
+   "y": 14.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "presidencia",
+   "giro": 0,
+   "dentro": "Despacho, sala de crisis, bóveda privada",
+   "rapidas": [
+    "maletin"
+   ],
+   "botin": "lo más caro"
+  },
+  {
+   "id": "nucleo_4",
+   "nombre": "NÚCLEO",
+   "tipo": "n",
+   "rect": [
+    -6,
+    -13,
+    12,
+    26
+   ],
+   "nivel": 4,
+   "y": 14.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "nucleo_a",
+   "giro": 0,
+   "dentro": "",
+   "rapidas": [],
+   "botin": ""
+  },
+  {
+   "id": "oficinas_4",
+   "nombre": "DIRECCIÓN",
+   "tipo": "a",
+   "rect": [
+    -30,
+    -13,
+    24,
+    26
+   ],
+   "nivel": 4,
+   "y": 14.4,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "oficinas",
+   "giro": 1,
+   "dentro": "Oficinas de la dirección",
+   "rapidas": [],
+   "botin": "computadoras"
+  },
+  {
+   "id": "azotea",
+   "nombre": "AZOTEA Y HELIPUERTO",
+   "tipo": "e",
+   "rect": [
+    -30,
+    -13,
+    60,
+    26
+   ],
+   "nivel": 5,
+   "y": 18.0,
+   "pisos": 1,
+   "estado": "hecho",
+   "modulo": "azotea",
+   "giro": 0,
+   "dentro": "Helipuerto, máquinas de aire",
+   "rapidas": [
+    "franco"
+   ],
+   "botin": ""
+  }
+ ],
+ "pasos": [
+  [
+   "tecnica",
+   "archivo",
+   -30,
+   -6.5,
+   "v",
+   1.8,
+   2.4,
+   "cortafuego"
+  ],
+  [
+   "tecnica",
+   "deposito_super",
+   -45,
+   13,
+   "h",
+   2.4,
+   2.5,
+   "cortafuego"
+  ],
+  [
+   "deposito_super",
+   "cochera_o",
+   -30,
+   20,
+   "v",
+   4.0,
+   2.7,
+   "persiana"
+  ],
+  [
+   "deposito_super",
+   "cochera_o",
+   -30,
+   33,
+   "v",
+   1.6,
+   2.3,
+   "cortafuego"
+  ],
+  [
+   "cochera_o",
+   "cochera_e",
+   0,
+   19.5,
+   "v",
+   6.0,
+   2.7,
+   "persiana"
+  ],
+  [
+   "cochera_o",
+   "cochera_e",
+   0,
+   32.5,
+   "v",
+   6.0,
+   2.7,
+   "persiana"
+  ],
+  [
+   "cochera_e",
+   "muelles",
+   30,
+   20,
+   "v",
+   4.0,
+   2.7,
+   "persiana"
+  ],
+  [
+   "cochera_e",
+   "muelles",
+   30,
+   33,
+   "v",
+   1.6,
+   2.3,
+   "cortafuego"
+  ],
+  [
+   "muelles",
+   "armeria",
+   45,
+   13,
+   "h",
+   2.4,
+   2.5,
+   "blindada"
+  ],
+  [
+   "datos",
+   "armeria",
+   30,
+   6.5,
+   "v",
+   1.8,
+   2.4,
+   "blindada"
+  ],
+  [
+   "nucleo_s",
+   "cochera_o",
+   -3,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "cortafuego"
+  ],
+  [
+   "nucleo_s",
+   "cochera_e",
+   3,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "cortafuego"
+  ],
+  [
+   "archivo",
+   "cochera_o",
+   -18,
+   13,
+   "h",
+   1.4,
+   2.3,
+   "metal"
+  ],
+  [
+   "datos",
+   "cochera_e",
+   18,
+   13,
+   "h",
+   1.4,
+   2.3,
+   "metal"
+  ],
+  [
+   "pileta",
+   "clinica",
+   -30,
+   6.5,
+   "v",
+   1.8,
+   2.4,
+   "vidrio"
+  ],
+  [
+   "pileta",
+   "super",
+   -45,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "metal"
+  ],
+  [
+   "super",
+   "galeria_o",
+   -30,
+   20,
+   "v",
+   5.0,
+   2.8,
+   "persiana"
+  ],
+  [
+   "super",
+   "galeria_o",
+   -30,
+   33,
+   "v",
+   1.6,
+   2.3,
+   "metal"
+  ],
+  [
+   "galeria_o",
+   "galeria_e",
+   0,
+   26,
+   "v",
+   20.0,
+   3.2,
+   "abierto"
+  ],
+  [
+   "galeria_e",
+   "banco",
+   30,
+   20,
+   "v",
+   3.0,
+   2.8,
+   "persiana"
+  ],
+  [
+   "galeria_e",
+   "banco",
+   30,
+   33,
+   "v",
+   1.6,
+   2.3,
+   "blindada"
+  ],
+  [
+   "banco",
+   "bolera",
+   45,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "metal"
+  ],
+  [
+   "club",
+   "bolera",
+   30,
+   6.5,
+   "v",
+   1.8,
+   2.4,
+   "metal"
+  ],
+  [
+   "nucleo_0",
+   "galeria_o",
+   -3,
+   13,
+   "h",
+   2.4,
+   2.6,
+   "vidrio"
+  ],
+  [
+   "nucleo_0",
+   "galeria_e",
+   3,
+   13,
+   "h",
+   2.4,
+   2.6,
+   "vidrio"
+  ],
+  [
+   "clinica",
+   "galeria_o",
+   -18,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "vidrio"
+  ],
+  [
+   "club",
+   "galeria_e",
+   18,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "metal"
+  ],
+  [
+   "gimnasio",
+   "banco_ofi",
+   -30,
+   6.5,
+   "v",
+   1.8,
+   2.4,
+   "vidrio"
+  ],
+  [
+   "gimnasio",
+   "cine",
+   -45,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "metal"
+  ],
+  [
+   "cine",
+   "galeria_o",
+   -30,
+   20,
+   "v",
+   4.0,
+   2.7,
+   "persiana"
+  ],
+  [
+   "galeria_e",
+   "electronica",
+   30,
+   20,
+   "v",
+   4.0,
+   2.7,
+   "persiana"
+  ],
+  [
+   "electronica",
+   "laboratorio",
+   45,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "blindada"
+  ],
+  [
+   "oficinas",
+   "laboratorio",
+   30,
+   6.5,
+   "v",
+   1.8,
+   2.4,
+   "blindada"
+  ],
+  [
+   "nucleo_1",
+   "galeria_o",
+   -3,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "vidrio"
+  ],
+  [
+   "nucleo_1",
+   "galeria_e",
+   3,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "vidrio"
+  ],
+  [
+   "banco_ofi",
+   "galeria_o",
+   -18,
+   13,
+   "h",
+   1.4,
+   2.3,
+   "metal"
+  ],
+  [
+   "oficinas",
+   "galeria_e",
+   18,
+   13,
+   "h",
+   1.4,
+   2.3,
+   "metal"
+  ],
+  [
+   "nucleo_2",
+   "terraza",
+   -3,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "vidrio"
+  ],
+  [
+   "nucleo_2",
+   "terraza",
+   3,
+   13,
+   "h",
+   1.8,
+   2.4,
+   "vidrio"
+  ]
+ ],
+ "cajas": [
+  [
+   "subte",
+   "cochera_o",
+   [
+    -29,
+    34.5,
+    9.5,
+    4.5
+   ]
+  ],
+  [
+   "subte",
+   "cochera_e",
+   [
+    19.5,
+    34.5,
+    9.5,
+    4.5
+   ]
+  ],
+  [
+   "deposito_super",
+   "super",
+   [
+    -59.5,
+    34,
+    4,
+    4.5
+   ]
+  ],
+  [
+   "super",
+   "cine",
+   [
+    -59.5,
+    34,
+    4,
+    4.5
+   ]
+  ],
+  [
+   "cine",
+   "terraza",
+   [
+    -59.5,
+    34,
+    4,
+    4.5
+   ]
+  ],
+  [
+   "muelles",
+   "banco",
+   [
+    55.5,
+    34,
+    4,
+    4.5
+   ]
+  ],
+  [
+   "banco",
+   "electronica",
+   [
+    55.5,
+    34,
+    4,
+    4.5
+   ]
+  ],
+  [
+   "electronica",
+   "terraza",
+   [
+    55.5,
+    34,
+    4,
+    4.5
+   ]
+  ]
+ ],
+ "vertical": [
+  [
+   "Escaleras mecánicas del patio",
+   0,
+   1
+  ],
+  [
+   "Rampa de autos",
+   -1,
+   0
+  ],
+  [
+   "Montacargas del supermercado",
+   -1,
+   0
+  ],
+  [
+   "Dos escaleras al subte",
+   -3,
+   -1
+  ],
+  [
+   "Escalera de emergencia oeste",
+   -1,
+   2
+  ],
+  [
+   "Escalera de emergencia este",
+   -1,
+   2
+  ],
+  [
+   "Tirolesa de la azotea a la terraza",
+   5,
+   2
+  ]
+ ],
+ "salidas": [
+  {
+   "id": "helicoptero",
+   "n": "Helicóptero",
+   "sector": "azotea",
+   "pide": "Llamarlo por radio y aguantar hasta que se pose"
+  },
+  {
+   "id": "tren",
+   "n": "El tren que pasa",
+   "sector": "subte",
+   "pide": "Darle paso desde la sala de señales; para 25 segundos"
+  },
+  {
+   "id": "auto",
+   "n": "Rampa del estacionamiento",
+   "sector": "cochera_e",
+   "pide": "Las llaves de un auto"
+  },
+  {
+   "id": "camion",
+   "n": "Portón de los muelles",
+   "sector": "muelles",
+   "pide": "Que haya corriente: abrir el portón hace ruido"
+  },
+  {
+   "id": "entrada",
+   "n": "Persiana de la entrada",
+   "sector": "galeria_e",
+   "pide": "Sólo abre unos minutos por partida"
+  },
+  {
+   "id": "tirolesa",
+   "n": "Tirolesa de la terraza",
+   "sector": "terraza",
+   "pide": "Nada, pero te ve toda la terraza"
+  }
+ ]
+}

@@ -1,6 +1,10 @@
 # Registro de cambios
 
-## 0.99.10 (en preparación) Partidas rápidas nuevas: menú por modo, reglamento de mapas y la Fábrica de Vidrio Blindado
+## 0.99.10 (en preparación) MERIDIANO, el mapa único, y partidas rápidas por modo
+### MERIDIANO: plano del mapa nuevo
+Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, del que salgan también las partidas rápidas. La Fábrica de Vidrio Blindado se canceló.
+- Plano general con 37 sectores, sus puertas, escaleras y salidas en `data/mundo.json` (`tools/mundo/plano.py`); lámina en `docs/meridiano/`; reglas y estado de obra en `docs/MERIDIANO.md`.
+
 ### Partidas rápidas: primero el modo
 Pedido del dueño (26/12/2026): «Hacé ese nuevo menú partida rápida: elijo el modo y se despliega el mapa y sus configuraciones, yo elijo cuál y qué van a aparecer. Si es 5 V 5 o Bomba o lo que sea.» Sigue `docs/REGLAMENTO_MAPAS.md` §2.
 - **Cuatro pasos siempre a la vista: MODO → MAPA → REGLAS → JUGAR** (`systems/ui/elegir_partida.gd`). Cada modo muestra sólo sus mapas aprobados, y cada mapa sólo las cantidades que admite (de 1 VS 1 a 6 VS 6). Las reglas vienen puestas en lo
