@@ -236,12 +236,16 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 		pouch = (B.chest as Vector3) + f * 0.20 - r * 0.07 - u * 0.12         # portacargador del chaleco
 	var dump: Vector3 = (B.hips as Vector3) - r * 0.20 + f * 0.04 + u * 0.02     # bolsillo de descarte (cadera izquierda)
 	var at_pouch := hand(pouch, -u, f)
+	var de := EQUIPO.de_donde(a, w)                          # el bolsillo de verdad: la palma apoya en la base del cargador que asoma
+	if not de.is_empty():
+		at_pouch = hand(de[0], de[1], de[2])
 	var eje := (wup + wfw * 0.27).normalized() if w.is_pistol else wup           # el de la pistola entra por la empuñadura, que está inclinada
 	var under := hand(mw - eje * (mag_len + 0.02), wfw, eje)
 	var seated := hand(mw - eje * (mag_len - 0.03), wfw, eje)
 	var list2: Array
 	if tactical:
 		list2 = [[0.0, sup], [0.14, at_pouch], [0.32, under], [0.40, seated], [0.48, under], [0.60, hand(dump, -u, f)], [0.74, sup]]
+		res.saco = k > 0.14
 		if k > 0.14 and k < 0.38:
 			res.prop = "mag_p" if w.is_pistol else "mag"
 		elif k >= 0.40 and k < 0.6:
@@ -249,6 +253,7 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 		res.mag_out = k >= 0.33 and k < 0.40             # cambio táctico: saca el viejo y mete el nuevo en el mismo movimiento
 	else:
 		list2 = [[0.0, sup], [0.22, at_pouch], [0.44, under], [0.54, seated]]
+		res.saco = k > 0.22
 		if k > 0.22 and k < 0.52:
 			res.prop = "mag_p" if w.is_pistol else "mag"
 		res.drop = 0.06

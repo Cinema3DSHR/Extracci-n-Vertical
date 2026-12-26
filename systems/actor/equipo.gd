@@ -341,6 +341,143 @@ static func al_costado(a, w: Firearm, lado: float) -> Transform3D:
 
 # ------------------------------------------------------------------------------------------------ íconos
 
+## ------------------------------------------------------------------------ lo que se va gastando
+## CARGADORES EN EL CHALECO: los del fusil que lleva, los suyos de verdad (tools/oliver/cargadores.gd), tantos como le queden y como bolsillos tenga el chaleco.
+## CARGADORES DE PISTOLA, TORNIQUETES, JERINGAS Y VENDAS: vienen en su hueco y cada uno desaparece cuando se usó. Todo sale de lo que de verdad lleva encima.
+static var _carg := {}
+const DE_HUECO := {"torniquete": ["torniquete"], "jeringa": ["inj_life", "inj_adrenaline"], "venda": ["bandage"]}
+
+## Los cargadores del arma `w` en los primeros `n` bolsillos de ese chaleco, en el marco de la columna.
+static func malla_cargadores(w: Firearm, n: int, chaleco: String) -> ArrayMesh:
+	if _carg.is_empty():
+		var r := "res://assets/equipo/oliver/cargadores.res"
+		_carg = (load(r) as Resource).get_meta("cargadores") if ResourceLoader.exists(r) else {"-": []}
+	var po := _bolsillos(chaleco)
+	if not _carg.has(w.id) or po.is_empty() or n <= 0:
+		return null
+	var m := ArrayMesh.new()
+	var ms := w.model.find_children("*", "MeshInstance3D", true, false)
+	for s in _carg[w.id]:
+		var a := []
+		a.resize(Mesh.ARRAY_MAX)
+		var v := PackedVector3Array()
+		var no := PackedVector3Array()
+		var ta := PackedFloat32Array()
+		var uv := PackedVector2Array()
+		var uv2 := PackedVector2Array()
+		for k in mini(n, po.size()):
+			var x: Transform3D = po[k]
+			v.append_array(x * (s[2] as PackedVector3Array))
+			no.append_array(Transform3D(x.basis, Vector3.ZERO) * (s[3] as PackedVector3Array))
+			for i in range(0, s[4].size(), 4):
+				var t: Vector3 = x.basis * Vector3(s[4][i], s[4][i + 1], s[4][i + 2])
+				ta.append_array([t.x, t.y, t.z, s[4][i + 3]])
+			uv.append_array(s[5])
+			if s[6] != null:
+				uv2.append_array(s[6])
+		a[Mesh.ARRAY_VERTEX] = v
+		a[Mesh.ARRAY_NORMAL] = no
+		a[Mesh.ARRAY_TEX_UV] = uv
+		if not ta.is_empty():
+			a[Mesh.ARRAY_TANGENT] = ta
+		if not uv2.is_empty():
+			a[Mesh.ARRAY_TEX_UV2] = uv2
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.surface_set_material(m.get_surface_count() - 1, (ms[s[0]] as MeshInstance3D).get_active_material(s[1]))
+	return m
+
+## Los bolsillos de cargadores de un chaleco, en el marco de la columna: el origen en el centro de la boca, x para afuera, y para abajo.
+static func _bolsillos(chaleco: String) -> Array:
+	var v := func(l): return Vector3(l[0], l[1], l[2])
+	return ROPA.datos().get(chaleco, {}).get("bolsillo", []).map(func(b): return Transform3D(Basis(v.call(b.n), -v.call(b.u), v.call(b.x)), v.call(b.o)))
+static func _chaleco(a) -> String:
+	for m in a.get_meta("mallas", []):
+		if str(m).begins_with("ch_"):
+			return m
+	return ""
+## Cuántos cargadores le quedan a mano para esa arma.
+static func _quedan(w) -> int:
+	if w == null or w.mag_cap() <= 0:
+		return 0
+	var b: int = w.reserve
+	for t in w.reserves:
+		if t != w.ammo_type:
+			b += int(w.reserves[t])
+	return ceili(float(b) / w.mag_cap())
+static func _larga(a) -> Firearm:
+	var w = a.weapon()
+	if w is Firearm and not w.is_pistol:
+		return w
+	return a.weapons.get("primary")
+
+## Pone al día lo que se ve en los bolsillos. `en_la_mano`: el cargador que acaba de sacar.
+static func al_dia(a, en_la_mano := 0) -> void:
+	if a.skel == null or not a.has_meta("mallas"):
+		return
+	var w := _larga(a)
+	var ch := _chaleco(a)
+	var n := clampi(_quedan(w) - (en_la_mano if w == a.weapon() else 0), 0, 3)
+	var k := "%s|%d|%s" % [w.id if w != null else "", n, ch]
+	var at: BoneAttachment3D = a.skel.get_node_or_null("Cargadores")
+	if str(a.get_meta("ve_carg", "")) != k:
+		a.set_meta("ve_carg", k)
+		if at == null:
+			at = BoneAttachment3D.new()
+			at.name = "Cargadores"
+			a.skel.add_child(at)
+			at.bone_name = P + "Spine2"
+			var mi := MeshInstance3D.new()
+			mi.name = "Malla"
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 22.0                        # más lejos no se distinguen
+			mi.set_meta("no_tech", true)
+			at.add_child(mi)
+		(at.get_node("Malla") as MeshInstance3D).mesh = malla_cargadores(w, n, ch) if w != null else null
+	var cu: MeshInstance3D = a.skel.get_node_or_null("oliver_cuerpo")
+	if cu == null or cu.mesh == null or not cu.has_meta("propio"):
+		return
+	var hay_ := {"cargador_pistola": 0}
+	for q in DE_HUECO:
+		hay_[q] = 0
+		for id in DE_HUECO[q]:
+			hay_[q] += a.inventory.count(id)
+	var pi = a.weapons.get("secondary")
+	if pi != null and pi.is_pistol:
+		hay_.cargador_pistola = _quedan(pi) - (en_la_mano if pi == a.weapon() else 0)
+	var bits := 0
+	var i := 0
+	for q in cu.mesh.get_meta("vistas", []):
+		hay_[q[1]] = int(hay_.get(q[1], 0)) - 1
+		if hay_[q[1]] < 0:
+			bits |= 1 << i
+		i += 1
+	if int(cu.get_meta("oculto", -1)) != bits:
+		cu.set_meta("oculto", bits)
+		(cu.material_override as ShaderMaterial).set_shader_parameter("oculto", bits)
+
+## De dónde sale el próximo cargador, en el mundo: [punto por donde se lo agarra, para dónde van los dedos, para dónde mira la palma]; vacío = no lleva ninguno a la vista.
+static func de_donde(a, w: Firearm) -> Array:
+	if a.skel == null or not a.has_meta("mallas"):
+		return []
+	var sk: Skeleton3D = a.skel
+	if not w.is_pistol:
+		var po := _bolsillos(_chaleco(a))
+		if po.is_empty():
+			return []
+		var x := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(P + "Spine2")) * (po[clampi(_quedan(w), 1, po.size()) - 1] as Transform3D)
+		x = x.orthonormalized()
+		return [x * Vector3(0, -0.05, 0), -x.basis.z, x.basis.y]
+	for m in a.get_meta("mallas", []):
+		var l: Array = ROPA.datos().get(m, {}).get("cosas", []).filter(func(q): return q.que == "cargador_pistola")
+		if not l.is_empty():
+			var q: Dictionary = l[clampi(_quedan(w), 1, l.size()) - 1]
+			var piel: Skin = (sk.get_node("oliver_cuerpo") as MeshInstance3D).skin
+			var h := str(piel.get_bind_name(int(q.b[0])))
+			var x := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(h)) * _atadura(sk, h) * ROPA.xf(q.xf)
+			var af := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(h)) * _atadura(sk, h)
+			return [x.origin + af.basis.y.normalized() * 0.05, -af.basis.x.normalized(), -af.basis.y.normalized()]
+	return []
+
 ## Foto de un objeto (assets/equipo o assets/piezas/ic_<id>.webp). Las piezas del equipo se fotografían solas, una vez, con su modelo y su color ("" = el que elegiste).
 static func icono(id: String, col := "") -> Texture2D:
 	if Gear.is_gear(id) and hay():

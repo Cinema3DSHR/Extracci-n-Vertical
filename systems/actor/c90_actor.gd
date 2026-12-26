@@ -1519,8 +1519,16 @@ func _prop_mesh(kind: String) -> MeshInstance3D:
 	add_child(mi)
 	return mi
 
+var _t_dia := 0.0                       ## cada cuánto se repasa lo que se ve en los bolsillos (EQUIPO.al_dia)
+var _saca := false                       ## el cargador nuevo ya está en la mano
 func _update_props(pose: Dictionary) -> void:
 	_ver_objeto()
+	_t_dia -= get_physics_process_delta_time()
+	var saca := bool(pose.get("saco", false))
+	if (_t_dia <= 0.0 or saca != _saca) and model.visible:
+		_t_dia = 0.3
+		_saca = saca
+		EQUIPO.al_dia(self, 1 if saca else 0)
 	# lo que tiene la mano izquierda (cargador nuevo / cartucho): en la palma, a lo largo de la palma
 	var want := str(pose.get("prop", ""))
 	var w := weapon()
