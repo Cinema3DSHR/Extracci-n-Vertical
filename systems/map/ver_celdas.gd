@@ -45,13 +45,15 @@ func _celda(p: Vector3) -> int:
 		return -1
 	return q.x + _d.x * (q.y + _d.y * q.z)
 
-## Por cuadro, con la cámara ya puesta en su lugar.
-func mirar(p: Vector3) -> void:
+## Por cuadro, con la cámara ya puesta en su lugar. true = cambió la lista.
+func mirar(p: Vector3) -> bool:
 	var c := _celda(p)
 	if c == celda:
-		return
+		return false
 	celda = c
+	var antes := lista
 	_poner(_i.decode_u16(c * 2) if c >= 0 else 0)
+	return lista != antes
 
 func todo() -> void:
 	celda = -2

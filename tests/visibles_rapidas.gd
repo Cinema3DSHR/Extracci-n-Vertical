@@ -1,6 +1,7 @@
 extends Node
 ## Qué se dibuja en los mapas de partidas rápidas, sin y con `por_vista` (sólo lo que se puede ver): dibujos, triángulos y comparación de la imagen píxel por píxel.
 ## Mira a los cuatro lados desde las dos bases, el centro de cada zona de captura y puntos al azar, sin rivales y con cinco cerca (2–20 m, delante de la cámara).
+## LUG=18 = cuántos lugares (SEG = tope de segundos). FOV=10 = como por una mira de mucho aumento (lo que falte se nota diez veces más).
 ## GUARDAR=<carpeta> guarda las fotos; REF=<carpeta> las compara con las de otra versión del mapa (p. ej. antes de recortar la geometría).
 ##   MAPA=represa TAM=chico SEM=1 xvfb-run -a godot --rendering-driver opengl3 --resolution 800x360 --path . tests/visibles_rapidas.tscn
 const GameS := preload("res://systems/core/c90_game.gd")
@@ -32,7 +33,7 @@ func _ready() -> void:
 	g.partida.set_process(false); g.partida.set_physics_process(false)
 	await _w(4)
 	g.set_process(false); g.hud_layer.visible = false; g.player.visible = false; g.brazos.visible = false      # sólo el mapa (y los rivales)
-	var cam := Camera3D.new(); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cam.fov = 75; cam.near = .05; cam.far = g.camera.far; add_child(cam); cam.make_current()
+	var cam := Camera3D.new(); cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; cam.fov = float(OS.get_environment("FOV")) if OS.has_environment("FOV") else 75.0; cam.near = .05; cam.far = g.camera.far; add_child(cam); cam.make_current()
 	var m = g.map
 	if m.has_method("_pedir_alta"): m._pedir_alta(true)
 	var en := []
@@ -64,6 +65,7 @@ func _ready() -> void:
 	for z in m.d.captura: lug.append(["zona " + str(z.id), Vector3((z.rect[0] + z.rect[2]) * .5, z.y, (z.rect[1] + z.rect[3]) * .5)])
 	for k in 40: lug.append(["azar", nav.p[rg.randi() % nav.p.size()]])
 	if sem > 0: lug = lug.slice(2 + m.d.captura.size())           # SEM=0: los lugares fijos; otra: sólo al azar
+	if OS.has_environment("LUG"): lug = lug.slice(0, int(OS.get_environment("LUG")))      # para comparar dos versiones: los mismos lugares
 	var refs := 0; var ref_mal := 0; var ref_px := 0
 	var S := []; var mal := 0; var t0 := Time.get_ticks_msec()
 	for l in lug:

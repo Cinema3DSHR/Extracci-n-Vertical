@@ -35,7 +35,9 @@ static func instalado(id: String) -> bool:
 	return FileAccess.file_exists(dir_de(id) + "h/indice.json")
 
 func build() -> void:
-	data_path = dir_de(id_mapa) + "mapa%s.json" % variante
+	data_path = dir_de(id_mapa) + "juego%s.json" % variante             # sólo lo que se usa jugando (tools/mapas/juego_rapidas.py)
+	if not FileAccess.file_exists(data_path):                          # un paquete de antes de la 0.99.9: trae la descripción entera
+		data_path = dir_de(id_mapa) + "mapa%s.json" % variante
 	d = JSON.parse_string(FileAccess.get_file_as_string(data_path))
 	var r: Array = d.rect
 	rect = Rect2(r[0], r[1], r[2], r[3])
@@ -357,6 +359,18 @@ static func _shader(code: String) -> Shader:
 		s.code = code
 		_shaders[code] = s
 	return _shaders[code]
+
+func _armar_sitios() -> Array:
+	var r := []
+	var n := {}
+	for z in d.zonas:
+		var malla := str(z.get("malla", z.id))
+		var k: int = n.get(malla, 0)
+		n[malla] = k + 1
+		if not bool(z.get("esc", false)) and not bool(z.get("movil", false)):
+			var c: Array = z.rect
+			r.append([Rect2(float(c[0]), float(c[1]), float(c[2]) - float(c[0]), float(c[3]) - float(c[1])).grow(0.6), float(z.get("y0", -0.4)) - 0.2, float(z.get("y1", 3.5)) - 0.5, [find_child("P_%s_%d" % [malla, k], true, false)]])
+	return r
 
 ## Mira nocturna (1) o térmica (2): el mapa entero cambia de color (los cuerpos, en luz_viva.gd).
 func mirar_con(v: int, lente := false) -> void:
