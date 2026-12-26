@@ -55,9 +55,11 @@ func _ready() -> void:
 				for i in e.on.size():
 					e.on[i] = 1
 					e.luz[i] = Vector4(1, 1, 1, 1)
+				g.map._repintar(e)
 		g.hud_layer.visible = false
 		cam.global_position = q[1]
 		cam.look_at(q[2])
+		g.map.una_cara(OS.get_environment("UNA") != "")        # el liviano, sin el lado de atrás de cada cara
 		for _i in 10:
 			for w in g.player.weapons.values():
 				w.visible = false

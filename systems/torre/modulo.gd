@@ -33,6 +33,8 @@ static func usar_liviano(si: bool) -> void:
 		soltar_todos()
 	liviano = si
 
+static func tiene_liviano(mid: String) -> bool:
+	return FileAccess.file_exists(RAIZ_L + mid + "/h/indice.json")
 static func hay_liviano() -> bool:
 	return FileAccess.file_exists(RAIZ_L + "h/indice.json")
 
@@ -209,6 +211,7 @@ func _leer_zonas() -> void:
 		return
 	var idx: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f))
 	_tonos = idx.get("tonos", {})
+	una_cara = idx.values().any(func(q): return q.has("una_cara"))
 	for z in d.zonas:
 		var zid := str(z.id)
 		if not idx.has(zid):
@@ -322,6 +325,7 @@ func recibir(esperar := false) -> Array:
 
 ## Color de la luz de un ambiente [prendida, apagada], medido en lo horneado (preparar.py): tiñe personas, armas y puertas.
 var _tonos := {}
+var una_cara := false                    ## las caras miran todas para afuera (mapa liviano): se puede dibujar un solo lado
 var _t_ya := {}
 func tonos(a: int) -> Array:
 	if not _t_ya.has(a):

@@ -745,6 +745,26 @@ func mirar_con(v: int, lente := false) -> void:
 			for p in s.puertas:
 				_tenir_puerta(p)
 
+## El sombreador de un sector. Las caras del mapa liviano están ordenadas (tools/mapas/liviano.py): ahí se puede no dibujar el lado de atrás. De fábrica se dibujan los dos, hasta medirlo en el teléfono.
+static var _una := false
+static var _una_sh := {}
+func _sombra(s: Inst) -> Shader:
+	var b: Shader = _shx if _con_x else _sh
+	if not _una or not s.mod.una_cara:
+		return b
+	if not _una_sh.has(b):
+		var n := Shader.new()
+		n.code = b.code.replace("cull_disabled", "cull_back")
+		_una_sh[b] = n
+	return _una_sh[b]
+func una_cara(si: bool) -> void:
+	if si == _una:
+		return
+	_una = si
+	for s in insts:
+		for q in s.mats:
+			q[0].shader = _sombra(s)
+
 func _elegir_dibujo() -> void:
 	var x: bool = vision > 0 or haces[0][2] > 0.0 or haces[1][2] > 0.0
 	if x == _con_x:
@@ -752,7 +772,7 @@ func _elegir_dibujo() -> void:
 	_con_x = x
 	for s in insts:
 		for q in s.mats:
-			q[0].shader = _shx if x else _sh
+			q[0].shader = _sombra(s)
 
 func _dibujar(s: Inst) -> void:
 	s.nodo = Node3D.new()
@@ -765,7 +785,7 @@ func _dibujar(s: Inst) -> void:
 	for zid in s.mod.orden_z:
 		var z: Dictionary = s.mod.zonas[zid]
 		var m := ShaderMaterial.new()
-		m.shader = _shx if _con_x else _sh
+		m.shader = _sombra(s)
 		_tex_zona(m, z)
 		m.set_shader_parameter("luz", s.luz)
 		var mi := MeshInstance3D.new()

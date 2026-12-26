@@ -2,8 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://7t85tyrnsorq"
+path.s3tc="res://.godot/imported/z04.webp-bc65bef6e1c9e4c09df3583803e4e6d0.s3tc.ctex"
+path.etc2="res://.godot/imported/z04.webp-bc65bef6e1c9e4c09df3583803e4e6d0.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
+
+source_file="res://assets/mapas/liviano/m_bolera/h/z04.webp"
+dest_files=["res://.godot/imported/z04.webp-bc65bef6e1c9e4c09df3583803e4e6d0.s3tc.ctex", "res://.godot/imported/z04.webp-bc65bef6e1c9e4c09df3583803e4e6d0.etc2.ctex"]
 
 [params]
 

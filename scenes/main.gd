@@ -143,6 +143,8 @@ func start_partida(cfg := {}) -> void:
 	await carga.calentar()
 	load("res://systems/torre/modulo.gd").usar_liviano(bool(cfg.get("liviano", false)))      # MERIDIANO con caras planas: sólo en extracción
 	partida = load("res://systems/core/c90_game.gd").new()
+	if cfg.has("medir"):
+		partida.set_meta("medir", true)
 	if cfg.is_empty() or str(cfg.mapa) == "laboratorio":
 		partida.map_script = load("res://systems/map/laboratorio_map.gd")
 		partida.map_estilo = "laboratorio"

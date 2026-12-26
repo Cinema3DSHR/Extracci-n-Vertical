@@ -121,6 +121,10 @@ func equipar(p) -> void:
 	equipado = true
 
 func armar(jugador) -> void:
+	var fijo: bool = juego != null and juego.has_meta("medir")        # AJUSTES › MEDIR: los mismos rivales, con el mismo equipo, en todas las pasadas
+	if fijo:
+		_rng.seed = 77
+		seed(77)
 	yo = HUMANO.new()
 	yo.a = jugador
 	yo.m = self
@@ -160,6 +164,9 @@ func armar(jugador) -> void:
 	var i := 0
 	while i < n:
 		eq += 1
+		if fijo:
+			seed(eq)
+			_rng.seed = eq
 		var g := []
 		var e := RIV.escuadra(n - i, torre.plantas, _rng)
 		for _k in e.gente.size():
@@ -179,6 +186,9 @@ func armar(jugador) -> void:
 				b.cuerpo = "fantasma"
 			_crear_cuerpo(b)
 			await juego.respiro()
+			if fijo:
+				seed(gente.size())
+				_rng.seed = gente.size() * 31 + g.find(b)
 			_ponerle(b, _tela_de(b))
 			await juego.respiro()
 			i += 1
@@ -190,6 +200,9 @@ func _escuadra(g: Array, e: Dictionary) -> void:
 	esc.l = g
 	var niv := clampi(nivel + RIV.ajuste() + PLAN.grado(contrato), 1, 10)
 	var nom: Array = RIV.nombres(g.size(), _rng)
+	if juego != null and juego.has_meta("medir"):               # los nombres no se repiten de una partida a otra: que no cambien lo demás
+		_rng.seed = _eq_max * 7
+		seed(_eq_max * 7)
 	var sig := RIV.sigla(_rng) if g.size() > 1 and _rng.randf() < 0.7 else ""
 	var c: float = PLAN.grado(contrato) / float(PLAN.CONTRATOS.size() - 1)
 	var gr: int = _deben.pop_back() if not _deben.is_empty() else EQ.al_azar(c, RIV.temple(), _rng)

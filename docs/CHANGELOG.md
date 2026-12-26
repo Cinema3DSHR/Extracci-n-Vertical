@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.99.11 MERIDIANO LIVIANO, el mismo edificio con caras planas (sin publicar)
+Pedido del dueño (26/12/2026): probar en MERIDIANO el método de «mapas livianos» de Operación Nexus, sólo en EXTRACCIÓN, para compararlo con el de siempre. Todo en `docs/MERIDIANO_LIVIANO.md`.
+- **EXTRACCIÓN › MAPA COMPLETO / MAPA LIVIANO.** Mismo plano, botín, puertas, rivales y salidas; cambia sólo lo que se dibuja. Es un paquete aparte y se baja sólo si se lo elige. Las partidas rápidas van con el completo.
+- **Cada mueble es una caja o un prisma de pocos lados**; cajones, manijas, teclas, platos, cuadros y zócalos quedan en la imagen. Las bolas del bowling siguen redondas. Entre 20 y 35 % de los triángulos en casi todos los sectores.
+- **Por ahora, prueba con cuatro sectores** (oficinas, restaurante, bowling y banco); el resto se ve como siempre.
+- **Control nuevo** (`tools/mapas/liviano_control.py`): nada que frene puede ser invisible.
+- **Imagen nueva, horneada en Blender al doble de definición**, con cantos biselados en la luz y reflejos en pisos, metales y maderas.
+- **MEDIR compara las dos versiones** en el teléfono, sólo en lugares ya convertidos, y prueba también dibujar un solo lado de cada cara.
+- **Horneado:** las caras que caían en el mismo plano salían negras; ahora se separan 0,3 mm.
+- **Sin probar en el teléfono.**
+
 ## 0.99.10 MERIDIANO, el mapa único, y partidas rápidas por modo
 ### MERIDIANO: plano del mapa nuevo
 Pedido del dueño (26/12/2026, `docs/PEDIDO_COMPLEJO.md`): un solo mapa, nuevo, del que salgan también las partidas rápidas. La Fábrica de Vidrio Blindado se canceló.

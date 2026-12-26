@@ -9,7 +9,7 @@ import glob, gzip, json, math, os, shutil, struct, sys, tarfile, io, time
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
-from scipy.ndimage import distance_transform_edt, maximum_filter1d
+from scipy.ndimage import binary_dilation, distance_transform_edt, maximum_filter1d
 import shapely, shapely.geometry as sg
 from shapely.ops import unary_union
 import mapbox_earcut as earcut
@@ -28,9 +28,11 @@ def giro(p):
     if p.get("r3"):
         a, b = (math.radians(q) for q in p["r3"][:2]); M = M @ np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]]) @ np.array([[math.cos(b), 0, math.sin(b)], [0, 1, 0], [-math.sin(b), 0, math.cos(b)]])
     G = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0.0]]); return G @ M @ G.T
+DIB = ("dib", "cartel")                                                  # lo que se lee: carteles, pantallas, láminas
+def se_lee(o): t = np.sort(o.h * 2); return o.s in DIB and t[1] * t[2] > 0.02
 class Pz:                                                                # una pieza: caja orientada (centro, ejes, medios) y cómo se dibuja
-    __slots__ = ("c", "E", "h", "s", "tag", "g", "m", "p", "perfil", "viva")
-    def __init__(o, c, E, h, s, p): o.c, o.E, o.h, o.s, o.p = np.asarray(c, float), np.asarray(E, float), np.asarray(h, float), s, p; o.tag = p.get("tag", ""); o.g = p.get("g"); o.m = p.get("m", ""); o.perfil = None; o.viva = True
+    __slots__ = ("c", "E", "h", "s", "tag", "g", "m", "p", "perfil", "viva", "fino")
+    def __init__(o, c, E, h, s, p): o.c, o.E, o.h, o.s, o.p = np.asarray(c, float), np.asarray(E, float), np.asarray(h, float), s, p; o.tag = p.get("tag", ""); o.g = p.get("g"); o.m = p.get("m", ""); o.perfil = None; o.viva = True; o.fino = set()
     def puntos(o): return o.c + (np.array([(i, j, k) for i in (-1, 1) for j in (-1, 1) for k in (-1, 1)]) * o.h) @ o.E.T
 def pieza(p):
     s = p["s"]
@@ -78,6 +80,11 @@ def rdp(P, e):
     if len(P) < 3: return P
     a, b = P[0], P[-1]; d = b - a; L = np.linalg.norm(d); q = np.abs(d[0] * (P[:, 1] - a[1]) - d[1] * (P[:, 0] - a[0])) / L if L > 1e-9 else np.linalg.norm(P - a, axis=1); i = int(np.argmax(q))
     return np.vstack([rdp(P[:i + 1], e)[:-1], rdp(P[i:], e)]) if q[i] > e else np.array([a, b])
+def afuera(pf, y):
+    """El radio de afuera de un perfil a la altura y."""
+    a, b = pf[:-1], pf[1:]; q = (np.minimum(a[:, 1], b[:, 1]) <= y + 1e-6) & (np.maximum(a[:, 1], b[:, 1]) >= y - 1e-6); a, b = a[q], b[q]
+    if not len(a): return float(pf[np.argmin(np.abs(pf[:, 1] - y)), 0])
+    d = b[:, 1] - a[:, 1]; t = np.where(np.abs(d) < 1e-6, 0, (y - a[:, 1]) / np.where(np.abs(d) < 1e-6, 1, d)); return float(np.where(np.abs(d) < 1e-6, np.maximum(a[:, 0], b[:, 0]), a[:, 0] + (b[:, 0] - a[:, 0]) * np.clip(t, 0, 1)).max())
 def formas(o, redondo=False):
     """Las caras de la pieza, con los lados justos."""
     s, h = o.s, o.h
@@ -96,7 +103,10 @@ def formas(o, redondo=False):
         R = h[0]; pf = o.perfil if o.perfil[0, 1] <= o.perfil[-1, 1] else o.perfil[::-1]; ab = np.ptp(pf[:, 1]) > 1e-3 and np.linalg.norm(pf[0] - pf[-1]) > 1e-3
         q = rdp(pf, max(0.006, R * 0.10)) if ab else pf; n = 4 if R < 0.05 else 6 if R < 0.12 else 8 if R < 0.45 else 12 if R < 1.3 else 18
         if redondo: n = max(n, 8)
-        if not ab or (np.diff(q[:, 1]) < -0.004).any() or len(q) > (3 if R < 0.05 else 5 if R < .2 else 6): q = np.array([[R, -h[1]], [R, h[1]]]) if h[1] < 0.04 or not ab else np.array([[max(pf[np.abs(pf[:, 1] - y) < 0.16 * h[1] + 0.004, 0].max(initial=R * .5), 1e-5), y] for y in np.linspace(-h[1], h[1], 3 if R < 0.05 else 4)])          # copas y vasos: por fuera, sin el hueco
+        fl = np.nonzero(pf[:, 0] < .4 * R)[0]
+        if ab and R < .07 and len(fl) and 0 < fl[0] and fl[-1] < len(pf) - 1 and pf[0, 0] > .5 * R:                     # copa: base, pie fino y copa
+            a, b = pf[fl[0]], pf[fl[-1]]; return [anillo(o, (pf[0, 0],) * 2, a[1], 4, 0)[::-1]] + tubo_caras(o, [(a[0], a[0], a[1]), (b[0], b[0], b[1])], 3, (False, False)) + tubo_caras(o, [(x, x, y) for x, y in pf[fl[-1]:]], 5, (False, True))
+        if not ab or (np.diff(q[:, 1]) < -0.004).any() or len(q) > (3 if R < 0.05 else 5 if R < .2 else 6): q = np.array([[R, -h[1]], [R, h[1]]]) if h[1] < 0.04 or not ab else np.array([[max(afuera(pf, y), 1e-5), y] for y in np.linspace(-h[1], h[1], 3 if R < 0.05 else 4)])          # copas y vasos: por fuera, sin el hueco
         return tubo_caras(o, [(r, r, y) for r, y in q], n)
     if s == "prisma":
         P = o.p["pts"]; n = len(P); ar = sum(P[k][0] * P[(k + 1) % n][1] - P[(k + 1) % n][0] * P[k][1] for k in range(n)); P = P if ar < 0 else P[::-1]; y = o.p["y0"]; a = np.array([[x, y, z] for x, z in P]); b = a + [0, o.p["h"], 0]
@@ -116,23 +126,23 @@ def hojas(V, F):
         for a in f[1:]: par[r(a)] = r(f[0])
     G = {}
     for i in {i for f in F for i in f}: G.setdefault(r(i), []).append(i)
-    G = [V[q] for q in G.values()]; cada = 1 if len(G) < 40 else 2 if len(G) < 110 else 3 if len(G) < 180 else 4; R = []
+    G = [V[q] for q in G.values()]; cada = 1 if len(G) < 60 else 2 if len(G) < 170 else 3; R = []
     for q in G[::cada]:
-        c = q.mean(0); u, s, vt = np.linalg.svd(q - c, full_matrices=False); t = (q - c) @ vt[0]; a, b = q[np.argmin(t)], q[np.argmax(t)]; w = (q - c) @ vt[1]; an = min(np.ptp(w) / 2 * (1.0, 1.35, 1.6, 1.8)[cada - 1], np.ptp(t) * .4); m = a + (b - a) * 0.45 + (c - (a + b) / 2)
+        c = q.mean(0); u, s, vt = np.linalg.svd(q - c, full_matrices=False); t = (q - c) @ vt[0]; a, b = q[np.argmin(t)], q[np.argmax(t)]; w = (q - c) @ vt[1]; an = min(np.ptp(w) / 2 * (1.0, 1.1, 1.25)[cada - 1], np.ptp(t) * .25); m = a + (b - a) * 0.45 + (c - (a + b) / 2)
         k = np.array([a, m - vt[1] * an, b, m + vt[1] * an]); R += [k, k[::-1]]
     return R
 
 # ------------------------------------------------------------------ qué piezas quedan
 def hosts(L):
     """Todas las caras de caja que pueden llevar algo pintado: centro, normal, dos ejes, medios."""
-    C, N, U, W, Hu, Hw, I = [], [], [], [], [], [], []
+    C, N, U, W, Hu, Hw, I, G, K = [], [], [], [], [], [], [], [], []
     for i, o in enumerate(L):
         if not (o.s in ("box", "cyl") or o.s == "torno" and o.h[1] < 0.03) or not o.viva: continue
         for e, s in CARAS:
             a, b = [(1, 2), (2, 0), (0, 1)][e]
             if o.s != "box" and e != 1 or o.h[a] < 0.03 or o.h[b] < 0.03: continue
-            n = o.E[:, e] * s; C.append(o.c + n * o.h[e]); N.append(n); U.append(o.E[:, a]); W.append(o.E[:, b]); Hu.append(o.h[a]); Hw.append(o.h[b]); I.append(i)
-    return [np.array(q) for q in (C, N, U, W, Hu, Hw, I)]
+            n = o.E[:, e] * s; C.append(o.c + n * o.h[e]); N.append(n); U.append(o.E[:, a]); W.append(o.E[:, b]); Hu.append(o.h[a]); Hw.append(o.h[b]); I.append(i); G.append(o.h[e] * 2); K.append((e, s))
+    return [np.array(q) for q in (C, N, U, W, Hu, Hw, I, G, K)]
 def al_casco(L, redondas, R):
     """Lo apoyado en una pared, un piso o un techo (cuadros, zócalos, llaves, alfombras, plafones): a la foto de esa cara. Y lo chico que toca el piso (ruedas de las sillas)."""
     from shapely.prepared import prep
@@ -142,13 +152,16 @@ def al_casco(L, redondas, R):
     for (e, s), l in PL.items():
         a, b = [(1, 2), (2, 0), (0, 1)][e]; C = np.array([c for c, _ in l]); G = [p.buffer(0.03, join_style=2) for _, p in l]; X = np.array([q.bounds for q in G]); piso = e == 1 and s > 0
         for i, o in enumerate(L):
-            if not o.viva or i in redondas or o.tag in CASCO or o.s == "malla" and len(o.p["f"]) > 40: continue
+            if not o.viva or i in redondas or o.tag in CASCO or o.s == "malla" and len(o.p["f"]) > 40 or piso and o.m == "goma" and o.h.min() * 2 > .055 and o.h[1] * 2 > .08: continue      # (las ruedas de un carrito quedan: sin ellas flota)
             P = o.puntos(); q = (P[:, e, None] - C[None]) * s; t = np.sort(np.ptp(P, 0)); tope = (0.05 if t[2] > 0.5 else 0.035) if piso else 0.05 + (0.02 if t[1] < 0.08 or o.tag == "luminaria" else 0.0); tope = 0.10 if piso and t[2] < 0.10 else tope
-            k = np.nonzero((q.max(0) <= tope) & (q.max(0) > -0.002) & (q.min(0) < 0.025))[0]
+            k = np.nonzero((q.max(0) <= tope) & (q.max(0) > -0.002) & (q.min(0) < 0.025) & (q.min(0) > -0.60))[0]
             if not len(k): continue
             u0, w0, u1, w1 = P[:, a].min(), P[:, b].min(), P[:, a].max(), P[:, b].max(); f = sg.box(u0, w0, u1, w1); ar = max(f.area, 1e-9)
             for j in k:
-                if X[j][0] <= u0 + .01 and X[j][2] >= u1 - .01 and X[j][1] <= w0 + .01 and X[j][3] >= w1 - .01 and G[j].intersection(f).area > 0.97 * ar: o.viva = False; n += 1; break
+                if X[j][0] <= u0 + .01 and X[j][2] >= u1 - .01 and X[j][1] <= w0 + .01 and X[j][3] >= w1 - .01 and G[j].intersection(f).area > 0.97 * ar:
+                    if q[:, j].min() < -0.03 and not any(0.02 < (l[j][0] - c2) * s < 0.5 and (c2 - (P[:, e].min() if s > 0 else P[:, e].max())) * s <= tope and p2.buffer(.03).intersection(f).area > .9 * ar for c2, p2 in PL.get((e, -s), [])): continue
+                    if se_lee(o) and not piso: o.fino.add("todo"); break
+                    o.viva = False; n += 1; break
     return n
 def pegadas(L, redondas):
     """Lo que sobresale poco de una cara más grande se va a la foto. Empieza por lo más chico: lo que queda sigue sirviendo de cara para lo demás."""
@@ -164,9 +177,15 @@ def pegadas(L, redondas):
         if not len(cand): continue
         d = P[None] - H[0][cand][:, None]; nn = (d * H[1][cand][:, None]).sum(2); a = np.abs((d * H[2][cand][:, None]).sum(2)).max(1) - H[4][cand]; b = np.abs((d * H[3][cand][:, None]).sum(2)).max(1) - H[5][cand]
         tam = np.sort(o.h * 2)[::-1]; piso = H[1][cand][:, 1] > 0.9; tope = np.where(piso, 0.035, 0.045) + (0.015 if tam[1] < 0.06 else 0.0); tope = np.where(piso & (tam[0] > 0.9), 0.05, tope)
-        ok = (nn.max(1) <= tope) & (nn.max(1) >= -0.002) & (nn.min(1) < 0.02) & (a < 0.012) & (b < 0.012)
+        ok = (nn.max(1) <= tope) & (nn.max(1) >= -0.002) & (nn.min(1) < 0.02) & (nn.min(1) > -H[7][cand] - 0.012) & (a < 0.012) & (b < 0.012)
         mayor = np.array([np.prod(np.maximum(L[k].h, .002)) for k in H[6][cand]]) >= vol
-        if (ok & mayor).any(): o.viva = False; vivo[i] = False; n += 1
+        k = np.nonzero(ok & mayor)[0]
+        if not len(k): continue
+        if se_lee(o):                                                    # sobre algo mucho más grande queda como lámina propia; si no, su cara va con más detalle
+            q = cand[k[np.argmin((H[4] * H[5])[cand[k]])]]; t = np.sort(o.h * 2)
+            if 4 * H[4][q] * H[5][q] > 3 * t[1] * t[2] and H[1][q][1] < .9: o.fino.add("todo"); continue
+            L[H[6][q]].fino.add(tuple(H[8][q]))
+        o.viva = False; vivo[i] = False; n += 1
     return n
 def hundidas(L):
     """Lo que está entero adentro de una caja maciza."""
@@ -185,7 +204,7 @@ def filas(L, redondas):
     """Cosas seguidas del mismo mueble con el mismo giro: una caja sola, mientras el envoltorio no agregue mucho aire."""
     G = {}
     for i, o in enumerate(L):
-        if o.viva and o.s in ("box", "cyl", "torno", "sph", "cartel") and o.g is not None and i not in redondas and o.tag not in CASCO and not o.p.get("r3") and abs(abs(o.E[1, 1]) - 1) < 1e-3: G.setdefault((o.g, round(math.degrees(math.atan2(o.E[2, 0], o.E[0, 0])) % 90, 1)), []).append(i)
+        if o.viva and o.s in ("box", "cyl", "torno", "sph", "cartel") and o.g is not None and i not in redondas and o.tag not in CASCO and not (o.s in ("cyl", "torno", "sph") and max(o.h[0], o.h[2]) > .07) and not o.p.get("r3") and abs(abs(o.E[1, 1]) - 1) < 1e-3: G.setdefault((o.g, round(math.degrees(math.atan2(o.E[2, 0], o.E[0, 0])) % 90, 1)), []).append(i)
     n = 0
     for (g, a), I in G.items():
         r = math.radians(a); R = np.array([[math.cos(r), 0, -math.sin(r)], [0, 1, 0], [math.sin(r), 0, math.cos(r)]]); B = {}
@@ -277,14 +296,14 @@ def acomodar(s, W):
 def var(t, d, k): return struct.pack("<II", t, len(d) // k) + np.asarray(d, "<f4").tobytes()
 
 _src = open(os.path.join(AQUI, "preparar.py")).read(); exec(_src[_src.index("IMP = "):_src.index("if sys.argv[1]")])          # plantilla .import e importar()
-def hornear(mod, TR, ZF, AF, ID, HO, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray, ppm, chapa):
+def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray, ppm, chapa, RES=None):
     dst = os.path.join(BASE, "liviano", mod, "h"); shutil.rmtree(dst, ignore_errors=True); os.makedirs(dst); n = len(TR); ids = [z["id"] for z in Zs]
     # zona de carga y ambiente de cada cara
     q = cen + nor * 0.05; d = np.array([np.maximum(np.maximum(z["rect"][0] - q[:, 0], q[:, 0] - z["rect"][2]), 0) + np.maximum(np.maximum(z["rect"][1] - q[:, 2], q[:, 2] - z["rect"][3]), 0) + 2 * np.maximum(np.maximum(z["y0"] - q[:, 1], q[:, 1] - z["y1"]), 0) for z in Zs]).T; zn = np.array([ids.index(ZF[i]) if ZF[i] in ids else int(d[i].argmin()) for i in range(n)])
     q = cen + nor * 0.10; d = np.array([np.hypot(np.maximum(np.maximum(a["rect"][0] - q[:, 0], q[:, 0] - a["rect"][2]), 0), np.maximum(np.maximum(a["rect"][1] - q[:, 2], q[:, 2] - a["rect"][3]), 0)) + (3.0 if a.get("ext") else 0) + np.maximum(a["y"] - 0.6 - q[:, 1], 0) * 2 + np.maximum(q[:, 1] - a["y"] - a.get("alto", 3.0) - 0.65, 0) * 2 for a in A]).T; am = np.array([AF[i] if AF[i] is not None and AF[i] >= 0 else int(d[i].argmin()) for i in range(n)])
     # muestras de lo horneado, para las caras que el rayo no encuentra (hojas, bordes)
     a_ = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) / 2; kt = np.repeat(np.arange(len(T)), np.clip((a_ * 500).astype(int), 1, 400)); rn = np.random.default_rng(2).random((len(kt), 2)); fl = rn.sum(1) > 1; rn[fl] = 1 - rn[fl]; w3 = np.stack([1 - rn.sum(1), rn[:, 0], rn[:, 1]], 1); SP = (T[kt] * w3[..., None]).sum(1); arb = cKDTree(SP)
-    def color(tri, w):
+    def color(tri, w, T=T, U=U, Zt=Zt, IMG=IMG):
         r = np.zeros((len(tri), 2, 3), np.float32); uv = (U[tri] * w[..., None]).sum(1)
         for z in np.unique(Zt[tri]):
             m = Zt[tri] == z; r[m, 0] = leer_img(IMG[z][0], uv[m]); r[m, 1] = leer_img(IMG[z][1], uv[m]) if IMG[z][1] is not None else r[m, 0]
@@ -297,7 +316,7 @@ def hornear(mod, TR, ZF, AF, ID, HO, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray
         if max(abs(nn)) <= 0.9999 or ID[i] != "casco" and len(p) <= 6:
             u = t[0, 1] - t[0, 0]
         u = u - nn * (u @ nn); u /= np.linalg.norm(u); v = np.cross(nn, u); x = np.stack([p @ u, p @ v], 1); lo = x.min(0); ux[i], vx[i], o0[i] = u, v, u * lo[0] + v * lo[1] + nn * float(np.mean(p @ nn)); tam[i] = np.ptp(x, axis=0); P2.append((x - lo).reshape(-1, 3, 2))
-    px = np.maximum(np.ceil(tam * (dens := ppm * np.where(np.array([q == "casco" for q in ID]), np.where(nor[:, 1] < -.9, .58, np.where(nor[:, 1] > .9, .78, .84)), np.where(cen[:, 1] > 2.2, .75, 1.0)))[:, None]).astype(int), 2); mg = np.where(px.min(1) > 60, 4, 2); caja = (px + 2 * mg[:, None] + 3) // 4 * 4; tot = 0; idx = {}; tri_t = 0
+    px = np.maximum(np.ceil(tam * (dens := ppm * DE)[:, None]).astype(int), 2); mg = np.where(px.min(1) > 60, 4, 2); caja = (px + 2 * mg[:, None] + 3) // 4 * 4; tot = 0; idx = {}; tri_t = 0
     for z, zid in enumerate(ids):
         K = np.nonzero(zn == z)[0]
         if not len(K): continue
@@ -320,8 +339,17 @@ def hornear(mod, TR, ZF, AF, ID, HO, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray
         for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
             for q in range(0, len(O), 2000000):
                 r = slice(q, q + 2000000); i = II[r]; o = O[r] + (ux[i] * sx + vx[i] * sy) * paso[r]; tr, di = ray.primera(o + nor[i] * SALE, -nor[i], SALE + np.array(HO)[i]); g = (tr >= 0) & ~hoja_[r]
-                if g.any(): p = o[g] + nor[i][g] * (SALE - di[g][:, None]); C[r][g] += color(tr[g], bari(T[tr[g]], p)); val[r][g] += 1
-        g = val > 0; C[g] /= val[g][:, None, None]; osc = g & (C[:, 0].max(1) < 5); fr = np.bincount(II, osc, n) / np.maximum(np.bincount(II, minlength=n), 1); g &= ~(osc & (fr[II] < .7)); B[XY[g, 1], XY[g, 0]] = C[g]; ok[XY[g, 1], XY[g, 0]] = True; bien = np.bincount(II, g, n) / np.maximum(np.bincount(II, minlength=n), 1)
+                if not g.any(): continue
+                p = o[g] + nor[i][g] * (SALE - di[g][:, None]); cc = color(tr[g], bari(T[tr[g]], p)); ne = np.nonzero(cc[:, 0].max(1) < 14)[0]
+                if len(ne):                                              # negro porque ahí se tocan dos caras: vale la otra
+                    sin = np.ones(len(T), bool); sin[tr[g][ne]] = False; so = np.nonzero(sin)[0]; t2, d2 = Rayos(T[so]).primera(o[g][ne] + nor[i][g][ne] * SALE, -nor[i][g][ne], np.full(len(ne), SALE) + np.array(HO)[i][g][ne]); k = (t2 >= 0) & (np.abs(d2 - di[g][ne]) < .006)
+                    if k.any(): c2 = color(so[t2[k]], bari(T[so[t2[k]]], p[ne[k]])); m2 = c2[:, 0].max(1) > cc[ne[k], 0].max(1); cc[ne[k][m2]] = c2[m2]
+                C[r][g] += cc; val[r][g] += 1
+        g = val > 0; C[g] /= val[g][:, None, None]
+        if RES:                                                          # casi negro en el horneado nuevo (se tocan dos piezas) y pintado en el mapa de siempre: vale el de siempre, con su borde
+            nb = np.zeros((H, W), bool); m = g & (C[:, 0].max(1) < 14); nb[XY[m, 1], XY[m, 0]] = True; m = np.nonzero(g & binary_dilation(nb, np.ones((3, 3)), 3)[XY[:, 1], XY[:, 0]] & (C[:, 0].max(1) < 150))[0]
+            if len(m): t2, d2 = RES[0].primera(O[m] + nor[II[m]] * SALE, -nor[II[m]], SALE + np.minimum(np.array(HO)[II[m]], .03)); k = t2 >= 0; m = m[k]; c2 = color(t2[k], bari(RES[1][t2[k]], O[m] + nor[II[m]] * (SALE - d2[k][:, None])), *RES[1:]); k = (c2[:, 0].max(1) > 30) & (c2[:, 0].max(1) > C[m, 0].max(1) * 1.25); C[m[k]] = c2[k]
+        osc = g & (C[:, 0].max(1) < 7); fr = np.bincount(II, osc, n) / np.maximum(np.bincount(II, minlength=n), 1); g &= ~(osc & (fr[II] < .7)); B[XY[g, 1], XY[g, 0]] = C[g]; ok[XY[g, 1], XY[g, 0]] = True; bien = np.bincount(II, g, n) / np.maximum(np.bincount(II, minlength=n), 1)
         m = ~g & (bien[II] < 0.12)
         if m.any():
             _, c = arb.query(O[m] + nor[II[m]] * .01, k=8); c = c.reshape(-1, 8)
@@ -333,10 +361,11 @@ def hornear(mod, TR, ZF, AF, ID, HO, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray
         # malla
         V, UV, CO = [], [], []; ch = []
         for j, i in enumerate(K):
-            t = P2[i].reshape(-1, 2); q = t / np.maximum(tam[i], 1e-9) * px[i] + mg[i]; q = q[:, ::-1] if gira[j] else q; q = (q + P[j]) / [W, H]; p3 = TR[i].reshape(-1, 3); c = np.zeros((len(p3), 4)); c[:, 0] = am[i] / 255; c[:, 3] = 1; V.append(p3); UV.append(q); CO.append(c); ch.append(np.full(len(p3) // 3, chapa is not None and (p3 >= np.array(chapa[:3]) - .06).all() and (p3 <= np.array(chapa[3:]) + .06).all()))
+            t = P2[i].reshape(-1, 2); q = t / np.maximum(tam[i], 1e-9) * px[i] + mg[i]; q = q[:, ::-1] if gira[j] else q; q = ((q + P[j]) / [W, H]).reshape(-1, 3, 2)[:, ::-1].reshape(-1, 2); p3 = TR[i][:, ::-1].reshape(-1, 3);        # al revés: el orden que Godot toma como cara de adelante
+            c = np.zeros((len(p3), 4)); c[:, 0] = am[i] / 255; c[:, 3] = 1; V.append(p3); UV.append(q); CO.append(c); ch.append(np.full(len(p3) // 3, chapa is not None and (p3 >= np.array(chapa[:3]) - .06).all() and (p3 <= np.array(chapa[3:]) + .06).all()))
         V, UV, CO, ch = np.concatenate(V), np.concatenate(UV), np.concatenate(CO), np.concatenate(ch); cab = {a: b for a, b in IX[zid].items() if a not in ("hoja", "fuera", "amb")}
         if ch.any(): o = np.argsort(ch, kind="stable"); V, UV, CO = (q.reshape(-1, 3, q.shape[1])[o].reshape(-1, q.shape[1]) for q in (V, UV, CO)); cab["hoja"] = int(ch.sum())
-        pt = [var(36, V.reshape(-1), 3), var(35, UV.reshape(-1), 2), var(37, CO.reshape(-1), 4)]; raw = b"".join(pt); open(f"{dst}/{zid}.bin", "wb").write(gzip.compress(raw, 9, mtime=0)); cab.update(bytes=len(raw), cortes=[len(q) for q in pt], tri=len(V) // 3, atlas=max(W, H), lados=[W, H], px_m=ppm); idx[zid] = cab; tri_t += len(V) // 3; tot += W * H
+        pt = [var(36, V.reshape(-1), 3), var(35, UV.reshape(-1), 2), var(37, CO.reshape(-1), 4)]; raw = b"".join(pt); open(f"{dst}/{zid}.bin", "wb").write(gzip.compress(raw, 9, mtime=0)); cab.update(bytes=len(raw), cortes=[len(q) for q in pt], tri=len(V) // 3, atlas=max(W, H), lados=[W, H], px_m=ppm, una_cara=1); idx[zid] = cab; tri_t += len(V) // 3; tot += W * H
         med = B[ok].mean(0); B[(B[:, :, 0].sum(2) == 0) & ~ok] = med
         for e, suf, sub, red in ((0, "", 1, 8), (1, "_x", 2, 4)):
             if e and IMG[ids.index(zid)][1] is None: continue
@@ -359,24 +388,29 @@ def modulo(mod, contar=False, ppm=50.0, fuente=None):
     t0 = time.time(); src = os.path.join(BASE, "nightfall", mod); J = json.load(open(src + "/modulo.json")); A = J["ambientes"]; M = json.load(open(f"{BASE}/nf_{mod}/mapa.json")); IX = json.load(open(src + "/h/indice.json")); ZI = [z for z in IX if z != "tonos"]
     # lo horneado
     T, U, Zt, IMG = [], [], [], {}
-    TA = tanda(fuente) if fuente else {}
+    TA = {}; RES = None
+    for q in (fuente or "").split(","): TA.update(tanda(f"{q}/nf_{mod}.tar") if q and os.path.exists(f"{q}/nf_{mod}.tar") else {})      # varias tandas: vale la última
     for k, zid in enumerate(ZI):
         if zid in TA: q = TA.pop(zid); T.append(q[0]); U.append(q[1]); Zt.append(np.full(len(q[0]), k)); IMG[k] = [q[2], q[3]]; continue
         r = alcance.leer(f"{src}/h/{zid}.bin", IX[zid]["cortes"]); T.append(r[0].reshape(-1, 3, 3)); U.append(r[1].reshape(-1, 3, 2)); Zt.append(np.full(len(T[-1]), k))
         if not contar: IMG[k] = [np.asarray(Image.open(f"{src}/h/{zid}{q}.webp").convert("RGB"), np.float32) if os.path.exists(f"{src}/h/{zid}{q}.webp") else None for q in ("", "_x")]
     T, U, Zt = np.concatenate(T).astype(float), np.concatenate(U).astype(float), np.concatenate(Zt); ray = Rayos(T); antes = len(T)
+    if fuente and not contar:                                            # el mapa de siempre, de respaldo
+        q = [(alcance.leer(f"{src}/h/{z}.bin", IX[z]["cortes"]), k, z) for k, z in enumerate(ZI)]; t = np.concatenate([a[0].reshape(-1, 3, 3) for a, _, _ in q]).astype(float); RES = (Rayos(t), t, np.concatenate([a[1].reshape(-1, 3, 2) for a, _, _ in q]).astype(float), np.concatenate([np.full(a[0].size // 9, k) for a, k, _ in q]),
+            {k: [np.asarray(Image.open(p).convert("RGB"), np.float32) if os.path.exists(p) else None for p in (f"{src}/h/{z}.webp", f"{src}/h/{z}_x.webp")] for _, k, z in q})
     # piezas
     L = [q for q in (pieza(p) for p in M["partes"] if not p.get("invis") and p["s"] != "glb" and p.get("m") not in ("vidrio_ext", "vidrio_lab", "agua", "vidrio_pano")) if q is not None]; todas = len(L); OB = [(o.c.copy(), o.E.copy(), o.h.copy()) for o in L]
     red = {i for i, o in enumerate(L) if mod == "m_bolera" and (o.s == "sph" and 0.18 < o.h.max() * 2 < 0.26 or o.m == "goma")}
     ncas = casco(L, M["pisos"]); np_ = al_casco(L, red, ncas) + pegadas(L, red); nh = hundidas(L); nf = filas(L, red); nh += hundidas(L); np2 = al_casco(L, red, ncas) + pegadas(L, red)
     # caras: [triángulos, pieza]
-    TR, ID, ZF, AF, HO = [], [], [], [], []; Zs = [z for z in M["zonas"] if z["id"] in IX]
+    TR, ID, ZF, AF, HO, FI = [], [], [], [], [], {}; Zs = [z for z in M["zonas"] if z["id"] in IX]
     for e, s, c, p, zid, amb in partir(ncas, Zs, A):
         for t in a_3d(e, s, c, p): TR.append(t); ID.append("casco"); ZF.append(zid); AF.append(amb); HO.append(0.05)
     for i, o in enumerate(L):
         if not o.viva: continue
-        for f in formas(o, i in red):
+        for kf, f in enumerate(formas(o, i in red)):
             if len(f) < 3: continue
+            if "todo" in o.fino or o.s == "box" and CARAS[kf] in o.fino: FI[len(TR)] = 1
             t = np.array([[f[0], f[k], f[k + 1]] for k in range(1, len(f) - 1)]); nn = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); L_ = np.linalg.norm(nn, axis=1); t = t[L_ > 1e-8]
             if len(t): TR.append(t); ID.append(o.tag or o.s); ZF.append(None); AF.append(None); HO.append(0.0 if o.s == "malla" and o.tag == "planta" else min(HONDO, max(0.02, .16 if isinstance(o.perfil, str) else 0, (2.4 if isinstance(o.perfil, str) else 1.7) * float(np.abs(o.h * (o.E.T @ (nn[0] / L_[0]))).sum()))) if o.s in ("box", "cartel") else max(.02, float(min(o.h[0], .3)) * 1.1))
     # lo que no sale de ninguna pieza (modelos reales, autos): se queda como está
@@ -413,10 +447,13 @@ def modulo(mod, contar=False, ppm=50.0, fuente=None):
             lib = ~solo.tapa(o[f] + nor[i][f] * 0.004, d[f], l[f] - 0.02); ve[i[f][lib]] = True
     q = np.nonzero(~ve[I] & np.array([k == "casco" for k in ID])[I])[0]          # una pared que Blender sí horneó (se la ve por una puerta o desde otro sector) se queda
     if len(q): tr, _ = ray.primera(O[q] + nor[I[q]] * .01, -nor[I[q]], np.full(len(q), .02)); ve[I[q][tr >= 0]] = True
+    # detalle de cada cara (× --ppm): lo que se lee, 1,8 · muebles a la altura de los ojos, 1,4 · paredes 1,1 · pisos 1 · techos 0,7
+    _, j = cKDTree(P * [1, .02, 1]).query(cen * [1, .02, 1], k=6); y = cen[:, 1][:, None] - P[j, 1]; y = np.where(y > -.2, y, 99).min(1); ca = np.array([k == "casco" for k in ID])
+    DE = np.where(ca, np.where(nor[:, 1] < -.9, .7, np.where(nor[:, 1] > .9, 1.0, 1.1)), np.where((y > .5) & (y < 2.0), 1.4, np.where(y < 2.6, 1.0, .8))); DE[list(FI)] = 1.8
     ocul = int(sum(len(t) for t, v in zip(TR, ve) if not v)); K = np.nonzero(ve)[0]; tri = int(sum(len(TR[i]) for i in K)); cu = {}
     for i in K: cu[ID[i]] = cu.get(ID[i], 0) + len(TR[i])
     print("%-16s %6d → %5d triángulos (−%d ocultos) · piezas %d: %d a la foto, %d adentro, %d en filas · sueltos %d · %.0f s · %s" % (mod, antes, tri, ocul, todas, np_ + np2, nh, nf, nsu, time.time() - t0, " ".join("%s %d" % q for q in sorted(cu.items(), key=lambda q: -q[1])[:9])), flush=True)
     if contar: return antes, tri
-    hornear(mod, [TR[i] for i in K], [ZF[i] for i in K], [AF[i] for i in K], [ID[i] for i in K], [HO[i] for i in K], nor[K], cen[K], ar[K], [next(z for z in Zs if z["id"] == q) for q in ZI], A, IX, T, U, Zt, IMG, ray, ppm, (M.get("salida") or {}).get("hoja")); print("   listo · %.0f s" % (time.time() - t0), flush=True); return antes, tri
+    hornear(mod, [TR[i] for i in K], [ZF[i] for i in K], [AF[i] for i in K], [ID[i] for i in K], [HO[i] for i in K], DE[K], nor[K], cen[K], ar[K], [next(z for z in Zs if z["id"] == q) for q in ZI], A, IX, T, U, Zt, IMG, ray, ppm, (M.get("salida") or {}).get("hoja"), RES); print("   listo · %.0f s" % (time.time() - t0), flush=True); return antes, tri
 if __name__ == "__main__":
-    a = sys.argv[1:]; con = "--contar" in a; arg = lambda k, d: a[a.index(k) + 1] if k in a else d; fu, pm = arg("--fuente", None), float(arg("--ppm", 50)); a = [q for i, q in enumerate(a) if not q.startswith("--") and (i == 0 or a[i - 1] not in ("--fuente", "--ppm"))]; S = [modulo(m, con, pm, f"{fu}/nf_{m}.tar" if fu else None) for m in a]; print("TOTAL %d → %d" % (sum(q[0] for q in S), sum(q[1] for q in S)))
+    a = sys.argv[1:]; con = "--contar" in a; arg = lambda k, d: a[a.index(k) + 1] if k in a else d; fu, pm = arg("--fuente", None), float(arg("--ppm", 50)); a = [q for i, q in enumerate(a) if not q.startswith("--") and (i == 0 or a[i - 1] not in ("--fuente", "--ppm"))]; S = [modulo(m, con, pm, fu) for m in a]; print("TOTAL %d → %d" % (sum(q[0] for q in S), sum(q[1] for q in S)))

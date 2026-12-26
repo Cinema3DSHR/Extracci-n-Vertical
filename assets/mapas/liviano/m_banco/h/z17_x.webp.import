@@ -2,8 +2,18 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://d4kbbsma1khvg"
+path.s3tc="res://.godot/imported/z17_x.webp-d8ca9116828b356204e98797f3448244.s3tc.ctex"
+path.etc2="res://.godot/imported/z17_x.webp-d8ca9116828b356204e98797f3448244.etc2.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
 
 [deps]
+
+source_file="res://assets/mapas/liviano/m_banco/h/z17_x.webp"
+dest_files=["res://.godot/imported/z17_x.webp-d8ca9116828b356204e98797f3448244.s3tc.ctex", "res://.godot/imported/z17_x.webp-d8ca9116828b356204e98797f3448244.etc2.ctex"]
 
 [params]
 

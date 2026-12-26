@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## MEDIR LA TORRE EN EL TELÉFONO (0.99.9, AJUSTES › IMAGEN). Cinco lugares fijos de MERIDIANO (semilla 77), con tres rivales quietos en
-## cada uno, y tres maneras de dibujar: como antes (el piso entero), como ahora (torre_visibles.gd) y como ahora con cada pieza dibujada dos veces, que dice
+## cada uno. Con el mapa liviano bajado (0.99.11): el completo, el liviano y otra vez el completo, así el calor no favorece a ninguno. Sin él, tres maneras de dibujar: como antes (el piso entero), como ahora (torre_visibles.gd) y como ahora con cada pieza dibujada dos veces, que dice
 ## cuánto aguanta el teléfono una torre con el doble de cosas. Cada medida: 1 s para asentar y 4 s contando; ida y vuelta (A B C, C B A), para que el calor no
 ## favorezca a ninguna. FPS = cuadros dibujados ÷ segundos. No usa ni toca lo guardado del jugador. Es una herramienta: se saca cuando no haga falta. Sin class_name.
 
@@ -14,7 +14,14 @@ const LUGARES := [
 	["Cocheras", 2, "m_cochera_e", Vector3(-13, 0, 0), Vector3(14, 0, 0), [Vector3(-6, 0, 3), Vector3(2, 0, -3), Vector3(10, 0, 2)], false, false],
 	["Pasillo de hotel", 8, "hotel", Vector3(10.2, 0, 0), Vector3(29, 0, 0), [Vector3(17, 0, 0.8), Vector3(25, 0, -0.8), Vector3(20, 0, -5)], false, false],
 	["Terraza con mira", 5, "m_terraza", Vector3(-40, 0, 2), Vector3(40, 0, 0), [Vector3(-20, 0, 3), Vector3(0, 0, -3), Vector3(20, 0, 2)], true, false]]
+## Para comparar con el mapa liviano: un lugar de cada uno de los primeros módulos convertidos. Un lugar sin versión liviana no se mide (sería el mismo mapa en las dos columnas).
+const DOS := [
+	["Bowling", 3, "m_bolera", Vector3(-14, 0, -2.9), Vector3(4, 0, -4), [Vector3(-8, 0, 3), Vector3(-2, 0, -1.5), Vector3(4, 0, 4)], false, false],
+	["Banco", 3, "m_banco", Vector3(-8, 0, 4.6), Vector3(3, 0, -3), [Vector3(-4, 0, 3), Vector3(0, 0, 0), Vector3(3, 0, 5)], false, false],
+	["Restaurante", 9, "restaurante", Vector3(12.2, 0, 2.2), Vector3(27, 0, 9), [Vector3(16, 0, 5), Vector3(21, 0, 4), Vector3(25, 0, 9)], false, false],
+	["Oficinas", 16, "oficinas", Vector3(7.5, 0, 7.5), Vector3(16, 0, -5), [Vector3(11, 0, 3), Vector3(14, 0, 2), Vector3(16, 0, -3)], false, false]]
 const MOD := preload("res://systems/torre/modulo.gd")
+var lug: Array = LUGARES
 signal fin
 signal otra(cfg: Dictionary)
 static var pasada := 0                   ## con el mapa liviano bajado: 0 completo · 1 liviano · 2 completo otra vez (así el calor no favorece a ninguno)
@@ -61,15 +68,17 @@ func _medir() -> void:
 	Engine.max_fps = 0
 	var n := 0
 	var dos := MOD.hay_liviano()                             # con el mapa liviano bajado se comparan las dos versiones; si no, las tres maneras de dibujar
+	if dos:
+		lug = (DOS + LUGARES).filter(func(l): return MOD.tiene_liviano(l[2]))
 	if not dos or pasada == 0:
 		datos = {}
 	for vuelta in (1 if dos else vueltas):
-		for i in LUGARES.size():
+		for i in lug.size():
 			_modo(1)                                        # (las copias son hijas de piezas que se van con el piso)
-			await _ir(LUGARES[i], quietos)
-			for q in ([1] if dos else ([0, 1, 2] if vuelta == 0 else [2, 1, 0])):
+			await _ir(lug[i], quietos)
+			for q in (([1, 3, 3, 1] if MOD.liviano else [1]) if dos else ([0, 1, 2] if vuelta == 0 else [2, 1, 0])):
 				n += 1
-				_t.text = "MIDIENDO %d DE %d · %s · no toques la pantalla" % [n + (pasada * LUGARES.size() if dos else 0), LUGARES.size() * (3 if dos else 3 * vueltas), str(LUGARES[i][0]).to_upper()]
+				_t.text = "MIDIENDO %d DE %d · %s · no toques la pantalla" % [n + ([0, 1, 5][pasada] * lug.size() if dos else 0), lug.size() * (6 if dos else 3 * vueltas), str(lug[i][0]).to_upper()]
 				_modo(q)
 				var r: Array = await _contar()
 				if _corta or not is_instance_valid(g):
@@ -77,7 +86,7 @@ func _medir() -> void:
 					pasada = 0
 					fin.emit()
 					return
-				var k := "%d:%d" % [i, int(MOD.liviano) if dos else q]
+				var k := "%d:%d" % [i, (int(MOD.liviano) + int(q == 3)) if dos else q]
 				datos[k] = datos.get(k, []) + [r]
 	_modo(1)
 	Settings.apply()                                        # vuelve el tope de cuadros elegido
@@ -88,7 +97,7 @@ func _medir() -> void:
 		otra.emit(c)
 		return
 	pasada = 0
-	_mostrar(["COMPLETO", "LIVIANO"] if dos else ["ANTES", "AHORA", "EL DOBLE"])
+	_mostrar(["COMPLETO", "LIVIANO", "LIVIANO, UNA CARA"] if dos else ["ANTES", "AHORA", "EL DOBLE"])
 
 func _ir(l: Array, quietos: Array) -> void:
 	var g = juego
@@ -125,6 +134,7 @@ func _modo(q: int) -> void:
 			c.queue_free()
 	_copias.clear()
 	m.por_puertas = q > 0
+	m.una_cara(q == 3)                                      # prueba: el liviano sin dibujar el lado de atrás de cada cara
 	m._rehacer = true
 	if q == 2:
 		for s in m.planta(m.piso):
@@ -182,18 +192,21 @@ func _mostrar(modos: Array) -> void:
 	for m in modos:
 		t.add_child(K.texto(m, 20, K.FUERTE, 700))
 	var tot := [0.0, 0.0, 0.0]
-	for i in LUGARES.size():
-		t.add_child(K.texto(LUGARES[i][0], 26, K.TEXTO, 600))
+	for i in lug.size():
+		t.add_child(K.texto(lug[i][0], 26, K.TEXTO, 600))
 		for q in modos.size():
-			tot[q] += prom(i, q, 0) / LUGARES.size()
+			tot[q] += prom(i, q, 0) / lug.size()
 			t.add_child(K.texto(("%.1f   ·   %d" % [prom(i, q, 0), roundi(prom(i, q, 2))]).replace(".", ","), 26, K.TEXTO, 500))
 	t.add_child(K.texto("Promedio", 26, K.TEXTO, 800))
 	for q in modos.size():
 		t.add_child(K.texto(("%.1f" % tot[q]).replace(".", ","), 30, K.VERDE if q == 1 else K.TEXTO, 800))
 	var peor := []
 	for q in modos.size():
-		peor.append(str(roundi(range(LUGARES.size()).map(func(i): return prom(i, q, 1)).max())))
-	v.add_child(K.texto("El peor tironcito: %s milésimas de segundo.  %s" % [" · ".join(peor), "Triángulos por cuadro: %s" % " · ".join(range(modos.size()).map(func(q): return "%d mil" % roundi(range(LUGARES.size()).map(func(i): return prom(i, q, 3)).max() / 1000.0))) if modos.size() == 2 else "EL DOBLE = lo de ahora con todas las paredes y muebles dibujados dos veces."], 19, K.SUAVE, 500))
+		peor.append(str(roundi(range(lug.size()).map(func(i): return prom(i, q, 1)).max())))
+	v.add_child(K.texto("El peor tironcito: %s milésimas de segundo.  %s" % [" · ".join(peor), "Triángulos por cuadro: %s" % " · ".join(range(modos.size()).map(func(q): return "%d mil" % roundi(range(lug.size()).map(func(i): return prom(i, q, 3)).max() / 1000.0))) if modos[0] == "COMPLETO" else "EL DOBLE = lo de ahora con todas las paredes y muebles dibujados dos veces."], 19, K.SUAVE, 500))
+	var sin := LUGARES.filter(func(l): return not MOD.tiene_liviano(l[2])).map(func(l): return l[0])
+	if modos.size() == 3 and modos[1] == "LIVIANO" and sin.size() > 0:
+		v.add_child(K.texto("Sin medir, porque todavía no tienen versión liviana: %s." % ", ".join(sin), 19, K.SUAVE))
 	v.add_child(K.texto("Sacale una captura a esta pantalla y mandala por el chat.", 24, K.FUERTE, 700))
 	var b := K.boton("VOLVER AL MENÚ", "atras", Vector2(280, 56), "fuerte", 22)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
