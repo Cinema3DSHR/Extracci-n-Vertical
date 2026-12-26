@@ -129,6 +129,7 @@ static func poner(mi: MeshInstance3D, mallas: Array) -> void:
 		if not r.tree_exiting.is_connected(_cerrar):
 			r.tree_exiting.connect(_cerrar)
 		_pedidas[k] = [weakref(mi)]
+		datos()                                    # leído acá: que el hilo nunca lo cargue al mismo tiempo que el juego
 		_tareas[k] = WorkerThreadPool.add_task(_aparte.bind(k, mallas))
 static var _pedidas := {}
 static var _tareas := {}
@@ -153,6 +154,7 @@ static func _cerrar() -> void:
 	for k in _tareas:
 		WorkerThreadPool.wait_for_task_completion(_tareas[k])
 	_tareas.clear()
+	OS.delay_msec(60)                              # el motor avisa que leyó el archivo un instante antes de soltarlo: sin esto, salir justo ahí pisaba memoria ya liberada
 static func trabajando() -> bool:
 	return not _pedidas.is_empty()
 

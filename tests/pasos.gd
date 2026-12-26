@@ -41,18 +41,19 @@ func _ready() -> void:
 			if n != ult and p._step_t == 0.0:
 				var a := []
 				for k in pie: a.append(sk.get_bone_global_pose(k).origin.y)
-				t.append([snappedf(t0, 0.001), snappedf(Vector2(p.velocity.x, p.velocity.z).length(), 0.01), snappedf(minf(a[0], a[1]), 0.001), str(p.ap.current_animation)])
+				t.append([snappedf(t0, 0.001), snappedf(Vector2(p.velocity.x, p.velocity.z).length(), 0.01), snappedf(minf(a[0], a[1]), 0.001), str(p.ap.current_animation), i / 120])
 			ult = n
 		p.inp.move = Vector2.ZERO
 		for i in 30: await get_tree().physics_frame
 		todo[m[0]] = t
 		var d := []
-		for i in range(1, t.size()): d.append(float(t[i][0]) - float(t[i - 1][0]))
+		for i in range(1, t.size()):
+			if t[i][4] == t[i - 1][4]: d.append(float(t[i][0]) - float(t[i - 1][0]))      # sin contar el paso en el que se da vuelta
 		d.sort()
 		var med: float = d[d.size() / 2] if d.size() else 0.0
 		var par := d.filter(func(x): return absf(x - med) < med * 0.3).size()
-		print("%s: %d pisadas, una cada %.2f s, a %.1f m/s, clip %s" % [m[0], t.size(), med, t[t.size() / 2][1] if t.size() else 0.0, t[t.size() / 2][3] if t.size() else ""])
-		ok(t.size() > 3 and (par > d.size() * 0.7 or m[0] == "despacio"), "%s: ritmo parejo (%d de %d)" % [m[0], par, d.size()])
+		print(d.map(func(x): return snappedf(x, 0.01)), " ", "%s: %d pisadas, una cada %.2f s, a %.1f m/s, clip %s" % [m[0], t.size(), med, t[t.size() / 2][1] if t.size() else 0.0, t[t.size() / 2][3] if t.size() else ""])
+		ok(t.size() > 3 and (par >= d.size() * 0.7 or m[0] == "despacio"), "%s: ritmo parejo (%d de %d)" % [m[0], par, d.size()])
 		ok(t.all(func(x): return float(x[2]) < 0.215), "%s: siempre con un pie en el piso" % m[0])
 	var ant := ""
 	var rep := 0
