@@ -7,7 +7,7 @@ Pedido del dueño (26/12/2026): probar en MERIDIANO el método de «mapas livian
 - **Por ahora, prueba con cuatro sectores** (oficinas, restaurante, bowling y banco); el resto se ve como siempre.
 - **Control nuevo** (`tools/mapas/liviano_control.py`): nada que frene puede ser invisible.
 - **Imagen nueva, horneada en Blender al doble de definición**, con cantos biselados en la luz y reflejos en pisos, metales y maderas.
-- **MEDIR compara las dos versiones** en el teléfono, sólo en lugares ya convertidos, y prueba también dibujar un solo lado de cada cara.
+- **MEDIR compara las dos versiones** en el teléfono, sólo en lugares ya convertidos, y prueba también dibujar un solo lado de cada cara. Los rivales de la medición son los mismos en todas las pasadas.
 - **Horneado:** las caras que caían en el mismo plano salían negras; ahora se separan 0,3 mm.
 - **Sin probar en el teléfono.**
 

@@ -8,7 +8,7 @@ Pedido del dueño (26/12/2026): probar el método de «mapas livianos» de Opera
 * `systems/torre/modulo.gd` › `usar_liviano(si)` elige de dónde se lee; un módulo que no tenga versión liviana usa la de siempre. Lo llama `scenes/main.gd` con `cfg.liviano`. Las partidas rápidas van siempre con el completo.
 * En el menú: EXTRACCIÓN → **MAPA COMPLETO / MAPA LIVIANO** (se guarda en `user://menu.cfg`). El liviano es un paquete aparte (`mapa_liviano`) que se baja sólo si se lo pide; necesita también el de MERIDIANO.
 * AJUSTES › IMAGEN › MEDIR: con el liviano bajado mide sólo los lugares que **tienen** versión liviana (Bowling, Banco, Restaurante y Oficinas; los de siempre se suman solos cuando se conviertan) y al pie dice cuáles faltan.
-  Tres columnas: COMPLETO, LIVIANO y LIVIANO, UNA CARA (sin dibujar el lado de atrás). Orden: completo, liviano, completo otra vez.
+  Tres columnas: COMPLETO, LIVIANO y LIVIANO, UNA CARA (sin dibujar el lado de atrás). Orden: completo, liviano, completo otra vez, siempre con los mismos tres rivales y el mismo equipo (`medir` en `incursion.gd`): si no, cada pasada tenía otra cantidad de piezas y la comparación no valía.
 
 ## Cómo se hace un módulo: `tools/mapas/liviano.py`
 `python3 tools/mapas/liviano.py <módulo…> [--contar] [--fuente <carpeta con nf_*.tar>] [--ppm 80]` y después `godot --headless --import`.
@@ -30,9 +30,9 @@ Después mira para todos lados desde los caminos y mide lo que quedó **negro** 
 | Módulo | Triángulos | Imagen en la placa (completo → liviano) |
 |---|---|---|
 | `oficinas` | 54.724 → 16.446 | 9,0 → 9,9 MB |
-| `restaurante` | 73.582 → 20.713 | 7,9 → 9,2 MB |
+| `restaurante` | 73.582 → 20.947 | 7,9 → 9,2 MB |
 | `m_bolera` | 28.383 → 10.569 | 8,6 → 9,0 MB |
-| `m_banco` | 39.846 → 12.266 | 11,2 → 12,8 MB |
+| `m_banco` | 39.846 → 12.350 | 11,2 → 12,8 MB |
 
 * Las llamadas de dibujo casi no bajan: las zonas de carga son las mismas. La ganancia en cuadros por segundo hay que medirla en el teléfono **antes** de convertir los demás.
 * `oficinas`, `restaurante` y `m_bolera` salen del horneado nuevo, a unos 100 px/m, el doble que el del juego: ahí la copia achica, no agranda. `m_banco` sale todavía del horneado del juego (50 px/m).
