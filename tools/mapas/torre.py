@@ -212,6 +212,6 @@ def heli_mod():
     for (x, z) in ((-6.5, 5), (6.5, 5), (-6.5, -5), (6.5, -5)): M.luz("spot", x, z, 5.5, 420, list(FRI), 14, cono=110, a=[0, 1.0, 0]); M.luz("foco", x, z, 0.4, 26, [0.4, 1.0, 0.6], 8)
     M.zona_("Helicóptero", -9, -9, 9, 9, 0.02, 4.2); M.portales = []; M.equipo("A", 0, 0, [(-6, 0)]); M.equipo("B", 0, 0, [(6, 0)]); M.foto("heli", [6.2, 1.7, 7.0], [0, 1.6, 0], 24); M.cerrar(apagada=0); anillo(M, 6.5, 8.0)
 MODULOS = {"base": base, "nucleo_a": lambda: nucleo("a", "HALL DE MÁRMOL", 111, ("marmol", 1.1, "pared_crema"), "piso_marmol", "marmol", deco_a), "nucleo_b": lambda: nucleo("b", "HALL DE OFICINAS", 112, ("friso_azul", 1.1, "pared_gris"), "vinilico_gris", "oficina", deco_b), "nucleo_c": lambda: nucleo("c", "HALL DE SERVICIO", 113, "hormigon", "hormigon_pulido", "obra", deco_c),
-           "oficinas": A.oficinas, "deptos": A.deptos, "hotel": A.hotel, "datos": A.datos, "banco": A.banco, "club": A.club, "obra": A.obra, "deposito": A.archivo, "presidencia": A.gerencia, "clinica": A.clinica, "azotea": azotea, "heli": heli_mod, "puertas": puertas_mod}
+           "oficinas": A.oficinas, "deptos": A.deptos, "hotel": A.hotel, "datos": A.datos, "banco": A.banco, "club": A.club, "restaurante": A.restaurante, "penthouse": A.penthouse, "obra": A.obra, "deposito": A.archivo, "presidencia": A.gerencia, "clinica": A.clinica, "azotea": azotea, "heli": heli_mod, "puertas": puertas_mod}
 if __name__ == "__main__":
     for m in (sys.argv[1:] or MODULOS): MODULOS[m]()

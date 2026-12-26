@@ -191,7 +191,7 @@ def club(d):
     En, Pi, Es, Ba, Pr, Cs, De, Gu, Wc = "Entrada del club", "Pista", "Escenario", "Barra", "Privados", "Casino", "Depósito de bebidas", "Guardarropa", "Baño del club"
     d.pano(En, "O", "empapelado_1"); d.pano(Ba, "O", "listones_2"); d.pano(Pr, "S", "empapelado_1"); d.pano(Cs, "S", "listones_1"); d.pano(Cs, "O", "empapelado_2")
     d.p(En, V.cordones); d.p(En, _pl(1.8, "palmera", "maceta_blanca"), "esquina", n=2); d.p(En, V.cajero); d.afiches(En, "poster_1", "poster_3", "poster_2", marco="oro"); d.p(En, V.butaca, m="cuero_rojo")
-    d.p(Gu, V.perchero, n=3); d.p(Gu, valijas); d.p(Gu, F.escritorio, w=1.2, d=0.6, m="madera_oscura"); d.c(Gu, V.repisa, 1.5, w=1.0)
+    d.p(Gu, V.perchero, n=3); d.p(Gu, valijas); d.c(Gu, V.repisa, 1.5, w=1.0)
     def mesa_alta(M, x, z, y, rot): V.pon(M, [C(0, 0, 1.02, 0.6, 0.04, "madera_oscura"), C(0, 0, 0.03, 0.06, 1.0, "acero_brillo"), C(0, 0, 0, 0.42, 0.03, "acero_brillo"), INV(0, 0, 0, 0.5, 1.06, 0.5)] + V.s_copa(0.12, 0.08, 1.06) + V.s_copa(-0.1, -0.12, 1.06) + V.s_vela(0, 0.02, 1.06), x, z, y, rot); V.hz(M, x, z, y + 1.35, rot, 0, 0.15, 5, VELA_, r_=3.5); F.taburete(M, *_en(x, z, rot, 0.72, 0.1), y, "cuero_rojo"); F.taburete(M, *_en(x, z, rot, -0.7, -0.1), y, "cuero_rojo")
     d.p(Pi, mesa_alta, "centro", (12, 0)); d.p(Pi, mesa_alta, "centro", (21, 2.6)); d.p(Pi, mesa_alta, "centro", (12, -5)); d.p(Pi, mesa_alta, "centro", (20.6, -4)); d.p(Pi, F.sofa, w=2.2, m="cuero_rojo"); d.afiches(Pi, "poster_1", "poster_3", "poster_1")
     # el recital que no terminó: piano abierto con luz, guitarra y cables
@@ -254,6 +254,37 @@ def clinica(d):
     for q, n in ((Sa, 2), (Fa, 1), (Co, 1), (Ps, 1), (Qu, 1), (La, 1), (In, 2), (Te, 1)): d.base(q, rej=n)
     d.salidas()
 
+def restaurante(d):
+    Re, Sa, Ba, Co, Cv, Gu, Wc = "Recepción", "Salón", "Barra de tragos", "Cocina", "Cava", "Guardarropa", "Baño del restaurante"
+    d.pano(Re, "O", "listones_1"); d.pano(Ba, "O", "listones_2")
+    d.p(Re, V.cordones, "centro", (9, 4), n=2); d.p(Re, _pl(1.9, "palmera", "maceta_blanca"), "esquina", n=2); d.p(Re, V.butaca, m="cuero"); d.p(Re, V.perchero); d.p(Re, V.jardinera, w=1.4); d.p(Re, F.comoda, w=1.2, m="madera_oscura"); d.afiches(Re, "pintura_3", "pintura_10", "pintura_4", marco="oro"); d.c(Re, V.reloj, 2.1, k=2); d.c(Re, V.matafuego, 0.9)
+    # Salón: la cena se cortó. Hay un cumpleaños a medio servir, el piano abierto y una valija olvidada al lado del sillón
+    d.p(Sa, V.piano, cerca=(12.4, 7.0)); d.foco(28, VELA_); d.p(Sa, V.carro_servicio, "centro", (24.4, 8.2)); d.p(Sa, V.carro_servicio, "centro", (16.4, 4.0)); d.p(Sa, V.valija_abierta, cerca=(11.8, 12.2), que="plata"); d.foco(14, lej=0.4); d.p(Sa, V.vitrina, w=1.4, cerca=(12, -1)); d.p(Sa, _pl(2.0, "ficus", "maceta_blanca"), "esquina", n=2); d.p(Sa, F.comoda, w=1.4, m="madera_oscura"); d.p(Sa, V.biombo_madera); d.p(Sa, V.jardinera, w=1.6, n=2); d.p(Sa, velas); d.afiches(Sa, "pintura_5", "pintura_1", "pintura_8", marco="oro"); d.ventanas(Sa, "cortinas", "cortina_bordo")
+    d.p(Ba, F.heladera, m="gris_oscuro"); d.p(Ba, F.tacho); d.c(Ba, F.pantalla_pared, 1.5, w=1.2, h=0.7, dib="pan_tele_2", e=12); d.afiches(Ba, "poster_1", "pintura_10")
+    d.p(Co, V.carro_servicio); d.p(Co, V.tubos_gas, n=2); d.p(Co, F.tacho, n=2); d.p(Co, V.carrito); d.p(Co, F.cajas, n=3); d.p(Co, V.baldes, n=2); d.c(Co, V.repisa, 1.5, w=1.2, n=2); d.c(Co, V.reloj, 2.1); d.c(Co, V.matafuego, 0.9); d.afiches(Co, "almanaque_1", "corcho_1", "evacuacion_1"); d.c(Co, V.emergencia, 2.4); d.ventanas(Co, "persiana")
+    d.p(Cv, F.cajas, n=2); d.p(Cv, _tab); d.p(Cv, V.zorra); d.p(Cv, F.botellero, w=1.2); d.afiches(Cv, "pintura_9", marco="oro"); d.c(Cv, V.emergencia, 2.4)
+    d.p(Gu, V.perchero, n=3); d.p(Gu, valijas); d.p(Gu, V.banqueta, w=1.2); d.p(Gu, V.espejo_pie); d.suelo(Gu, V.zapatos, 1)
+    bano(d, Wc, "publico"); d.afiches(Wc, "pintura_7", k=0.8, marco="oro")
+    for q, n in ((Re, 1), (Sa, 2), (Ba, 1), (Co, 2), (Cv, 1), (Gu, 1), (Wc, 1)): d.base(q, rej=n)
+    d.salidas()
+
+def _tab(M, x, z, y, rot): F.taburete(M, x, z, y, "cuero_blanco")
+def penthouse(d):
+    Ha, Ck, Cm, Li, Do, Ve, Bn, Se, La, To = "Hall privado", "Cocina abierta", "Comedor", "Gran living", "Dormitorio principal", "Vestidor", "Baño en suite", "Cuarto seguro", "Lavadero de servicio", "Toilette"
+    d.pano(Ha, "O", "listones_1"); d.p(Ha, V.cordones, "centro", (7.6, 2.6)); d.p(Ha, V.banqueta, w=1.4); d.p(Ha, V.perchero); d.p(Ha, valijas); d.p(Ha, V.espejo_pie); d.afiches(Ha, "pintura_8", "pintura_2", "pintura_7", k=1.2, marco="oro"); d.suelo(Ha, V.zapatos, 1); d.c(Ha, V.camara, 2.5)
+    d.p(Ck, V.isla_cocina, "centro", (12.4, -5.0), w=1.8); d.p(Ck, _tab, "centro", n=2); d.p(Ck, F.tacho); d.p(Ck, F.botellero, w=1.4); d.p(Ck, F.estanteria, w=1.2, cosas="comida", tipo="alacena", m="madera_oscura"); d.c(Ck, V.reloj, 2.1); d.afiches(Ck, "pintura_6", "almanaque_2")
+    d.p(Cm, V.jardinera, w=1.6); d.p(Cm, V.vitrina, w=1.6); d.foco(16); d.p(Cm, V.carro_servicio); d.p(Cm, _pl(2.0, "palmera", "maceta_blanca"), "esquina"); d.p(Cm, F.botellero, w=1.2); d.afiches(Cm, "pintura_3", "pintura_5", marco="oro"); d.ventanas(Cm, "cortinas", "cortina_gris")
+    # Gran living: la fiesta terminó de golpe; el piano, el telescopio y el billar siguen donde estaban
+    d.p(Li, V.piano, cerca=(28.4, 11.4)); d.foco(28, VELA_); d.p(Li, V.billar, "centro", (22.4, 10.6)); d.foco(26, lej=0); d.p(Li, V.telescopio, cerca=(29.2, 8.4)); d.p(Li, lectura, m="tela_terracota", cerca=(16.0, 6.4)); d.p(Li, V.lampara_arco); d.p(Li, V.globo); d.p(Li, V.guitarra); d.p(Li, V.caballete); d.p(Li, V.puff, "centro", n=2, m="cuero_blanco"); d.p(Li, _pl(2.0, "monstera", "maceta_blanca"), "esquina", n=2); d.suelo(Li, V.revistas_piso, 1) if hasattr(V, "revistas_piso") else None; d.afiches(Li, "pintura_10", "pintura_1", "pintura_4", k=1.2, marco="oro"); d.ventanas(Li, "cortinas", "cortina_gris")
+    d.pano(Do, "N", "empapelado_2"); d.p(Do, F.ropero, w=2.2, m="madera_oscura"); d.p(Do, V.espejo_pie); d.p(Do, V.valija_abierta, cerca=(21.4, -12.4), que="plata"); d.foco(16); d.p(Do, V.banqueta, "centro", (24.9, -9.4), w=1.6); d.p(Do, lectura, m="tela_crema"); d.p(Do, F.escritorio, w=1.6, m="madera_oscura"); d.p(Do, V.puff, m="tela_crema"); d.suelo(Do, V.zapatos, 1); d.afiches(Do, "pintura_1", "pintura_6", "pintura_9", marco="oro"); d.ventanas(Do, "cortinas", "cortina_bordo")
+    d.p(Ve, V.espejo_pie); d.p(Ve, V.banqueta, "centro", w=1.0); d.p(Ve, V.valija_parada); d.p(Ve, F.comoda, w=1.0, m="madera_oscura"); d.p(Ve, V.perchero); d.suelo(Ve, V.zapatos, 2)
+    d.p(Bn, V.banera, "pared"); d.p(Bn, _pl(1.2, "palmera", "maceta_blanca"), "esquina"); bano(d, Bn, "casa", "alfombra_persa_3"); d.afiches(Bn, "pintura_7", k=0.8, marco="oro")
+    # Cuarto seguro: alguien durmió acá hace poco
+    d.p(Se, V.catre); d.p(Se, V.ups, n=1); d.afiches(Se, "mapa_mundi_1"); d.c(Se, V.matafuego, 0.9); d.c(Se, V.emergencia, 2.4)
+    d.p(La, V.tabla_planchar); d.p(La, V.canasto); d.p(La, V.tender); bano(d, To, "casa", "alfombra_moderna_3")
+    for q, n in ((Ha, 1), (Ck, 1), (Cm, 1), (Li, 2), (Do, 1), (Ve, 1), (Bn, 1), (Se, 1), (La, 1), (To, 1)): d.base(q, rej=n)
+    d.salidas()
+
 D_ = "dormitorio"
 def subte(d):
     T, Ve, En, De, Se, Ta, Sg, Ba, Ca, Cb, Op, Bo, Be, Mo, Me = "Taller de vía", "Vestuario", "Encomiendas", "Descanso de maquinistas", "Sala de señales", "Tablero", "Seguridad", "Baños", "Café del andén", "Casa de cambio", "Objetos perdidos", "Boletería oeste", "Boletería este", "Molinetes oeste", "Molinetes este"
@@ -288,6 +319,8 @@ RECETAS = {
     "nf_nucleo_a": (nucleo_a, {"Baño": "baño"}), "nf_nucleo_b": (nucleo_b, {"Baño": "baño"}), "nf_nucleo_c": (nucleo_c, {"Baño": "baño"}), "nf_base": (base, {"Puesto de guardia": "oficina"}), "nf_azotea": (azotea, {}),
     "nf_datos": (datos, {"Monitoreo": "oficina"}), "nf_banco": (banco, {"Gerente del banco": "oficina", "Cajas": "oficina"}), "nf_club": (club, {"Baño del club": "baño"}), "nf_obra": (obra, {"Obrador": "oficina"}),
     "nf_deposito": (deposito, {"Despacho": "oficina", "Vestuario": "baño"}), "nf_presidencia": (presidencia, {"Secretaría": "oficina", "Despacho presidencial": "oficina", "Suite privada": D_, "Baño privado": "baño"}),
+    "nf_restaurante": (restaurante, {"Baño del restaurante": "baño"}),
+    "nf_penthouse": (penthouse, {"Gran living": "living", "Cocina abierta": "cocina", "Dormitorio principal": D_, "Baño en suite": "baño", "Toilette": "baño"}),
     "nf_clinica": (clinica, {"Consultorio": "oficina"}),
     "nf_m_subte": (subte, {"Vestuario": "baño", "Descanso de maquinistas": "cocina", "Baños": "baño", "Seguridad": "oficina"}),
 }
