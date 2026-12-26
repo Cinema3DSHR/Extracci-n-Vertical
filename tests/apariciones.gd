@@ -53,7 +53,6 @@ func _ready() -> void:
 		p.modo = m
 		p._reap.clear()
 		p.zonas.clear()
-		p._usados.clear()
 		p.preparar(g)
 		for i in p.gente.size():
 			var b = p.gente[i]

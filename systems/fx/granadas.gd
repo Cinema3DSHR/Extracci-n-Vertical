@@ -153,7 +153,7 @@ func _aturde(p: Vector3) -> void:
 func _afuera(a) -> bool:
 	return not a.visible and a.process_mode == Node.PROCESS_MODE_DISABLED
 func _amigo(a) -> bool:
-	return a != quien and is_instance_valid(quien) and quien is Actor and a.team == quien.team and a.team != 0
+	return a != quien and is_instance_valid(quien) and preload("res://systems/map/c90_shots.gd").amigos(quien, a)
 
 # ------------------------------------------------------------------------------------------------ fuego
 

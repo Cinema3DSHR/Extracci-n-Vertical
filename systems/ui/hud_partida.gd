@@ -14,6 +14,7 @@ var _avisos: Array = []                      ## [texto, color, segundos]
 var _lista: Array = []                       ## bajas: [quién, col, víctima, col, cabeza, segundos]
 var _mapa: Mapita
 var _t := 0.0
+var _consigna := ["", 0.0]                        ## qué hay que hacer, los primeros segundos: [frase, cuánto le queda]
 var _caido := {}                             ## {por, arma, t}
 var _final: Control
 var _med                                      ## medallas de las bajas (sólo partidas rápidas)
@@ -29,7 +30,8 @@ func _ready() -> void:
 	_mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mapa.clip_contents = true
 	add_child(_mapa)
-	_avisos = [[str(p.cfg.n), K.FUERTE, 4.0]]
+	_avisos = [[str(p.cfg.n), K.FUERTE, 5.0]]
+	_consigna = [str(p.cfg.get("que", "")), 7.0]
 	if p.medallas != null:
 		_med = MEDUI.new()
 		add_child(_med)
@@ -59,6 +61,7 @@ func _process(dt: float) -> void:
 		l[5] -= dt
 	_avisos = _avisos.filter(func(a): return a[2] > 0.0)
 	_lista = _lista.filter(func(a): return a[5] > 0.0)
+	_consigna[1] -= dt
 	if _med:
 		juego.hud.alto_carteles(0.795 if not _med.visible else (0.69 if _caido.is_empty() else 0.56))
 	queue_redraw()
@@ -67,6 +70,10 @@ func _reloj() -> String:
 	var s: float = p.tiempo
 	if p.modo == "bomba":
 		s = p.ronda.get("bt", 0.0) if p.ronda.get("estado") == "plantada" else p.ronda.get("t", 0.0)
+	elif p.regla != null:
+		s = p.regla.reloj()
+	elif p.subita:
+		return "SÚBITA"
 	return "%d:%02d" % [int(s) / 60, int(s) % 60]
 
 func _draw() -> void:
@@ -79,16 +86,15 @@ func _draw() -> void:
 		K.bloque(self, Rect2(cx - 132, 8, 264, 34), Color(K.NOCHE, 0.62))
 		K.bloque(self, Rect2(cx - 132, 41, 92, 2), K.AZUL)
 		K.bloque(self, Rect2(cx + 40, 41, 92, 2), K.ROJO)
-		K.pinta(self, _reloj(), Vector2(cx, 33), 24, K.TEXTO if p.tiempo > 30.0 else K.ROJO, 1, 600)
+		K.pinta(self, _reloj(), Vector2(cx, 33), 24, K.TEXTO if (p.regla.reloj() if p.regla != null else p.tiempo) > (30.0 if p.vuelve_solo() else 10.0) else K.ROJO, 1, 600)
 		if p.equipos():
 			K.pinta(self, str(int(p.puntos[1])), Vector2(cx - 86, 35), 28, K.AZUL, 1, 700)
 			K.pinta(self, str(int(p.puntos[2])), Vector2(cx + 86, 35), 28, K.ROJO, 1, 700)
 		else:
 			var t: Array = p.tabla()
-			var v := func(b) -> int: return p.segundos_presa(b) if p.modo == "caza" else b.bajas
-			K.pinta(self, str(v.call(p.yo)), Vector2(cx - 86, 35), 28, K.FUERTE, 1, 700)
+			K.pinta(self, str(p.valor(p.yo)), Vector2(cx - 86, 35), 28, K.FUERTE, 1, 700)
 			var otro = t[0] if t[0] != p.yo else t[1]
-			K.pinta(self, str(v.call(otro)), Vector2(cx + 86, 35), 28, K.ROJO, 1, 700)
+			K.pinta(self, str(p.valor(otro)), Vector2(cx + 86, 35), 28, K.ROJO, 1, 700)
 	# ---- zonas
 	var zs: Array = p.zonas if p.modo in ["conquista", "vagones"] else p.zonas_vivas()
 	var vivas: Array = p.zonas_vivas()
@@ -98,6 +104,15 @@ func _draw() -> void:
 		_rombo(c, 15.0, z, z in vivas)
 	# ---- marcas en el mundo
 	var cam: Camera3D = juego.camera
+	var pr2: Dictionary = p.colina_proxima()
+	if not pr2.is_empty():
+		_marca(cam, pr2.c + Vector3(0, 1.9, 0), "", Color(1, 1, 1, 0.75), {}, "reloj")
+	if p.regla != null:
+		for q in p.regla.marcas():
+			if q.get("chica", false):
+				_marca_chica(cam, q)
+			else:
+				_marca(cam, q.p, str(q.get("letra", "")), q.col, {}, str(q.get("icono", "")))
 	for z in vivas:
 		_marca(cam, z.c + Vector3(0, 1.9, 0), str(z.id), K.AZUL if z.duenio == 1 else (K.ROJO if z.duenio == 2 else K.TEXTO), z)
 	if p.modo == "bomba":
@@ -152,6 +167,12 @@ func _draw() -> void:
 		K.pinta(self, "LLEVÁS EL MALETÍN · VOLVÉ A TU BASE", Vector2(cx, 96), 18, K.FUERTE, 1, 600)
 	elif p.modo == "caza" and p.presa == p.yo:
 		K.pinta(self, "SOS LA PRESA · AGUANTÁ", Vector2(cx, 96), 18, K.FUERTE, 1, 600)
+	else:
+		var fr: Array = p.regla.frase() if p.regla != null else []
+		if _consigna[1] > 0.0 and _consigna[0] != "":
+			fr = [_consigna[0], K.TEXTO]
+		if not fr.is_empty():
+			K.pinta(self, fr[0], Vector2(cx, 96), 18, fr[1], 1, 600)
 	# ---- barra de tomar / plantar
 	var pr := -1.0
 	var tx := ""
@@ -176,6 +197,8 @@ func _draw() -> void:
 		K.bloque(self, Rect2(cx - 190, s.y * 0.60 - 1, 380, 2), K.ROJO)
 		K.pinta(self, "TE BAJÓ %s" % str(_caido.por).to_upper(), Vector2(cx, s.y * 0.60 + 32), 26, K.TEXTO, 1, 700)
 		var q2: String = "ESPERÁ LA PRÓXIMA RONDA" if p.modo == "bomba" else "VOLVÉS EN %d" % maxi(int(ceil(p.yo.reaparece_t)), 0)
+		if p.regla != null and p.regla.caido() != "":
+			q2 = p.regla.caido()
 		if str(_caido.arma) != "":
 			q2 = "%s   ·   %s" % [str(Firearm.all_stats().get(_caido.arma, {}).get("name", _caido.arma)), q2]
 		K.pinta(self, q2, Vector2(cx, s.y * 0.60 + 62), 19, K.SUAVE, 1, 500)
@@ -192,6 +215,14 @@ func _rombo(c: Vector2, r: float, z: Dictionary, viva: bool) -> void:
 	if z.pelea and fmod(_t, 0.5) < 0.25:
 		K.figura(self, "_rombo_l", q.grow(1.5), K.FUERTE)
 	K.pinta(self, str(z.id), c + Vector2(0, 6), 17, Color.WHITE if viva else Color(1, 1, 1, 0.6), 1, 700)
+
+## Marca que sólo se ve si está en cuadro, sin pegarse al borde (las chapas: puede haber varias).
+func _marca_chica(cam: Camera3D, m: Dictionary) -> void:
+	if cam.is_position_behind(m.p):
+		return
+	var q := cam.unproject_position(m.p)
+	var d: float = (m.p as Vector3).distance_to(cam.global_position)
+	K.pinta_icono(self, str(m.icono), q, clampf(46.0 - d, 20.0, 34.0), Color(m.col, clampf(1.6 - d / 26.0, 0.45, 1.0)))
 
 ## Marca de un objetivo: donde está, o pegada al borde de la pantalla si queda fuera de cuadro.
 func _marca(cam: Camera3D, w: Vector3, letra: String, col: Color, z := {}, icono := "") -> void:
@@ -257,11 +288,14 @@ func _termino(r: Dictionary) -> void:
 	tab.add_theme_constant_override("h_separation", 34)
 	tab.add_theme_constant_override("v_separation", 5)
 	_final.add_child(tab)
-	for h in ["JUGADOR", "EQUIPO", "BAJAS", "CAÍDAS", "PUNTOS"]:
+	var col2 := "EQUIPO" if p.equipos() else ("ARMA" if p.modo == "armas" else ("DE PRESA" if p.modo == "caza" else "PUESTO"))
+	for h in ["JUGADOR", col2, "BAJAS", "CAÍDAS", "PUNTOS"]:
 		tab.add_child(K.texto(h, 15, K.SUAVE, 500))
-	for b in p.tabla():
+	var tb: Array = p.tabla()
+	for b in tb:
 		var cb := _col(b)
-		for v in [b.nombre, ("AZUL" if b.eq == 1 else "ROJO") if p.equipos() else "—", str(b.bajas), str(b.muertes), str(b.puntos)]:
+		var v2: String = ("AZUL" if b.eq == 1 else "ROJO") if p.equipos() else (str(p.valor(b)) + (" S" if p.modo == "caza" else "") if p.modo in ["armas", "caza"] else str(tb.find(b) + 1))
+		for v in [b.nombre, v2, str(b.bajas), str(b.muertes), str(b.puntos)]:
 			tab.add_child(K.texto(v, 20, cb if v == b.nombre else K.TEXTO, 700 if b == p.yo else 500))
 	if r.has("medallas"):
 		var v := MEDUI.Vitrina.new()

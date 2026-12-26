@@ -35,6 +35,7 @@ var err1 := 0.022
 var vista := 34.0
 var pausa_k := 1.0
 var contra_jugador := 1.7
+var solo_filo := false                  ## JUEGO DE ARMAS, último escalón: va al cuerpo a cuerpo con el cuchillo
 
 # lo que sabe
 var blanco = null                       ## otro bot (o el del jugador)
@@ -235,7 +236,7 @@ func tick(dt: float) -> void:
 		_piensa = paso
 	var fw: Vector3 = a.aim_world()
 	var w = a.weapon()
-	if a.current == "fists" or w == null:
+	if (a.current == "fists" or w == null) and not solo_filo:
 		a.equip("primary")
 	if w != null and w.mag == 0 and not w.reloading:
 		if w.reserve <= 0:
@@ -330,6 +331,12 @@ func _libre(q: Vector3) -> bool:
 
 func _pelear(dt: float, dir: Vector3, dist: float, fw: Vector3, w) -> void:
 	var inp = a.inp
+	if solo_filo:
+		if m.transcurrido > _ir_t or ri >= ruta.size():
+			_ir(blanco.pos() if ve else ult)
+		_andar(dt, inp)
+		inp.melee = ve and dist < 1.7
+		return
 	if _cubre_t > 0.0 or bool(orden.get("urgente", false)):
 		_andar(dt, inp)
 	else:
@@ -366,6 +373,8 @@ func _pelear(dt: float, dir: Vector3, dist: float, fw: Vector3, w) -> void:
 	var ang := acos(clampf(Vector3(dir.x, 0, dir.z).normalized().dot(fw), -1.0, 1.0))
 	if ang > maxf(0.09, 0.45 / maxf(dist, 1.0)):
 		return
+	if SHOTS.fuego_amigo == 1 and _compa_en_medio(dir, dist):       # con fuego amigo no tira a través de un compañero
+		return
 	_raf -= dt
 	if _raf <= 0.0:
 		_raf = randf_range(0.22, 0.55) if dist > 9.0 else randf_range(0.45, 0.9)
@@ -379,6 +388,16 @@ func _pelear(dt: float, dir: Vector3, dist: float, fw: Vector3, w) -> void:
 
 # ------------------------------------------------------------------------------------------------ simulado (lejos y sin verse)
 
+func _compa_en_medio(dir: Vector3, dist: float) -> bool:
+	var u := dir / maxf(dist, 0.01)
+	for o in m.gente:
+		if o != self and o.vivo and o.eq == eq and o.a != null:
+			var d: Vector3 = o.pecho() - ojo()
+			var k := d.dot(u)
+			if k > 0.3 and k < dist and (d - u * k).length() < 0.55:
+				return true
+	return false
+
 func lejos(dt: float) -> void:
 	_piensa -= dt
 	if _piensa <= 0.0:
@@ -386,7 +405,7 @@ func lejos(dt: float) -> void:
 		_piensa = randf_range(0.3, 0.42)
 	var p: Vector3 = a.global_position
 	if not ve and ri < ruta.size():
-		var falta := 2.75 * dt * (1.0 if alerta <= 0.0 else 0.8)
+		var falta: float = 2.75 * dt * (1.0 if alerta <= 0.0 else 0.8) * a.lastre
 		while falta > 0.0 and ri < ruta.size():
 			var d := ruta[ri] - p
 			var l := Vector2(d.x, d.z).length()                # en planta: al pie de una escalera el punto y el escalón no tienen la misma altura
@@ -405,6 +424,19 @@ func lejos(dt: float) -> void:
 	a.velocity = Vector3.ZERO
 	if not ve or blanco == null or visto_t < reac:
 		return
+	if solo_filo:                                              # corre hacia él y, cuando llega, lo apuñala
+		var hasta: Vector3 = blanco.pos()
+		if hasta.distance_to(p) > 1.4:
+			var i: int = nav.cerca(p.move_toward(hasta, 3.4 * dt))
+			if i >= 0:
+				a.global_position = p.move_toward(nav.p[i] if hasta.distance_to(p) > 3.0 else hasta, 3.4 * dt)
+			return
+		a.protegido = 0.0
+		if blanco.activo or blanco.es_jugador:
+			blanco.a.take_damage({"damage": 120.0, "type": "knife", "zone": "torso", "bone": "mixamorig_Spine1", "point": blanco.pecho(), "dir": (hasta - p).normalized(), "shooter": a, "force": 2.0, "anim": "stab"})
+		else:
+			blanco.herido_lejos(120.0, self)
+		return
 	var dir: Vector3 = blanco.pecho() - ojo()
 	a.aim_dir = Vector2(dir.x, -dir.z).normalized()
 	_lejos_t -= dt
@@ -412,6 +444,9 @@ func lejos(dt: float) -> void:
 		return
 	_lejos_t = randf_range(0.45, 0.95) * pausa_k
 	var w = a.weapon()
+	a.protegido = 0.0                                          # el que tira deja de estar protegido, también de lejos
+	if SHOTS.fuego_amigo == 1 and _compa_en_medio(dir, dir.length()):
+		return
 	if w != null:
 		SONS.disparo(a, w, ojo())
 	var dist := dir.length()
@@ -428,7 +463,7 @@ func lejos(dt: float) -> void:
 		blanco.herido_lejos(randf_range(26.0, 58.0), self)
 
 func herido_lejos(dano: float, por) -> void:
-	if not vivo:
+	if not vivo or (a.protegido > 0.0 and m.ap != null):
 		return
 	a.health -= dano * PROTE.simulada(a, por.a.weapon() if por.a != null else null, pos().distance_to(por.pos()), dano)
 	alerta = 5.0

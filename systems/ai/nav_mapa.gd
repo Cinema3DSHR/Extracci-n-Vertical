@@ -86,6 +86,27 @@ func _una_sola_zona() -> void:
 		if grupo[s] != gana and not a.is_point_disabled(s):
 			a.set_point_disabled(s, true)
 
+## Metros caminando desde un lugar hasta cada punto (1e6 = no se llega). Una pasada por la red, en orden de llegada: para elegir dónde se aparece y medir lados.
+func distancias(desde: Vector3) -> PackedFloat32Array:
+	var d := PackedFloat32Array()
+	d.resize(p.size())
+	d.fill(1e6)
+	var i := cerca(desde)
+	if i < 0:
+		return d
+	d[i] = 0.0
+	var cola := PackedInt32Array([i])
+	var k := 0
+	while k < cola.size():
+		var u := cola[k]
+		k += 1
+		for j in a.get_point_connections(u):
+			var n := d[u] + p[u].distance_to(p[j])
+			if n < d[j] - 0.05 and not a.is_point_disabled(j):
+				d[j] = n
+				cola.append(j)
+	return d
+
 static func _celda(q: Vector3) -> Vector3i:
 	return Vector3i(floori(q.x / CELDA), roundi(q.y / 1.0), floori(q.z / CELDA))
 
