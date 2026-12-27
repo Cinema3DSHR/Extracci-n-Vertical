@@ -172,9 +172,9 @@ static func _pone(mi: MeshInstance3D, m: ArrayMesh) -> void:
 ## 0 = entera … 3 = la más liviana. Si todavía no están armadas, queda la entera hasta que estén.
 static func nivel(mi: MeshInstance3D, n: int) -> void:
 	mi.set_meta("nivel", n)
-	var m: ArrayMesh = mi.get_meta("entera", null)
-	if m == null:
+	if not mi.has_meta("entera"):                 # todavía sin vestir
 		return
+	var m: ArrayMesh = mi.get_meta("entera")
 	if n > 0:
 		if m.has_meta("niveles"):
 			m = m.get_meta("niveles")[n - 1]
