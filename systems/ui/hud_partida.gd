@@ -269,11 +269,17 @@ static func lo_tuyo(der: Control, r: Dictionary) -> void:
 		return
 	var sube: bool = int(e.nivel) > int(e.antes)
 	der.add_child(K.texto("%s   +%d XP%s" % [e.n, int(e.gano), "   ·   NIVEL %d" % int(e.nivel) if sube else ""], 20, K.VERDE if sube else K.AZUL, 700))
+	var pu := 0
+	for lv in r.get("niveles", []):
+		pu += HAB.premio(int(lv))
+	if pu > 0:
+		der.add_child(K.texto("+%s DE HABILIDAD" % HAB.en_puntos(pu).to_upper(), 20, K.FUERTE, 700))
 	var q := DATOS.cual(str(r.modo))
 	var d := DATOS.de(q)
 	der.add_child(K.texto("PROMEDIO %s   ·   %d bajas, %d muertes" % [DATOS.kdr_texto(q), int(d.b), int(d.m)], 18, K.SUAVE, 600))
 
 const DATOS := preload("res://systems/modes/datos.gd")
+const HAB := preload("res://systems/actor/habilidades.gd")
 func _termino(r: Dictionary) -> void:
 	_caido = {}
 	_mapa.visible = false

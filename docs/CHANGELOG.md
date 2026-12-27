@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.99.18 Puntos de habilidad (27/12/2026)
+Dueño: «¿se paga con experiencia y te las quita? No debería; esos puntos se obtienen subiendo experiencia, obvio».
+- El árbol se paga con **puntos de habilidad**, que se ganan al subir de nivel: 1 por nivel hasta el 10, 2 hasta el 20… 5 hasta el 50 (149 en total), y después uno cada 1.500 XP. La experiencia no se gasta. Cada paso cuesta 1, 1, 1, 2, 2, 2, 3, 3, 3 y 4
+  (22 una habilidad entera) y sigue pidiendo nivel. Lo que ya se subió con la 0.99.17 queda.
+- TU OPERADOR dice cuántos puntos hay y cuánta experiencia falta para los próximos; el final de la partida avisa los ganados.
+- **Verificado en el contenedor. Sin probar en el teléfono.**
+
 ## 0.99.17 Tu operador mejora: habilidades, especialidades y rivales según tu promedio (27/12/2026)
 Dueño: «¿hay un árbol de mejora? ¿y funcionan las especialidades?… realistas como el radar, trampas, uno que escucha mejor, el rápido, el que tiene un espacio más pero va más lento… si uso más radar gano más exp para eso… los bots
 lo mismo aprenden y mejoran… ir variando según mi promedio de kill… el de extracción y el de partidas rápidas en mis estadísticas».

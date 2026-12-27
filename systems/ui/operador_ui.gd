@@ -61,13 +61,20 @@ func armar() -> void:
 	se.custom_minimum_size.x = 14
 	_tabs.add_child(se)
 	_tabs.add_child(t)
-	var t2 := K.texto("%s XP para gastar" % _miles(HAB.libre()), 20, K.FUERTE, 700)
+	var t2 := K.texto("%s de habilidad" % HAB.en_puntos(HAB.libre()), 20, K.FUERTE, 700)
 	t2.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_tabs.add_child(t2)
 	match hoja:
 		"hab": _habilidades()
 		"esp": _especialidades()
 		_: _datos()
+
+## De dónde salen los puntos y cuánto falta para los próximos.
+func _como() -> String:
+	var i := Progression.level_info(Profile.xp)
+	var tope: bool = int(i.level) >= int(Progression.cfg("xp").max_level)
+	var falta: int = HAB.PASADO - int(i.into) % HAB.PASADO if tope else int(i.need) - int(i.into)
+	return "Los puntos se ganan jugando, al subir de nivel. La experiencia no se gasta. Te faltan %s XP para %s más." % [_miles(falta), HAB.en_puntos(1 if tope else HAB.premio(int(i.level) + 1))]
 
 func _ancho() -> float:
 	return size.x if size.x > 400.0 else 1600.0
@@ -135,11 +142,11 @@ func _habilidades() -> void:
 	v.add_child(K.texto("AHORA   " + (HAB.dice(_sel, n) if n > 0 else "como todos"), 19, K.TEXTO, 600))
 	if n < HAB.TOPE:
 		v.add_child(K.texto("EL QUE SIGUE   " + HAB.dice(_sel, n + 1), 19, K.VERDE, 700))
-		v.add_child(K.texto("CUESTA   %s XP" % _miles(int(HAB.CUESTA[n])), 19, K.FUERTE, 700))
+		v.add_child(K.texto("CUESTA   " + HAB.en_puntos(int(HAB.CUESTA[n])), 19, K.FUERTE, 700))
 	v.add_child(K.texto("AL MÁXIMO   " + HAB.dice(_sel, HAB.TOPE), 16, K.SUAVE, 600))
 	_relleno(v)
 	var f := HAB.falta(_sel)
-	v.add_child(_parrafo("Gastar experiencia no te baja el nivel. Vale en extracción y en partidas rápidas.", 15, K.SUAVE))
+	v.add_child(_parrafo(_como(), 15, K.SUAVE))
 	var b := K.boton("SUBIR AL PASO %d" % (n + 1) if f == "" else f, "listo" if f == "" else "candado", Vector2(0, 56), "fuerte" if f == "" else "", 20)
 	b.name = "Subir"
 	b.disabled = f != ""

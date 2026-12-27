@@ -1,13 +1,14 @@
 extends RefCounted
 ## HABILIDADES DEL OPERADOR (dueño 27/12/2026: «el árbol de habilidades… hasta 10 mejoras por habilidad, difíciles de subir»). Cuatro ramas de cuatro, diez pasos
-## cada una. Se pagan con EXPERIENCIA (la que ganaste menos la que ya gastaste: el nivel no baja) y cada paso pide además un nivel de operador. Nada suma vida ni
+## cada una. Se pagan con PUNTOS DE HABILIDAD, que se ganan al subir de nivel (`puntos`): la experiencia no se gasta nunca. Cada paso pide además un nivel de operador. Nada suma vida ni
 ## daño: se apunta antes, se mueve mejor, se oye más. Valen igual en la extracción y en las partidas rápidas, y los rivales tienen las mismas.
 ##   Se guarda en Profile.selected["habilidades"] = {id: paso}.
 ## Todo lo que una habilidad o una especialidad (especialidades.gd) le cambia a un operador está en un solo objeto, `Efecto` (c90_actor › mej): el jugador y los
 ## bots pasan por las mismas cuentas. Sin class_name (paquete de código).
 
 const TOPE := 10
-const CUESTA := [300, 600, 1000, 1600, 2400, 3400, 4700, 6300, 8200, 10500]
+const CUESTA := [1, 1, 1, 2, 2, 2, 3, 3, 3, 4]          ## puntos de cada paso (22 una entera)
+const PASADO := 1500                                    ## con el nivel al máximo, un punto más cada tanta experiencia
 const PIDE := [1, 2, 4, 6, 9, 12, 16, 20, 25, 30]        ## nivel de operador para cada paso
 const ABRE := 3                                         ## paso de la anterior de la rama que abre la siguiente
 
@@ -57,8 +58,25 @@ static func gastado() -> int:
 			t += int(CUESTA[i])
 	return t
 
+## Puntos que da llegar al nivel `lv`: 1 hasta el 10, 2 hasta el 20… 5 hasta el 50.
+static func premio(lv: int) -> int:
+	return 1 + (lv - 1) / 10 if lv > 1 else 0
+
+## Todos los puntos ganados con esa experiencia.
+static func puntos(xp: int) -> int:
+	var i := Progression.level_info(xp)
+	var t := 0
+	for lv in range(2, int(i.level) + 1):
+		t += premio(lv)
+	if int(i.level) >= int(Progression.cfg("xp").max_level):
+		t += int(i.into) / PASADO
+	return t
+
 static func libre() -> int:
-	return maxi(Profile.xp - gastado(), 0)
+	return maxi(puntos(Profile.xp) - gastado(), 0)
+
+static func en_puntos(n: int) -> String:
+	return "%d punto%s" % [n, "" if n == 1 else "s"]
 
 static func _anterior(id: String) -> String:
 	for r in RAMAS:
@@ -78,7 +96,7 @@ static func falta(id: String) -> String:
 	if Progression.level() < int(PIDE[n]):
 		return "Pide nivel %d" % int(PIDE[n])
 	if libre() < int(CUESTA[n]):
-		return "Te faltan %d XP" % (int(CUESTA[n]) - libre())
+		return "Te falta%s %s" % ["" if int(CUESTA[n]) - libre() == 1 else "n", en_puntos(int(CUESTA[n]) - libre())]
 	return ""
 
 static func subir(id: String) -> bool:

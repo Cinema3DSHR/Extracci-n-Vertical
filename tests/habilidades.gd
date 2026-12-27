@@ -52,10 +52,12 @@ func _ready() -> void:
 
 func _arbol() -> void:
 	Profile.xp = 0
-	ok(HAB.falta("mira").begins_with("Te faltan"), "sin experiencia no se sube nada")
-	Profile.xp = 350
-	ok(HAB.hay() and HAB.subir("mira") and HAB.paso("mira") == 1 and HAB.libre() == 50, "el primer paso cuesta 300 y el resto queda")
-	ok(Profile.xp == 350, "gastar no baja la experiencia del operador (ni el nivel)")
+	ok(HAB.falta("mira") == "Te falta 1 punto" and not HAB.hay(), "recién empezado no hay puntos")
+	Profile.xp = 399
+	ok(HAB.libre() == 0, "sin subir de nivel, tampoco")
+	Profile.xp = 400
+	ok(HAB.hay() and HAB.libre() == 1 and HAB.subir("mira") and HAB.paso("mira") == 1 and HAB.libre() == 0, "al llegar al nivel 2, un punto; con él, el primer paso")
+	ok(Profile.xp == 400 and Progression.level() == 2, "la experiencia y el nivel no se tocan")
 	ok(HAB.falta("punteria").begins_with("Se abre"), "la segunda de la rama está cerrada hasta el paso 3 de la primera")
 	Profile.xp = 4000
 	HAB.subir("mira")
@@ -68,10 +70,19 @@ func _arbol() -> void:
 	var t := 0
 	for c in HAB.CUESTA:
 		t += int(c)
-	ok(t > 30000 and HAB.H.size() == 16, "16 habilidades de 10 pasos; una entera cuesta %d XP" % t)
-	for i in 9:
-		if HAB.CUESTA[i + 1] <= HAB.CUESTA[i] or HAB.PIDE[i + 1] <= HAB.PIDE[i]:
-			ok(false, "cada paso cuesta más que el anterior")
+	var x := 0
+	for lv in range(1, 50):
+		x += Progression.xp_need(lv)
+	ok(HAB.H.size() == 16 and HAB.puntos(x) == 149 and HAB.puntos(x + 3000) == 151, "una entera cuesta %d puntos; en el nivel 50 se juntan %d y siguen de a uno cada %d XP" % [t, HAB.puntos(x), HAB.PASADO])
+	ok(HAB.puntos(700000) >= t * 16, "con mucho juego alcanza para las 16")
+	var ant := 0
+	for y in range(0, 300000, 997):
+		if HAB.puntos(y) < ant:
+			ok(false, "los puntos nunca bajan")
+		ant = HAB.puntos(y)
+	for k in 9:
+		if HAB.CUESTA[k + 1] < HAB.CUESTA[k] or HAB.PIDE[k + 1] <= HAB.PIDE[k]:
+			ok(false, "cada paso cuesta igual o más que el anterior")
 	# de ida y vuelta por el archivo (los enteros vuelven con coma)
 	var d = JSON.parse_string(JSON.stringify(Profile.to_dict()))
 	Profile.from_dict(d)
