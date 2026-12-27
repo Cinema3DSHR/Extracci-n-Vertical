@@ -1,7 +1,7 @@
 extends RefCounted
 ## LO QUE LLEVÁS ENCIMA durante la incursión, con las reglas de la rejilla (systems/inventory/rejilla.gd): entrar con lo preparado, levantar, tirar, cambiar armas y
 ## equipo, montar piezas, y qué pasa con cada cosa al extraer o al caer. Lo real vive en el operador (inventario, granadas, reservas de cada arma); `a.layout` dice
-## en qué casilla está. Los cargadores del chaleco y el cinturón son la reserva de las armas; los de la mochila («carg:556:f:ap») y las balas sueltas
+## en qué casilla está. Los cargadores del chaleco y el cinturón son la reserva de las armas; los de la mochila («carg:556:m4:ap») y las balas sueltas
 ## («ammo:556_ap») van en el inventario (systems/inventory/cargadores.gd). Un arma con piezas, «w_ak47+mira_holo»; el equipo guardado,
 ## «eq_vest_3@52@bosque» (52 = vida útil que le queda; bosque, su color). En las cajas y los cuerpos, [«eq_vest_3», 1, 52, «bosque»]. Sin class_name (paquete de código).
 
@@ -71,6 +71,8 @@ static func sacar_casilla(a, k: String, i: int) -> Array:
 
 ## Levanta algo que no se viste ni se empuña. Devuelve cuántas unidades NO entraron.
 static func guardar(a, id: String, n: int) -> int:
+	if CARG.fisico(id):
+		return 0 if CARG.guardar(a, id, n) else maxi(n, 1)
 	var por := 1
 	if id.begins_with("ammo_"):
 		var b := balas_de(id)
@@ -98,10 +100,10 @@ static func empunar(a, lugar: String, id: String) -> String:
 	if int(_vacias.get(id, 0)) > 0:
 		_vacias[id] = int(_vacias[id]) - 1
 		w.mag = 0
+		w.set_meta("sin_carg", true)                             # su cargador te lo habías quedado
 	w.reserves.clear()
 	w.reserve = 0
 	CARG.asentar(a)                                            # los cargadores que ya tenías a mano para ésta
-	_cargar_sueltas(a)
 	if w.reserve <= 0:                                         # carga el tipo de bala que haya
 		for t in ["ap", "in", "tr", "std", "fl", "hp"]:
 			if int(w.reserves.get(t, 0)) > 0:
@@ -111,37 +113,12 @@ static func empunar(a, lugar: String, id: String) -> String:
 	a.equip(lugar)
 	return vieja
 
-## Las balas sueltas de la mochila, a los cargadores del chaleco y el cinturón, mientras haya lugar. Devuelve cuántas cargó.
-static func _cargar_sueltas(a) -> int:
-	var n := 0
-	for id in a.inventory.items.keys():
-		var c := CARG.para(a, str(id)) if str(id).begins_with("ammo:") else ""
-		if c != "":
-			var hay: int = a.inventory.count(str(id))
-			var q := hay - REJ.meter(a.layout, c, hay, CARG.A_MANO)
-			if q > 0:
-				n += q
-				var falta := q
-				for k in ["pack", "caja"]:
-					for i in a.layout[k].size():
-						var e = a.layout[k][i]
-						if falta > 0 and e is Dictionary and str(e.id) == str(id):
-							var m := mini(falta, int(e.n))
-							e.n = int(e.n) - m
-							falta -= m
-							if int(e.n) <= 0:
-								a.layout[k][i] = null
-	CARG.asentar(a)
-	return n
-## Todo lo que sirva, a mano: cargadores de la mochila y balas sueltas. Devuelve el texto para el aviso.
+## Todos los cargadores que sirvan, de la mochila a mano. Devuelve el texto para el aviso.
 static func todo_a_mano(a) -> String:
 	REJ.acomodar(a)
 	var n := REJ.todos_a_mano(a.layout, func(id): return CARG.usa(a, id))
 	CARG.asentar(a)
-	var b := _cargar_sueltas(a)
-	if n + b == 0:
-		return "No queda lugar en el chaleco ni en el cinturón"
-	return " · ".join(["%d a mano" % n if n > 0 else "", "%d balas cargadas" % b if b > 0 else ""].filter(func(t): return t != ""))
+	return "No queda lugar en el chaleco ni en el cinturón" if n == 0 else "%d a mano" % n
 
 ## Deja de llevar el arma de ese lugar (sus cargadores, también el que tenía puesto, quedan con vos). Devuelve su id con piezas.
 static func soltar(a, lugar: String) -> String:
@@ -150,7 +127,7 @@ static func soltar(a, lugar: String) -> String:
 	var w: Firearm = a.weapons[lugar]
 	var id := PZ.id_arma(w.id, PZ.de(w))
 	REJ.acomodar(a)
-	var carga := [CARG.id_de(w.id, w.ammo_type), w.mag]
+	var carga := [] if w.has_meta("sin_carg") else [CARG.id_de(w.id, w.ammo_type), w.mag]
 	a.weapons.erase(lugar)
 	w.queue_free()
 	if a.current == lugar:
@@ -160,6 +137,11 @@ static func soltar(a, lugar: String) -> String:
 				a.equip(s)
 				break
 	CARG.asentar(a)
+	if carga.is_empty() or CARG.fisico(str(carga[0])):
+		if not carga.is_empty():
+			CARG.guardar(a, str(carga[0]), int(carga[1]))
+		_vacias[id] = int(_vacias.get(id, 0)) + 1
+		return id
 	var q := REJ.entran(a, str(carga[0]), int(carga[1]))
 	if q > 0:
 		a.inventory.add(str(carga[0]), q)
@@ -400,7 +382,7 @@ static func _descargar(a, r: Dictionary, cuales: Array) -> void:
 		var lay: Array = a.layout.get(k, [])
 		for i in lay.size():
 			var e = lay[i]
-			if not (e is Dictionary):
+			if not (e is Dictionary) or (CARG.fisico(str(e.id)) and int(e.n) <= 0):      # los vacíos no se llevan a casa: ahí sobran
 				continue
 			if tipo(str(e.id)) in ["cargador", "municion", "medico", "explosivo", "mina"] and i < (Profile.contents[k] as Array).size():
 				Profile.contents[k][i] = {"id": str(e.id), "n": int(e.n), "r": int(e.get("r", 0))}
@@ -460,9 +442,11 @@ static func desmontar(a, lugar: String, l: String) -> String:
 	var pz := PZ.de(w).duplicate()
 	var id := str(pz[l])
 	pz.erase(l)
-	_guardar_en(w, id)
+	var suelta: bool = guardar(a, "pz_" + id, 1) == 0              # suelta en la mochila, para usarla en cualquier otra; si no entra, sigue con el arma
+	if not suelta:
+		_guardar_en(w, id)
 	_con_piezas(a, w, pz)
-	return "Sacaste: %s (queda con el arma)" % PZ.nombre(id)
+	return "Sacaste: %s%s" % [PZ.nombre(id), "" if suelta else " (queda con el arma: no hay lugar)"]
 static func _con_piezas(a, w: Firearm, pz: Dictionary) -> void:
 	var sobra := PZ.poner(w, pz)
 	CARG.medir(a)

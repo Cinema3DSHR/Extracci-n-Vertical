@@ -463,9 +463,11 @@ static func _chaleco(a) -> String:
 			return m
 	return ""
 ## Cuántos cargadores le quedan a mano para esa arma.
-static func _quedan(w) -> int:
+static func _quedan(w, a = null) -> int:
 	if w == null or w.mag_cap() <= 0:
 		return 0
+	if a != null and a.has_meta("cargadores"):
+		return load("res://systems/inventory/cargadores.gd").a_mano(a, w).size()
 	var b: int = w.reserve
 	for t in w.reserves:
 		if t != w.ammo_type:
@@ -483,7 +485,7 @@ static func al_dia(a, en_la_mano := 0) -> void:
 		return
 	var w := _larga(a)
 	var ch := _chaleco(a)
-	var n := clampi(_quedan(w) - (en_la_mano if w == a.weapon() else 0), 0, 3)
+	var n := clampi(_quedan(w, a) - (en_la_mano if w == a.weapon() else 0), 0, 3)
 	var k := "%s|%d|%s" % [w.id if w != null else "", n, ch]
 	var at: BoneAttachment3D = a.skel.get_node_or_null("Cargadores")
 	if str(a.get_meta("ve_carg", "")) != k:
@@ -510,7 +512,7 @@ static func al_dia(a, en_la_mano := 0) -> void:
 			hay_[q] += a.inventory.count(id)
 	var pi = a.weapons.get("secondary")
 	if pi != null and pi.is_pistol:
-		hay_.cargador_pistola = _quedan(pi) - (en_la_mano if pi == a.weapon() else 0)
+		hay_.cargador_pistola = _quedan(pi, a) - (en_la_mano if pi == a.weapon() else 0)
 	var bits := 0
 	var i := 0
 	for q in cu.mesh.get_meta("vistas", []):

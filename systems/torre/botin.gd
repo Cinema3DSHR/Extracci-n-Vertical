@@ -7,6 +7,7 @@ static var _tabla := {}
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const LLEVAR := preload("res://systems/torre/llevar.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 var torre
 var rng := RandomNumberGenerator.new()
 var mult := 1.0
@@ -29,6 +30,8 @@ static func mueble(t: String) -> Dictionary:
 	return tabla().muebles.get(t, tabla().muebles.cajon)
 
 static func valor_de(id: String) -> int:
+	if CARG.es(id):
+		return 0
 	if id.begins_with("w_"):
 		return LLEVAR.valor_arma(id)
 	if id.begins_with("eq_"):
@@ -165,6 +168,12 @@ func _sumar(out: Array, id: String, n: int, al: float) -> void:
 			var tb := tipo_bala(suerte(al), id == "MUNP")
 			if cal == "12ga" and tb == "ap" and rng.randf() < 0.5:
 				tb = "fl"                                         # la explosiva: tan rara como la perforante
+			if rng.randf() < 0.30:                                     # a veces ya viene en un cargador de alguna de las armas que lo usan
+				var de: Array = armas_por.values().reduce(func(x, y): return x + y, []).filter(func(w): return calibre(w) == cal and CARG.fisico(CARG.id_de(w, tb)))
+				if not de.is_empty():
+					var w: String = de[rng.randi() % de.size()]
+					out.append([CARG.id_de(w, tb), rng.randi_range(0 if rng.randf() < 0.3 else CARG.de_fabrica(w) / 2, CARG.de_fabrica(w))])
+					return
 			id = "ammo_%s_%s" % [cal, tb]
 			if not Inventory.defs().has(id):
 				id = "ammo_%s_std" % cal if Inventory.defs().has("ammo_%s_std" % cal) else "ammo_556_std"

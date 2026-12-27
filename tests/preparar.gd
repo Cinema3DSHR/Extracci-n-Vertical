@@ -107,7 +107,7 @@ func _ready() -> void:
 	ok(m.partida != null and m.partida.modo == "incursion", "ENTRAR IGUAL entra a la torre")
 	var p = m.partida.player
 	var w: Firearm = p.weapons.primary
-	ok(w.mag == 30 and w.reserve == c.balas_mano and p.inventory.count("carg:556:f:std") == c.balas_lejos, "con lo que preparaste: %d a mano, %d en la mochila" % [w.reserve, p.inventory.count("carg:556:f:std")])
+	ok(w.mag == 30 and w.reserve == c.balas_mano and p.inventory.count("carg:556:m4:std") == c.balas_lejos, "con lo que preparaste: %d a mano, %d en la mochila" % [w.reserve, p.inventory.count("carg:556:m4:std")])
 	m.partida.controller.set_physics_process(false)
 	w.reserve = 0
 	w.reserves.clear()

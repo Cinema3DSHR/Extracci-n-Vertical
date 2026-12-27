@@ -47,7 +47,7 @@ func _ready() -> void:
 			_marcar())
 		a.add_child(_todo)
 	_ficha = FICHA.new(6 * LADO)
-	_ficha.nada = "Tocá lo que quieras levantar." if c != null else "Tocá algo para usarlo, tirarlo o ponerlo en un arma."
+	_ficha.nada = "Un toque: qué es. Dos toques: te lo llevás. También se arrastra." if c != null else "Tocá algo para usarlo, tirarlo o ponerlo en un arma."
 	_ficha.custom_minimum_size.y = 190
 	_ficha.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	a.add_child(_ficha)
@@ -171,9 +171,12 @@ func _puede(e: Dictionary, a: String, i: int) -> bool:
 		return str(e.t) != "loot"
 	if a.begins_with("arma:"):
 		var s := a.substr(5)
-		if t == "pieza" and str(e.t) == "slot":
+		if t == "pieza" and str(e.t) in ["slot", "loot"]:
 			var w: Firearm = inc.yo.a.weapons.get(s)
 			return w != null and PZ.admite(w.id, id.substr(3))
+		if t == "cargador":
+			var wc: Firearm = inc.yo.a.weapons.get(s)
+			return wc != null and CARG.fisico(id) and CARG.va_con(id, wc.id)
 		return t == "arma" and str(e.t) in ["loot", "slot"] and (s == "secondary") == LLEVAR.es_pistola(id.substr(2).get_slice("+", 0))
 	if str(e.t) == "arma" or not REJ.va_en(a, id):
 		return false
@@ -182,6 +185,8 @@ func _puede(e: Dictionary, a: String, i: int) -> bool:
 	if i < 0 or i >= arr.size():
 		return false
 	var s2: int = REJ.tapadas(arr, REJ.ancho(a), sin)[i]
+	if s2 >= 0 and CARG.fisico(str(arr[s2].id)):                 # balas (o las de otro cargador igual) adentro de éste
+		return str(e.t) == "slot" and int(e.n) > 0 and CARG.recibe(arr[s2], id)
 	if s2 >= 0:
 		return str(arr[s2].id) == id and int(arr[s2].n) < REJ.apila(id)
 	return REJ._entra(arr, REJ.ancho(a), i, REJ.tam(id), 0, sin) or REJ._entra(arr, REJ.ancho(a), i, REJ.tam(id), 1, sin)
@@ -192,7 +197,11 @@ func _llevar(e: Dictionary, a: String, i: int) -> void:
 	var op = inc.yo.a
 	match str(e.t):
 		"loot":
-			if a.begins_with("arma:"):
+			if a.begins_with("arma:") and CARG.es(str(e.id)):
+				_decir(inc.cargador_en(a.substr(5), str(e.id), int(e.n), c))
+			elif a.begins_with("arma:") and LLEVAR.tipo(str(e.id)) == "pieza":
+				inc.pieza_en(a.substr(5), str(e.id).substr(3), true, _marcar, c)
+			elif a.begins_with("arma:"):
 				op.equip(a.substr(5)) if op.weapons.has(a.substr(5)) else null
 				_decir(inc.tomar(c, int(e.k), "cambiar" if op.weapons.has(a.substr(5)) else ""))
 			else:
@@ -202,6 +211,8 @@ func _llevar(e: Dictionary, a: String, i: int) -> void:
 		"slot":
 			if a == "botin":
 				inc.tirar(str(e.id), int(e.n), c, str(e.kind), int(e.i))
+			elif a.begins_with("arma:") and CARG.es(str(e.id)):
+				_decir(inc.cargador_en(a.substr(5), str(e.id), int(e.n), null, str(e.kind), int(e.i)))
 			elif a.begins_with("arma:"):
 				if LLEVAR.tipo(str(e.id)) == "pieza":
 					inc.pieza_en(a.substr(5), str(e.id).substr(3), true, _marcar)
@@ -244,21 +255,25 @@ func _tocar(e: Dictionary, lug: String, i: int) -> void:
 			_llevar(_sel, lug, i)
 			return
 		_sel = {}
-	elif str(e.t) == "loot":
-		var id := str(e.id)
-		var t: String = LLEVAR.tipo(id)
-		if (t == "arma" and LLEVAR.lugar_libre(inc.yo.a, id.substr(2).get_slice("+", 0)) == "") or t == "equipo":       # hay que decidir
-			_sel = e
-		else:
-			_decir(inc.tomar(c, int(e.k)))
-			Sfx.play_ui("pickup", -10.0)
-			_sel = {}
-	else:
+	else:                                                        # un toque: qué es y qué se puede hacer; dos: se lo lleva (dueño 27/12/2026)
 		_sel = e
 	_marcar()
 
 func _doble(e: Dictionary) -> void:
-	if str(e.t) == "slot" and LLEVAR.tipo(str(e.id)) == "medico":
+	if str(e.t) == "loot":
+		var w := str(e.id).substr(2).get_slice("+", 0)
+		if LLEVAR.tipo(str(e.id)) == "arma" and LLEVAR.lugar_libre(inc.yo.a, w) == "":        # un arma no se cambia sin querer
+			_tomar(e, "mochila")
+		elif LLEVAR.tipo(str(e.id)) == "equipo" and not inc.mejora(c.items[int(e.k)]):
+			_tomar(e, "mochila")
+		else:
+			_tomar(e, "")
+	elif str(e.t) == "slot" and LLEVAR.tipo(str(e.id)) in ["cargador", "municion"]:
+		if CARG.fisico(str(e.id)) and not str(e.kind) in CARG.A_MANO and int(e.n) > 0 and CARG.usa(inc.yo.a, str(e.id)):
+			_pasar(REJ.a_mano(inc.yo.a.layout, str(e.kind), int(e.i)), "No queda lugar en el chaleco ni en el cinturón")
+		elif CARG.por_cargar(inc.yo.a) > 0:
+			inc.cargar_balas(_marcar)
+	elif str(e.t) == "slot" and LLEVAR.tipo(str(e.id)) == "medico":
 		_usar(str(e.id))
 
 func _usar(id: String) -> void:
@@ -280,11 +295,23 @@ func _acciones() -> Array:
 		"loot":
 			if t == "arma":
 				var s: String = LLEVAR.lugar_a_cambiar(op, id.substr(2).get_slice("+", 0))
-				if op.weapons.has(s):
+				if LLEVAR.lugar_libre(op, id.substr(2).get_slice("+", 0)) != "":
+					a.append(["TOMAR", "fusil", func(): _tomar(e, ""), true, true])
+				elif op.weapons.has(s):
 					a.append(["CAMBIAR POR %s" % str(op.weapons[s].stats.name).to_upper(), "cambiar", func(): _tomar(e, "cambiar"), true, true])
-			else:
+				for z in PZ.de_id(id).values():                    # las piezas de un arma ajena, sueltas
+					if str(PZ.ficha(str(z)).s) != "edicion":
+						a.append(["SACARLE %s" % PZ.nombre(str(z)).to_upper().left(16), "ajustes", func(): _decir(inc.desarmar(c, int(e.k), str(z))); _marcar(), false, true])
+			elif t == "equipo":
 				a.append(["PONERSE" if inc.mejora(c.items[int(e.k)]) else "CAMBIAR", "escudo", func(): _tomar(e, ""), true, true])
-			a.append(["A LA MOCHILA", "mochila", func(): _tomar(e, "mochila"), false, true])
+			else:
+				a.append(["TOMAR", "mochila", func(): _tomar(e, ""), true, true])
+				for s in op.weapons:
+					var w3: Firearm = op.weapons[s]
+					if (t == "pieza" and PZ.admite(w3.id, id.substr(3))) or (t == "cargador" and CARG.fisico(id) and int(e.n) > 0 and CARG.va_con(id, w3.id)):
+						a.append(["PONER EN %s" % str(w3.stats.name).to_upper(), "ajustes", func(): _llevar(e, "arma:" + str(s), 0), false, true])
+			if t in ["arma", "equipo"]:
+				a.append(["A LA MOCHILA", "mochila", func(): _tomar(e, "mochila"), false, true])
 		"arma":
 			var w: Firearm = op.weapons.get(str(e.slot))
 			if w == null:
@@ -298,7 +325,13 @@ func _acciones() -> Array:
 							if op.weapon() == w:
 								op.inp.reload = true
 						_marcar(), ty == w.ammo_type, true])
+			if CARG.fisico(CARG.id_de(w.id, w.ammo_type)) and not w.has_meta("sin_carg"):
+				a.append(["SACAR CARGADOR · %d" % w.mag, "recargar", func():
+					_decir(inc.sacar_cargador(str(e.slot)))
+					_marcar(), false, true])
 			for l in PZ.de(w):
+				if str(l) == "edicion":
+					continue
 				a.append(["SACAR %s" % PZ.nombre_lugar(str(l)), "ajustes", func(): inc.pieza_en(str(e.slot), str(l), false, _marcar), false, true])
 			for i in LLEVAR.guardadas(w):
 				a.append(["PONER %s" % PZ.nombre(str(i)).to_upper().left(14), "ajustes", func(): inc.pieza_en(str(e.slot), str(i), true, _marcar), false, true])
@@ -309,8 +342,12 @@ func _acciones() -> Array:
 					a.append(["A LA MOCHILA", "mochila", func(): _pasar(REJ.a_la_mochila(op.layout, str(e.kind), int(e.i)), "La mochila está llena"), false, true])
 				else:
 					a.append(["AL CHALECO", "recargar", func(): _pasar(REJ.a_mano(op.layout, str(e.kind), int(e.i)), "No queda lugar en el chaleco ni en el cinturón"), true, true])
-			if t == "municion" and CARG.para(op, id) != "":
-				a.append(["CARGAR EN CARGADORES", "recargar", _todo_a_mano, true, true])
+			if t == "cargador" and CARG.fisico(id) and int(e.n) > 0:
+				for s in op.weapons:
+					if CARG.va_con(id, op.weapons[s].id):
+						a.append(["PONER EN %s" % str(op.weapons[s].stats.name).to_upper(), "fusil", func(): _llevar(e, "arma:" + str(s), 0), false, true])
+			if (t == "municion" or (t == "cargador" and CARG.fisico(id) and int(e.n) < REJ.apila(id))) and CARG.por_cargar(op) > 0:
+				a.append(["CARGAR BALAS", "recargar", func(): inc.cargar_balas(_marcar), true, true])
 			if t == "medico":
 				a.append(["USAR", "curar", func(): _usar(id), true, true])
 			if t == "pieza":

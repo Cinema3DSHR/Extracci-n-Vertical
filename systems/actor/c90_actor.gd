@@ -858,6 +858,9 @@ func _puppet_pose(w: Firearm, delta: float) -> Dictionary:
 		if _rl.is_empty():
 			var cap := w.mag_cap()
 			_rl = {"total": maxf(w.reload_t, 0.05), "tactical": w.mag > 0, "empty": w.mag == 0, "shells": mini(cap - w.mag, w.reserve), "dropped": false}
+			if not w.has_meta("carg_fisico"):
+				w.set_meta("carg_fisico", true)
+				w.reloaded.connect(func(): if has_meta("cargadores"): CARG.recargo(self, w))      # un cargador por otro, no balas que se suman
 		var k := clampf(1.0 - w.reload_t / float(_rl.total), 0.0, 1.0)
 		SONS.recarga(self, w, float(_rl.get("k", 0.0)), k, bool(_rl.empty), int(_rl.shells))
 		_rl.k = k
@@ -1213,6 +1216,11 @@ func _handle_weapon_input(delta: float) -> void:
 		inp.grenade = _grenade_hold
 	if inp.reload or inp.fire:
 		_sin_cargadores(delta)
+	if inp.reload and has_meta("cargadores") and weapon() != null and weapon().mag > 0 and weapon().reserve > 0 and not CARG.sirve_recargar(self, weapon()):
+		inp.reload = false
+		if Time.get_ticks_msec() / 1000.0 - _sin_t > 2.5:
+			_sin_t = Time.get_ticks_msec() / 1000.0
+			get_tree().call_group("hud", "toast", "EL QUE TENÉS PUESTO ES EL MÁS LLENO")
 	super._handle_weapon_input(delta)
 
 ## EXTRACCIÓN: apretó RECARGAR (o el gatillo en seco) y no le queda ningún cargador a mano. Los de la mochila no entran solos: se le dice.
@@ -1227,7 +1235,7 @@ func _sin_cargadores(_dt: float) -> void:
 	if int(q[0]) > 0:
 		t = "TENÉS %d %s EN LA MOCHILA: PASALOS AL CHALECO" % [q[0], "CARGADOR" if int(q[0]) == 1 else "CARGADORES"]
 	elif int(q[1]) > 0:
-		t = "TENÉS %d BALAS SUELTAS EN LA MOCHILA: CARGALAS" % q[1]
+		t = "TENÉS %d BALAS SUELTAS: METELAS EN UN CARGADOR" % q[1]
 	elif w.reserves.values().any(func(n): return int(n) > 0):
 		t = "SE ACABARON ESAS BALAS: ELEGÍ OTRAS EN LA MOCHILA"
 	get_tree().call_group("hud", "toast", t)

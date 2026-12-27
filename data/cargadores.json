@@ -1,0 +1,146 @@
+{
+ "_doc": "Qué cargador usa cada arma: el de una no entra en la otra aunque sea del mismo calibre. tipos: clave → [nombre, arma de la que sale la foto]. Las que no están usan el de su clase: p pistola, m tirador, e escopeta (cartuchera).",
+ "tipos": {
+  "m4": [
+   "M4",
+   "m4a1"
+  ],
+  "g36": [
+   "G36",
+   "g36c"
+  ],
+  "aug": [
+   "AUG",
+   "aug"
+  ],
+  "ak55": [
+   "AK",
+   "ar_2"
+  ],
+  "bull": [
+   "bullpup",
+   "bullpup_3"
+  ],
+  "ak": [
+   "AK-47",
+   "ak47"
+  ],
+  "ar47": [
+   "AR",
+   "ar2_3"
+  ],
+  "scarh": [
+   "SCAR-H",
+   "scarh"
+  ],
+  "ar10": [
+   "AR-10",
+   "m4dmr"
+  ],
+  "ak76": [
+   "AK pesado",
+   "ar_4"
+  ],
+  "galil": [
+   "Galil",
+   "flat_rifle_b"
+  ],
+  "mp5": [
+   "MP5",
+   "mp5_1"
+  ],
+  "uzi": [
+   "de subfusil recto",
+   "smg_1"
+  ],
+  "skor": [
+   "de subfusil curvo",
+   "smg_4"
+  ],
+  "vector": [
+   "Vector",
+   "vector"
+  ],
+  "ump": [
+   "UMP",
+   "smg_2"
+  ],
+  "mac": [
+   "MAC",
+   "flat_smg_c"
+  ],
+  "mp7": [
+   "MP7",
+   "mp7"
+  ],
+  "p90": [
+   "P90",
+   "p90"
+  ],
+  "pdw": [
+   "PDW",
+   "smg_5"
+  ],
+  "1911": [
+   "1911",
+   "m1911"
+  ],
+  "deagle": [
+   "Desert Eagle",
+   "deagle"
+  ],
+  "r": [
+   "de revólver",
+   "revolver_1"
+  ]
+ },
+ "armas": {
+  "m16": "m4",
+  "m16_1": "m4",
+  "m4a1": "m4",
+  "m4a1_1": "m4",
+  "cqbm4": "m4",
+  "m4supp": "m4",
+  "ar2_4": "m4",
+  "ar2_2": "m4",
+  "scar": "m4",
+  "g36c": "g36",
+  "aug": "aug",
+  "ar_1": "ak55",
+  "ar_3": "ak55",
+  "ar_2": "ak55",
+  "flat_rifle_a": "ak55",
+  "bullpup_1": "bull",
+  "bullpup_2": "bull",
+  "bullpup_3": "bull",
+  "ak47": "ak",
+  "ar_5": "ak",
+  "ar2_3": "ar47",
+  "scarh": "scarh",
+  "m4dmr": "ar10",
+  "ar2_1": "ar10",
+  "ar_4": "ak76",
+  "flat_rifle_b": "galil",
+  "mp5_1": "mp5",
+  "mp5_2": "mp5",
+  "smg_1": "uzi",
+  "smg_3": "uzi",
+  "smg_4": "skor",
+  "flat_smg_f": "skor",
+  "vector": "vector",
+  "smg_2": "ump",
+  "flat_smg_c": "mac",
+  "mp7": "mp7",
+  "p90": "p90",
+  "smg_5": "pdw",
+  "m1911": "1911",
+  "m1911_1": "1911",
+  "m1911t": "1911",
+  "deagle": "deagle",
+  "revolver_1": "r",
+  "revolver_2": "r",
+  "revolver_3": "r",
+  "revolver_4": "r",
+  "revolver_5": "r"
+ }
+}

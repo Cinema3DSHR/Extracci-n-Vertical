@@ -23,6 +23,7 @@ const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PLAN := preload("res://systems/torre/plan.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const LLEVAR := preload("res://systems/torre/llevar.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const DIA := preload("res://systems/modes/dia.gd")
 const SUCESOS := preload("res://systems/modes/sucesos.gd")
@@ -624,7 +625,9 @@ func tomar(c: Dictionary, i: int, modo := "") -> String:
 			return _ponerse(c, i)
 	var n := int(it[1])
 	var queda: int = LLEVAR.guardar(p, id, n)
-	if queda >= n:
+	if queda > 0 and CARG.fisico(id):
+		return "No entra: hacé lugar en el chaleco o en la bolsa"
+	if queda >= n and not CARG.fisico(id):
 		return "No entra: hacé lugar en la mochila"
 	if queda <= 0:
 		c.items.remove_at(i)
@@ -639,6 +642,37 @@ func tomar(c: Dictionary, i: int, modo := "") -> String:
 
 func _tomado(c: Dictionary) -> void:
 	botin.vaciar(c)
+	_desnudar(c)
+
+## Lo que le sacaste a un caído deja de verse en él: el arma que quedó tirada, el casco, el chaleco, la mochila (dueño 27/12/2026: «antes quedaba igual»).
+func _desnudar(c: Dictionary) -> void:
+	var w = c.get("de")
+	var b = w.get_ref() if w is WeakRef else null
+	if c.t != "cuerpo" or b == null or b.vivo or not is_instance_valid(b.a):
+		return
+	var hay: Array = c.items.map(func(q): return str(q[0]).get_slice("@", 0))
+	var ar = b.a.get("_arma_caida")
+	if ar != null and is_instance_valid(ar):
+		var arma := ""
+		for id in hay:
+			if id.begins_with("w_"):
+				arma = id
+		if arma != str(c.get("arma", "")):                         # se llevó la que era, o dejó otra en su lugar
+			c.arma = arma
+			for h in ar.get_children():
+				h.queue_free()
+			if arma != "":
+				ar.add_child(PZ.copia_de(arma.substr(2).get_slice("+", 0), PZ.de_id(arma)))
+	if b.a.has_meta("equipo_visto"):
+		var q: Dictionary = (b.a.get_meta("equipo_visto") as Dictionary).duplicate(true)
+		var antes: int = q.piezas.size()
+		for k in q.piezas.keys():
+			var g := str(q.piezas[k].id)
+			if not EQUIPO.es_fija(g) and g != "pack_1" and k in c.get("puesto", []) and not "eq_" + g in hay:
+				q.piezas.erase(k)
+		if q.piezas.size() != antes:
+			b.a.set_meta("equipo_visto", q)
+			EQUIPO.vestir(b.a, q, str(b.get_meta("tela", "")))
 
 ## Se pone un casco, un chaleco, una mochila…; lo que llevaba queda en el lugar, con lo que ya no entre.
 func _ponerse(c: Dictionary, i: int) -> String:
@@ -684,7 +718,7 @@ func tomar_todo(c: Dictionary) -> String:
 	for it in l:
 		var i: int = c.items.find(it)
 		var t: String = LLEVAR.tipo(str(it[0]))
-		if i < 0 or (t == "arma" and LLEVAR.lugar_libre(yo.a, str(it[0]).substr(2).get_slice("+", 0)) == "") or (t == "equipo" and not mejora(it)):
+		if i < 0 or (t == "cargador" and (int(it[1]) == 0 or not CARG.usa(yo.a, str(it[0])))) or (t == "arma" and LLEVAR.lugar_libre(yo.a, str(it[0]).substr(2).get_slice("+", 0)) == "") or (t == "equipo" and not mejora(it)):
 			continue
 		var antes: int = c.items.size()
 		var tx := tomar(c, i)
@@ -726,16 +760,94 @@ func soltar_arma(lugar: String, c = null) -> void:
 	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP * 0.4, -8.0, 1.0, 3.0, p)
 
 ## Montar o sacar una pieza lleva unos segundos con las manos ocupadas.
-func pieza_en(lugar: String, pieza: String, poner: bool, listo: Callable) -> void:
+func pieza_en(lugar: String, pieza: String, poner: bool, listo: Callable, c = null) -> void:
 	var p = yo.a
 	if p.busy():
 		return
+	if c != null:                                                # directo del botín al arma: no hace falta lugar en la mochila
+		var i: int = c.items.find_custom(func(q): return str(q[0]) == "pz_" + pieza)
+		if i < 0:
+			return
+		c.items[i][1] = int(c.items[i][1]) - 1
+		if int(c.items[i][1]) <= 0:
+			c.items.remove_at(i)
+		p.inventory.items["pz_" + pieza] = p.inventory.count("pz_" + pieza) + 1
+		_tomado(c)
 	ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -4.0, 1.0, 4.0, p)
 	p.loot(1.6, func():
 		var t: String = LLEVAR.montar(p, lugar, pieza) if poner else LLEVAR.desmontar(p, lugar, pieza)
 		juego.hud.toast(t)
 		ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -4.0, 1.1, 4.0, p)
 		listo.call(), "")
+
+## Sacarle una pieza a un arma encontrada: queda suelta al lado, para llevársela o ponerla en la propia.
+func desarmar(c: Dictionary, i: int, pieza: String) -> String:
+	if i < 0 or i >= c.items.size():
+		return ""
+	var id := str(c.items[i][0])
+	var pz: Dictionary = PZ.de_id(id).duplicate()
+	pz.erase(str(PZ.ficha(pieza).s))
+	c.items[i][0] = PZ.id_arma(id.substr(2).get_slice("+", 0), pz)
+	c.items.append(["pz_" + pieza, 1])
+	if str(c.get("arma", "")) == id:
+		c.arma = "~"                                             # para que se rehaga la que quedó en el piso
+	_desnudar(c)
+	ESPACIO.sonar("nf_pieza", yo.a.global_position + Vector3.UP, -4.0, 1.0, 4.0, yo.a)
+	return "%s: quedó suelta" % PZ.nombre(pieza)
+
+## Meter las balas sueltas en los cargadores lleva su tiempo, con las manos ocupadas.
+func cargar_balas(listo: Callable) -> void:
+	var p = yo.a
+	if p.busy():
+		return
+	var n: int = CARG.por_cargar(p)
+	if n <= 0:
+		juego.hud.toast("NO TENÉS CARGADORES CON LUGAR PARA ESAS BALAS")
+		return
+	ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -6.0, 1.2, 4.0, p)
+	p.loot(clampf(0.8 + n * 0.05, 1.0, 5.0), func():
+		var q: int = CARG.cargar_sueltas(p)
+		REJ.acomodar(p)
+		juego.hud.toast("%d BALAS CARGADAS" % q)
+		ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -5.0, 1.1, 4.0, p)
+		listo.call(), "")
+
+## Un cargador (de la mochila o del botín) directo al arma. El que tenía puesto vuelve a tu equipo; si no entra, queda donde estaba el otro.
+func cargador_en(lugar: String, id: String, n: int, c = null, kind := "", casilla := -1) -> String:
+	var p = yo.a
+	var w: Firearm = p.weapons.get(lugar)
+	if w == null or not CARG.va_con(id, w.id):
+		return "Ese cargador no va en esa arma"
+	if c != null:
+		for i in c.items.size():
+			if str(c.items[i][0]) == id and int(c.items[i][1]) == n:
+				c.items.remove_at(i)
+				break
+	elif kind != "":
+		p.layout[kind][casilla] = null
+	var sale: Array = CARG.poner(p, w, id, n)
+	if not sale.is_empty() and not (int(sale[1]) == 0 and CARG._a_la_bolsa(p, {"id": sale[0], "n": 0})):
+		if kind != "" and p.layout[kind][casilla] == null:
+			p.layout[kind][casilla] = {"id": sale[0], "n": sale[1], "r": 0}
+		elif not CARG.guardar(p, str(sale[0]), int(sale[1])) and c != null:
+			c.items.append(sale)
+	REJ.acomodar(p)
+	if c != null:
+		_tomado(c)
+	ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -4.0, 0.9, 4.0, p)
+	return "%s: %d balas puestas" % [str(w.stats.get("name", w.id)), w.mag]
+func sacar_cargador(lugar: String) -> String:
+	var p = yo.a
+	var w: Firearm = p.weapons.get(lugar)
+	var sale: Array = CARG.quitar(p, w) if w != null else []
+	if sale.is_empty():
+		return ""
+	if not CARG.guardar(p, str(sale[0]), int(sale[1])):
+		CARG.poner(p, w, str(sale[0]), int(sale[1]))
+		return "No hay lugar para el cargador"
+	REJ.acomodar(p)
+	ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -4.0, 1.0, 4.0, p)
+	return "Sacaste el cargador: %d balas" % int(sale[1])
 
 ## Lo que vale lo que juntaste (sin contar lo que trajiste para usar).
 func valor_llevado() -> int:
@@ -920,9 +1032,14 @@ func _dejar_cuerpo(b) -> void:
 	for g in [["g_frag", b.gran], ["g_smoke", b.humo], ["g_stun", b.aturd]]:
 		if int(g[1]) > 0:
 			it.append([g[0], mini(int(g[1]), 2)])
+	var cg: String = CARG.id_de(b.arma, b.bala)                   # sus cargadores, como le quedaron: alguno lleno, alguno a medias
+	if CARG.fisico(cg):
+		var cap: int = CARG.de_fabrica(b.arma)
+		for j in _rng.randi_range(1, 3):
+			it.append([cg, cap if j == 0 and _rng.randf() < 0.7 else _rng.randi_range(0, cap)])
 	var k: String = "ammo_%s_%s" % [BOTIN.calibre(b.arma), b.bala]
-	if Inventory.defs().has(k):
-		it.append([k, _rng.randi_range(1, 2)])
+	if Inventory.defs().has(k) and (not CARG.fisico(cg) or _rng.randf() < 0.35):
+		it.append([k, 1])
 	if b.has_meta("equipo") and not sin_premio:                  # lo que llevaba puesto, con el desgaste que tenga
 		var q: Dictionary = b.get_meta("equipo")
 		for g in [q.helmet, q.vest, q.pack, q.belt] + q.extra:
@@ -931,7 +1048,10 @@ func _dejar_cuerpo(b) -> void:
 	b._soltar_mueble()
 	b.set_meta("fin_t", transcurrido)
 	b.bolsa = []
-	botin.cuerpo(b.pos(), b.nombre, it)
+	var cu: Dictionary = botin.cuerpo(b.pos(), b.nombre, it)
+	cu["de"] = weakref(b)
+	cu["arma"] = str(it[0][0])
+	cu["puesto"] = ["helmet", "vest", "pack", "belt", "bolsa", "ingle", "cara", "ojos", "oidos", "noche", "guilli", "cuello"].filter(func(l): return it.any(func(q): return str(q[0]).begins_with("eq_") and str(Gear.def(str(q[0]).substr(3).get_slice("@", 0)).get("kind", "")) == l))
 
 func murio_jugador(info: Dictionary) -> void:
 	if fin:

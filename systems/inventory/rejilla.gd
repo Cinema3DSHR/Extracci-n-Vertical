@@ -205,6 +205,15 @@ static func _a_cargadores() -> void:
 				continue
 			var id := str(arr[i].id)
 			var n := int(arr[i].n)
+			if CARG.es(id) and id.get_slice(":", 2) in ["f", "s", "p", "m"]:      # hasta la 0.99.11 era uno por clase de arma: pasa a ser el de la tuya
+				for w in [str(Profile.equipped.get("primary", "")), str(Profile.equipped.get("secondary", ""))] + Profile.owned:
+					if w != "" and Ammo.caliber_key(str(w)) == id.get_slice(":", 1) and str(CARG.CLASE.get(str(Firearm.all_stats()[w].get("class", "")), "f")) == id.get_slice(":", 2):
+						id = CARG.id_de(str(w), CARG.tipo(id))
+						arr[i].id = id
+						break
+			if CARG.fisico(id) and n <= 0:
+				arr[i] = null
+				continue
 			if id.begins_with("ammo:") and k in CARG.A_MANO:
 				var c := CARG.del_perfil(id)
 				arr[i] = null
@@ -330,6 +339,12 @@ static func mover(lay: Dictionary, ka: String, ia: int, kb: String, ib: int) -> 
 		return false
 	var w := ancho(kb)
 	var sobre: int = tapadas(B, w, ia if ka == kb else -1)[ib]
+	if sobre >= 0 and CARG.fisico(str(B[sobre].id)):             # balas adentro de un cargador: las sueltas, o las de otro igual (que queda vacío)
+		var m: int = CARG.llenar(B[sobre], id, int(e.n))
+		e.n = int(e.n) - m
+		if int(e.n) <= 0 and not CARG.fisico(id):
+			A[ia] = null
+		return m > 0
 	if sobre >= 0 and str(B[sobre].id) == id and int(B[sobre].n) < apila(id):
 		var q := mini(int(e.n), apila(id) - int(B[sobre].n))
 		B[sobre].n = int(B[sobre].n) + q
@@ -372,11 +387,15 @@ static func acomodar(a) -> Dictionary:
 			var e = arr[i]
 			if e is Dictionary:
 				var id := str(e.id)
+				if CARG.fisico(id) and int(e.n) <= 0:                      # un cargador vacío sigue siendo un cargador
+					continue
 				var de := mano if k in CARG.A_MANO and CARG.es(id) and CARG.usa(a, id) else resto
 				var hay := int(de.get(id, 0))
 				var q := mini(mini(int(e.n), hay), apila(id))
 				if q <= 0:
 					arr[i] = null
+					if CARG.fisico(id):
+						arr[i] = {"id": id, "n": 0, "r": 0}
 				else:
 					e.n = q
 					de[id] = hay - q
@@ -399,11 +418,11 @@ static func acomodar(a) -> Dictionary:
 			a.inventory.items[id] = int(a.inventory.items.get(id, 0)) + int(fuera[id])
 	return fuera
 
-## Algo nuevo: las balas sueltas llenan primero los cargadores que haya lugar para tener a mano. Devuelve lo que no entra.
+## Algo nuevo. Los cartuchos de escopeta y de revólver van solos a la cartuchera; las demás balas quedan sueltas hasta que se metan en un cargador. Devuelve lo que no entra.
 static func _ubicar(lay: Dictionary, a, id: String, n: int) -> int:
 	if id.begins_with("ammo:"):
 		var c := CARG.para(a, id)
-		if c != "":
+		if c != "" and not CARG.fisico(c):
 			n = meter(lay, c, n, CARG.A_MANO)
 	return meter(lay, id, n, orden_de(id)) if n > 0 else 0
 
@@ -463,7 +482,7 @@ static func todos_a_mano(lay: Dictionary, sirve: Callable) -> int:
 	var n := 0
 	for k in ["bolsa", "pack", "caja"]:
 		for i in lay[k].size():
-			if lay[k][i] is Dictionary and CARG.es(str(lay[k][i].id)) and sirve.call(str(lay[k][i].id)) and a_mano(lay, k, i):
+			if lay[k][i] is Dictionary and CARG.es(str(lay[k][i].id)) and int(lay[k][i].n) > 0 and sirve.call(str(lay[k][i].id)) and a_mano(lay, k, i):
 				n += 1
 	return n
 

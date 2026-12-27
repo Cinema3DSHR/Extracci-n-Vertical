@@ -201,6 +201,7 @@ static func cambiar_bala(w, tipo: String) -> bool:
 	w.cancel_reload()
 	w.reserve += w.mag
 	w.mag = 0
+	w.set_meta("sin_carg", true)
 	bala(w, tipo)
 	return true
 
