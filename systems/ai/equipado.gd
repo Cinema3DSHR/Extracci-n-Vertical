@@ -28,7 +28,7 @@ const ROL := {
 	"oculto": {"rifle": 1.6, "dmr": 1.4, "sniper": 0.7, "shotgun": 0.5},
 	"emboscador": {"dmr": 1.4, "rifle": 1.4, "sniper": 0.8, "shotgun": 0.6}}
 const CALLADOS := ["fantasma", "oculto", "emboscador"]
-const EXTRAS := ["bolsa", "ingle", "oidos", "ojos", "cara", "noche", "guilli"]
+const EXTRAS := ["bolsa", "cuello", "ingle", "oidos", "ojos", "cara", "noche", "guilli"]
 ## Casco y chaleco de cada nivel de protección: cinturón y bolsa, los que combinan.
 const CASCO := ["", "helmet_1", "helmet_1", "helmet_3", "helmet_3"]
 const BALA := {"std": 0.0, "hp": 1.0, "tr": 1.2, "in": 2.0, "ap": 3.0, "fl": 3.0}
@@ -156,18 +156,30 @@ static func vestir(b, c: float, rng: RandomNumberGenerator) -> void:
 	var bien: float = [0.0, 0.10, 0.25, 0.55, 0.90][b.grado]
 	con.call("ingle_%d" % [1, 1, rng.randi_range(1, 2), rng.randi_range(1, 3), 4][b.grado], bien * 0.7 + c * 0.1)
 	con.call("cara_%d" % rng.randi_range(1, 3), 0.45)
-	con.call("ojos_1", 0.15 + bien * 0.4)
-	if CASCO[casco] != "helmet_1":
-		con.call("oidos_1", bien * 0.8)
-	if CASCO[casco] == "helmet_3":
+	var cas: String = CASCO[casco]                                  # cada uno elige: hay varios cascos de cada nivel (dueño 27/12/2026)
+	if casco == 2 or (casco == 3 and rng.randf() < 0.35):
+		cas = "helmet_5" if rng.randf() < 0.6 else cas
+	elif casco >= 4:
+		cas = ["helmet_3", "helmet_6", "helmet_7"][rng.randi() % 3]
+	var chaleco := "vest_%d" % chal
+	con.call("cuello_2", [0.0, 0.0, 0.03, 0.14, 0.40][b.grado])
+	con.call("ojos_%d" % (rng.randi_range(2, 5) if b.grado >= NORMAL and rng.randf() < 0.5 else 1), 0.15 + bien * 0.4)
+	if cas != "helmet_1":
+		con.call("oidos_%d" % (2 if b.grado == CHETADO and rng.randf() < 0.35 else 1), bien * 0.8)
+	if b.grado == CHETADO and rng.randf() < 0.04 + 0.05 * c:        # uno cada tanto trae algo NEGRO: es la única forma de quitárselo a alguien
+		match rng.randi() % 3:
+			0: cas = "helmet_8"
+			1: chaleco = "vest_6"
+			2: ex.append(_pieza("cuello_3", g.uso, rng))
+	if cas == "helmet_3":
 		con.call("noche_1", 0.25 if b.grado == CHETADO else 0.06)
 	con.call("guilli_%d" % rng.randi_range(1, 6), (0.22 if b.perso in CALLADOS else 0.03) if b.grado >= NORMAL else 0.0)      # los que esperan escondidos
 	con.call("bolsa_%d" % ([1, 2, 3, 4, 5][b.grado] if ci >= 3 else [1, 2, 3, 3, 3][b.grado]), 1.0 if b.grado > NUEVO else 0.0)
 	b.set_meta("equipo", {
-		"pack": Gear.piece("pack_%d" % mo) if mo > 0 else null,
+		"pack": Gear.piece("pack_%d" % ({1: 5, 2: 6, 4: 7}.get(mo, mo) if rng.randf() < 0.45 else mo)) if mo > 0 else null,
 		"belt": Gear.piece("belt_%d" % maxi(ci, 1)),
-		"helmet": _pieza(CASCO[casco], g.uso, rng) if casco > 0 else (Gear.piece("gorro_%d" % rng.randi_range(1, 3)) if rng.randf() < 0.6 else null),
-		"vest": _pieza("vest_%d" % chal, g.uso, rng), "extra": ex})
+		"helmet": _pieza(cas, g.uso, rng) if casco > 0 else (Gear.piece("gorro_%d" % rng.randi_range(1, 3)) if rng.randf() < 0.6 else null),
+		"vest": _pieza(chaleco, g.uso, rng), "extra": ex})
 	b.lugares = lugares(b)
 	b.meds = _entre(g.meds, rng)
 	b.gran = _entre(g.gran, rng) + (1 if b.q.granada > 0.6 and b.grado >= NORMAL else 0)

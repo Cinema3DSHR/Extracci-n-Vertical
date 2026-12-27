@@ -117,8 +117,10 @@ static func datos(e: Dictionary) -> Array:
 	if RUI.CARG.es(id):
 		var q: Array = datos({"t": "supply", "id": RUI.CARG.bala(id), "n": 1})
 		var a_mano: bool = str(e.get("kind", "")) in RUI.CARG.A_MANO
+		var va: Array = RUI.CARG.armas_de(id)
+		var en := "Va en: %s%s. " % [", ".join(va.slice(0, 5)), " y %d más" % (va.size() - 5) if va.size() > 5 else ""] if not va.is_empty() else ""
 		return [REJ.def(id).name, "%d de %d · %s" % [int(e.get("n", 0)), RUI.CARG.cabe(RUI.CARG.fam(id)), str(Ammo.data().items.get(RUI.CARG.bala(id).substr(5), {}).get("name", "")).get_slice(" · ", 1)],
-			("A mano: lo usa el botón RECARGAR. " if a_mano else ("En la mochila no se puede recargar con el botón: pasalo al chaleco o al cinturón. " if e.has("kind") else "")) + str(q[1]).get_slice(" · ", 1) + "."]
+			en + ("A mano: lo usa el botón RECARGAR. " if a_mano else ("En la mochila no se puede recargar con el botón: pasalo al chaleco o al cinturón. " if e.has("kind") else "")) + str(q[1]).get_slice(" · ", 1) + "."]
 	if id.begins_with("ammo:") or id.begins_with("ammo_"):
 		var k := id.substr(5)
 		var it: Dictionary = Ammo.data().items.get(k, {})

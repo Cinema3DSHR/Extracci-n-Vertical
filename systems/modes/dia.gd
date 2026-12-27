@@ -15,7 +15,7 @@ const DIAS := [
 	{"id": "oro", "n": "ENTRÓ ORO", "t": "El banco no llegó a guardarlo todo.", "peso": {"oro_monedas": 2.4, "oro_lingote": 2.4}},
 	{"id": "ascensores", "n": "ASCENSORES EN REPARACIÓN", "t": "La primera mitad, todo por la escalera. Más botín arriba.", "ascensor": 0.5, "mult": 1.15},
 	{"id": "datos", "n": "FUGA DE DATOS", "t": "Discos, servidores y papeles valen el viaje.", "peso": {"hard_drive": 2.2, "usb_drive": 2.0, "documentos": 2.0, "servidor_nucleo": 3.0, "notebook": 1.8}},
-	{"id": "clinica", "n": "INSUMOS MÉDICOS", "t": "Llegó un cargamento a la torre: curación y muestras.", "peso": {"medkit": 2.0, "surgical_kit": 2.4, "muestra": 3.0, "inj_life": 1.8, "inj_adrenaline": 1.8}},
+	{"id": "clinica", "n": "INSUMOS MÉDICOS", "t": "Llegó un cargamento a la torre: curación y muestras.", "peso": {"medkit": 2.0, "surgical_kit": 2.4, "muestra": 3.0, "inj_life": 1.8, "inj_stamina": 1.8, "inj_adrenaline": 1.8}},
 	{"id": "buscados", "n": "CAZARRECOMPENSAS", "t": "Se corre la voz antes: te buscan con menos encima. Los que caen llevan más.", "voz": 0.6, "bolsas": 1.6}]
 ## Lo que puede pedir el comprador: [qué, cuántos, cuánto paga (veces su valor)]
 const PEDIDOS := [["cuadro", 1, 2.2], ["reloj", 3, 2.0], ["joyas", 1, 2.0], ["documentos", 3, 2.2], ["hard_drive", 2, 2.2], ["oro_lingote", 1, 1.6], ["muestra", 1, 2.4], ["servidor_nucleo", 1, 2.0],

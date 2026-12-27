@@ -196,7 +196,7 @@ static func en_mano(a, id: String) -> BoneAttachment3D:
 
 ## Lo que se vende de un lugar.
 static func en_venta(k: String) -> Array:
-	return Gear.data().keys().filter(func(i): return not str(i).begins_with("_") and str(Gear.def(str(i)).kind) == k and int(Gear.def(str(i)).get("price", 0)) > 0)
+	return Gear.data().keys().filter(func(i): return not str(i).begins_with("_") and str(Gear.def(str(i)).kind) == k and int(Gear.def(str(i)).get("price", 0)) > 0 and int(Gear.def(str(i)).get("lvl", 1)) < 6)
 
 static func es_fija(id: String) -> bool:
 	return bool(Gear.def(id).get("fijo", false))
@@ -258,6 +258,7 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 	l = ROPA.de_verdad(l.filter(func(x): return x != ""))
 	ROPA.poner(mi, l)
 	a.set_meta("mallas", l)
+	a.set_meta("equipo_visto", w)                                # lo que se le ve: al sacarle algo a un caído se vuelve a vestir sin eso (incursion._desnudar)
 	a.set_meta("en_manos", false)
 	if not mi.has_meta("propio"):                                # cada uno con su material: los colores y lo que ya usó
 		mi.material_override = ROPA.material()

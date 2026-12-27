@@ -404,6 +404,9 @@ static func _frena(id: String) -> String:
 	return {"helmet_1": "Frena pistola", "helmet_3": "Frena pistola y fusil lejos", "gorro_1": "No frena nada", "gorro_2": "No frena · quieto te ven menos", "gorro_3": "No frena · quieto te ven menos",
 		"vest_1": "Frena pistola", "vest_2": "Pistola y algo de fusil", "vest_3": "Frena fusil", "vest_4": "Frena casi todo, y los costados", "ingle_1": "Pistola y algo de fusil",
 		"ingle_2": "Pistola y algo de fusil", "ingle_3": "Frena pistola", "ingle_4": "Fusil lejos, y los muslos", "ojos_1": "Las aturdidoras duran menos", "oidos_1": "Oís los pasos más fuerte",
+		"helmet_5": "Frena pistola, con riel", "helmet_6": "Frena fusil lejos y cubre la cara", "helmet_7": "Frena fusil lejos y aguanta mucho", "helmet_8": "NEGRO · frena fusil",
+		"vest_6": "NEGRO · frena casi todo", "cuello_2": "Pistola y fusil lejos, en el cuello", "cuello_3": "NEGRO · el cuello, contra fusil",
+		"ojos_2": "Se ve más en lo apagado", "ojos_3": "La gente se despega del fondo", "ojos_4": "La sangre del piso se enciende", "ojos_5": "Aturdidora y linterna molestan poco", "oidos_2": "Te marca de dónde viene el ruido",
 		"guilli_1": "Esconde algo, en cualquier lado", "guilli_2": "Esconde entre cemento y chapa", "guilli_3": "Esconde en lo oscuro", "guilli_4": "Esconde en lo oscuro", "guilli_5": "Esconde con luz", "guilli_6": "Esconde con luz"}.get(id, "")
 static func _kg(id: String) -> String:
 	return "Pesa %s kg" % str(snappedf(float(Gear.def(id).get("kg", 0.0)), 0.1)).replace(".", ",")

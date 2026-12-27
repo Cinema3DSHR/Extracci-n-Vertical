@@ -207,21 +207,27 @@ def carg_amp():                                                      # la prolon
     cx((0, 0, -.0375), (.0286, .0690, .0090), "arma2", .0030, seg=3); cx((0, 0, -.0425), (.0262, .0630, .0040), "goma", .0016, seg=2)
     for y in (-.024, -.012, 0, .012, .024): cx((0, y, -.0447), (.0220, .0050, .0014), "goma", .0005, fina=True)
     texto("+15", .0075, T(0, -.0342, -.0130), "blanco")
-def carg_tambor():                                                   # tambor de verdad: dos tapas con nervios, faja al medio, llave de cuerda atrás y ventana de balas
-    c = (0, .010, -.0500); cx((0, .001, -.0030), (.0285, .0600, .0180), "arma2", .0034, seg=3); M = T(*c) @ G(90, "Y")
-    torno([(.0440, -.0225), (.0500, -.0205), (.0530, -.0150), (.0530, -.0045), (.0515, -.0035), (.0515, .0035), (.0530, .0045), (.0530, .0150), (.0500, .0205), (.0440, .0225)], "arma2", 40, M)
+def funda(S, mat, n=5):
+    """Cuerpo de una sola pieza que pasa de un ancho a otro: S = [(z, ancho x, largo y, corrimiento y, radio de esquina)…] de arriba a abajo."""
+    bm = bmesh.new(); A = [[bm.verts.new((x, y + dy, z)) for x, y in rect(w, d, 0, r, r, n)] for z, w, d, dy, r in S]
+    for a, b in zip(A, A[1:]):
+        for i in range(len(a)): j = (i + 1) % len(a); bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(A[0]); bm.faces.new(A[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new("f"); bm.to_mesh(me); bm.free(); return obj(me, mat)
+def carg_tambor():                                                   # tambor de 60 de UNA sola pieza (dueño 27/12/2026): la carcasa sube y se afina hasta el brocal, con las mismas costillas que el cargador
+    c = (0, .010, -.0500); M = T(*c) @ G(90, "Y")
+    torno([(.0001, -.0222), (.0290, -.0222), (.0305, -.0238), (.0445, -.0238), (.0505, -.0212), (.0535, -.0150), (.0535, -.0016), (.0524, -.0008), (.0524, .0008), (.0535, .0016), (.0535, .0150), (.0505, .0212), (.0445, .0238), (.0305, .0238), (.0290, .0222), (.0001, .0222)], "arma2", 48, M, tapas=False)
+    e = lambda t: t * t * (3 - 2 * t); funda([(.0130, .0290, .0690, 0, .0050), (.0120, .0302, .0702, 0, .0056)] + [(.0120 - .0520 * t, .0302 + .0150 * e(t), .0702 + .0300 * e(t), .010 * e(t), .0056 + .0050 * t) for t in (.12, .26, .40, .54, .68, .82, 1.0)], "arma2")
     for s in (-1, 1):
-        torno([(.0250, s * .0228), (.0262, s * .0238), (.0390, s * .0238), (.0402, s * .0226)], "arma2", 40, M); torno([(.0001, s * .0262), (.0110, s * .0262), (.0132, s * .0246), (.0132, s * .0220)], "arma", 26, M)
-        for k in range(10): cx((0, 0, 0), (.0022, .0052, .0120), "arma3", .0009, fina=True).data.transform(T(*c) @ G(k * 36, "X") @ T(s * .0232, 0, .0330))
-        for k in range(6): cil((s * .0205, c[1] + .0455 * math.cos(math.radians(60 * k + 20)), c[2] + .0455 * math.sin(math.radians(60 * k + 20))), (s * .0232, c[1] + .0455 * math.cos(math.radians(60 * k + 20)), c[2] + .0455 * math.sin(math.radians(60 * k + 20))), .0024, "hueco", 6, .0003, True)
-        texto("60", .0090, T(0, 0, 0), "blanco").data.transform(T(s * .0264, c[1], c[2]) @ G(90 * s))
-    for k in range(24): cx((0, 0, 0), (.0062, .0026, .0014), "arma3", .0004, fina=True).data.transform(T(*c) @ G(k * 15 + 7, "X") @ T(0, 0, .0520))
-    cx((.0245, c[1], c[2] - .0180), (.0040, .0060, .0170), "arma", .0012)
+        torno([(.0001, s * .0244), (.0085, s * .0244), (.0100, s * .0234), (.0100, s * .0215)], "arma", 26, M); cx((s * .0246, c[1], c[2]), (.0008, .0120, .0022), "arma3", .0003, fina=True)
+        for k in range(12): cx((0, 0, 0), (.0020, .0030, .0125), "arma2", .0009, fina=True).data.transform(T(*c) @ G(k * 30 + 15, "X") @ T(s * .0238, 0, .0375))
+        for k in range(3): cx((s * .0156, -.020 + k * .020, .0010), (.0020, .0062, .0170), "arma2", .0009, fina=True)
+        texto("60", .0068, T(0, 0, 0), "blanco").data.transform(T(s * .0224, c[1], c[2] - .0190) @ G(90 * s))
+    for k in range(17): cx((0, 0, 0), (.0230, .0022, .0012), "arma2", .0005, fina=True).data.transform(T(*c) @ G(90 + k * 11.25, "X") @ T(0, 0, .0534))
 def carg_cuello():
-    """El pedazo de cargador que entra en el brocal: el tambor va colgado de acá (el cargador de fábrica se saca)."""
-    cx((0, 0, -.0070), (.0256, .0650, .0540), "arma2", .0026, seg=2)
+    """La punta que entra en el brocal (se ajusta al ancho de cada arma): sale de la misma carcasa del tambor, con las mismas costillas."""
+    cx((0, 0, .0030), (.0256, .0650, .0640), "arma2", .0040, seg=3)
     for s in (-1, 1):
-        for k in range(3): cx((s * .0129, -.018 + k * .018, -.0150), (.0016, .0060, .0300), "arma3", .0006, fina=True)
+        for k in range(3): cx((s * .0128, -.020 + k * .020, -.0060), (.0014, .0062, .0400), "arma2", .0008, fina=True)
 def culata_pleg():
     cx((0, -.008, 0), (.0300, .020, .0400), "arma", .0030); cil((0, -.012, -.0190), (0, -.012, .0190), .0080, "arma3", 16)
     for z in (.0130, -.0130): cil((0, -.014, z), (0, -.186, z * 1.5), .0050, "arma", 14)
