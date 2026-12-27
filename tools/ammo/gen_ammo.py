@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Munición por calibre y por tipo (estándar, trazante, punta hueca, perforante, incendiaria, punta de flor). Escribe data/ammo.json (dimensiones reales
 del cartucho, multiplicadores por tipo, precio por caja) y actualiza los objetos de botín `ammo_<calibre>_<tipo>` en
-data/items.json (qué sale en cada mueble: data/loot_tables.json y systems/torre/botin.gd). Los modelos 3D se hacen con Blender: tools/ammo/make_cartridges.py.
+data/items.json (qué sale en cada mueble: data/loot_tables.json y systems/torre/botin.gd)..
 Uso: python3 tools/ammo/gen_ammo.py   (después de tools/weapons/gen_roster.py)
 
 El precio sube con lo que hace: ver la columna «precio ×»."""
