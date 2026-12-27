@@ -25,7 +25,7 @@ def manija(z, a=.045, h=.030): p, q = C0(X([-a, z], [-a * .67, z + h * .7], [0, 
 for s in (1, -1):
     for v in (H * .33, -H * .36): p, q = sup(X([s * (W / 2 + .004), v])); m = marco(p[0], q[0], sup.u); sr(m.c, np.stack([-m.u, m.x, m.n], 1), .025)          # broches al chaleco
 if not GR:
-    arco(.50); arco(.80); b = frente(0, -HH * .22, -.004); bolsa(b, .200, .165, .042, "tela", .016, .10, .0020); cierre_en(b, .200, .165, .026); molle(encima(b, .0480), -.080, .080, (-.046, -.010), .040); POCO or parche(frente(0, HH * .235, .0050), .150, .062)
+    arco(.50); arco(.80); b = frente(0, -HH * .22, -.004); bolsa(b, .200, .165, .042, "tela", .016, .10, .0020); cierre_en(b, .200, .165, .026); molle(encima(b, .0480), -.080, .080, (-.046, -.010), .040); POCO or parche(frente(0, HH * .215, .0004), .130, .052)
     for s in (1, -1): correa(s, HH * .07); correa(s, -HH * .34, .045)
     manija(HH / 2 + .004)
 else:
@@ -38,6 +38,6 @@ else:
         p, q = C0(X([s * (W / 2 - .002), -HH * .14])); L = marco(p[0] + n * DD * .50, nm(sup.x * s), sup.u); bolsa(L, .088, .200, .046, "tela", .014, .11, .0020); cierre_en(L, .088, .200, .030, -.5); molle(encima(L, .0525), -.030, .030, (-.050, -.014), .030); correa(s, HH * .13, 0, .55)
     manija(HH / 2 + .030, .040, .024)
     # colchoneta enrollada, atada abajo con dos correas
-    r = .046; z = C0(X([0, -HH / 2 - r * .92]))[0][0] + n * DD * .48; ex = sup.x; R = np.stack([n, sup.u, ex], 1); lz = W * .56; torno([(0, -lz), (r * .30, -lz + .004), (r * .34, -lz), (r * .62, -lz + .004), (r * .66, -lz), (r * .92, -lz + .002), (r, -lz + .008), (r, lz - .008), (r * .92, lz - .002), (r * .66, lz), (r * .62, lz - .004), (r * .34, lz), (r * .30, lz - .004), (0, lz)], "tela", z, R, 36)
+    r = .046; z = C0(X([0, -HH / 2 - r * .92]))[0][0] + n * DD * .48; ex = sup.x; R = np.stack([n, sup.u, ex], 1); lz = W * .56; torno([(0, -lz), (r * .30, -lz + .004), (r * .34, -lz), (r * .62, -lz + .004), (r * .66, -lz), (r * .92, -lz + .002), (r, -lz + .008), (r, lz - .008), (r * .92, lz - .002), (r * .66, lz), (r * .62, lz - .004), (r * .34, lz), (r * .30, lz - .004), (0, lz)], "goma", z, R, 36)
     for s in (1, -1): th = np.linspace(0, 2 * math.pi, 41)[:-1]; N = n * np.cos(th)[:, None] + sup.u * np.sin(th)[:, None]; Q = z + ex * s * .092 + N * (r + .0016); cinta(np.concatenate([Q, Q[:1]]), np.concatenate([N, N[:1]]), .025, .0020); sr(z + ex * s * .092 + nm(n + sup.u * .3) * (r + .0040), np.stack([ex, nm(sup.u - n * .3), nm(n + sup.u * .3)], 1), .025)
 guardar(SAL)

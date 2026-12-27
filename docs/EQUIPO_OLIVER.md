@@ -32,7 +32,7 @@ La mochila y la visión nocturna se pueden llevar, pero sólo pesan: no funciona
 ## Cómo se rehace (`tools/oliver/`)
 1. `python3 tools/oliver/laminas.py <recursos de nightfall_lab> <telas de Nexus>`: láminas de dibujo y relieve, y colores.
 2. `godot --headless --path . -s tools/oliver/traer.gd -- <recursos>`: cuerpo y piezas.
-3. `tools/oliver/mochilas.py` (Blender, alta y `MODO=juego`) → `atlas.py` de Nexus → horneado en Cinema3DSHR (`hornear_mochilas.yml`, Release `mochilas-ev-v1`) → `mochilas_a_juego.py` → `mochilas.gd`. Las imágenes quedan en `tools/oliver/mochilas/` y las junta el paso 1.
+3. `tools/oliver/mochilas.py` (Blender, alta y `MODO=juego`) → `atlas.py` de Nexus → horneado en Cinema3DSHR (`hornear_mochilas.yml`, Release `mochilas-ev-v2`) → `mochilas_a_juego.py` → `mochilas.gd`. Las imágenes quedan en `tools/oliver/mochilas/` y las junta el paso 1.
 4. `godot --path . tools/oliver/cargadores.tscn`: los cargadores de las armas propias.
 5. `godot --headless --path . -s tools/oliver/gestos.gd -- <recursos>`: animaciones de las curas.
 6. `godot --headless --path . -s tools/oliver/guilli.gd` y después `tools/oliver/guilli_foto.tscn`: tiras y sus fotos.
