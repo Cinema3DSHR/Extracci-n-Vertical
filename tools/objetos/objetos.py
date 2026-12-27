@@ -3,7 +3,7 @@
 Sale o_<id>.glb, o_<id>_c.png (color con la oclusión) y o_<id>_n.png (R,G relieve · B 0–0,5 pintura/plástico, 0,5–1 metal; dentro de cada mitad, el brillo).
 Los dibuja systems/render/objeto.gdshader: el ícono, lo que lleva en la mano y lo que cae al piso son EL MISMO modelo. Ejes: x = izquierda, -y = adelante, z = arriba."""
 import bpy, bmesh, sys, math, random, os
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "equipo"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import costura as K
 from costura import *
 import numpy as np

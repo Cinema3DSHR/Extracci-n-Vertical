@@ -4,7 +4,7 @@ extends RefCounted
 
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
-const NUEVOS := {"torniquete": 60, "analgesico": 80, "placa_rep": 240}
+const NUEVOS := {"torniquete": 60, "analgesico": 80, "placa_rep": 240, "inj_stamina": 110}
 ## Lo que se cobra solo al extraer; lo demás va al alijo: se vende o se cambia (TRUEQUE).
 const SE_COBRA := ["coins", "cash", "oro_monedas", "oro_lingote"]
 
@@ -29,7 +29,7 @@ static func precio_base(id: String) -> int:
 ## Nivel de operador desde el que se vende. Antes de eso, sólo se consigue en la torre.
 static func nivel_pide(id: String) -> int:
 	if id.begins_with("pz_"):
-		return [1, 1, 2, 5, 9, 14][clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 0, 5)]
+		return [1, 1, 2, 5, 9, 14, 99][clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 0, 6)]
 	if id.begins_with("eq_"):
 		return Progression.gear_min_level(id.substr(3))
 	if id.begins_with("ammo:"):
@@ -213,7 +213,7 @@ static func perder(arma: String, puestas: Array) -> void:
 ## Pone una pieza: propia del arma (gratis) o suelta del alijo (queda de esta arma). La que estaba se guarda con el arma.
 static func montar(arma: String, pieza: String) -> bool:
 	REJ.al_dia()
-	if not PZ.admite(arma, pieza):
+	if not PZ.admite(arma, pieza) or PZ.traba(piezas(arma), pieza) != "":
 		return false
 	var pz := piezas(arma)
 	if not pieza in propias(arma):
@@ -226,7 +226,7 @@ static func montar(arma: String, pieza: String) -> bool:
 	pz[l] = pieza
 	if l == "laser":
 		Settings.laser = true                           # recién puesto, prendido
-	_fijar(arma, pz)
+	_fijar(arma, PZ.limpias(arma, pz))                  # si cambió la mira y la segunda ya no va, queda guardada con el arma
 	_listo()
 	return true
 ## Comprarla para un arma y dejarla puesta: no pasa por el alijo.
@@ -286,7 +286,7 @@ static func desmontar(arma: String, lugar: String) -> bool:
 		return false
 	es_de(arma, str(pz[lugar]))
 	pz.erase(lugar)
-	_fijar(arma, pz)
+	_fijar(arma, PZ.limpias(arma, pz))
 	_listo()
 	return true
 

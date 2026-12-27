@@ -10,12 +10,16 @@ const QUE := {
 	"bandage": "Corta un sangrado leve; uno fuerte lo deja en leve. Repone un poco de vida. De pie, 2,4 s.",
 	"torniquete": "Corta del todo el sangrado de un brazo o una pierna, por fuerte que sea. De pie, 1,7 s: lo más rápido que hay.",
 	"medkit": "Cierra todos los sangrados y repone hasta 100 de vida. De rodillas, 5,5 s: buscá dónde cubrirte. Lo que no uses, queda.",
-	"surgical_kit": "Opera: sangrados, huesos rotos y toda la vida. De rodillas, 8 s.",
+	"surgical_kit": "Opera: sangrados, huesos rotos y toda la vida. Lo único que cierra una herida de cuello. De rodillas, 8 s.",
 	"inj_life": "Repone 50 de vida en poco más de un segundo, de pie.", "inj_adrenaline": "Corrés más rápido durante 15 segundos.",
 	"analgesico": "Un minuto sin renguear y con el pulso firme, aunque tengas un hueso roto.", "placa_rep": "Cambia la placa más gastada del chaleco sin salir del edificio. De rodillas, 4 s.",
+	"inj_stamina": "Un minuto y medio corriendo sin cansarte, y recuperás el aire de golpe. De pie, 1,6 s.",
+	"diamante_negro": "Clase NEGRA, de colección. No hay dos iguales: si salís con él, es lo que más vale del edificio.", "moneda_negra": "Clase NEGRA, de colección. La dan una sola vez a quien sale de NIGHTFALL.",
 	"g_frag": "Explota a los 3,5 s: esquirlas a 8 m.", "g_smoke": "Tapa la vista unos 15 s.", "g_stun": "Aturde y encandila al que la mire.", "g_incendiary": "Cierra un paso con fuego.",
 	"mine": "Se activa al pasarle cerca.", "comida": "Se cambia o se vende.", "keycard": "Abre una puerta."}
 
+## De qué color es la punta de cada tipo de bala (el mismo del dibujo del cargador).
+const PUNTA := {"hp": "punta gris, hueca", "std": "punta de cobre", "tr": "punta roja", "in": "punta azul", "ap": "punta negra", "fl": "punta verde"}
 var _av := ""
 var _av_t := 0.0
 var _e := {}
@@ -57,6 +61,9 @@ func _armar() -> void:
 	t.clip_text = true
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	add_child(t)
+	var nv: int = RUI.nivel_e(_e)
+	if nv > 0:
+		add_child(_parrafo("%s · %s" % [RUI.CLASE[nv], RUI.RAREZA[nv]] if nv == 6 else "NIVEL %s · %s" % [RUI.CLASE[nv], RUI.RAREZA[nv]], RUI.COL[nv].lightened(0.25), 15))
 	if d[1] != "":
 		add_child(_parrafo(d[1], RUI.COL[RUI.nivel_e(_e)].lightened(0.25), 15))
 	if d[2] != "" and _av == "":
@@ -91,7 +98,7 @@ static func datos(e: Dictionary) -> Array:
 		var ar := id.substr(2).get_slice("+", 0)
 		var pz := PZ.de_id(id)
 		var s := PZ.cifras(ar, pz)
-		return [str(Firearm.all_stats()[ar].name), "%s · %d de daño · %d tiros · patada %.1f°" % [str(s.get("caliber", "")), int(s.damage), int(s.mag), float(s.recoil)],
+		return [str(Firearm.all_stats()[ar].name) + (" NEGRA" if PZ.es_negra(id) else ""), "%s · %d de daño · %d tiros · patada %.1f°" % [str(s.get("caliber", "")), int(s.damage), int(s.mag), float(s.recoil)],
 			" · ".join(pz.values().map(func(i): return PZ.nombre(i))) if not pz.is_empty() else "Sin piezas: se le ponen en ARMAS."]
 	if id.begins_with("eq_"):
 		var g := Gear.def(id.substr(3).get_slice("@", 0))
@@ -121,10 +128,10 @@ static func datos(e: Dictionary) -> Array:
 			if Firearm.all_stats().has(w) and Ammo.item_id(w, "std").trim_suffix("_std") == k.trim_suffix("_" + str(it.get("type", "std"))):
 				de = "%s: %s" % [str(Firearm.all_stats()[w].name), PZ.bala_dice(w, str(it.get("type", "std")))]
 				break
-		return [str(it.get("name", k)), "NIVEL %d · %s" % [RUI.nivel(id), de if de != "" else "daño ×%.2f" % float(tp.get("dmg", 1))], str(tp.get("text", ""))]
+		return [str(it.get("name", k)), "%s · %s · %s CR cada una" % [PUNTA.get(str(it.get("type", "std")), "") if not str(it.get("caliber", "")).begins_with("12") else "cartucho", de if de != "" else "daño ×%.2f" % float(tp.get("dmg", 1)), str(snappedf(float(TIENDA.precio("ammo:" + k)) / maxf(float(it.get("box", 1)), 1.0), 0.1)).replace(".", ",")], str(tp.get("text", ""))]
 	if id.begins_with("pz_"):
 		var f := PZ.ficha(id.substr(3))
-		return [str(f.n), "%s · nivel %d" % [PZ.nombre_lugar(str(f.s)), int(f.tier)], str(f.d)]
+		return [str(f.n), PZ.nombre_lugar(str(f.s)), str(f.d)]
 	var df := REJ.def(id)
 	var v := int(df.get("value", 0))
 	return ["%s%s" % [str(df.get("name", id)), "  ×%d" % int(e.n) if int(e.get("n", 1)) > 1 else ""], "vale %s CR%s" % [Armory._fmt(v), " cada uno" if int(e.get("n", 1)) > 1 else ""] if v > 0 and not QUE.has(id) else "", str(QUE.get(id, df.get("d", "Se vende o se cambia en el trueque de la tienda.")))]

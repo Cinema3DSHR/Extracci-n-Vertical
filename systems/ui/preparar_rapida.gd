@@ -16,9 +16,9 @@ const TIENDA := preload("res://systems/inventory/tienda.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const BANCO := preload("res://systems/ui/banco_armas.gd")
-const CUERPO := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["ingle", "INGLE"], ["ojos", "LENTES"], ["oidos", "OÍDOS"], ["cara", "CARA"], ["pack", "MOCHILA"], ["noche", "NOCHE"], ["guilli", "GUILLI"]]
+const CUERPO := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["cuello", "CUELLO"], ["ingle", "INGLE"], ["ojos", "LENTES"], ["oidos", "OÍDOS"], ["cara", "CARA"], ["pack", "MOCHILA"], ["noche", "NOCHE"], ["guilli", "GUILLI"]]
 const CLASE := {"rifle": "Fusil", "smg": "Subfusil", "dmr": "Fusil de precisión", "sniper": "Francotirador", "shotgun": "Escopeta", "pistol": "Pistola"}
-const NADA := {"helmet": "SIN CASCO", "vest": "EL DE ENTRADA", "ingle": "SIN CUBRE INGLE", "ojos": "SIN LENTES", "oidos": "SIN AURICULARES",
+const NADA := {"helmet": "SIN CASCO", "vest": "EL DE ENTRADA", "ingle": "SIN CUBRE INGLE", "cuello": "CUELLO DESCUBIERTO", "ojos": "SIN LENTES", "oidos": "SIN AURICULARES",
 	"cara": "CARA DESCUBIERTA", "pack": "SIN MOCHILA", "noche": "SIN VISIÓN NOCTURNA", "guilli": "SIN GUILLI"}
 const CABEZA := ["helmet", "ojos", "oidos", "cara", "noche"]
 const GASTA := [["inj_life", "JERINGAS", "Repone 50 de vida en 1,2 segundos, caminando. Entran 3 por vida."],

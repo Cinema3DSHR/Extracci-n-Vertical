@@ -8,7 +8,7 @@ uniform sampler2DArray dibujo : filter_linear_mipmap;
 uniform sampler2DArray relieve : filter_linear_mipmap;
 uniform sampler2DArray telas : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tabla : filter_nearest;
-uniform int pal[26];                    // color de cada lámina
+uniform int pal[34];                    // color de cada lámina
 uniform int oculto = 0;                 // un bit por cosa que ya no está en su hueco
 uniform vec4 traje = vec4(0.0);         // color de la tela · a: 0 como viene, 1 liso, 2 + n camuflado
 uniform vec4 accesorio = vec4(0.0);     // rodilleras, pañuelo, guantes y botas · a = 1 si cambian
@@ -29,7 +29,7 @@ void vertex() {
 	int fi = int(COLOR.b * 255.0 + 0.5) * 2;
 	e0 = texelFetch(tabla, ivec2(fi, pal[la]), 0);
 	e1 = texelFetch(tabla, ivec2(fi + 1, pal[la]), 0);
-	lam = vec2(la == 24 ? 17.0 : la == 25 ? 18.0 : float(la), cuerpo ? 1.0 : 0.0);
+	lam = vec2(la == 24 ? 17.0 : la == 25 ? 18.0 : la > 25 ? float(la - 2) : float(la), cuerpo ? 1.0 : 0.0);
 	if (!cuerpo && nu > 0 && ((oculto >> (nu - 1)) & 1) == 1) { VERTEX = vec3(0.0); }
 	zo = vec3(COLOR.r, COLOR.a, COLOR.b);
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);

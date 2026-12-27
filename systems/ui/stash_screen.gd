@@ -26,7 +26,7 @@ const CUI := preload("res://systems/ui/cargadores_ui.gd")
 const AVISOS := preload("res://systems/ui/avisos_salida.gd")
 const PREP := preload("res://systems/ui/preparar_incursion.gd")
 const CEL := 42                       ## lado de las casillas de lo que lleva encima
-const LUGAR := {"helmet": "CABEZA", "cara": "CARA", "ojos": "LENTES", "oidos": "OÍDOS", "noche": "NOCHE", "guilli": "GUILLI", "vest": "CHALECO", "ingle": "INGLE", "belt": "CINTURÓN", "bolsa": "BOLSA", "pack": "MOCHILA",
+const LUGAR := {"helmet": "CABEZA", "cara": "CARA", "ojos": "LENTES", "oidos": "OÍDOS", "noche": "NOCHE", "guilli": "GUILLI", "vest": "CHALECO", "cuello": "CUELLO", "ingle": "INGLE", "belt": "CINTURÓN", "bolsa": "BOLSA", "pack": "MOCHILA",
 	"primary": "PRINCIPAL", "secondary": "SECUNDARIA"}
 
 var contrato := {}                    ## la partida que se prepara (cfg de scenes/main.gd)
@@ -225,7 +225,7 @@ func _armar_equipo() -> void:
 	arriba.offset_bottom = -104
 	arriba.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.add_child(arriba)
-	for col in [["helmet", "ojos", "oidos", "cara", "noche", "guilli"], ["vest", "belt", "bolsa", "ingle", "pack"]]:
+	for col in [["helmet", "ojos", "oidos", "cara", "noche", "guilli"], ["vest", "cuello", "belt", "bolsa", "ingle", "pack"]]:
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 8)
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -10,7 +10,7 @@
   "_doc": "Destreza 0–1 con las últimas `window` partidas: extracciones, bajas por partida y muertes. Mueve el nivel de los rivales ±`spread` alrededor del que da el nivel del jugador.",
   "window": 10, "w_extract": 0.5, "w_kills": 0.3, "w_alive": 0.2, "kills_ref": 3.0, "spread": 2, "levels_per_bot": 3
  },
- "gear_level": {"_doc": "Nivel de jugador que pide cada nivel de equipo para comprarlo (lo encontrado o ya comprado se usa igual).", "1": 1, "2": 3, "3": 6, "4": 10},
+ "gear_level": {"_doc": "Nivel de jugador que pide cada nivel de equipo para comprarlo (lo encontrado o ya comprado se usa igual).", "1": 1, "2": 3, "3": 6, "4": 10, "5": 14, "6": 99},
  "repair": {"_doc": "Reparar casco/chaleco: rate × precio × fracción gastada.", "rate": 0.45},
  "found_weapon": {"_doc": "Arma encontrada que ya tenés: se cobra este porcentaje del precio al extraer (antes se perdía).", "duplicate_rate": 0.25},
  "emergency": {"_doc": "Kit de reposición gratis (una vez cada 20 h) si no te alcanza para salir: sin créditos y sin munición para el arma principal.", "below_cr": 600, "hours": 20, "ammo_boxes": 2, "bandages": 2},

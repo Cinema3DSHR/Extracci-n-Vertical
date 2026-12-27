@@ -31,6 +31,7 @@ static func preparar_shaders() -> void:
 
 var _sueltos: Array = []
 var vision := 0                    ## 0 a simple vista · 1 mira nocturna · 2 mira térmica (toda la pantalla)
+var resalta := 1.0                 ## lentes ámbar: la gente se despega del fondo
 var en_lente := 0                  ## lo mismo, sólo adentro de la lente de la mira (1.ª persona)
 
 func _ready() -> void:
@@ -126,6 +127,8 @@ func _uno(k, donde: Vector3, raiz: Node) -> void:
 			_poner(e[0], Vector3(-2, 1.05, 0) if vision == 1 else Vector3(-1, 1.0 - frio, 0))
 		return
 	var c := _tinte(donde)
+	if resalta > 1.0 and k is Actor and k != juego.player:
+		c = Color(c.r * resalta + 0.05, c.g * resalta + 0.04, c.b * resalta + 0.02)
 	var hz := _haz(donde) if raiz != juego.brazos else 0.0
 	if hz > 0.0:
 		c = c.lerp(Color(1.08, 1.08, 1.05), hz)

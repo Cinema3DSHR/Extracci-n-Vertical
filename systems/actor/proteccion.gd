@@ -1,19 +1,19 @@
 extends RefCounted
 ## PROTECCIÓN REAL, POR LADO DEL CUERPO (jugador y bots, las mismas cuentas). Cada pieza cubre lo que cubre en la realidad:
 ##   casco → la cabeza, menos la cara (los sombreros no frenan nada) · chaleco → placa delantera y placa trasera, cada una con su vida; los costados, sólo tela blanda,
-##   salvo el Muralla, que trae placas ahí · cubre ingle → la pelvis de frente y, el de alas, el arranque de los muslos. El cuello, la cara y los brazos van sin protección.
+##   salvo el Muralla, que trae placas ahí · cubre ingle → la pelvis de frente y, el de alas, el arranque de los muslos. El cuello, sólo con su protector; la cara y los brazos van sin nada.
 ## La bala tiene una FUERZA (calibre + punta − lo que perdió por la distancia) y la pieza una CLASE que baja a medida que se rompe:
 ##   fuerza ≤ clase → la frena: no entra, pero golpea (más, cuanto más cerca) y gasta la pieza · un poco más → pasa frenada · bastante más → pasa como si nada.
 ## Sin nada puesto en esa zona el daño es completo y las zonas sensibles (ingle, cuello, cara) se pagan caras.
 ## Las piezas son las de siempre {id, dur}; el chaleco lleva además df y dt (placa delantera y trasera). Sin class_name (paquete de código).
 
 const P := "mixamorig_"
-const KINDS := ["helmet", "vest", "ingle"]
-const NOMBRE := {"helmet": "CASCO", "df": "PLACA DELANTERA", "dt": "PLACA TRASERA", "vest": "CHALECO", "ingle": "CUBRE INGLE"}
+const KINDS := ["helmet", "vest", "ingle", "cuello"]
+const NOMBRE := {"helmet": "CASCO", "df": "PLACA DELANTERA", "dt": "PLACA TRASERA", "vest": "CHALECO", "ingle": "CUBRE INGLE", "cuello": "PROTECTOR DE CUELLO"}
 ## Clase de cada pieza: 1,6 frena pistola · 2,7 frena fusil liviano de lejos · 3,6 frena fusil · 4,7 frena fusil pesado.
-const CLASE := {"helmet_1": 1.75, "helmet_3": 2.4, "vest_1": 1.65, "vest_2": 2.75, "vest_3": 3.6, "vest_4": 4.7,
+const CLASE := {"helmet_1": 1.75, "helmet_3": 2.4, "vest_1": 1.65, "vest_2": 2.75, "vest_3": 3.6, "vest_4": 4.7, "vest_6": 5.3, "helmet_5": 2.0, "helmet_6": 2.7, "helmet_7": 2.9, "helmet_8": 3.9, "cuello_2": 2.6, "cuello_3": 3.7,
 	"ingle_1": 1.9, "ingle_2": 1.9, "ingle_3": 1.75, "ingle_4": 2.3}
-const COSTADO := {"vest_4": 3.3}            ## los que traen placas a los costados
+const COSTADO := {"vest_4": 3.3, "vest_6": 4.0}            ## los que traen placas a los costados
 const BLANDO := 1.6                         ## la tela del chaleco en los costados
 ## Fuerza de cada calibre a quemarropa y lo que pierde por metro.
 const CALIBRE := {"380": [1.0, 0.020], "9x19": [1.25, 0.018], "40sw": [1.3, 0.018], "45acp": [1.35, 0.020], "38sp": [1.1, 0.020], "357": [1.75, 0.016], "44mag": [2.0, 0.016], "454": [2.3, 0.015],
@@ -64,8 +64,10 @@ static func cubre(a, info: Dictionary) -> Array:
 				return [null, 0.0, "", "cara" if q is Dictionary else "cabeza"]
 			var rc := _da(q, "dur", "cabeza")
 			return rc
-		"neck", "arm":
-			return [null, 0.0, "", "cuello" if zona == "neck" else "brazo"]
+		"neck":                                                    # el protector da toda la vuelta
+			return _da(ar.get("cuello"), "dur", "cuello")
+		"arm":
+			return [null, 0.0, "", "brazo"]
 		"leg":                                                     # las alas llegan al arranque del muslo
 			q = ar.get("ingle")
 			return _da(q if hueso.ends_with("UpLeg") and ang < 75.0 and q is Dictionary and str(q.id) == "ingle_4" and _muslo_alto(a, info, hueso) else null, "dur", "pierna")
@@ -133,7 +135,7 @@ static func _en_casco(a, info: Dictionary, id: String) -> int:
 	var alto := p.dot(up)                                        # sobre la articulación de la cabeza: ojos ≈ 9 cm, coronilla ≈ 20 cm
 	if az < 60.0 and alto < 0.112:
 		return 0
-	return 1 if alto > ((0.10 if az < 120.0 else 0.06) if id == "helmet_3" else 0.03) else 0
+	return 1 if alto > ((0.10 if az < 120.0 else 0.06) if id in ["helmet_3", "helmet_5"] else 0.03) else 0
 
 ## Llamada desde c90_actor en lugar de la cuenta vieja (un porcentaje fijo): devuelve cuánto daño NO pasa (negativo = pasa más) y deja en `info`:
 ##   armor_block (que la bala no llegue adentro) · freno 0 pasó / 1 pasó frenada / 2 frenada del todo · pieza · lado · rota
@@ -157,6 +159,9 @@ static func absorbe(a, zona: String, amount: float, info: Dictionary) -> float:
 		if zona == "head":
 			pasa *= 0.55                                          # (la cabeza multiplica por 3,5)
 		gasto = golpe * lerpf(0.55, 0.95, clampf(1.0 + x / 1.5, 0.0, 1.0))
+		if zona == "neck":
+			pasa *= 0.6
+		pasa = minf(pasa, maxf(float(a.health) - 1.0, 0.0) / maxf(amount, 0.1)) if amount > 0.0 else pasa      # lo que frenó la placa duele, pero no mata
 		info["armor_block"] = 10.0
 		info["freno"] = 2
 	elif x < 0.75:                                                 # pasó, pero perdió fuerza

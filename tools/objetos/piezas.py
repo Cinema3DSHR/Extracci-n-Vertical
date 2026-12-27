@@ -198,18 +198,25 @@ def riel_sup():
     for y in (-.052, .052): cil((0, y, .0040), (0, y, .0062), .0030, "hueco", 6, .0002, True)
 
 # ------------------------------------------------------------------------------------------------ cargadores y culatas (medidas de referencia: el juego los estira a las de cada arma)
-def carg_amp():
-    cx((0, 0, -.0170), (.0265, .0660, .0380), "arma2", .0026, seg=2); cx((0, 0, -.0370), (.0300, .0710, .0085), "arma2", .0026, seg=2)
+def carg_amp():                                                      # la prolongación: un tramo de cargador con las mismas costillas, ventana con las balas y base con tacos
+    cx((0, 0, -.0130), (.0250, .0640, .0420), "arma2", .0036, seg=3); cx((0, -.0325, -.0130), (.0200, .0030, .0400), "arma2", .0012)
     for s in (-1, 1):
-        for k in range(4): cx((s * .0133, -.022 + k * .0148, -.0165), (.0018, .0058, .0260), "arma3", .0006, fina=True)
-    texto("+15", .0085, T(0, -.0332, -.0170), "blanco"); texto("+15", .0085, T(0, 0, 0), "blanco").data.transform(T(-.0142, 0, -.0170) @ G(-90))
-def carg_tambor():
-    c = (0, .012, -.0490); cx((0, .002, -.0020), (.0300, .0560, .0130), "arma2", .0030, seg=2); M = T(*c) @ G(90, "Y")         # el cuello (carg_cuello) entra acá
-    torno([(.0500, -.0205), (.0535, -.0170), (.0535, .0170), (.0500, .0205)], "arma2", 32, M); torno([(.0170, -.0240), (.0190, -.0225), (.0190, .0225), (.0170, .0240)], "arma", 20, M)
+        for y in (-.0215, -.0072, .0072): cx((s * .0126, y, -.0125), (.0016, .0060, .0330), "arma3", .0007, fina=True)
+        cx((s * .0127, .0205, -.0125), (.0010, .0100, .0310), "hueco", .0008, fina=True)
+        for k in range(5): cil((s * .0112, .0205, .0005 - k * .0064), (s * .0134, .0205, .0005 - k * .0064), .0022, "laton", 10, .0002, True)
+    cx((0, 0, -.0375), (.0286, .0690, .0090), "arma2", .0030, seg=3); cx((0, 0, -.0425), (.0262, .0630, .0040), "goma", .0016, seg=2)
+    for y in (-.024, -.012, 0, .012, .024): cx((0, y, -.0447), (.0220, .0050, .0014), "goma", .0005, fina=True)
+    texto("+15", .0075, T(0, -.0342, -.0130), "blanco")
+def carg_tambor():                                                   # tambor de verdad: dos tapas con nervios, faja al medio, llave de cuerda atrás y ventana de balas
+    c = (0, .010, -.0500); cx((0, .001, -.0030), (.0285, .0600, .0180), "arma2", .0034, seg=3); M = T(*c) @ G(90, "Y")
+    torno([(.0440, -.0225), (.0500, -.0205), (.0530, -.0150), (.0530, -.0045), (.0515, -.0035), (.0515, .0035), (.0530, .0045), (.0530, .0150), (.0500, .0205), (.0440, .0225)], "arma2", 40, M)
     for s in (-1, 1):
-        for k in range(8): cx((0, 0, 0), (.0024, .0070, .0270), "arma3", .0008, fina=True).data.transform(T(*c) @ G(k * 45, "X") @ T(s * .0208, 0, .0345))
-        texto("60", .0110, T(0, 0, 0), "blanco").data.transform(T(s * .0242, c[1], c[2]) @ G(90 * s))
-    for k in range(16): cx((0, 0, 0), (.0300, .0036, .0016), "arma3", .0005, fina=True).data.transform(T(*c) @ G(k * 22.5 + 11, "X") @ T(0, 0, .0535))
+        torno([(.0250, s * .0228), (.0262, s * .0238), (.0390, s * .0238), (.0402, s * .0226)], "arma2", 40, M); torno([(.0001, s * .0262), (.0110, s * .0262), (.0132, s * .0246), (.0132, s * .0220)], "arma", 26, M)
+        for k in range(10): cx((0, 0, 0), (.0022, .0052, .0120), "arma3", .0009, fina=True).data.transform(T(*c) @ G(k * 36, "X") @ T(s * .0232, 0, .0330))
+        for k in range(6): cil((s * .0205, c[1] + .0455 * math.cos(math.radians(60 * k + 20)), c[2] + .0455 * math.sin(math.radians(60 * k + 20))), (s * .0232, c[1] + .0455 * math.cos(math.radians(60 * k + 20)), c[2] + .0455 * math.sin(math.radians(60 * k + 20))), .0024, "hueco", 6, .0003, True)
+        texto("60", .0090, T(0, 0, 0), "blanco").data.transform(T(s * .0264, c[1], c[2]) @ G(90 * s))
+    for k in range(24): cx((0, 0, 0), (.0062, .0026, .0014), "arma3", .0004, fina=True).data.transform(T(*c) @ G(k * 15 + 7, "X") @ T(0, 0, .0520))
+    cx((.0245, c[1], c[2] - .0180), (.0040, .0060, .0170), "arma", .0012)
 def carg_cuello():
     """El pedazo de cargador que entra en el brocal: el tambor va colgado de acá (el cargador de fábrica se saca)."""
     cx((0, 0, -.0070), (.0256, .0650, .0540), "arma2", .0026, seg=2)
@@ -225,5 +232,86 @@ def culata_cant():
     for k in range(11): cx((0, -.0278, -.050 + k * .010), (.0300, .0016, .0040), "hueco", .0006, fina=True)
     for k in range(6):
         for s in (-1, 1): cx((s * .0192, -.0170, -.042 + k * .0168), (.0014, .0120, .0070), "hueco", .0005, fina=True)
-PIEZAS = "mira_hierro mira_hierro_f mira_abierta mira_solar mira_corta mira_pano mira_doble mira_balis laser_r laser_e laser_p mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant".split()
-GRANDES.update({k: 384 for k in ("mira_pano", "mira_doble", "mira_balis", "mira_abierta", "mira_holo", "mira_noct", "mira_term", "mira_lpvo", "mira_larga", "silenciador", "carg_tambor")})
+def carg_tiron():                                                    # base con aro de cinta: el cargador sale de un tirón
+    cx((0, 0, -.0040), (.0276, .0670, .0110), "arma2", .0032, seg=3); cx((0, 0, -.0102), (.0236, .0600, .0030), "goma", .0012)
+    tubo([(0, .0290, -.0060), (0, .0400, -.0170), (0, .0360, -.0310), (0, .0180, -.0370), (0, -.0010, -.0330), (0, -.0080, -.0190), (0, -.0070, -.0090)], .0032, "goma", res=6)
+    for s in (-1, 1): cx((s * .0139, 0, -.0040), (.0012, .0420, .0050), "arma3", .0004, fina=True)
+
+# Tercera tanda (dueño 27/12/2026: «necesito más partes para las armas»): miras que se suman en el riel, bocas, camisa ventilada, empuñaduras y culatas
+def mira_micro():                                                    # micro alta sobre torre: se ve por encima de todo
+    garra(.030, 0, .0225, .010); placa([(-.0095, .010), (.0095, .010), (.0062, .0190), (.0062, .0290), (-.0062, .0290), (-.0062, .0190)], .024, "arma", None, .0014); cx((0, 0, .0215), (.0140, .0100, .0080), "hueco", .0016)
+    c = (0, 0, .0420); cx((0, 0, .0315), (.0250, .036, .0070), "arma", .0018); hueco_y(.0148, .0122, -.0200, .0220, "arma", c, 30); hueco_y(.0160, .0128, .0140, .0215, "arma3", c, 30); hueco_y(.0156, .0126, -.0215, -.0160, "arma3", c, 30)
+    disco_y(.0122, .0130, "lente_r", c); disco_y(.0122, -.0130, "lente_t", c); perilla((.0140, -.001, .0420), (1, 0, 0), .0088, .0085); perilla((0, .003, .0560), (0, 0, 1), .0064, .0042); texto("MICRO", .0034, T(-.0126, 0, .0315) @ G(-90), "blanco")
+def mira_tritio():                                                   # 3,5× de fibra: cuerpo de fundición, fibra colorada arriba y guion de respaldo
+    garra(.060, 0, .0225, .010); c = (0, 0, .0390); placa([(-.030, .010), (.030, .010), (.022, .0240), (-.026, .0240)], .0150, "arma", G(90), .0020)
+    tubo_y([(.0138, -.0640), (.0160, -.0625), (.0160, -.0420), (.0135, -.0350), (.0140, -.0120), (.0182, .0180), (.0196, .0240), (.0196, .0560), (.0186, .0580)], "arma", c, 32); cx((0, -.006, .0530), (.0150, .070, .0060), "arma", .0022, seg=2)
+    tubo([(0, .0260, .0585), (0, .0040, .0572), (0, -.0300, .0560)], .0021, "rojo", res=6); cx((0, .0280, .0590), (.0060, .0060, .0050), "arma", .0010); cx((0, -.0330, .0580), (.0070, .0050, .0060), "arma", .0010)
+    disco_y(.0128, -.0645, "hueco", c); disco_y(.0110, -.0652, "lente", c); disco_y(.0170, .0585, "hueco", c); disco_y(.0152, .0592, "lente_r", c); perilla((.0150, -.022, .0390), (1, 0, 0), .0070, .0055); perilla((0, -.022, .0555), (0, 0, 1), .0062, .0040)
+    for k in range(6): hueco_y(.0200, .0186, .0290 + k * .0040, .0306 + k * .0040, "arma3", c)
+    texto("3.5x35", .0042, T(-.0158, .008, .0385) @ G(-90), "blanco"); texto("TA-NF", .0036, T(-.0142, -.026, .0385) @ G(-90), "blanco")
+def lupa():                                                          # aumento 3× detrás del punto rojo, con la bisagra que lo tumba al costado
+    garra(.034, 0, .0225, .010); cx((.0120, 0, .0170), (.0110, .030, .0150), "arma", .0022); cil((.0140, -.0160, .0220), (.0140, .0160, .0220), .0058, "arma3", 18)
+    c = (0, 0, .0380); tubo_y([(.0150, -.0420), (.0178, -.0400), (.0178, -.0240), (.0156, -.0180), (.0156, .0180), (.0172, .0240), (.0172, .0390), (.0162, .0405)], "arma", c, 32); hueco_y(.0186, .0150, -.0060, .0100, "arma", c, 30); cx((0, .002, .0210), (.0160, .015, .0100), "arma", .0018)
+    disco_y(.0140, -.0425, "hueco", c); disco_y(.0122, -.0432, "lente", c); disco_y(.0150, .0410, "hueco", c); disco_y(.0132, .0417, "lente_r", c)
+    for k in range(6): hueco_y(.0184, .0170, -.0385 + k * .0024, -.0373 + k * .0024, "arma3", c)
+    texto("3x", .0060, T(-.0160, .002, .0380) @ G(-90), "blanco")
+def mira_resp():                                                     # punto rojo chico que va arriba de una mira con aumento (0 = el lomo de la mira de abajo)
+    for y in (-.014, .014): cx((0, y, .0015), (.0190, .0090, .0070), "arma", .0014); [cil((s * .0098, y, .0010), (s * .0112, y, .0010), .0026, "hueco", 6, .0003, True) for s in (-1, 1)]
+    cx((0, 0, .0070), (.0236, .042, .0060), "arma", .0016); cx((0, -.011, .0112), (.0216, .016, .0040), "arma", .0012); marco(rect(.0262, .0220, .0205, .0060, .0014), rect(.0212, .0170, .0205, .0044, .0010), .0070, "arma", T(0, .012, 0)); cx((0, .012, .0205), (.0206, .0010, .0164), "lente_t", .0003, fina=True); cx((0, -.0150, .0136), (.0050, .0036, .0010), "lente_r", .0002, fina=True); texto("MINI", .0030, T(-.0121, 0, .0070) @ G(-90), "blanco")
+def silenciador_c():                                                 # corto
+    silencio(.0195, .105, "NF-K")
+def silenciador_q():                                                 # cuadrado: tajeado arriba, con placas atornilladas
+    cil((0, -.014, 0), (0, .006, 0), .0150, "arma", 26); placa(rect(.0400, .0460, -.0020, .0100, .0060), .176, "arma", T(0, .094, 0), .0022)
+    for s in (-1, 1):
+        cx((s * .0202, .094, -.0020), (.0014, .150, .0200), "arma2", .0006)
+        for k in range(5): cil((s * .0206, .030 + k * .032, -.0020), (s * .0216, .030 + k * .032, -.0020), .0030, "hueco", 6, .0003, True)
+    for k in range(9): cx((0, .026 + k * .0170, .0212), (.0220, .0070, .0016), "arma3", .0005, fina=True)
+    disco_y(.0056, .1824, "hueco"); hueco_y(.0110, .0060, .1810, .1840, "arma3"); texto("NF-Q 7.62", .0076, T(-.0212, .094, .0130) @ G(-90), "blanco")
+def compensador():                                                   # ranuras arriba: el caño no se levanta
+    tubo_y([(.0080, -.013), (.0118, -.012), (.0118, .0500), (.0108, .0515), (.0052, .0515)], "arma", n=26); disco_y(.0048, .0518, "hueco")
+    for y in (.010, .020, .030, .040):
+        cx((0, y, .0104), (.0100, .0046, .0050), "hueco", .0008, fina=True)
+        for s in (-1, 1): cx((0, 0, 0), (.0070, .0040, .0040), "hueco", .0008, fina=True).data.transform(G(s * 52, "Y") @ T(0, y, .0108))
+    for k in range(12): cx((0, 0, 0), (.0014, .0110, .0010), "arma3", .0002, fina=True).data.transform(G(k * 30, "Y") @ T(0, -.004, .0118))
+def freno_t():                                                       # de tanque: tres bocas anchas a cada lado
+    cil((0, -.014, 0), (0, .006, 0), .0125, "arma", 24); cx((0, .036, 0), (.0300, .066, .0230), "arma", .0030, seg=2); disco_y(.0058, .0694, "hueco")
+    for y in (.018, .036, .054):
+        for s in (-1, 1): cx((s * .0140, y, 0), (.0060, .0095, .0160), "hueco", .0012); cx((s * .0162, y - .0062, 0), (.0040, .0022, .0215), "arma", .0006)
+    for s in (-1, 1): cx((0, .036, s * .0116), (.0120, .052, .0010), "arma3", .0003, fina=True)
+def comp_p():                                                        # compensador de pistola: sigue la forma de la corredera
+    cx((0, .0150, -.0010), (.0250, .034, .0270), "arma", .0024, seg=2); disco_y(.0060, .0322, "hueco"); disco_y(.0046, .0326, "arma3")
+    for y in (.0090, .0190): cx((0, y, .0118), (.0160, .0050, .0030), "hueco", .0008); [cx((s * .0120, y, .0050), (.0024, .0050, .0100), "hueco", .0008) for s in (-1, 1)]
+    for k in range(3): [cx((s * .0126, .0050 + k * .0085, -.0080), (.0010, .0030, .0080), "arma3", .0003, fina=True) for s in (-1, 1)]
+def canon_vent():                                                    # camisa ventilada: el aire enfría el caño
+    hueco_y(.0195, .0170, -.128, -.006, "arma", n=36); hueco_y(.0205, .0110, -.132, -.122, "arma", n=30); hueco_y(.0205, .0100, -.012, -.002, "arma", n=30); hueco_y(.0120, .0060, -.128, -.004, "arma3", n=20)
+    for j in range(5):
+        for k in range(6): cil((0, 0, 0), (0, 0, .0010), .0058, "hueco", 14, .0002, True).data.transform(T(0, -.110 + j * .0220, 0) @ G(k * 60 + (30 if j % 2 else 0), "Y") @ T(0, 0, .0189))
+def grip_corta():                                                    # vertical corta
+    garra(.034, -.012, .0225, .010, False); torno([(.0150, -.012), (.0172, -.016), (.0150, -.023), (.0156, -.044), (.0178, -.052), (.0178, -.058), (.0156, -.061)], "arma2", 28)
+    for k in range(5): aro((0, 0, -.0262 - k * .0045), .0156, .0012, "arma3", (0, 0, 1), 24, 5, True)
+    cil((0, 0, -.0605), (0, 0, -.0625), .0105, "goma", 20, .0006)
+def grip_tope():                                                     # tope de mano: una cuña chica contra la que se tira
+    garra(.052, -.010, .0225, .008, False); placa([(.030, -.009), (.030, -.013), (.012, -.017), (-.004, -.034), (-.014, -.038), (-.022, -.034), (-.023, -.009)], .0230, "arma2", G(90), .0036)
+    for k in range(4): cx((0, .0065 - k * .0056, -.0205 - k * .0050), (.0190, .0030, .0020), "goma", .0007, (math.radians(42), 0, 0), fina=True)
+def grip_panal():                                                    # esqueleto de aluminio: agujereada, no pesa nada
+    garra(.044, -.012, .0225, .010, False); M = G(90) @ T(0, 0, 0)
+    placa([(-.016, -.012), (.016, -.012), (.012, -.030), (.006, -.084), (.004, -.090), (-.018, -.090), (-.020, -.084), (-.017, -.030)], .0080, "arma", T(-.0088, 0, 0) @ M, .0012); placa([(-.016, -.012), (.016, -.012), (.012, -.030), (.006, -.084), (.004, -.090), (-.018, -.090), (-.020, -.084), (-.017, -.030)], .0080, "arma", T(.0088, 0, 0) @ M, .0012)
+    for y, z, r in ((-.002, -.030, .0076), (-.0045, -.048, .0066), (-.0060, -.064, .0056)): [cil((s * .0126, y, z), (s * .0133, y, z), r, "hueco", 18, .0002, True) for s in (-1, 1)]
+    cx((0, -.007, -.0880), (.0250, .026, .0070), "arma3", .0020)
+    for z in (-.022, -.040, -.056, -.074): cx((0, -.0130, z), (.0120, .0060, .0050), "arma3", .0010)
+def grip_bip():                                                      # vertical con patas adentro
+    garra(.040, -.012, .0225, .010); cx((0, 0, -.0300), (.0300, .034, .0400), "arma2", .0060, seg=3); cx((0, 0, -.0660), (.0270, .031, .0380), "arma2", .0060, seg=3)
+    for s in (-1, 1): cil((s * .0070, 0, -.080), (s * .0290, .004, -.1420), .0056, "arma", 14); cil((s * .0288, .004, -.1410), (s * .0318, .0045, -.1500), .0086, "goma", 14)
+    for k in range(5): [cx((s * .0152, 0, -.018 - k * .0062), (.0014, .024, .0028), "arma3", .0005, fina=True) for s in (-1, 1)]
+    cx((0, -.0178, -.0350), (.0090, .0030, .0120), "goma", .0010)
+def culata_amort():                                                  # cantonera con resortes: se hunde con cada tiro
+    cx((0, -.0040, 0), (.0350, .0080, .1160), "arma", .0026, seg=2); cx((0, -.0250, 0), (.0350, .0080, .1160), "arma2", .0026, seg=2); cx((0, -.0350, 0), (.0370, .0150, .1220), "goma", .0056, seg=3)
+    for z in (-.036, 0, .036): cil((0, -.006, z), (0, -.024, z), .0040, "plata", 14); [aro((0, -.0085 - k * .0038, z), .0066, .0012, "arma3", (0, 1, 0), 18, 5, True) for k in range(4)]
+    for k in range(9): cx((0, -.0428, -.044 + k * .011), (.0280, .0014, .0044), "hueco", .0006, fina=True)
+def culata_tubo():                                                   # de tubo, corrediza, con la cantonera ancha (para armas sin culata)
+    cil((0, .004, 0), (0, -.150, 0), .0150, "arma", 26); hueco_y(.0185, .0140, -.018, -.006, "arma3", n=26); [cx((0, -.040 - k * .018, -.0150), (.0060, .0070, .0030), "hueco", .0006, fina=True) for k in range(5)]
+    placa([(-.080, .0200), (-.196, .0240), (-.206, .0200), (-.206, -.0920), (-.196, -.0980), (-.186, -.0920), (-.150, -.0300), (-.080, -.0220)], .0340, "arma2", G(90), .0050); cx((0, -.2100, -.0370), (.0370, .0120, .1300), "goma", .0050, seg=3)
+    for s in (-1, 1): placa([(-.150, -.0060), (-.186, -.0060), (-.186, -.0640)], .0016, "hueco", T(s * .0170, 0, 0) @ G(90), .0008); cx((s * .0172, -.118, .0020), (.0012, .050, .0140), "arma3", .0005, fina=True)
+    cx((0, -.1100, -.0250), (.0120, .030, .0070), "arma3", .0016); [cx((0, -.2164, -.092 + k * .012), (.0290, .0016, .0044), "hueco", .0006, fina=True) for k in range(10)]
+PIEZAS = "mira_hierro mira_hierro_f mira_abierta mira_solar mira_corta mira_pano mira_doble mira_balis laser_r laser_e laser_p mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant carg_tiron mira_micro mira_tritio lupa mira_resp silenciador_c silenciador_q compensador freno_t comp_p canon_vent grip_corta grip_tope grip_panal grip_bip culata_amort culata_tubo".split()
+GRANDES.update({k: 384 for k in ("mira_pano", "mira_doble", "mira_balis", "mira_abierta", "mira_holo", "mira_noct", "mira_term", "mira_lpvo", "mira_larga", "silenciador", "carg_tambor", "mira_tritio", "silenciador_q", "culata_tubo")})

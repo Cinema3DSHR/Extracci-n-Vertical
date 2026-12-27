@@ -5,13 +5,13 @@ extends RefCounted
 const D := "res://assets/equipo/oliver/"
 const SH := preload("res://systems/render/oliver.gdshader")
 ## Láminas de cada lugar (el orden es el de tools/oliver/laminas.py)
-const LAMINAS := {"chaleco": [0, 1, 2, 3], "cinturon": [4, 5, 6], "cabeza": [7, 8, 9, 10, 11, 12], "bolsa": [14, 15], "ingle": [16], "cara": [17], "mochila": [18, 22, 23]}
-const COLORES := ["grafito", "negro", "coyote", "oliva", "bosque", "desierto", "urbano", "digital", "multi", "tigre", "nightfall", "berlin", "hormigon", "astilla", "azulejo", "ladrillo", "sombra", "arena_digital", "artico"]
+const LAMINAS := {"chaleco": [0, 1, 2, 3], "cinturon": [4, 5, 6], "cabeza": [7, 8, 9, 10, 11, 12, 29, 30, 31, 32], "bolsa": [14, 15], "ingle": [16], "cara": [17], "mochila": [18, 22, 23, 26, 27, 28], "cuello": [33]}
+const COLORES := ["grafito", "negro", "coyote", "oliva", "bosque", "desierto", "urbano", "digital", "multi", "tigre", "nightfall", "berlin", "vertice", "astilla", "asfalto", "nogal", "sombra", "arena_digital", "artico", "niebla", "penumbra", "escama"]
 const LISOS := 4                      ## los primeros son lisos; los demás, telas camufladas (en el orden de telas.webp)
 ## Trajes lisos: color de la tela y de lo que no es tela (rodilleras, guantes, botas); null = como viene.
 const TRAJES := {"negro": [Vector3(.020, .021, .024), Vector3(.018, .018, .020)], "gris": [Vector3(.105, .110, .122), null], "oliva": [Vector3(.085, .094, .050), Vector3(.050, .052, .034)], "coyote": [Vector3(.36, .27, .165), Vector3(.17, .118, .068)]}
 const ACCES := {"bosque": Vector3(.060, .058, .038), "digital": Vector3(.060, .058, .038), "multi": Vector3(.060, .058, .038), "tigre": Vector3(.052, .054, .032), "desierto": Vector3(.20, .145, .085), "arena_digital": Vector3(.20, .145, .085),
-	"artico": Vector3(.30, .315, .33), "ladrillo": Vector3(.10, .055, .045), "nightfall": Vector3(.020, .022, .030), "sombra": Vector3(.018, .018, .020)}
+	"artico": Vector3(.30, .315, .33), "nogal": Vector3(.085, .062, .045), "penumbra": Vector3(.020, .024, .032), "nightfall": Vector3(.020, .022, .030), "sombra": Vector3(.018, .018, .020)}
 ## Desde qué tamaño en la pantalla se usa cada versión con menos triángulos (más chico = de más cerca)
 const LEJOS := [0.016, 0.045, 0.13]
 
@@ -28,6 +28,7 @@ static func xf(l: Array) -> Transform3D:
 	return Transform3D(Basis(Vector3(l[0], l[1], l[2]), Vector3(l[3], l[4], l[5]), Vector3(l[6], l[7], l[8])), Vector3(l[9], l[10], l[11]))
 
 ## Los auriculares cambian según lo que va en la cabeza: en el riel del casco táctico, con vincha o por la nuca; el casco reglamentario tapa las orejas. La visión nocturna va sólo en el táctico.
+const CON_RIEL := ["ca_casco", "ca_vigia", "ca_mandibula", "ca_obsidiana"]      ## llevan auriculares en el riel y visión nocturna
 static func de_verdad(mallas: Array) -> Array:
 	var cab := ""
 	for m in mallas:
@@ -37,8 +38,8 @@ static func de_verdad(mallas: Array) -> Array:
 	for m in mallas:
 		var n := str(m)
 		if n == "au":
-			n = {"ca_casco": "au_casco", "": "au_vincha", "ca_basico": ""}.get(cab, "au_nuca")
-		elif n == "no_casco" and cab != "ca_casco":
+			n = "au_casco" if cab in CON_RIEL else {"": "au_vincha", "ca_basico": "", "ca_fortaleza": ""}.get(cab, "au_nuca")
+		elif n == "no_casco" and not cab in CON_RIEL:
 			n = ""
 		if n != "" and not n in o:
 			o.append(n)
@@ -239,8 +240,9 @@ static func parte(n: String, q: int, cr: Vector3) -> ArrayMesh:
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, sal)
 	return m
 
-## Las dos mochilas grandes tapan por lo menos lo mismo que la Sanitaria (se apoyan en el mismo lugar).
-const DEBAJO := {"mo_asalto": "mo_sanitaria", "mo_travesia": "mo_sanitaria"}
+## Lo hecho para este juego tapa por lo menos lo mismo que la pieza de Oliver que va en ese lugar.
+const DEBAJO := {"mo_asalto": "mo_sanitaria", "mo_travesia": "mo_sanitaria", "mo_recta": "mo_sanitaria", "mo_portafusil": "mo_sanitaria", "mo_carguera": "mo_sanitaria", "ca_vigia": "ca_casco", "ca_mandibula": "ca_casco",
+	"ca_obsidiana": "ca_casco", "ca_fortaleza": "ca_basico", "le_amarillos": "le_lentes", "le_ambar": "le_lentes", "le_azules": "le_lentes", "le_ahumados": "le_lentes"}
 ## Los triángulos que hay que dibujar: sin los que tapa lo que lleva encima. [cerca, y las tres versiones para lejos]
 static func _visibles(p: Dictionary, puestas: Array) -> Array:
 	var todo: PackedInt32Array = p.a[Mesh.ARRAY_INDEX]
@@ -353,7 +355,7 @@ static func material() -> ShaderMaterial:
 		m.set_shader_parameter(t, load(D + t + ".webp"))
 	m.set_shader_parameter("tabla", load(D + "colores.res"))
 	var z := PackedInt32Array()
-	z.resize(26)
+	z.resize(34)
 	m.set_shader_parameter("pal", z)
 	return m
 
@@ -363,7 +365,7 @@ static func n_color(c: String) -> int:
 ## `col`: lugar → color («chaleco», «cinturon», «cabeza», «bolsa», «ingle», «cara», «mochila»); `u`: la tela del uniforme ("" = como viene).
 static func pintar(m: ShaderMaterial, col: Dictionary, u: String) -> void:
 	var p := PackedInt32Array()
-	p.resize(26)
+	p.resize(34)
 	for z in LAMINAS:
 		for l in LAMINAS[z]:
 			p[l] = n_color(str(col.get(z, "grafito")))

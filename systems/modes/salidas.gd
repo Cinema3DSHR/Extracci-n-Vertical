@@ -7,6 +7,7 @@ extends Node
 
 const AUTO := preload("res://systems/torre/auto_escape.gd")
 const SALIDA := preload("res://systems/torre/salida.gd")
+const ESPACIO := preload("res://systems/audio/espacio.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const CORTE_S := 150.0                 ## lo que dura cortada la luz si nadie la devuelve
 const IDS := ["kaze", "rugido", "patagon", "pampero", "lucero"]
@@ -51,6 +52,7 @@ func armar(rng: RandomNumberGenerator) -> void:
 	for i in mini(rng.randi_range(1, 3), mini(ids.size(), l.size())):
 		var a = AUTO.new()
 		a.poner(torre, ids[i], l[i][0], l[i][1])
+		a.alarma = rng.randf() < 0.55
 		torre.add_child(a)
 		autos.append(a)
 		inc.botin._esconder("llave_" + ids[i], func(s): return s.piso <= 7 and not s.mod.d.has("plazas"))
@@ -91,7 +93,29 @@ func _al_alcance(a, w: Vector3) -> bool:
 	return absf(q.y) < 1.0 and absf(q.x) < float(a.ficha.largo) * 0.5 + 0.8 and absf(q.z) < float(a.ficha.ancho) * 0.5 + 1.0
 
 func texto(a, b) -> String:
-	return "Subir al %s" % a.ficha.nombre if auto_de(b) == a else "Cerrado · %s" % a.ficha.patente
+	return "Subir al %s" % a.ficha.nombre if auto_de(b) == a else ("Cerrado · %s" if a.forzado else "Forzar · %s") % a.ficha.patente
+
+## Sin la llave: se rompe la ventanilla y se revisa la guantera. Si tenía la alarma puesta, avisa a todo el edificio dónde estás.
+const FORZAR_S := 3.4
+func forzar(b, a) -> void:
+	if a.forzado or b.a.busy():
+		return
+	b.a.loot(FORZAR_S, func():
+		if a.forzado or a.estado != "quieto":
+			return
+		a.forzado = true
+		ESPACIO.sonar("nf_vidrio", a.global_position + Vector3.UP, 0.0, 1.0, 16.0, b.a)
+		_saltar(b, a)
+		var c := {"t": "valija", "items": null, "inst": a.s, "llave": "", "cerrado": false, "p": a.global_position}
+		var l: Array = inc.botin.llenar(c)
+		if l.is_empty():
+			l = [["cash", 1]]
+		inc.botin.soltar(b.pos(), l), "")
+func _saltar(b, a) -> void:
+	if not a.alarma:
+		return
+	a.saltar(b)
+	inc.aviso.emit("SONÓ LA ALARMA: YA SABEN DÓNDE ESTÁS" if b == inc.yo else "SUENA LA ALARMA DE UN AUTO: HAY ALGUIEN EN EL ESTACIONAMIENTO", Color(1.0, 0.5, 0.3))
 
 ## El botón de la llave. Devuelve lo que se lee.
 func llave(b) -> String:
@@ -102,15 +126,23 @@ func llave(b) -> String:
 	if d > SENAL or torre.losas(a.global_position, b.pos()) > 0:
 		Sfx.play_ui("nf_tarjeta_no", -8.0)
 		return "SIN SEÑAL: %s ESTÁ EN OTRA PARTE" % a.ficha.nombre
+	var tenia: bool = a.alarma or a.suena > 0.0
+	a.callar()
 	a.contestar()
 	NoiseBus.emit_noise(a.global_position, 12.0, b.a)
-	return "%s CONTESTÓ" % a.ficha.nombre
+	return "%s CONTESTÓ%s" % [a.ficha.nombre, ": ALARMA APAGADA" if tenia else ""]
 
 func subir(b, a) -> bool:
+	if auto_de(b) != a and b == inc.yo and not a.forzado:
+		forzar(b, a)
+		return true
 	if auto_de(b) != a or not a.arrancar(b):
 		if b == inc.yo:
 			Sfx.play_ui("nf_tarjeta_no", -6.0)
 		return false
+	if a.alarma and (b == inc.yo or randf() < 0.4):             # apurado, sin apretar antes la llave
+		_saltar(b, a)
+		return true
 	inc.aviso.emit("ARRANCANDO: QUEDATE AL LADO" if b == inc.yo else "ALGUIEN ESTÁ ARRANCANDO UN AUTO", Color(1.0, 0.8, 0.3))
 	return true
 

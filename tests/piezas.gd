@@ -26,12 +26,15 @@ func _ready() -> void:
 		for l in PZ.lugares(a):
 			for i in PZ.para(a, l):
 				n += 1
-				PZ.poner(w, {l: i})
-				if PZ.de(w) != {l: i} or w.mag > w.mag_cap():
+				var solo := {l: i}
+				if l == "mira2":                                  # va siempre con una mira: arriba de una con aumento, o detrás de un punto rojo
+					solo["mira"] = "mira_prisma" if str(PZ.ficha(i).va) == "lente" else "mira_holo"
+				PZ.poner(w, solo)
+				if PZ.de(w) != solo or w.mag > w.mag_cap():
 					rotas.append([a, i])
 				if range(1).all(func(_q): return base.keys().all(func(k): return base[k] == w.stats.get(k)) and w.stats.size() <= base.size() + 1):
 					iguales.append(i)
-				var r := PZ.armar(a, {l: i}, false)
+				var r := PZ.armar(a, solo, false)
 				if r.n.find_children("*", "MeshInstance3D", true, false).is_empty() and l != "carg":
 					rotas.append([a, i, "sin dibujo"])
 				r.n.free()
@@ -55,9 +58,9 @@ func _ready() -> void:
 	ok(armas.all(func(x): return PZ.admite(x, "mira_larga") == (x in prec)), "la larga (pantalla completa) entra sólo en los %d de precisión" % prec.size())
 	ok(prec.all(func(x): return ["mira_holo", "mira_corta", "mira_punto", "mira_doble"].all(func(i): return PZ.admite(x, i))), "los de precisión también admiten holográfica, puntos rojos y doble")
 	var ret := {}
-	var con := PZ.ids().filter(func(i): return i.begins_with("mira_") and str(PZ.ficha(i).ret) != "")
+	var con := PZ.ids().filter(func(i): return str(PZ.ficha(i).s) == "mira" and str(PZ.ficha(i).ret) != "")
 	for i in con: ret[str(PZ.ficha(i).ret)] = i
-	ok(PZ.ids().filter(func(i): return i.begins_with("mira_") and float(PZ.ficha(i).z1) > 2.0).all(func(i): return PZ.ficha(i).has("lente") or bool(PZ.ficha(i).get("grande", false))), "todas las de aumento muestran el zoom en la lente")
+	ok(PZ.ids().filter(func(i): return str(PZ.ficha(i).s) == "mira" and float(PZ.ficha(i).z1) > 2.0).all(func(i): return PZ.ficha(i).has("lente") or bool(PZ.ficha(i).get("grande", false))), "todas las de aumento muestran el zoom en la lente")
 	ok(con.size() - ret.size() <= 1, "%d miras con retículo, %d retículos distintos" % [con.size(), ret.size()])
 	# el láser: uno por tipo de arma, nunca en los de precisión ni en los revólveres; con su aparato, y el rayo nace en su vidrio (nunca en la boca del caño)
 	var mal_l := []

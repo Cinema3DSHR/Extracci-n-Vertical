@@ -6,7 +6,7 @@ extends SkeletonModifier3D
 const CLIPS := "res://assets/equipo/oliver/gestos.res"
 const ROPA := preload("res://systems/actor/ropa.gd")
 const P := "mixamorig_"
-const DE_GESTO := {"torniquete": "torniquete", "bandage": "venda", "medkit": "botiquin", "surgical_kit": "botiquin", "inj_life": "jeringa", "inj_adrenaline": "jeringa"}
+const DE_GESTO := {"torniquete": "torniquete", "bandage": "venda", "medkit": "botiquin", "surgical_kit": "botiquin", "inj_life": "jeringa", "inj_adrenaline": "jeringa", "inj_stamina": "jeringa"}
 const EN_MANO := {"torniquete": [1, 0.0, 0.046], "jeringa": [2, -0.2, 0.034], "venda": [3, -0.4, 0.046]}         ## parte de me_botica · su centro · qué tan adentro de la palma
 static var _bib: AnimationLibrary
 static var _cosas := {}

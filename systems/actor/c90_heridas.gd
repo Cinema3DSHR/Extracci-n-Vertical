@@ -13,6 +13,8 @@ const FUERTE := 1.5
 const NOMBRES := {"cabeza": "la cabeza", "cuello": "el cuello", "torso": "el torso", "abdomen": "el abdomen", "brazo_i": "el brazo izquierdo", "brazo_d": "el brazo derecho",
 	"pierna_i": "la pierna izquierda", "pierna_d": "la pierna derecha"}
 const P_FUERTE := {"cabeza": 0.15, "cuello": 0.85, "torso": 0.26, "abdomen": 0.42, "brazo": 0.24, "pierna": 0.32}      ## con una bala común de 30 de daño
+const CUELLO := 2.1                        ## el cuello no perdona: sin operar te vas en menos de un minuto; con una venda apretada, en dos y medio
+const CUELLO_VENDADO := 0.65
 const P_LEVE := 0.50
 const P_QUIEBRA := {"brazo": 0.24, "pierna": 0.30}
 var dolor_t := 0.0                          ## s que faltan del analgésico: sin rengueo y con pulso firme
@@ -36,6 +38,20 @@ func _herir(a: Actor, info: Dictionary) -> void:
 	var fx: Dictionary = info.get("ammo_fx", {})
 	var k := clampf(float(info.get("damage", 20.0)) / 30.0, 0.35, 1.6) * (0.5 if int(info.get("freno", 0)) == 1 else 1.0)
 	var antes := en(l)
+	if l == "cuello":                                          # siempre es grave y sólo la cierra el kit quirúrgico (dueño 27/12/2026)
+		if antes.is_empty():
+			sangrar(a, l, CUELLO, str(info.get("bone", "")), info.get("point", a.global_position + Vector3.UP * 1.5), info.get("dir", Vector3.FORWARD))
+			antes = bleeds[-1]
+			antes["cuello"] = true
+		else:
+			_poner_ritmo(antes, CUELLO)
+		antes["treat"] = "surgical"
+		if antes.src != null:
+			antes.src.arterial = true
+		if a.is_player:
+			a.get_tree().call_group("hud", "toast", "TE DIERON EN EL CUELLO: NECESITÁS UN KIT QUIRÚRGICO")
+		changed.emit()
+		return
 	if not antes.is_empty():
 		if float(antes.rate) < FUERTE and randf() < 0.55:
 			_poner_ritmo(antes, FUERTE)
@@ -79,14 +95,20 @@ func cerrar(b: Dictionary) -> void:
 	bleeds.erase(b)
 	changed.emit()
 
-func cerrar_todo() -> void:
+## `opera`: el kit quirúrgico, lo único que cierra el cuello.
+func cerrar_todo(opera := true) -> void:
 	for b in bleeds.duplicate():
-		cerrar(b)
+		if opera or not b.has("cuello"):
+			cerrar(b)
+func cuello() -> bool:
+	return bleeds.any(func(b): return b.has("cuello"))
 
 ## La peor hemorragia (o {}): `miembro` = sólo brazos y piernas, que es donde sirve un torniquete.
-func peor(miembro := false) -> Dictionary:
+func peor(miembro := false, sin_cuello := false) -> Dictionary:
 	var m := {}
 	for b in bleeds:
+		if sin_cuello and b.has("cuello"):
+			continue
 		if (not miembro or str(b.get("lugar", "")).get_slice("_", 0) in ["brazo", "pierna"]) and float(b.rate) > float(m.get("rate", 0.0)):
 			m = b
 	return m

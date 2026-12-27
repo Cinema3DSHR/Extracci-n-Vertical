@@ -702,6 +702,13 @@ void fragment() {
 		if (vista_x.x < 1.5) { c = mix(vec3(0.010, 0.055, 0.022), vec3(0.46, 1.0, 0.52), clamp(pow(dot(mix(c, on, 0.34), vec3(0.30, 0.59, 0.11)), 0.95) * 0.86, 0.0, 1.0)); }
 		else { c = mix(vec3(0.040, 0.050, 0.085), vec3(0.27, 0.31, 0.40), dot(on, vec3(0.30, 0.59, 0.11))); }
 	}
+	else if (vista_x.z > 0.5) {                     // lentes de color (data/gear.json › lente): 1 amarillos · 2 ámbar · 3 azules · 4 ahumados
+		float g = dot(c, vec3(0.30, 0.59, 0.11));
+		if (vista_x.z < 1.5) { c = c * (1.0 + 0.75 * (1.0 - smoothstep(0.02, 0.34, g))) * vec3(1.05, 1.02, 0.84); }
+		else if (vista_x.z < 2.5) { c = mix(vec3(g), c, 0.55) * vec3(1.04, 0.93, 0.76); }
+		else if (vista_x.z < 3.5) { c = mix(vec3(g), c, 0.70) * vec3(0.80, 0.94, 1.12); }
+		else { c *= vec3(0.86, 0.87, 0.88); }
+	}
 	ALBEDO = c;
 }"""
 static var _shx: Shader
@@ -732,7 +739,7 @@ func mirar_con(v: int, lente := false) -> void:
 		return
 	vision = v
 	_en_lente = lente
-	RenderingServer.global_shader_parameter_set("vista_x", Vector4(v, 1.0 if lente and v > 0 else 0.0, 0, 0))
+	RenderingServer.global_shader_parameter_set("vista_x", Vector4(v, 1.0 if lente and v > 0 else 0.0, _lentes, 0))
 	if lente:
 		v = 0                                                          # las puertas y la ciudad las pinta la lente
 	for q in [ciudad, techos]:
@@ -740,6 +747,13 @@ func mirar_con(v: int, lente := false) -> void:
 			continue
 		((q as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("tono", [Vector3.ONE, Vector3(0.3, 1.5, 0.45), Vector3(0.22, 0.26, 0.34)][v])
 	_elegir_dibujo()
+var _lentes := 0
+## Los lentes que lleva puestos el jugador cambian un poco cómo se ve el lugar.
+func con_lentes(k: int) -> void:
+	if k == _lentes:
+		return
+	_lentes = k
+	RenderingServer.global_shader_parameter_set("vista_x", Vector4(vision, 1.0 if _en_lente and vision > 0 else 0.0, k, 0))
 	for s in insts:
 		if s.nodo != null:
 			for p in s.puertas:

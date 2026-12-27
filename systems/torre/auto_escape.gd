@@ -19,6 +19,10 @@ var _mats: Array = []                  ## [material, zona]
 var _luces: Array = []                 ## [MeshInstance3D, adelante]
 var _guino := 0.0
 var visto := 0.0                       ## s que queda marcado en la pantalla después de contestar
+var alarma := false                    ## algunos la tienen puesta (dueño 27/12/2026): suena si se lo abre sin sacarla antes con la llave
+var forzado := false                   ## ya le revisaron la guantera
+var suena := 0.0                       ## s que faltan de alarma
+var _suena_n := 0.0
 var _choque: StaticBody3D
 var _son: AudioStreamPlayer3D
 var _curva: Curve3D
@@ -254,6 +258,31 @@ func contestar() -> void:
 	visto = 4.0
 	_tocar("nf_auto_llave", -2.0, 1.0)
 
+const ALARMA_S := 16.0
+## Suena, titila y la oye medio edificio. `b`: el que la hizo saltar.
+func saltar(b) -> void:
+	if not alarma:
+		return
+	alarma = false
+	suena = ALARMA_S
+	_suena_n = 0.0
+	set_meta("salto", b)
+func callar() -> void:
+	alarma = false
+	suena = 0.0
+func _alarma(dt: float) -> void:
+	suena -= dt
+	_suena_n -= dt
+	if _suena_n <= 0.0 and suena > 0.4:
+		_suena_n = 1.6
+		if estado != "arranca":
+			_tocar("nf_auto_alarma", 5.0, tono())
+		else:
+			Sfx.play("nf_auto_alarma", global_position + Vector3.UP, 3.0, tono())
+		NoiseBus.emit_noise(global_position, 62.0, null)
+	if estado == "quieto":
+		_ver_luces(suena > 0.0 and fmod(suena, 0.5) < 0.26)
+
 func _tocar(n: String, vol: float, tono: float) -> void:
 	var st: AudioStream = Sfx._pick(n)
 	if st == null:
@@ -323,6 +352,8 @@ func _process(dt: float) -> void:
 	if _guino > 0.0:
 		_guino -= dt
 		_ver_luces(_guino > 0.0 and fmod(0.9 - _guino, 0.42) < 0.24)
+	if suena > 0.0 and estado != "sale":
+		_alarma(dt)
 	if estado == "arranca":
 		t += dt
 		if t > ARRANCA_S * 0.72:

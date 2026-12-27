@@ -219,6 +219,11 @@ func refrescar() -> void:
 	if lugar == "laser" and ver.has("laser"):
 		_op.add_child(_fila_rayo(str(ver.laser)))
 	var op := PZ.para(arma, lugar)
+	if lugar == "mira2":
+		op = op.filter(func(i): return PZ.traba(pz, i) == "")
+		var ayu := K.texto("Con una mira de aumento va el punto rojo arriba; con un punto rojo, el aumento 3× atrás." if not op.is_empty() else "Primero poné una mira: prismática, tritio o variable para el punto rojo de arriba; punto rojo, holográfica o reflex para el aumento 3×.", 15, K.SUAVE, 500)
+		ayu.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_op.add_child(ayu)
 	var suyas: Array = TIENDA.propias(arma)
 	op.sort_custom(func(a, b): return [0 if str(pz.get(lugar, "")) == a else 1, 0 if a in suyas or Profile._stash_have("pz_" + a) > 0 else 1, int(PZ.ficha(a).precio)] < [0 if str(pz.get(lugar, "")) == b else 1, 0 if b in suyas or Profile._stash_have("pz_" + b) > 0 else 1, int(PZ.ficha(b).precio)])
 	for i in op:
@@ -308,7 +313,7 @@ func _mostrar(pz: Dictionary) -> void:
 	if _prueba != "" or (lugar in pz and _toco_lugar):                 # se acerca a lo que se está mirando
 		var v := Vector3(0, 0, 0)
 		match lugar:
-			"mira": v = Vector3(0, float(m.riel[0]) + 0.03, (float(m.riel[1]) + float(m.riel[2])) * 0.5) if m.has("riel") else v
+			"mira", "mira2": v = Vector3(0, float(m.riel[0]) + 0.03, (float(m.riel[1]) + float(m.riel[2])) * 0.5) if m.has("riel") else v
 			"boca", "cano": v = Vector3(0, float(m[lugar if m.has(lugar) else "boca"][0]), float(m[lugar if m.has(lugar) else "boca"][1]))
 			"abajo": v = Vector3(0, float(m.abajo[0]) - 0.03, float(m.abajo[1])) if m.has("abajo") else v
 			"lado": v = Vector3(0, float(m.lado[1]), float(m.lado[2])) if m.has("lado") else v

@@ -12,6 +12,7 @@ var vision := 0
 var _brillo: MeshInstance3D
 var _t := 0.0
 var _otro = null
+var _le := 0
 
 func _process(dt: float) -> void:
 	var p = juego.player
@@ -36,6 +37,15 @@ func _process(dt: float) -> void:
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.2
+		var le := 0 if p.is_dead() or not EQUIPO.lleva(p, "ojos") else int(Gear.def(str(p.get_meta("puesto").ojos.id)).get("lente", 0))
+		if le != _le:
+			_le = le
+			if juego.map.has_method("con_lentes"):
+				juego.map.con_lentes(le)
+			if viva != null or juego.get("luz_viva") != null:
+				(viva if viva != null else juego.luz_viva).resalta = 1.28 if le == 2 else 1.0
+			if Blood.instance:                                   # azules: la sangre del piso se enciende, como con el reactivo de los peritos
+				preload("res://systems/map/c90_blood.gd")._material().albedo_color = Color(0.45, 0.95, 1.0, 0.95) if le == 3 else Color(0.5, 0.03, 0.03, 0.8)
 		_otro = null
 		var dm := 26.0
 		for a in juego.npcs:
@@ -96,6 +106,6 @@ void fragment() { float r = length(UV - 0.5) * 2.0; float k = max(1.0 - r, 0.0);
 		_brillo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_brillo)
 	var a: Vector3 = juego.camera.global_position - o
-	var k := clampf((a.normalized().dot(d) - 0.35) / 0.65, 0.0, 1.0)
+	var k := clampf((a.normalized().dot(d) - 0.35) / 0.65, 0.0, 1.0) * (0.35 if _le == 4 else 1.0)
 	_brillo.visible = k > 0.0
 	_brillo.global_transform = Transform3D(Basis().scaled(Vector3.ONE * lerpf(0.10, 0.75, k * k)), o + d * 0.03)

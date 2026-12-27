@@ -4,10 +4,46 @@ extends RefCounted
 ## Las lleva puestas el arma en la meta «piezas» = {lugar: id}. Sin class_name (paquete de código).
 
 const EQUIPO := preload("res://systems/actor/equipo.gd")
-const LUGARES := ["mira", "boca", "cano", "abajo", "laser", "lado", "carg", "culata"]
+const LUGARES := ["mira", "boca", "cano", "abajo", "laser", "lado", "carg", "culata", "mira2", "edicion"]
 ## El láser se compra o se encuentra, uno por tipo de arma (dueño 25/12/2026). Los de precisión y los revólveres no llevan.
 const LASER := {"rifle": "laser_v", "smg": "laser_s", "shotgun": "laser_e", "pistol": "laser_p"}
 const RIEL_ALTO := 0.0096
+## Un arma de clase NEGRA (nivel VI) es la de siempre con esta «pieza» invisible: no se saca, no se vende suelta y no aparece en el banco.
+const NEGRA := "negra"
+static func es_negra(id: String) -> bool:
+	return id.ends_with("+" + NEGRA) or id == "pz_" + NEGRA
+## SEGUNDA MIRA (dueño 27/12/2026: «varias miras en los rieles»): el punto rojo de respaldo va arriba de una con aumento; el aumento 3×, detrás de un punto rojo.
+## "" = van juntas; si no, por qué no.
+static func traba(pz: Dictionary, id: String) -> String:
+	var f := ficha(id)
+	if str(f.get("s", "")) != "mira2":
+		return ""
+	var m := ficha(str(pz.get("mira", "")))
+	if str(f.va) == "lente":
+		return "" if m.has("lomo") else "El punto de respaldo va arriba de una prismática, una tritio o una variable"
+	return "" if m.has("atras") else "El aumento 3× va detrás de un punto rojo, una holográfica o una reflex"
+static var _vistas := {}
+## La mira con la segunda puesta, como una sola: con cuál se apunta de cerca y con cuál de lejos.
+static func vista(pz: Dictionary) -> Dictionary:
+	var f := ficha(str(pz.get("mira", "")))
+	if not pz.has("mira2") or traba(pz, str(pz.mira2)) != "":
+		return f
+	var k := str(pz.mira) + "+" + str(pz.mira2)
+	if not _vistas.has(k):
+		var s := ficha(str(pz.mira2))
+		f = f.duplicate()
+		if str(s.va) == "lente":
+			f.doble = float(f.lomo[0]) + float(s.alto)
+			f.z_cerca = s.z_cerca
+		else:
+			f.z_cerca = f.z1
+			f.lente = [float(f.atras) + float(s.largo) + float(s.vidrio[0]), s.vidrio[1], s.vidrio[2]]
+			f.v = "lente"
+			f.ret = "lupa_holo" if str(f.ret) in ["holo", "cruz_r"] else "lupa"
+			f.z1 = s.aum
+			f.z3 = 1.8
+		_vistas[k] = f
+	return _vistas[k]
 const CERCA := 11.0                        ## m: más cerca que esto, la variable casi no aumenta y la doble usa su punto rojo
 static var _p := {}
 static var _m := {}
@@ -25,7 +61,7 @@ static func montaje(arma: String) -> Dictionary:
 		_m = _leer("res://data/montajes.json")
 	return _m.get(arma, {})
 static func ids() -> Array:
-	return todas().keys().filter(func(k: String) -> bool: return not k.begins_with("_"))
+	return todas().keys().filter(func(k: String) -> bool: return not k.begins_with("_") and k != NEGRA)
 static func ficha(id: String) -> Dictionary:
 	return todas().get(id, {}) if not id.begins_with("_") else {}
 static func nombre(id: String) -> String:
@@ -53,23 +89,25 @@ static func admite(arma: String, id: String) -> bool:
 		"mira": return bool(f.get("pistola", false)) if pist else (not bool(f.get("grande", false)) or clase in ["sniper", "dmr"])      # la de pantalla completa, sólo en los de precisión
 		"boca":
 			if rev or arma == "shotgun_sawed": return false
-			return id == "silenciador" if pist else true
+			return id in ["silenciador", "comp_p"] if pist else id != "comp_p"
 		"cano":
 			if pist or arma == "shotgun_sawed": return false
 			return id == "canon_largo" or float(m.cano[2]) - float(m.cano[1]) > 0.075
 		"abajo":
 			if pist or bombeo or not m.has("abajo"): return false
-			return id != "bipode" or not arma in ["m4dmr", "sniper_5"] and clase in ["rifle", "sniper", "dmr"]
+			return not id in ["bipode", "grip_bip"] or not arma in ["m4dmr", "sniper_5"] and clase in ["rifle", "sniper", "dmr"]
 		"laser": return not rev and id == str(LASER.get("pistol" if pist else clase, "")) and m.has("laser")
 		"lado":
 			if pist: return id == "linterna_p" and not rev and m.has("abajo")
 			return id != "linterna_p" and m.has("lado")
 		"carg":
 			if not m.has("carg") or rev: return false
-			return id == "carg_amp" or (m.has("pozo") and not clase in ["sniper", "dmr"] and not arma in ["flat_shotgun_a", "flat_smg_c", "mp7"])
+			return id in ["carg_amp", "carg_tiron"] or (m.has("pozo") and not clase in ["sniper", "dmr"] and not arma in ["flat_shotgun_a", "flat_smg_c", "mp7"])
 		"culata":
 			if pist: return false
-			return (id == "culata_pleg") == bool(int(m.get("sin_culata", 0)))
+			return (id in ["culata_pleg", "culata_tubo"]) == bool(int(m.get("sin_culata", 0)))
+		"mira2": return not pist and m.has("riel")
+		"edicion": return true
 	return false
 
 static func lugares(arma: String) -> Array:
@@ -89,7 +127,7 @@ static func limpias(arma: String, pz) -> Dictionary:
 			if i != "" and admite(arma, i):
 				hay[str(ficha(i).s)] = i
 		for l in LUGARES:
-			if hay.has(l):
+			if hay.has(l) and traba(r, str(hay[l])) == "":
 				r[l] = hay[l]
 	return r
 
@@ -100,7 +138,7 @@ static func al_azar(arma: String, suerte: float, rng: RandomNumberGenerator = nu
 		var az := rng.randf() if rng else randf()
 		if az > 0.12 + suerte * 0.42:
 			continue
-		var op := para(arma, l)
+		var op := para(arma, l).filter(func(i: String) -> bool: return traba(r, i) == "")
 		var pesos := op.map(func(i: String) -> float: return pow(0.30 + suerte * 0.55, float(ficha(i).tier) - 1.0))
 		var tot := 0.0
 		for p in pesos: tot += p
@@ -157,7 +195,7 @@ static func clave(w) -> String:
 	var pz := de(w)
 	return str(w.id) if pz.is_empty() else "%s|%s" % [w.id, ",".join(pz.values())]
 static func mira_de(w) -> Dictionary:
-	return ficha(str(de(w).get("mira", "")))
+	return vista(de(w))
 static func ef(w, k: String, base := 1.0) -> float:
 	return float(w.stats.get(k, base)) if w != null else base
 
@@ -334,31 +372,40 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 	var by := float(m.boca[0])
 	var bz := float(m.boca[1])
 	if pz.has("cano"):
-		if pz.cano == "canon_largo":
+		if str(pz.cano) == "canon_largo":
 			var e := clampf(float(m.boca[2]) / 0.0116, 0.95, 1.5)
 			pone.call("canon_largo", Transform3D(Basis().scaled(Vector3(e, e, 1)), Vector3(0, by, bz)))
 			bz -= 0.0860
 		else:
 			var largo := float(m.cano[2]) - bz - 0.008
 			var e := clampf(float(m.cano[3]) / 0.0118, 0.9, 1.4)
-			pone.call("canon_pesado", Transform3D(Basis().scaled(Vector3(e, e, clampf(largo / 0.128, 0.5, 1.5))), Vector3(0, by, bz)))
+			pone.call(str(pz.cano), Transform3D(Basis().scaled(Vector3(e, e, clampf(largo / 0.128, 0.5, 1.5))), Vector3(0, by, bz)))
 	if pz.has("boca"):
-		var md: String = "silenciador_p" if pist else str(pz.boca)
+		var md: String = "silenciador_p" if pist and pz.boca == "silenciador" else str(pz.boca)
+		var fb := ficha(str(pz.boca))
 		var rb := 0.0094 if pz.has("cano") and pz.cano == "canon_largo" else float(m.boca[2])
-		var e := clampf(rb / float({"silenciador": 0.0165, "silenciador_p": 0.0140}.get(md, 0.0108)), 0.9, 1.7 if md.begins_with("sil") else 1.35)
+		var e := clampf(rb / (0.0140 if md == "silenciador_p" else float(fb.get("rad", 0.0108))), 0.9, 1.7 if md.begins_with("sil") else 1.35)
 		pone.call(md, Transform3D(Basis().scaled(Vector3(e, e, 1)), Vector3(0, by, bz)))
-		bz -= {"silenciador": 0.175, "silenciador_p": 0.128, "freno": 0.052, "apagallamas": 0.046}.get(md, 0.0)
+		bz -= 0.128 if md == "silenciador_p" else float(fb.get("avance", 0.0))
 	r.boca = Vector3(0, 0, bz - float(m.boca[1]))
 	if pz.has("mira"):
-		var f := ficha(str(pz.mira))
+		var f := vista(pz)
 		var y := float(m.riel[0])
+		var mz := float(m.mira_z)
+		var s2 := ficha(str(pz.get("mira2", ""))) if f.has("lente") or f.has("doble") else {}
+		if str(s2.get("va", "")) == "punto":                               # los dos en fila: el punto rojo se adelanta lo que haga falta para que el aumento entre en el riel
+			mz -= clampf(mz + float(f.atras) + float(s2.largo) + 0.020 - float(m.riel[2]), 0.0, maxf(mz - 0.045 - float(m.riel[1]), 0.0))
 		if not pist and int(m.riel[3]) == 0:
-			pone.call("riel_sup", Transform3D(Basis(), Vector3(0, y - 0.001, float(m.mira_z))))
+			pone.call("riel_sup", Transform3D(Basis(), Vector3(0, y - 0.001, mz + (0.035 if str(s2.get("va", "")) == "punto" else 0.0))))
 			y += RIEL_ALTO - 0.001
-		pone.call(str(pz.mira), Transform3D(Basis(), Vector3(0, y - 0.0005, float(m.mira_z))))
-		r.mira = Vector3(0, y + float(f.eje), float(m.mira_z))
+		pone.call(str(pz.mira), Transform3D(Basis(), Vector3(0, y - 0.0005, mz)))
+		if str(s2.get("va", "")) == "punto":
+			pone.call("lupa", Transform3D(Basis(), Vector3(0, y - 0.0005 + float(f.eje) - 0.0380, mz + float(f.atras) + float(s2.largo))))
+		elif str(s2.get("va", "")) == "lente":
+			pone.call("mira_resp", Transform3D(Basis(), Vector3(0, y + float(f.lomo[0]), mz + float(f.lomo[1]))))
+		r.mira = Vector3(0, y + float(f.eje), mz)
 		if f.has("doble"):
-			r.mira2 = Vector3(0, y + float(f.doble), float(m.mira_z))
+			r.mira2 = Vector3(0, y + float(f.doble), mz + (float(f.lomo[1]) if f.has("lomo") else 0.0))
 		if pz.mira == "mira_hierro":                                    # el guion, bien adelante y a la altura del alza
 			var g: Array = m.get("frente", [y, float(m.riel[1]) + 0.012])
 			if absf(float(g[0]) - y) > 0.020 or float(g[1]) > float(m.mira_z) - 0.10:
@@ -414,12 +461,12 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 		pone.call(str(pz.carg), Transform3D(b * Basis().scaled(e), pos))
 	if pz.has("culata"):
 		var q: Array = m.culata
-		if pz.culata == "culata_pleg":
-			pone.call("culata_pleg", Transform3D(Basis(), Vector3(0, float(q[0]), float(q[1]))))
+		if str(pz.culata) in ["culata_pleg", "culata_tubo"]:
+			pone.call(str(pz.culata), Transform3D(Basis(), Vector3(0, float(q[0]), float(q[1]))))
 			r.fondo = Vector3(0, -0.012, 0.205)
 		else:
-			pone.call("culata_cant", Transform3D(Basis().scaled(Vector3(clampf(float(q[3]) / 0.0180, 0.6, 1.5), clampf(float(q[2]) / 0.058, 0.6, 1.35), 1)), Vector3(0, float(q[0]), float(q[1]) - 0.001)))
-			r.fondo = Vector3(0, 0, 0.026)
+			pone.call(str(pz.culata), Transform3D(Basis().scaled(Vector3(clampf(float(q[3]) / 0.0180, 0.6, 1.5), clampf(float(q[2]) / 0.058, 0.6, 1.35), 1)), Vector3(0, float(q[0]), float(q[1]) - 0.001)))
+			r.fondo = Vector3(0, 0, 0.026 if pz.culata == "culata_cant" else 0.041)
 	return r
 
 ## La malla sin lo de fábrica que estas piezas reemplazan: la mira (los triángulos que caen enteros en las cajas medidas) y, con el tambor, el cargador.

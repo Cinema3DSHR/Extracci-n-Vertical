@@ -12,7 +12,7 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
-const PUESTAS := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["ingle", "INGLE"], ["pack", "MOCHILA"], ["belt", "CINTURÓN"], ["bolsa", "BOLSA"], ["oidos", "OÍDOS"], ["noche", "NOCHE"]]
+const PUESTAS := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["cuello", "CUELLO"], ["ingle", "INGLE"], ["pack", "MOCHILA"], ["belt", "CINTURÓN"], ["bolsa", "BOLSA"], ["oidos", "OÍDOS"], ["noche", "NOCHE"]]
 const BASICO := [["bandage", 3], ["torniquete", 1], ["medkit", 1], ["g_frag", 1]]
 
 static func nivel() -> int:

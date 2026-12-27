@@ -6,13 +6,15 @@ extends RefCounted
 const DET := preload("res://systems/render/detalle.gd")
 const ROPA := preload("res://systems/actor/ropa.gd")
 const P := "mixamorig_"
+const RIEL := ["helmet_3", "helmet_5", "helmet_6", "helmet_8"]      ## cascos con montura para la visión nocturna
+const TAPA_OREJAS := ["helmet_1", "helmet_7"]
 const FIJAS := {"vest": "vest_1", "belt": "belt_1", "bolsa": "bolsa_1"}
 ## Todos los lugares, en el orden en que se los muestra, y de qué parte toma el color cada uno (los de la cabeza que no están son negros y no cambian).
-const LUGARES := ["helmet", "cara", "ojos", "oidos", "noche", "vest", "belt", "bolsa", "ingle", "pack", "guilli"]
-const COLOR_DE := {"vest": "chaleco", "belt": "cinturon", "helmet": "cabeza", "bolsa": "bolsa", "ingle": "ingle", "cara": "cara", "pack": "mochila"}
+const LUGARES := ["helmet", "cara", "ojos", "oidos", "noche", "vest", "cuello", "belt", "bolsa", "ingle", "pack", "guilli"]
+const COLOR_DE := {"vest": "chaleco", "belt": "cinturon", "helmet": "cabeza", "bolsa": "bolsa", "ingle": "ingle", "cuello": "cuello", "cara": "cara", "pack": "mochila"}
 static var _icono := {}
 static var _telas := {}
-static var oye := false                 ## el jugador lleva auriculares: los pasos de los demás se oyen más fuerte (c90_actor.sonar_paso)
+static var oye := 0                 ## el jugador lleva auriculares: los pasos de los demás se oyen más fuerte (c90_actor.sonar_paso)
 
 static func hay() -> bool:
 	return ROPA.hay()
@@ -216,10 +218,10 @@ static func choca(k: String, id: String, puestas: Dictionary) -> String:
 		c = str(puestas.helmet.id)
 	if k == "helmet":
 		c = id
-	if (k == "noche" or (k == "helmet" and puestas.get("noche") is Dictionary)) and c != "helmet_3":
-		return "La visión nocturna va prendida al casco táctico"
-	if (k == "oidos" or (k == "helmet" and puestas.get("oidos") is Dictionary)) and c == "helmet_1":
-		return "El casco reglamentario tapa las orejas: los auriculares no entran"
+	if (k == "noche" or (k == "helmet" and puestas.get("noche") is Dictionary)) and not c in RIEL:
+		return "La visión nocturna va prendida a un casco con riel: táctico, de asalto o el NEGRO"
+	if (k == "oidos" or (k == "helmet" and puestas.get("oidos") is Dictionary)) and c in TAPA_OREJAS:
+		return "Ese casco tapa las orejas: los auriculares no entran"
 	var b := str(puestas.bolsa.id) if puestas.get("bolsa") is Dictionary else FIJAS.bolsa
 	var ci := str(puestas.belt.id) if puestas.get("belt") is Dictionary else FIJAS.belt
 	if k == "bolsa":
@@ -267,7 +269,7 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 	ROPA.pintar(mi.material_override, col, u)
 	a.set_meta("camo", u)
 	if a.is_player:
-		oye = q.get("oidos") is Dictionary
+		oye = int(Gear.def(str(q.oidos.id)).get("oye", 1)) if q.get("oidos") is Dictionary else 0
 	a.set_meta("puesto", q)
 	_guilli(a, mi, str(Gear.def(str(q.guilli.id)).get("malla", "")) if q.get("guilli") is Dictionary else "")
 	a.set_meta("kg", kg)
@@ -412,7 +414,7 @@ static func al_costado(a, w: Firearm, lado: float) -> Transform3D:
 ## CARGADORES EN EL CHALECO: los del fusil que lleva, los suyos de verdad (tools/oliver/cargadores.gd), tantos como le queden y como bolsillos tenga el chaleco.
 ## CARGADORES DE PISTOLA, TORNIQUETES, JERINGAS Y VENDAS: vienen en su hueco y cada uno desaparece cuando se usó. Todo sale de lo que de verdad lleva encima.
 static var _carg := {}
-const DE_HUECO := {"torniquete": ["torniquete"], "jeringa": ["inj_life", "inj_adrenaline"], "venda": ["bandage"]}
+const DE_HUECO := {"torniquete": ["torniquete"], "jeringa": ["inj_life", "inj_adrenaline", "inj_stamina"], "venda": ["bandage"]}
 
 ## Los cargadores del arma `w` en los primeros `n` bolsillos de ese chaleco, en el marco de la columna.
 static func malla_cargadores(w: Firearm, n: int, chaleco: String) -> ArrayMesh:

@@ -302,7 +302,7 @@ func _show(tab: String, sigue := false) -> void:
 	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
 	_filtro.visible = tab == "piezas"
 	if tab == "piezas":
-		for q in [["", "TODAS"]] + PZ.LUGARES.map(func(l): return [l, {"abajo": "AGARRE", "lado": "LUZ", "carg": "CARGAD."}.get(l, PZ.nombre_lugar(l))]):
+		for q in [["", "TODAS"]] + PZ.LUGARES.filter(func(l): return l != "edicion").map(func(l): return [l, {"mira2": "2.ª MIRA", "abajo": "AGARRE", "lado": "LUZ", "carg": "CARGAD."}.get(l, PZ.nombre_lugar(l))]):
 			var b := K.boton(q[1], "", Vector2(0, 40), "fuerte" if q[0] == _lugar else "", 15)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.pressed.connect(func():
@@ -392,11 +392,11 @@ func _lista(tab: String) -> Array:
 					var pc: int = REJ.CAJA_PRECIO[c + 1]
 					o.append({"k": "caja", "que": "caja", "e": {"t": "supply", "id": "caja_seg", "n": 1}, "nom": "Caja de seguridad %s" % ["", "3×2", "3×3"][c + 1], "precio": Armory._fmt(pc), "cr": pc,
 						"col": K.FUERTE if Profile.credits >= pc else K.ROJO, "marca": "NO SE PIERDE", "marca_col": K.VERDE})
-			for kind in (["helmet", "vest", "ingle", "oidos", "ojos", "noche", "cara", "guilli"] if tab == "proteccion" else ["pack", "belt", "bolsa"]):
+			for kind in (["helmet", "vest", "cuello", "ingle", "oidos", "ojos", "noche", "cara", "guilli"] if tab == "proteccion" else ["pack", "belt", "bolsa"]):
 				for id in EQUIPO.en_venta(kind):
 					o.append(_compra("eq_" + str(id)))
 		"curacion":
-			for id in ["bandage", "torniquete", "medkit", "analgesico", "inj_life", "inj_adrenaline", "surgical_kit", "placa_rep"]:
+			for id in ["bandage", "torniquete", "medkit", "analgesico", "inj_life", "inj_adrenaline", "inj_stamina", "surgical_kit", "placa_rep"]:
 				o.append(_compra(id))
 		"granadas":
 			for e in Profile.SHOP:

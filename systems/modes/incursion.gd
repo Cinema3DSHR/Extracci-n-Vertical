@@ -480,8 +480,9 @@ func _ruido(donde: Vector3, fuerza: float, quien) -> void:
 func _oye_el_jugador(donde: Vector3, fuerza: float, tipo: String) -> void:
 	var p: Vector3 = yo.pos()
 	var ef: float = Vector2(donde.x - p.x, donde.z - p.z).length() + torre.losas(donde, p) * 5.0
-	if ef < fuerza and ef > 1.0:
-		ruido.emit(donde, 1.0 - ef / fuerza, tipo)
+	var oi: float = fuerza * [1.0, 1.25, 1.6][clampi(EQUIPO.oye, 0, 2)]              # los auriculares levantan lo que casi no se oye
+	if ef < oi and ef > 1.0:
+		ruido.emit(donde, 1.0 - ef / oi, tipo)
 
 ## Pasos de los que no están animados pero sí cerca (otro piso, detrás de una pared): se oyen igual.
 func paso_lejos(b, d: float, prisa: float) -> void:

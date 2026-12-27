@@ -21,7 +21,7 @@ const ALIJO_AN := 10
 const TAM := {"medkit": Vector2i(2, 1), "surgical_kit": Vector2i(2, 1), "oro_lingote": Vector2i(2, 1), "cuadro": Vector2i(3, 1), "notebook": Vector2i(2, 2),
 	"placa_video": Vector2i(2, 1), "prototipo": Vector2i(2, 2), "whisky": Vector2i(1, 2), "herramienta": Vector2i(2, 1),
 	"placa_rep": Vector2i(2, 1), "servidor_nucleo": Vector2i(2, 2), "maletin": Vector2i(3, 2), "muestra": Vector2i(2, 1), "camara": Vector2i(2, 1)}
-const TAM_EQUIPO := {"helmet": Vector2i(2, 2), "vest": Vector2i(3, 3), "pack": Vector2i(3, 3), "belt": Vector2i(2, 1), "bolsa": Vector2i(2, 2), "ingle": Vector2i(2, 1), "guilli": Vector2i(2, 2)}
+const TAM_EQUIPO := {"helmet": Vector2i(2, 2), "vest": Vector2i(3, 3), "pack": Vector2i(3, 3), "belt": Vector2i(2, 1), "bolsa": Vector2i(2, 2), "ingle": Vector2i(2, 1), "guilli": Vector2i(2, 2), "cuello": Vector2i(2, 1)}
 
 static func def(id: String) -> Dictionary:
 	if CARG.es(id):
@@ -43,7 +43,7 @@ static func tam(id: String) -> Vector2i:
 				return Vector2i(2, 1)
 			return Vector2i(2, 2) if str(st.get("class", "")) == "smg" else Vector2i(3, 2)
 		"equipo": return TAM_EQUIPO.get(str(Gear.def(str(d.gear)).kind), Vector2i.ONE)
-		"pieza": return Vector2i(2, 1) if str(d.pieza) in ["silenciador", "canon_largo", "canon_pesado", "mira_larga", "mira_lpvo", "mira_term", "carg_tambor", "culata_pleg"] else Vector2i.ONE
+		"pieza": return Vector2i(2, 1) if str(d.pieza) in ["silenciador", "canon_largo", "canon_pesado", "canon_vent", "silenciador_q", "culata_tubo", "mira_larga", "mira_lpvo", "mira_term", "carg_tambor", "culata_pleg"] else Vector2i.ONE
 	return Vector2i.ONE
 
 static func gira(t: Vector2i, r: int) -> Vector2i:
@@ -105,7 +105,20 @@ static func _sin_lo_que_no_va(id: String, n: int) -> String:
 	_sueltas(a, pz, n)
 	return PZ.id_arma(a, PZ.limpias(a, pz))
 ## Las piezas que ya no existen (data/gear.json › viejo) se cambian por la que las reemplaza y se devuelve la diferencia; y chaleco, cinturón y bolsa de entrada, siempre.
+const TELA_VIEJA := {"ladrillo": "nogal", "azulejo": "vertice", "hormigon": "asfalto"}      ## los camuflajes que se fueron en la 0.99.12 → el que los reemplaza (lo comprado sigue comprado)
+static func _telas() -> void:
+	for t in TELA_VIEJA:
+		if Profile.selected.has("tela_" + t):
+			Profile.selected.erase("tela_" + t)
+			Profile.selected["tela_" + TELA_VIEJA[t]] = "1"
+	for q in ["tela", "traje"]:
+		if TELA_VIEJA.has(str(Profile.selected.get(q, ""))):
+			Profile.selected[q] = TELA_VIEJA[Profile.selected[q]]
+	for p in Profile.worn.values() + Profile.gear:
+		if p is Dictionary and TELA_VIEJA.has(str(p.get("col", ""))):
+			p.col = TELA_VIEJA[p.col]
 static func _retiradas() -> void:
+	_telas()
 	var cr := 0
 	for k in Profile.worn.keys():
 		var p = Profile.worn[k]
@@ -608,7 +621,7 @@ static func llenar() -> void:
 		cargar_varios(s, LLEVA.secondary, ["vest", "belt"])
 	if p != "":
 		cargar_varios(p, LLEVA.primary, ["belt"])
-	for q in [["torniquete", 1], ["bandage", 3], ["medkit", 1], ["inj_life", 1], ["analgesico", 1], ["surgical_kit", 1], ["inj_adrenaline", 1], ["g_frag", 2], ["g_smoke", 1], ["g_stun", 1], ["g_incendiary", 1], ["placa_rep", 1]]:
+	for q in [["torniquete", 1], ["bandage", 3], ["medkit", 1], ["inj_life", 1], ["analgesico", 1], ["surgical_kit", 1], ["inj_adrenaline", 1], ["inj_stamina", 1], ["g_frag", 2], ["g_smoke", 1], ["g_stun", 1], ["g_incendiary", 1], ["placa_rep", 1]]:
 		_pasar(lay, q[0], int(q[1]) - _hay(lay, q[0]), ["belt", "vest", "bolsa", "pack"])
 	Profile.save()
 	Profile.changed.emit()

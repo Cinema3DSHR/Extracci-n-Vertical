@@ -296,9 +296,16 @@ static func _arma_a_casa(id: String, r: Dictionary) -> void:
 		r.armas.append(str(Firearm.all_stats()[wid].name))
 		return
 	var v := int(Profile.weapon_price(wid) * 0.4)
+	var negra := false
 	for l in pz:
 		if not TIENDA.es_de(wid, str(pz[l])):
 			v += int(int(PZ.ficha(str(pz[l])).precio) * 0.4)
+		elif str(pz[l]) == PZ.NEGRA:                            # la que tenías pasa a ser NEGRA
+			TIENDA._fijar(wid, TIENDA.piezas(wid).merged({"edicion": PZ.NEGRA}, true))
+			r.armas.append(str(Firearm.all_stats()[wid].name) + " NEGRA")
+			negra = true
+	if negra:                                                   # no se vende: reemplaza a la común (sus piezas ya quedaron con el arma)
+		return
 	r.cobro += v
 	r.vendidas.append(str(Firearm.all_stats()[wid].name))
 
@@ -426,6 +433,8 @@ static func montar(a, lugar: String, pieza: String) -> String:
 		return "Esa pieza no va en esta arma"
 	var pz := PZ.de(w).duplicate()
 	var l := str(PZ.ficha(pieza).s)
+	if PZ.traba(pz, pieza) != "":
+		return PZ.traba(pz, pieza)
 	if suya:
 		w.set_meta("guardadas", guardadas(w).filter(func(i): return i != pieza))
 	else:
@@ -433,6 +442,7 @@ static func montar(a, lugar: String, pieza: String) -> String:
 	if pz.has(l) and str(pz[l]) != pieza:
 		_guardar_en(w, str(pz[l]))
 	pz[l] = pieza
+	_segunda(a, w, pz)
 	_con_piezas(a, w, pz)
 	return "%s: %s" % [str(w.stats.get("name", w.id)), PZ.nombre(pieza)]
 static func desmontar(a, lugar: String, l: String) -> String:
@@ -442,11 +452,18 @@ static func desmontar(a, lugar: String, l: String) -> String:
 	var pz := PZ.de(w).duplicate()
 	var id := str(pz[l])
 	pz.erase(l)
+	_segunda(a, w, pz)
 	var suelta: bool = guardar(a, "pz_" + id, 1) == 0              # suelta en la mochila, para usarla en cualquier otra; si no entra, sigue con el arma
 	if not suelta:
 		_guardar_en(w, id)
 	_con_piezas(a, w, pz)
 	return "Sacaste: %s%s" % [PZ.nombre(id), "" if suelta else " (queda con el arma: no hay lugar)"]
+## Cambió la mira y la segunda ya no va con ella: queda suelta en la mochila (o con el arma, si no entra).
+static func _segunda(a, w: Firearm, pz: Dictionary) -> void:
+	if pz.has("mira2") and PZ.traba(pz, str(pz.mira2)) != "":
+		if guardar(a, "pz_" + str(pz.mira2), 1) != 0:
+			_guardar_en(w, str(pz.mira2))
+		pz.erase("mira2")
 static func _con_piezas(a, w: Firearm, pz: Dictionary) -> void:
 	var sobra := PZ.poner(w, pz)
 	CARG.medir(a)

@@ -160,7 +160,12 @@ func _draw() -> void:
 		var ang := Vector2(d.x, -d.z).angle_to(ad) - PI * 0.5
 		var rad := s.y * 0.30
 		if Vector2(d.x, d.z).length() > 1.5:
-			draw_arc(o, rad, ang - 0.13, ang + 0.13, 8, Color(col, al), 4.0, true)
+			# sin auriculares sólo se sabe más o menos de qué lado; con los tácticos, de dónde; con los Eco, además a cuántos metros
+			var ab: float = [0.42, 0.13, 0.07][clampi(EQUIPO.oye, 0, 2)]
+			var corre: float = 0.0 if EQUIPO.oye > 0 else sin((r[0] as Vector3).x * 1.7 + (r[0] as Vector3).z) * 0.24
+			draw_arc(o, rad, ang + corre - ab, ang + corre + ab, 10, Color(col, al * (0.55 if EQUIPO.oye == 0 else 1.0)), 3.0 if EQUIPO.oye == 0 else 4.0, true)
+			if EQUIPO.oye == 2:
+				K.pinta(self, "%d m" % roundi(d.length()), o + Vector2.from_angle(ang) * (rad + 20.0 + (16.0 if dp != 0 else 0.0)) + Vector2(0, 5), 14, Color(col, al), 1, 700)
 		if dp != 0:
 			var q := o + Vector2.from_angle(ang) * (rad + 18.0)
 			var u := -1.0 if dp > 0 else 1.0
@@ -466,7 +471,7 @@ class Cuerpo extends Control:
 		"hom_i": [[-31, 32], [-22, 29], [-21.5, 43], [-29, 44]], "hom_d": [[22, 29], [31, 32], [29, 44], [21.5, 43]],
 		"ant_i": [[-29, 46], [-22, 45], [-23, 66], [-28, 66]], "ant_d": [[22, 45], [29, 46], [28, 66], [23, 66]],
 		"pie_i": [[-16, 70], [-2, 75], [-4, 112], [-13, 112]], "pie_d": [[2, 75], [16, 70], [13, 112], [4, 112]]}
-	const VA := {"helmet": "helmet", "df": "df", "lat_i": "lado", "lat_d": "lado", "ingle": "ingle"}
+	const VA := {"cuello": "cuello", "helmet": "helmet", "df": "df", "lat_i": "lado", "lat_d": "lado", "ingle": "ingle"}
 	const GOTA := {"cabeza": Vector2(0, 9), "cuello": Vector2(0, 26), "torso": Vector2(0, 42), "abdomen": Vector2(0, 65), "brazo_d": Vector2(-26, 48), "brazo_i": Vector2(26, 48),
 		"pierna_d": Vector2(-9, 90), "pierna_i": Vector2(9, 90)}
 	var _e := {}

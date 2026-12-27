@@ -4,10 +4,12 @@ import sys, os, json, numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 D = sys.argv[sys.argv.index("--") + 1]; AQUI = os.path.dirname(os.path.abspath(__file__))
-FILA = {"goma": 3, "tela": 17, "cinta": 13, "felpa": 18, "plast": 19, "polimero": 20, "metal": 2, "blanco": 23}          # filas de la tabla de materiales de Nexus (de a dos: color y desgaste)
+FILA = {"pintura": 17, "goma": 3, "tela": 17, "cinta": 13, "felpa": 18, "malla": 18, "plast": 19, "polimero": 20, "metal": 2, "blanco": 23}          # filas de la tabla de materiales de Nexus (de a dos: color y desgaste)
 LAM = json.load(open(AQUI + "/colores.json"))["laminas"]
 K = 48; g = np.arange(K) + .5; ph = np.arccos(1 - 2 * g / K); th = np.pi * (1 + 5 ** .5) * g; DIR = np.stack([np.cos(th) * np.sin(ph), np.sin(th) * np.sin(ph), np.cos(ph)], 1)
-for q, l in (("mo_asalto", "mochilas_a"), ("mo_travesia", "mochilas_b")):
+DE = {"mo_asalto": "mochilas_a", "mo_travesia": "mochilas_b", "mo_recta": "mochilas_c", "mo_portafusil": "mochilas_d", "mo_carguera": "mochilas_e"}
+for q in sorted(f[:-4] for f in os.listdir(D) if f.endswith(".npz")):
+    l = DE.get(q, q)
     Z = np.load(D + "/%s.npz" % q); V, N, U = (Z[k].astype(float) for k in "VNU"); T = V.reshape(-1, 3, 3); fn = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
     c = [k.split("_")[0] for k in Z["clase"].tolist()]; falta = set(c) - set(FILA); assert not falta, falta
     e = np.repeat(np.argmax(np.abs(fn), 1), 3); U2 = np.stack([np.where(e == 0, V[:, 1], V[:, 0]), np.where(e == 2, V[:, 1], V[:, 2])], 1) / .50

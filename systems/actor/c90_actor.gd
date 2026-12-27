@@ -354,8 +354,8 @@ func sonar_paso(_ruido: float, fuerza: float, ritmo := "") -> void:
 	if is_player and (crouching or gait == "sneak"):
 		ritmo = "sigilo"
 	var vol := (lerpf(-18.0, -4.0, fuerza) if is_player else lerpf(-8.0, 4.0, fuerza)) + randf_range(-1.2, 0.6)
-	if not is_player and EQUIPO.oye:
-		vol += 4.5
+	if not is_player and EQUIPO.oye > 0:
+		vol += 4.5 if EQUIPO.oye == 1 else 7.5
 	var p: Array = PASOS.pisada(global_position, ritmo, get_instance_id())
 	ESPACIO.sonar(p[0], global_position, vol + float(p[1]), 1.0, 0.0, self)
 	if not is_player and fuerza > 0.75:                      # corriendo se le mueve el equipo
@@ -432,6 +432,20 @@ func aim_pitch() -> float:
 
 # ---------------------------------------------------------------- movimiento en el plano del piso
 
+## AIRE (extracción): a fondo se corre unos 18 s liviano y 9 cargado; sin aire se trota hasta recuperar un tercio. La inyección de estamina lo quita por un rato.
+var aire := 1.0
+var estamina_t := 0.0
+var _sin_aire := false
+func _cansa(spd: float, delta: float) -> float:
+	estamina_t = maxf(estamina_t - delta, 0.0)
+	if gait == "run" and spd > 0.1 and posture == "stand" and estamina_t <= 0.0:
+		aire = maxf(aire - delta / lerpf(18.0, 9.0, clampf((1.0 - float(get_meta("paso", 1.0))) / 0.25, 0.0, 1.0)), 0.0)
+		_sin_aire = _sin_aire or aire <= 0.0
+	else:
+		aire = minf(aire + delta / (9.0 if gait == "idle" else 14.0), 1.0)
+	_sin_aire = _sin_aire and aire < 0.34 and estamina_t <= 0.0
+	return minf(spd, Opt.vel * 1.25) if _sin_aire and gait == "run" else spd
+
 func _move_top(delta: float) -> void:
 	var mv_w := _stick(inp.move)
 	var raw := mv_w if stunned <= 0.0 and _action_anim == "" else mv_w * 0.3
@@ -458,6 +472,8 @@ func _move_top(delta: float) -> void:
 		gait = "idle"
 		spd = 0.0
 	spd *= (1.0 if is_player else 0.8) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
+	if is_player and has_meta("cargadores"):                      # en la extracción correr cansa: más, cuanto más cargado
+		spd = _cansa(spd, delta)
 	if posture == "prone":
 		# cuerpo a tierra: se avanza o se retrocede en el eje del arma (de costado casi nada)
 		var fk := dir.dot(aim_world())

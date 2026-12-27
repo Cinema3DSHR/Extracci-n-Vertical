@@ -14,8 +14,10 @@ const CDIB := preload("res://systems/ui/cargador_dib.gd")
 signal tocado(q: Dictionary, casilla: int)        ## q = {} si la casilla está vacía
 signal doble(q: Dictionary)
 
-## Niveles, como la munición: 0 sin nivel · 1 gris · 2 verde · 3 azul · 4 violeta · 5 dorado.
-const COL := [Color(0.30, 0.35, 0.41), Color(0.52, 0.57, 0.62), Color(0.30, 0.66, 0.40), Color(0.25, 0.55, 0.90), Color(0.60, 0.38, 0.88), Color(0.92, 0.66, 0.18)]
+## Niveles, como la munición: 0 sin nivel · 1 gris · 2 verde · 3 azul · 4 violeta · 5 dorado · 6 NEGRO (casi no existe; se dibuja negro con filo de plata).
+const COL := [Color(0.30, 0.35, 0.41), Color(0.52, 0.57, 0.62), Color(0.30, 0.66, 0.40), Color(0.25, 0.55, 0.90), Color(0.60, 0.38, 0.88), Color(0.92, 0.66, 0.18), Color(0.80, 0.84, 0.90)]
+const CLASE := ["", "I", "II", "III", "IV", "V", "NEGRO · VI"]
+const RAREZA := ["", "común", "poco común", "raro", "muy raro", "excepcional", "casi único"]
 const NIVEL_BALA := {"hp": 1, "std": 2, "fl": 2, "tr": 3, "in": 4, "ap": 5}
 const NIVEL_12 := {"std": 1, "hp": 2, "tr": 3, "in": 4, "ap": 5, "fl": 5}      ## cartuchos de escopeta: postas, balón, dardos, aliento de dragón, balón perforante, explosiva
 
@@ -83,7 +85,7 @@ static func icono_e(e: Dictionary) -> Texture2D:
 static func nombre(id: String) -> String:
 	if id.begins_with("ammo:"):
 		id = "ammo_" + id.substr(5)
-	return str(REJ.def(id).get("name", id)).trim_prefix("Munición ")
+	return str(REJ.def(id).get("name", id)).trim_prefix("Munición ") + (" NEGRA" if id.begins_with("w_") and PZ.es_negra(id) else "")
 
 static func nivel(id: String) -> int:
 	if CARG.es(id):
@@ -91,10 +93,12 @@ static func nivel(id: String) -> int:
 	if id.begins_with("ammo:") or id.begins_with("ammo_"):
 		return int((NIVEL_12 if "_12ga_" in id or ":12ga_" in id else NIVEL_BALA).get(id.get_slice("_", id.get_slice_count("_") - 1), 1))
 	if id.begins_with("pz_"):
-		return clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 1, 5)
+		return clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 1, 6)
 	if id.begins_with("eq_"):
-		return clampi(int(Gear.def(id.substr(3).get_slice("@", 0)).get("lvl", 1)), 1, 5)
+		return clampi(int(Gear.def(id.substr(3).get_slice("@", 0)).get("lvl", 1)), 1, 6)
 	if id.begins_with("w_"):
+		if PZ.es_negra(id):
+			return 6
 		return clampi(int(Firearm.all_stats().get(id.substr(2).get_slice("+", 0), {}).get("tier", 1)), 1, 5)
 	var d := REJ.def(id)
 	if str(d.get("type", "")) == "llave":
@@ -102,10 +106,10 @@ static func nivel(id: String) -> int:
 	if str(d.get("type", "")) in ["medico", "explosivo", "mina"]:
 		return 2 if int(d.get("value", 0)) < 100 else 3
 	var v := int(d.get("value", 0))
-	return 0 if v < 60 else (1 if v < 200 else (2 if v < 450 else (3 if v < 900 else (4 if v < 2000 else 5))))
+	return 0 if v < 60 else (1 if v < 200 else (2 if v < 450 else (3 if v < 900 else (4 if v < 2000 else (5 if v < 8000 else 6)))))
 static func nivel_e(e: Dictionary) -> int:
 	match str(e.get("t", "")):
-		"weapon", "wslot": return nivel("w_" + str(e.id))
+		"weapon", "wslot": return nivel(PZ.id_arma(str(e.id), TIENDA.piezas(str(e.id))))
 		"gear", "worn": return nivel("eq_" + str(e.id))
 	return nivel(str(e.id))
 
@@ -120,7 +124,13 @@ static func vida(e: Dictionary) -> float:
 static func pinta_objeto(ci: CanvasItem, r: Rect2, e: Dictionary, girado := false, fuerte := false, apagado := false) -> void:
 	var col: Color = COL[nivel_e(e)]
 	var al := 0.35 if apagado else 1.0
-	K.bloque(ci, r, K.NOCHE.lerp(col, 0.24 if fuerte else 0.17))
+	if nivel_e(e) == 6:                                              # NEGRO: fondo negro de verdad, filo de plata y un brillo cruzado
+		K.bloque(ci, r, Color(0.075, 0.08, 0.09) if fuerte else Color(0.008, 0.008, 0.012))
+		var an := minf(r.size.x, r.size.y) * 0.34
+		ci.draw_colored_polygon(PackedVector2Array([r.position + Vector2(r.size.x - an * 1.7, 0), r.position + Vector2(r.size.x - an * 0.9, 0), r.position + Vector2(r.size.x - an * 0.9 - r.size.y * 0.5, r.size.y), r.position + Vector2(r.size.x - an * 1.7 - r.size.y * 0.5, r.size.y)]) if r.size.x > r.size.y * 0.5 + an * 1.7 else PackedVector2Array([r.position, r.position + Vector2(an, 0), r.position + Vector2(0, an)]), Color(0.75, 0.80, 0.90, 0.10 * al))
+		K.marco(ci, r, Color(0.80, 0.84, 0.90, 0.85 * al), 1.5)
+	else:
+		K.bloque(ci, r, K.NOCHE.lerp(col, 0.24 if fuerte else 0.17))
 	K.bloque(ci, Rect2(r.position + Vector2(0, r.size.y - 2), Vector2(r.size.x, 2)), Color(col, 0.9 * al))
 	var es_carg := CARG.es(str(e.id))
 	if es_carg:

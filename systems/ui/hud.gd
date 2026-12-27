@@ -434,6 +434,10 @@ func _draw() -> void:
 	K.pinta_icono(self, "curar", Vector2(cx - 92, y - 11), 20, Color(cv, 0.9))
 	K.bloque(self, Rect2(cx - 164, y + 8, 140, 4), Color(0, 0, 0, 0.55))
 	K.bloque(self, Rect2(cx - 164 + 140 * (1.0 - v), y + 8, 140 * v, 4), cv)
+	if player.has_meta("cargadores") and (player.aire < 0.99 or player.estamina_t > 0.0):      # el aire: una línea fina debajo de la vida, sólo cuando corriste
+		var ai: float = player.aire if player.estamina_t <= 0.0 else player.estamina_t / 90.0
+		K.bloque(self, Rect2(cx - 164, y + 15, 140, 3), Color(0, 0, 0, 0.5))
+		K.bloque(self, Rect2(cx - 164 + 140 * (1.0 - ai), y + 15, 140 * ai, 3), K.AZUL if player.estamina_t > 0.0 else (K.ROJO if player._sin_aire else K.SUAVE))
 	# ruido que hacés: rayitas (los rivales lo oyen)
 	var nl := int(clampf(player.noise_level / 2.5, 0.0, 6.0))
 	for i in nl:

@@ -121,7 +121,7 @@ func llenar(c: Dictionary) -> Array:
 		c.inst.set_meta("premio", true)
 		for p in tabla().premio["bunker" if tarjeta_de(c) == "tarjeta_bunker" else "boveda"]:
 			if p[0] == "PIEZA*":
-				out.append(["pz_" + ["mira_term", "mira_noct", "silenciador", "carg_tambor", "canon_pesado"][rng.randi() % 5], 1])
+				out.append(["pz_" + ["mira_term", "mira_noct", "silenciador", "carg_tambor", "canon_pesado", "silenciador_q", "freno_t"][rng.randi() % 7], 1])
 			else:
 				out.append([p[0], maxi(int(round(p[1] * mult * rng.randf_range(0.8, 1.2))), 1)])
 	var total := 0.0
@@ -142,6 +142,10 @@ func llenar(c: Dictionary) -> Array:
 				var e: Array = m.l[j]
 				_sumar(out, str(e[0]), rng.randi_range(int(e[2]), int(e[3])), al)
 				break
+	if rng.randf() < float(NEGRO_EN.get(c.t, 0.0)) * mult + (0.14 if c.inst.get_meta("premio", false) and not c.inst.has_meta("negro") else 0.0):
+		out.push_front(negro(al))
+	if c.inst.has_meta("premio"):
+		c.inst.set_meta("negro", true)                           # la chance grande es una sola por sala cerrada
 	c.items = out
 	return out
 
@@ -190,14 +194,28 @@ static func equipos() -> Array:
 		_equipos = Gear.data().keys().filter(func(i): return not Gear.def(i).has("viejo") and not EQUIPO.es_fija(i))
 	return _equipos
 ## Cada nivel de más es bastante más raro; la suerte achica la diferencia.
+func _peso(k: float, nv: int, s: float) -> float:
+	return pow(k, nv - 1.0) if nv < 6 else 0.010 * (0.2 + s)       # clase NEGRA: casi nunca
+## Clase NEGRA (nivel VI): un arma cualquiera armada a mano, equipo OBSIDIANA o una de las dos piezas de colección.
+func negro(al: float) -> Array:
+	var x := rng.randf()
+	if x < 0.40:
+		var w := arma(maxf(al, 0.6))
+		return [PZ.id_arma(w, PZ.al_azar(w, 0.9, rng).merged({"edicion": PZ.NEGRA}, true)), 1]
+	if x < 0.70:
+		var l := Gear.data().keys().filter(func(i): return int(Gear.def(i).lvl) >= 6)
+		var g: String = l[rng.randi() % l.size()]
+		return ["eq_" + g, 1, roundf(float(Gear.def(g).get("dur", 0)) * rng.randf_range(0.7, 1.0)), EQUIPO.color_al_azar(rng)]
+	return ["diamante_negro" if x > 0.88 else "moneda_negra", 1]
+const NEGRO_EN := {"caja_fuerte": 0.030, "caja_armas": 0.022, "caja_militar": 0.012, "boveda": 0.05, "joyas": 0.03, "caja_seguridad": 0.02}
 func _por_nivel(l: Array, nivel: Callable, s: float) -> String:
 	var k := 0.36 + 0.44 * s
 	var t := 0.0
 	for i in l:
-		t += pow(k, float(nivel.call(i)) - 1.0)
+		t += _peso(k, int(nivel.call(i)), s)
 	var x := rng.randf() * t
 	for i in l:
-		x -= pow(k, float(nivel.call(i)) - 1.0)
+		x -= _peso(k, int(nivel.call(i)), s)
 		if x <= 0.0:
 			return str(i)
 	return str(l[0])

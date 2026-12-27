@@ -1281,12 +1281,12 @@ func _punto_rojo() -> void:
 		return
 	var cual: String = "punto" if _reflex else (str(_a.ret) if not (_a.vis as Dictionary).is_empty() else "fabrica")
 	if not _puntos.has(cual):
-		var rojo := liso(Color("2dff5a") if cual in ["aro_v", "hud"] else Color("ff2418"), 0.0, 1.0)
+		var rojo := liso(Color("2dff5a") if cual in ["aro_v", "hud", "punto_v"] else Color("ff2418"), 0.0, 1.0)
 		var p := MeshInstance3D.new()
-		p.mesh = _aro(0.0, {"holo": 0.0022, "fabrica": 0.0042, "fino": 0.0024, "aro_v": 0.0028, "cruz_r": 0.0020, "hud": 0.0022}.get(cual, 0.0034), 14)
+		p.mesh = _aro(0.0, {"holo": 0.0022, "fabrica": 0.0042, "fino": 0.0024, "punto_v": 0.0030, "aro_v": 0.0028, "cruz_r": 0.0020, "hud": 0.0022}.get(cual, 0.0034), 14)
 		p.material_override = rojo
 		_preparar(p)
-		if not cual in ["punto", "fino", "cruz_r", "hud"]:
+		if not cual in ["punto", "punto_v", "fino", "cruz_r", "hud"]:
 			var aro := MeshInstance3D.new()
 			aro.mesh = {"fabrica": _aro(0.0215, 0.0232, 36), "aro_v": _aro(0.0190, 0.0205, 36)}.get(cual, _aro(0.0330, 0.0348, 44))
 			aro.material_override = rojo
@@ -1406,6 +1406,9 @@ static func _marcas(cual: String) -> Array:
 		"chevron":                                                    # flecha roja y marcas de caída
 			return [[[Vector2(0, 0), Vector2(0.056, -0.072), Vector2(0.036, -0.072), Vector2(0, 0), Vector2(0.036, -0.072), Vector2(0, -0.026), Vector2(0, 0), Vector2(0, -0.026), Vector2(-0.036, -0.072), Vector2(0, 0), Vector2(-0.036, -0.072), Vector2(-0.056, -0.072)], ro],
 				[[-0.0035, -0.62, 0.0035, -0.10], ti], [[-0.055, -0.185, 0.055, -0.176], ti], [[-0.042, -0.285, 0.042, -0.276], ti], [[-0.030, -0.40, 0.030, -0.391], ti], [[-0.95, -0.0035, -0.30, 0.0035], ti], [[0.30, -0.0035, 0.95, 0.0035], ti]]
+		"delta":                                                      # triángulo rojo hueco con la punta en el blanco, y la escala de caída abajo
+			return [[[Vector2(0, 0), Vector2(0.060, -0.098), Vector2(0.040, -0.086), Vector2(0, 0), Vector2(0.040, -0.086), Vector2(0, -0.022), Vector2(0, 0), Vector2(0, -0.022), Vector2(-0.040, -0.086), Vector2(0, 0), Vector2(-0.040, -0.086), Vector2(-0.060, -0.098)], ro],
+				[[-0.060, -0.098, 0.060, -0.086], ro], [[-0.003, -0.52, 0.003, -0.13], ti], [[-0.046, -0.215, 0.046, -0.207], ti], [[-0.034, -0.305, 0.034, -0.297], ti], [[-0.024, -0.40, 0.024, -0.392], ti]]
 		"noct":
 			var v := Color("d8ffe0")
 			return [[[-0.36, -0.004, -0.06, 0.004], v], [[0.06, -0.004, 0.36, 0.004], v], [[-0.004, -0.36, 0.004, -0.06], v], [[-0.004, 0.06, 0.004, 0.20], v], [["aro", 0.0, 0.012, 10], ro]]
@@ -1418,6 +1421,10 @@ static func _marcas(cual: String) -> Array:
 				r.append([[minf(x, x - 0.13 * q[0]), y - 0.007, maxf(x, x - 0.13 * q[0]), y + 0.007], b])
 				r.append([[x - 0.007, minf(y, y - 0.13 * q[1]), x + 0.007, maxf(y, y - 0.13 * q[1])], b])
 			return r
+		"lupa":                                                        # el punto rojo visto con el aumento de atrás
+			return [[["aro", 0.0, 0.020, 14], ro]]
+		"lupa_holo":
+			return [[["aro", 0.0, 0.014, 12], ro], [["aro", 0.180, 0.196, 30], ro]]
 		"herradura":                                                   # doble: herradura abierta abajo, punto y dos marcas
 			return [[["aro", 0.085, 0.108, 22, -0.75, PI + 0.75], ro], [["aro", 0.0, 0.017, 12], ro], [[-0.0035, -0.55, 0.0035, -0.17], ti], [[-0.040, -0.26, 0.040, -0.251], ti], [[-0.030, -0.39, 0.030, -0.381], ti]]
 		"balis":                                                       # balístico: cruz naranja abierta, escalones a los lados y corchetes; abajo va la distancia
