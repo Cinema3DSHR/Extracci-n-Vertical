@@ -10,7 +10,8 @@ const LATON := Color("d6a64a")
 ## De qué está hecho, según la familia: [ancho/alto, curva, alto, color, relieve de las costillas ("largo" | "agujeros" | "placa" | "cruz")].
 static func _forma(cal: String, k: String, cabe: int) -> Array:
 	match k:
-		"p": return [0.34, 0.0, 0.84, Color(0.40, 0.43, 0.47), "agujeros"] if cabe < 25 else [0.27, 0.0, 0.98, Color(0.40, 0.43, 0.47), "agujeros"]
+		"p90": return [0.24, 0.0, 0.98, Color(0.46, 0.44, 0.38), "largo"]
+		"p", "1911", "deagle": return [0.34, 0.0, 0.84, Color(0.40, 0.43, 0.47), "agujeros"] if cabe < 25 else [0.27, 0.0, 0.98, Color(0.40, 0.43, 0.47), "agujeros"]
 		"s": return [0.27, 0.05, 0.98, Color(0.34, 0.37, 0.41), "largo"]
 		"m": return [0.70, 0.0, 0.62, Color(0.36, 0.38, 0.40), "placa"]
 	if cal == "762x39":
@@ -25,12 +26,35 @@ static func pinta(ci: CanvasItem, r: Rect2, id: String, n: int, al := 1.0) -> vo
 	var t := CARG.tipo(id)
 	var cabe := maxi(CARG.cabe(CARG.fam(id)), 1)
 	var lleno := clampf(float(n) / cabe, 0.0, 1.0)
+	var ft := _foto("tambor" if cabe >= 50 and not k in ["p90", "r", "e"] else k)
+	if ft != null:
+		_con_foto(ci, r, ft, PUNTA.get(t, LATON), lleno, al)
+		return
 	if k == "e":
 		_cartuchera(ci, r, preload("res://systems/actor/piezas.gd").COLOR_12.get(t, Color.RED), lleno, al)
-	elif k == "p" and cabe <= 6:
+	elif k == "r":
 		_rapido(ci, r, PUNTA.get(t, LATON), n, al)
 	else:
-		_caja(ci, r, _forma(cal, k, cabe), PUNTA.get(t, LATON), lleno, al, k == "f" and cabe >= 50)
+		_caja(ci, r, _forma(cal, k, cabe), PUNTA.get(t, LATON), lleno, al, cabe >= 50 and k != "p90")
+
+## El cargador de verdad de esa arma, de costado (tools/objetos/fotos_cargadores.py). null si no hay: las pistolas, los de tirador y la P90 se dibujan.
+static var _fotos := {}
+static func _foto(k: String) -> Texture2D:
+	if not _fotos.has(k):
+		var q := "res://assets/equipo/cg_%s.webp" % k
+		_fotos[k] = load(q) if ResourceLoader.exists(q) else null
+	return _fotos[k]
+static func _con_foto(ci: CanvasItem, r: Rect2, ft: Texture2D, punta: Color, lleno: float, al: float) -> void:
+	var gb := maxf(r.size.y * 0.105, minf(r.size.y * 0.19, 8.0))              # en la rejilla chica la bala va más grande: la punta es lo que hay que ver
+	var lb := gb * 3.5
+	var ta := ft.get_size()
+	var e := minf((r.size.y * 0.94 - gb) / ta.y, r.size.x * 0.88 / ta.x)
+	ta *= e
+	lb = clampf(lb, ta.x * 0.7, r.size.x * 0.80)
+	var o := Vector2(r.get_center().x - maxf(ta.x, lb) * 0.5, r.get_center().y - (ta.y + gb) * 0.5 + gb)
+	if lleno > 0.0:
+		bala(ci, o + Vector2(0, -gb * 0.42), lb, gb, punta, al)
+	ci.draw_texture_rect(ft, Rect2(o, ta), false, Color(1, 1, 1, al if lleno > 0.0 else al * 0.62))      # vacío, apagado y sin bala
 
 ## Una bala acostada, con la punta del color de su tipo: culote, vaina, hombro y punta.
 static func bala(ci: CanvasItem, o: Vector2, l: float, g: float, punta: Color, al := 1.0) -> void:

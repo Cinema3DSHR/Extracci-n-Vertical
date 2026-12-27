@@ -17,7 +17,7 @@ Pedido del dueño (26/12/2026): traer el equipo de Operación Nexus y usar un so
 
 ### Botín, armas y heridas (27/12/2026)
 Pedido del dueño, entero en `docs/PEDIDO_BOTIN.md`.
-- **Cargadores:** cada arma usa el suyo, se encuentran, se les sacan a los caídos y se les meten balas sueltas. Uno puede ir puesto en el fusil. El dibujo muestra la forma de cada familia, cuántas balas quedan y la punta con el color de su tipo; la ficha dice en qué armas va.
+- **Cargadores:** cada arma usa el suyo, se encuentran, se les sacan a los caídos y se les meten balas sueltas. Uno puede ir puesto en el fusil. En la rejilla se ve la foto del cargador real de cada arma (`tools/objetos/fotos_cargadores.py`) con la bala asomada y la punta del color de su tipo; la ficha dice en qué armas va.
 - **Tambor de 60 rehecho como una sola pieza:** la carcasa sube y se afina hasta el brocal, con las costillas del cargador. Antes parecía pegado. El juego tenía dos copias y usaba la vieja: quedó una.
 - **Lo que se agarra desaparece:** el arma tirada al lado del caído, y también el casco, el chaleco o la mochila que tenía puestos (`incursion._desnudar`, `tests/saqueo`).
 - **Clase NEGRA (VI):** casco, chaleco, protector de cuello y mochila OBSIDIANA, armas de edición negra, diamante y moneda. No se compran: se encuentran, o se le sacan a uno de los pocos rivales que los llevan.
@@ -28,6 +28,7 @@ Pedido del dueño, entero en `docs/PEDIDO_BOTIN.md`.
 - **Inyección de estamina**, en botiquines, cajas militares y tienda.
 - **Autos con alarma:** algunos suenan al abrirlos y se oyen en medio edificio.
 - **Armas con contornos y detalle:** filos gastados, juntas oscuras, ranura de contorno con relieve, tono por paño y grabado del modelo y el calibre en las 71; las piezas llevan el mismo tratamiento. Se pintó sobre las texturas horneadas (`tools/objetos/retoque_armas.py`): mismo tamaño de imagen y mismos triángulos. En disco pasan de 14 a 23 MB.
+- **Verificado en el contenedor:** 29 pruebas generales, las propias (con `tests/saqueo`, nueva), incursión completa y descarga de código y mapas, con 0 fallas.
 - **Sin probar en el teléfono.**
 
 ## 0.99.11 MERIDIANO LIVIANO, el mismo edificio con caras planas (26/12/2026)
