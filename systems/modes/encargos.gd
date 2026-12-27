@@ -174,7 +174,7 @@ func faltan() -> Array:
 		var n := lleva(e, j)
 		if n < int(e.pide[j].n):
 			var c = inc.botin.tarjetas.get(str(e.pide[j].get("id", ""))) if e.pide[j].has("en") else null
-			o.append([str(e.pide[j].t), n, int(e.pide[j].n), c if c != null and not c.hecho else null])
+			o.append([str(e.pide[j].t), n, int(e.pide[j].n), c if c != null and c.items.any(func(x): return x[0] == e.pide[j].id) else null])      # aunque otro ya lo haya abierto: los rivales no se lo llevan
 	return o
 
 ## Terminó la partida: guarda avances, se queda con lo que le trajiste, paga. r: el resultado de incursion.gd con `trae`, `trae_valor`, `como` y `grado`.

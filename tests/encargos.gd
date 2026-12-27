@@ -206,7 +206,15 @@ func _jugar() -> void:
 	await _w(20)
 	ok(p.encargos.faltan().size() == 1 and p.encargos.faltan()[0][3] == c, "la pantalla pide el disco y sabe en qué mueble está")
 	await _foto("hud_encargo")
-	p.yo.a.inventory.add("enc_disco", 1)
+	c.hecho = true
+	p.gente.filter(func(q): return q != p.yo)[0]._guardar_de(c)
+	ok(p.encargos.faltan()[0][3] == c and p.botin.a_mano(p.yo.pos(), (c.p - p.yo.pos()).normalized()) == c, "lo revisó un rival: el disco sigue ahí, marcado, y se puede abrir")
+	for k in c.items.size():
+		if c.items[k][0] == "enc_disco":
+			p.tomar(c, k)
+			break
+	ok(p.yo.a.inventory.count("enc_disco") == 1, "se agarra y va a la mochila")
+	ok(p.encargos.faltan().is_empty(), "al sacarlo, la marca se va")
 	p.yo.a.inventory.add("enc_historia", 1)
 	p.yo.a.inventory.add("cobre", 2)
 	REJ.acomodar(p.yo.a)
