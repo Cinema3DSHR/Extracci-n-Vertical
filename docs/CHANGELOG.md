@@ -11,9 +11,23 @@ Pedido del dueño (26/12/2026): traer el equipo de Operación Nexus y usar un so
 - **Guilli:** esconden según la luz del lugar; pierden parte de la ventaja al caminar y toda al correr.
 - **Botín:** las piezas aparecen al azar en MERIDIANO y las llevan los rivales.
 - **Partidas rápidas:** mochila y visión nocturna sólo pesan.
-- **Lo que se había comprado y ya no existe se devuelve en créditos**, con un aviso en PREPARAR EQUIPO. Ya no hay protección de cuello ni de hombros; los costados, sólo con el Muralla.
+- **Lo que se había comprado y ya no existe se devuelve en créditos**, con un aviso en PREPARAR EQUIPO. Ya no hay hombreras; los costados, sólo con el Muralla.
 - **Verificado en el contenedor:** 29 pruebas generales y 19 propias con 0 fallas; incursión en MERIDIANO con 0 fallas; descarga de código y de los dos mapas bien. La incursión en la torre vieja (fuera del menú) sigue dejando 5 rivales trabados, igual que en la 0.99.11.
 - **Descarga:** unos 92 MB (personajes y equipo).
+
+### Botín, armas y heridas (27/12/2026)
+Pedido del dueño, entero en `docs/PEDIDO_BOTIN.md`.
+- **Cargadores:** cada arma usa el suyo, se encuentran, se les sacan a los caídos y se les meten balas sueltas. Uno puede ir puesto en el fusil. El dibujo muestra la forma de cada familia, cuántas balas quedan y la punta con el color de su tipo; la ficha dice en qué armas va.
+- **Tambor de 60 rehecho como una sola pieza:** la carcasa sube y se afina hasta el brocal, con las costillas del cargador. Antes parecía pegado. El juego tenía dos copias y usaba la vieja: quedó una.
+- **Lo que se agarra desaparece:** el arma tirada al lado del caído, y también el casco, el chaleco o la mochila que tenía puestos (`incursion._desnudar`, `tests/saqueo`).
+- **Clase NEGRA (VI):** casco, chaleco, protector de cuello y mochila OBSIDIANA, armas de edición negra, diamante y moneda. No se compran: se encuentran, o se le sacan a uno de los pocos rivales que los llevan.
+- **Fichas:** clase, rareza, munición con el color de la punta, lo que hace y lo que cuesta cada una.
+- **19 piezas de arma nuevas** (51 en total): segunda mira en el riel (lupa detrás de la holográfica, réflex de respaldo arriba del aumento), silenciadores, frenos, caño ventilado, empuñaduras, culatas y base de tirón para el cargador.
+- **Equipo:** cuatro cascos, cuatro lentes, auriculares Eco, protector de cuello, cuatro mochilas; Travesía sin el rollo. Seis camuflajes nuevos para edificios; se retiraron ladrillo, azulejo y hormigón (al que los tenía se le cambian por otro).
+- **Cuello:** un tiro ahí sangra siempre y sólo lo cierra el kit quirúrgico; la venda apenas lo frena. Brazos y piernas, con torniquete o venda. Hasta curarse se deja rastro de gotas, y los lentes azules lo hacen ver.
+- **Inyección de estamina**, en botiquines, cajas militares y tienda.
+- **Autos con alarma:** algunos suenan al abrirlos y se oyen en medio edificio.
+- **Armas con contornos y detalle:** filos gastados, juntas oscuras, ranura de contorno con relieve, tono por paño y grabado del modelo y el calibre en las 71; las piezas llevan el mismo tratamiento. Se pintó sobre las texturas horneadas (`tools/objetos/retoque_armas.py`): mismo tamaño de imagen y mismos triángulos. En disco pasan de 14 a 23 MB.
 - **Sin probar en el teléfono.**
 
 ## 0.99.11 MERIDIANO LIVIANO, el mismo edificio con caras planas (26/12/2026)

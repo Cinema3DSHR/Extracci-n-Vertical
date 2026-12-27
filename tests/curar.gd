@@ -59,7 +59,10 @@ func _ready() -> void:
 			n[0 if p.is_empty() else (1 if float(p.rate) < 1.0 else 2)] += 1
 			a.injuries.cerrar_todo()
 		print("  %s: no sangra %d %% · leve %d %% · fuerte %d %%" % [q[1], n[0] / 4, n[1] / 4, n[2] / 4])
-		ok(n[2] > 40 and n[1] > 20, "%s: hay leves y fuertes" % q[1])
+		if q[1] == "neck":                                        # el cuello siempre es grave (dueño 27/12/2026)
+			ok(n[2] == 400, "neck: siempre fuerte")
+		else:
+			ok(n[2] > 40 and n[1] > 20, "%s: hay leves y fuertes" % q[1])
 	_limpio()
 	a.injuries.sangrar(a, "pierna_i", HER.FUERTE, "mixamorig_LeftLeg", a.global_position + Vector3.UP * 0.4, Vector3.BACK)
 	await _espera(4.0)

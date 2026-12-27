@@ -227,3 +227,4 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 - **Texturas de tela de esas piezas:** fotos de ambientCG (CC0), ya horneadas allá.
 - **Mochila de Asalto y Travesía:** propias (`tools/oliver/mochilas.py`), armadas con el taller de Nexus; tejidos hechos por código. Horneadas en Cinema3DSHR. Costo: 0.
 - **Cargadores de los bolsillos:** sacados de las armas de este juego (`tools/oliver/cargadores.gd`).
+- **Botín y piezas del 27/12/2026:** cascos, protector de cuello, mochilas, 19 piezas de arma, camuflajes, íconos y sonido de alarma, propios y hechos por código. Retoque de texturas de armas: propio, sobre las horneadas.

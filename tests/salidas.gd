@@ -56,9 +56,10 @@ func se_va(b, e, s: float) -> void:
 		b.blanco = null
 		b.ve = false
 		b.alerta = 0.0
-		if str(b.plan.get("t", "")) == "":
+		b._huye_t = 0.0
+		if str(b.plan.get("t", "")) in ["", "sale", "ver", "caza", "acecho"]:
 			b.plan = {"t": "salida", "e": e, "pos": e.para(b)}
-	ok(b.extrajo, "un rival se va por ahí en %.0f s (estaba a %.1f m)" % [p.transcurrido - t, b.pos().distance_to(e.punto)])
+	ok(b.extrajo, "un rival se va por ahí en %.0f s (estaba a %.1f m%s)" % [p.transcurrido - t, b.pos().distance_to(e.punto), "" if b.extrajo else ", hacía «%s», vivo %s, fin %s" % [b.plan.get("t", ""), b.vivo, p.fin]])
 
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
@@ -113,6 +114,7 @@ func _tren(e) -> void:
 	ok(e.estado == "abierta" and absf(e.tren.position.x - float(e.q.para)) < 0.1, "para en el andén")
 	await esperar(1.6)
 	await foto("tren_3_anden")
+	b = un_rival(e)                                          # en los 27 s de espera se fue a otro lado: vuelve a empezar desde el andén
 	await se_va(b, e, 14.0)
 	# subo por la puerta 3 y me quedo adentro
 	var pta: float = float(e.q.para) + 3.6

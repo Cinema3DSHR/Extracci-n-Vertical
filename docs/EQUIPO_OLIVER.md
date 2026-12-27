@@ -6,12 +6,13 @@ Pedido del dueño (26/12/2026): traer el sistema de equipo de Operación Nexus (
 | Lugar | Piezas |
 | --- | --- |
 | Siempre puesto (de entrada, gratis) | Chaleco, cinturón y bolsa reglamentarios |
-| Chaleco | Reglamentario 6 espacios · Sombra 8 · Asalto 10 · Muralla 12 |
+| Chaleco | Reglamentario 6 espacios · Sombra 8 · Asalto 10 · Muralla 12 · OBSIDIANA (negro) |
+| Cuello | Protector (se abrocha al chaleco) · OBSIDIANA (negro) |
 | Cinturón | Reglamentario 4 · Liviano 5 · Asalto 6 (el único que aguanta las bolsas grandes) |
 | Bolsa de cargadores usados | Gota 4 · Red 5 · Buche 6 · Faena 8 · Rastro 10 |
 | Cubre ingle | Básico · Porte 1 · Morral 4 · Alas |
-| Cabeza, cara, ojos, oídos | 2 cascos, 3 sombreros, 3 balaclavas, lentes, auriculares, visión nocturna (sólo con casco táctico) |
-| Mochila | Mini 16 · Sanitaria 20 · Asalto 30 · Travesía 36 |
+| Cabeza, cara, ojos, oídos | 6 cascos (uno negro), 3 sombreros, 3 balaclavas, 5 lentes, 2 auriculares, visión nocturna (cascos con riel). Lentes: comunes y ahumados contra aturdidora y linterna, amarillos para lo oscuro, ámbar para despegar a la gente, azules para ver la sangre |
+| Mochila | Mini 16 · Sanitaria 20 · Asalto 30 · Travesía 36 · Recta · Portafusil · Carguera · OBSIDIANA (negra) |
 | Guilli | Capa, Escombro, Monte, Hojarasca, Médano, Ventisca |
 
 Cada pieza lleva su color: id `eq_<pieza>@<desgaste>@<color>`. Todo pesa. Las cifras están en `data/gear.json`.
@@ -19,7 +20,7 @@ Cada pieza lleva su color: id `eq_<pieza>@<desgaste>@<color>`. Todo pesa. Las ci
 ## Archivos del juego
 * `systems/actor/ropa.gd`: junta el cuerpo y las piezas en una malla por combinación. Una pieza no dibuja lo que otra le tapa.
 * `systems/actor/equipo.gd`: qué se puede poner con qué, colores, cargadores en los bolsillos, fotos para las pantallas, guilli y ventaja para esconderse.
-* `systems/actor/equipado.gd`: con qué aparece cada rival.
+* `systems/ai/equipado.gd`: con qué aparece cada rival.
 * `systems/actor/gesto.gd` y `curar.gd`: las curas. La jeringa va al muslo; el torniquete y todo lo del brazo, con las dos manos y el fusil a la espalda; la venda queda puesta.
 * `assets/equipo/oliver/`: cuerpo, piezas y texturas. `data/oliver.json`: bolsillos, pistolera, bocas y huecos.
 

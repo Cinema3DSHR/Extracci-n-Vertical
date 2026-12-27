@@ -60,7 +60,7 @@ func _ready() -> void:
 					mal = "no se vende: " + str(q.id)
 			var ca: int = Gear.def(str(e.helmet.id)).lvl if e.helmet != null else 0
 			var ch: int = Gear.def(str(e.vest.id)).lvl if e.vest != null else 0
-			if absi(ca - ch) > (2 if ca == 1 else 1) or k >= 2 and (ca == 0 or ch == 0):      # no hay casco de nivel 2: el reglamentario va con Sombra y con Asalto
+			if maxi(ca, ch) < 6 and absi(ca - ch) > (2 if ca == 1 else 1) or k >= 2 and (ca == 0 or ch == 0):      # el reglamentario va con Sombra y con Asalto; lo NEGRO (6), con cualquiera
 				mal = "casco %d con chaleco %d" % [ca, ch]
 			sin += 1 if e.helmet == null and e.vest == null else 0
 			if i < 3:

@@ -83,16 +83,18 @@ tenés, cuánto le queda y dónde sangrás.
 | AK-47 | 3 | 3 | 4 | 5 | 7 |
 | SCAR-H | 2 | 3 | 3 | 3 | 5,5 |
 
-(El cuello y las hombreras salieron en la 0.99.12; los costados los protege sólo el chaleco Muralla.)
+(Las hombreras salieron en la 0.99.12. El cuello tiene su protector, que se abrocha al chaleco. Los costados los protegen el Muralla y el OBSIDIANA.)
 Cubre ingle: 9 mm 4 → 8, .45 3 → 6, M4 3 → 4, SCAR-H 2 → 3. El casco no cubre la cara.
 
 ## 7. Curarse (`systems/actor/curar.gd`)
 Torniquete (corta el peor sangrado de un brazo o una pierna), venda (leve), botiquín (100 puntos: sangrados y vida), quirúrgico (también huesos), analgésico (60 s sin renguear), inyección de vida,
-adrenalina y placa de repuesto. Cada uno tarda lo suyo, se ve en la mano y se corta si disparás o corrés.
+adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo lo cierra el kit quirúrgico: sin operar, menos de un minuto; con una venda apretada, unos dos y medio. Cada uno tarda lo suyo, se ve en la mano y se corta si disparás o corrés.
 
 ## 8. Armas, piezas y munición
-* **33 piezas** (`data/piezas.json`): 15 miras (abajo); silenciador, freno, apagallamas, cañones, empuñaduras, bípode, cuatro láseres, linternas,
-  cargador ampliado, tambor y culatas. El lugar en cada una de las 71 armas se midió sobre la malla (`data/montajes.json`) y toman el tono del metal de esa arma. El tambor **reemplaza** al cargador.
+* **Segunda mira** (lugar `mira2`): la lupa va detrás de una mira sin aumento (`atras`) y la réflex de respaldo, sobre una con aumento (`lomo`). `PZ.traba` dice por qué una no va.
+* **Clase NEGRA (nivel 6):** no se vende. `botin.negro()` decide cuándo cae; un rival de los más equipados la lleva cada tanto (`equipado.gd`).
+* **50 piezas y la edición negra** (`data/piezas.json`): 17 miras y 2 segundas miras (abajo); 8 de boca, 3 cañones, 7 de abajo, 4 láseres, 2 linternas,
+  cargador ampliado, tambor, base de tirón y 4 culatas. El lugar en cada una de las 71 armas se midió sobre la malla (`data/montajes.json`) y toman el tono del metal de esa arma. El tambor **reemplaza** al cargador.
 * **Miras** (campos en el `_doc` de `piezas.json`; cómo se dibujan, `docs/PRIMERA_PERSONA.md`): sin aumento — mecánicas, mini RMR, tubo, compacta 25 mm, micro solar, reflex abierta, holográfica, panorámica HUD;
   con el aumento en la lente — prismática 4×, variable 1-6×, doble 3× con punto rojo, balística 5× con telémetro, nocturna y térmica; a pantalla completa — la larga, sólo en los nueve de precisión.
 * **Láser** (0.99.3): se compra o se encuentra, uno por tipo de arma — fusil, subfusil, escopeta y pistola —, con el rayo rojo o verde a elección (0.99.4). Los de precisión y los revólveres no llevan. Sale del aparato, no del caño, y no cambia de lado con el hombro. Sin láser, una marca chica que se elige en AJUSTES › CÁMARA.
