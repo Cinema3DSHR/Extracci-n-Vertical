@@ -137,7 +137,7 @@ static func zurda(a, w: Firearm, p: Dictionary) -> Dictionary:
 	if rf.is_empty():
 		rf = WeaponGrip.hand_frame(x0, w.grip, true, false)
 	if lf.is_empty():
-		lf = WeaponGrip.hand_frame(x0, w.support, false, false, w.support_kind)
+		lf = AOP.marco(x0, w, false)
 	res.l = _mano_refl(rf, o, n)
 	res.r = _mano_refl(lf, o, n)
 	res.lw = p.get("rw", 1.0)

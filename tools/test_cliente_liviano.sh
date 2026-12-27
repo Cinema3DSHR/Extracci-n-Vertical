@@ -9,7 +9,11 @@ T=$(mktemp -d); mkdir -p "$T/srv" "$T/home"
 cp scenes/main.gd "$T/main.bak"; cp boot/local_version.json "$T/lv.bak"
 trap 'cp "$T/main.bak" scenes/main.gd; cp "$T/lv.bak" boot/local_version.json; kill $SRV 2>/dev/null' EXIT
 echo '{"apk": 5}' > boot/local_version.json
+cp data/gear.json "$T/gear.bak"; trap 'cp "$T/main.bak" scenes/main.gd; cp "$T/lv.bak" boot/local_version.json; cp "$T/gear.bak" data/gear.json; kill $SRV 2>/dev/null' EXIT
+python3 -c "
+import json; g = json.load(open('data/gear.json')); g.pop('vest_2'); [v.pop('malla', 0) for v in g.values() if isinstance(v, dict)]; json.dump(g, open('data/gear.json', 'w'))"
 godot --headless --path . --export-pack "Android" "$T/base.pck" >/dev/null 2>&1
+cp "$T/gear.bak" data/gear.json
 cp "$T/lv.bak" boot/local_version.json
 (cd "$T/srv" && python3 -m http.server $PORT >/dev/null 2>&1) & SRV=$!
 sleep 1
@@ -22,10 +26,11 @@ PY
 run() { HOME="$T/home$1" EV_FORZAR_DESCARGA=1 EV_MANIFEST_URL=http://127.0.0.1:$PORT/manifest.json timeout 25 godot --headless --main-pack "$T/base.pck" > "$T/out.txt" 2>&1; echo $?; }
 fail=0
 # 1) código bueno
-sed -i '/^\t_smooth_motion()/a\	print("PARCHE_ACTIVO")' scenes/main.gd
+sed -i '/^\t_smooth_motion()/a\	print("PARCHE_ACTIVO " + ("CATALOGO_NUEVO" if Gear.def("vest_2").has("malla") else "catalogo viejo"))' scenes/main.gd
 godot --headless --path . --export-pack "Paquete código" "$T/srv/codigo.pck" >/dev/null 2>&1; cp "$T/main.bak" scenes/main.gd
 manifest bueno; run A >/dev/null
 grep -q PARCHE_ACTIVO "$T/out.txt" && echo "OK   1) baja y monta el código nuevo al abrir" || { echo "FALLA 1)"; fail=1; }
+grep -q CATALOGO_NUEVO "$T/out.txt" && echo "OK   1a) el catálogo es el de la actualización, no el de la APK" || { echo "FALLA 1a)"; fail=1; }
 run A >/dev/null; grep -q PARCHE_ACTIVO "$T/out.txt" && echo "OK   1b) sigue activo en la apertura siguiente (sin volver a bajar)" || { echo "FALLA 1b)"; fail=1; }
 # 2) código roto → modo seguro
 printf '\nfunc roto(:\n' >> scenes/main.gd

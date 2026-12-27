@@ -14,6 +14,7 @@ const Opt := preload("res://systems/map/c90_options.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const AOP := preload("res://systems/actor/agarre_op.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const LENTE := preload("res://systems/actor/lente.gd")
 const RASTRO := preload("res://systems/core/rastro.gd")
@@ -490,6 +491,12 @@ func _tomar_arma(w: Firearm) -> void:
 		_a.n.visible = true
 		var d: Dictionary = datos().get(w.id, {})
 		_ag = {"r": _toma(d, "r"), "l": _apoyo_corrido(_toma(d, "l"), _a.ajuste), "m": _toma(d, "m"), "gat": PackedFloat32Array()}
+		var tm := PZ.toma_de(w.id, PZ.de(w))
+		var mp := AOP.de_manopla("1p", str(tm[0]))          # con empuñadura delantera, la mano de apoyo va ahí; al sacarla, vuelve al guardamanos
+		if not mp.is_empty():
+			var mt := _xf(mp.xf)
+			mt.origin += tm[1]
+			_ag.l = [mt, _dedos(mp.d)]
 		var dg: Dictionary = (d.get("r", {}).get("d", {}) as Dictionary).duplicate()
 		dg.merge(d.get("r_gatillo", {}), true)
 		_ag.gat = _dedos(dg)
@@ -745,7 +752,7 @@ func _ritmo(dt: float) -> void:
 	_rp.z = clampf(_rp.z, -0.022, 0.085)
 	_pared = lerpf(_pared, clampf(float(jugador._push) / 0.7, 0.0, 1.0), clampf(dt * 9.0, 0.0, 1.0))
 	_cae = lerpf(_cae, clampf(float(jugador._vcae) * 0.012, 0.0, 0.08), clampf(dt * 14.0, 0.0, 1.0))
-	_gat = move_toward(_gat, 1.0 if (_a.get("pistola", false) or jugador.inp.fire or jugador._gatillo_t > 0.0 or apuntar > 0.6) else 0.0, dt * 9.0)
+	_gat = move_toward(_gat, 1.0, dt * 9.0)
 
 ## Dónde va el arma en la vista. Origen = la empuñadura.
 func _posturas() -> Array:

@@ -5,6 +5,24 @@ extends RefCounted
 const RUTA := "res://data/agarres_op.json"
 static var _d := {}
 static var _hechas := {}
+## EMPUÑADURA DELANTERA PUESTA (dueño 27/12/2026: «si agregó ese accesorio debe agarrar de ahí; y si lo saco, del guardamanos»): la mano de apoyo resuelta por PIEZA, en el
+## espacio de la pieza (tools/agarre/resolver_manoplas.py). «1p» = guante de 1.ª persona (en espejo) · «l» / «r» = mano del operador, la de siempre y la del cambio de hombro.
+const RUTA_M := "res://data/agarres_manopla.json"
+static var _dm := {}
+static func de_manopla(cual: String, pieza: String) -> Dictionary:
+	if _dm.is_empty():
+		var j = JSON.parse_string(FileAccess.get_file_as_string(RUTA_M)) if FileAccess.file_exists(RUTA_M) else null
+		_dm = j if j is Dictionary and not (j as Dictionary).is_empty() else {"-": {}}
+	return (_dm.get(cual, {}) as Dictionary).get(pieza, {})
+## {} = no tiene ninguna que se agarre (o es el tope de mano: con ése la mano va en el guardamanos, detrás de la cuña).
+## `atras` (m): cuánto se arrima el arma al hombro en las que tienen el guardamanos muy adelante (montajes.json).
+static func manopla(pieza: String, donde: Vector3, atras := 0.0) -> Dictionary:
+	var l := de_manopla("l", pieza)
+	var r := de_manopla("r", pieza)
+	if l.is_empty() or r.is_empty():
+		return {}
+	var en := Transform3D(Basis(), donde)
+	return {"xl": en * _xf(l.xf), "ld": _giros(l.q), "xr": en * _xf(r.xf), "rd": _giros(r.q), "atras": atras}
 
 ## {} si esa arma no está resuelta: entonces valen los marcos genéricos de WeaponGrip.
 static func de(cuerpo: String, arma: String) -> Dictionary:
@@ -33,7 +51,7 @@ static func _giros(a: Array) -> Array[Quaternion]:
 ## Marco de la mano sobre el arma {wrist, finger, palm} (mundo): el resuelto para quien la lleva (metas que pone c90_arm_ik.tomar) o el genérico.
 static func marco(xf: Transform3D, w: Firearm, der: bool) -> Dictionary:
 	var k := &"toma_r" if der else &"toma_l"
-	if w.is_pistol and w.has_meta(k):
+	if w.has_meta(k):
 		return poner(xf, w.get_meta(k))
 	return WeaponGrip.hand_frame(xf, w.grip if der else w.support, der, w.is_pistol, w.support_kind)
 

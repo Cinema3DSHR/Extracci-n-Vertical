@@ -45,6 +45,20 @@ func _ready() -> void:
 	m.menu.torre()
 	await _w(3)
 	ok(m.menu._en == "torre" and "PREPARAR EQUIPO" in m.menu._jugar.text, "EXTRACCIÓN → contrato: el botón dice PREPARAR EQUIPO")
+	var eq = m.menu.find_children("*", "", true, false).filter(func(x): return x.has_signal("toca") and x is Control)
+	var ev := InputEventMouseButton.new()                    # un toque de verdad en CABEZA
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.position = Vector2(20, 160)
+	if not eq.is_empty():
+		eq[0]._gui_input(ev)
+	await _w(6)
+	ok(_st() != null and _st()._para == "helmet" and _st()._lista != null, "tocar CABEZA en el contrato abre qué ponerse en la cabeza")
+	if _st() != null:
+		_st().queue_free()
+	m.show_menu()
+	await _w(3)
+	m.menu.torre()
+	await _w(3)
 	m.menu._jugar.pressed.emit()
 	await _w(4)
 	ok(_st() != null and str(_st().contrato.mapa) == "nightfall" and m.partida == null, "abre la preparación, no la partida")

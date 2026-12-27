@@ -25,6 +25,7 @@ const CARG := preload("res://systems/inventory/cargadores.gd")
 const CUI := preload("res://systems/ui/cargadores_ui.gd")
 const AVISOS := preload("res://systems/ui/avisos_salida.gd")
 const PREP := preload("res://systems/ui/preparar_incursion.gd")
+const RAP := preload("res://systems/ui/preparar_rapida.gd")
 const CEL := 42                       ## lado de las casillas de lo que lleva encima
 const LUGAR := {"helmet": "CABEZA", "cara": "CARA", "ojos": "LENTES", "oidos": "OÍDOS", "noche": "NOCHE", "guilli": "GUILLI", "vest": "CHALECO", "cuello": "CUELLO", "ingle": "INGLE", "belt": "CINTURÓN", "bolsa": "BOLSA", "pack": "MOCHILA",
 	"primary": "PRINCIPAL", "secondary": "SECUNDARIA"}
@@ -57,6 +58,9 @@ var _b_valor: Button
 var _dirty := false
 var _que_tela := "traje"
 var _comprar := ""
+static var abre_con := ""             ## lugar del cuerpo que se tocó en la pantalla del contrato
+var _para := ""                      ## lugar del que se está eligiendo («helmet»…): la lista tapa el alijo
+var _lista: Control
 var _solo := ""                      ## arma con la que se abre el banco
 
 # ------------------------------------------------------------------------------------------------ un puesto del cuerpo
@@ -82,6 +86,7 @@ class Puesto extends Control:
 		if e.is_empty():
 			draw_rect(r, Color(0.045, 0.058, 0.075, 0.86))
 			draw_rect(r.grow(-0.5), Color(0.30, 0.37, 0.44, 0.45), false, 1.0)
+			RUI.K.pinta(self, "+", Vector2(size.x * 0.5, size.y * 0.5 + 16), 28, Color(RUI.K.FUERTE, 0.75), 1, 600, false)          # se toca y sale qué ponerse
 		else:
 			RUI.pinta_objeto(self, r, e, false, elegido)
 		if elegido or _sobre:
@@ -156,6 +161,10 @@ func _ready() -> void:
 	_cuerpo.add_child(_stage)
 	_armar_equipo()
 	Profile.changed.connect(_marcar)
+	if abre_con != "":
+		_para = abre_con
+		hoja = "equipo"
+		abre_con = ""
 	_ir("armas" if _solo != "" else hoja)
 	_devolucion()
 
@@ -517,7 +526,11 @@ func _tocar(e: Dictionary, lug: String, i: int) -> void:
 			return
 		_sel = {}
 		if lug.begins_with("slot:"):                              # puesto vacío: muestra qué hay en el alijo para ese lugar
-			_filtro = "arma" if lug.substr(5) in ["primary", "secondary"] else "equipo"
+			if lug.substr(5) in ["primary", "secondary"]:
+				_filtro = "arma"
+			else:                                                     # y si es del cuerpo, la lista de lo que podés ponerte: tuyo o de la tienda
+				_para = lug.substr(5)
+				Sfx.play_ui("ui_click", -16.0)
 	else:
 		_sel = e
 		Sfx.play_ui("ui_click", -16.0)
@@ -657,6 +670,104 @@ func _ver_equipo() -> void:
 		_puestos[k].queue_redraw()
 	_stage.girar(196.0 if str(_sel.get("slot", "")) == "pack" else 18.0)
 	_ficha.mostrar(_sel, _acciones())
+	_ver_lista()
+
+## QUÉ TE PODÉS PONER AHÍ (dueño 27/12/2026: «¿cómo equipo a mi operador con cascos, cubre ingle y demás?»): se toca CABEZA, CHALECO, INGLE… y a la izquierda, arriba del
+## alijo, sale lo que tenés con PONERSE y lo de la tienda con COMPRAR: queda puesto en el momento.
+func _ver_lista() -> void:
+	var baja := 0
+	if _lista:
+		baja = (_lista.find_child("rollo", true, false) as ScrollContainer).scroll_vertical if str(_lista.get_meta("para")) == _para else 0
+		_lista.queue_free()
+		_lista = null
+	if _para == "":
+		return
+	var p := _panel()
+	p.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 1.0), 2, K.FUERTE, 1, 10, 8))
+	p.set_meta("para", _para)
+	_lista = p
+	_cuerpo.add_child(p)
+	p.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	p.offset_right = REJ.ALIJO_AN * 42 + 28
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	p.add_child(v)
+	var c := HBoxContainer.new()
+	v.add_child(c)
+	var t := K.texto(LUGAR[_para], 24, K.FUERTE, 800)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c.add_child(t)
+	var x := K.boton("ALIJO", "cerrar", Vector2(112, 40), "", 16)
+	x.pressed.connect(func():
+		_para = ""
+		_marcar())
+	c.add_child(x)
+	var sc := SafeScroll.new()
+	sc.name = "rollo"
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	var l := VBoxContainer.new()
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_constant_override("separation", 6)
+	sc.add_child(l)
+	var fila := func(d: Dictionary, hace: Callable) -> void:
+		var r = RAP.Renglon.new()
+		r.d = d
+		r.toca = func():
+			if d.get("puede", false):
+				hace.call()
+		r.hace = hace
+		r.custom_minimum_size = Vector2(0, 78)
+		l.add_child(r)
+	var dice := func(id: String) -> Array:
+		var m := int(Gear.def(id).get("dur", 0))
+		return ["Aguanta %d" % m if m > 0 else RAP._kg(id), RAP._frena(id) if RAP._frena(id) != "" else ("%d casillas" % int(Gear.def(id).get("slots", 0)) if int(Gear.def(id).get("slots", 0)) > 0 else "")]
+	var k := _para
+	var ya = Profile.worn.get(k)
+	if ya is Dictionary:
+		var fija := EQUIPO.es_fija(str(ya.id))
+		var q: Array = dice.call(str(ya.id))
+		var d := {"e": {"t": "worn", "slot": k, "id": str(ya.id), "dur": float(ya.dur), "col": str(ya.get("col", "")), "n": 1}, "nom": str(Gear.def(str(ya.id)).name), "txt": q[0], "txt2": q[1], "on": true}
+		if fija:
+			d["marca"] = "PUESTO"
+		else:
+			d["boton"] = "SACARSE"
+			d["puede"] = true
+		fila.call(d, func(): _llevar({"t": "worn", "slot": k, "id": str(ya.id)}, "alijo", 0))
+	var tuyas := range(Profile.gear.size()).filter(func(i): return str(Gear.def(str(Profile.gear[i].id)).kind) == k)
+	if not tuyas.is_empty():
+		l.add_child(K.texto("EN TU ALIJO", 14, K.SUAVE, 700))
+	for i in tuyas:
+		var g: Dictionary = Profile.gear[i]
+		var no: String = REJ.por_que(i)
+		var q: Array = dice.call(str(g.id))
+		var m := int(Gear.def(str(g.id)).get("dur", 0))
+		fila.call({"e": {"t": "gear", "id": str(g.id), "idx": i, "dur": float(g.dur), "col": str(g.get("col", "")), "n": 1}, "nom": str(Gear.def(str(g.id)).name), "txt": "Aguanta %d de %d" % [int(g.dur), m] if m > 0 else q[0],
+			"txt2": q[1] if no == "" else no, "boton": "PONERSE", "puede": no == ""}, func(): _llevar({"t": "gear", "id": str(g.id), "idx": i}, "slot:" + k, 0))
+	var venta := EQUIPO.en_venta(k)
+	venta = venta.filter(func(i): return not (ya is Dictionary and str(ya.id) == i))
+	var frena := func(i) -> int: return 0 if float(Gear.def(str(i)).dur) > 0.0 else 1          # primero lo que protege
+	venta.sort_custom(func(a, b): return [mini(TIENDA.nivel_pide("eq_" + a), 2), frena.call(a), TIENDA.precio("eq_" + a)] < [mini(TIENDA.nivel_pide("eq_" + b), 2), frena.call(b), TIENDA.precio("eq_" + b)])
+	if not venta.is_empty():
+		l.add_child(K.texto("EN LA TIENDA", 14, K.SUAVE, 700))
+	for id: String in venta:
+		var pr: int = TIENDA.precio("eq_" + id)
+		var niv: int = TIENDA.nivel_pide("eq_" + id)
+		var cerrado: bool = Progression.level() < niv
+		var no: String = EQUIPO.choca(k, id, Profile.worn)
+		var q: Array = dice.call(id)
+		fila.call({"e": {"t": "gear", "id": id, "dur": float(Gear.def(id).dur), "n": 1}, "nom": str(Gear.def(id).name), "txt": q[0], "txt2": q[1] if no == "" else no,
+			"boton": "NIVEL %d" % niv if cerrado else "COMPRAR", "boton2": "" if cerrado else "%s CR" % Armory._fmt(pr), "puede": not cerrado and Profile.credits >= pr and no == ""}, func(): _comprar_puesto(id))
+	(func():
+		if is_instance_valid(sc):
+			sc.scroll_vertical = baja).call_deferred()
+
+func _comprar_puesto(id: String) -> void:
+	if not TIENDA.entra("eq_" + id):
+		_decir("El alijo está lleno: vendé algo o agrandalo.")
+	elif TIENDA.comprar("eq_" + id):
+		_llevar({"t": "gear", "id": id, "idx": Profile.gear.size() - 1}, "slot:" + str(Gear.def(id).kind), 0)
+		_decir("%s: puesto." % str(Gear.def(id).name))
 
 ## Botones de lo elegido: [texto, icono, qué hace, fuerte, se puede].
 func _acciones() -> Array:
@@ -675,6 +786,9 @@ func _acciones() -> Array:
 		"gear":
 			a.append(["PONERSE", "escudo", func(): _doble(e), true, true])
 		"worn":
+			a.append(["CAMBIAR", "cambiar", func():
+				_para = str(e.slot)
+				_marcar(), true, true])
 			if not EQUIPO.es_fija(id):
 				a.append(["SACARSE", "caja", func(): _llevar(e, "alijo", 0), false, true])
 			if EQUIPO.COLOR_DE.has(str(e.slot)):

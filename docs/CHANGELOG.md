@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.99.13 La mano va a la empuñadura (27/12/2026, sin publicar)
+Dueño: «si agregó ese accesorio debe agarrar de ahí; y si lo saco, del guardamanos. Debe ser dinámico».
+- **La mano de apoyo toma la empuñadura delantera** que tenga puesta el arma (vertical, corta, panal, con patas y angular), en 1.ª y 3.ª persona, en los dos hombros, y también los rivales. Se pone, se cambia o se saca en el momento y la mano se acomoda sola; sin empuñadura, vuelve al guardamanos. Con el **tope de mano** se sigue tomando el guardamanos, detrás de la cuña: es como se usa.
+- La toma se resuelve una vez por pieza, con colisión contra su malla (`tools/agarre/resolver_manoplas.py` → `data/agarres_manopla.json`); el juego sólo aplica la pose (`agarre_op.manopla`, `c90_arm_ik._con_manopla`, `brazos_1p._tomar_arma`).
+- **En 18 armas largas la empuñadura colgaba más adelante de lo que llega el brazo:** se corrió hacia atrás sobre el guardamanos (`data/montajes.json`, `abajo`), y si falta un poco el hombro se adelanta. En tres con el guardamanos muy adelante el arma se arrima al hombro 1 a 3 cm (`atras`).
+- Prueba nueva: `tests/manopla`. **Sin probar en el teléfono.**
+
 ## 0.99.12 Un solo operador, vestido por piezas (27/12/2026)
 Pedido del dueño (26/12/2026): traer el equipo de Operación Nexus y usar un solo personaje. Todo en `docs/EQUIPO_OLIVER.md`.
 - **Oliver reemplaza a los operadores anteriores**, para el jugador y los rivales. Se borraron los modelos, cascos, chalecos y mochilas viejos.

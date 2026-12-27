@@ -280,7 +280,7 @@ func _orden(id) -> Array:
 
 func _mostrar(pz: Dictionary) -> void:
 	var k := PZ.id_arma(arma, pz)
-	var m: Dictionary = PZ.montaje(arma)
+	var m: Dictionary = PZ.montaje(arma, pz)
 	if k != _hecho:
 		var otra := _hecho.get_slice("+", 0) != k.get_slice("+", 0)
 		_hecho = k

@@ -29,7 +29,8 @@ var mundo := ""                         ## extraccion | rapidas
 var _rubros: VBoxContainer
 var _mundos := {}
 var _tab := ""
-var _lugar := ""                        ## filtro de piezas
+var _lugar := ""
+static var _parte := ""                    ## PROTECCIÓN y MOCHILAS: qué parte del cuerpo se mira                        ## filtro de piezas
 var _sel := ""
 var _credits: Label
 var _level: Label
@@ -110,7 +111,7 @@ class Casilla extends Control:
 			var k := minf(cabe.x / t.get_width(), cabe.y / t.get_height())
 			var o := Rect2(Vector2(size.x * 0.5, (size.y - 48) * 0.5) - t.get_size() * k * 0.5, t.get_size() * k)
 			draw_texture_rect(t, Rect2(o.position + Vector2(3, 5), o.size), false, Color(0, 0, 0, 0.35))
-			draw_texture_rect(t, o, false, Color(1, 1, 1, 0.35 if no else 1.0))
+			draw_texture_rect(t, o, false, Color(1, 1, 1, 0.72 if no else 1.0))          # cerrado también se ve qué es: lo dice el candado
 		if v >= 0.0 and v < 0.999:
 			draw_rect(Rect2(8, size.y - 56, size.x - 16, 4), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(8, size.y - 56, (size.x - 16) * v, 4), K.VERDE.lerp(K.ROJO, 1.0 - clampf(v * 1.6, 0.0, 1.0)))
@@ -300,9 +301,20 @@ func _show(tab: String, sigue := false) -> void:
 	_level.text = ("va a la bolsa de las rápidas" if tab in ["kits", "jeringas", "r_granadas", "r_balas"] else ("sirve en los dos modos" if tab in ["proteccion", "piezas"] else ("ofertas nuevas en %s" % Progression.time_left_text()
 		if tab == "ofertas" else ("" if tab == "creditos" else "va al alijo")))) + "   ·   NIVEL %d   " % Progression.level()
 	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
-	_filtro.visible = tab == "piezas"
+	_filtro.visible = tab in ["piezas", "proteccion", "bolsos"]
+	if tab in ["proteccion", "bolsos"]:
+		var ops := [["", "TODO"], ["helmet", "CASCOS"], ["vest", "CHALECOS"], ["cuello", "CUELLO"], ["ingle", "CUBRE INGLE"], ["ojos", "LENTES"], ["oidos", "OÍDOS"], ["cara", "CARA"], ["noche", "NOCHE"], ["guilli", "GUILLI"]] if tab == "proteccion" else [["", "TODO"], ["pack", "MOCHILAS"], ["belt", "CINTURONES"], ["bolsa", "BOLSAS"]]
+		if not ops.any(func(q): return q[0] == _parte):
+			_parte = ""
+		for q in ops:
+			var b := K.boton(q[1], "", Vector2(0, 40), "fuerte" if q[0] == _parte else "", 15)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.pressed.connect(func():
+				_parte = q[0]
+				_show(tab))
+			_filtro.add_child(b)
 	if tab == "piezas":
-		for q in [["", "TODAS"]] + PZ.LUGARES.filter(func(l): return l != "edicion").map(func(l): return [l, {"mira2": "2.ª MIRA", "abajo": "AGARRE", "lado": "LUZ", "carg": "CARGAD."}.get(l, PZ.nombre_lugar(l))]):
+		for q in [["", "TODAS"]] + PZ.LUGARES.filter(func(l): return l != "edicion").map(func(l): return [l, {"mira2": "2.ª MIRA", "abajo": "AGARRE", "lado": "LUZ", "carg": "CARGAD.", "kit": "CONVERS."}.get(l, PZ.nombre_lugar(l))]):
 			var b := K.boton(q[1], "", Vector2(0, 40), "fuerte" if q[0] == _lugar else "", 15)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			b.pressed.connect(func():
@@ -377,7 +389,9 @@ func _lista(tab: String) -> Array:
 			for i in l:
 				o.append(_compra("pz_" + i))
 		"proteccion", "bolsos":
-			if tab == "proteccion":
+			if _parte != "":
+				pass
+			elif tab == "proteccion":
 				for q in TIENDA.gastados():
 					o.append({"k": "rep:%s:%s" % [q.donde, q.p.id], "que": "reparar", "p": q.p, "e": {"t": "gear", "id": str(q.p.id), "dur": float(q.p.dur), "col": str(q.p.get("col", "")), "n": 1}, "nom": str(Gear.def(str(q.p.id)).name), "cr": q.cr,
 						"precio": Armory._fmt(q.cr), "col": K.FUERTE if Profile.credits >= q.cr else K.ROJO, "marca": "REPARAR", "marca_col": K.ROJO, "puesto": q.donde == "puesto"})
@@ -393,6 +407,8 @@ func _lista(tab: String) -> Array:
 					o.append({"k": "caja", "que": "caja", "e": {"t": "supply", "id": "caja_seg", "n": 1}, "nom": "Caja de seguridad %s" % ["", "3×2", "3×3"][c + 1], "precio": Armory._fmt(pc), "cr": pc,
 						"col": K.FUERTE if Profile.credits >= pc else K.ROJO, "marca": "NO SE PIERDE", "marca_col": K.VERDE})
 			for kind in (["helmet", "vest", "cuello", "ingle", "oidos", "ojos", "noche", "cara", "guilli"] if tab == "proteccion" else ["pack", "belt", "bolsa"]):
+				if _parte != "" and kind != _parte:
+					continue
 				for id in EQUIPO.en_venta(kind):
 					o.append(_compra("eq_" + str(id)))
 		"curacion":

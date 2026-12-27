@@ -4,7 +4,7 @@ extends RefCounted
 ## Las lleva puestas el arma en la meta «piezas» = {lugar: id}. Sin class_name (paquete de código).
 
 const EQUIPO := preload("res://systems/actor/equipo.gd")
-const LUGARES := ["mira", "boca", "cano", "abajo", "laser", "lado", "carg", "culata", "mira2", "edicion"]
+const LUGARES := ["kit", "mira", "boca", "cano", "abajo", "laser", "lado", "carg", "culata", "mira2", "edicion"]
 ## El láser se compra o se encuentra, uno por tipo de arma (dueño 25/12/2026). Los de precisión y los revólveres no llevan.
 const LASER := {"rifle": "laser_v", "smg": "laser_s", "shotgun": "laser_e", "pistol": "laser_p"}
 const RIEL_ALTO := 0.0096
@@ -16,6 +16,8 @@ static func es_negra(id: String) -> bool:
 ## "" = van juntas; si no, por qué no.
 static func traba(pz: Dictionary, id: String) -> String:
 	var f := ficha(id)
+	if str(f.get("s", "")) == "abajo" and pz.has("kit"):
+		return "La conversión ya trae su empuñadura, de una pieza con el guardamanos"
 	if str(f.get("s", "")) != "mira2":
 		return ""
 	var m := ficha(str(pz.get("mira", "")))
@@ -56,10 +58,15 @@ static func todas() -> Dictionary:
 	if _p.is_empty():
 		_p = _leer("res://data/piezas.json")
 	return _p
-static func montaje(arma: String) -> Dictionary:
+## Con una conversión puesta (KIT VEIL) cambia dónde va lo demás: montajes.json › kit pisa lo del arma.
+static func montaje(arma: String, pz := {}) -> Dictionary:
 	if _m.is_empty():
 		_m = _leer("res://data/montajes.json")
-	return _m.get(arma, {})
+	var m: Dictionary = _m.get(arma, {})
+	return m.merged(m.kit, true) if pz.has("kit") and m.has("kit") else m
+## De dónde agarra la mano de apoyo: [pieza, dónde]. Sin empuñadura, ["", …] = del guardamanos.
+static func toma_de(arma: String, pz: Dictionary) -> Array:
+	return [str(pz.get("kit", pz.get("abajo", ""))), va_abajo(arma, pz)]
 static func ids() -> Array:
 	return todas().keys().filter(func(k: String) -> bool: return not k.begins_with("_") and k != NEGRA)
 static func ficha(id: String) -> Dictionary:
@@ -75,6 +82,10 @@ static func es_pistola(arma: String) -> bool:
 	var st: Dictionary = Firearm.all_stats().get(arma, {})
 	return str(st.get("hold", "")) == "pistol" or str(st.get("class", "")) == "pistol"
 
+## QUÉ VA EN CADA ARMA (dueño 27/12/2026: «hay armas que no van algunos accesorios por estética o porque no cumple una función»). Los de precisión: sin manoplas, sin linterna, sin
+## caño ventilado y sólo bocas que ayudan a distancia. Subfusiles y escopetas: sin miras de mucho aumento. Los fusiles cortos: sin patas.
+const NO_CORTAS := ["mira_lpvo", "mira_balis", "mira_pano"]
+const CORTOS := ["cqbm4", "g36c"]
 static func admite(arma: String, id: String) -> bool:
 	var f := ficha(id)
 	var m := montaje(arma)
@@ -84,25 +95,33 @@ static func admite(arma: String, id: String) -> bool:
 	var pist := es_pistola(arma)
 	var rev := arma.begins_with("revolver")
 	var clase := str(st.get("class", "rifle"))
+	var prec := clase in ["sniper", "dmr"]
 	var bombeo := clase == "shotgun" and arma != "flat_shotgun_a"
 	match str(f.s):
-		"mira": return bool(f.get("pistola", false)) if pist else (not bool(f.get("grande", false)) or clase in ["sniper", "dmr"])      # la de pantalla completa, sólo en los de precisión
+		"kit": return arma in f.armas
+		"mira":
+			if pist: return bool(f.get("pistola", false))
+			if id in NO_CORTAS and clase in ["smg", "shotgun"]: return false
+			return not bool(f.get("grande", false)) or prec          # la de pantalla completa, sólo en los de precisión
 		"boca":
 			if rev or arma == "shotgun_sawed": return false
-			return id in ["silenciador", "comp_p"] if pist else id != "comp_p"
+			if pist: return id in ["silenciador", "comp_p"]
+			return id != "comp_p" and not (prec and id in ["apagallamas", "compensador", "silenciador_c"]) and not (clase == "shotgun" and id in ["apagallamas", "compensador"])
 		"cano":
 			if pist or arma == "shotgun_sawed": return false
+			if prec and id == "canon_vent": return false
 			return id == "canon_largo" or float(m.cano[2]) - float(m.cano[1]) > 0.075
 		"abajo":
 			if pist or bombeo or not m.has("abajo"): return false
-			return not id in ["bipode", "grip_bip"] or not arma in ["m4dmr", "sniper_5"] and clase in ["rifle", "sniper", "dmr"]
+			if prec: return id == "bipode" and not arma in ["m4dmr", "sniper_5"]      # se tiran apoyados: nada de manoplas (dueño 27/12/2026: «queda mal»)
+			return not id in ["bipode", "grip_bip"] or clase == "rifle" and not arma in CORTOS
 		"laser": return not rev and id == str(LASER.get("pistol" if pist else clase, "")) and m.has("laser")
 		"lado":
 			if pist: return id == "linterna_p" and not rev and m.has("abajo")
-			return id != "linterna_p" and m.has("lado")
+			return id != "linterna_p" and m.has("lado") and not prec
 		"carg":
 			if not m.has("carg") or rev: return false
-			return id in ["carg_amp", "carg_tiron"] or (m.has("pozo") and not clase in ["sniper", "dmr"] and not arma in ["flat_shotgun_a", "flat_smg_c", "mp7"])
+			return id in ["carg_amp", "carg_tiron"] or (m.has("pozo") and not prec and not arma in ["flat_shotgun_a", "flat_smg_c", "mp7"])
 		"culata":
 			if pist: return false
 			return (id in ["culata_pleg", "culata_tubo"]) == bool(int(m.get("sin_culata", 0)))
@@ -136,7 +155,7 @@ static func al_azar(arma: String, suerte: float, rng: RandomNumberGenerator = nu
 	var r := {}
 	for l in LUGARES:
 		var az := rng.randf() if rng else randf()
-		if az > 0.12 + suerte * 0.42:
+		if az > (0.12 + suerte * 0.42) * (0.3 if l == "kit" else 1.0):
 			continue
 		var op := para(arma, l).filter(func(i: String) -> bool: return traba(r, i) == "")
 		var pesos := op.map(func(i: String) -> float: return pow(0.30 + suerte * 0.55, float(ficha(i).tier) - 1.0))
@@ -343,10 +362,15 @@ const DEL_OTRO := Vector3(-1, 1, 1)
 ## El rayo sale del vidrio del aparato (dueño: «saliendo de su láser, no de la boca del cañón»): en las armas largas, acostado contra el costado izquierdo del
 ## guardamanos, donde midió tools/piezas/laser.py; en las pistolas, colgado abajo (con la linterna de pistola puesta, sale de la misma linterna).
 ##  {n, boca, fondo (cuánto se corren), mira (centro del visor), mira2 (el punto rojo de una doble), laser (de dónde sale el rayo)}
+## Dónde va colgada la pieza de abajo del guardamanos (espacio del arma): ahí la toma la mano de apoyo.
+static func va_abajo(arma: String, pz := {}) -> Vector3:
+	var a: Array = montaje(arma, pz).get("abajo", [0.0, 0.0])
+	return Vector3(0, float(a[0]) + 0.003, float(a[1]))
+
 static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 	var n := Node3D.new()
 	n.name = "Piezas"
-	var m := montaje(arma)
+	var m := montaje(arma, pz)
 	var cg := Node3D.new()                                                  # lo que sale con el cargador al recargar
 	cg.name = "Cargador"
 	n.add_child(cg)
@@ -371,6 +395,12 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 	var pist := es_pistola(arma)
 	var by := float(m.boca[0])
 	var bz := float(m.boca[1])
+	if pz.has("kit"):                                                  # adelante, atrás y su freno (se va si va otra cosa en la boca)
+		pone.call(str(pz.kit), Transform3D(Basis(), Vector3(0, float(m.va[0]), float(m.va[1]))))
+		pone.call(str(pz.kit) + "_c", Transform3D(Basis(), Vector3(0, float(m.va_c[0]), float(m.va_c[1]))))
+		if not pz.has("boca") and str(pz.get("cano", "")) != "canon_largo":
+			pone.call(str(pz.kit) + "_b", Transform3D(Basis(), Vector3(0, by, bz)))
+			bz -= 0.042
 	if pz.has("cano"):
 		if str(pz.cano) == "canon_largo":
 			var e := clampf(float(m.boca[2]) / 0.0116, 0.95, 1.5)
@@ -414,7 +444,7 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 			pone.call("mira_hierro_f", Transform3D(Basis().scaled(Vector3(1, e, 1)), Vector3(0, float(g[0]) - 0.0005, float(g[1]))))
 		r.f = f
 	if pz.has("abajo"):
-		pone.call(str(pz.abajo), Transform3D(Basis(), Vector3(0, float(m.abajo[0]) + 0.003, float(m.abajo[1]))))
+		pone.call(str(pz.abajo), Transform3D(Basis(), va_abajo(arma, pz)))
 	if pz.has("lado"):
 		if pz.lado == "linterna_p":
 			pone.call("linterna_p", Transform3D(Basis(), Vector3(0, float(m.abajo[0]) + 0.002, float(m.abajo[1]))))
@@ -473,8 +503,9 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 static func recortar(m: Mesh, arma: String, x: Transform3D, pz: Dictionary) -> Mesh:
 	var mj := montaje(arma)
 	var mira := pz.has("mira")
+	var kit: bool = pz.has("kit") and mj.has("kit")
 	var tam: bool = pz.get("carg", "") == "carg_tambor" and mj.has("caja")
-	var cajas: Array = mj.get("saca", []) if mira else []
+	var cajas: Array = (mj.get("saca", []) if mira else []) + (mj.kit.saca if kit else [])
 	var quita: Array = mj.get("quita", []) if mira else []           # [desde, cuántos] triángulos, contando todas las superficies de corrido
 	if (cajas.is_empty() and quita.is_empty() and not tam) or m == null:
 		return m
@@ -483,7 +514,7 @@ static func recortar(m: Mesh, arma: String, x: Transform3D, pz: Dictionary) -> M
 		var c: Array = mj.caja[0]
 		var h: Array = mj.caja[1]
 		cj = AABB(Vector3(c[0] - h[0], c[1] - h[1] - 0.01, c[2] - h[2]), Vector3(h[0], h[1], h[2]) * 2.0 + Vector3(0, 0.01 - 0.003, 0))
-	var k := "%d|%s|%d%d" % [m.get_instance_id(), arma, int(mira), int(tam)]
+	var k := "%d|%s|%d%d%d" % [m.get_instance_id(), arma, int(mira), int(tam), int(kit)]
 	if _cortes.has(k):
 		return _cortes[k]
 	var bs: Array[AABB] = []

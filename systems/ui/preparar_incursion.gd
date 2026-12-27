@@ -109,7 +109,10 @@ static func ficha(menu, f: Control, m: Dictionary) -> void:
 	l.size = Vector2(560, 54)
 	menu._pon(f, l, Vector2(2, 90))
 	var e := Equipo.new()
-	e.size = Vector2(620, 244)
+	e.size = Vector2(700, 244)
+	e.toca.connect(func(l):
+		StashScreen.abre_con = l
+		menu._jugar.pressed.emit())
 	menu._pon(f, e, Vector2(0, 164))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
@@ -136,8 +139,14 @@ class Pasos extends Control:
 ## Las armas con sus piezas, lo puesto con su desgaste (cada parte del cuerpo cuenta) y lo que hay en los bolsillos. Un solo dibujo.
 class Equipo extends Control:
 	const P := preload("res://systems/ui/preparar_incursion.gd")
+	signal toca(lugar)                              ## tocar CABEZA, CHALECO… abre PREPARAR EQUIPO con lo que podés ponerte ahí
 	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mouse_filter = Control.MOUSE_FILTER_PASS
+	func _gui_input(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
+			var i := int(ev.position.x / 78.5)
+			if ev.position.y > 118.0 and ev.position.y < 214.0 and i >= 0 and i < P.PUESTAS.size():
+				toca.emit(P.PUESTAS[i][0])
 	func _draw() -> void:
 		var x := 0.0
 		for s in ["primary", "secondary"]:

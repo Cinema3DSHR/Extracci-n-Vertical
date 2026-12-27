@@ -319,5 +319,73 @@ def culata_tubo():                                                   # de tubo, 
     placa([(-.080, .0200), (-.196, .0240), (-.206, .0200), (-.206, -.0920), (-.196, -.0980), (-.186, -.0920), (-.150, -.0300), (-.080, -.0220)], .0340, "arma2", G(90), .0050); cx((0, -.2100, -.0370), (.0370, .0120, .1300), "goma", .0050, seg=3)
     for s in (-1, 1): placa([(-.150, -.0060), (-.186, -.0060), (-.186, -.0640)], .0016, "hueco", T(s * .0170, 0, 0) @ G(90), .0008); cx((s * .0172, -.118, .0020), (.0012, .050, .0140), "arma3", .0005, fina=True)
     cx((0, -.1100, -.0250), (.0120, .030, .0070), "arma3", .0016); [cx((0, -.2164, -.092 + k * .012), (.0290, .0016, .0044), "hueco", .0006, fina=True) for k in range(10)]
-PIEZAS = "mira_hierro mira_hierro_f mira_abierta mira_solar mira_corta mira_pano mira_doble mira_balis laser_r laser_e laser_p mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant carg_tiron mira_micro mira_tritio lupa mira_resp silenciador_c silenciador_q compensador freno_t comp_p canon_vent grip_corta grip_tope grip_panal grip_bip culata_amort culata_tubo".split()
+# ------------------------------------------------------------------------------------------------ KIT VEIL (dueño 27/12/2026: «AK 47 versión VEIL… manteniendo la forma AK pero más tecnológica y moderna, un concepto nuevo»)
+# Conversión completa: reemplaza el guardamanos, el bloque de gases, el guion, la empuñadura y la culata. Se modela en el lugar que ocupa en el arma (y = -z del arma, z = y del arma) y al
+# final se corre a su origen. Lo que queda del AK: el cajón, el cargador curvo, el tubo de gases arriba del caño y la caída de la culata. Baquelita oscura donde la mano toca.
+C.update(baquel=((.34, .125, .055), 0, .46), baquel2=((.25, .088, .040), 0, .30))
+def loft(secs, mat, fina=False):
+    """Secciones [(y, [(x, z), …]), …] del mismo número de puntos, unidas."""
+    bm = bmesh.new(); A = [[bm.verts.new((x, y, z)) for x, z in p] for y, p in secs]; n = len(A[0])
+    for a, b in zip(A, A[1:]): [bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])) for i in range(n)]
+    bm.faces.new(A[0][::-1]); bm.faces.new(A[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new("l"); bm.to_mesh(me); bm.free(); o = obj(me, mat); return pon(o, mat, fina)
+def ocho(w, z0, z1, a, b): return [(w, z0 + b), (w, z1 - a), (w - a, z1), (-w + a, z1), (-w, z1 - a), (-w, z0 + b), (-w + b, z0), (w - b, z0)]          # a = chaflán de arriba, b = de abajo
+def riel_largo(y0, y1, z, paso=.0125, diente=.0070):
+    """Riel de arriba, de una pieza: la fila de dientes es un solo perfil (liviano)."""
+    P = [(y0, z - .0050), (y0, z)]; y = y0
+    while y + paso < y1: P += [(y + diente, z), (y + diente, z - .0030), (y + paso, z - .0030), (y + paso, z)]; y += paso
+    P += [(y1, z), (y1, z - .0050)]; placa(P, .0206, "arma", G(90), 0)
+def corre(n, y0, z0): [o.data.transform(T(0, -y0, -z0)) for o in ALTAS[n:]]
+def kit_veil():
+    n = len(ALTAS); M = G(90)
+    loft([(.066, ocho(.0165, .0400, .0865, .003, .006)), (.088, ocho(.0205, .0345, .0880, .004, .009)), (.150, ocho(.0218, .0385, .0880, .004, .011)), (.245, ocho(.0218, .0385, .0880, .004, .011)), (.306, ocho(.0205, .0460, .0880, .004, .010)), (.326, ocho(.0165, .0540, .0865, .003, .008))], "arma")
+    cx((0, .195, .0890), (.0330, .240, .0030), "hueco", .0002)                                                        # la junta de siempre entre las dos mitades
+    loft([(.066, ocho(.0145, .0900, .1105, .004, .002)), (.080, ocho(.0180, .0900, .1105, .007, .002)), (.296, ocho(.0180, .0900, .1105, .007, .002)), (.314, ocho(.0130, .0920, .1090, .005, .002))], "arma2")
+    riel_largo(.066, .3035, .1150)
+    for s in (-1, 1):
+        for k in range(5):                                                                                             # respiraderos inclinados hacia adelante
+            y = .098 + k * .0345; e = [(y, .0560), (y + .0170, .0560), (y + .0255, .0785), (y + .0085, .0785)]; i = [(y + .0030, .0580), (y + .0157, .0580), (y + .0225, .0765), (y + .0098, .0765)]
+            w = .0218 if y < .24 else .0212; placa(e, .0012, "baquel" if k == 0 else "arma3", T(s * w, 0, 0) @ M, .0002, fina=True); placa(i, .0016, "hueco", T(s * (w + .0002), 0, 0) @ M, .0002, fina=True)
+        for k in range(9): y = .092 + k * .0225; placa([(y, .0945), (y + .0120, .0945), (y + .0155, .1010), (y + .0035, .1010)], .0014, "hueco", T(s * .0180, 0, 0) @ M, .0002, fina=True)
+        for y in (.080, .292): cil((s * .0195, y, .0700), (s * .0212, y, .0700), .0042, "arma3", 6, .0004, True)
+        placa([(.105, .0470), (.158, .0500), (.158, .0525), (.105, .0525)], .0012, "baquel", T(s * .0213, 0, 0) @ M, .0002, fina=True)
+    for x in (-1, 1): texto("VEIL", .0118, T(x * .0215, .2835, .0680) @ G(90 * x), "blanco")
+    # empuñadura de una pieza con el guardamanos: apenas echada hacia adelante, con el talón ensanchado
+    def oc(cx_, cy, w, d, z): a = min(w, d) * .55; return [(cx_ + x, cy + y, z) for x, y in ((w, d - a), (w - a, d), (-w + a, d), (-w, d - a), (-w, -d + a), (-w + a, -d), (w - a, -d), (w, -d + a))]
+    bm = bmesh.new(); A = [[bm.verts.new(p) for p in oc(0, *q)] for q in ((.2020, .0175, .0400, .0400), (.1925, .0144, .0215, .0285), (.1900, .0136, .0168, .0120), (.1910, .0140, .0172, -.0120), (.1920, .0146, .0182, -.0330), (.1920, .0130, .0166, -.0370))]
+    for a, b in zip(A, A[1:]): [bm.faces.new((a[i], b[i], b[(i + 1) % 8], a[(i + 1) % 8])) for i in range(8)]
+    bm.faces.new(A[-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); me = bpy.data.meshes.new("e"); bm.to_mesh(me); bm.free(); pon(obj(me, "baquel"), "baquel")
+    for k in range(9): z = .0190 - k * .0052; [cx((s * .0139, .1908, z), (.0014, .0185, .0021), "baquel2", .0004, fina=True) for s in (-1, 1)]; cx((0, .2075, z), (.0130, .0016, .0021), "baquel2", .0004, fina=True)
+    cx((0, .1920, -.0365), (.0290, .0350, .0050), "arma3", .0016)
+    # caño, bloque de gases y guion
+    cil((0, .310, .0777), (0, .4400, .0777), .0086, "arma", 18); cil((0, .305, .1000), (0, .350, .1000), .0068, "arma", 14); cil((0, .322, .0777), (0, .333, .0777), .0125, "arma3", 18)
+    placa([(.334, .0655), (.360, .0655), (.372, .0740), (.372, .0850), (.356, .1090), (.334, .1090)], .0220, "arma", M, .0022); cil((-.0125, .345, .1000), (.0125, .345, .1000), .0042, "arma3", 12)
+    cx((0, .4100, .0777), (.0225, .0330, .0240), "arma", .0040); placa([(.396, .0870), (.4235, .0870), (.4215, .0985), (.402, .0985)], .0190, "arma", M, .0014)
+    for s in (-1, 1): placa([(.3985, .0960), (.4225, .0960), (.4205, .1235), (.4110, .1235)], .0030, "arma", T(s * .0080, 0, 0) @ M, .0008)
+    cil((0, .4140, .0960), (0, .4140, .1212), .0011, "arma2", 6); cx((0, .4128, .1206), (.0016, .0006, .0016), "blanco", .0001, fina=True)
+    for s in (-1, 1): placa([(.0480 + .022, .1140), (.0660 + .022, .1140), (.0620 + .022, .1212), (.0550 + .022, .1212)], .0034, "arma", T(s * .0058, 0, 0) @ M, .0006)          # alza baja sobre el riel
+    cx((0, .081, .1160), (.0100, .0100, .0030), "arma2", .0006); corre(n, .190, .047)
+def kit_veil_c():
+    n = len(ALTAS); M = G(90)
+    riel_largo(-.1720, .0650, .1150); cx((0, -.0530, .1060), (.0205, .2360, .0100), "arma", .0012); placa([(-.1700, .1150), (-.1700, .1010), (-.1900, .0960), (-.1900, .1010)], .0190, "arma", M, .0008)
+    placa([(-.1255, .0245), (-.1385, .0040), (-.1460, -.0180), (-.1660, -.0700), (-.1700, -.0760), (-.2020, -.0700), (-.2060, -.0560), (-.1865, -.0020), (-.1880, .0100), (-.1960, .0245)], .0296, "baquel", M, .0055)          # empuñadura
+    for s in (-1, 1):
+        for k in range(8): z = -.0040 - k * .0072; y = -.1660 - k * .0027; cx((s * .0146, y, z), (.0014, .0240, .0030), "baquel2", .0005, (math.radians(8), 0, 0), fina=True)
+        placa([(-.1330, .0205), (-.1430, .0070), (-.1840, .0070), (-.1890, .0205)], .0012, "arma3", T(s * .0146, 0, 0) @ M, .0002, fina=True); cil((s * .0142, -.1640, .0140), (s * .0160, -.1640, .0140), .0034, "arma2", 6, .0003, True)
+    placa([(-.1180, -.0030), (-.1280, -.0030), (-.1345, .0100), (-.1345, .0240), (-.1295, .0240), (-.1295, .0110), (-.1250, .0010), (-.1180, .0010)], .0100, "arma", M, .0005)          # atrás del guardamonte
+    cx((0, -.1860, -.0725), (.0270, .0300, .0050), "arma3", .0014, (math.radians(-11), 0, 0))
+    cx((0, -.2050, .0490), (.0325, .0220, .0430), "arma", .0030); cil((-.0170, -.2070, .0490), (.0170, -.2070, .0490), .0066, "arma3", 16)
+    E = [(-.206, .0705), (-.300, .0650), (-.418, .0470), (-.431, .0360), (-.428, -.0380), (-.416, -.0455), (-.392, -.0450), (-.206, .0275)]; I = [(-.236, .0475), (-.300, .0440), (-.388, .0305), (-.402, .0200), (-.401, -.0190), (-.397, -.0250), (-.388, -.0240), (-.240, .0345)]
+    marco(E, I, .0230, "arma2", M); placa([(-.312, .0420), (-.324, .0405), (-.352, -.0120), (-.340, -.0070)], .0150, "arma", M, .0010)
+    placa([(-.252, .0665), (-.300, .0640), (-.392, .0500), (-.392, .0540), (-.300, .0700), (-.262, .0715)], .0250, "baquel", M, .0024)          # apoyo de la cara
+    placa([(-.424, .0465), (-.434, .0445), (-.440, .0360), (-.440, -.0400), (-.434, -.0475), (-.420, -.0470)], .0300, "goma", M, .0034)
+    for k in range(9): cx((0, -.4402, -.0330 + k * .0085), (.0240, .0012, .0034), "hueco", .0004, fina=True)
+    for s in (-1, 1): cil((s * .0112, -.4120, -.0320), (s * .0122, -.4120, -.0320), .0048, "hueco", 16, .0002, True); placa([(-.226, .0400), (-.232, .0560), (-.296, .0560), (-.300, .0500)], .0012, "arma3", T(s * .0114, 0, 0) @ M, .0002, fina=True); placa([(-.260, .0205), (-.262, .0180), (-.372, -.0310), (-.374, -.0270)], .0012, "baquel", T(s * .0114, 0, 0) @ M, .0002, fina=True)
+    texto("AKV-47", .0080, T(-.0119, -.2680, .0530) @ G(-90), "blanco"); corre(n, -.200, .050)
+def kit_veil_b():                                                     # freno propio: se va al poner otra boca
+    loft([(0, ocho(.0105, -.0105, .0105, .004, .004)), (.004, ocho(.0125, -.0125, .0125, .005, .005)), (.036, ocho(.0125, -.0125, .0125, .005, .005)), (.041, ocho(.0100, -.0100, .0100, .004, .004))], "arma"); disco_y(.0060, .0412, "hueco", n=16)
+    for s in (-1, 1):
+        for k in range(3): y = .007 + k * .0095; placa([(y, -.0062), (y + .0050, -.0062), (y + .0090, .0062), (y + .0040, .0062)], .0014, "hueco", T(s * .0125, 0, 0) @ G(90), .0002, fina=True)
+    for k in range(3): cx((0, .0120 + k * .0095, .0125), (.0100, .0045, .0014), "hueco", .0003, fina=True)
+PIEZAS = "mira_hierro mira_hierro_f mira_abierta mira_solar mira_corta mira_pano mira_doble mira_balis laser_r laser_e laser_p mira_rmr mira_punto mira_holo mira_prisma mira_lpvo mira_larga mira_noct mira_term silenciador silenciador_p freno apagallamas canon_largo canon_pesado grip_v grip_a bipode laser_v linterna linterna_p riel_sup carg_amp carg_tambor carg_cuello culata_pleg culata_cant carg_tiron mira_micro mira_tritio lupa mira_resp silenciador_c silenciador_q compensador freno_t comp_p canon_vent grip_corta grip_tope grip_panal grip_bip culata_amort culata_tubo kit_veil kit_veil_c kit_veil_b".split()
 GRANDES.update({k: 384 for k in ("mira_pano", "mira_doble", "mira_balis", "mira_abierta", "mira_holo", "mira_noct", "mira_term", "mira_lpvo", "mira_larga", "silenciador", "carg_tambor", "mira_tritio", "silenciador_q", "culata_tubo")})
+GRANDES.update(kit_veil=512, kit_veil_c=512); TOPES = dict(kit_veil=3000, kit_veil_c=2200, kit_veil_b=300)          # triángulos: el conjunto reemplaza 2.800 del arma

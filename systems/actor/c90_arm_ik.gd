@@ -43,6 +43,8 @@ var twist_now := 0.0                   ## diagnóstico: giro de torso aplicado e
 const AOP := preload("res://systems/actor/agarre_op.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
 var toma := {}
+## EMPUÑADURA DELANTERA PUESTA (agarre_op.manopla): la mano de apoyo la cierra a ella y no al guardamanos. {xl, ld, xr, rd}; {} = no tiene.
+var manopla := {}
 var mira := Vector3.ZERO               ## hacia dónde se tira, también recargando (weapon_aim_dir queda en cero en las poses de títere)
 var frente := 0.0                      ## 0 = el pecho como lo trae el clip … 1 = de frente, para tirar a dos manos con la pistola (lo anima c90_actor)
 var hombros := []                      ## [derecho, izquierdo] de este cuadro ya con el pecho girado (espacio del esqueleto): los usa c90_moves
@@ -249,14 +251,34 @@ func tomar(w: Firearm, t: Dictionary) -> void:
 	toma = t
 	if t.is_empty():
 		return
+	_huesos_dedos()
+	w.set_meta(&"toma_r", {"wrist": t.xr.origin, "finger": t.xr.basis * finger_local_r, "palm": t.xr.basis * palm_local_r})
+	w.set_meta(&"toma_l", {"wrist": t.xl.origin, "finger": t.xl.basis * finger_local_l, "palm": t.xl.basis * palm_local_l})
+
+## Pone (o saca, con {}) la empuñadura delantera del fusil que tiene en la mano. Se llama cada vez que cambian el arma o esa pieza.
+func apoyar(w: Firearm, t: Dictionary) -> void:
+	manopla = t
+	if w.is_pistol:
+		return
+	if t.is_empty():
+		w.remove_meta(&"toma_l")
+		return
+	_huesos_dedos()
+	w.set_meta(&"toma_l", {"wrist": t.xl.origin, "finger": t.xl.basis * finger_local_l, "palm": t.xl.basis * palm_local_l})
+
+## Marco (mundo) de la mano de apoyo en la empuñadura delantera; `der` = la derecha, con el arma en el otro hombro.
+func _en_manopla(wx: Transform3D, der: bool) -> Dictionary:
+	var x: Transform3D = manopla.xr if der else manopla.xl
+	var b := wx.basis.orthonormalized() * x.basis
+	return {"wrist": wx * x.origin, "finger": b * (finger_local_r if der else finger_local_l), "palm": b * (palm_local_r if der else palm_local_l)}
+
+func _huesos_dedos() -> void:
 	var sk := get_skeleton()
 	if (_dq[0] as Array).is_empty():
 		for l in 2:
 			for f in ["Thumb", "Index", "Middle", "Ring", "Pinky"]:
 				for k in 3:
 					(_dq[l] as Array).append(sk.find_bone("mixamorig_%sHand%s%d" % ["Right" if l == 0 else "Left", f, k + 1]))
-	w.set_meta(&"toma_r", {"wrist": t.xr.origin, "finger": t.xr.basis * finger_local_r, "palm": t.xr.basis * palm_local_r})
-	w.set_meta(&"toma_l", {"wrist": t.xl.origin, "finger": t.xl.basis * finger_local_l, "palm": t.xl.basis * palm_local_l})
 
 func _mano_a(sk: Skeleton3D, inv: Transform3D, der: bool, f: Dictionary, w: float) -> void:
 	var b := WeaponGrip.frame_basis(finger_local_r, palm_local_r, inv.basis * f.finger, inv.basis * f.palm) if der else WeaponGrip.frame_basis(finger_local_l, palm_local_l, inv.basis * f.finger, inv.basis * f.palm)
@@ -268,10 +290,11 @@ func _dedos_a(sk: Skeleton3D, der: bool, lejos: float, w: float) -> void:
 	if k < 0.01:
 		return
 	var h: Array = _dq[0 if der else 1]
-	var q: Array = toma.rd if der else toma.ld
+	var t := toma if not toma.is_empty() else manopla
+	var q: Array = t.rd if der else t.ld
 	for i in 15:
 		var g: Quaternion = q[i]
-		if der and i >= 3 and i < 6 and gatillo > 0.001:
+		if der and i >= 3 and i < 6 and gatillo > 0.001 and t.has("rg"):
 			g = g.slerp(toma.rg[i - 3], gatillo)
 		sk.set_bone_pose_rotation(h[i], g if k > 0.99 else sk.get_bone_pose_rotation(h[i]).slerp(g, k))
 
@@ -296,6 +319,50 @@ func _pistola(sk: Skeleton3D, inv: Transform3D) -> void:
 		_solve_pole(sk, false, last_weapon_skel * (toma.xl as Transform3D), left_grip_weight)
 		_dedos_a(sk, false, 0.0, left_grip_weight)
 
+## Si la empuñadura queda más lejos que el brazo, el hombro se adelanta lo que falta (la clavícula gira hasta ESTIRA): como quien se estira para agarrarla.
+const ESTIRA := 0.50
+func _estirar(sk: Skeleton3D, der: bool, meta: Vector3, w: float) -> void:
+	var c := sk.find_bone("mixamorig_%sShoulder" % ("Right" if der else "Left"))
+	var hp := sk.get_bone_global_pose(_b.RightArm if der else _b.LeftArm).origin
+	var co := sk.get_bone_global_pose(_b.RightForeArm if der else _b.LeftForeArm).origin
+	var largo := (hp.distance_to(co) + co.distance_to(sk.get_bone_global_pose(_b.RightHand if der else _b.LeftHand).origin)) * 0.985
+	if c < 0 or hp.distance_to(meta) <= largo:
+		return
+	var cg := sk.get_bone_global_pose(c)
+	var brazo := hp - cg.origin
+	var eje := brazo.cross(meta - hp)
+	if eje.length() < 0.0001:
+		return
+	eje = eje.normalized()
+	var ang := 0.0
+	while ang < ESTIRA and (cg.origin + brazo.rotated(eje, ang)).distance_to(meta) > largo:
+		ang += 0.04
+	var b := Basis(eje, minf(ang, ESTIRA) * w) * cg.basis.orthonormalized()
+	sk.set_bone_pose_rotation(c, (sk.get_bone_global_pose(sk.get_bone_parent(c)).basis.orthonormalized().inverse() * b).get_rotation_quaternion())
+
+## Fusil con empuñadura delantera: el arma y la mano que dispara, como siempre; la de apoyo cierra la empuñadura (y se suelta para recargar o abrir una puerta).
+func _con_manopla(sk: Skeleton3D, inv: Transform3D) -> void:
+	var w := left_grip_weight
+	var ov := left_override_weight if left_override_active else 0.0
+	var activa := left_override_active
+	left_grip_weight = 0.0
+	left_override_active = false
+	super._process_attached(sk, inv)
+	left_grip_weight = w
+	left_override_active = activa
+	var wx := sk.global_transform * last_weapon_skel
+	var f := _en_manopla(wx, false)
+	var g := f
+	if support_slide > 0.001:                                    # tirado, el brazo no llega adelante: vuelve a tomar el arma cerca del cargador
+		g = _blend_frames(f, WeaponGrip.hand_frame(wx, weapon_support.lerp(weapon_grip_local, clampf(support_slide, 0.0, 0.8)), false, false, weapon_support_kind), smoothstep(0.0, 0.25, support_slide))
+	if ov > 0.001:
+		g = _blend_frames(g, left_override_frame, ov)
+		w = maxf(w, ov)
+	if w > 0.001:
+		_estirar(sk, false, inv * (g.wrist as Vector3), w)
+		_mano_a(sk, inv, false, g, w)
+		_dedos_a(sk, false, (g.wrist as Vector3).distance_to(f.wrist), w)
+
 func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	hombros = [sk.get_bone_global_pose(_b.RightArm).origin, sk.get_bone_global_pose(_b.LeftArm).origin]
 	if puppet:
@@ -304,6 +371,8 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	if not _rifle_switch():
 		if weapon_is_pistol and not weapon_extended and not toma.is_empty() and not right_override_active and not left_override_active:
 			_pistola(sk, inv)
+		elif not manopla.is_empty():
+			_con_manopla(sk, inv)
 		elif support_slide > 0.001 and not weapon_is_pistol:
 			var keep := weapon_support
 			weapon_support = weapon_support.lerp(weapon_grip_local, clampf(support_slide, 0.0, 0.8))
@@ -338,10 +407,11 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	var cross := sin(PI * swap)                  # las manos se cruzan: la derecha por arriba del arma, la izquierda por abajo
 	var wup := wx.basis.orthonormalized().y
 	var r0 := WeaponGrip.hand_frame(wx, weapon_grip_local, true, false)
-	var r1 := frame_of(wx, weapon_support, RIGHT_ON_HANDGUARD)
+	var con_m := not manopla.is_empty()
+	var r1 := _en_manopla(wx, true) if con_m else frame_of(wx, weapon_support, RIGHT_ON_HANDGUARD)
 	var rf := _blend_frames(r0, r1, swap)
 	rf.wrist = (rf.wrist as Vector3) + wup * 0.09 * cross
-	var l0 := WeaponGrip.hand_frame(wx, weapon_support, false, false, weapon_support_kind)
+	var l0 := _en_manopla(wx, false) if con_m else WeaponGrip.hand_frame(wx, weapon_support, false, false, weapon_support_kind)
 	var l1 := frame_of(wx, weapon_grip_local, LEFT_ON_GRIP)
 	var lf := _blend_frames(l0, l1, swap)
 	lf.wrist = (lf.wrist as Vector3) - wup * 0.07 * cross
@@ -350,6 +420,8 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	if left_override_active and left_override_weight > 0.001:
 		lf = _blend_frames(lf, left_override_frame, left_override_weight)
 	var w := weapon_target_w
+	if con_m:
+		_estirar(sk, swap > 0.5, inv * ((rf if swap > 0.5 else lf).wrist as Vector3), w * absf(swap * 2.0 - 1.0))
 	var rt := Transform3D(WeaponGrip.frame_basis(finger_local_r, palm_local_r, inv.basis * rf.finger, inv.basis * rf.palm), inv * rf.wrist)
 	_solve_pole(sk, true, rt, w)
 	var lt := Transform3D(WeaponGrip.frame_basis(finger_local_l, palm_local_l, inv.basis * lf.finger, inv.basis * lf.palm), inv * lf.wrist)
@@ -363,6 +435,11 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	else:
 		grip_r = tiro
 		grip_l = apoyo
+	if con_m:
+		if swap > 0.5:
+			_dedos_a(sk, true, (rf.wrist as Vector3).distance_to(r1.wrist), w)
+		else:
+			_dedos_a(sk, false, (lf.wrist as Vector3).distance_to(l0.wrist), w)
 
 ## Perfil de la mano de tiro con el índice entre «estirado sobre el cajón» y «en el gatillo».
 func _perfil_tiro() -> Dictionary:
@@ -387,14 +464,20 @@ func _process_puppet(sk: Skeleton3D, inv: Transform3D) -> void:
 		_mano_a(sk, inv, true, rf, puppet_rw)
 		if res:
 			_dedos_a(sk, true, (rf.wrist as Vector3).distance_to(r0.wrist), puppet_rw)
+		elif not manopla.is_empty() and puppet_zurdo:
+			_dedos_a(sk, true, (rf.wrist as Vector3).distance_to(_en_manopla(puppet_xf, true).wrist), puppet_rw)
 	if puppet_lw > 0.001:
 		_mano_a(sk, inv, false, lf, puppet_lw)
 		if res:
 			_dedos_a(sk, false, (lf.wrist as Vector3).distance_to(l0.wrist), puppet_lw)
+		elif not manopla.is_empty() and not puppet_zurdo:
+			_dedos_a(sk, false, (lf.wrist as Vector3).distance_to(_en_manopla(puppet_xf, false).wrist), puppet_lw)
 
 ## Marco de la mano agarrando el arma del títere.
 func _en_arma(der: bool) -> Dictionary:
 	if weapon_is_pistol and not toma.is_empty():
 		var x: Transform3D = puppet_xf * (toma.xr if der else toma.xl)
 		return {"wrist": x.origin, "finger": x.basis * (finger_local_r if der else finger_local_l), "palm": x.basis * (palm_local_r if der else palm_local_l)}
+	if not der and not manopla.is_empty():
+		return _en_manopla(puppet_xf, false)
 	return WeaponGrip.hand_frame(puppet_xf, weapon_grip_local if der else weapon_support, der, weapon_is_pistol, weapon_support_kind)

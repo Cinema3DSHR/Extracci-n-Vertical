@@ -394,7 +394,7 @@ def vertical(id, TE, B, s, aj):
     X = R @ np.array([[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, -zc], [0, 0, 0, 1.0]])
     TG = TE @ X[:3, :3].T + X[:3, 3];
     FL = Campo(TG, (-0.085, min(yy[1], yy[0] - 0.09) - 0.03, -0.13), (0.095, yy[0] + 0.08, 0.13), "%s_l%d" % (id, round(g)))
-    xf, d, _, _, c = puno(Arma(TG), FL, yy[0], yy[1], 0.0, aj.get("oblicua_l", 8.0), 0.0, [0.0, 0.05, -1], indice=True)
+    xf, d, _, _, c = puno(Arma(TG), FL, yy[0], yy[1], 0.0, aj.get("oblicua_l", 8.0), 0.0, aj.get("pulgar_l", [0.0, 0.05, -1]), indice=True)
     class Vuelta:                                    # el mismo campo, preguntado en el espacio del arma
         def sd(q, p): return FL.sd(p @ X[:3, :3].T.astype(np.float32) + X[:3, 3].astype(np.float32))
     return np.linalg.inv(X) @ xf, d, c, Vuelta()

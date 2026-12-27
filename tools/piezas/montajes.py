@@ -3,7 +3,7 @@
   python3 tools/piezas/montajes.py <carpeta> [salida.json]
 Espacio del arma: −Z adelante, +X derecha, +Y arriba. Por arma:
   riel [y de arriba, z de adelante, z de atrás, 1 = trae picatinny] · saca [cajas x0 y0 z0 x1 y1 z1: la mira que traía y que se quita al poner otra]
-  boca [y, z, radio de la punta] · abajo [y, z] (empuñadura, delante de la mano) · frente [y, z] (láser, arriba del guardamanos) · lado [x, y, z] (linterna)
+  boca [y, z, radio de la punta] · abajo [y, z] (empuñadura, delante de la mano; en 18 armas largas corrida a mano hacia atrás el 27/12/2026 para que llegue el brazo: no pisar) · frente [y, z] (láser, arriba del guardamanos) · lado [x, y, z] (linterna)
   carg [x, y, z, medio ancho, medio largo, inclinación en grados] (el fondo del cargador) · pozo [lo mismo, en la boca del brocal] + caja [c, h] del cargador de fábrica: con el tambor se saca entero · culata [y, z, medio alto] · cano [y, z, radio] (caño a la vista) · sin_culata"""
 import json, os, sys
 import numpy as np

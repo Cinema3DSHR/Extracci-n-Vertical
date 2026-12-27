@@ -753,7 +753,7 @@ func _update_visual(delta: float) -> void:
 		if retro > 0.0005:                                   # la patada: el arma vuelve contra el hombro y la boca salta
 			fd = fd.rotated(fd.cross(Vector3.UP).normalized(), retro * 0.85)
 		ik.weapon_aim_dir = fd
-		ik.weapon_butt = w.butt - Vector3(0, 0, retro)
+		ik.weapon_butt = w.butt - Vector3(0, 0, retro + float((xik.manopla as Dictionary).get("atras", 0.0)))
 		xik.retro = retro
 		ik.weapon_aim_facing = 1.0
 		ik.weapon_target_w = _ik_w
@@ -1358,19 +1358,22 @@ func _agarre(w: Firearm, delta: float) -> void:
 			xik.perfil_gatillo = []
 			xik.set_meta("agarre", "")
 		xik.toma = {}
+		xik.manopla = {}
 		return
-	if str(xik.get_meta("agarre", "")) != w.id or (not (xik.toma as Dictionary).is_empty() and not w.has_meta(&"toma_r")):
+	var tm := PZ.toma_de(w.id, PZ.de(w))
+	var ab := str(tm[0])              # poner o sacar una empuñadura cambia de dónde agarra la mano de apoyo
+	if str(xik.get_meta("agarre", "")) != w.id + ab or (not (xik.toma as Dictionary).is_empty() and not w.has_meta(&"toma_r")):
 		var a := agarre_de(w.id)
 		xik.perfil_r = a.get("r", {})
 		xik.perfil_l = a.get("l", {})
 		xik.perfil_gatillo = a.get("r_gatillo", [])
 		xik.tomar(w, MV.AOP.de(character_id, w.id) if w.is_pistol else {})
-		xik.set_meta("agarre", w.id)
+		xik.apoyar(w, {} if w.is_pistol or ab == "" else MV.AOP.manopla(ab, tm[1], float(PZ.montaje(w.id).get("atras", 0.0))))
+		xik.set_meta("agarre", w.id + ab)
 	if inp.fire:
 		_gatillo_t = 0.4
 	_gatillo_t -= delta
-	var on := _gatillo_t > 0.0 or w.is_pistol          # con pistola el índice va siempre adentro del guardamonte (dueño 26/12)
-	xik.gatillo = move_toward(float(xik.gatillo), 1.0 if on else 0.0, delta * 9.0)
+	xik.gatillo = move_toward(float(xik.gatillo), 1.0, delta * 9.0)          # el índice va siempre en el gatillo (pistolas, dueño 26/12; todas, 27/12: «¿por qué apunta hacia adelante? No va así»)
 
 ## CAMBIO DE CARGADOR VISIBLE. El arma es UNA malla: el cargador se «saca» con un recorte por caja en el shader (systems/render/
 ## c90_arma_*_clip.gdshader, caja medida por tools/agarre) y en la mano va OTRA instancia de la misma malla que dibuja sólo esa caja: el

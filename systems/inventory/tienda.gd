@@ -31,7 +31,8 @@ static func nivel_pide(id: String) -> int:
 	if id.begins_with("pz_"):
 		return [1, 1, 2, 5, 9, 14, 99][clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 0, 6)]
 	if id.begins_with("eq_"):
-		return Progression.gear_min_level(id.substr(3))
+		var n := Progression.gear_min_level(id.substr(3))         # lo de segundo nivel (chaleco Sombra, cubre ingle, casco Vigía…) se vende desde el principio: antes, de nuevo, no había con qué cubrirse (dueño 27/12)
+		return 1 if n <= 3 else n
 	if id.begins_with("ammo:"):
 		if id == "ammo:12ga_fl":
 			return 9
@@ -172,6 +173,14 @@ static func reparar(p) -> bool:
 static func piezas(arma: String) -> Dictionary:
 	var g: Dictionary = Profile.selected.get("pz:" + arma, {})
 	var pz := PZ.limpias(arma, g)
+	var suyas: Array = Profile.selected.get("pzt:" + arma, [])                  # las guardadas con ella que dejaron de ir en esta arma (0.99.13), también al alijo
+	var fuera := suyas.filter(func(i): return not PZ.ficha(str(i)).is_empty() and not PZ.admite(arma, str(i)) and not str(i).begins_with("laser"))
+	if not fuera.is_empty():
+		for i in fuera:
+			if not i in g.values():
+				Profile._stash_add("pz_" + str(i), 1)
+		Profile.selected["pzt:" + arma] = suyas.filter(func(i): return not i in fuera)
+		Profile.save()
 	if pz.size() < g.size():                            # lo que ya no entra en esta arma (el láser en un fusil de precisión, desde la 0.99.3) vuelve al alijo
 		for l in g:
 			if not str(g[l]) in pz.values() and not (str(g[l]) == "laser_v" and pz.has("laser")) and not PZ.ficha(str(g[l])).is_empty():

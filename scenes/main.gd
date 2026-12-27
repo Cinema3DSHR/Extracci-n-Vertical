@@ -13,6 +13,7 @@ const CargandoS := preload("res://systems/ui/cargando.gd")
 const PaquetesS := preload("res://systems/core/paquetes.gd")
 
 func _ready() -> void:
+	preload("res://systems/core/al_dia.gd").poner()        # primero de todo: el catálogo de la actualización, no el de la APK
 	_smooth_motion()
 	_borrar_paquetes_viejos()
 	Profile.recover_raid()                       # ¿quedó una partida abierta de la vez anterior? (se perdió lo que se llevaba)
