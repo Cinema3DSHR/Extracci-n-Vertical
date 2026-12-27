@@ -237,7 +237,7 @@ const PZ := preload("res://systems/actor/piezas.gd")
 var _lejos := 99.0
 var _apunto := false
 func _presteza() -> float:
-	return PZ.ef(target.weapon(), "pz_mira") if target.has_method("weapon") else 1.0
+	return PZ.ef(target.weapon(), "pz_mira") * target.mej.mira if target.has_method("weapon") else 1.0
 func _medir_lejos(on: bool) -> void:
 	if on and not _apunto and target is CollisionObject3D:
 		var q := PhysicsRayQueryParameters3D.create(global_position, global_position - global_basis.z * 90.0, 1 | 2 | 16)

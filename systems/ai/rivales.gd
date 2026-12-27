@@ -123,6 +123,17 @@ static func rasgos(p: String, rng: RandomNumberGenerator) -> Dictionary:
 static func ajuste() -> int:
 	return roundi((temple() - 1.0) * 5.0)
 
+## LO QUE VAN APRENDIENDO: cada especialidad de los rivales sube cuando con ella te bajan (o salen con el botín) y baja cuando los bajás vos. −2 … +3 niveles.
+static func aprendio(esp: String) -> float:
+	return clampf(float(datos().get("apr", {}).get(esp, 0.0)), -2.0, 3.0)
+static func aprende(esp: String, x: float) -> void:
+	if esp == "":
+		return
+	var d := datos()
+	if not d.has("apr"):
+		d["apr"] = {}
+	d.apr[esp] = clampf(aprendio(esp) + x, -2.0, 3.0)
+
 static func murio(p: String) -> void:
 	var d := datos()
 	_enfriar(d)

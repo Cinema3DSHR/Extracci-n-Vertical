@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## 0.99.17 Tu operador mejora: habilidades, especialidades y rivales según tu promedio (27/12/2026)
+Dueño: «¿hay un árbol de mejora? ¿y funcionan las especialidades?… realistas como el radar, trampas, uno que escucha mejor, el rápido, el que tiene un espacio más pero va más lento… si uso más radar gano más exp para eso… los bots
+lo mismo aprenden y mejoran… ir variando según mi promedio de kill… el de extracción y el de partidas rápidas en mis estadísticas».
+- **TU OPERADOR** (`systems/ui/operador_ui.gd`, botón MEJORAR en la portada): HABILIDADES, ESPECIALIDADES y TUS DATOS.
+- **Árbol de habilidades** (`systems/actor/habilidades.gd`): 16 en cuatro ramas, de 10 pasos. Se pagan con la experiencia del operador (gastarla no baja el nivel), cada paso cuesta más (300 → 10.500 XP, 39.000 una entera) y pide nivel
+  (1 → 30); la de abajo se abre con la de arriba en 3. Puntería: apuntado, puntería, control, sangre fría. Manos: recarga, cambio de arma, cambio de hombro, manos rápidas. Movimiento: paso apuntando, agachado, fondo físico, espalda.
+  Sentidos: oído, paso sigiloso, perfil bajo, aguante. Valen en extracción y en partidas rápidas.
+- **Ocho especialidades** (`systems/actor/especialidades.gd`): RADAR (marca al que se mueve, no al quieto), TRAMPERO (cable con carga: agachado se pasa por arriba), ESCUCHA (oye más lejos que con auriculares y ve de dónde viene), VELOZ, CARGA (1 a 4
+  casillas más, más lento), MÉDICO, TIRADOR y FANTASMA. Cada una tiene algo fijo y un botón. **La experiencia va a la que usás y sólo por usarla bien**; nivel 10 con 9.500. Las casillas de CARGA están en la bolsa; al dejarla, lo que no entra va al alijo.
+- **TUS DATOS** (`systems/modes/datos.gd`): promedio (bajas por muerte) separado de extracción y rápidas, con las últimas doce partidas. También en la portada, en CUENTA y al terminar cada partida. Cuenta desde esta versión.
+- **Rivales**: su nivel medio sale de tu promedio reciente en ese modo y cada uno varía. Llevan las mismas habilidades y especialidades, las usan, y eligen más seguido las que les vienen funcionando contra vos (`rivales.gd`).
+- **Arreglado:** la adrenalina no se terminaba nunca (el que la usaba quedaba 1,5 veces más rápido hasta el final), y el dibujo del botón RECARGAR estaba cortado.
+- `systems/ui/noise_overlay.gd` ya no se usa, pero no se puede borrar sin APK nueva (tiene `class_name` y entra en la firma).
+- Prueba nueva: `tests/habilidades.tscn` (con una carpeta, saca fotos).
+- **Verificado en el contenedor. Sin probar en el teléfono.**
+
 ## 0.99.16 Menús nuevos, tu operador en la portada y la Armería con el arma sola (27/12/2026)
 Dueño, con una imagen de cómo lo quiere: «meter este estilo; al fondo sigue la torre nada más, y sobre el piso nuestro operador equipado como lo tenemos»; «ver sólo el arma, la doy vuelta, y que se vea cómo se mira por la mira sin
 ir a probar»; «si toco el cañón, abajo deberían salir los cañones… y debería salir comprar así con mejoras y de fábrica»; «¿por qué se siguen viendo las balas feas?».

@@ -10,6 +10,7 @@ extends RefCounted
 const PZ := preload("res://systems/actor/piezas.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const ESP := preload("res://systems/actor/especialidades.gd")
 const DE_FABRICA := {"primary": "m4a1", "secondary": "m1911"}
 const GRANADAS := ["frag", "smoke", "stun", "incendiary"]
 const ESPECIALES := ["hp", "tr", "fl", "in", "ap"]
@@ -145,7 +146,7 @@ static func cargar(a, gasta := true) -> void:
 		w.reserve = 0
 		w.reserves.clear()
 		PZ.bala(w, t)
-		var quiero := maxi(tope(w.id, t), w.mag_cap())
+		var quiero := maxi(roundi(tope(w.id, t) * ESP.reserva()), w.mag_cap())      # con la especialidad CARGA, más
 		var n: int = quiero if t == "std" else saca.call(id_bala(w.id, t), quiero)
 		w.mag = mini(w.mag_cap(), n)
 		w.reserve = n - w.mag

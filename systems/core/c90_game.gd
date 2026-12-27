@@ -145,7 +145,7 @@ func _armar() -> void:
 		partida.name = "Partida"
 		partida.modo = modo
 		partida.por_equipo = modo_n
-		partida.nivel = Progression.bot_level()
+		partida.nivel = 4 if medir else DATOS.nivel(DATOS.cual(modo))      # tu promedio de bajas en este modo
 		partida.sin_premio = medir
 		partida.preparar(self)
 	await respiro()
@@ -184,6 +184,11 @@ func _armar() -> void:
 	golpes = preload("res://systems/ui/golpes_hud.gd").new()      # marca de impacto, de dónde te tiran, poca vida
 	golpes.juego = self
 	hud_layer.add_child(golpes)
+	var se = preload("res://systems/ui/sentidos_hud.gd").new()    # detector, ruidos en las rápidas y trampas a la vista
+	se.juego = self
+	hud_layer.add_child(se)
+	if partida and modo != "incursion":
+		partida.ruido.connect(se.oido)
 	mirar = preload("res://systems/core/c90_mirar.gd").new()
 	add_child(mirar)
 	mirar.setup(hud, camera, player)
@@ -220,6 +225,7 @@ func _armar() -> void:
 		hud_layer.add_child(hud_p)
 		partida.termino.connect(func(_r: Dictionary):
 			DOTACION.anotar(player)
+			ESP.guardar()
 			controller.set_physics_process(false))
 
 ## Suave: el ambiente acompaña y deja oír los pasos (dueño 24/12/2026: «los ambientes saturan, mucho ruido de agua»).
@@ -295,6 +301,7 @@ func _sangre_del_laboratorio() -> void:
 	vieja.queue_free()
 
 func _exit_tree() -> void:
+	ESP.guardar()
 	TechView.set_param("shade", _shade0)
 	Engine.time_scale = 1.0
 
@@ -324,6 +331,9 @@ func _mute(l: Light3D) -> void:
 	l.shadow_enabled = false
 	l.visible = false
 
+const DATOS := preload("res://systems/modes/datos.gd")
+const ESP := preload("res://systems/actor/especialidades.gd")
+var _mej = null
 func _spawn_player() -> void:
 	player = ActorS.new()
 	player.name = "Jugador"
@@ -347,6 +357,11 @@ func _spawn_player() -> void:
 	BackGear.update(player)
 	player.with_pack = modo in ["", "incursion"]        # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
+	if _mej == null:                                    # tus habilidades y tu especialidad (la misma toda la partida, aunque vuelvas a entrar)
+		_mej = ESP.efecto({}, "radar", 1) if medir else ESP.del_jugador()
+	player.mej = _mej
+	if medir or modo in ["", "practica"]:
+		player.set_meta("sin_exp", true)
 	EQUIPO.vestir(player, DOTACION.vestido() if rapida() else EQUIPO.de_perfil())
 	if partida and partida.has_method("equipar"):            # incursión: sale con lo que hay en el alijo
 		partida.equipar(player)

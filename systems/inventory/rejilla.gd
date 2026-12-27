@@ -13,6 +13,7 @@ extends RefCounted
 const PZ := preload("res://systems/actor/piezas.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const ESP := preload("res://systems/actor/especialidades.gd")
 const KINDS := ["belt", "vest", "bolsa", "pack", "caja"]
 const NOMBRE := {"belt": "CINTURÓN", "vest": "CHALECO", "bolsa": "BOLSA", "pack": "MOCHILA", "caja": "CAJA DE SEGURIDAD"}
 const ANCHO := {"bolsa": 4, "vest": 4, "belt": 6, "pack": 6, "caja": 2}
@@ -77,7 +78,7 @@ static func casillas(kind: String) -> int:
 	if kind == "caja":
 		return caja_lado().x * caja_lado().y
 	if kind == "bolsa":
-		return Gear.slots_of(Profile.worn.get("bolsa")) + Gear.slots_of(Profile.worn.get("ingle"))
+		return Gear.slots_of(Profile.worn.get("bolsa")) + Gear.slots_of(Profile.worn.get("ingle")) + ESP.de_mas()
 	return Gear.slots_of(Profile.worn.get(kind))
 static func ancho(kind: String) -> int:
 	if kind == "caja":

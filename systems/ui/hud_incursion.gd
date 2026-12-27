@@ -13,6 +13,8 @@ const INFORME := preload("res://systems/ui/informe_muerte.gd")
 const ENCARGOS := preload("res://systems/modes/encargos.gd")
 const RASTRO := preload("res://systems/core/rastro.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
+const ESP := preload("res://systems/actor/especialidades.gd")
+const SENTIDOS := preload("res://systems/ui/sentidos_hud.gd")
 var _ruidos: Array = []                      ## [dónde, fuerza, tipo, s]
 var _ojo := 0.0                              ## destello «te vieron»
 var _panel: PanelContainer
@@ -172,12 +174,9 @@ func _draw() -> void:
 		var ang := Vector2(d.x, -d.z).angle_to(ad) - PI * 0.5
 		var rad := s.y * 0.30
 		if Vector2(d.x, d.z).length() > 1.5:
-			# sin auriculares sólo se sabe más o menos de qué lado; con los tácticos, de dónde; con los Eco, además a cuántos metros
-			var ab: float = [0.42, 0.13, 0.07][clampi(EQUIPO.oye, 0, 2)]
-			var corre: float = 0.0 if EQUIPO.oye > 0 else sin((r[0] as Vector3).x * 1.7 + (r[0] as Vector3).z) * 0.24
-			draw_arc(o, rad, ang + corre - ab, ang + corre + ab, 10, Color(col, al * (0.55 if EQUIPO.oye == 0 else 1.0)), 3.0 if EQUIPO.oye == 0 else 4.0, true)
-			if EQUIPO.oye == 2:
-				K.pinta(self, "%d m" % roundi(d.length()), o + Vector2.from_angle(ang) * (rad + 20.0 + (16.0 if dp != 0 else 0.0)) + Vector2(0, 5), 14, Color(col, al), 1, 700)
+			# sin auriculares sólo se sabe más o menos de qué lado; con los tácticos, de dónde; con los Eco o la especialidad ESCUCHA, además a cuántos metros
+			var fino: int = ESP.fino(p.yo.a, EQUIPO.oye)
+			SENTIDOS.arco(self, o, rad, d, ad, fino, col, al, 0.0 if fino > 0 else sin((r[0] as Vector3).x * 1.7 + (r[0] as Vector3).z) * 0.24, 16.0 if dp != 0 else 0.0)
 		if dp != 0:
 			var q := o + Vector2.from_angle(ang) * (rad + 18.0)
 			var u := -1.0 if dp > 0 else 1.0
@@ -471,6 +470,7 @@ func _termino(r: Dictionary) -> void:
 	der.add_child(K.texto("+%d XP   ·   nivel %d" % [r.xp, Progression.level()], 22, K.TEXTO, 600))
 	if ok and int(r.get("pedido", [0, 0])[0]) > 0:
 		der.add_child(K.texto("Pedido del día   +$ %s" % p._miles(int(r.pedido[1])), 20, K.VERDE, 600))
+	preload("res://systems/ui/hud_partida.gd").lo_tuyo(der, r)
 	if not r.niveles.is_empty():
 		der.add_child(K.texto("SUBISTE AL NIVEL %d" % int(r.niveles.back()), 22, K.VERDE, 700))
 	for q in r.contratos:

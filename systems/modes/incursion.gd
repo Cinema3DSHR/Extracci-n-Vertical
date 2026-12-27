@@ -5,21 +5,18 @@ extends "res://systems/modes/partida.gd"
 ## Hereda del árbitro de los otros modos (cuerpos, avisos, quién bajó a quién). Sin class_name (paquete de código).
 
 signal abrir_botin(c: Dictionary)              ## el jugador terminó de revisar: mostrar lo que hay
-signal ruido(donde: Vector3, fuerza: float, tipo: String)       ## algo que el jugador alcanza a oír (indicador del HUD)
 signal descubierto(b)                          ## un rival te acaba de ver
 signal pista(texto: String)
 
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const ESPACIO := preload("res://systems/audio/espacio.gd")
 const HUMANO := preload("res://systems/ai/bot_humano.gd")
-const RIV := preload("res://systems/ai/rivales.gd")
 const ESC := preload("res://systems/ai/escuadra.gd")
 const EQ := preload("res://systems/ai/equipado.gd")
 const BOTIN := preload("res://systems/torre/botin.gd")
 const HELI := preload("res://systems/torre/helicoptero.gd")
 const SALIDAS := preload("res://systems/modes/salidas.gd")
 const MANO := preload("res://systems/torre/mano.gd")
-const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PLAN := preload("res://systems/torre/plan.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const LLEVAR := preload("res://systems/torre/llevar.gd")
@@ -206,7 +203,7 @@ func armar(jugador) -> void:
 func _escuadra(g: Array, e: Dictionary) -> void:
 	var esc = ESC.new(self, e.estilo)
 	esc.l = g
-	var niv := clampi(nivel + RIV.ajuste() + PLAN.grado(contrato), 1, 10)
+	var niv := clampi(nivel + RIV.ajuste() / 2 + PLAN.grado(contrato), 1, 10)      # `nivel` sale de tu promedio de bajas (datos.gd)
 	var nom: Array = RIV.nombres(g.size(), _rng)
 	if juego != null and juego.has_meta("medir"):               # los nombres no se repiten de una partida a otra: que no cambien lo demás
 		_rng.seed = _eq_max * 7
@@ -226,7 +223,9 @@ func _escuadra(g: Array, e: Dictionary) -> void:
 			b.q.codicia = minf(b.q.codicia + 0.2, 1.0)
 			b.q.huye = minf(b.q.huye + 0.15, 1.0)
 			b.q.sigilo *= 0.6
-		b.destreza(clampi(niv + int(EQ.G[b.grado].destreza), 1, 10))
+		var suyo := clampi(DATOS.reparte(niv, _rng) + int(EQ.G[b.grado].destreza), 1, 10)
+		b.destreza(suyo)
+		DATOS.formar(b, suyo, _rng)
 		b.contra_jugador *= clampf(2.0 - RIV.temple(), 0.8, 1.5) * (1.0 + 0.09 * (g.size() - 1))      # un grupo entero contra uno: cada uno apunta un poco peor
 		EQ.vestir(b, c, _rng)
 		b.bolsa = []
@@ -486,14 +485,16 @@ func _ruido(donde: Vector3, fuerza: float, quien) -> void:
 		if o != yo and o.vivo and not o.afuera and o.a != quien and o.eq != eq:
 			o.oir_de(donde, fuerza, quien)
 	if yo != null and yo.a != quien:
-		_oye_el_jugador(donde, fuerza, "tiro" if fuerza > 28.0 else ("puerta" if fuerza >= 9.0 and not (quien is Actor and absf(quien.noise_level - fuerza) < 0.01) else "paso"))
+		_oye_el_jugador(donde, fuerza, "tiro" if fuerza > 28.0 else ("puerta" if fuerza >= 9.0 and not (quien is Actor and absf(quien.noise_level - fuerza) < 0.01) else "paso"), quien)
 
 ## Lo que el jugador alcanza a oír: el HUD marca de qué lado y si es arriba o abajo.
-func _oye_el_jugador(donde: Vector3, fuerza: float, tipo: String) -> void:
+func _oye_el_jugador(donde: Vector3, fuerza: float, tipo: String, quien = null) -> void:
 	var p: Vector3 = yo.pos()
 	var ef: float = Vector2(donde.x - p.x, donde.z - p.z).length() + torre.losas(donde, p) * 5.0
-	var oi: float = fuerza * [1.0, 1.25, 1.6][clampi(EQUIPO.oye, 0, 2)]              # los auriculares levantan lo que casi no se oye
+	var oi: float = fuerza * [1.0, 1.25, 1.6][clampi(EQUIPO.oye, 0, 2)] * yo.a.mej.oye()      # los auriculares levantan lo que casi no se oye
 	if ef < oi and ef > 1.0:
+		if quien is Actor:
+			ESP.oyo(yo.a, donde, quien)
 		ruido.emit(donde, 1.0 - ef / oi, tipo)
 
 ## Pasos de los que no están animados pero sí cerca (otro piso, detrás de una pared): se oyen igual.
@@ -502,14 +503,14 @@ func paso_lejos(b, d: float, prisa: float) -> void:
 	if float(b.get_meta("paso")) < 0.85:
 		return
 	b.set_meta("paso", 0.0)
-	var f := lerpf(3.0, 14.0, clampf((prisa - 0.35) / 0.65, 0.0, 1.0))
+	var f: float = lerpf(3.0, 14.0, clampf((prisa - 0.35) / 0.65, 0.0, 1.0)) * b.a.mej.ruido()
 	var p: Vector3 = b.pos()
 	for o in gente:
 		if o != yo and o != b and o.vivo and not o.afuera and o.eq != b.eq and absf(o.pos().y - p.y) < 4.5:
 			o.oir_de(p, f, b.a)
 	if absf(p.y - yo.pos().y) < 4.5 and p.distance_to(yo.pos()) < 16.0:
 		b.a.sonar_paso(f, prisa)
-		_oye_el_jugador(p, f, "paso")
+		_oye_el_jugador(p, f, "paso", b.a)
 
 func suena_mueble(c: Dictionary, a, b) -> void:
 	var mu: Dictionary = botin.mueble(c.t)
@@ -981,6 +982,7 @@ func _subir(dt: float) -> void:
 func _extraer(b) -> void:
 	bordo.erase(b)
 	b.extrajo = true
+	RIV.aprende(b.a.mej.esp, 0.1)
 	b.set_meta("fin_t", transcurrido)
 	extraidos.append(b.nombre)
 	if b == yo:
@@ -1014,6 +1016,7 @@ func _murio(b, info: Dictionary) -> void:
 		por.cabezas += 1 if cabeza else 0
 		if por == yo:
 			encargos.bajo(yo.a.weapon().id if yo.a.weapon() != null else "", cabeza, b.pos().distance_to(yo.pos()))
+	DATOS.cayo(yo, b, por, info)
 	baja.emit(por, b, cabeza)
 	b.set_meta("cuerpo_t", 45.0)
 
@@ -1202,6 +1205,12 @@ func _fin_inc(res: String, por = null) -> void:
 		termino.emit(r)
 		return
 	Profile.begin_batch()
+	DATOS.sumar(modo, yo.bajas, 0 if res == "extraido" else 1, yo.cabezas, res == "extraido")
+	if por != null and is_instance_valid(por.a):
+		RIV.aprende(por.a.mej.esp, 0.35)
+	if res == "extraido" and p.mej.esp == "carga":
+		ESP.gana(p, 12.0 + clampf(valor_llevado() / 400.0, 0.0, 60.0))
+	r["esp"] = DATOS.cierre(p)
 	var antes := Profile.credits
 	var presta: bool = PRESTADO.activo()
 	if res == "extraido":

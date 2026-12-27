@@ -142,3 +142,7 @@ el pasillo · tráiler · jugar con gente de verdad.
 * **Refugio** (`data/refugio.json` lo que cuesta y se lee; `refugio.gd` los números).
 * **Prestado**: `Profile.selected["prestado"]` guarda lo propio; `prestado.gd › sacar` lo devuelve y se puede llamar siempre.
 * **Informe**: `informe.gd › anotar` escucha `damaged` del jugador; `armar` elige un solo consejo.
+
+## Habilidades, especialidades y promedio (0.99.17)
+Lo que mejora el operador (`docs/CHANGELOG.md` 0.99.17) vale acá y en las partidas rápidas. En la extracción la especialidad MÉDICO cierra hemorragias pero no sube la vida, y CARGA da más experiencia por salir con la mochila llena. El nivel de los
+rivales sale del promedio de bajas en extracción; el de las rápidas no lo toca.

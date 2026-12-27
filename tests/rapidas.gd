@@ -132,7 +132,7 @@ func _gasta() -> void:
 func _muere() -> void:
 	p.armor.vest.dur = 1.0
 	p.armor.helmet.dur = 0.0
-	p.take_damage({"damage": 900.0, "type": "bullet", "zone": "torso", "bone": "mixamorig_Spine1", "point": p.global_position, "dir": Vector3.FORWARD, "shooter": g.partida.gente[1].a})
+	p.take_damage({"damage": 900.0, "type": "bullet", "zone": "head", "bone": "mixamorig_Head", "point": p.global_position, "dir": Vector3.FORWARD, "shooter": g.partida.gente[1].a})
 	ok(p.is_dead(), "te bajan")
 	g.volver_jugador()
 	p = g.player

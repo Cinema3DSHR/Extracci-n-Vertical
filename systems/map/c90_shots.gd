@@ -228,7 +228,7 @@ static func amigos(a, b) -> bool:
 
 ## Cartucho explosivo: una granada chica. Daño a todos los que estén a menos de `radio` (el que tiró también; los compañeros no), menos si hay una pared en el medio.
 ## Sin luces ni nubes a pantalla completa (mapas prerenderizados): una llamarada corta, humo y cascotes de los mismos grupos fijos.
-static func _explota(tree: SceneTree, p: Vector3, normal: Vector3, radio: float, dano: float, quien: Node) -> void:
+static func _explota(tree: SceneTree, p: Vector3, normal: Vector3, radio: float, dano: float, quien: Node, que := "cartucho") -> void:
 	HUMO.llama(p, normal, 3.2, 0.26)
 	HUMO.llama(p + normal * 0.15, Vector3.UP, 2.4, 0.34)
 	HUMO.pega("hormigon", p, normal, 2.8)
@@ -252,5 +252,5 @@ static func _explota(tree: SceneTree, p: Vector3, normal: Vector3, radio: float,
 		if a.process_mode == Node.PROCESS_MODE_DISABLED:
 			a.process_mode = Node.PROCESS_MODE_INHERIT
 		var h := (c - p).normalized()
-		a.take_damage({"damage": dano * k, "type": "blast", "zone": "torso", "bone": "mixamorig_Spine1", "point": c - h * 0.2, "dir": h, "shooter": quien, "explosion": "cartucho",
+		a.take_damage({"damage": dano * k, "type": "blast", "zone": "torso", "bone": "mixamorig_Spine1", "point": c - h * 0.2, "dir": h, "shooter": quien, "explosion": que,
 			"distance": d, "radius": radio, "closed": false})

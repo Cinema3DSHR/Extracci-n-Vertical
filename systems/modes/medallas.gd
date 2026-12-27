@@ -83,7 +83,7 @@ func baja(por, b, info: Dictionary, t: float) -> Dictionary:
 		tec.append("lejano")
 	if bala and lejos < CERCA:
 		tec.append("quemarropa")
-	if tipo == "fragment" or (tipo == "blast" and str(info.get("explosion", "")) != "cartucho"):
+	if tipo == "fragment" or (tipo == "blast" and not str(info.get("explosion", "")) in ["cartucho", "trampa"]):
 		tec.append("granada")
 	if tipo == "fire" or (bala and str(info.get("ammo", "")) == "in"):
 		tec.append("fuego")

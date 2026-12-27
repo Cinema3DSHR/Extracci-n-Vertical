@@ -109,11 +109,10 @@ func _abrir(q: String) -> void:
 		"ranking": _ranking()
 		"cuenta": _account()
 		"ajustes": _settings()
-		"especialidad": _cycle_spec()
-		"encargos", "refugio": _hoja_de(q)
+		"encargos", "refugio", "operador": _hoja_de(q)
 		"salir": get_tree().quit()
 
-## ENCARGOS y TU REFUGIO: se abren desde la portada o desde la extracción y vuelven a donde estabas.
+## ENCARGOS, TU REFUGIO y TU OPERADOR: se abren desde la portada o desde la extracción y vuelven a donde estabas.
 func _hoja_de(q: String) -> void:
 	if menu:
 		menu.queue_free()
@@ -228,12 +227,6 @@ func _smooth_motion() -> void:
 	Engine.physics_ticks_per_second = ticks
 	Engine.max_physics_steps_per_frame = 8
 	get_tree().root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-
-func _cycle_spec() -> void:
-	var i := Specialty.ORDER.find(Profile.specialty)
-	Profile.specialty = Specialty.ORDER[(i + 1) % Specialty.ORDER.size()]
-	Profile.save()
-	show_menu()
 
 func _armory() -> void:
 	_free_stage()

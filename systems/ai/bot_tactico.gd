@@ -10,6 +10,7 @@ const PASOS := preload("res://systems/audio/c90_pasos.gd")
 const SONS := preload("res://systems/audio/c90_sonidos.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const GRANADAS := preload("res://systems/fx/granadas.gd")
+const ESP := preload("res://systems/actor/especialidades.gd")
 const OJO := 1.5
 
 var a                                   ## c90_actor (el cuerpo)
@@ -33,6 +34,7 @@ var err0 := 0.07
 var err1 := 0.022
 var vista := 34.0
 var pausa_k := 1.0
+var mejora = null                       ## sus habilidades y su especialidad (systems/modes/datos.gd › formar): van al cuerpo
 var contra_jugador := 1.7
 var solo_filo := false                  ## JUEGO DE ARMAS, último escalón: va al cuerpo a cuerpo con el cuchillo
 
@@ -108,7 +110,7 @@ func oir(donde: Vector3, fuerza: float) -> void:
 	if ve or not vivo:
 		return
 	var d := pos().distance_to(donde)
-	if d < fuerza * 1.6:
+	if d < fuerza * 1.6 * a.mej.oye():
 		_oido = donde
 		alerta = maxf(alerta, 3.0)
 
@@ -163,8 +165,14 @@ func _ver(dt: float) -> void:
 
 # ------------------------------------------------------------------------------------------------ decisión
 
+## Alguien (o su detector) le dice dónde hay uno.
+func dato(donde: Vector3) -> void:
+	_oido = donde
+	alerta = maxf(alerta, 3.0)
+
 func _pensar(dt: float) -> void:
 	_ver(dt)
+	ESP.bot(self, dt)
 	alerta = maxf(alerta - dt, 0.0)
 	orden_t -= dt
 	if orden.is_empty() or orden_t <= 0.0 or not m.orden_vale(self, orden):
@@ -257,7 +265,7 @@ func tick(dt: float) -> void:
 		_err_t -= dt
 		if _err_t <= 0.0:
 			_err_t = randf_range(0.18, 0.34)
-			var e: float = lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0)) * (1.0 + a.velocity.length() * 0.18 + blanco.a.velocity.length() * 0.10) * encandilado
+			var e: float = lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0)) * (1.0 + a.velocity.length() * 0.18 + blanco.a.velocity.length() * 0.10) * encandilado * a.mej.spread * a.mej.a_spread
 			if blanco.es_jugador:
 				e *= contra_jugador                                  # contra una persona, más errático: se puede pelear
 			_err = Vector2(randfn(0.0, 0.6), randfn(0.0, 0.45)) * e

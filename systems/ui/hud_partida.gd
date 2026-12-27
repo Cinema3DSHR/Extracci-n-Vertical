@@ -262,6 +262,18 @@ static func _de_bolsa(id: String) -> String:
 		return "balas " + str(Ammo.data().items.get(id.substr(5), {}).get("name", "")).get_slice(" · ", 1).to_lower().get_slice(" (", 0)
 	return {"inj_life": "jeringas", "g_frag": "granadas", "g_smoke": "de humo", "g_stun": "aturdidoras", "g_incendiary": "incendiarias"}.get(id, id)
 
+## Lo que ganó tu especialidad y cómo quedó tu promedio en este modo. También la usa la extracción.
+static func lo_tuyo(der: Control, r: Dictionary) -> void:
+	var e: Dictionary = r.get("esp", {})
+	if e.is_empty():
+		return
+	var sube: bool = int(e.nivel) > int(e.antes)
+	der.add_child(K.texto("%s   +%d XP%s" % [e.n, int(e.gano), "   ·   NIVEL %d" % int(e.nivel) if sube else ""], 20, K.VERDE if sube else K.AZUL, 700))
+	var q := DATOS.cual(str(r.modo))
+	var d := DATOS.de(q)
+	der.add_child(K.texto("PROMEDIO %s   ·   %d bajas, %d muertes" % [DATOS.kdr_texto(q), int(d.b), int(d.m)], 18, K.SUAVE, 600))
+
+const DATOS := preload("res://systems/modes/datos.gd")
 func _termino(r: Dictionary) -> void:
 	_caido = {}
 	_mapa.visible = false
@@ -312,6 +324,7 @@ func _termino(r: Dictionary) -> void:
 	_final.add_child(der)
 	der.add_child(K.texto("+%d XP" % r.xp, 40, K.TEXTO, 700))
 	der.add_child(K.texto("+%d créditos" % r.cr, 26, K.FUERTE, 600))
+	lo_tuyo(der, r)
 	if not r.get("niveles", []).is_empty():
 		der.add_child(K.texto("SUBISTE AL NIVEL %d   ·   +%d CR" % [int(r.niveles.back()), int(r.get("premio_nivel", 0))], 20, K.VERDE, 700))
 	for q in r.get("contratos", []):

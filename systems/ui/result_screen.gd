@@ -194,7 +194,7 @@ func _progress_panel() -> Control:
 		_line(v, ("✔ " if bool(c.done) else "• ") + Progression.contract_text(c), ("%d/%d" % [int(c.prog), int(c.goal)]) if not bool(c.done) else "+%d CR" % int(c.cr),
 			UiTheme.OK if bool(c.done) else UiTheme.TEXT)
 	var nb := Label.new()
-	nb.text = "Próxima partida: rivales de nivel %d (según tu nivel y cómo venís jugando)" % Progression.bot_level()
+	nb.text = "Próxima partida: rivales de nivel %d (según tu promedio de bajas)" % preload("res://systems/modes/datos.gd").nivel("rap")
 	nb.add_theme_font_size_override("font_size", 15)
 	nb.add_theme_color_override("font_color", UiTheme.MUTED)
 	nb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -694,7 +694,7 @@ func _hombro(w: Firearm, dt: float) -> void:
 	else:
 		var ocup: bool = w.reloading or w.cycle_left > 0.0 or _golpe_t >= 0.0 or str(jugador._proc.get("id", "")) == "culatazo"
 		if not ocup or _cambio > 0.0:
-			_cambio = move_toward(_cambio, 0.0 if quiere == _de_lado else 1.0, dt / CAMBIO_T)
+			_cambio = move_toward(_cambio, 0.0 if quiere == _de_lado else 1.0, dt * jugador.mej.hombro / CAMBIO_T)
 		if _cambio >= 1.0:
 			_de_lado = -_de_lado
 			_cambio = 0.0

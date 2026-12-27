@@ -41,8 +41,7 @@ const BOTONES := {
 	"vista": ["vista", 23.0, "VISTA", "Cambiar entre 1.ª y 3.ª persona", Vector2(0.152, 0.075)],
 	"pack": ["mochila", 23.0, "MOCHILA", "Mochila", Vector2(0.092, 0.075)],
 	"pause": ["pausa", 23.0, "", "Pausa y opciones", Vector2(0.032, 0.075)]}
-const ICONO_ESP := {"radar": "radar", "medic": "curar", "sprint": "rayo", "shield": "escudo", "rocket": "mira", "demo": "bomba"}
-const LEY_ESP := {"radar": "RADAR", "medic": "MÉDICO", "sprint": "VELOZ", "shield": "ESCUDO", "rocket": "COHETE", "demo": "MINAS"}
+const ESP := preload("res://systems/actor/especialidades.gd")
 const GRANADA := {"frag": ["granada", "GRANADA"], "smoke": ["nube", "HUMO"], "stun": ["chispa", "ATURDE"], "incendiary": ["llama", "FUEGO"]}
 const STICKS := {"stick_l": Vector2(0.15, 0.76), "stick_r": Vector2(0.87, 0.74)}
 
@@ -362,9 +361,12 @@ func _process(delta: float) -> void:
 	g.cuenta(str(int(player.grenades.get(player.grenade_kind, 0))))
 	(buttons.mine as TouchButton).cuenta(str(player.mines))
 	var sp: TouchButton = buttons.spec
-	sp.poner(ICONO_ESP.get(player.specialty, "radar"), LEY_ESP.get(player.specialty, "RADAR"))
-	sp.cuenta(str(int(ceil(player.spec_cd))) if player.spec_cd > 0.0 else "")
-	sp.apagar(player.spec_cd > 0.0)
+	var de: Dictionary = ESP.DEFS.get(player.mej.esp, ESP.DEFS.radar)
+	var va: bool = player.mej.prendida()                 # prendida: ámbar, con lo que le queda; después, apagado, con lo que falta
+	sp.poner(de.ic, de.ley)
+	marcar("spec", va)
+	sp.cuenta(str(int(ceil(player.mej.activa))) if va else (str(int(ceil(player.spec_cd))) if player.spec_cd > 0.0 else ""))
+	sp.apagar(player.spec_cd > 0.0 and not va)
 	var w := player.weapon()
 	(buttons.reload as TouchButton).urgente(w != null and not w.reloading and w.mag <= w.mag_cap() / 4 and w.reserve > 0)
 	_cargs = CARG.a_mano(player, w) if w != null and player.has_meta("cargadores") else []

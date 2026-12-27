@@ -6,6 +6,7 @@ extends Node
 
 signal termino(resultado: Dictionary)
 signal aviso(texto: String, color: Color)
+signal ruido(donde: Vector3, fuerza: float, tipo: String)       ## algo que el jugador alcanza a oír (indicador del HUD)
 signal baja(quien, victima, cabeza: bool)
 signal medalla(q: Dictionary)                ## bajaste a uno (sólo partidas rápidas): systems/modes/medallas.gd
 
@@ -224,7 +225,9 @@ func armar(jugador) -> void:
 		else:
 			b.eq = 10 + i
 		b.arma = _arma_al_azar()
-		b.destreza(nivel if modo != "practica" else 1)
+		var niv: int = DATOS.reparte(nivel, _rng) if modo != "practica" else 1      # cada uno el suyo, alrededor del que te toca por tu promedio
+		b.destreza(niv)
+		DATOS.formar(b, niv, _rng)
 		if str(cfg.get("armas", "")) == "precision":
 			b.vista = 80.0
 		gente.append(b)
@@ -277,12 +280,17 @@ func _crear_cuerpo(b) -> void:
 	a.vista_persona = true                         # el arma también apunta arriba y abajo
 	juego.add_child(a)
 	b.a = a
+	if b.mejora != null:
+		a.mej = b.mejora
 	b.a.give_weapon("primary", b.arma)
 	cargar_arma(b)
 	a.equip_now("primary")
 	if b.eq != 1:
 		a.add_to_group("enemies")
 	a.died.connect(func(info: Dictionary): _murio(b, info))
+	a.damaged.connect(func(info: Dictionary):
+		if yo != null and is_instance_valid(yo.a) and info.get("shooter") == yo.a:
+			ESP.pego(yo.a, info))
 	if medallas != null:
 		a.damaged.connect(func(info: Dictionary): medallas.pego(b, info, transcurrido))
 	juego.npcs.append(a)
@@ -345,6 +353,19 @@ func _ruido(donde: Vector3, fuerza: float, quien) -> void:
 	for o in gente:
 		if o != yo and o.vivo and o.a != quien and not (quien is Actor and (quien as Actor).team == o.eq):
 			o.oir(donde, fuerza)
+	if yo != null and yo.vivo and quien is Actor and quien != yo.a and (quien as Actor).team != yo.eq:
+		_oye_el_jugador(donde, fuerza, "tiro" if fuerza > 28.0 else "paso", quien)
+
+## De dónde vino: con auriculares, o con la especialidad ESCUCHA (en la extracción, siempre: incursion.gd).
+func _oye_el_jugador(donde: Vector3, fuerza: float, tipo: String, quien = null) -> void:
+	if EQUIPO.oye <= 0 and yo.a.mej.esp != "escucha":
+		return
+	var p: Vector3 = yo.pos()
+	var ef: float = Vector2(donde.x - p.x, donde.z - p.z).length() + absf(donde.y - p.y) * 1.6
+	var oi: float = fuerza * [1.0, 1.25, 1.6][clampi(EQUIPO.oye, 0, 2)] * yo.a.mej.oye()
+	if ef < oi and ef > 1.0:
+		ESP.oyo(yo.a, donde, quien)
+		ruido.emit(donde, 1.0 - ef / oi, tipo)
 
 ## A dónde mira alguien que está quieto en su puesto.
 func foco(b) -> Vector3:
@@ -523,6 +544,7 @@ func _contar(b, por, cabeza: bool, info := {}) -> void:
 		ronda.lleva = null
 	if regla != null:
 		regla.cayo(b, por, info)
+	DATOS.cayo(yo, b, por, info)
 	baja.emit(por, b, cabeza)
 	if medallas != null:
 		var q: Dictionary = medallas.baja(por, b, info, transcurrido)
@@ -544,6 +566,8 @@ func _volver(b) -> void:
 
 ## Rondas: todos otra vez en su base, de pie y con todo.
 func todos_a_su_lugar() -> void:
+	for t in TRAMPA.puestas:
+		t.queue_free()
 	ap.otra_ronda()
 	for b in gente:
 		if b != yo:
@@ -575,6 +599,11 @@ func _en_orden() -> Array:
 	return r
 
 const DOTACION := preload("res://systems/modes/dotacion.gd")
+const DATOS := preload("res://systems/modes/datos.gd")
+const RIV := preload("res://systems/ai/rivales.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
+const ESP := preload("res://systems/actor/especialidades.gd")
+const TRAMPA := preload("res://systems/weapons/trampa.gd")
 var _junta_t := 0.0
 ## Pasar por encima de un caído te devuelve balas (una vez cada uno).
 func _juntar(dt: float) -> void:
@@ -865,9 +894,12 @@ func _cerrar(r: Dictionary) -> void:
 	if modo != "incursion":
 		DOTACION.anotar(yo.a)
 		r["gasto"] = DOTACION.gasto.duplicate()
+		r["esp"] = DATOS.cierre(yo.a)
 	if medallas != null:
 		r.merge({"medallas": medallas.ganadas.duplicate(), "racha": medallas.racha_max, "dano": roundi(medallas.dano)})
 	if modo != "practica" and not sin_premio:
+		DATOS.sumar(modo, yo.bajas, yo.muertes, yo.cabezas, bool(r.gano))
+		RIV.guardar()
 		preload("res://systems/modes/premios.gd").cobrar(r)
 	termino.emit(r)
 

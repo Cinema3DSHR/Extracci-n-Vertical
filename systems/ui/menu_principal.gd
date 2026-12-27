@@ -293,6 +293,9 @@ static func _refugio_listo() -> bool:
 	return r.hay_diario() or r.datos().any(func(c): return r.falta(c.id) == "")
 
 ## Nivel, experiencia, contra quién jugás y tu especialidad. Los créditos están arriba, en la barra.
+const DATOS := preload("res://systems/modes/datos.gd")
+const HAB := preload("res://systems/actor/habilidades.gd")
+const ESP := preload("res://systems/actor/especialidades.gd")
 func _jugador() -> Control:
 	var i := Progression.level_info(Profile.xp)
 	var c := PanelContainer.new()
@@ -310,11 +313,15 @@ func _jugador() -> Control:
 	v.add_theme_constant_override("separation", 2)
 	h.add_child(v)
 	v.add_child(K.texto("NIVEL %d" % int(i.level), 25, K.TEXTO, 800))
-	v.add_child(K.texto("%d / %d XP · rivales %d" % [int(i.into), int(i.need), Progression.bot_level()], 15, K.SUAVE, 500))
-	var esp := K.boton(Specialty.name_of(Profile.specialty).to_upper(), "radar", Vector2(0, 46), "", 16)
+	v.add_child(K.texto("%d / %d XP · promedio %s" % [int(i.into), int(i.need), DATOS.kdr_texto("ext" if int(DATOS.de("ext").p) > 0 else "rap")], 15, K.SUAVE, 500))
+	var es: Dictionary = ESP.DEFS[ESP.elegida()]
+	var esp := K.boton("MEJORAR", str(es.ic), Vector2(0, 46), "", 16)
+	esp.name = "TuOperador"
 	esp.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	esp.pressed.connect(func(): abrir.emit("especialidad"))
+	esp.pressed.connect(func(): abrir.emit("operador"))
 	h.add_child(esp)
+	if HAB.hay():                                    # hay una habilidad para subir
+		_pon(esp, Punto.new(), Vector2(4, 2))
 	return c
 
 func _contratos() -> Control:

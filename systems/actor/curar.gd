@@ -108,7 +108,7 @@ static func usar(a, id: String) -> bool:
 		return false
 	var ojos: bool = a.is_player and a.brazos != null and a.brazos.activo
 	var parado: bool = ojos and id in DE_PIE
-	var s: float = float(T[id]) * float(a.get_meta("cura_k", 1.0))          # la enfermería del refugio (systems/modes/refugio.gd)
+	var s: float = float(T[id]) * float(a.get_meta("cura_k", 1.0)) * a.mej.cura          # la enfermería del refugio (systems/modes/refugio.gd)
 	var busca := MOCHILA_S if en_mochila(a, id) else 0.0
 	var dur := s + busca
 	var k0 := busca / dur
@@ -125,7 +125,8 @@ static func usar(a, id: String) -> bool:
 	var o := {"anim": "" if parado else "kneel_work", "speed": 1.0, "lock": not parado, "busy": not parado, "stow_first": not parado and not ojos, "events": ev,
 		"done": func():
 			_puesto(a, id, lugar)
-			_listo(a, id)}
+			_listo(a, id)
+			a.ESP.curo(a)}
 	if not g.is_empty():
 		var w = a.weapon()
 		var guarda: bool = g.dos or bool(g.guarda)

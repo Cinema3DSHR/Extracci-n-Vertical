@@ -114,6 +114,9 @@ const GOLPES := preload("res://systems/actor/c90_golpes.gd")
 const TRAPO := preload("res://systems/actor/c90_trapo.gd")
 const HERIDAS := preload("res://systems/actor/c90_heridas.gd")
 const CURA := preload("res://systems/actor/curar.gd")
+const HAB := preload("res://systems/actor/habilidades.gd")
+const ESP := preload("res://systems/actor/especialidades.gd")
+var mej := HAB.Efecto.new()             ## lo que le cambian sus habilidades y su especialidad (jugador y bots, las mismas cuentas)
 const VIDRIOS := preload("res://systems/torre/vidrios.gd")
 func _init() -> void:
 	injuries = HERIDAS.new()
@@ -171,8 +174,9 @@ func _physics_process(delta: float) -> void:
 			Sfx.set_deaf(injuries.deaf)
 	if (injuries as HERIDAS).dolor_t > 0.0:
 		(injuries as HERIDAS).dolor_t = maxf((injuries as HERIDAS).dolor_t - delta, 0.0)
+	ESP.tic(self, delta)
 	if injuries.bleeding > 0.0 and state != State.DEAD:
-		health -= injuries.bleeding * delta
+		health -= injuries.bleeding * delta * mej.aguante
 		if health <= 0.0:
 			_die({"type": "bleed", "zone": "torso", "dir": Vector3.DOWN})
 	if fuego_t > 0.0 and state != State.DEAD:
@@ -231,6 +235,10 @@ func _peso_arma(delta: float) -> void:
 	protegido = maxf(protegido - delta, 0.0)
 	if filo > 1.0 and current == "knife" and inp.fire:
 		inp.melee = true
+	if mej.recarga > 1.0:
+		var wr := weapon()
+		if wr != null and wr.reloading:
+			wr.reload_t = maxf(wr.reload_t - delta * (mej.recarga - 1.0), 0.001)
 	calor = maxf(calor - delta * (0.5 if _sin_tiro < 0.15 else 1.9), 0.0)
 	supresion = maxf(supresion - delta * 0.7, 0.0)
 	_retro_v += (-retro * 330.0 - _retro_v * 20.0) * delta      # hombro: cede, aguanta y vuelve con un rebote chico
@@ -257,11 +265,11 @@ func apoyado(w: Firearm) -> bool:
 
 func _patada(w: Firearm) -> void:
 	protegido = 0.0
-	var g := float(w.stats.recoil) * (0.42 if posture == "prone" else (0.68 if crouching else 1.0)) * lerpf(1.0, 0.82, apunta_mira) * (float(w.stats.pz_bipode) if apoyado(w) else 1.0)
+	var g := float(w.stats.recoil) * (0.42 if posture == "prone" else (0.68 if crouching else 1.0)) * lerpf(1.0, 0.82, apunta_mira) * (float(w.stats.pz_bipode) if apoyado(w) else 1.0) * mej.retro * mej.a_retro
 	_sin_tiro_ant = _sin_tiro
 	_sin_tiro = 0.0
 	_retro_v += 1.15 + 0.30 * minf(g, 7.0)
-	calor = minf(calor + (0.055 + 0.03 * minf(g, 4.0)) * PZ.ef(w, "pz_calor"), 1.0)
+	calor = minf(calor + (0.055 + 0.03 * minf(g, 4.0)) * PZ.ef(w, "pz_calor") * mej.frio, 1.0)
 	if not is_player:
 		return
 	if vista_persona:
@@ -274,7 +282,7 @@ func _patada(w: Firearm) -> void:
 
 ## Una bala ajena pasó a `d` metros de la cabeza (c90_shots).
 func rozo(d: float) -> void:
-	supresion = minf(supresion + lerpf(0.34, 0.12, clampf(d / 1.4, 0.0, 1.0)), 1.0)
+	supresion = minf(supresion + lerpf(0.34, 0.12, clampf(d / 1.4, 0.0, 1.0)) * mej.frio, 1.0)
 	if is_player:
 		TimeFx.shake(0.07)
 
@@ -343,7 +351,7 @@ func _pasos(delta: float) -> void:
 	if sp < 0.3 or posture == "prone":
 		noise_level = move_toward(noise_level, 0.0, delta * 10.0)
 		return
-	noise_level = lerpf(0.8, 16.0, clampf((sp - 0.5) / 4.7, 0.0, 1.0)) * (0.5 if crouching else 1.0)
+	noise_level = lerpf(0.8, 16.0, clampf((sp - 0.5) / 4.7, 0.0, 1.0)) * (0.5 if crouching else 1.0) * mej.ruido()
 	_step_t += delta * sp                                    # metros desde la última pisada
 	if not _apoya(0.72 if gait != "run" else 0.95):
 		return
@@ -367,6 +375,9 @@ func sonar_paso(_ruido: float, fuerza: float, ritmo := "") -> void:
 	var vol := (lerpf(-18.0, -4.0, fuerza) if is_player else lerpf(-8.0, 4.0, fuerza)) + randf_range(-1.2, 0.6)
 	if not is_player and EQUIPO.oye > 0:
 		vol += 4.5 if EQUIPO.oye == 1 else 7.5
+	vol += linear_to_db(mej.ruido())
+	if not is_player and SHOTS.oyente != null and is_instance_valid(SHOTS.oyente):
+		vol += SHOTS.oyente.mej.oye_db()
 	var p: Array = PASOS.pisada(global_position, ritmo, get_instance_id())
 	ESPACIO.sonar(p[0], global_position, vol + float(p[1]), 1.0, 0.0, self)
 	if not is_player and fuerza > 0.75:                      # corriendo se le mueve el equipo
@@ -447,10 +458,13 @@ func aim_pitch() -> float:
 var aire := 1.0
 var estamina_t := 0.0
 var _sin_aire := false
+## Cuánto lo frena lo que lleva puesto (1 = nada).
+func _lento() -> float:
+	return 1.0 - (1.0 - float(get_meta("paso", 1.0))) * mej.peso * mej.a_peso
 func _cansa(spd: float, delta: float) -> float:
 	estamina_t = maxf(estamina_t - delta, 0.0)
-	if gait == "run" and spd > 0.1 and posture == "stand" and estamina_t <= 0.0:
-		aire = maxf(aire - delta / lerpf(18.0, 9.0, clampf((1.0 - float(get_meta("paso", 1.0))) / 0.25, 0.0, 1.0)), 0.0)
+	if gait == "run" and spd > 0.1 and posture == "stand" and estamina_t <= 0.0 and mej.a_corre <= 1.0:
+		aire = maxf(aire - delta / (lerpf(18.0, 9.0, clampf((1.0 - _lento()) / 0.25, 0.0, 1.0)) * mej.aire), 0.0)
 		_sin_aire = _sin_aire or aire <= 0.0
 	else:
 		aire = minf(aire + delta / (9.0 if gait == "idle" else 14.0), 1.0)
@@ -483,6 +497,9 @@ func _move_top(delta: float) -> void:
 		gait = "idle"
 		spd = 0.0
 	spd *= (1.0 if is_player else 0.8) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
+	if gait == "run":
+		spd *= mej.corre * mej.a_corre
+	spd *= mej.anda if mej.a_peso > 0.0 else 1.0
 	if is_player and has_meta("cargadores"):                      # en la extracción correr cansa: más, cuanto más cargado
 		spd = _cansa(spd, delta)
 	if posture == "prone":
@@ -490,14 +507,14 @@ func _move_top(delta: float) -> void:
 		var fk := dir.dot(aim_world())
 		spd = minf(spd, 0.32 if fk > 0.0 else 0.28) * clampf(absf(fk) * 1.2, 0.2, 1.0)
 	elif crouching:
-		spd = minf(spd, 1.0)
+		spd = minf(spd * mej.agachado, mej.agachado)
 	elif weapon() != null and dir.length() > 0.0 and gait != "run":
 		var fwd_k := dir.dot(aim_world())
 		if fwd_k < 0.35:
 			spd *= lerpf(0.72, 1.0, clampf((fwd_k + 1.0) / 1.35, 0.0, 1.0))        # de costado y de espaldas: más lento
 	if gait == "sneak" and weapon() != null and dir.length() > 0.0 and absf(dir.dot(aim_world())) < 0.5:
 		spd *= 0.6                      # paso lateral táctico (abrir y juntar): más corto que el de frente
-	spd *= float(get_meta("paso", 1.0))                          # lo que pesa el equipo (equipo.gd › paso)
+	spd *= _lento()                          # lo que pesa el equipo (equipo.gd › paso)
 	if _drag != null:
 		spd = minf(spd, 0.8)
 	if stunned > 0.0:
@@ -510,7 +527,7 @@ func _move_top(delta: float) -> void:
 		spd = minf(spd, 0.9)
 	elif injuries.breath:
 		spd = minf(spd, 1.3)
-	spd *= lastre * peso_arma() * lerpf(1.0, 0.58, apunta_mira) * (1.0 - 0.18 * supresion)
+	spd *= lastre * peso_arma() * lerpf(1.0, mej.paso_mira, apunta_mira) * (1.0 - 0.18 * supresion)
 	speed_target = spd
 	var want := dir * spd
 	var v := Vector3(velocity.x, 0.0, velocity.z)
@@ -575,7 +592,7 @@ func _shoot(w: Firearm) -> void:
 	var junta := lerpf(PZ.ef(w, "pz_cadera"), 1.0, apunta_mira) * (0.5 if apoyado(w) else 1.0)     # láser y empuñaduras: sin apuntar, más juntos; bípode apoyado, la mitad
 	var o := SHOTS.de_arma(w, boca if desde_ojos else null)
 	for n in int(st.pellets):
-		var spread := junta * deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * injuries.aim_penalty() * ((firme + chaos * lerpf(1.7, 0.75, apunta_mira)) if int(st.pellets) == 1 else 1.0 + chaos * 0.6)
+		var spread := junta * mej.spread * mej.a_spread * deg_to_rad(float(st.spread)) * (0.6 if crouching else 1.0) * injuries.aim_penalty() * ((firme + chaos * lerpf(1.7, 0.75, apunta_mira)) if int(st.pellets) == 1 else 1.0 + chaos * 0.6)
 		var d := dirv.rotated(Vector3.UP, randf_range(-spread, spread) * 0.5)
 		d = d.rotated(d.cross(Vector3.UP).normalized(), randf_range(-spread, spread) * 0.35)        # un poco de dispersión vertical
 		SHOTS.fire(get_tree(), from, d, float(st.damage), self, exclude, o)
@@ -850,7 +867,7 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 	var tgt := 1.0 if (_sh_left and ok and aiming) else 0.0
 	if trabaja and ok:
 		tgt = roundf(_sh)
-	_sh = move_toward(_sh, tgt, delta / SHOULDER_T)
+	_sh = move_toward(_sh, tgt, delta * mej.hombro / SHOULDER_T)
 	# los pies: con el arma apuntada, de pie o agachado. En las acciones con las manos (recarga, cerrojo) se quedan como están
 	var pies := _izq and w != null and state == State.GROUND and posture != "prone" and not (injuries as HERIDAS).renguea()
 	if pies and not aiming:
@@ -1189,6 +1206,10 @@ func _dibujar_laser() -> void:
 
 ## Acción procedural: dura `dur` segundos; puede tener un clip (anim) y/o una pose títere (pose: Callable(k) → Dictionary);
 ## events = [[k, Callable], …]; lock = no se camina mientras dura; yaw_off = giro extra del cuerpo.
+## Especialidad (botón o tecla): especialidades.gd. La de Actor quedó de cuando el juego era de costado.
+func use_specialty() -> String:
+	return ESP.usar(self)
+
 func _start_proc(id: String, dur: float, o := {}) -> void:
 	_proc = {"id": id, "t": 0.0, "dur": maxf(dur, 0.01), "anim": str(o.get("anim", "")), "pose": o.get("pose", Callable()),
 		"done": o.get("done", Callable()), "lock": bool(o.get("lock", true)), "ev": []}
@@ -1304,7 +1325,7 @@ func equip(slot_name: String) -> void:
 		return
 	from.cancel_reload()
 	_rl = {}
-	_start_proc("guardar", 0.3 if from.is_pistol else 0.42, {"lock": false, "pose": func(k: float) -> Dictionary: return MV.stow_pose(self, from, k),
+	_start_proc("guardar", (0.3 if from.is_pistol else 0.42) * mej.cambio, {"lock": false, "pose": func(k: float) -> Dictionary: return MV.stow_pose(self, from, k),
 		"done": func(): _sw_in(slot_name)})
 
 ## Cambio instantáneo (sin sacar/guardar): laboratorio, reaparición.
@@ -1316,7 +1337,7 @@ func _sw_in(slot_name: String) -> void:
 	super.equip(slot_name)
 	var w := weapon()
 	if w and model and is_inside_tree():
-		_start_proc("sacar", 0.3 if w.is_pistol else 0.42, {"lock": false, "pose": func(k: float) -> Dictionary: return MV.stow_pose(self, w, 1.0 - k)})
+		_start_proc("sacar", (0.3 if w.is_pistol else 0.42) * mej.cambio, {"lock": false, "pose": func(k: float) -> Dictionary: return MV.stow_pose(self, w, 1.0 - k)})
 
 ## DEDOS POR ARMA: perfiles de data/agarres.json (cada dedo cerrado hasta tocar la malla real del arma, tools/agarre/ajustar_agarre.gd).
 ## El índice va al gatillo al disparar o al apuntar con la mira (y se queda 0,4 s después del último tiro); si no, estirado sobre el cajón.
@@ -1820,7 +1841,7 @@ func _react(info: Dictionary, amount: float) -> void:
 		return
 	var deg := _push_deg(info)
 	var zone := str(info.get("zone", "torso"))
-	var k := clampf(amount / 45.0, 0.08, 0.45)
+	var k := clampf(amount / 45.0, 0.08, 0.45) * mej.aguante
 	_flinch += Vector3(cos(deg_to_rad(deg)) * k, 0.0, -sin(deg_to_rad(deg)) * k)
 	var big := amount > 28.0 or (zone in ["head", "neck"] and amount > 12.0)
 	if not big or not _proc.is_empty() or _action_anim in ["throw_grenade", "getting_up"]:
@@ -2004,6 +2025,9 @@ func revivir(donde: Vector3) -> bool:
 	health = max_health
 	protegido = PROTEGE_S
 	stunned = 0.0
+	mej.apaga()
+	spec_cd = minf(spec_cd, 6.0)
+	boost_t = 0.0
 	state = State.GROUND
 	collision_layer = 2
 	velocity = Vector3.ZERO
@@ -2178,7 +2202,7 @@ func loot(seconds: float, on_done: Callable, kind := "") -> void:
 		anim_name = "lab_a_open_lid"
 	elif kind == "piso":
 		anim_name = "pickup"
-	begin_task(anim_name, seconds, on_done)
+	begin_task(anim_name, seconds * mej.manos, on_done)
 
 ## Reanimar a un compañero caído (derribado): RCP de rodillas; él queda boca arriba hasta levantarse.
 func revive(other) -> void:

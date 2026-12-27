@@ -60,6 +60,7 @@ func _field(label: String, secret := false, placeholder := "") -> LineEdit:
 	_box.add_child(e)
 	return e
 
+const DATOS := preload("res://systems/modes/datos.gd")
 func _build_login() -> void:
 	_head("CUENTA")
 	if not Online.available():
@@ -227,6 +228,9 @@ func _build_account() -> void:
 	del.add_theme_color_override("font_color", UiTheme.BAD)
 	del.pressed.connect(_ask_delete)
 	_box.add_child(del)
+	for q in ["ext", "rap"]:                                  # el promedio de cada modo (el detalle, en TU OPERADOR › TUS DATOS)
+		var d := DATOS.de(q)
+		_box.add_child(_lbl("%s   ·   promedio %s   ·   %d bajas, %d muertes, %d partidas" % [DATOS.NOMBRE[q], DATOS.kdr_texto(q), int(d.b), int(d.m), int(d.p)], 18))
 	_box.add_child(_lbl("LOGROS", 24))
 	var unlocked := {}
 	for a in await Online.my_achievements():

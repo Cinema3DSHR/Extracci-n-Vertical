@@ -35,7 +35,11 @@ func _initialize() -> void:
 	var n := [0]
 	var lugar := func() -> Vector2i:
 		n[0] += 1
-		return Vector2i((n[0] - 1) % 12 * C, y0 + (n[0] - 1) / 12 * C)
+		var k: int = n[0] - 1
+		if k < 16:                                      # primero el hueco que dejan los aros en la segunda fila: con 98 iconos ya no entraban abajo
+			return Vector2i(G * 2 + 8 + k % 8 * C, G + 4 + k / 8 * C)
+		k -= 16
+		return Vector2i(k % 12 * C, y0 + k / 12 * C)
 	for id in l:
 		var s := Image.new()
 		s.load_svg_from_buffer(FileAccess.get_file_as_bytes("res://systems/ui/iconos/%s.svg" % id), 2.0)
@@ -69,5 +73,6 @@ func _initialize() -> void:
 	var f := FileAccess.open("res://systems/ui/lamina.gd", FileAccess.WRITE)
 	f.store_string(t + "}\n")
 	f.close()
-	print("lámina: %d figuras · %d filas de iconos" % [reg.size(), ceili(n[0] / 12.0)])
+	print("lámina: %d figuras · %d filas de iconos" % [reg.size(), ceili((n[0] - 16) / 12.0)])
+	assert(y0 + ceili((n[0] - 16) / 12.0) * C <= LADO, "la lámina se llenó: hay que agrandarla")
 	quit()

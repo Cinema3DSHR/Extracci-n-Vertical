@@ -149,6 +149,7 @@ func se_nota(r, d: float) -> float:
 		k = 1.0                                              # lo tiene adentro de su haz
 	if r.a.posture != "stand" and vel < 0.6:
 		k *= 0.72
+	k *= r.a.mej.nota()
 	k *= EQUIPO.disimula(r.a, cl)                             # el traje del color del lugar ayuda
 	return clampf(k, 0.1, 1.0) if d > 1.8 else 1.0
 
@@ -230,7 +231,7 @@ func oir_de(donde: Vector3, fuerza: float, quien) -> void:
 	var dh := Vector2(donde.x - pos().x, donde.z - pos().z).length()
 	var dp: int = torre.losas(donde, pos())
 	var ef := dh + dp * 5.0
-	if ef > fuerza:
+	if ef > fuerza * a.mej.oye():
 		return
 	var arma = quien.weapon() if quien is Actor and fuerza > 6.0 else null
 	var err := ef * 0.10 + (3.0 if arma != null and quien.calor > 0.02 and PZ.ef(arma, "pz_fogonazo") < 0.5 else 0.0)      # con silenciador o apagallamas cuesta ubicar de dónde vino
@@ -294,9 +295,13 @@ func oir(donde: Vector3, fuerza: float) -> void:
 
 # ------------------------------------------------------------------------------------------------ decidir
 
+func dato(donde: Vector3) -> void:
+	oir_de(donde, 60.0, null)
+
 func _pensar(dt: float) -> void:
 	_linternas()
 	_ver(dt)
+	ESP.bot(self, dt)
 	alerta = maxf(alerta - dt, 0.0)
 	_huye_t = maxf(_huye_t - dt, 0.0)
 	orden = {"tipo": "patrulla", "radio": 0.6, "urgente": _huye_t > 0.0}
