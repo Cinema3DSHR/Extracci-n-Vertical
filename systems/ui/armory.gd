@@ -1,8 +1,9 @@
 class_name Armory
 extends Control
-## ARMERÍA: catálogo de armas con el operador sosteniéndolas (cámara libre: girar, acercar, alejar), cartel con los datos del arma
-## y, abajo, la munición que usa parada en 3D (estándar, trazante, punta hueca, perforante, incendiaria y punta de flor) con su precio
-## y el botón de comprar. La munición sólo se puede comprar si ya se tiene el arma. Las barras se comparan con el arma que llevás puesta.
+## ARMERÍA: catálogo de armas. En el medio, el arma sola (systems/ui/visor_arma.gd): se la da vuelta, se la acerca y cada lugar dice qué pieza lleva; POR LA MIRA muestra
+## cómo se ve al apuntar, sin ir a jugar (por_la_mira.gd).
+## Tocar una parte del arma muestra abajo todo lo que va ahí (dueño 27/12/2026): la de fábrica, las que ya tenés y las que hay para comprar. Tocar una la prueba puesta, con sus cifras a la
+## derecha. Un arma nueva se compra DE FÁBRICA o CON MEJORAS; a una tuya se le compran las mejoras elegidas. Sin tocar nada, abajo están las seis balas que usa.
 
 signal closed
 
@@ -18,7 +19,9 @@ var cls := "pistol"
 var rapida := false                    ## abierta desde MI EQUIPO de las partidas rápidas: EQUIPAR la pone ahí y no toca lo que llevás a la extracción
 var ambas := false                     ## abierta desde la portada: EQUIPAR la pone en los dos lados
 const DOT := preload("res://systems/modes/dotacion.gd")
-const BANCO := preload("res://systems/ui/banco_armas.gd")
+const VISOR := preload("res://systems/ui/visor_arma.gd")
+const MIRA := preload("res://systems/ui/por_la_mira.gd")
+const RUI := preload("res://systems/ui/rejilla_ui.gd")
 var sel := ""
 var _list: VBoxContainer
 var _tabs := {}
@@ -31,30 +34,18 @@ var _btn_buy: Button
 var _btn_equip: Button
 var _btn_armada: Button
 var _btn_piezas: Button
-var _svc: SubViewportContainer
-var _hoja: Control                     ## el banco de piezas, encima
+var _nota: Label
+var _carro := {}                       ## {lugar: pieza} que se está probando y todavía no se pagó
+var _lugar := ""                       ## parte del arma que se tocó ("" = las balas)
+var _lugares: HBoxContainer
+var _balas: Control
+var _tira: SafeScroll
+var _piezas: HBoxContainer
 var _ammo_cols := {}
-var _ammo_note: Label
-# escenario 3D del operador
-var _stage: SubViewport
-var _cam: Camera3D
-var _op: Actor
-var _yaw := 14.0
-var _pitch := 6.0
-var _dist := 3.5
-var _target := Vector3(0, 1.0, 0)
-var _drag := false
-var _touches := {}
-var _pinch0 := 0.0
-# vitrina de munición
-var _avp: SubViewport
-var _acam: Camera3D
-var _aroot: Node3D
-var _ammo_view: SubViewportContainer
-var _tags: Node3D
-var _tag_nodes := []        ## [{anchor, pos, caption, value, line}]
+var _visor
 
 func _ready() -> void:
+	add_to_group("pantalla")
 	theme = UiTheme.make()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
@@ -83,32 +74,79 @@ func _poner() -> void:
 	if rapida or ambas:
 		DOT.elegir_arma(sel)
 
-## El banco, encima: con un arma tuya cambia piezas; con una que no compraste, se la arma y se compra ahí mismo (y queda puesta).
-func _abrir_banco() -> void:
-	if _hoja:
+## El arma como se la está viendo: con lo que ya lleva y lo que se está probando.
+func _ver() -> Dictionary:
+	var pz: Dictionary = TIENDA.piezas(sel).duplicate() if Profile.has_weapon(sel) else {}
+	pz.merge(_carro, true)
+	return PZ.limpias(sel, pz)
+
+## Lo que falta para que esas mejoras sean tuyas: [cuánto cuestan, nivel que falta (0 = ninguno)].
+func _mejoras() -> Array:
+	var v := 0
+	var niv := 0
+	for l in _carro:
+		v += TIENDA.cuesta(sel, str(_carro[l]))
+		if not TIENDA.se_puede(sel, str(_carro[l])):
+			niv = maxi(niv, TIENDA.nivel_pide("pz_" + str(_carro[l])))
+	return [v, niv]
+
+## Tocar una pieza: la prueba puesta (o la deja de probar). Las que ya son de esta arma se ponen y se sacan ahí mismo, que es gratis. "" = la de fábrica.
+func elegir_pieza(i: String) -> void:
+	var mia := Profile.has_weapon(sel)
+	if i == "":
+		_carro.erase(_lugar)
+		if mia and TIENDA.desmontar(sel, _lugar):
+			Sfx.play_ui("nf_pieza", -5.0)
+	elif str(_carro.get(_lugar, "")) == i:
+		_carro.erase(_lugar)
+	elif PZ.traba(_ver(), i) != "":
 		return
-	_hoja = BANCO.hoja(self, sel, rapida, 0)
-	var ba: Control = _hoja.get_node("Banco")
-	ba.offset_top = 82
-	ba.comprada.connect(func(id: String):
-		sel = id
-		_poner())
-	var top := K.cabeza("PIEZAS" if Profile.has_weapon(sel) else "ARMAR Y COMPRAR", _cerrar_banco)
-	top.anchor_right = 1.0
-	top.offset_left = 30
-	top.offset_right = -30
-	top.offset_top = 16
-	_hoja.add_child(top)
-	_svc.visible = false                          # tapados no se dibujan
-	_ammo_view.visible = false
+	elif mia and i in TIENDA.propias(sel):
+		_carro.erase(_lugar)
+		TIENDA.montar(sel, i)
+		Sfx.play_ui("nf_pieza", -5.0)
+	else:
+		_carro[_lugar] = i
+	var ver := _ver()
+	for l in _carro.keys():                                   # lo que con este cambio ya no va (el punto de respaldo sin su mira)
+		if str(ver.get(l, "")) != str(_carro[l]):
+			_carro.erase(l)
+	_visor.enfocar(_lugar, 2.0)
 	_refresh()
-func _cerrar_banco() -> void:
-	var id: String = _hoja.get_node("Banco").arma
-	_hoja.queue_free()
-	_hoja = null
-	_svc.visible = true
-	_ammo_view.visible = true
-	_select(id if id != "" else sel)              # el operador la muestra como quedó
+
+func ver_lugar(q: String) -> void:
+	_lugar = q
+	_tira.scroll_horizontal = 0
+	if q == "":
+		_visor.entera()
+	else:
+		_visor.enfocar(q, 2.4)
+	_refresh()
+
+func _comprar(asi: bool) -> void:
+	if TIENDA.comprar_asi(sel, _carro.duplicate() if asi else {}):
+		_carro = {}
+		Sfx.play_ui("ui_confirm", -6.0)
+		_poner()
+		_visor.entera()
+		_refresh()
+
+## Las mejoras elegidas para un arma que ya es tuya.
+func _comprar_mejoras() -> void:
+	var m := _mejoras()
+	if int(m[1]) > 0 or Profile.credits < int(m[0]):
+		return
+	var l := _carro.duplicate()
+	_carro = {}
+	for q in PZ.LUGARES:                                       # en orden: la mira antes que su punto de respaldo
+		if l.has(q):
+			if TIENDA.cuesta(sel, str(l[q])) == 0:
+				TIENDA.montar(sel, str(l[q]))
+			else:
+				TIENDA.comprar_para(sel, str(l[q]))
+	Sfx.play_ui("nf_pieza", -5.0)
+	_visor.entera()
+	_refresh()
 
 static func _maxes() -> Dictionary:
 	var m := {"dmg": 1.0, "rpm": 1.0, "dps": 1.0, "range": 1.0, "mag": 1.0, "reload": 1.0, "recoil": 1.0, "spread": 1.0}
@@ -128,32 +166,29 @@ static func _maxes() -> Dictionary:
 
 func _build_ui() -> void:
 	K.fondo(self, "mer_armeria_portada", 0.34)
-	# escenario del operador (centro)
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
-	svc.set_anchors_preset(Control.PRESET_FULL_RECT)
-	svc.anchor_left = 0.0
-	svc.offset_left = 376
-	svc.offset_right = -340
-	svc.offset_top = 14
-	svc.offset_bottom = -244
-	svc.mouse_filter = Control.MOUSE_FILTER_PASS
-	add_child(svc)
-	_svc = svc
-	_stage = SubViewport.new()
-	_stage.own_world_3d = true
-	_stage.transparent_bg = true
-	_stage.msaa_3d = Viewport.MSAA_2X
-	svc.add_child(_stage)
-	_build_stage()
-	var cam_btns := HBoxContainer.new()
-	cam_btns.position = Vector2(392, 24)
-	cam_btns.add_theme_constant_override("separation", 6)
-	add_child(cam_btns)
-	for d in [["", "mira", _focus_weapon], ["", "persona", _focus_body], ["−", "", func(): _zoom(0.25)], ["+", "", func(): _zoom(-0.25)]]:
-		var b := K.boton(d[0], d[1], Vector2(54, 48), "", 24)
-		b.pressed.connect(d[2])
-		cam_btns.add_child(b)
+	_visor = VISOR.new()
+	_visor.carteles = true
+	_visor.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_visor.offset_left = 388
+	_visor.offset_right = -376
+	_visor.offset_top = 80
+	_visor.offset_bottom = -270
+	_visor.toco.connect(ver_lugar)
+	add_child(_visor)
+	var h := HBoxContainer.new()
+	h.position = Vector2(392, 24)
+	h.add_theme_constant_override("separation", 8)
+	add_child(h)
+	var b0 := K.boton("POR LA MIRA", "mira", Vector2(200, 50), "", 20)
+	b0.name = "PorLaMira"
+	b0.visible = MIRA.se_puede()
+	b0.pressed.connect(func(): MIRA.abrir(get_tree(), sel, _ver()))
+	h.add_child(b0)
+	b0 = K.boton("ENTERA", "", Vector2(110, 50), "", 18)
+	b0.pressed.connect(func(): ver_lugar(""))
+	h.add_child(b0)
+	var ay := K.texto("Tocá una parte para ver sus mejoras. Girala con un dedo, acercala con dos.", 17, K.SUAVE, 500)
+	h.add_child(ay)
 	# columna izquierda: título, créditos, clases y lista
 	var left := PanelContainer.new()
 	left.set_anchors_preset(Control.PRESET_LEFT_WIDE)
@@ -175,7 +210,7 @@ func _build_ui() -> void:
 	tabs.add_theme_constant_override("h_separation", 6)
 	tabs.add_theme_constant_override("v_separation", 6)
 	lv.add_child(tabs)
-	for c in CLASSES:
+	for c in CLASSES + [["mias", "MIS ARMAS"]]:
 		var b := Button.new()
 		b.text = c[1]
 		b.toggle_mode = true
@@ -183,7 +218,10 @@ func _build_ui() -> void:
 		b.custom_minimum_size = Vector2(104, 42)
 		b.add_theme_font_size_override("font_size", 16)
 		b.pressed.connect(func(): _set_class(str(c[0])))
-		tabs.add_child(b)
+		if c[0] == "mias":
+			lv.add_child(b)
+		else:
+			tabs.add_child(b)
 		_tight(b)
 		_tabs[c[0]] = b
 	var sc := SafeScroll.new()
@@ -198,13 +236,13 @@ func _build_ui() -> void:
 	var right := PanelContainer.new()
 	right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	right.offset_top = 24
-	right.offset_bottom = -252
+	right.offset_bottom = -270
 	right.offset_left = -364
 	right.offset_right = -24
-	right.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.84), 2, K.LINEA, 1, 16, 14))
+	right.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.84), 2, K.LINEA, 1, 16, 9))
 	add_child(right)
 	_card = VBoxContainer.new()
-	_card.add_theme_constant_override("separation", 6)
+	_card.add_theme_constant_override("separation", 4)
 	right.add_child(_card)
 	_title = Label.new()
 	_title.add_theme_font_size_override("font_size", 32)
@@ -223,68 +261,62 @@ func _build_ui() -> void:
 	var sp := Control.new()
 	sp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_card.add_child(sp)
-	_btn_armada = K.boton("  ARMAR Y COMPRAR", "ajustes", Vector2(0, 50), "fuerte", 19)
-	_btn_armada.pressed.connect(_abrir_banco)
-	_card.add_child(_btn_armada)
-	_btn_buy = K.boton("COMPRAR", "moneda", Vector2(0, 48), "", 18)
-	_btn_buy.pressed.connect(func():
-		if TIENDA.comprar_asi(sel, {}):
-			Sfx.play_ui("ui_confirm", -6.0)
-			_poner()
-			_abrir_banco())                         # recién comprada: sus piezas ahí mismo
+	_nota = K.texto("", 15, K.SUAVE, 500)
+	_nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_card.add_child(_nota)
+	_btn_buy = K.boton("COMPRAR", "moneda", Vector2(0, 43), "", 17)
+	_btn_buy.name = "DeFabrica"
+	_btn_buy.pressed.connect(func(): _comprar(false))
 	_card.add_child(_btn_buy)
-	_btn_piezas = K.boton("  CAMBIAR PIEZAS", "ajustes", Vector2(0, 48), "", 19)
-	_btn_piezas.pressed.connect(_abrir_banco)
+	_btn_armada = K.boton("COMPRAR", "moneda", Vector2(0, 43), "fuerte", 17)
+	_btn_armada.name = "ConMejoras"
+	_btn_armada.pressed.connect(func(): _comprar(true))
+	_card.add_child(_btn_armada)
+	_btn_piezas = K.boton("COMPRAR", "moneda", Vector2(0, 43), "fuerte", 17)
+	_btn_piezas.name = "Mejoras"
+	_btn_piezas.pressed.connect(_comprar_mejoras)
 	_card.add_child(_btn_piezas)
-	_btn_equip = K.boton("EQUIPAR", "listo", Vector2(0, 48), "fuerte", 19)
+	_btn_equip = K.boton("EQUIPAR", "listo", Vector2(0, 43), "", 18)
 	_btn_equip.pressed.connect(_poner)
 	_card.add_child(_btn_equip)
-	# fondo: munición
+	# abajo: las partes del arma (o BALAS) y lo que hay para esa parte
 	var bottom := PanelContainer.new()
 	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_left = 392
 	bottom.offset_right = -24
-	bottom.offset_top = -244
+	bottom.offset_top = -262
 	bottom.offset_bottom = -24
 	bottom.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.84), 2, K.LINEA, 1, 14, 8))
 	add_child(bottom)
 	var bv := VBoxContainer.new()
 	bv.add_theme_constant_override("separation", 2)
 	bottom.add_child(bv)
-	_ammo_note = Label.new()
-	_ammo_note.add_theme_font_size_override("font_size", 15)
-	_ammo_note.add_theme_color_override("font_color", MUTED)
-	bv.add_child(_ammo_note)
-	_ammo_view = SubViewportContainer.new()
-	_ammo_view.stretch = true
-	_ammo_view.custom_minimum_size = Vector2(0, 70)
-	bv.add_child(_ammo_view)
-	_avp = SubViewport.new()
-	_avp.own_world_3d = true
-	_avp.transparent_bg = true
-	_avp.msaa_3d = Viewport.MSAA_2X
-	_ammo_view.add_child(_avp)
-	_aroot = Node3D.new()
-	_avp.add_child(_aroot)
-	_acam = Camera3D.new()
-	_acam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	_acam.size = 1.5
-	_avp.add_child(_acam)
-	_acam.global_position = Vector3(0, 0.5, 3)
-	var env := WorldEnvironment.new()
-	env.set_meta("no_tech", true)
-	var e := Environment.new()
-	e.background_mode = Environment.BG_CLEAR_COLOR
-	env.environment = e
-	_avp.add_child(env)
+	bv.add_theme_constant_override("separation", 7)
+	_lugares = HBoxContainer.new()
+	_lugares.add_theme_constant_override("separation", 5)
+	bv.add_child(_lugares)
+	_tira = SafeScroll.new()
+	_tira.de_costado = true
+	_tira.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	bv.add_child(_tira)
+	_piezas = HBoxContainer.new()
+	_piezas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_piezas.add_theme_constant_override("separation", 6)
+	_tira.add_child(_piezas)
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 6)
 	bv.add_child(cols)
+	_balas = cols
 	for ty in Ammo.TYPE_ORDER:
 		var col := VBoxContainer.new()
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_theme_constant_override("separation", 2)
 		cols.add_child(col)
+		var ft := Control.new()                                # la foto de la tienda, con el color de su rareza
+		ft.custom_minimum_size = Vector2(0, 76)
+		ft.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ft.draw.connect(func(): RUI.pinta_objeto(ft, Rect2(Vector2.ZERO, ft.size), {"t": "supply", "id": "ammo:" + Ammo.item_id(sel, str(ty)), "n": 1}))
+		col.add_child(ft)
 		var nm := Label.new()
 		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		nm.add_theme_font_size_override("font_size", 17)
@@ -313,7 +345,7 @@ func _build_ui() -> void:
 		row.add_child(buy)
 		_tight(use)
 		_tight(buy)
-		_ammo_cols[ty] = {"name": nm, "info": info, "use": use, "buy": buy}
+		_ammo_cols[ty] = {"foto": ft, "name": nm, "info": info, "use": use, "buy": buy}
 		use.pressed.connect(func():
 			if rapida:
 				DOT.elegir_bala(sel, str(ty))
@@ -323,167 +355,34 @@ func _build_ui() -> void:
 			var pq: Array = DOT.paquete_bala(sel, str(ty)) if rapida else []
 			if DOT.comprar({DOT.id_bala(sel, str(ty)): int(pq[0])}, int(pq[1])) if rapida else Profile.buy_ammo(sel, str(ty)):
 				Sfx.play_ui("ui_confirm", -8.0))
-	_ammo_view.resized.connect(_layout_ammo)
-
-# ------------------------------------------------------------------------------------------------ escenario 3D
-
-func _build_stage() -> void:
-	var env := WorldEnvironment.new()
-	env.set_meta("no_tech", true)
-	var e := Environment.new()
-	e.background_mode = Environment.BG_CLEAR_COLOR
-	env.environment = e
-	_stage.add_child(env)
-	var floor_ := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	var bx := BoxShape3D.new()
-	bx.size = Vector3(8, 0.4, 8)
-	cs.shape = bx
-	cs.position.y = -0.2
-	floor_.add_child(cs)
-	_stage.add_child(floor_)
-	# plataforma blanca con su sombra (en el menú se permiten sombras: una mancha suave bajo el operador)
-	var pod := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 1.05
-	cm.bottom_radius = 1.1
-	cm.height = 0.12
-	cm.radial_segments = 40
-	pod.mesh = cm
-	pod.position.y = -0.06
-	_stage.add_child(pod)
-	var shadow := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(1.9, 1.9)
-	shadow.mesh = qm
-	shadow.rotation_degrees.x = -90
-	shadow.position.y = 0.01
-	var sm := StandardMaterial3D.new()
-	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	var gt := GradientTexture2D.new()
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5)
-	gt.fill_to = Vector2(1.0, 0.5)
-	var gr := Gradient.new()
-	gr.colors = PackedColorArray([Color(0, 0, 0, 0.32), Color(0, 0, 0, 0.0)])
-	gt.gradient = gr
-	sm.albedo_texture = gt
-	shadow.material_override = sm
-	shadow.set_meta("no_tech", true)
-	_stage.add_child(shadow)
-	_cam = Camera3D.new()
-	_cam.fov = 38.0
-	_cam.near = 0.05
-	_stage.add_child(_cam)
-	_op = Actor.new()
-	_op.name = "Operador"
-	_op.character_id = Settings.character_id
-	_op.team = 0
-	_op.laser_enabled = false
-	_stage.add_child(_op)
-	_op.global_position = Vector3(0, 0.05, 0)
-	_op.facing = 1.0
-	_op.aim_dir = Vector2(1, 0)
-	_build_tags()
-	LinedBake.style_tree(_stage)             # plataforma en línea (el operador y las etiquetas no se tocan)
-	_update_cam()
-
-func _update_cam() -> void:
-	if _cam == null:
-		return
-	var y := deg_to_rad(_yaw)
-	var p := deg_to_rad(_pitch)
-	var off := Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * _dist
-	_cam.global_position = _target + off
-	_cam.look_at(_target, Vector3.UP)
-	if _tags:
-		# los datos flotan del lado del arma que mira a +Z: al dar la vuelta quedan del otro lado y desaparecen
-		_tags.visible = off.normalized().z > 0.12
-
-func _zoom(d: float) -> void:
-	_dist = clampf(_dist + d, 0.7, 6.0)
-	_update_cam()
-
-func _focus_weapon() -> void:
-	var w := _op.weapon() if _op else null
-	_target = w.global_position if w else Vector3(0.4, 1.3, 0)
-	_dist = 1.6
-	_update_cam()
-
-func _focus_body() -> void:
-	_target = Vector3(0, 1.0, 0)
-	_dist = 3.5
-	_yaw = 14.0
-	_pitch = 6.0
-	_update_cam()
-
-func _gui_input(ev: InputEvent) -> void:
-	var local := get_local_mouse_position()
-	var in_stage := Rect2(Vector2(376, 14), size - Vector2(740, 258)).has_point(local)
-	if ev is InputEventMouseButton:
-		var mb := ev as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT:
-			_drag = mb.pressed and in_stage
-		elif in_stage and mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_zoom(-0.2)
-		elif in_stage and mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_zoom(0.2)
-	elif ev is InputEventMouseMotion and _drag:
-		var mm := ev as InputEventMouseMotion
-		_yaw -= mm.relative.x * 0.4
-		_pitch = clampf(_pitch + mm.relative.y * 0.25, -20.0, 60.0)
-		_update_cam()
-	elif ev is InputEventScreenTouch:
-		var st := ev as InputEventScreenTouch
-		if st.pressed:
-			_touches[st.index] = st.position
-		else:
-			_touches.erase(st.index)
-		_pinch0 = 0.0
-	elif ev is InputEventScreenDrag:
-		var sd := ev as InputEventScreenDrag
-		if not in_stage:
-			return
-		_touches[sd.index] = sd.position
-		if _touches.size() >= 2:
-			var pts: Array = _touches.values()
-			var d: float = (pts[0] as Vector2).distance_to(pts[1])
-			if _pinch0 > 0.0:
-				_zoom((_pinch0 - d) * 0.01)
-			_pinch0 = d
-		else:
-			_yaw -= sd.relative.x * 0.4
-			_pitch = clampf(_pitch + sd.relative.y * 0.25, -20.0, 60.0)
-			_update_cam()
 
 # ------------------------------------------------------------------------------------------------ selección
 
 func _set_class(c: String) -> void:
 	cls = c
-	var ws := _weapons_of(c)
+	var ws := _de_la_lista()
 	if ws.size() > 0:
 		_select(ws[0])
 
-## Las cifras del arma elegida, con las piezas que le pusiste.
-func _cifras() -> Dictionary:
-	var pz: Dictionary = TIENDA.piezas(sel)
+## Lo que muestra la lista: las de esa clase, o las tuyas (primero las puestas).
+func _de_la_lista() -> Array:
+	if cls != "mias":
+		return _weapons_of(cls)
+	var l: Array = Profile.owned.filter(func(i): return Firearm.all_stats().has(str(i)))
+	l.sort_custom(func(a, b): return [0 if _puesta(a) else 1, int(Firearm.all_stats()[a].price)] < [0 if _puesta(b) else 1, int(Firearm.all_stats()[b].price)])
+	return l
+
+## Las cifras del arma con esas piezas.
+func _cifras(pz: Dictionary) -> Dictionary:
 	return PZ.cifras(sel, pz) if not pz.is_empty() else Firearm.all_stats()[sel]
 
 func _select(id: String) -> void:
+	if id != sel:
+		_carro = {}
+		_lugar = ""
 	sel = id
-	cls = str(Firearm.all_stats()[id].get("class", cls))
-	# el operador sostiene el arma elegida
-	if _op:
-		for k in _op.weapons.keys():
-			(_op.weapons[k] as Node).queue_free()
-		_op.weapons.clear()
-		var slot := Profile.slot_for(id)
-		_op.give_weapon(slot, id)
-		PZ.poner(_op.weapons.get(slot), TIENDA.piezas(id))      # se la ve con las piezas que le pusiste
-		_op.equip(slot)
-		_op.inp.aim_snap = true
-		_op.inp.aim = Vector2(1, 0.0)
+	if cls != "mias" or not Profile.owned.has(id):
+		cls = str(Firearm.all_stats()[id].get("class", cls))
 	_refresh()
 
 func _refresh() -> void:
@@ -494,9 +393,10 @@ func _refresh() -> void:
 		(_tabs[c] as Button).button_pressed = c == cls
 	for ch in _list.get_children():
 		ch.queue_free()
-	for id in _weapons_of(cls):
+	for id in _de_la_lista():
 		_list.add_child(_fila(str(id)))
-	var s2: Dictionary = _cifras()
+	var ver := _ver()
+	var s2: Dictionary = _cifras(ver)
 	_title.text = str(s2.name)
 	_sub.text = "%s · %s · nivel %d" % [str(s2.get("caliber", "")), _cls_name(str(s2.get("class", ""))), int(s2.tier)]
 	for ch in _bars.get_children():
@@ -517,8 +417,10 @@ func _refresh() -> void:
 	]
 	var lleva := DOT.arma(Profile.slot_for(sel)) if rapida else str(Profile.equipped.get(Profile.slot_for(sel), ""))
 	var e2: Dictionary = Firearm.all_stats().get(lleva, {})
+	if not _carro.is_empty():                         # probando mejoras: contra ella misma como está ahora
+		e2 = _cifras(TIENDA.piezas(sel) if Profile.has_weapon(sel) else {})
 	var ref := []                                     # las mismas barras del arma que llevás puesta en ese lugar
-	if not e2.is_empty() and lleva != sel:
+	if not e2.is_empty() and (lleva != sel or not _carro.is_empty()):
 		var pe := maxf(float(e2.pellets), 1.0)
 		ref = [float(e2.damage) * pe / float(m.dmg), float(e2.rpm) / float(m.rpm), float(e2.damage) * pe * float(e2.rpm) / 60.0 / float(m.dps),
 			float(e2.range) / float(m.range), float(e2.mag) / float(m.mag), 1.0 - float(e2.reload) / float(m.reload) * 0.8,
@@ -526,22 +428,127 @@ func _refresh() -> void:
 	for k in rows.size():
 		_bars.add_child(_bar_row(str(rows[k][0]), str(rows[k][1]), clampf(float(rows[k][2]), 0.02, 1.0), clampf(float(ref[k]), 0.02, 1.0) if not ref.is_empty() else -1.0))
 	var owned := Profile.has_weapon(sel)
+	var mj := _mejoras()
+	var sola := int(Profile.weapon_price(sel))
+	var asi := sola + int(mj[0])
+	var lleno := not owned and Profile.stash_free() < 1
 	_btn_buy.visible = not owned
-	_btn_buy.text = ("  COMPRAR SOLA · %s CR" if Profile.credits >= int(s2.price) else "  SOLA CUESTA %s CR") % _fmt(int(s2.price))
+	_btn_buy.text = "  DE FÁBRICA · %s CR" % _fmt(sola)
 	_btn_buy.disabled = not Profile.can_buy_weapon(sel)
 	_btn_armada.visible = not owned
-	if not owned and Profile.stash_free() < 1:
-		_btn_buy.text = "  EL ALIJO ESTÁ LLENO"
-	_btn_piezas.visible = owned
+	_btn_armada.text = "  CON MEJORAS · %s CR" % _fmt(asi) if not _carro.is_empty() else "  CON MEJORAS"
+	_btn_armada.disabled = _carro.is_empty() or lleno or int(mj[1]) > 0 or Profile.credits < asi
+	_btn_piezas.visible = owned and not _carro.is_empty()
+	_btn_piezas.text = "  COMPRAR MEJORAS · %s CR" % _fmt(int(mj[0])) if int(mj[0]) > 0 else "  PONER · QUEDA EN ESTA ARMA"
+	_btn_piezas.disabled = int(mj[1]) > 0 or Profile.credits < int(mj[0])
 	_btn_equip.visible = owned
+	var falta: int = (int(mj[0]) if owned else (sola if _carro.is_empty() else asi)) - Profile.credits
+	_nota.text = "El alijo está lleno: vendé algo antes." if lleno else ("Una de las mejoras se vende desde el nivel %d." % int(mj[1]) if int(mj[1]) > 0 else ("Te faltan %s CR." % _fmt(falta) if falta > 0
+		else ("" if owned or not _carro.is_empty() else "Tocá una parte del arma para sumarle mejoras.")))
+	_nota.add_theme_color_override("font_color", K.ROJO if lleno or falta > 0 or int(mj[1]) > 0 else K.SUAVE)
+	_nota.visible = _nota.text != ""
 	var eq: bool = _puesta(sel)
-	if _hoja:
-		_hoja.get_node("Banco").refrescar()
-		(_hoja.find_child("Creditos", true, false) as Label).text = _credits.text
 	_btn_equip.text = "  EQUIPADA" if eq else "  EQUIPAR"
 	_btn_equip.disabled = eq
-	_fill_tags(s2)
-	_refresh_ammo()
+	_visor.lugar = _lugar
+	_visor.mostrar(sel, ver)
+	if _lugar != "" and not _lugar in PZ.lugares(sel):
+		_lugar = ""
+	_refresh_lugares(ver)
+	_balas.visible = _lugar == ""
+	_tira.visible = _lugar != ""
+	if _lugar == "":
+		_refresh_ammo()
+	else:
+		_refresh_piezas(ver)
+
+## BALAS y cada parte del arma: la prendida es la que se está mirando; un punto en las que tienen algo puesto.
+func _refresh_lugares(ver: Dictionary) -> void:
+	for c in _lugares.get_children():
+		c.queue_free()
+	for q in [""] + PZ.lugares(sel):
+		var on: bool = q == _lugar
+		var b := K.boton("BALAS" if q == "" else VISOR.corto(str(q)), "", Vector2(0, 38), "", 15)
+		b.name = "Lugar_" + (str(q) if q != "" else "balas")
+		b.clip_text = true
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st in ["normal", "hover"]:
+			b.add_theme_stylebox_override(st, K.caja(Color(K.FUERTE, 0.20) if on else Color(K.PIZARRA, 0.9), 7, K.FUERTE if on else (Color(K.AZUL, 0.75) if _carro.has(q) else K.LINEA), 1, 3, 4))
+		b.add_theme_color_override("font_color", K.FUERTE if on else (K.TEXTO if q == "" or ver.has(q) else K.SUAVE))
+		b.pressed.connect(func(): ver_lugar(str(q)))
+		_lugares.add_child(b)
+
+func _refresh_piezas(ver: Dictionary) -> void:
+	for c in _piezas.get_children():
+		_piezas.remove_child(c)
+		c.queue_free()
+	var mia := Profile.has_weapon(sel)
+	var suyas: Array = TIENDA.propias(sel)
+	var va := str(ver.get(_lugar, ""))
+	_tarjeta("Fabrica", "", "De fábrica", "Como viene, sin nada agregado." if not _lugar in ["laser", "lado", "abajo", "mira2", "kit", "edicion"] else "Sin nada puesto.", "PUESTA" if va == "" else "GRATIS", K.VERDE, va == "", false, func(): elegir_pieza(""))
+	var l: Array = PZ.para(sel, _lugar)
+	l.sort_custom(func(a, b): return [0 if a in suyas else (1 if Profile._stash_have("pz_" + a) > 0 else 2), int(PZ.ficha(a).precio)] < [0 if b in suyas else (1 if Profile._stash_have("pz_" + b) > 0 else 2), int(PZ.ficha(b).precio)])
+	for i in l:
+		var f := PZ.ficha(str(i))
+		var no: String = PZ.traba(ver, str(i))
+		var hay := Profile._stash_have("pz_" + str(i))
+		var pide: bool = not TIENDA.se_puede(sel, str(i))
+		var t := "%s CR" % _fmt(TIENDA.precio("pz_" + str(i)))
+		var c := K.FUERTE
+		if str(i) in suyas:
+			t = "PUESTA" if mia and va == i and not _carro.has(_lugar) else "TUYA"
+			c = K.VERDE
+		elif hay > 0:
+			t = "TENÉS %d SUELTA%s" % [hay, "S" if hay > 1 else ""]
+			c = K.VERDE
+		elif pide:
+			t = "NIVEL %d · %s" % [TIENDA.nivel_pide("pz_" + str(i)), t]
+			c = K.ROJO
+		if str(_carro.get(_lugar, "")) == i:
+			t = "ELEGIDA · " + t
+		_tarjeta(str(i), "pz_" + str(i), str(f.n), no if no != "" else str(f.d), t, c, va == i, no != "", func(): elegir_pieza(str(i)))
+	if _lugar == "carg" and mia:                               # los cargadores propios mejoran de a 20 %, aparte de la pieza
+		var lv := Profile.mag_level(sel)
+		var pr := int(Profile.MAG_PRICE[mini(lv + 1, 3)])
+		_tarjeta("Resorte", "pz_carg_amp", "Reforzados · %d de 3" % lv, "Cada nivel suma un 20 % de tiros a tus cargadores.", "AL MÁXIMO" if lv >= 3 else "COMPRAR · %s CR" % _fmt(pr), K.VERDE if lv >= 3 else K.FUERTE, false, lv >= 3 or Profile.credits < pr, func(): Profile.buy_mag(sel))
+	if _lugar == "laser" and mia and ver.has("laser"):
+		var verde := PZ.rayo_verde(sel, str(PZ.ficha(str(ver.laser)).get("rayo", "")) == "verde")
+		for c in ["rojo", "verde"]:
+			_tarjeta("rayo_" + c, "", "Rayo " + c, "De qué color tira el láser en esta arma.", "EN USO" if (c == "verde") == verde else "GRATIS", Color(0.95, 0.22, 0.16) if c == "rojo" else Color(0.25, 0.9, 0.35), (c == "verde") == verde, false, func():
+				Profile.selected["rayo:" + sel] = c
+				Profile.save()
+				_refresh())
+
+## Una pieza: foto con su rareza, nombre, qué hace y si es tuya o cuánto cuesta.
+func _tarjeta(nom: String, ic: String, tit: String, txt: String, pie: String, col: Color, on: bool, no: bool, toca: Callable) -> void:
+	var b := BaseButton.new()
+	b.name = "Pieza_" + nom
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(186, 168)
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	b.disabled = no
+	b.draw.connect(func():
+		var r := Rect2(Vector2.ZERO, b.size)
+		K.placa(b, r, Color(K.FUERTE, 0.12) if on else Color(K.PIZARRA, 0.92), K.FUERTE if on else K.LINEA, 2.0 if on else 1.0)
+		var f := Rect2(9, 9, r.size.x - 18, 62)
+		if ic != "":
+			RUI.pinta_objeto(b, f, {"t": "supply", "id": ic, "n": 1}, false, false, no)
+		elif nom.begins_with("rayo_"):
+			K.bloque(b, f, Color(0.05, 0.06, 0.08))
+			K.bloque(b, Rect2(f.position.x + 14, f.get_center().y - 1.5, f.size.x - 28, 3), col)
+		else:
+			var t := K.arma(sel)
+			K.bloque(b, f, Color(0.05, 0.06, 0.08))
+			if t:
+				var k := minf(f.size.x / t.get_width(), f.size.y / t.get_height()) * 0.92
+				b.draw_texture_rect(t, Rect2(f.get_center() - t.get_size() * k * 0.5, t.get_size() * k), false)
+		K.pinta(b, tit, Vector2(10, 91), 17 if K.letra(700).get_string_size(tit, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x < r.size.x - 18 else 14, K.TEXTO if not no else K.SUAVE, 0, 700, false)
+		b.draw_multiline_string(K.letra(500), Vector2(10, 108), txt, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 18, 13, 3, K.SUAVE)
+		K.pinta(b, pie, Vector2(10, r.size.y - 9), 16, col, 0, 700, false))
+	b.pressed.connect(func():
+		Sfx.play_ui("ui_click", -14.0)
+		toca.call())
+	_piezas.add_child(b)
 
 ## Una fila de la lista: foto de costado, nombre, calibre y precio (o si ya es tuya).
 func _fila(id: String) -> Button:
@@ -643,14 +650,13 @@ static func _fmt(n: int) -> String:
 
 func _refresh_ammo() -> void:
 	var owned := Profile.has_weapon(sel)
-	var cal := Ammo.caliber_key(sel)
-	_ammo_note.text = ("MUNICIÓN PARA %s · %s" % ["PARTIDAS RÁPIDAS" if rapida else "LA EXTRACCIÓN", str(Ammo.data().calibers[cal].name)]) + ("" if owned else "   —   Comprá el arma para poder comprar su munición")
 	for t in Ammo.TYPE_ORDER:
 		var c: Dictionary = _ammo_cols[t]
 		var it := Ammo.item(sel, t)
 		var m := Ammo.mods(sel, t)
 		(c.name as Label).text = str(m.name)
-		(c.info as Label).text = "%s CR · caja de %d\ntenés %d" % [_fmt(int(it.price)), int(it.box), Profile.rounds(sel, t)]
+		(c.foto as Control).queue_redraw()
+		(c.info as Label).text = "%s CR · %d balas · tenés %d" % [_fmt(int(it.price)), int(it.box), Profile.rounds(sel, t)]
 		var buy := c.buy as Button
 		buy.text = "COMPRAR"
 		buy.disabled = not Profile.can_buy_ammo(sel, t)
@@ -658,160 +664,10 @@ func _refresh_ammo() -> void:
 			var pq: Array = DOT.paquete_bala(sel, t)
 			buy.visible = t != "std"
 			buy.disabled = not owned or Profile.credits < int(pq[1])
-			(c.info as Label).text = "de siempre\nno se acaba" if t == "std" else "%s CR · %d balas\ntenés %d" % [_fmt(int(pq[1])), int(pq[0]), DOT.hay(DOT.id_bala(sel, t))]
+			(c.info as Label).text = "no se acaba" if t == "std" else "%s CR · %d balas · tenés %d" % [_fmt(int(pq[1])), int(pq[0]), DOT.hay(DOT.id_bala(sel, t))]
 		buy.tooltip_text = str(m.text)
 		var use := c.use as Button
 		var chosen: bool = (DOT.bala(sel, false) if rapida else Profile.ammo_type(sel)) == t
 		use.text = "EN USO" if chosen else "USAR"
 		use.disabled = chosen or not owned or (rapida and t != "std" and DOT.hay(DOT.id_bala(sel, t)) < 1)
 		(c.name as Label).tooltip_text = str(m.text)
-	_load_cartridges(cal)
-
-func _load_cartridges(cal: String) -> void:
-	for ch in _aroot.get_children():
-		_aroot.remove_child(ch)
-		ch.queue_free()
-	var c: Dictionary = Ammo.data().calibers[cal]
-	var k := 1.0 / (float(c.oal) * 0.001)           # todos los cartuchos se ven a la misma altura
-	for ty in Ammo.TYPE_ORDER:
-		var path := "res://assets/ammo/cartridges/%s_%s.glb" % [cal, ty]
-		if not ResourceLoader.exists(path):
-			continue
-		# dos por tipo: uno parado (la vaina) y uno tumbado con la punta de frente, para distinguir hueca / flor / perforante / trazante
-		for lying in [false, true]:
-			var n := (load(path) as PackedScene).instantiate() as Node3D
-			n.scale = Vector3.ONE * k
-			n.name = "%s_%s" % ["l" if lying else "c", str(ty)]
-			_aroot.add_child(n)
-			_ink(n)
-			if lying:
-				n.rotation_degrees = Vector3(0, 38, 90)
-	_layout_ammo()
-
-func _layout_ammo() -> void:
-	if _acam == null or _ammo_view == null:
-		return
-	var n := Ammo.TYPE_ORDER.size()
-	var sz := _ammo_view.size
-	if sz.x < 10 or sz.y < 10:
-		return
-	_acam.size = 1.3
-	var step := _acam.size * sz.x / sz.y / float(n)
-	for ch in _aroot.get_children():
-		var ty := str(ch.name).substr(2)
-		var idx := Ammo.TYPE_ORDER.find(ty)
-		var cx := (float(idx) - float(n - 1) * 0.5) * step
-		if str(ch.name).begins_with("l_"):
-			ch.position = Vector3(cx + step * 0.38, 0.2, 0.3)      # tumbado: el pie queda a la derecha, la punta mira a la cámara
-		else:
-			ch.position = Vector3(cx - step * 0.22, 0.0, 0.0)
-	_acam.global_position = Vector3(0.0, 0.5, 3.0)
-
-# ------------------------------------------------------------------------------------------------ datos flotantes
-
-func _build_tags() -> void:
-	_tags = Node3D.new()
-	_tags.set_meta("no_tech", true)
-	_stage.add_child(_tags)
-	# [clave, posición del cartel relativa al arma, ancla en el arma (relativa), tamaño]
-	var defs := [["dmg", Vector3(0.62, 0.62, 0.0), Vector3(0.3, 0.03, 0), 1.35], ["range", Vector3(0.95, 0.12, 0.0), Vector3(0.35, 0.0, 0), 1.0],
-		["dps", Vector3(-0.35, 0.78, 0.0), Vector3(-0.05, 0.04, 0), 1.2], ["rpm", Vector3(0.62, -0.5, 0.0), Vector3(0.1, -0.03, 0), 1.0],
-		["mag", Vector3(-0.1, -0.62, 0.0), Vector3(0.0, -0.12, 0), 1.0], ["reload", Vector3(-0.7, -0.3, 0.0), Vector3(-0.1, -0.08, 0), 1.0]]
-	for d in defs:
-		var cap := Label3D.new()
-		cap.pixel_size = 0.0013 * float(d[3])
-		cap.font_size = 40
-		cap.font = K.letra(600)
-		cap.modulate = MUTED
-		cap.double_sided = false
-		cap.outline_size = 6
-		cap.outline_modulate = Color(0.03, 0.04, 0.055, 0.95)
-		cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		cap.set_meta("no_tech", true)
-		_tags.add_child(cap)
-		var val := Label3D.new()
-		val.pixel_size = 0.0021 * float(d[3])
-		val.font_size = 72
-		val.font = K.letra(700)
-		val.modulate = INK
-		val.double_sided = false
-		val.outline_size = 8
-		val.outline_modulate = Color(0.03, 0.04, 0.055, 0.95)
-		val.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_tags.add_child(val)
-		var line := MeshInstance3D.new()
-		line.mesh = ImmediateMesh.new()
-		var lm := StandardMaterial3D.new()
-		lm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		lm.albedo_color = INK
-		line.material_override = lm
-		line.set_meta("no_tech", true)
-		_tags.add_child(line)
-		_tag_nodes.append({"key": d[0], "pos": d[1], "anchor": d[2], "cap": cap, "val": val, "line": line})
-
-func _fill_tags(s: Dictionary) -> void:
-	var pel := int(s.pellets)
-	var dps := float(s.damage) * float(pel) * float(s.rpm) / 60.0
-	var txt := {
-		"dmg": ["DAÑO", ("%d×%d" % [int(s.damage), pel]) if pel > 1 else str(int(s.damage))],
-		"range": ["ALCANCE", "%d m" % int(s.range)],
-		"dps": ["PODER DE FUEGO", "%d" % int(dps)],
-		"rpm": ["CADENCIA", "%d/min" % int(s.rpm)],
-		"mag": ["CARGADOR", str(int(s.mag))],
-		"reload": ["RECARGA", "%.1f s" % float(s.reload)]}
-	for t in _tag_nodes:
-		(t.cap as Label3D).text = txt[t.key][0]
-		(t.val as Label3D).text = txt[t.key][1]
-
-func _process(_delta: float) -> void:
-	if _tags == null or _op == null:
-		return
-	var w := _op.weapon()
-	if w == null:
-		return
-	var c := w.global_position
-	for t in _tag_nodes:
-		var p: Vector3 = c + (t.pos as Vector3) * 0.8
-		(t.cap as Label3D).global_position = p + Vector3(0, 0.118, 0.05)
-		(t.val as Label3D).global_position = p + Vector3(0, 0.0, 0.05)
-		(t.cap as Label3D).offset = Vector2(0, 0)
-		var im := (t.line as MeshInstance3D).mesh as ImmediateMesh
-		im.clear_surfaces()
-		im.surface_begin(Mesh.PRIMITIVE_LINES)
-		var a: Vector3 = c + (t.anchor as Vector3)
-		var mid := Vector3(p.x, p.y - 0.062, 0.05)
-		im.surface_add_vertex(a)
-		im.surface_add_vertex(mid)
-		im.surface_add_vertex(mid)
-		im.surface_add_vertex(mid + Vector3(0.3 if (t.pos as Vector3).x > -0.2 else -0.0, 0, 0))
-		im.surface_end()
-
-## Los cartuchos van en línea: tono plano por pieza (latón claro, cobre medio, punta oscura) y contorno de tinta.
-func _ink(n: Node3D) -> void:
-	n.set_meta("no_tech", true)
-	var sh := load("res://systems/ui/ink_line.gdshader") as Shader
-	for m in n.find_children("*", "MeshInstance3D", true, false):
-		var mi := m as MeshInstance3D
-		for i in mi.mesh.get_surface_count():
-			var src := mi.mesh.surface_get_material(i) as BaseMaterial3D
-			var lum := 0.85
-			if src:
-				var c := src.albedo_color
-				lum = clampf(c.r * 0.3 + c.g * 0.59 + c.b * 0.11, 0.0, 1.0)
-				lum = 0.45 + lum * 0.5
-			var sm := ShaderMaterial.new()
-			sm.shader = sh
-			sm.set_shader_parameter("tone", lum)
-			# color sólido de la pieza: latón dorado, cobre rojizo o punta gris azulada, según su color original
-			var tint := Color(0.86, 0.72, 0.38)
-			if src:
-				var oc := src.albedo_color
-				var mx := maxf(oc.r, maxf(oc.g, oc.b))
-				var mn := minf(oc.r, minf(oc.g, oc.b))
-				if mx - mn < 0.12:
-					tint = Color(0.62, 0.66, 0.74) if mx > 0.35 else Color(0.40, 0.42, 0.50)       # punta de plomo / acero
-				elif oc.r > oc.g * 1.5:
-					tint = Color(0.88, 0.45, 0.26)                                                      # cobre
-			sm.set_shader_parameter("tint", tint)
-			sm.set_shader_parameter("tone", clampf(lum * 1.15, 0.0, 1.0))
-			mi.set_surface_override_material(i, sm)

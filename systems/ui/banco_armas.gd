@@ -1,7 +1,7 @@
 extends HBoxContainer
 ## BANCO DE ARMAS (hoja ARMAS del alijo): a la izquierda tus armas, en el medio el arma tal como queda y sus lugares (mira, boca, cañón, empuñadura, riel, cargador,
 ## culata y balas), a la derecha qué hay para ese lugar. Tocar una pieza la prueba puesta y muestra qué cambia; el botón la compra, la pone o la saca.
-## Con un arma que todavía no es tuya (`nueva`, desde la ARMERÍA) se arma ANTES de comprar, como en Black Veil: se tocan las piezas, se ve cómo queda y cuánto suma
+## Con un arma que todavía no es tuya (`nueva`) se arma ANTES de comprar, como en Black Veil: se tocan las piezas, se ve cómo queda y cuánto suma
 ## todo, y se compra sola o así. Al comprarla queda puesta y el banco sigue abierto.
 ## Sin class_name (paquete de código).
 
@@ -13,6 +13,8 @@ const PZ := preload("res://systems/actor/piezas.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const DOTACION := preload("res://systems/modes/dotacion.gd")
+const VISOR := preload("res://systems/ui/visor_arma.gd")
+const MIRA := preload("res://systems/ui/por_la_mira.gd")
 const TIPOS := ["hp", "std", "fl", "tr", "in", "ap"]          ## por nivel
 
 var arma := ""
@@ -28,19 +30,7 @@ var _lugares: HBoxContainer
 var _cifras: GridContainer
 var _tit: Label
 var _tit2: Label
-var _vp: SubViewport
-var _cam: Camera3D
-var _mod: Node3D
-var _eje: Node3D
-var _hecho := ""
-var _yaw := 0.0
-var _alto := 0.0
-var _toca := false
-var _foco := Vector3.ZERO
-var _foco_a := Vector3.ZERO
-var _zoom := 1.0
-var _zoom_a := 1.0
-var _largo := 0.8
+var _visor
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 10)
@@ -71,23 +61,20 @@ func _ready() -> void:
 	m.add_child(_tit)
 	_tit2 = K.texto("", 16, K.SUAVE, 500)
 	m.add_child(_tit2)
-	var svc := SubViewportContainer.new()
-	svc.stretch = true
-	svc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	svc.gui_input.connect(_girar)
-	m.add_child(svc)
-	_vp = SubViewport.new()
-	_vp.own_world_3d = true
-	_vp.transparent_bg = true
-	_vp.msaa_3d = Viewport.MSAA_4X
-	svc.add_child(_vp)
-	_cam = Camera3D.new()
-	_cam.fov = 16.0
-	_cam.near = 0.05
-	_cam.position = Vector3(0, 0, 3.6)
-	_vp.add_child(_cam)
-	_eje = Node3D.new()
-	_vp.add_child(_eje)
+	_visor = VISOR.new()
+	_visor.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_visor.carteles = true                                 # tocar una parte del arma es lo mismo que tocar su casilla
+	_visor.toco.connect(func(q: String):
+		lugar = q
+		_prueba = ""
+		_toco_lugar = true
+		refrescar())
+	m.add_child(_visor)
+	if MIRA.se_puede():
+		var bm := K.boton("POR LA MIRA", "mira", Vector2(176, 46), "", 18)      # con lo que estés probando, sin comprarlo
+		bm.name = "PorLaMira"
+		bm.pressed.connect(func(): MIRA.abrir(get_tree(), arma, _viendo))
+		_visor.add_child.call_deferred(bm)
 	_lugares = HBoxContainer.new()
 	_lugares.add_theme_constant_override("separation", 6)
 	m.add_child(_lugares)
@@ -145,27 +132,6 @@ func elegir(id: String) -> void:
 	arma = id
 	_prueba = ""
 	refrescar()
-
-func _process(dt: float) -> void:
-	if not is_visible_in_tree():
-		return
-	if not _toca and _prueba == "":
-		_yaw = lerpf(_yaw, sin(Time.get_ticks_msec() * 0.0004) * 0.22, minf(dt * 1.6, 1.0))
-		_alto = lerpf(_alto, 0.10, minf(dt * 1.6, 1.0))
-	_foco = _foco.lerp(_foco_a, minf(dt * 5.0, 1.0))
-	_zoom = lerpf(_zoom, _zoom_a, minf(dt * 5.0, 1.0))
-	_eje.rotation = Vector3(_alto, _yaw, 0)
-	var asp := float(_vp.size.x) / maxf(_vp.size.y, 1.0)
-	var ancho := _largo * 1.12 / _zoom
-	_cam.position = Vector3(0, 0, maxf(ancho / asp, ancho * 0.32) * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)))
-	_eje.position = -(_eje.basis * _foco)
-
-func _girar(ev: InputEvent) -> void:
-	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-		_toca = ev.pressed
-	elif ev is InputEventMouseMotion and _toca:
-		_yaw += ev.relative.x * 0.008
-		_alto = clampf(_alto + ev.relative.y * 0.006, -0.9, 0.9)
 
 # ------------------------------------------------------------------------------------------------ dibujo
 
@@ -278,50 +244,15 @@ func _comprar(pz: Dictionary) -> void:
 func _orden(id) -> Array:
 	return [0 if Profile.equipped.get("primary") == id else (1 if Profile.equipped.get("secondary") == id else 2), str(Firearm.all_stats()[id].get("class", "")), str(id)]
 
+var _viendo := {}
 func _mostrar(pz: Dictionary) -> void:
-	var k := PZ.id_arma(arma, pz)
-	var m: Dictionary = PZ.montaje(arma, pz)
-	if k != _hecho:
-		var otra := _hecho.get_slice("+", 0) != k.get_slice("+", 0)
-		_hecho = k
-		if _mod:
-			_mod.queue_free()
-		_mod = PZ.copia_de(arma, pz)
-		_mod.rotation.y = PI * 0.5
-		_eje.add_child(_mod)
-		var box := AABB()
-		var uno := true
-		for mi: MeshInstance3D in _mod.find_children("*", "MeshInstance3D", true, false):
-			if mi.mesh == null or not mi.visible:
-				continue
-			var x := _mod.transform
-			var p: Node = mi
-			var y := Transform3D()
-			while p != _mod:
-				y = (p as Node3D).transform * y
-				p = p.get_parent()
-			var bb: AABB = x * y * mi.get_aabb()
-			box = bb if uno else box.merge(bb)
-			uno = false
-		_largo = maxf(box.size.x, 0.25)
-		_mod.set_meta("centro", box.get_center())
-		if otra:
-			_foco = box.get_center()
-	var c: Vector3 = _mod.get_meta("centro")
-	_foco_a = c
-	_zoom_a = 1.0
+	_viendo = pz.duplicate()
+	_visor.lugar = lugar if _toco_lugar else ""
+	_visor.mostrar(arma, pz)
 	if _prueba != "" or (lugar in pz and _toco_lugar):                 # se acerca a lo que se está mirando
-		var v := Vector3(0, 0, 0)
-		match lugar:
-			"mira", "mira2": v = Vector3(0, float(m.riel[0]) + 0.03, (float(m.riel[1]) + float(m.riel[2])) * 0.5) if m.has("riel") else v
-			"boca", "cano": v = Vector3(0, float(m[lugar if m.has(lugar) else "boca"][0]), float(m[lugar if m.has(lugar) else "boca"][1]))
-			"abajo": v = Vector3(0, float(m.abajo[0]) - 0.03, float(m.abajo[1])) if m.has("abajo") else v
-			"lado": v = Vector3(0, float(m.lado[1]), float(m.lado[2])) if m.has("lado") else v
-			"carg": v = Vector3(float(m.carg[0]), float(m.carg[1]), float(m.carg[2])) if m.has("carg") else v
-			"culata": v = Vector3(0, float(m.culata[0]), float(m.culata[1])) if m.has("culata") else v
-		if v != Vector3.ZERO:
-			_foco_a = (_mod.basis * v).lerp(c, 0.35)
-			_zoom_a = 1.7
+		_visor.enfocar(lugar)
+	else:
+		_visor.entera()
 var _toco_lugar := false
 
 func _chip(q: String, pz: Dictionary) -> Control:

@@ -18,7 +18,8 @@ const BAD := Color(1.0, 0.42, 0.32)
 static func box(c: Color, radius := 3, border := Color(0, 0, 0, 0), bw := 0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = c
-	sb.set_corner_radius_all(mini(radius, 3))
+	sb.set_corner_radius_all(radius if radius < 3 else 7)
+	sb.corner_detail = 1                                   # esquina cortada: el estilo de todos los menús (systems/ui/kit_ui.gd)
 	sb.border_color = border
 	sb.set_border_width_all(mini(bw, 1) if border != ACCENT else bw)
 	sb.content_margin_left = 14

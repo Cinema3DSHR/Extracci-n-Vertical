@@ -136,14 +136,14 @@ class Tapa extends Control:
 	var _t: Texture2D                      ## guardada: si no, se libera antes de dibujarse y queda en blanco
 	func _draw() -> void:
 		var r := Rect2(Vector2.ZERO, size)
-		draw_rect(r, K.PIZARRA)
+		K.placa(self, r, K.PIZARRA)
 		var f := "res://systems/ui/fotos/%s.webp" % c.foto
 		if ResourceLoader.exists(f):                       # recortada a lo ancho; apagada mientras no haya nada
 			_t = load(f)
 			var t := _t
 			var al := t.get_width() * size.y / maxf(size.x, 1.0)
-			draw_texture_rect_region(t, r, Rect2(0, (t.get_height() - al) * 0.5, t.get_width(), al), Color(1, 1, 1) if n > 0 else Color(0.32, 0.34, 0.38))
-		draw_rect(Rect2(0, size.y - 62, size.x, 62), Color(K.NOCHE, 0.78))
+			K.recorte(self, t, K.contorno(r), r, Rect2(0, (t.get_height() - al) * 0.5, t.get_width(), al), Color(1, 1, 1) if n > 0 else Color(0.32, 0.34, 0.38))
+		draw_colored_polygon(K.contorno(Rect2(0, size.y - 62, size.x, 62), K.CORTE, false, true), Color(K.NOCHE, 0.78))
 		K.pinta_icono(self, c.ico, Vector2(32, size.y - 31), 32, K.FUERTE if n > 0 else K.SUAVE)
 		K.pinta(self, c.n, Vector2(60, size.y - 27), 28, K.TEXTO, 0, 800, false)
 		K.pinta(self, c.lema, Vector2(60, size.y - 9), 14, K.SUAVE, 0, 500, false)
@@ -157,8 +157,7 @@ class Cosa extends Control:
 	func _draw() -> void:
 		var hay := Profile._stash_have(id)
 		var ok := hay >= n
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.95))
-		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(K.VERDE if ok else K.LINEA, 0.6 if ok else 0.25), false, 1.0)
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.95), Color(K.VERDE if ok else K.LINEA, 0.6 if ok else 0.25))
 		var t := RUI.icono(id)
 		if t != null:
 			var e := minf((size.x - 16.0) / t.get_width(), 44.0 / t.get_height())

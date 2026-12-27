@@ -1,5 +1,19 @@
 # Registro de cambios
 
+## 0.99.16 Menús nuevos, tu operador en la portada y la Armería con el arma sola (27/12/2026)
+Dueño, con una imagen de cómo lo quiere: «meter este estilo; al fondo sigue la torre nada más, y sobre el piso nuestro operador equipado como lo tenemos»; «ver sólo el arma, la doy vuelta, y que se vea cómo se mira por la mira sin
+ir a probar»; «si toco el cañón, abajo deberían salir los cañones… y debería salir comprar así con mejoras y de fábrica»; «¿por qué se siguen viendo las balas feas?».
+- **Estilo de todos los menús** (`kit_ui.gd`, `ui_theme.gd`): esquinas cortadas, y resplandor en las tarjetas que importan. Sale de `K.caja`, `K.placa`, `K.recorte` y `K.barra`; ninguna pantalla lo hace por su cuenta. Logo nuevo (`tools/ui/logo.py`).
+- **Portada**: la torre de fondo, siempre y entera (cartel y piso), y **tu operador parado adelante** con lo que lleva a la extracción, su arma y su reflejo (`operador_portada.gd`); tocarlo abre PREPARAR EQUIPO. Barra de arriba con su cara, nombre,
+  nivel y créditos; campana con avisos de verdad (refugio, encargo listo, sin arma). Las fotos que rotaban salieron. El sobre de la imagen del dueño no se puso: no hay correo en el juego.
+- **MI EQUIPO de las partidas rápidas** ya existía pero sólo se veía en el último paso: ahora está en la portada y arriba en los cuatro pasos. Se entra con lo que tenés y con lo que compres, y no se pierde.
+- **Armería: el arma sola** (`visor_arma.gd`): se gira para cualquier lado, se acerca hasta seis veces y cada parte dice qué lleva. **Tocar una parte muestra abajo todo lo que va ahí**: la de fábrica, las tuyas y las que se venden. Tocar una la prueba
+  puesta, con las cifras comparadas. Un arma nueva se compra DE FÁBRICA o CON MEJORAS; a una tuya se le compran sólo las mejoras elegidas. Lista MIS ARMAS. Salieron ARMAR Y COMPRAR y CAMBIAR PIEZAS.
+- **POR LA MIRA** (`por_la_mira.gd`): los mismos brazos, arma y lente de la partida en un polígono, con un rival a 10, 25, 50 o 100 m. Sirve con piezas sin comprar, y también está en el banco de piezas. Necesita el paquete de 1.ª persona.
+- **Balas**: la Armería usa las mismas fotos de la tienda. Se borraron los 76 cartuchos de tono plano (`assets/ammo/cartridges`, 2,9 MB) y su generador.
+- Prueba: `tests/flujo.tscn` compra tocando las partes del arma, de fábrica, con mejoras y para una propia.
+- **Verificado en el contenedor. Sin probar en el teléfono** (falta medir cuánto cuesta la portada con el operador en 3D).
+
 ## 0.99.15 Encargos, refugio, equipo prestado, informe de muerte y curaciones (27/12/2026)
 Dueño: «me gustaron la 1, la 2, la 3 y la 5… un cartel nomás que diga médico… que sea así atractivo»; «la venda es para evitar que yo me muera, no para curarme».
 - **ENCARGOS** (`systems/modes/encargos.gd`, `systems/ui/encargos_ui.gd`, `data/encargos.json`): cinco personas y 29 encargos con premio en plata, experiencia y equipo. Los cinco del CONTACTO enseñan el juego y presentan

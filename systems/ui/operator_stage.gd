@@ -3,6 +3,7 @@ extends SubViewportContainer
 ## Operador de pie en una plataforma blanca (3D real, como en la Armería): se le pone un arma en la mano o se lo deja sin nada.
 ## Sirve para la pantalla de equipo y para el panel de heridas. Arrastrar gira la cámara.
 
+var plataforma := true               ## false: parado sobre lo que haya detrás (la portada), sin el disco blanco
 var vp: SubViewport
 var op: Actor
 var _cam: Camera3D
@@ -44,10 +45,11 @@ func _ready() -> void:
 	cm.radial_segments = 48
 	pod.mesh = cm
 	pod.position.y = -0.05
+	pod.visible = plataforma
 	vp.add_child(pod)
 	var shadow := MeshInstance3D.new()
 	var qm := QuadMesh.new()
-	qm.size = Vector2(1.8, 1.8)
+	qm.size = Vector2(1.8, 1.8) if plataforma else Vector2(1.5, 1.5)
 	shadow.mesh = qm
 	shadow.rotation_degrees.x = -90
 	shadow.position.y = 0.01
@@ -59,7 +61,7 @@ func _ready() -> void:
 	gt.fill_from = Vector2(0.5, 0.5)
 	gt.fill_to = Vector2(1.0, 0.5)
 	var gr := Gradient.new()
-	gr.colors = PackedColorArray([Color(0, 0, 0, 0.32), Color(0, 0, 0, 0.0)])
+	gr.colors = PackedColorArray([Color(0, 0, 0, 0.32 if plataforma else 0.5), Color(0, 0, 0, 0.0)])
 	gt.gradient = gr
 	sm.albedo_texture = gt
 	shadow.material_override = sm

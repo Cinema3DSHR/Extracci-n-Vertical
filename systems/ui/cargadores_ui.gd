@@ -168,7 +168,7 @@ class Bala extends BaseButton:
 		var r := Rect2(Vector2.ZERO, size)
 		draw_rect(r, Color(K.FUERTE, 0.17) if on else Color(K.PIZARRA, 0.9))
 		draw_rect(r.grow(-0.5), K.FUERTE if on else Color(K.LINEA, 0.25), false, 2.0 if on else 1.0)
-		draw_rect(Rect2(0, 0, 4, size.y), RUI.COL[RUI.nivel(id)].lightened(0.25))
+		K.barra(self, size.y, RUI.COL[RUI.nivel(id)].lightened(0.25), 4.0)
 		K.pinta(self, PZ.nombre_bala(arma, tipo), Vector2(11, 20), 15, K.FUERTE if on else K.TEXTO, 0, 700, false)
 		K.pinta(self, "%d en el alijo" % hay if hay > 0 else "no tenés", Vector2(11, 40), 14, K.SUAVE if hay > 0 else Color(K.ROJO, 0.9), 0, 500, false)
 

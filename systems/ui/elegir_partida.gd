@@ -171,7 +171,7 @@ func _cabeza() -> void:
 	_pon(b, Vector2(MARGEN, 24), self)
 	_pon(K.texto("PARTIDAS RÁPIDAS", 30, K.AZUL, 800), Vector2(MARGEN + 72, 28), self)
 	var x := MARGEN + 72 + K.letra(800).get_string_size("PARTIDAS RÁPIDAS", HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x + 28.0
-	var w := minf((_tam.x - MARGEN - 150.0 - x) / 4.0, 236.0)
+	var w := minf((_tam.x - MARGEN - 318.0 - x) / 4.0, 236.0)
 	_pasos = []
 	for i in 4:
 		var p := Paso.new()
@@ -185,7 +185,13 @@ func _cabeza() -> void:
 		_pasos.append(p)
 	_azar = K.boton("AL AZAR", "cambiar", Vector2(134, 48), "", 18)
 	_azar.pressed.connect(func(): azar.emit())
-	_pon(_azar, Vector2(_tam.x - MARGEN - 134, 24), self)
+	_pon(_azar, Vector2(_tam.x - MARGEN - 134 - 160, 24), self)
+	var q := K.boton("MI EQUIPO", "fusil", Vector2(152, 48), "", 18)               # en todos los pasos (dueño 27/12/2026: «¿puedo equiparme con lo que tengo o sólo en extracción?»)
+	q.name = "MiEquipoArriba"
+	for st in ["normal", "hover"]:
+		q.add_theme_stylebox_override(st, K.caja(Color(K.AZUL, 0.16 if st == "normal" else 0.28), 8, Color(K.AZUL, 0.7), 1, 10))
+	q.pressed.connect(func(): equipo.emit())
+	_pon(q, Vector2(_tam.x - MARGEN - 152, 24), self)
 
 func _ver_pasos() -> void:
 	for p in _pasos:
@@ -522,7 +528,7 @@ class Paso extends BaseButton:
 		var act: bool = i == yo.etapa
 		var ya: bool = i <= yo._hecho and not act
 		var col := K.FUERTE if act else (K.TEXTO if ya else Color(K.SUAVE, 0.55))
-		draw_rect(Rect2(Vector2.ZERO, size), K.NOCHE.lerp(K.FUERTE, 0.16) if act else (Color(0.12, 0.15, 0.19) if ya and is_hovered() else Color(K.NOCHE, 0.86)))
+		K.placa(self, Rect2(Vector2.ZERO, size), K.NOCHE.lerp(K.FUERTE, 0.16) if act else (Color(0.12, 0.15, 0.19) if ya and is_hovered() else Color(K.NOCHE, 0.86)))
 		draw_rect(Rect2(0, size.y - 3, size.x, 3), K.FUERTE if act else (Color(K.FUERTE, 0.45) if ya else Color(K.LINEA, 0.16)))
 		var c := Vector2(24, size.y * 0.5 - 1)
 		if act:
@@ -563,7 +569,7 @@ class Tarjeta extends BaseButton:
 		pressed.connect(func(): Sfx.play_ui("ui_click", -10.0))
 	func borde(act: bool) -> void:
 		var toca := is_pressed() or is_hovered()
-		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), K.FUERTE if act else (Color(K.FUERTE, 0.55) if toca else K.LINEA), false, 2.0 if act else 1.0)
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0), K.FUERTE if act else (Color(K.FUERTE, 0.55) if toca else K.LINEA), 2.0 if act else 1.0)
 
 ## Un modo: icono, nombre, en cuántos mapas se juega y de qué se trata.
 class Modo extends Tarjeta:
@@ -574,9 +580,9 @@ class Modo extends Tarjeta:
 		var ic := str(d.get("icono", ""))
 		if K.icono(ic) == null and not K.LAM.has(ic):
 			ic = "apuntar"
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.115, 0.135, 0.16, 0.96) if is_pressed() or is_hovered() else Color(K.PIZARRA, 0.94))
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(0.115, 0.135, 0.16, 0.96) if is_pressed() or is_hovered() else Color(K.PIZARRA, 0.94))
 		K.pinta_icono(self, ic, Vector2(size.x - size.y * 0.42, size.y * 0.52), size.y * 0.82, Color(K.TEXTO, 0.045))
-		draw_rect(Rect2(0, 0, 4, size.y), K.FUERTE if act else Color(K.FUERTE, 0.35))
+		K.barra(self, size.y, K.FUERTE if act else Color(K.FUERTE, 0.35), 4.0)
 		var alta := size.y >= 150.0                       # con lugar, abajo: dónde se juega y cuántos entran
 		var y := 14.0 if alta else 9.0
 		K.pinta_icono(self, ic, Vector2(38, y + 18), 36, K.FUERTE)
@@ -652,15 +658,15 @@ class Mapa extends Tarjeta:
 		var modo: String = yo.ops.modo
 		var act: bool = yo._hecho >= 2 and id == str(yo.ops.c().mapa)
 		var fh := size.y - INFO
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.115, 0.135, 0.16, 0.97) if is_pressed() or is_hovered() else Color(K.PIZARRA, 0.96))
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(0.115, 0.135, 0.16, 0.97) if is_pressed() or is_hovered() else Color(K.PIZARRA, 0.96))
 		if tapa:
 			var fs := tapa.get_size()
 			var e := minf(fs.x / size.x, fs.y / fh)
 			var q := Vector2(size.x, fh) * e
-			draw_texture_rect_region(tapa, Rect2(0, 0, size.x, fh), Rect2((fs - q) * 0.5, q), Color(_k, _k, _k))
+			K.recorte(self, tapa, K.contorno(Rect2(0, 0, size.x, fh), K.CORTE, true, false), Rect2(0, 0, size.x, fh), Rect2((fs - q) * 0.5, q), Color(_k, _k, _k))
 		else:                                                    # todavía sin foto: el color del tema y un icono
 			var ct: Color = yo.color_de(id)
-			draw_rect(Rect2(0, 0, size.x, fh), ct)
+			draw_colored_polygon(K.contorno(Rect2(0, 0, size.x, fh), K.CORTE, true, false), ct)
 			K.pinta_icono(self, str(f.get("icono", "mapa")), Vector2(size.x * 0.5, fh * 0.40), minf(fh * 0.56, 150.0), ct.lightened(0.38))
 		draw_texture_rect(_somb, Rect2(0, fh - 104, size.x, 104), false)
 		yo.linea(self, str(f.get("tema", m.get("lugar", ""))).to_upper(), Vector2(14, fh - 37), size.x - 28, DICE, K.FUERTE, 600, DICE, true)
@@ -750,8 +756,8 @@ class Dato extends Control:
 	func ancho() -> float:
 		return maxf(maxf(K.letra(800).get_string_size(v, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x, K.letra(600).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, LEE).x) + 36.0, 150.0)
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.NOCHE, 0.8))
-		draw_rect(Rect2(0, 0, 4, size.y), K.FUERTE)
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.NOCHE, 0.8))
+		K.barra(self, size.y, K.FUERTE, 4.0)
 		K.pinta(self, v, Vector2(18, 46), 38, K.TEXTO, 0, 800, false)
 		K.pinta(self, t, Vector2(18, 71), LEE, K.SUAVE, 0, 600, false)
 
@@ -814,21 +820,22 @@ class Plano extends Control:
 
 ## Con qué entrás a la partida rápida, en un botón: el arma, lo puesto y las jeringas que quedan.
 class MiEquipo extends BaseButton:
+	var titulo := "MI EQUIPO"
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
 		pressed.connect(func(): Sfx.play_ui("ui_click", -12.0))
 	func _draw() -> void:
 		var D := PRAP.DOT
 		var h := size.y * 0.5
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.95))
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.95))
 		PRAP.RUI.pinta_objeto(self, Rect2(1, 1, 104, size.y - 2), {"t": "weapon", "id": D.arma("primary"), "n": 1})
-		K.pinta(self, "MI EQUIPO", Vector2(117, h - 6), 20, K.TEXTO, 0, 700, false)
+		K.pinta(self, titulo, Vector2(117, h - 6), 20, K.TEXTO, 0, 700, false)
 		var x := 126.0
 		for q in [["escudo", "%d/6" % PRAP.CUERPO.filter(func(c): return D.pieza(c[0]) is Dictionary).size()], ["jeringa", str(D.hay("inj_life"))], ["granada", str(D.hay("g_frag"))]]:
 			K.pinta_icono(self, q[0], Vector2(x, h + 13), 18, K.AZUL)
 			x += 12.0 + K.pinta(self, q[1], Vector2(x + 12, h + 19), DICE, K.SUAVE, 0, 600, false) + 18.0
 		K.pinta_icono(self, "adelante", Vector2(size.x - 20, h), 20, K.AZUL)
-		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(K.AZUL, 0.6), false, 1.0)
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0), Color(K.AZUL, 0.6), 1.0)
 
 ## Las fotos del mapa: tocá para ver la siguiente.
 class Rayitas extends Control:

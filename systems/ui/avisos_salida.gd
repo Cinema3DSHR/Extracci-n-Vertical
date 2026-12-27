@@ -181,8 +181,8 @@ class Renglon extends Control:
 	var a := {}
 	func _draw() -> void:
 		var g: bool = a.get("grave", false)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.9))
-		draw_rect(Rect2(0, 0, 4, size.y), K.ROJO if g else K.FUERTE)
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.9))
+		K.barra(self, size.y, K.ROJO if g else K.FUERTE, 4.0)
 		K.pinta_icono(self, str(a.icono), Vector2(32, size.y * 0.5), 26, K.ROJO if g else K.FUERTE)
 		K.pinta(self, str(a.t), Vector2(60, 26), 20, K.TEXTO, 0, 700, false)
 		K.pinta(self, str(a.d), Vector2(60, 48), 15, K.SUAVE, 0, 500, false)

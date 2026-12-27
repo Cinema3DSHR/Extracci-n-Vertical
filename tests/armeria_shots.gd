@@ -17,7 +17,7 @@ func _ready() -> void:
 		if not Firearm.all_stats().has(id):
 			continue
 		ar._select(id)
-		ar._focus_weapon()
+		ar._visor.entera()
 		await _w(30)
 		get_viewport().get_texture().get_image().save_png("%s/armeria_%s.png" % [out, id])
 	get_tree().quit()

@@ -6,7 +6,10 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: **un solo m
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
 > la 0.94 (torre de costado, rayos X, anatomía, C90, Hacienda) se borró del juego y queda en el historial de Git.
 
-## Estado (0.99.15)
+## Estado (0.99.16)
+Menús con estilo nuevo, tu operador en la portada, Armería con el arma sola (tocás una parte y salen sus mejoras) y POR LA MIRA para verla apuntando sin ir a jugar. Detalle: `docs/CHANGELOG.md`.
+
+### Antes (0.99.15)
 Encargos con cinco personas, refugio que se mejora con el botín, entrada con equipo prestado e informe de muerte; la venda corta el sangrado y no sube la vida. Detalle: `docs/CHANGELOG.md` y `docs/NIGHTFALL.md` §7 y §13.
 
 ### Antes (0.99.14)
@@ -23,7 +26,7 @@ Encargos con cinco personas, refugio que se mejora con el botín, entrada con eq
 | Operador (3.ª persona) | cámara táctica al hombro, pistolas a dos manos con agarre resuelto por operador y arma, inclinarse y cambiar de lado en espejo, tenderse, recargas por arma | `docs/ANIMACIONES_OPERADOR.md` |
 | Tiro | láser que se compra (o una marca chica), munición que hace lo que dice (`docs/NIGHTFALL.md` §8), humo en remolino en vez de fuego, retroceso y dispersión que se aprenden, supresión, peso por arma, heridas por zona | `systems/actor/c90_actor.gd`, `systems/map/c90_shots.gd` |
 | Muerte | animación según el tiro y después cuerpo flojo | `systems/actor/c90_trapo.gd` |
-| Menú | portada con dos puertas: PARTIDAS RÁPIDAS (modo → mapa → reglas → jugar, AL AZAR y MI EQUIPO) y EXTRACCIÓN (contrato y PREPARAR EQUIPO); Armería, Tienda, Ranking, Cuenta, Ajustes | `systems/ui/` |
+| Menú | portada con la torre y tu operador equipado (0.99.16), dos puertas: PARTIDAS RÁPIDAS (modo → mapa → reglas → jugar, AL AZAR y MI EQUIPO) y EXTRACCIÓN (contrato y PREPARAR EQUIPO); Armería, Tienda, Ranking, Cuenta, Ajustes | `systems/ui/` |
 | Actualizaciones | APK liviana + paquetes; los mapas grandes se bajan desde el menú | `docs/CLIENTE_LIVIANO.md`, `systems/core/paquetes.gd` |
 
 ## Probar

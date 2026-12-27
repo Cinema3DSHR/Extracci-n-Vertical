@@ -132,8 +132,7 @@ class Placa extends BaseButton:
 		var hay := E.conocido(p.id)
 		var c := E.color(p) if hay else Color(K.SUAVE, 0.5)
 		var r := Rect2(Vector2.ZERO, size)
-		draw_rect(r, Color(K.PIZARRA, 0.96) if act else Color(K.NOCHE, 0.8))
-		draw_rect(r.grow(-0.5), c if act else Color(K.LINEA, 0.2), false, 1.0)
+		K.placa(self, r, Color(K.PIZARRA, 0.96) if act else Color(K.NOCHE, 0.8), c if act else Color(K.LINEA, 0.2))
 		draw_rect(Rect2(0, 0, 6, size.y), c)
 		K.pinta_icono(self, str(p.ico) if hay else "candado", Vector2(48, size.y * 0.5), 42, c)
 		K.pinta(self, p.n, Vector2(90, 40), 27, K.TEXTO if hay else K.SUAVE, 0, 800, false)
@@ -156,7 +155,7 @@ class Cartel extends Control:
 	func _draw() -> void:
 		var hay := E.conocido(p.id)
 		var c := E.color(p) if hay else Color(K.SUAVE, 0.5)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.95))
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.95))
 		var f := "res://systems/ui/fotos/%s.webp" % str(p.get("foto", ""))
 		if p.has("foto") and ResourceLoader.exists(f):
 			_t = load(f)
@@ -174,7 +173,7 @@ class Cartel extends Control:
 			n -= 1
 		K.pinta(self, t, Vector2(size.x * 0.5, size.y - 60), n, K.TEXTO if hay else K.SUAVE, 1, 800, false)
 		K.pinta(self, str(p.de), Vector2(size.x * 0.5, size.y - 28), 15, K.SUAVE, 1, 500, false)
-		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(c, 0.5), false, 1.0)
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0), Color(c, 0.5), 1.0)
 
 class Renglon extends Control:
 	var t := ""
@@ -184,7 +183,7 @@ class Renglon extends Control:
 	func _draw() -> void:
 		var ya := va >= n
 		var c := K.VERDE if ya else col
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.9))
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.9))
 		draw_rect(Rect2(0, size.y - 4, size.x, 4), Color(1, 1, 1, 0.08))
 		draw_rect(Rect2(0, size.y - 4, size.x * float(va) / maxf(n, 1.0), 4), c)
 		K.pinta_icono(self, "listo" if ya else "adelante", Vector2(20, size.y * 0.5 - 2), 18, c)

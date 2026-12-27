@@ -8,6 +8,7 @@ extends ScrollContainer
 const DEADZONE := 12.0
 const HOLD_TO_DRAG := 0.25
 
+var de_costado := false                ## la lista va de izquierda a derecha (las piezas de la ARMERÍA)
 var _tracking := false
 var _scrolling := false
 var _decided := false
@@ -16,7 +17,10 @@ var _last := Vector2.ZERO
 var _t0 := 0.0
 
 func _ready() -> void:
-	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if de_costado else ScrollContainer.SCROLL_MODE_DISABLED
+	if de_costado:
+		vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		get_h_scroll_bar().custom_minimum_size.y = 5.0
 	scroll_deadzone = 100000                       # el desplazamiento táctil nativo se apaga: lo hace este control (si no, se movería doble)
 	get_v_scroll_bar().custom_minimum_size.x = 5.0
 
@@ -51,7 +55,7 @@ func _input(ev: InputEvent) -> void:
 				return
 			_decided = true
 			var held := Time.get_ticks_msec() / 1000.0 - _t0
-			if held <= HOLD_TO_DRAG and absf(d.y) > absf(d.x) * 1.2:
+			if held <= HOLD_TO_DRAG and (absf(d.x) > absf(d.y) * 1.2 if de_costado else absf(d.y) > absf(d.x) * 1.2):
 				_scrolling = true
 				var f := get_viewport().gui_get_focus_owner()
 				if f:
@@ -60,10 +64,13 @@ func _input(ev: InputEvent) -> void:
 				_tracking = false                              # gesto de arrastrar un objeto (o lateral): no se desplaza
 				return
 		if _scrolling:
-			scroll_vertical = int(scroll_vertical - (mm.global_position.y - _last.y))
+			if de_costado:
+				scroll_horizontal = int(scroll_horizontal - (mm.global_position.x - _last.x))
+			else:
+				scroll_vertical = int(scroll_vertical - (mm.global_position.y - _last.y))
 			_last = mm.global_position
 			get_viewport().set_input_as_handled()
 
 func _can_scroll() -> bool:
-	var bar := get_v_scroll_bar()
+	var bar: ScrollBar = get_h_scroll_bar() if de_costado else get_v_scroll_bar()
 	return bar.max_value > bar.page + 1.0

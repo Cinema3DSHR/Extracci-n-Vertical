@@ -40,7 +40,7 @@
 * Modos: extracción (listo en Abismo), conquista de pisos, plantar bomba, deathmatch por zona/piso. Online hasta 20 jugadores (todos arrancan abajo sin armas), capa Supabase sin credenciales inventadas.
 * Mapas online: Torre Alfa y Abismo Vertical.
 * Abismo Vertical: ajuste fino tras la prueba en el teléfono, animación de caída de puertas, armas ocultas, lore, más mecanismos.
-* Armería: revisar a 1600×720, cartuchos con línea más fina, más animaciones del operador.
+* Portada 0.99.16: medir en el Z2356 cuánto cuesta el operador en 3D.
 * Rehacer las escenas/duelos exportados con las armas y municiones nuevas.
 * Pack «Flat Guns East»: no trae MAC-10 real; el «SMG Compact» (31 cm) hace de subfusil compacto. Si se quiere un MAC-10, falta ese modelo.
 

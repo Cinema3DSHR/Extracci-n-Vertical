@@ -71,7 +71,7 @@ class Casilla extends Control:
 			_halo.height = 128
 		return _halo
 	func _fondo(r: Rect2, c: Color) -> void:
-		draw_rect(r, Color(0.045, 0.058, 0.076))
+		draw_colored_polygon(K.contorno(r, K.CORTE, true, r.end.y > size.y - 2.0), Color(0.045, 0.058, 0.076))
 		draw_texture_rect(halo(), Rect2(r.position.x, r.position.y + 2, r.size.x, r.size.y * 0.98), false, Color(c, 0.80 if act else 0.55))
 	func _cosa(id: String, centro: Vector2, cabe: Vector2, a := 1.0, gira := 0.0) -> void:
 		var t: Texture2D = RUI.icono(id)
@@ -115,7 +115,7 @@ class Casilla extends Control:
 		if v >= 0.0 and v < 0.999:
 			draw_rect(Rect2(8, size.y - 56, size.x - 16, 4), Color(0, 0, 0, 0.6))
 			draw_rect(Rect2(8, size.y - 56, (size.x - 16) * v, 4), K.VERDE.lerp(K.ROJO, 1.0 - clampf(v * 1.6, 0.0, 1.0)))
-		draw_rect(Rect2(0, size.y - 48, size.x, 48), Color(0.055, 0.07, 0.092))
+		draw_colored_polygon(K.contorno(Rect2(0, size.y - 48, size.x, 48), K.CORTE, false, true), Color(0.055, 0.07, 0.092))
 		draw_rect(Rect2(0, size.y - 48, size.x, 2), Color(niv, 0.35 if no else 0.95))
 		if int(q.e.get("n", 1)) > 1:
 			K.pinta(self, "×%d" % int(q.e.n), Vector2(size.x - 8, size.y - 58), 16, K.TEXTO, 2, 700)
@@ -128,7 +128,7 @@ class Casilla extends Control:
 		if int(q.get("hay", 0)) > 0:
 			K.pinta(self, "tenés %d" % int(q.hay), Vector2(size.x - 7, size.y - 9), 14, K.SUAVE, 2, 600, false)
 		_cinta()
-		draw_rect(r.grow(-1.0) if act else r.grow(-0.5), K.FUERTE if act else Color(K.LINEA, 0.2), false, 2.0 if act else 1.0)
+		K.placa(self, r, Color(0, 0, 0, 0), K.FUERTE if act else Color(K.LINEA, 0.2), 2.0 if act else 1.0)
 	func _gui_input(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
@@ -145,7 +145,7 @@ class Vitrina extends Casilla:
 	func _draw() -> void:
 		var c: Color = q.get("color", K.AZUL)
 		_fondo(Rect2(0, 0, size.x, size.y - 78), c)
-		draw_rect(Rect2(0, 0, 5, size.y), c)
+		K.barra(self, size.y, c, 5.0)
 		var l: Array = q.arte
 		var n := mini(l.size(), 4)
 		for i in range(n - 1, -1, -1):                          # la primera, adelante y más grande
@@ -153,7 +153,7 @@ class Vitrina extends Casilla:
 			var y: float = (size.y - 78) * [0.54, 0.50, 0.50, 0.24][i]
 			var g: float = (size.y - 78) * (0.86 if i == 0 else 0.62)
 			_cosa(str(l[i]), Vector2(x, y), Vector2(g * 1.35, g), 1.0, [0.0, -0.16, 0.16, 0.0][i])
-		draw_rect(Rect2(5, size.y - 78, size.x - 5, 78), Color(0.055, 0.07, 0.092))
+		draw_colored_polygon(K.contorno(Rect2(0, size.y - 78, size.x, 78), K.CORTE, false, true), Color(0.055, 0.07, 0.092))
 		draw_rect(Rect2(5, size.y - 78, size.x - 5, 2), Color(c, 0.9))
 		K.pinta(self, str(q.nom), Vector2(17, size.y - 54), 21, K.TEXTO, 0, 800, false)
 		K.pinta(self, _corta(str(q.trae), 14, size.x - 30, 500), Vector2(17, size.y - 35), 14, K.SUAVE, 0, 500, false)
@@ -162,7 +162,7 @@ class Vitrina extends Casilla:
 			var w := K.pinta(self, str(q.antes), Vector2(size.x - 14, size.y - 12), 16, K.SUAVE, 2, 600, false)
 			draw_line(Vector2(size.x - 14 - w, size.y - 17), Vector2(size.x - 14, size.y - 17), K.ROJO, 1.5)
 		_cinta()
-		draw_rect(Rect2(Vector2.ZERO, size).grow(-1.0 if act else -0.5), K.FUERTE if act else Color(c, 0.35), false, 2.0 if act else 1.0)
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0), K.FUERTE if act else Color(c, 0.35), 2.0 if act else 1.0)
 
 # ------------------------------------------------------------------------------------------------ armado
 

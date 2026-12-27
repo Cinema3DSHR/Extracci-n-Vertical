@@ -222,24 +222,31 @@ class Encargo extends BaseButton:
 		return t.strip_edges() + "…"
 	func _draw() -> void:
 		var e: Dictionary = E.seguido()
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.NOCHE, 0.78))
+		var r := Rect2(Vector2.ZERO, size)
 		if e.is_empty():
+			K.placa(self, r, Color(K.NOCHE, 0.86), K.LINEA)
 			K.pinta(self, "Cumpliste todos los encargos", Vector2(18, 44), 19, K.VERDE, 0, 700, false)
 			return
 		var p: Dictionary = E.persona(e.q)
 		var c: Color = E.color(p)
-		draw_rect(Rect2(0, 0, 5, size.y), c)
-		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(c, 0.35), false, 1.0)
-		K.pinta_icono(self, str(p.ico), Vector2(38, size.y * 0.5), 36, c)
-		K.pinta(self, "%s PIDE" % p.n, Vector2(72, 24), 14, c, 0, 700, false)
-		K.pinta(self, _corta(e.n, size.x - 90.0, 22, 800), Vector2(72, 47), 22, K.TEXTO, 0, 800, false)
+		var toca := is_pressed() or is_hovered()
+		K.placa(self, r, Color(K.NOCHE, 0.88), Color(c, 1.0 if toca else 0.75), 1.0, 12, 0.35 if toca else 0.22)
+		var a := 38.0 if size.y > 120.0 else 0.0                    # el premio, en su renglón
+		var m := (size.y - a) * 0.5
+		draw_colored_polygon(K.contorno(Rect2(1, 1, 64, size.y - a - 1), 11.0, true, false), Color(c, 0.10))
+		K.pinta_icono(self, str(p.ico), Vector2(34, m), 40, c)
+		K.pinta(self, "%s PIDE" % p.n, Vector2(80, m - 20), 15, c, 0, 700, false)
+		K.pinta(self, _corta(e.n, size.x - 98.0, 24, 800), Vector2(80, m + 5), 24, K.TEXTO, 0, 800, false)
 		var va: Array = E.va(e)
 		var f := []
 		for j in e.pide.size():
 			if va[j] < int(e.pide[j].n):
 				f.append("%s%s" % [e.pide[j].t, " %d/%d" % [va[j], int(e.pide[j].n)] if int(e.pide[j].n) > 1 else ""])
-		K.pinta(self, _corta(" · ".join(f), size.x - 86.0, 16), Vector2(72, 69), 16, K.TEXTO, 0, 500, false)
-		K.pinta(self, _corta(E.premio(e), size.x - 86.0, 15, 600), Vector2(72, 91), 15, K.FUERTE, 0, 600, false)
+		K.pinta(self, _corta(" · ".join(f) if not f.is_empty() else "Listo: entregalo", size.x - 94.0, 16), Vector2(80, m + 27), 16, K.TEXTO if not f.is_empty() else K.VERDE, 0, 500, false)
+		if a > 0.0:
+			draw_rect(Rect2(1, size.y - a, size.x - 2, 1), Color(c, 0.35))
+			K.pinta_icono(self, "moneda", Vector2(26, size.y - a * 0.5), 20, K.FUERTE)
+			K.pinta(self, _corta(E.premio(e), size.x - 60.0, 16, 600), Vector2(44, size.y - a * 0.5 + 6), 16, K.FUERTE, 0, 600, false)
 
 ## CONTRATO → EQUIPO → LISTO: en qué paso está.
 class Pasos extends Control:
@@ -271,8 +278,7 @@ class Equipo extends Control:
 			var w := str(Profile.equipped.get(s, ""))
 			var r := Rect2(x, 0, 372 if s == "primary" else 240, 112)
 			if w == "":
-				draw_rect(r, Color(K.NOCHE, 0.78))
-				draw_rect(r, K.LINEA, false, 1.0)
+				K.placa(self, r, Color(K.NOCHE, 0.78), K.LINEA)
 				K.pinta(self, "SIN ARMA PRINCIPAL" if s == "primary" else "SIN PISTOLA", r.get_center() + Vector2(0, 6), 17, K.SUAVE, 1, 600, false)
 			else:
 				draw_rect(r, Color(K.NOCHE, 0.78))
@@ -366,7 +372,7 @@ class Hoy extends Control:
 	var d := {}
 	var pedido := ""
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.9))
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.9))
 		draw_rect(Rect2(0, 0, 3, size.y), K.FUERTE)
 		var w := K.pinta(self, "HOY", Vector2(14, 22), 15, K.SUAVE, 0, 700, false)
 		K.pinta(self, str(d.n), Vector2(14 + w + 10, 22), 18, K.FUERTE, 0, 700, false)
@@ -392,8 +398,7 @@ class Fila extends BaseButton:
 		pressed.connect(func(): Sfx.play_ui("ui_click", -12.0))
 	func _draw() -> void:
 		var col := K.TEXTO if puede else Color(K.SUAVE, 0.5)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(K.FUERTE, 0.16) if act else Color(K.PIZARRA, 0.9 if puede else 0.4))
-		draw_rect(Rect2(Vector2.ZERO, size), K.FUERTE if act else Color(K.LINEA, 0.2), false, 2.0 if act else 1.0)
+		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.FUERTE, 0.16) if act else Color(K.PIZARRA, 0.9 if puede else 0.4), K.FUERTE if act else Color(K.LINEA, 0.2), 2.0 if act else 1.0)
 		K.pinta(self, str(c[5]), Vector2(12, 19), 18, K.FUERTE if act else col, 0, 700, false)
 		K.pinta(self, "%d rivales · %d min" % [c[2], c[3]], Vector2(12, 38), 14, K.SUAVE if puede else col, 0, 500, false)
 		if puede:
