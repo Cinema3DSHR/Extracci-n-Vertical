@@ -873,6 +873,8 @@ func _guardar_de(c: Dictionary) -> void:
 			continue
 		if t == "equipo":                                          # casco, chaleco o mochila mejores que los suyos: se los cambia
 			var eqp: Dictionary = get_meta("equipo", {})
+			if eqp.is_empty():                                       # (pruebas) el jugador manejado por la cabeza de bot no tiene uno
+				continue
 			var gd := Gear.def(str(Inventory.def(id).gear))
 			var k := str(gd.kind)
 			var q: Dictionary = m.LLEVAR.de_suelta(it)
