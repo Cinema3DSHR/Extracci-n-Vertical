@@ -3,6 +3,8 @@ extends RefCounted
 ## Los modelos salen de Operación Nexus (tools/oliver); qué pieza del catálogo es cada una lo dice data/gear.json («malla») y quién lleva qué, systems/actor/equipo.gd.
 ## El color no está en las fotos: cada pieza toma el suyo de una tabla, así que cambiarlo no carga nada. Sin class_name.
 const D := "res://assets/equipo/oliver/"
+const LEJOS_RES := "res://assets/piezas/lejos.res"       ## las versiones para lejos (tools/oliver/lejos.py): reemplazan a las que trae cada pieza
+const PUESTO := "res://assets/piezas/puesto.res"
 const SH := preload("res://systems/render/oliver.gdshader")
 ## Láminas de cada lugar (el orden es el de tools/oliver/laminas.py)
 const LAMINAS := {"chaleco": [0, 1, 2, 3], "cinturon": [4, 5, 6], "cabeza": [7, 8, 9, 10, 11, 12, 29, 30, 31, 32], "bolsa": [14, 15], "ingle": [16], "cara": [17], "mochila": [18, 22, 23, 26, 27, 28], "cuello": [33]}
@@ -79,10 +81,19 @@ static var _juntas := {}
 static var _leidas := {}
 static var _llave := Mutex.new()
 
+static var _lejos := {}
+static func releer() -> void:           ## (herramienta)
+	_leidas.clear()
+	_lejos = {}
 static func _lee(n: String) -> Dictionary:
 	if not _leidas.has(n):
 		var m: Resource = load(D + n + ".res")
-		_leidas[n] = {"a": m.get_meta("a"), "tapa": m.get_meta("tapa"), "lejos": m.get_meta("lejos")}
+		if _lejos.is_empty() and ResourceLoader.exists(LEJOS_RES):
+			_lejos = (load(LEJOS_RES) as Resource).get_meta("lejos")
+		var l: Array = m.get_meta("lejos")
+		if _lejos.has(n):
+			l = _lejos[n].map(func(x): return [0.0, x])
+		_leidas[n] = {"a": m.get_meta("a"), "tapa": m.get_meta("tapa"), "lejos": l}
 	return _leidas[n]
 
 static func _clave(mallas: Array) -> String:
@@ -90,8 +101,8 @@ static func _clave(mallas: Array) -> String:
 ## La malla de esa combinación si ya está hecha (o null). Vive mientras alguien la lleve puesta; las últimas quedan a mano para no rehacerlas al cambiar y volver.
 static func _hecha(k: String) -> ArrayMesh:
 	var m: ArrayMesh = _juntas[k].get_ref() if _juntas.has(k) else null
-	if m == null and k == _clave(de_verdad(DE_ENTRADA)) and ResourceLoader.exists(D + "puesto.res"):
-		m = load(D + "puesto.res")
+	if m == null and k == _clave(de_verdad(DE_ENTRADA)) and ResourceLoader.exists(PUESTO):
+		m = load(PUESTO)
 		_guarda(k, m)
 	return m
 static var _ultimas := []
@@ -111,6 +122,8 @@ static func _terminar(k: String, q: Array) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q[0], [], q[1])
 	m.set_meta("vistas", q[2])
+	if q.size() > 3:
+		_con_niveles(m, q[3])
 	_guarda(k, m)
 	return m
 
@@ -120,9 +133,9 @@ static func poner(mi: MeshInstance3D, mallas: Array) -> void:
 	mi.set_meta("quiere", k)
 	var m := _hecha(k)
 	if m != null:
-		mi.mesh = m
+		_pone(mi, m)
 	elif not mi.is_inside_tree():
-		mi.mesh = malla(mallas)
+		_pone(mi, malla(mallas))
 	elif _pedidas.has(k):
 		_pedidas[k].append(weakref(mi))
 	else:
@@ -137,7 +150,9 @@ static var _tareas := {}
 static var _cierra := false
 static func _aparte(k: String, mallas: Array) -> void:
 	if not _cierra:
-		_llego.call_deferred(k, _numeros(mallas))
+		var q := _numeros(mallas)
+		q.append(_compactas(q))
+		_llego.call_deferred(k, q)
 static func _llego(k: String, q: Array) -> void:
 	if _cierra:
 		return
@@ -147,8 +162,71 @@ static func _llego(k: String, q: Array) -> void:
 	for r in _pedidas[k]:
 		var mi = r.get_ref()
 		if mi != null and str(mi.get_meta("quiere")) == k:
-			mi.mesh = m
+			_pone(mi, m)
 	_pedidas.erase(k)
+## VERSIONES PARA LEJOS (segun_distancia.gd): la misma ropa con menos puntos. El teléfono mueve con los huesos todos los puntos de la malla aunque dibuje pocos
+## triángulos, así que son mallas aparte, armadas junto con la entera (en el otro hilo) y guardadas en ella (meta «niveles»).
+static func _pone(mi: MeshInstance3D, m: ArrayMesh) -> void:
+	mi.set_meta("entera", m)
+	nivel(mi, int(mi.get_meta("nivel", 0)))
+## 0 = entera … 3 = la más liviana. Si todavía no están armadas, queda la entera hasta que estén.
+static func nivel(mi: MeshInstance3D, n: int) -> void:
+	mi.set_meta("nivel", n)
+	var m: ArrayMesh = mi.get_meta("entera", null)
+	if m == null:
+		return
+	if n > 0:
+		if m.has_meta("niveles"):
+			m = m.get_meta("niveles")[n - 1]
+		elif mi.is_inside_tree() and mi.has_meta("quiere"):
+			_pedir_niveles(mi, m)
+	if mi.mesh != m:
+		mi.mesh = m
+static func _compactas(q: Array) -> Array:
+	var o := []
+	var nada := PackedInt32Array()
+	for n in [1, 2, 3]:
+		var de := []
+		for l in 4:
+			de.append(nada if n + l > 3 else q[1][LEJOS[n + l - 1]])
+		var sal := []
+		sal.resize(Mesh.ARRAY_MAX)
+		var ix := [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
+		_suma(sal, ix, q[0], de)
+		sal[Mesh.ARRAY_INDEX] = ix[0]
+		var lod := {}
+		for l in range(1, 4 - n):
+			lod[LEJOS[n + l - 1]] = ix[l]
+		o.append([sal, lod])
+	return o
+static func _con_niveles(m: ArrayMesh, l: Array) -> void:
+	var o := []
+	for x in l:
+		var q := ArrayMesh.new()
+		q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, x[0], [], x[1])
+		q.set_meta("vistas", m.get_meta("vistas", []))
+		o.append(q)
+	m.set_meta("niveles", o)
+## Las que se armaron de una (la de entrada, viene en un archivo): sus versiones se piden la primera vez que hacen falta.
+static func _pedir_niveles(mi: MeshInstance3D, m: ArrayMesh) -> void:
+	var k := "n:" + str(mi.get_meta("quiere"))
+	if _tareas.has(k):
+		return
+	var r := mi.get_tree().root
+	if not r.tree_exiting.is_connected(_cerrar):
+		r.tree_exiting.connect(_cerrar)
+	datos()
+	var mallas: Array = Array(str(mi.get_meta("quiere")).split("+"))
+	_tareas[k] = WorkerThreadPool.add_task(func():
+		if not _cierra:
+			var q := _compactas(_numeros(mallas))
+			_niveles_listos.call_deferred(k, m, q))
+static func _niveles_listos(k: String, m: ArrayMesh, q: Array) -> void:
+	if _cierra:
+		return
+	WorkerThreadPool.wait_for_task_completion(_tareas[k])
+	_tareas.erase(k)
+	_con_niveles(m, q)
 ## Al salir del juego no puede quedar nada a medio armar.
 static func _cerrar() -> void:
 	_cierra = true

@@ -1,5 +1,23 @@
 # Registro de cambios
 
+## 0.99.14 Cada rival cuesta según cuánto se lo ve (27/12/2026)
+Dueño: «al haber varios rivales en un mapa baja mucho los fps… hasta 22. ¿Tenemos calidad baja, media y alta según distancia?».
+- **`systems/actor/segun_distancia.gd`:** cuatro versiones del rival (0–6, 6–12, 12–22 y más de 22 m). Las de lejos son mallas aparte con menos puntos: el teléfono mueve con los huesos todos los puntos de la malla aunque dibuje pocos triángulos, y con los LOD del motor eso no bajaba nunca. Con una mira con aumento la distancia se divide por el aumento.
+- **El contorno del arma ajena sólo se dibuja de cerca** (era dibujarla dos veces) y de lejos usa antes su versión liviana.
+- **De lejos o fuera de la vista la pose se calcula 25, 15 o 10 veces por segundo;** la posición y los disparos siguen en todos los cuadros. Al morir, todo vuelve a la versión entera.
+- **Versiones para lejos rehechas** (`tools/oliver/lejos.py` → `assets/piezas/lejos.res`, 0,4 MB): el reductor del motor borraba partes. La gorra de patrulla quedaba con el 46 % de su superficie y la versión más lejana del cuerpo, sin cabeza ni manos.
+- **El control «brazo dentro del torso»** (`c90_arm_clear.gd`) mide el torso una vez por cuadro y no por cada punto: mismo resultado, menos cuenta. También rige para el jugador.
+- Medido en el contenedor con ocho rivales (`tests/costo_gente`), por rival:
+
+| Distancia | Dibujos antes → ahora | Triángulos antes → ahora | Puntos con huesos antes → ahora |
+|---|---|---|---|
+| 3 m | 9 → 9 | 38.685 → 38.408 | ≈ 20.000 → 19.857 |
+| 12 m | 9 → 7 | 27.992 → 14.065 | ≈ 20.000 → 10.668 |
+| 20 m | 9 → 7 | 19.756 → 9.057 | ≈ 20.000 → 6.450 |
+| 32 m | 7 → 5 | 15.032 → 3.331 | ≈ 20.000 → 4.235 |
+
+- **Sin probar en el teléfono:** falta saber cuántos cuadros por segundo recupera.
+
 ## 0.99.13 Equipo a la vista, la mano en la empuñadura y el AK VEIL (27/12/2026)
 Dueño: «si agregó ese accesorio debe agarrar de ahí; y si lo saco, del guardamanos. Debe ser dinámico».
 - **La mano de apoyo toma la empuñadura delantera** que tenga puesta el arma (vertical, corta, panal, con patas y angular), en 1.ª y 3.ª persona, en los dos hombros, y también los rivales. Se pone, se cambia o se saca en el momento y la mano se acomoda sola; sin empuñadura, vuelve al guardamanos. Con el **tope de mano** se sigue tomando el guardamanos, detrás de la cuña: es como se usa.

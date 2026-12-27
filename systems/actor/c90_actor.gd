@@ -15,6 +15,7 @@ const Opt := preload("res://systems/map/c90_options.gd")
 const HUMO := preload("res://systems/fx/humo.gd")
 const GRANADAS := preload("res://systems/fx/granadas.gd")
 const IKS := preload("res://systems/actor/c90_arm_ik.gd")
+const SEGUN := preload("res://systems/actor/segun_distancia.gd")
 const CLEAR := preload("res://systems/actor/c90_arm_clear.gd")
 const SET := preload("res://systems/actor/c90_anim_set.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
@@ -150,6 +151,16 @@ func _fisica_golpes(delta: float) -> void:
 	elif _empuje.length() > 0.02:
 		move_and_collide(_empuje * delta)            # respeta paredes y muebles
 		_empuje = _empuje.move_toward(Vector3.ZERO, 4.0 * delta)
+
+## Los demás, según cuánto se los ve (segun_distancia.gd); el jugador, los muñecos del menú y los de laboratorio, siempre enteros.
+var _segun
+func _process(delta: float) -> void:
+	if is_player or lab_free or menu_pose or lab_anim != "" or skel == null or ap == null:
+		super(delta)
+		return
+	if _segun == null:
+		_segun = SEGUN.new(self)
+	_segun.tic(delta)
 
 func _physics_process(delta: float) -> void:
 	_time += delta

@@ -8,6 +8,7 @@ extends Node3D
 
 signal match_over(result: Dictionary)
 
+const SEGUN := preload("res://systems/actor/segun_distancia.gd")
 const MapS := preload("res://systems/map/laboratorio_map.gd")
 const ActorS := preload("res://systems/actor/c90_actor.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
@@ -519,6 +520,7 @@ func _process(dt: float) -> void:
 		_tira_t = 0.45 if hud.hold.fire else maxf(_tira_t - dt, 0.0)
 		camera.apuntar = (_ads or (Opt.fire_mira and _tira_t > 0.0) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not player.is_dead()
 		player.apunta_mira = camera.aim_k
+		SEGUN.mirar(camera, player)
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
 		for k in [KEY_Q, KEY_E]:                 # Q / E: igual que los botones (un toque = inclinarse del todo; otro toque = recto)

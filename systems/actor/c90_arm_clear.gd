@@ -26,40 +26,59 @@ func _bi(sk: Skeleton3D, n: String) -> int:
 func _pos(sk: Skeleton3D, n: String) -> Vector3:
 	return sk.get_bone_global_pose(_bi(sk, n)).origin
 
+## El torso de este cuadro: [origen, eje ÷ largo², largo², arriba, costado, frente, ancho, adelante, atrás] por tramo. Se mide UNA vez: girar un brazo no lo mueve, y
+## antes se volvía a leer el esqueleto por cada punto (la mitad de lo que costaba la pose de un rival; dueño 27/12/2026, «baja hasta 22 fps»).
+var _to := []
+var _r2 := 0.0                       ## (radio desde el centro del torso)² desde el que un punto seguro que está afuera
+var _ce := Vector3.ZERO
+func _torso(sk: Skeleton3D) -> void:
+	_to.clear()
+	var p := []
+	for n in CHAIN:
+		p.append(_pos(sk, n))
+	var ejes := [_pos(sk, "RightUpLeg") - _pos(sk, "LeftUpLeg"), _pos(sk, "RightArm") - _pos(sk, "LeftArm")]
+	_ce = (p[0] + p[4]) * 0.5
+	_r2 = 0.0
+	for i in 4:
+		var ab: Vector3 = p[i + 1] - p[i]
+		var up := ab.normalized()
+		var rr: Vector3 = ejes[1 if i >= 2 else 0]
+		rr = (rr - up * rr.dot(up)).normalized()
+		var ax: Array = TORSO[CHAIN[i]]
+		_to.append([p[i], ab, maxf(ab.length_squared(), 1e-6), up, rr, up.cross(rr).normalized(), ax[0], ax[1], ax[2]])
+		_r2 = maxf(_r2, maxf((p[i] - _ce).length_squared(), (p[i + 1] - _ce).length_squared()))
+	_r2 = pow(sqrt(_r2) + 0.19, 2)
+
 ## [profundidad (m, 0 = afuera), normal hacia afuera] del punto p (espacio del esqueleto) en el torso.
-func _depth(sk: Skeleton3D, p: Vector3) -> Array:
-	var r_axis := _pos(sk, "RightArm") - _pos(sk, "LeftArm")
+func _depth(p: Vector3) -> Array:
 	var best := 0.0
 	var nrm := Vector3.ZERO
+	if (p - _ce).length_squared() > _r2 and (p - _ce).dot(_to[3][3]) < 0.0:      # (por arriba del cuello el torso sigue: como siempre)
+		return AFUERA
 	for i in 4:
-		var a := _pos(sk, CHAIN[i])
-		var b := _pos(sk, CHAIN[i + 1])
-		var ab := b - a
-		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		var c: Array = _to[i]
+		var pa: Vector3 = p - c[0]
+		var t := clampf(pa.dot(c[1]) / c[2], 0.0, 1.0)
 		if (t <= 0.0 and i > 0) or (t >= 1.0 and i < 3):
 			continue
-		var up := ab.normalized()
-		var rr := r_axis if i >= 2 else (_pos(sk, "RightUpLeg") - _pos(sk, "LeftUpLeg"))
-		rr = (rr - up * rr.dot(up)).normalized()
-		var fw := up.cross(rr).normalized()
-		var d := p - (a + ab * t)
-		var x := d.dot(rr)
-		var z := d.dot(fw)
-		if i == 0 and d.dot(up) < -0.02:
+		var d: Vector3 = pa - c[1] * t
+		var x := d.dot(c[4])
+		var z := d.dot(c[5])
+		if i == 0 and d.dot(c[3]) < -0.02:
 			continue
-		var ax: Array = TORSO[CHAIN[i]]
-		var aw: float = ax[0]
-		var az: float = ax[1] if z > 0.0 else ax[2]
-		var rn := sqrt(pow(x / aw, 2) + pow(z / az, 2))
+		var aw: float = c[6]
+		var az: float = c[7] if z > 0.0 else c[8]
+		var rn := sqrt((x / aw) * (x / aw) + (z / az) * (z / az))
 		if rn < 1.0:
 			var dd := (1.0 - rn) * minf(aw, az) + MARGIN
 			if dd > best:
 				best = dd
-				nrm = rr * (x / (aw * aw)) + fw * (z / (az * az))
+				nrm = c[4] * (x / (aw * aw)) + c[5] * (z / (az * az))
 				if nrm.length_squared() < 1e-6:
-					nrm = rr
+					nrm = c[4]
 				nrm = nrm.normalized()
 	return [best, nrm]
+const AFUERA := [0.0, Vector3.ZERO]
 
 ## Punto más hundido del brazo: [profundidad, punto, normal]. Desde el 35 % del húmero (el hombro mismo está pegado al torso) hasta la mano.
 func _worst(sk: Skeleton3D, S: String) -> Array:
@@ -71,7 +90,7 @@ func _worst(sk: Skeleton3D, S: String) -> Array:
 	var wn := Vector3.ZERO
 	for q in [[sh, el, 0.35], [sh, el, 0.55], [sh, el, 0.75], [sh, el, 1.0], [el, ha, 0.33], [el, ha, 0.66], [el, ha, 1.0]]:
 		var p: Vector3 = (q[0] as Vector3).lerp(q[1], q[2])
-		var r := _depth(sk, p)
+		var r := _depth(p)
 		if float(r[0]) > worst:
 			worst = r[0]
 			wp = p
@@ -89,6 +108,7 @@ func _process_modification() -> void:
 	var sk := get_skeleton()
 	if sk == null:
 		return
+	_torso(sk)
 	for side in ["r", "l"]:
 		var hold := clampf(hold_r if side == "r" else hold_l, 0.0, 1.0)
 		last_fix[side] = 0.0
