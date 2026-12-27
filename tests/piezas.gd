@@ -13,7 +13,8 @@ func _ready() -> void:
 	var armas: Array = Firearm.all_stats().keys()
 	var sin := armas.filter(func(a): return PZ.montaje(a).is_empty())
 	ok(sin.is_empty(), "%d armas con sus medidas%s" % [armas.size(), "" if sin.is_empty() else ": faltan " + str(sin)])
-	ok(PZ.ids().all(func(i): return EQUIPO.icono("pz_" + i) != null and int(PZ.ficha(i).get("precio", 0)) > 0 and Inventory.defs().has("pz_" + i)), "%d piezas con ícono, precio y objeto" % PZ.ids().size())
+	var mal: Array = PZ.ids().filter(func(i): return EQUIPO.icono("pz_" + i) == null or int(PZ.ficha(i).get("precio", 0)) <= 0 or not Inventory.defs().has("pz_" + i))
+	ok(mal.is_empty(), "%d piezas con ícono, precio y objeto%s" % [PZ.ids().size(), "" if mal.is_empty() else ": faltan " + str(mal)])
 	var solas := PZ.ids().filter(func(i): return not armas.any(func(a): return PZ.admite(a, i)))
 	ok(solas.is_empty(), "todas entran en alguna arma %s" % [solas])
 	var n := 0
