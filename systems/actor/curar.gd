@@ -1,7 +1,9 @@
 extends RefCounted
 ## CURARSE (incursión). Cada cosa sirve para lo suyo, tarda lo suyo y se ve en la mano. Las heridas las pone systems/actor/c90_heridas.gd.
-##   torniquete 3 s     corta del todo el peor sangrado de un brazo o una pierna, por fuerte que sea
-##   venda      2,4 s   corta un sangrado leve; uno fuerte lo deja en leve; +8 de vida
+## LA REGLA (dueño 27/12/2026): unas cosas PARAN la sangre y otras SUBEN la vida. La venda y el torniquete son para no morirte: la vida se queda donde está.
+## Curan el botiquín, el kit quirúrgico y la inyección de vida.
+##   venda      2,4 s   para TODO lo que sangra (menos el cuello, que sigue goteando); no repone nada
+##   torniquete 1,7 s   lo más rápido: para el peor sangrado de un brazo o una pierna y ese miembro no vuelve a sangrar en la partida; no repone nada
 ##   botiquín   5,5 s   100 puntos: cierra todos los sangrados (12 cada uno) y repone vida con el resto; si se interrumpe, queda lo que no se usó
 ##   quirúrgico 8 s     lo anterior completo y además los huesos: te deja entero
 ##   analgésico 1,3 s   60 s sin renguear y con el pulso firme (la fractura sigue ahí)
@@ -16,7 +18,7 @@ const GESTO := preload("res://systems/actor/gesto.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
 const DOTACION := preload("res://systems/modes/dotacion.gd")
 const ESPACIO := preload("res://systems/audio/espacio.gd")
-const T := {"torniquete": 3.0, "bandage": 2.4, "medkit": 5.5, "surgical_kit": 8.0, "analgesico": 1.3, "inj_life": 1.6, "inj_adrenaline": 1.6, "inj_stamina": 1.6, "placa_rep": 4.2}
+const T := {"torniquete": 1.7, "bandage": 2.4, "medkit": 5.5, "surgical_kit": 8.0, "analgesico": 1.3, "inj_life": 1.6, "inj_adrenaline": 1.6, "inj_stamina": 1.6, "placa_rep": 4.2}
 const DE_PIE := ["torniquete", "bandage", "analgesico", "inj_life", "inj_adrenaline", "inj_stamina"]
 const SON := {"torniquete": "nf_torniquete", "analgesico": "nf_pastillas", "inj_life": "nf_inyeccion", "inj_adrenaline": "nf_inyeccion", "inj_stamina": "nf_inyeccion", "placa_rep": "nf_placa_pone"}
 const NOMBRE := {"torniquete": "TORNIQUETE", "bandage": "VENDA", "medkit": "BOTIQUÍN", "surgical_kit": "OPERAR", "analgesico": "ANALGÉSICO", "inj_life": "INYECCIÓN", "inj_adrenaline": "ADRENALINA", "inj_stamina": "ESTAMINA", "placa_rep": "PLACA"}
@@ -34,7 +36,7 @@ static func motivo(a, id: String) -> String:
 		return "No te quedan"
 	match id:
 		"torniquete": return "" if not h.peor(true).is_empty() else "No sangrás de un brazo ni de una pierna"
-		"bandage": return "" if not h.bleeds.is_empty() or a.health < a.max_health - 4.0 else "No tenés nada que vendar"
+		"bandage": return "La herida del cuello ya está vendada: buscá un kit quirúrgico" if _solo_cuello_vendado(h) else ("" if not h.bleeds.is_empty() else "No estás sangrando: la venda no repone vida")
 		"medkit": return "Lo del cuello pide un kit quirúrgico" if h.cuello() and h.bleeds.size() == 1 and a.health >= a.max_health - 4.0 else "" if not h.bleeds.is_empty() or a.health < a.max_health - 4.0 else "Estás entero"
 		"surgical_kit": return "" if h.fractura() or not h.bleeds.is_empty() or a.health < a.max_health - 4.0 else "Estás entero"
 		"analgesico": return "" if h.dolor_t < 8.0 and (h.fractura() or not h.bleeds.is_empty()) else ("Todavía te hace efecto" if h.dolor_t >= 8.0 else "No te duele nada")
@@ -43,6 +45,9 @@ static func motivo(a, id: String) -> String:
 		"inj_stamina": return "" if a.estamina_t < 5.0 else "Todavía te hace efecto"
 		"placa_rep": return "" if _placa(a) != "" else ("Tus placas están bien" if a.armor.get("vest") is Dictionary else "No tenés chaleco")
 	return "Eso no cura"
+
+static func _solo_cuello_vendado(h) -> bool:
+	return h.bleeds.size() == 1 and h.cuello() and float(h.bleeds[0].rate) <= HER.CUELLO_VENDADO
 
 ## La placa más gastada del chaleco («df» o «dt»), si le falta al menos un cuarto.
 static func _placa(a) -> String:
@@ -67,14 +72,10 @@ static func mejor(a) -> String:
 		if hay.call("bandage") and float(p.rate) > HER.CUELLO_VENDADO:
 			return "bandage"
 		p = h.peor(false, true)
-	if not p.is_empty() and float(p.rate) >= 1.0:
-		if hay.call("torniquete") and not h.peor(true).is_empty() and float(h.peor(true).rate) >= 1.0:
-			return "torniquete"
-		for id in ["medkit", "bandage", "surgical_kit"]:
-			if hay.call(id):
-				return id
 	if not p.is_empty():
-		for id in (["medkit", "bandage"] if vida < 0.45 else ["bandage", "torniquete", "medkit"]):
+		if h.bleeds.size() == 1 and float(p.rate) >= 1.0 and hay.call("torniquete") and motivo(a, "torniquete") == "":
+			return "torniquete"
+		for id in (["medkit", "bandage", "torniquete", "surgical_kit"] if vida < 0.45 else ["bandage", "torniquete", "medkit", "surgical_kit"]):
 			if hay.call(id) and motivo(a, id) == "":
 				return id
 	if vida < 0.40 and hay.call("inj_life"):
@@ -86,7 +87,7 @@ static func mejor(a) -> String:
 			if hay.call(id):
 				return id
 	if vida < 0.55:
-		for id in ["inj_life", "surgical_kit", "bandage"]:
+		for id in ["inj_life", "medkit", "surgical_kit"]:
 			if hay.call(id):
 				return id
 	return ""
@@ -107,7 +108,7 @@ static func usar(a, id: String) -> bool:
 		return false
 	var ojos: bool = a.is_player and a.brazos != null and a.brazos.activo
 	var parado: bool = ojos and id in DE_PIE
-	var s := float(T[id])
+	var s: float = float(T[id]) * float(a.get_meta("cura_k", 1.0))          # la enfermería del refugio (systems/modes/refugio.gd)
 	var busca := MOCHILA_S if en_mochila(a, id) else 0.0
 	var dur := s + busca
 	var k0 := busca / dur
@@ -181,28 +182,32 @@ static func _de_a_poco(a, id: String, i: int) -> void:
 
 static func _listo(a, id: String) -> void:
 	var h = a.injuries
+	if a.is_player:                                              # para los encargos: qué usaste y cuántas veces
+		var c: Dictionary = a.get_meta("curas", {})
+		c[id] = int(c.get(id, 0)) + 1
+		a.set_meta("curas", c)
 	match id:
 		"torniquete":
-			h.cerrar(h.peor(true))
+			var t: Dictionary = h.peor(true)
+			if not t.is_empty():
+				h.atado[str(t.lugar)] = true
+				h.cerrar(t)
 		"bandage":
-			var b: Dictionary = h.peor()
-			if b.has("cuello"):
-				h._poner_ritmo(b, HER.CUELLO_VENDADO)
-				b.treat = "surgical"
+			h.cerrar_todo(false)
+			if h.cuello():
+				h._poner_ritmo(h.peor(), HER.CUELLO_VENDADO)
+				h.peor().treat = "surgical"
 				if a.is_player:
-					a.get_tree().call_group("hud", "toast", "EL CUELLO SIGUE SANGRANDO: BUSCÁ UN KIT QUIRÚRGICO")
-			elif not b.is_empty():
-				if float(b.rate) >= 1.0:
-					h._poner_ritmo(b, HER.LEVE)
-				else:
-					h.cerrar(b)
-			a.heal(8.0)
+					a.get_tree().call_group("hud", "toast", "EL CUELLO SIGUE GOTEANDO: BUSCÁ UN KIT QUIRÚRGICO")
+			elif a.is_player:
+				a.get_tree().call_group("hud", "toast", "SANGRADO DETENIDO" + (" · PARA SUBIR LA VIDA: INYECCIÓN O BOTIQUÍN" if a.health < a.max_health * 0.7 else ""))
 		"medkit":
 			if float(a.charge.get(id, 0.0)) > 0.12 * float(Injuries.ITEM_POINTS[id]):
 				return                                                     # le queda: sigue en la mochila («Botiquín 40 %»)
 			a.charge.erase(id)
 		"surgical_kit":
 			h.cerrar_todo()
+			h.atado = {}
 			h.leg_broken = false
 			h.arm = 0.0
 			h.hand = 0.0

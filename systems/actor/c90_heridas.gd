@@ -17,6 +17,7 @@ const CUELLO := 2.1                        ## el cuello no perdona: sin operar t
 const CUELLO_VENDADO := 0.65
 const P_LEVE := 0.50
 const P_QUIEBRA := {"brazo": 0.24, "pierna": 0.30}
+var atado := {}                             ## brazos y piernas con torniquete: no vuelven a sangrar hasta operarse
 var dolor_t := 0.0                          ## s que faltan del analgésico: sin rengueo y con pulso firme
 
 func process(actor: Actor, info: Dictionary) -> Dictionary:
@@ -55,7 +56,7 @@ func _herir(a: Actor, info: Dictionary) -> void:
 	if not antes.is_empty():
 		if float(antes.rate) < FUERTE and randf() < 0.55:
 			_poner_ritmo(antes, FUERTE)
-	else:
+	elif not atado.has(l):
 		var az := randf()
 		var f := float(P_FUERTE[c]) * k * float(fx.get("blood", 1.0))
 		if az < f + P_LEVE * k:

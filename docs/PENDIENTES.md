@@ -70,3 +70,8 @@
 * Fantasmas: interpolar con la hora del que manda (hoy usa la de llegada); baja por presencia del canal.
 * Medir en dos teléfonos reales: latidos, mensajes por segundo y consumo (Supabase → Usage → Realtime Messages) y correr `tools/online/supabase_usage.py`.
 * Limpiar las cuentas de prueba que quedan en Supabase (`ev…@example.com`).
+
+## Ideas aprobadas para cuando esté el servidor (27/12/2026)
+* **Rival con nombre que se queda con tu fusil** y vuelve a aparecer con él hasta que lo recuperes.
+* **Cooperativo de dos** en MERIDIANO.
+* **Retratos** del CONTACTO, el MÉDICO, el ARMERO, el CONTRABANDISTA y el INFORMANTE: los consigue el dueño; hoy son una placa con su signo (cómo ponerlos: `docs/NIGHTFALL.md` §13).

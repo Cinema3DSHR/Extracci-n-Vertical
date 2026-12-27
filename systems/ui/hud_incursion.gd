@@ -9,6 +9,8 @@ const PERSO := preload("res://systems/ai/rivales.gd").PERSO
 const MOCHILA := preload("res://systems/ui/mochila_ui.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const INFORME := preload("res://systems/ui/informe_muerte.gd")
+const ENCARGOS := preload("res://systems/modes/encargos.gd")
 const RASTRO := preload("res://systems/core/rastro.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 var _ruidos: Array = []                      ## [dónde, fuerza, tipo, s]
@@ -23,6 +25,9 @@ var _amb_t := 0.0
 var _amb := ""
 var _plano: Plano
 var _cuerpo: Cuerpo
+var _pide: Array = []                      ## lo que falta del encargo que seguís (encargos.gd › faltan)
+var _pide_n := ""
+var _pide_c := Color.WHITE
 var _llave: Button                         ## la llave de un auto: al tocarla, el auto contesta si está cerca
 
 func _ready() -> void:
@@ -89,6 +94,12 @@ func _process(dt: float) -> void:
 		var u := REJ.usadas(p.yo.a)
 		_llevo = [p.valor_llevado(), u[0], u[1]]
 		_cuerpo.mirar(p.yo.a)
+		_pide = p.encargos.faltan()
+		var en: Dictionary = ENCARGOS.seguido()
+		if not en.is_empty():
+			var pe: Dictionary = ENCARGOS.persona(en.q)
+			_pide_n = "%s · %s" % [pe.n, en.n]
+			_pide_c = ENCARGOS.color(pe)
 		if _panel != null:
 			_vigilar(w)
 
@@ -117,6 +128,7 @@ func _draw() -> void:
 	if p.sucesos != null:
 		for v in p.sucesos.cerradas(p.torre.piso):                  # la valija, si está en este piso
 			_marca(cam, v.p + Vector3(0, 0.7, 0), "", K.FUERTE, {}, "maletin")
+	_encargo(cam)
 	# ---- helicóptero
 	var h = p.heli
 	if h.estado != "lejos":
@@ -191,6 +203,21 @@ func _draw() -> void:
 	_plano.size = Vector2(172, 128)
 	_cuerpo.position = Vector2(cx - 262, s.y - 128)
 	_cuerpo.size = Vector2(80, 120)
+
+## El encargo que seguís: arriba a la izquierda (al lado de la pausa), sólo lo que falta. Si es una cosa escondida y estás en su sector, una marca dice en qué mueble.
+func _encargo(cam: Camera3D) -> void:
+	if _pide_n == "" or _panel != null:
+		return
+	var y := 30.0
+	K.bloque(self, Rect2(88, 13, 3, 24 + _pide.size() * 21 if not _pide.is_empty() else 44), _pide_c)
+	K.pinta(self, _pide_n, Vector2(99, y), 15, _pide_c, 0, 700)
+	if _pide.is_empty():
+		K.pinta(self, "Listo: ahora salí", Vector2(99, y + 20), 16, K.VERDE, 0, 600)
+	for q in _pide:
+		y += 21.0
+		K.pinta(self, "%s%s" % [q[0], "  %d/%d" % [q[1], q[2]] if q[2] > 1 else ""], Vector2(99, y), 16, K.TEXTO, 0, 500)
+		if q[3] != null and p.torre.inst_en(p.yo.pos()) == q[3].inst:
+			_marca(cam, q[3].p + Vector3(0, 0.5, 0), "", _pide_c, {}, "contrato")
 
 func _bajas_y_avisos(s: Vector2, cx: float) -> void:
 	var y := 196.0
@@ -395,9 +422,11 @@ func _termino(r: Dictionary) -> void:
 	iz.custom_minimum_size = Vector2(s.x - 540, 0)
 	iz.add_theme_constant_override("separation", 6)
 	sc.add_child(iz)
+	for q in r.encargos:                                         # primero lo que cumpliste: es lo que se vino a hacer
+		iz.add_child(_cumplido(q, s.x - 560))
 	if ok:
 		if r.cobro > 0:
-			iz.add_child(K.texto("COBRADO   $ %s" % p._miles(int(r.cobro)), 24, K.FUERTE, 700))
+			iz.add_child(K.texto("COBRADO   $ %s" % p._miles(int(r.cobro)) + ("   ·   tu parte, %d %%" % roundi(float(r.prestado) * 100.0) if r.prestado > 0.0 else ""), 24, K.FUERTE, 700))
 			if not r.botin.is_empty():
 				iz.add_child(_rejilla(r.botin, s.x - 560))
 		if not r.alijo.is_empty():
@@ -414,20 +443,25 @@ func _termino(r: Dictionary) -> void:
 		if not r.perdido.is_empty():
 			iz.add_child(K.texto("Quedó adentro: " + ", ".join(r.perdido), 18, K.ROJO, 500))
 	else:
-		if str(r.por) != "":
+		if not (r.get("informe", {}) as Dictionary).is_empty():
+			iz.add_child(INFORME.new(r, s.x - 560, str(PERSO.get(r.perso, {}).get("n", ""))))
+		elif str(r.por) != "":
 			iz.add_child(K.texto("Te bajó %s con %s" % [r.por, str(Firearm.all_stats().get(r.arma, {}).get("name", "las manos"))], 22, K.TEXTO, 600))
 			iz.add_child(K.texto("Juega así: %s. Si te gana seguido vas a cruzarte menos con los de su clase." % str(PERSO.get(r.perso, {}).get("n", "TÁCTICO")).to_lower(), 18, K.SUAVE, 500))
 		elif r.res == "perdido":
 			iz.add_child(K.texto("Se fue el último helicóptero.", 22, K.TEXTO, 600))
-		if not r.perdido.is_empty():
+		if r.prestado > 0.0:
+			iz.add_child(K.texto("El equipo era prestado: no perdiste nada tuyo.", 20, K.VERDE, 600))
+		elif not r.perdido.is_empty():
 			iz.add_child(K.texto("Perdiste: " + ", ".join(r.perdido), 19, K.ROJO, 600))
 		else:
 			iz.add_child(K.texto("Perdiste lo que llevabas encima.", 19, K.ROJO, 600))
 		if not r.salvado.is_empty():
 			iz.add_child(K.texto("SE SALVÓ LO DEL CINTURÓN Y LA CAJA", 17, K.SUAVE, 600))
 			iz.add_child(_rejilla(r.salvado, s.x - 560))
-	if not r.extraidos.is_empty():
-		iz.add_child(K.texto("Salieron también: " + ", ".join(r.extraidos.filter(func(n): return n != "VOS")), 17, K.SUAVE, 500))
+	var otros: Array = r.extraidos.filter(func(n): return n != "VOS")
+	if not otros.is_empty():
+		iz.add_child(K.texto("Salieron también: " + ", ".join(otros), 17, K.SUAVE, 500))
 	var der := VBoxContainer.new()
 	der.position = Vector2(s.x - 420, 146)
 	der.custom_minimum_size = Vector2(360, 0)
@@ -448,6 +482,23 @@ func _termino(r: Dictionary) -> void:
 		var b := K.boton(q[0], q[1], Vector2(360, 58), "fuerte" if q[2] == "elegir" else "", 22)
 		b.pressed.connect(func(): juego.match_over.emit({"result": q[2], "partida": r, "mapa": "nightfall"}))
 		der.add_child(b)
+
+## Un encargo que avanzó o se cumplió: franja con el color de quien lo pidió.
+func _cumplido(q: Dictionary, ancho: float) -> Control:
+	var c: Color = ENCARGOS.color(ENCARGOS.persona(q.q))
+	var b := PanelContainer.new()
+	var e := K.caja(Color(c, 0.2) if q.listo else Color(K.NOCHE, 0.7), 0, c, 0, 14, 7)
+	e.border_width_left = 5
+	b.add_theme_stylebox_override("panel", e)
+	b.custom_minimum_size.x = ancho
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	b.add_child(v)
+	v.add_child(K.texto("%s · %s%s" % [q.quien, q.n, "   ·   CUMPLIDO" if q.listo else ""], 20, c, 700))
+	var l := K.texto(q.premio if q.listo else q.t, 17, K.TEXTO, 500)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(l)
+	return b
 
 ## [[id, cantidad, valor]…] dibujado en casillas.
 func _rejilla(l: Array, ancho: float) -> Control:

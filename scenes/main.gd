@@ -10,12 +10,14 @@ var paquetes: Node                ## mapas que se bajan aparte (systems/core/paq
 var _cfg := {}                    ## la partida que se está jugando (para OTRA VEZ)
 const MenuS := preload("res://systems/ui/menu_principal.gd")
 const CargandoS := preload("res://systems/ui/cargando.gd")
+const PrestadoS := preload("res://systems/modes/prestado.gd")
 const PaquetesS := preload("res://systems/core/paquetes.gd")
 
 func _ready() -> void:
 	preload("res://systems/core/al_dia.gd").poner()        # primero de todo: el catálogo de la actualización, no el de la APK
 	_smooth_motion()
 	_borrar_paquetes_viejos()
+	PrestadoS.sacar()                            # si se cerró en medio de una partida con equipo prestado, lo tuyo vuelve (y no se perdió nada)
 	Profile.recover_raid()                       # ¿quedó una partida abierta de la vez anterior? (se perdió lo que se llevaba)
 	ui = CanvasLayer.new()
 	ui.layer = 10
@@ -59,6 +61,7 @@ func show_menu(notice := "", en := "") -> void:
 	if en == "preparar":
 		_loadout()
 		return
+	PrestadoS.sacar()
 	if menu:
 		menu.queue_free()
 	if paquetes == null:
@@ -107,7 +110,19 @@ func _abrir(q: String) -> void:
 		"cuenta": _account()
 		"ajustes": _settings()
 		"especialidad": _cycle_spec()
+		"encargos", "refugio": _hoja_de(q)
 		"salir": get_tree().quit()
+
+## ENCARGOS y TU REFUGIO: se abren desde la portada o desde la extracción y vuelven a donde estabas.
+func _hoja_de(q: String) -> void:
+	if menu:
+		menu.queue_free()
+		menu = null
+	var h: Control = load("res://systems/ui/%s_ui.gd" % q).new()
+	ui.add_child(h)
+	h.cerrar.connect(func():
+		h.queue_free()
+		show_menu("", _de_menu))
 
 func _conectar_cuenta() -> void:
 	if Online.available() and not Online.signed:
@@ -143,6 +158,8 @@ func start_partida(cfg := {}) -> void:
 	await get_tree().process_frame
 	await carga.calentar()
 	load("res://systems/torre/modulo.gd").usar_liviano(bool(cfg.get("liviano", false)))      # MERIDIANO con caras planas: sólo en extracción
+	if bool(cfg.get("prestado", false)):
+		PrestadoS.poner()
 	partida = load("res://systems/core/c90_game.gd").new()
 	if cfg.has("medir"):
 		partida.set_meta("medir", true)
@@ -194,7 +211,8 @@ func _fin_partida(r: Dictionary) -> void:
 	partida.queue_free()
 	partida = null
 	if str(r.get("result", "")) == "otra":                    # otra extracción: primero se prepara el equipo
-		_prep = _cfg
+		_prep = _cfg.duplicate()
+		_prep.erase("prestado")
 		_loadout()
 		return
 	show_menu("", ("torre" if torre else "elegir") if str(r.get("result", "")) == "elegir" else "")

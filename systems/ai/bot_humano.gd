@@ -355,7 +355,7 @@ func _pensar(dt: float) -> void:
 		plan = _que_hago()
 	_hacer(dt)
 
-## Se venda (4 segundos sin manos). Si no le queda nada, un compañero que esté al lado le pasa lo suyo.
+## Se cura (4 segundos sin manos) o, si está sangrando y sólo tiene una venda, para la sangre. Si no le queda nada, un compañero que esté al lado le pasa lo suyo.
 func _curarse() -> bool:
 	if meds <= 0 and esc != null:
 		for c in esc.cerca(self, 4.5):
@@ -367,6 +367,13 @@ func _curarse() -> bool:
 		return false
 	m.anota("se cura")
 	_agacha = true
+	if a.injuries.bleeding > 0.0 and grado < 3 and (eq + meds) % 2 == 0:       # sacó una venda: para la sangre y nada más, como al jugador (systems/actor/curar.gd)
+		_ponerse(2.4, "cura", pos() + a.aim_world(), func():
+			meds -= 1
+			a.injuries.cerrar_todo(false)
+			if a.injuries.cuello():
+				a.injuries._poner_ritmo(a.injuries.peor(), a.HERIDAS.CUELLO_VENDADO))
+		return true
 	_ponerse(4.2, "cura", pos() + a.aim_world(), func():
 		meds -= 1
 		a.health = minf(a.health + 55.0, a.max_health)

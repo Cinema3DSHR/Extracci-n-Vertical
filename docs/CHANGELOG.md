@@ -1,5 +1,22 @@
 # Registro de cambios
 
+## 0.99.15 Encargos, refugio, equipo prestado, informe de muerte y curaciones (27/12/2026)
+Dueño: «me gustaron la 1, la 2, la 3 y la 5… un cartel nomás que diga médico… que sea así atractivo»; «la venda es para evitar que yo me muera, no para curarme».
+- **ENCARGOS** (`systems/modes/encargos.gd`, `systems/ui/encargos_ui.gd`, `data/encargos.json`): cinco personas y 29 encargos con premio en plata, experiencia y equipo. Los cinco del CONTACTO enseñan el juego y presentan
+  al MÉDICO y al ARMERO (con 2 y 3 cumplidos), al CONTRABANDISTA (4) y al INFORMANTE (5). No hay que aceptar nada: cuentan todos a la vez y uno se sigue en pantalla. Seis objetos propios (`enc_…`) se esconden en su sector
+  sólo mientras alguien los pide, siempre en un mueble que no necesita llave. Lo que se junta queda aunque te bajen; traer algo o salir de cierta manera, sólo si salís. Las personas son una placa con su oficio: sin retrato todavía.
+- **TU REFUGIO** (`refugio.gd`, `refugio_ui.gd`, `data/refugio.json`): taller (reparar 20, 40 y 60 % más barato, mejor préstamo, y el casco y el chaleco vuelven al 70 %), enfermería (cosas gratis una vez por día y curarse 10, 20 y
+  30 % más rápido) y depósito (hasta 80 casillas más y lo valioso se vende hasta 15 % mejor). Se mejoran con lo que se trae. La ficha de cada objeto dice quién lo pide y «vender lo de valor» aparta lo que falta para la próxima mejora.
+- **EQUIPO PRESTADO** (`prestado.gd`): botón debajo de PREPARAR EQUIPO. El armero presta un equipo que cambia cada día; lo propio queda guardado y vuelve igual al salir, al caer, al abandonar o si el juego se cierra. Lo juntado se vende y
+  te queda el 50 % (60 % con el depósito completo). Sólo en RECONOCIMIENTO; los encargos cuentan.
+- **INFORME DE MUERTE** (`informe.gd`, `informe_muerte.gd`): quién, con qué arma y bala, a qué distancia y de qué lado, cuánta vida le quedaba, los últimos seis golpes con lo que hizo cada protección, cómo quedó cada placa y un consejo.
+  Si te desangraste, dice de quién fue el último tiro.
+- **CURACIONES revisadas** (`curar.gd`, `c90_heridas.gd`): **la venda deja la vida quieta y ya no la sube** (cierra todos los sangrados menos el cuello, que sigue goteando hasta operarlo). El torniquete corta el peor de un brazo o una
+  pierna y ese miembro no vuelve a sangrar hasta operarlo. Suben la vida la inyección, el botiquín y el kit quirúrgico. Los rivales siguen las mismas reglas y a veces sólo se vendan. Textos corregidos.
+- Portada: ENCARGOS, REFUGIO, ARMERÍA y TIENDA en cuatro botones; RANKING pasó a la fila de abajo.
+- Prueba nueva: `tests/encargos.tscn` (con una carpeta, saca fotos; `solo:datos|prestamo|jugar|muerte`; `liviano`).
+- **Verificado en el contenedor. Sin probar en el teléfono.**
+
 ## 0.99.14 Cada rival cuesta según cuánto se lo ve (27/12/2026)
 Dueño: «al haber varios rivales en un mapa baja mucho los fps… hasta 22. ¿Tenemos calidad baja, media y alta según distancia?».
 - **`systems/actor/segun_distancia.gd`:** cuatro versiones del rival (0–6, 6–12, 12–22 y más de 22 m). Las de lejos son mallas aparte con menos puntos: el teléfono mueve con los huesos todos los puntos de la malla aunque dibuje pocos triángulos, y con los LOD del motor eso no bajaba nunca. Con una mira con aumento la distancia se divide por el aumento.

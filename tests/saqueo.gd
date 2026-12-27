@@ -42,7 +42,7 @@ func _ready() -> void:
 	var vis := {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	var b = m.gente.filter(func(q): return q != m.yo)[0]
+	var b = m.gente.filter(func(q): return q != m.yo and q.vivo)[0]      # algunos entran más tarde
 	var de: int = b.grado
 	var con_negro := 0
 	for i in 1500:

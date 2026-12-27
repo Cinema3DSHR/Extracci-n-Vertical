@@ -323,6 +323,10 @@ func tarda(b, azotea: float) -> float:
 		azotea = minf(azotea, _cuesta(e, b))
 	return azotea
 
+## Por dónde se fue, para los encargos: auto · tren · camion · entrada · tirolesa · heli
+func cual() -> String:
+	return "auto" if fuga != null else (str(viaja.id) if viaja != null else "heli")
+
 func como() -> String:
 	if fuga != null:
 		return "EN EL %s" % fuga.ficha.nombre

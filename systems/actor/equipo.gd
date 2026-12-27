@@ -584,6 +584,8 @@ static func de_donde(a, w: Firearm) -> Array:
 
 ## Foto de un objeto (assets/equipo o assets/piezas/ic_<id>.webp). Las piezas del equipo se fotografían solas, una vez, con su modelo y su color ("" = el que elegiste).
 static func icono(id: String, col := "") -> Texture2D:
+	if id.begins_with("enc_"):                                  # los objetos de los encargos usan el dibujo de uno parecido
+		id = str(Inventory.def(id).get("de", id))
 	if Gear.is_gear(id) and (col if col != "" else tela()) == "coyote" and ResourceLoader.exists("res://assets/piezas/ic_%s.webp" % id):      # la de siempre, ya hecha (tools/oliver/fotos_equipo.gd): no depende de que el teléfono la dibuje
 		if not _icono.has(id):
 			_icono[id] = load("res://assets/piezas/ic_%s.webp" % id)

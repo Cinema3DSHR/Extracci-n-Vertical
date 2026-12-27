@@ -6,7 +6,7 @@
  "g_smoke": {"name": "Granada de humo", "type": "explosivo", "value": 25, "grenade": "smoke", "icon": "grenade_frag"},
  "g_stun": {"name": "Granada aturdidora", "type": "explosivo", "value": 30, "grenade": "stun", "icon": "grenade_frag"},
  "g_incendiary": {"name": "Granada incendiaria", "type": "explosivo", "value": 45, "grenade": "incendiary", "icon": "grenade_frag"},
- "bandage": {"name": "Venda", "type": "medico", "value": 15, "heal": 20, "icon": "bandage"},
+ "bandage": {"name": "Venda", "type": "medico", "value": 15, "icon": "bandage"},
  "medkit": {"name": "Botiquín", "type": "medico", "value": 60, "heal": 60, "icon": "medkit"},
  "electronics": {"name": "Componentes electrónicos", "type": "componente", "value": 90, "icon": "electronic_components"},
  "screws": {"name": "Tornillos", "type": "componente", "value": 25, "icon": "screws"},
@@ -349,5 +349,11 @@
  "eq_pack_8": {"name": "Mochila OBSIDIANA", "type": "equipo", "value": 0, "gear": "pack_8", "icon": "pack_8"},
  "inj_stamina": {"name": "Inyección de estamina", "type": "medico", "value": 40, "icon": "inj_stamina"},
  "diamante_negro": {"name": "Diamante negro", "type": "especial", "value": 14000, "icon": "it_diamante_negro"},
- "moneda_negra": {"name": "Moneda NIGHTFALL", "type": "especial", "value": 8500, "icon": "it_moneda_negra"}
+ "moneda_negra": {"name": "Moneda NIGHTFALL", "type": "especial", "value": 8500, "icon": "it_moneda_negra"},
+ "enc_historia": {"name": "Historia clínica", "type": "especial", "value": 0, "icon": "it_documentos", "de": "documentos", "d": "Encargo del MÉDICO. Si te bajan, se pierde: vuelve a aparecer en la próxima entrada."},
+ "enc_dosis": {"name": "Dosis del sanatorio", "type": "especial", "value": 0, "icon": "it_prototipo", "de": "muestra", "d": "Encargo del MÉDICO. Si te bajan, se pierde: vuelve a aparecer en la próxima entrada."},
+ "enc_plano": {"name": "Plano del armero", "type": "especial", "value": 0, "icon": "it_documentos", "de": "documentos", "d": "Encargo del ARMERO. Si te bajan, se pierde: vuelve a aparecer en la próxima entrada."},
+ "enc_disco": {"name": "Disco del banco", "type": "especial", "value": 0, "icon": "hard_drive", "de": "hard_drive", "d": "Encargo del CONTRABANDISTA. Si te bajan, se pierde: vuelve a aparecer en la próxima entrada."},
+ "enc_copia": {"name": "Copia de las cámaras", "type": "especial", "value": 0, "icon": "usb_drive", "de": "usb_drive", "d": "Encargo del INFORMANTE. Si te bajan, se pierde: vuelve a aparecer en la próxima entrada."},
+ "enc_agenda": {"name": "Agenda de Presidencia", "type": "especial", "value": 0, "icon": "it_documentos", "de": "documentos", "d": "Encargo del INFORMANTE. Si te bajan, se pierde: vuelve a aparecer en la próxima entrada."}
 }

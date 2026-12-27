@@ -42,8 +42,8 @@ func _ready() -> void:
 	g.controller.set_physics_process(false)
 	await _espera(1.0)
 	for id in CURA.T:
-		if a.inventory.count(id) < 3:
-			a.inventory.add(id, 3 - a.inventory.count(id))
+		if a.inventory.count(id) < 5:
+			a.inventory.add(id, 5 - a.inventory.count(id))
 	a.layout = {}
 	if ar.size() > 0:
 		await _fotos(g, ar)
@@ -67,19 +67,37 @@ func _ready() -> void:
 	a.injuries.sangrar(a, "pierna_i", HER.FUERTE, "mixamorig_LeftLeg", a.global_position + Vector3.UP * 0.4, Vector3.BACK)
 	await _espera(4.0)
 	ok(absf(100.0 - a.health - 6.0) < 0.3, "un sangrado fuerte quita 6 de vida en 4 s (%.1f)" % (100.0 - a.health))
-	ok(CURA.mejor(a) == "torniquete", "lo primero, el torniquete")
+	ok(CURA.mejor(a) == "torniquete", "un solo sangrado fuerte en la pierna: torniquete")
 	ok(CURA.usar(a, "torniquete"), "se lo pone")
 	await _espera(4.0)
-	ok(a.injuries.bleeds.is_empty() and a.inventory.count("torniquete") == 2, "torniquete: cortado y gastado")
+	ok(a.injuries.bleeds.is_empty() and a.inventory.count("torniquete") == 4, "torniquete: cortado y gastado")
 	_limpio()
 	a.injuries.sangrar(a, "torso", HER.FUERTE, "mixamorig_Spine1", a.global_position + Vector3.UP * 1.2, Vector3.BACK)
 	ok(CURA.motivo(a, "torniquete") != "", "el torniquete no sirve en el torso")
+	a.injuries.sangrar(a, "brazo_i", HER.LEVE, "mixamorig_LeftArm", a.global_position + Vector3.UP * 1.2, Vector3.BACK)
+	a.health = 60.0
+	ok(CURA.mejor(a) == "bandage", "sangrando de dos lados: la venda")
+	ok(CURA.usar(a, "bandage"), "se venda")
+	await _espera(3.0)
+	var quieta: float = a.health
+	await _espera(3.0)
+	ok(a.injuries.bleeds.is_empty() and a.health == quieta and quieta < 57.0, "la venda para todo y NO cura: la vida queda quieta en %.1f" % quieta)
+	ok(CURA.motivo(a, "bandage") != "" and CURA.mejor(a) != "bandage", "sin sangre, la venda no se usa para curarse")
+	CURA.usar(a, "inj_life")
+	await _espera(2.4)
+	ok(absf(a.health - minf(quieta + 50.0, 100.0)) < 0.1, "la inyección sube la vida (%.0f)" % a.health)
+	_limpio()
+	a.injuries.sangrar(a, "pierna_i", HER.FUERTE, "mixamorig_LeftLeg", a.global_position + Vector3.UP * 0.4, Vector3.BACK)
+	CURA.usar(a, "torniquete")
+	await _espera(2.4)
+	for i in 60: _tiro("mixamorig_LeftLeg", "leg")
+	ok(a.injuries.bleeds.is_empty(), "la pierna con torniquete no vuelve a sangrar")
+	a.injuries.cerrar_todo()
+	_limpio()
+	_tiro("mixamorig_Neck", "neck")
 	CURA.usar(a, "bandage")
-	await _espera(3.4)
-	ok(a.injuries.bleeds.size() == 1 and float(a.injuries.bleeds[0].rate) < 1.0, "la venda deja el fuerte en leve")
-	CURA.usar(a, "bandage")
-	await _espera(3.4)
-	ok(a.injuries.bleeds.is_empty(), "la segunda lo cierra")
+	await _espera(3.0)
+	ok(a.injuries.cuello() and float(a.injuries.peor().rate) < 0.7 and CURA.motivo(a, "bandage") != "", "el cuello vendado sigue goteando: pide operación")
 	_limpio()
 	a.health = 30.0
 	a.injuries.sangrar(a, "torso", HER.FUERTE, "mixamorig_Spine1", a.global_position + Vector3.UP * 1.2, Vector3.BACK)
@@ -90,12 +108,12 @@ func _ready() -> void:
 	CURA.cortar(a)
 	await _espera(0.3)
 	var q0: float = a.charge_fraction("medkit")
-	ok(v > 45.0 and a.injuries.bleeds.is_empty() and q0 < 0.75 and q0 > 0.2 and a.inventory.count("medkit") == 3, "botiquín cortado a la mitad: vida %d, le queda %d %%" % [v, q0 * 100])
+	ok(v > 45.0 and a.injuries.bleeds.is_empty() and q0 < 0.75 and q0 > 0.2 and a.inventory.count("medkit") == 5, "botiquín cortado a la mitad: vida %d, le queda %d %%" % [v, q0 * 100])
 	a.health = 40.0
 	CURA.usar(a, "medkit")
 	await _espera(6.4)
 	print("  vida %d · le queda %.2f · botiquines %d" % [a.health, a.charge_fraction("medkit"), a.inventory.count("medkit")])
-	ok(a.health > 62.0 and a.inventory.count("medkit") == 2, "el resto termina de curar y se acaba")
+	ok(a.health > 62.0 and a.inventory.count("medkit") == 4, "el resto termina de curar y se acaba")
 	_limpio()
 	a.injuries.leg_broken = true
 	ok(a.injuries.renguea(), "pierna rota: renguea")
@@ -116,7 +134,7 @@ func _ready() -> void:
 	await _espera(0.6)
 	a.inp.fire = true
 	await _espera(0.1)
-	ok(a._proc.is_empty() and a.inventory.count("inj_life") == 3, "el gatillo corta la curación")
+	ok(a._proc.is_empty() and a.inventory.count("inj_life") == 4, "el gatillo corta la curación")
 	print("CURAR %d fallas" % mal)
 	get_tree().quit()
 

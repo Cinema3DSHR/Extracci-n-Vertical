@@ -1,0 +1,20 @@
+{
+ "_doc": "TU REFUGIO (systems/modes/refugio.gd): tres cuartos con tres mejoras cada uno. cr + pide = lo que cuesta (objetos del alijo). da = lo que se lee en la pantalla; los números de verdad están en refugio.gd.",
+ "cuartos": [
+  {"id": "taller", "n": "TALLER", "ico": "it_herramienta", "foto": "mer_tecnica_portada", "lema": "Lo que vuelve roto, sale entero.",
+   "niveles": [
+    {"n": "BANCO DE TRABAJO", "cr": 1500, "pide": {"herramienta": 1, "screws": 4}, "da": "Reparar cuesta 20 % menos."},
+    {"n": "SOLDADORA", "cr": 5000, "pide": {"herramienta": 2, "cobre": 3, "battery": 2}, "da": "Reparar cuesta 40 % menos. El ARMERO presta mejor equipo."},
+    {"n": "LÍNEA PROPIA", "cr": 14000, "pide": {"placa_video": 1, "electronics": 4, "prototipo": 1}, "da": "Reparar cuesta 60 % menos. Cada vez que salís, tu casco y tu chaleco vuelven al 70 %, gratis."}]},
+  {"id": "enfermeria", "n": "ENFERMERÍA", "ico": "curar", "foto": "hospital_quirofano", "lema": "Entrás sano y con qué curarte.",
+   "niveles": [
+    {"n": "BOTIQUÍN PROPIO", "cr": 1200, "pide": {"comida": 4, "telefono": 1}, "da": "Cada día: 2 vendas y 1 torniquete. Te curás 10 % más rápido."},
+    {"n": "SALA DE CURAS", "cr": 4500, "pide": {"whisky": 1, "comida": 6, "notebook": 1}, "da": "Cada día suma 1 botiquín y 1 analgésico. Te curás 20 % más rápido."},
+    {"n": "QUIRÓFANO", "cr": 13000, "pide": {"muestra": 1, "camara": 1, "ram": 2}, "da": "Cada día suma 1 kit quirúrgico y 1 inyección de vida. Te curás 30 % más rápido."}]},
+  {"id": "deposito", "n": "DEPÓSITO", "ico": "caja", "foto": "mer_deposito_portada", "lema": "Lugar para todo y mejor precio.",
+   "niveles": [
+    {"n": "ESTANTERÍAS", "cr": 1500, "pide": {"screws": 5, "cobre": 1}, "da": "+20 casillas en el alijo. Lo valioso se vende 5 % mejor."},
+    {"n": "MOSTRADOR", "cr": 5500, "pide": {"documentos": 1, "cigarros": 3, "reloj": 1}, "da": "+20 casillas más. Lo valioso se vende 10 % mejor."},
+    {"n": "CÁMARA BLINDADA", "cr": 15000, "pide": {"joyas": 1, "billetera": 1, "usb_drive": 2, "hard_drive": 1}, "da": "+40 casillas más. Lo valioso se vende 15 % mejor. Con equipo prestado, te quedás con 10 % más."}]}
+ ]
+}

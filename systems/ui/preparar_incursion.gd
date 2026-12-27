@@ -12,6 +12,8 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const ENCARGOS := preload("res://systems/modes/encargos.gd")
+const PRESTADO := preload("res://systems/modes/prestado.gd")
 const PUESTAS := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["cuello", "CUELLO"], ["ingle", "INGLE"], ["pack", "MOCHILA"], ["belt", "CINTURÓN"], ["bolsa", "BOLSA"], ["oidos", "OÍDOS"], ["noche", "NOCHE"]]
 const BASICO := [["bandage", 3], ["torniquete", 1], ["medkit", 1], ["g_frag", 1]]
 
@@ -122,6 +124,122 @@ static func ficha(menu, f: Control, m: Dictionary) -> void:
 		b.pressed.connect(func(): menu.abrir.emit(q[2]))
 		h.add_child(b)
 	h.add_child(Pasos.new())
+	var en := Encargo.new()
+	en.size = Vector2(620, 104)
+	en.pressed.connect(func(): menu.abrir.emit("encargos"))
+	menu._pon(f, en, Vector2(0, 484))
+
+## ENTRAR CON EQUIPO PRESTADO: un renglón debajo del botón grande. El primer toque muestra qué te dan y con cuánto te quedás; el segundo entra.
+static func prestado(menu, v: VBoxContainer, grande) -> void:
+	var b := K.boton("SIN ARRIESGAR LO TUYO: EQUIPO PRESTADO", "escudo", Vector2(400, 44), "", 17)
+	b.name = "Prestado"
+	b.pressed.connect(func():
+		if BM.estado_de(menu.paquetes, grande.cual()) != "listo":      # sin el mapa no hay a dónde ir: baja lo que falte
+			grande.apretar()
+			return
+		var h := Hoja.new()
+		h.si.connect(func():
+			menu._guardar()
+			var c: Dictionary = menu.cfg_actual()
+			c["prestado"] = true
+			c["contrato"] = 0
+			c["n"] = int(PLAN.MERIDIANO[0][2])
+			menu.jugar.emit(c))
+		menu.add_child(h))
+	v.add_child(b)
+
+const BM := preload("res://systems/ui/boton_mapa.gd")
+class Hoja extends Control:
+	const P := preload("res://systems/ui/preparar_incursion.gd")
+	signal si
+	func _ready() -> void:
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_STOP
+		var q: Dictionary = P.PRESTADO.equipo()
+		var c := PanelContainer.new()
+		c.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.97), 3, K.FUERTE, 1, 26, 20))
+		c.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		c.grow_vertical = Control.GROW_DIRECTION_BOTH
+		add_child(c)
+		var v := VBoxContainer.new()
+		v.custom_minimum_size.x = 700
+		v.add_theme_constant_override("separation", 10)
+		c.add_child(v)
+		v.add_child(K.texto("EL ARMERO TE PRESTA", 16, K.SUAVE, 700))
+		v.add_child(K.texto(q.n, 44, K.TEXTO, 800))
+		v.add_child(K.texto(q.t, 20, K.TEXTO, 500))
+		var f := Prestan.new()
+		f.q = q
+		f.custom_minimum_size = Vector2(700, 104)
+		v.add_child(f)
+		var y := roundi(P.PRESTADO.parte() * 100.0)
+		for t in [["Si salís, todo lo que juntaste se vende y te quedás con el %d %%." % y, K.FUERTE], ["Si te bajan, no perdés nada: lo tuyo queda guardado como está.", K.VERDE],
+				["Es un RECONOCIMIENTO. Los encargos cuentan igual.", K.SUAVE]]:
+			v.add_child(K.texto(t[0], 19, t[1], 600))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		v.add_child(h)
+		var n := K.boton("MEJOR CON LO MÍO", "atras", Vector2(280, 58), "", 20)
+		n.pressed.connect(queue_free)
+		h.add_child(n)
+		var b := K.boton("ENTRAR", "jugar", Vector2(408, 58), "fuerte", 28)
+		b.name = "Entrar"
+		b.pressed.connect(func(): si.emit())
+		h.add_child(b)
+
+class Prestan extends Control:
+	const P := preload("res://systems/ui/preparar_incursion.gd")
+	var q := {}
+	func _draw() -> void:
+		var x := 0.0
+		for w in [[q.arma, 250.0], [q.pistola, 130.0]]:
+			var r := Rect2(x, 0, w[1], 104)
+			draw_rect(r, Color(K.PIZARRA, 0.95))
+			var t := K.arma(w[0])
+			if t != null:
+				var e := minf((r.size.x - 20.0) / t.get_width(), 62.0 / t.get_height())
+				draw_texture_rect(t, Rect2(r.position + Vector2(r.size.x * 0.5, 42) - t.get_size() * e * 0.5, t.get_size() * e), false)
+			K.pinta(self, str(Firearm.all_stats()[w[0]].name), r.position + Vector2(10, 94), 15, K.TEXTO, 0, 600, false)
+			x += w[1] + 8.0
+		for g in q.puesto:
+			var r := Rect2(x, 0, 96, 104)
+			P.RUI.pinta_objeto(self, r, {"t": "worn", "kind": str(Gear.def(g).kind), "id": g, "dur": float(Gear.def(g).dur), "col": "", "n": 1})
+			x += 104.0
+
+## El encargo que seguís, en una franja que se toca para ver todos: quién, qué falta y qué te da.
+class Encargo extends BaseButton:
+	const E := preload("res://systems/modes/encargos.gd")
+	func _init() -> void:
+		name = "Encargo"
+		focus_mode = Control.FOCUS_NONE
+		pressed.connect(func(): Sfx.play_ui("ui_click", -12.0))
+	func _corta(t: String, w: float, n: int, peso := 500) -> String:
+		if K.letra(peso).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x <= w:
+			return t
+		while t.length() > 4 and K.letra(peso).get_string_size(t + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, n).x > w:
+			t = t.left(-1)
+		return t.strip_edges() + "…"
+	func _draw() -> void:
+		var e: Dictionary = E.seguido()
+		draw_rect(Rect2(Vector2.ZERO, size), Color(K.NOCHE, 0.78))
+		if e.is_empty():
+			K.pinta(self, "Cumpliste todos los encargos", Vector2(18, 44), 19, K.VERDE, 0, 700, false)
+			return
+		var p: Dictionary = E.persona(e.q)
+		var c: Color = E.color(p)
+		draw_rect(Rect2(0, 0, 5, size.y), c)
+		draw_rect(Rect2(Vector2.ZERO, size).grow(-0.5), Color(c, 0.35), false, 1.0)
+		K.pinta_icono(self, str(p.ico), Vector2(38, size.y * 0.5), 36, c)
+		K.pinta(self, "%s PIDE" % p.n, Vector2(72, 24), 14, c, 0, 700, false)
+		K.pinta(self, _corta(e.n, size.x - 90.0, 22, 800), Vector2(72, 47), 22, K.TEXTO, 0, 800, false)
+		var va: Array = E.va(e)
+		var f := []
+		for j in e.pide.size():
+			if va[j] < int(e.pide[j].n):
+				f.append("%s%s" % [e.pide[j].t, " %d/%d" % [va[j], int(e.pide[j].n)] if int(e.pide[j].n) > 1 else ""])
+		K.pinta(self, _corta(" · ".join(f), size.x - 86.0, 16), Vector2(72, 69), 16, K.TEXTO, 0, 500, false)
+		K.pinta(self, _corta(E.premio(e), size.x - 86.0, 15, 600), Vector2(72, 91), 15, K.FUERTE, 0, 600, false)
 
 ## CONTRATO → EQUIPO → LISTO: en qué paso está.
 class Pasos extends Control:

@@ -87,7 +87,8 @@ tenés, cuánto le queda y dónde sangrás.
 Cubre ingle: 9 mm 4 → 8, .45 3 → 6, M4 3 → 4, SCAR-H 2 → 3. El casco no cubre la cara.
 
 ## 7. Curarse (`systems/actor/curar.gd`)
-Torniquete (corta el peor sangrado de un brazo o una pierna), venda (leve), botiquín (100 puntos: sangrados y vida), quirúrgico (también huesos), analgésico (60 s sin renguear), inyección de vida,
+**Frenan la pérdida y dejan la vida donde está:** venda (todos los sangrados menos el cuello) y torniquete (el peor de un brazo o una pierna; ese miembro no vuelve a sangrar hasta operarlo).
+**Suben la vida:** inyección de vida, botiquín (100 puntos: sangrados y vida) y kit quirúrgico (también huesos y cuello). Aparte: analgésico (60 s sin renguear),
 adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo lo cierra el kit quirúrgico: sin operar, menos de un minuto; con una venda apretada, unos dos y medio. Cada uno tarda lo suyo, se ve en la mano y se corta si disparás o corrés.
 
 ## 8. Armas, piezas y munición
@@ -134,3 +135,10 @@ Dos o tres pasos lentos de costado y el operador se inclina para ese lado; con u
 ## 12. Qué falta
 Medir en el Z2356 (cuadros por segundo, memoria, carga entre pisos) · ajustar precios y botín con partidas reales · que los rivales usen humo y aturdidoras (hoy sólo fragmentación) · segundo edificio unido por
 el pasillo · tráiler · jugar con gente de verdad.
+
+## 13. Encargos, refugio, equipo prestado e informe
+* **Encargos** (`data/encargos.json`): agregar uno es agregar un renglón. `pide`: revisar (que, n) · cuerpo · baja (clase, lejos, cabeza) · piso · lugar (en) · cura (que) · traer (id, n; con `en`, se esconde en esos sectores) ·
+  salir (como, limpio, valor, contrato). Retrato de una persona, cuando lo haya: `systems/ui/fotos/<nombre>.webp` y `"foto": "<nombre>"` en `gente`.
+* **Refugio** (`data/refugio.json` lo que cuesta y se lee; `refugio.gd` los números).
+* **Prestado**: `Profile.selected["prestado"]` guarda lo propio; `prestado.gd › sacar` lo devuelve y se puede llamar siempre.
+* **Informe**: `informe.gd › anotar` escucha `damaged` del jugador; `armar` elige un solo consejo.

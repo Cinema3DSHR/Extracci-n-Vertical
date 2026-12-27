@@ -135,23 +135,29 @@ func portada() -> void:
 	ta.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_pon(b, ta, Vector2(0, 70))
 	y += 2.0
-	for q in [["ARMERÍA", "fusil", "armeria"], ["TIENDA", "tienda", "tienda"], ["RANKING", "trofeo", "ranking"]]:
-		_linea(p, Vector2(MARGEN, y), ANCHO)
-		b = K.boton(q[0], q[1], Vector2(ANCHO, 50), "plano", 21)
-		b.pressed.connect(func(): abrir.emit(q[2]))
-		_pon(p, b, Vector2(MARGEN, y))
-		y += 51.0
-	_linea(p, Vector2(MARGEN, y), ANCHO)
+	for f in [[["ENCARGOS", "contrato", "encargos"], ["REFUGIO", "cuartel", "refugio"]], [["ARMERÍA", "fusil", "armeria"], ["TIENDA", "tienda", "tienda"]]]:
+		for i in 2:
+			var q: Array = f[i]
+			b = K.boton(q[0], q[1], Vector2(ANCHO * 0.5 - 4, 68), "", 22)
+			b.name = str(q[2]).capitalize()
+			b.pressed.connect(func(): abrir.emit(q[2]))
+			_pon(p, b, Vector2(MARGEN + i * (ANCHO * 0.5 + 4), y))
+			if q[2] == "refugio" and _refugio_listo():             # hay algo para hacer ahí: un punto
+				var pt := ColorRect.new()
+				pt.color = K.FUERTE
+				pt.size = Vector2(10, 10)
+				_pon(b, pt, Vector2(ANCHO * 0.5 - 22, 8))
+		y += 76.0
 	var x := MARGEN
-	for q in [["CUENTA", "usuario", "cuenta"], ["AJUSTES", "ajustes", "ajustes"], ["SALIR", "salir", "salir"]]:
-		b = K.boton("", q[1], Vector2(124, 50), "", 14)
+	for q in [["RANKING", "trofeo", "ranking"], ["CUENTA", "usuario", "cuenta"], ["AJUSTES", "ajustes", "ajustes"], ["SALIR", "salir", "salir"]]:
+		b = K.boton("", q[1], Vector2(94, 50), "", 14)
 		b.pressed.connect(func(): abrir.emit(q[2]))
-		_pon(p, b, Vector2(x, y + 14))
+		_pon(p, b, Vector2(x, y + 4))
 		var t := K.texto(q[0], 13, K.SUAVE, 500)
-		t.size = Vector2(124, 18)
+		t.size = Vector2(94, 18)
 		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_pon(p, t, Vector2(x, y + 66))
-		x += 138.0
+		_pon(p, t, Vector2(x, y + 56))
+		x += 102.0
 	# derecha: jugador, contratos y qué lugar es la foto
 	var d := VBoxContainer.new()
 	d.anchor_left = 1.0
@@ -163,6 +169,10 @@ func portada() -> void:
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(d)
 	d.add_child(_jugador())
+	var se := PREP.Encargo.new()
+	se.custom_minimum_size = Vector2(372, 104)
+	se.pressed.connect(func(): abrir.emit("encargos"))
+	d.add_child(se)
 	if aviso != "":
 		var a := PanelContainer.new()
 		a.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.86), 2, K.FUERTE, 1))
@@ -187,6 +197,10 @@ func portada() -> void:
 	cr.offset_top = -24
 	cr.offset_left = MARGEN
 	p.add_child(cr)
+
+static func _refugio_listo() -> bool:
+	var r := preload("res://systems/modes/refugio.gd")
+	return r.hay_diario() or r.datos().any(func(c): return r.falta(c.id) == "")
 
 ## Nivel, experiencia, créditos, especialidad y si hay conexión.
 func _jugador() -> Control:
@@ -392,6 +406,7 @@ func _armar_panel() -> void:
 		abrir.emit("preparar"))
 	_panel.add_child(j)
 	_jugar = j.boton
+	PREP.prestado(self, _panel, j)
 
 ## La extracción elegida (scenes/main.gd la guarda mientras se prepara el equipo).
 func cfg_actual() -> Dictionary:

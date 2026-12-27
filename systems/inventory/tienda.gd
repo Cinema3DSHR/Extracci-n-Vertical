@@ -4,6 +4,7 @@ extends RefCounted
 
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const REFUGIO := preload("res://systems/modes/refugio.gd")
 const NUEVOS := {"torniquete": 60, "analgesico": 80, "placa_rep": 240, "inj_stamina": 110}
 ## Lo que se cobra solo al extraer; lo demás va al alijo: se vende o se cambia (TRUEQUE).
 const SE_COBRA := ["coins", "cash", "oro_monedas", "oro_lingote"]
@@ -95,7 +96,7 @@ static func vale(e: Dictionary) -> int:
 	var d2 := REJ.def(id)
 	if str(d2.get("type", "")) in ["medico", "explosivo"] and precio_base(id) > 0:
 		return int(precio_base(id) * 0.5 * int(e.n))
-	return int(d2.get("value", 0)) * int(e.n)
+	return int(int(d2.get("value", 0)) * (REFUGIO.VENDE[REFUGIO.nivel("deposito")] if str(d2.get("type", "")) in ["componente", "especial"] else 1.0)) * int(e.n)
 
 static func vender(e: Dictionary) -> int:
 	var v := vale(e)
@@ -119,9 +120,9 @@ static func vender(e: Dictionary) -> int:
 	_listo()
 	return v
 
-## Todo lo que sólo sirve para vender (o para el trueque).
+## Todo lo que sólo sirve para vender (o para el trueque). Lo que pide la próxima mejora del refugio se aparta: «vender todo» no se lo lleva.
 static func valioso() -> Array:
-	return Profile.supplies.keys().filter(func(id): return REJ.clase({"t": "supply", "id": str(id)}) == "valor").map(func(id): return {"t": "supply", "id": str(id), "n": int(Profile.supplies[id])})
+	return Profile.supplies.keys().filter(func(id): return REJ.clase({"t": "supply", "id": str(id)}) == "valor").map(func(id): return {"t": "supply", "id": str(id), "n": int(Profile.supplies[id]) - REFUGIO.pide(str(id))}).filter(func(e): return e.n > 0)
 static func total_valioso() -> int:
 	var v := 0
 	for e in valioso():
@@ -154,7 +155,7 @@ static func costo_reparar(p) -> int:
 	var d := Gear.def(str(p.id))
 	if float(d.get("dur", 0)) <= 0.0:
 		return 0
-	return int(ceil((1.0 - float(p.dur) / float(d.dur)) * float(d.price) * 0.35))
+	return int(ceil((1.0 - float(p.dur) / float(d.dur)) * float(d.price) * 0.35 * (1.0 - REFUGIO.ARREGLO[REFUGIO.nivel("taller")])))
 static func reparar(p) -> bool:
 	var c := costo_reparar(p)
 	if c <= 0 or Profile.credits < c:

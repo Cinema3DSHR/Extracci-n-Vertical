@@ -28,6 +28,10 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const DIA := preload("res://systems/modes/dia.gd")
 const SUCESOS := preload("res://systems/modes/sucesos.gd")
 const RITMO := preload("res://systems/modes/ritmo.gd")
+const ENCARGOS := preload("res://systems/modes/encargos.gd")
+const PRESTADO := preload("res://systems/modes/prestado.gd")
+const REFUGIO := preload("res://systems/modes/refugio.gd")
+const INFORME := preload("res://systems/modes/informe.gd")
 const RASTRO := preload("res://systems/core/rastro.gd")
 const ULTIMO_S := 80.0                         ## s antes del final en que viene el último helicóptero
 
@@ -50,6 +54,9 @@ var _interes := {}
 var _escondites := {}
 var _armas_ini: Array = []                     ## con qué entró el jugador
 var equipado := false
+var encargos                                   ## systems/modes/encargos.gd: lo que te pidieron
+var golpes: Array = []                         ## los últimos golpes que recibiste (systems/modes/informe.gd)
+var informe := {}
 var _en_mano := ""
 var _eq_max := 10
 
@@ -73,6 +80,9 @@ func preparar(j) -> void:
 	dia = DIA.hoy()
 	botin.dia = dia
 	botin.esconder_tarjetas()
+	encargos = ENCARGOS.new(self)
+	if not j.has_meta("medir"):
+		encargos.esconder(botin)
 	for slot in ["primary", "secondary"]:
 		var w := str(Profile.equipped.get(slot, ""))
 		if Firearm.all_stats().has(w):
@@ -119,6 +129,7 @@ func equipar(p) -> void:
 		_armas_ini.append(p.weapons[s].id)
 	Profile.end_batch()
 	EQUIPO.vestir(p, EQUIPO.de_perfil())
+	p.set_meta("cura_k", REFUGIO.CURA[REFUGIO.nivel("enfermeria")])
 	equipado = true
 
 func armar(jugador) -> void:
@@ -138,6 +149,7 @@ func armar(jugador) -> void:
 	yo.esc = ESC.new(self)
 	yo.esc.l = [yo]
 	jugador.team = 1
+	jugador.damaged.connect(func(info: Dictionary): INFORME.anotar(golpes, jugador, info, transcurrido))
 	gente.append(yo)
 	heli = HELI.new()
 	heli.torre = torre
@@ -585,6 +597,7 @@ func revisar(c: Dictionary) -> void:
 		botin.llenar(c)
 		c.hecho = true
 		revisados += 1
+		encargos.revisado(c.t)
 		if c.t == "entrega":
 			_sin_valija(c)
 		_pista(c)
@@ -999,6 +1012,8 @@ func _murio(b, info: Dictionary) -> void:
 	if por != null and por != b:
 		por.bajas += 1
 		por.cabezas += 1 if cabeza else 0
+		if por == yo:
+			encargos.bajo(yo.a.weapon().id if yo.a.weapon() != null else "", cabeza, b.pos().distance_to(yo.pos()))
 	baja.emit(por, b, cabeza)
 	b.set_meta("cuerpo_t", 45.0)
 
@@ -1060,6 +1075,13 @@ func murio_jugador(info: Dictionary) -> void:
 	yo.vivo = false
 	yo.muertes += 1
 	var por = _de(info.get("shooter"))
+	if por == null and str(info.get("type", "")) == "bleed":       # te desangraste: fue el último que te pegó
+		for q in golpes:
+			if q.quien != null and is_instance_valid(q.quien):
+				por = _de(q.quien)
+	if por == yo:
+		por = null
+	informe = INFORME.armar(golpes, yo.a, info, por, transcurrido)
 	if por != null:
 		por.bajas += 1
 	baja.emit(por, yo, str(info.get("zone", "")) == "head")
@@ -1084,6 +1106,7 @@ func _process(dt: float) -> void:
 			b.lejos(dt)
 	_lod(dt)
 	_subir(dt)
+	encargos.tic(dt)
 	tiempo = maxf(tiempo - dt, 0.0)
 	if not heli.ultimo and tiempo < ULTIMO_S and heli.estado == "lejos":
 		heli.ultimo = true
@@ -1173,30 +1196,73 @@ func _fin_inc(res: String, por = null) -> void:
 	var r := {"salida": salidas.como() if res == "extraido" and salidas != null else "", "res": res, "gano": res == "extraido", "mapa": "nightfall", "modo": "incursion", "contrato": contrato, "bajas": yo.bajas, "cabezas": yo.cabezas, "revisados": revisados,
 		"segundos": int(transcurrido), "plantas": torre.plantas, "por": por.nombre if por != null else "", "arma": por.arma if por != null else "", "perso": por.perso if por != null else "",
 		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "alijo": [], "cobro": 0, "lleno": false, "extraidos": extraidos,
-		"xp": 0, "cr": 0, "niveles": [], "contratos": []}
+		"xp": 0, "cr": 0, "niveles": [], "contratos": [], "encargos": [], "informe": informe, "prestado": 0.0,
+		"trae": {}, "trae_valor": 0, "como": salidas.cual() if salidas != null else "heli", "grado": PLAN.grado(contrato)}
 	if sin_premio:
 		termino.emit(r)
 		return
 	Profile.begin_batch()
 	var antes := Profile.credits
+	var presta: bool = PRESTADO.activo()
 	if res == "extraido":
+		r.trae = p.inventory.items.duplicate()
+		r.trae_valor = valor_llevado()
+	if presta:                                                 # nada de esto era tuyo: ni se pierde ni se guarda; de lo que trajiste te queda una parte, en plata
+		r.prestado = PRESTADO.parte()
+		if res == "extraido":
+			_repartir_prestado(p, r)
+			r.valor = r.cobro
+			RIV.extrajo(yo.bajas)
+		else:
+			RIV.murio(por.perso if por != null else "")
+	elif res == "extraido":
 		LLEVAR.volver(p, r, _armas_ini)
+		REFUGIO.arreglar_al_volver()
+		r.valor = r.botin.reduce(func(t, x): return t + int(x[2]), 0) + r.alijo.reduce(func(t, x): return t + int(x[2]), 0)
+		r.encargos = encargos.cerrar(r)                             # primero los encargos; lo que sobra, al comprador del día
 		var pe := DIA.entregar(r.botin + r.alijo)                     # el comprador del día paga de más
 		r.pedido = pe
 		if int(pe[0]) > 0:
 			Profile.credits += int(pe[1])
-		r.valor = r.botin.reduce(func(t, x): return t + int(x[2]), 0) + r.alijo.reduce(func(t, x): return t + int(x[2]), 0)
 		RIV.extrajo(yo.bajas)
 	else:
 		LLEVAR.caer(p, r)
 		RIV.murio(por.perso if por != null else "")
+	if presta or res != "extraido":
+		r.encargos = encargos.cerrar(r)
 	Profile.end_raid(res)
+	PRESTADO.sacar()
 	var inf := Progression.record({"mode": "extraccion", "result": "extraido" if res == "extraido" else "muerto", "kills": yo.bajas, "loot": int(r.valor), "map": "nightfall"})
 	Profile.save()
 	Profile.end_batch()
 	Profile.changed.emit()
 	r.xp = int(inf.xp)
 	r.niveles = inf.levels
+	var xe: int = r.encargos.reduce(func(t, q): return t + int(q.xp), 0)
+	if xe > 0:
+		r.xp += xe
+		r.niveles = r.niveles + Progression.add_xp(xe)
+		Profile.save()
 	r.contratos = inf.contracts
 	r.cr = Profile.credits - antes
 	termino.emit(r)
+
+## Con equipo prestado: todo lo que juntaste se vende en el acto y el armero se queda con su parte.
+func _repartir_prestado(p, r: Dictionary) -> void:
+	for id in p.inventory.items:
+		var s := str(id)
+		var n := int(p.inventory.items[id])
+		var v := 0
+		if LLEVAR.tipo(s) in ["componente", "especial", "moneda", "pieza", "equipo"]:
+			v = int(REJ.def(s).get("value", 0)) * n
+		elif s.begins_with("w_"):
+			v = LLEVAR.valor_arma(s) * n
+		if v > 0 or s.begins_with("enc_"):
+			r.botin.append([s, n, int(v * float(r.prestado))])
+	for k in p.weapons:
+		var w: Firearm = p.weapons[k]
+		if not w.id in _armas_ini:
+			r.botin.append([PZ.id_arma(w.id, PZ.de(w)), 1, int(LLEVAR.valor_arma(PZ.id_arma(w.id, PZ.de(w))) * float(r.prestado))])
+	r.cobro = r.botin.reduce(func(t, x): return t + int(x[2]), 0)
+	Profile.credits += int(r.cobro)
+	r.encargos = []
