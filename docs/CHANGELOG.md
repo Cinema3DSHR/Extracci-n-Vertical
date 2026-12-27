@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.99.13 La mano va a la empuñadura (27/12/2026, sin publicar)
+## 0.99.13 Equipo a la vista, la mano en la empuñadura y el AK VEIL (27/12/2026)
 Dueño: «si agregó ese accesorio debe agarrar de ahí; y si lo saco, del guardamanos. Debe ser dinámico».
 - **La mano de apoyo toma la empuñadura delantera** que tenga puesta el arma (vertical, corta, panal, con patas y angular), en 1.ª y 3.ª persona, en los dos hombros, y también los rivales. Se pone, se cambia o se saca en el momento y la mano se acomoda sola; sin empuñadura, vuelve al guardamanos. Con el **tope de mano** se sigue tomando el guardamanos, detrás de la cuña: es como se usa.
 - La toma se resuelve una vez por pieza, con colisión contra su malla (`tools/agarre/resolver_manoplas.py` → `data/agarres_manopla.json`); el juego sólo aplica la pose (`agarre_op.manopla`, `c90_arm_ik._con_manopla`, `brazos_1p._tomar_arma`).
