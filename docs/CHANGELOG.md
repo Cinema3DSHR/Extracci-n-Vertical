@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.99.12 Un solo operador, vestido por piezas (26/12/2026, sin publicar)
+## 0.99.12 Un solo operador, vestido por piezas (27/12/2026)
 Pedido del dueño (26/12/2026): traer el equipo de Operación Nexus y usar un solo personaje. Todo en `docs/EQUIPO_OLIVER.md`.
 - **Oliver reemplaza a los operadores anteriores**, para el jugador y los rivales. Se borraron los modelos, cascos, chalecos y mochilas viejos.
 - **Siempre lleva chaleco, cinturón y bolsa reglamentarios.** El resto se compra o se encuentra, cada pieza con su color.
