@@ -12,6 +12,8 @@ Pedido del dueño (26/12/2026): traer el equipo de Operación Nexus y usar un so
 - **Botín:** las piezas aparecen al azar en MERIDIANO y las llevan los rivales.
 - **Partidas rápidas:** mochila y visión nocturna sólo pesan.
 - **Lo que se había comprado y ya no existe se devuelve en créditos**, con un aviso en PREPARAR EQUIPO. Ya no hay protección de cuello ni de hombros; los costados, sólo con el Muralla.
+- **Verificado en el contenedor:** 29 pruebas generales y 19 propias con 0 fallas; incursión en MERIDIANO con 0 fallas; descarga de código y de los dos mapas bien. La incursión en la torre vieja (fuera del menú) sigue dejando 5 rivales trabados, igual que en la 0.99.11.
+- **Descarga:** unos 92 MB (personajes y equipo).
 - **Sin probar en el teléfono.**
 
 ## 0.99.11 MERIDIANO LIVIANO, el mismo edificio con caras planas (26/12/2026)
