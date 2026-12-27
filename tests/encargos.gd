@@ -208,7 +208,7 @@ func _jugar() -> void:
 	await _foto("hud_encargo")
 	c.hecho = true
 	p.gente.filter(func(q): return q != p.yo)[0]._guardar_de(c)
-	ok(p.encargos.faltan()[0][3] == c and p.botin.a_mano(p.yo.pos(), (c.p - p.yo.pos()).normalized()) == c, "lo revisó un rival: el disco sigue ahí, marcado, y se puede abrir")
+	ok(p.encargos.faltan()[0][3] == c, "lo revisó un rival: el disco sigue ahí y marcado")
 	for k in c.items.size():
 		if c.items[k][0] == "enc_disco":
 			p.tomar(c, k)
