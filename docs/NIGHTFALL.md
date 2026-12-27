@@ -83,7 +83,7 @@ tenés, cuánto le queda y dónde sangrás.
 | AK-47 | 3 | 3 | 4 | 5 | 7 |
 | SCAR-H | 2 | 3 | 3 | 3 | 5,5 |
 
-(Las placas laterales, el cuello y las hombreras salieron en la 0.99.12 con el equipo de Oliver.)
+(El cuello y las hombreras salieron en la 0.99.12; los costados los protege sólo el chaleco Muralla.)
 Cubre ingle: 9 mm 4 → 8, .45 3 → 6, M4 3 → 4, SCAR-H 2 → 3. El casco no cubre la cara.
 
 ## 7. Curarse (`systems/actor/curar.gd`)

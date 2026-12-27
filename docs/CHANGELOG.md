@@ -11,7 +11,7 @@ Pedido del dueño (26/12/2026): traer el equipo de Operación Nexus y usar un so
 - **Guilli:** esconden según la luz del lugar; pierden parte de la ventaja al caminar y toda al correr.
 - **Botín:** las piezas aparecen al azar en MERIDIANO y las llevan los rivales.
 - **Partidas rápidas:** mochila y visión nocturna sólo pesan.
-- **Lo que se había comprado y ya no existe se devuelve en créditos**, con un aviso en PREPARAR EQUIPO. No hay protección de cuello, hombros ni costados.
+- **Lo que se había comprado y ya no existe se devuelve en créditos**, con un aviso en PREPARAR EQUIPO. Ya no hay protección de cuello ni de hombros; los costados, sólo con el Muralla.
 - **Sin probar en el teléfono.**
 
 ## 0.99.11 MERIDIANO LIVIANO, el mismo edificio con caras planas (26/12/2026)

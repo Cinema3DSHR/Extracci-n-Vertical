@@ -118,6 +118,8 @@ func _ready() -> void:
 		for e in Profile.contents[k]:
 			if e is Dictionary:
 				bal0[e.id] = int(bal0.get(e.id, 0)) + int(e.n)
+	var sin := Gear.data().keys().filter(func(k): return not Gear.def(k).has("viejo") and (not Inventory.defs().has("eq_" + str(k)) or preload("res://systems/ui/rejilla_ui.gd").icono("eq_" + str(k)) == null))
+	ok(sin.is_empty(), "cada pieza de equipo se puede encontrar y tiene foto %s" % [sin])
 	print("sale con ", bal0)
 	_salir()
 	_cuadra("al entrar")
