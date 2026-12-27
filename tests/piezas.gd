@@ -103,7 +103,7 @@ func _ready() -> void:
 	var antes := int(Profile.supplies.get("pz_mira_larga", 0))
 	preload("res://systems/inventory/rejilla.gd").al_dia()
 	ok(TIENDA.piezas("ak47") == {"boca": "silenciador"} and not Profile.supplies.has("w_m4a1+mira_larga") and int(Profile.supplies.get("w_m4a1", 0)) >= 1 and int(Profile.supplies.get("pz_mira_larga", 0)) == antes + 2, "la larga que estaba en un fusil vuelve suelta al alijo")
-	print("PIEZAS %d fallas" % mal)
+	print("PIEZAS %d fallas" % self.mal)
 	get_tree().quit()
 
 ## El color del rayo lo elige el jugador, arma por arma: tocando el botón del banco cambia el rayo que sale en la partida.
