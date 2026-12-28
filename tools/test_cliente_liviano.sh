@@ -2,6 +2,7 @@
 # Prueba LOCAL del cliente liviano (sin teléfono): una «APK» base (paquete del preset Android) + un paquete de código servido por HTTP
 # local. Verifica: (1) al abrir baja y monta el código nuevo; (2) un código roto se detecta a los 4 s y se descarta (modo seguro);
 # (3) la versión mala no se vuelve a bajar. Uso: tools/test_cliente_liviano.sh   (tarda ~2 min)
+# SOLA: mientras corre cambia data/gear.json, scenes/main.gd y boot/local_version.json del proyecto; otra prueba a la vez da errores que no existen.
 set -u
 PORT=$((20000 + RANDOM % 20000))
 cd "$(dirname "$0")/.."
