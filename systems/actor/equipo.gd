@@ -83,12 +83,6 @@ static func pintar_todo(t: String) -> void:
 			p.erase("col")
 	Profile.save()
 	Profile.changed.emit()
-static func color_de(que: String) -> String:
-	if que == "traje":
-		return traje()
-	if COLOR_DE.has(que) and Profile.worn.get(que) is Dictionary and str(Profile.worn[que].get("col", "")) != "":
-		return str(Profile.worn[que].col)
-	return tela()
 
 ## Cuánto se nota alguien por la tela del traje (1 = lo normal; 0,8 = tardan un 20 % más en distinguirlo): las oscuras a oscuras, las de edificio con luz. Moviéndose ayuda menos.
 static func disimula(a, claridad: float) -> float:

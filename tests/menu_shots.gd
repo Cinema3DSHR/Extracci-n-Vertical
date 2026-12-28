@@ -53,7 +53,8 @@ func _ready() -> void:
 			if q == "deposito":                                     # la espalda del operador con la mochila puesta y las telas
 				var dep = m.ui.get_child(m.ui.get_child_count() - 1)
 				Profile.worn["pack"] = Gear.piece("pack_4")
-				load("res://systems/actor/equipo.gd").elegir_tela("multi")
+				Profile.selected["tela_multi"] = "1"
+				load("res://systems/actor/equipo.gd").pintar_todo("multi")
 				Profile.changed.emit()
 				await _w(70)
 				await _snap("4_deposito_mochila")
