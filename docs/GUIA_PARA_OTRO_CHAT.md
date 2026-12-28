@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 28/12/2026, 0.99.21 publicada; 0.99.22 en la rama)
+# Guía para un chat nuevo (estado al 28/12/2026, versión 0.99.22)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -47,7 +47,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 3. Una prueba nueva debe **fallar sin el arreglo** (comprobarlo, como se hizo con el alcance de la bala).
 4. Actualizar la documentación del sistema tocado y `docs/CHANGELOG.md` en el mismo cambio.
 5. Reglas del proyecto (`CLAUDE.md`): `Actor.aim_dir` nunca lo cambia el movimiento; no destruir estructura (losas, paredes); efectos siempre desde los grupos fijos de `Fx`; nada de luces de Godot en los mapas.
-6. **Publicación:** desarrollar en la rama indicada por la sesión. Subir a `main` publica APK + paquetes (`.github/workflows/build.yml`) y es una acción hacia afuera: **preguntar siempre antes**. Una subida a la rama sólo corre las pruebas (~2 min); los cambios de solo documentación no disparan nada; dos subidas seguidas cancelan la corrida anterior. Para ahorrar Actions: juntar varios cambios y subir a `main` sólo cuando haya una tanda lista para probar en el celu.
+6. **Publicación:** desarrollar en la rama indicada por la sesión. Subir a `main` publica APK + paquetes (`.github/workflows/build.yml`) y es una acción hacia afuera. **Dueño, 28/12/2026: las actualizaciones que se bajan solas (misma firma de `closure.py --sig`) se publican sin preguntar, apenas pasan todas las pruebas.** Si obliga a instalar otra APK, gasta créditos o borra algo: preguntar antes. Una subida a la rama sólo corre las pruebas (~2 min); los cambios de solo documentación no disparan nada; dos subidas seguidas cancelan la corrida anterior. Para ahorrar Actions: juntar varios cambios y subir a `main` sólo cuando haya una tanda lista para probar en el celu.
 7. GitHub: sólo `gh api` (REST); no existe `gh pr`/`gh release list`. El link de la APK es `https://github.com/webmaletin-art/Extracci-n-Vertical/releases/download/v<N>/ExtraccionVertical.apk`.
 8. Commits con las líneas de atribución que indique la sesión. No abrir PR salvo pedido.
 

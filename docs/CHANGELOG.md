@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.99.22 Un solo lugar para cada cosa en los menús, miras claras y rivales más livianos (sin publicar)
+## 0.99.22 Un solo lugar para cada cosa en los menús, miras claras y rivales más livianos (28/12/2026)
 Dueño: «el menú tiene cosas confusas… no que si quiero cambiar munición tengo que adivinar de abajo y de arriba», «que me salga el monto y cuántas quiero», «puedo llevarme un casco blanco y un chaleco gris», y dos fotos de POR LA MIRA que no dejaban ver.
 - **Se toca lo que se quiere cambiar y ahí está todo lo de eso.** Fuera las cuatro solapas de PREPARAR EQUIPO (EQUIPO, CARGADORES, ARMAS, TELAS) y los botoncitos de bala y PIEZAS de MI EQUIPO.
   - **El arma** abre su hoja (`banco_armas.gd`), la misma en la extracción y en las partidas rápidas: MUNICIÓN y PIEZAS. También desde el contrato.
