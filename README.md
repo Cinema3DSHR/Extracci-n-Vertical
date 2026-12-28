@@ -6,7 +6,7 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: **un solo m
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
 > la 0.94 (torre de costado, rayos X, anatomía, C90, Hacienda) se borró del juego y queda en el historial de Git.
 
-## Estado (0.99.19, sin publicar)
+## Estado (0.99.19)
 Armas, láser y accesorios rehechos con menos triángulos sin cambiar cómo se ven (`tools/armas/README.md`), paquete de descarga propio para las armas y HUD que se redibuja sólo cuando cambia algo.
 
 ### Antes (0.99.18)
