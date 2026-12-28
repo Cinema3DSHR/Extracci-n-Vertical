@@ -95,6 +95,9 @@ jobs:
           godot --headless --path . --export-release "Android" out/ExtraccionVertical.apk 2>&1 | grep -vE "RID|Leaked|resources still" | tail -n 25
           test -f out/ExtraccionVertical.apk
           ls -la out
+          BT=$(ls -d $ANDROID_SDK_ROOT/build-tools/* | tail -1); $BT/aapt dump badging out/ExtraccionVertical.apk > /tmp/apk.txt
+          grep -E "^sdkVersion|native-code" /tmp/apk.txt; grep -q "^sdkVersion:'23'" /tmp/apk.txt && grep "native-code" /tmp/apk.txt | grep "arm64-v8a" | grep -q "armeabi-v7a"      # Android 6 en adelante, 32 y 64 bits
+          $BT/apksigner verify --min-sdk-version 23 out/ExtraccionVertical.apk
 
       - name: Paquetes de contenido
         if: github.ref == 'refs/heads/main'

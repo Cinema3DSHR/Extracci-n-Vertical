@@ -1,7 +1,7 @@
 name: Prueba en Android viejos
 
 # Instala y abre el juego en teléfonos virtuales de 32 bits con Android 6 y 7 (como un Moto G3: 720p, 1 o 2 GB de memoria), con sus paquetes, y saca fotos.
-# No publica nada. Corre cuando se toca lo de Android (tools/android) o a mano.
+# No publica nada. Corre cuando se toca lo de Android (tools/android) o a mano. Con «[apk <corrida>]» en el mensaje del commit usa el APK ya armado en esa corrida, sin rehacerlo.
 on:
   workflow_dispatch:
   push:
@@ -11,12 +11,15 @@ on:
 env:
   GODOT_VERSION: "4.7.2"
 
+permissions: { contents: read, actions: read }
+
 concurrency:
   group: viejo-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   armar:
+    if: ${{ !contains(github.event.head_commit.message, '[apk ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -67,8 +70,10 @@ jobs:
 
   probar:
     needs: armar
+    if: ${{ !cancelled() && needs.armar.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env: { ANDROID_AVD_HOME: "${{ github.workspace }}/avd" }
     strategy:
       fail-fast: false
       matrix:
@@ -79,17 +84,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/android }
+      - id: de
+        env: { MSG: "${{ github.event.head_commit.message }}" }
+        run: echo "corrida=$(grep -oP '(?<=\[apk )\d+' <<< "$MSG" || echo ${{ github.run_id }})" >> $GITHUB_OUTPUT
       - uses: actions/download-artifact@v4
-        with: { name: prueba, path: srv }
+        with: { name: prueba, path: srv, run-id: "${{ steps.de.outputs.corrida }}", github-token: "${{ github.token }}" }
       - name: Teléfono virtual
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          export PATH=$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin
+          export PATH=$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin; mkdir -p "$ANDROID_AVD_HOME"
           yes | sdkmanager --install "emulator" "platform-tools" "system-images;android-${{ matrix.api }};${{ matrix.img }};x86" >/dev/null 2>&1 || true
           ls $ANDROID_SDK_ROOT/system-images/* || true
           echo no | avdmanager create avd -f -n viejo -k "system-images;android-${{ matrix.api }};${{ matrix.img }};x86" >/dev/null
-          printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nhw.ramSize=${{ matrix.ram }}\nhw.gpu.enabled=yes\ndisk.dataPartition.size=6G\nhw.cpu.ncore=4\nvm.heapSize=128\n' >> ~/.android/avd/viejo.avd/config.ini
+          printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nhw.ramSize=${{ matrix.ram }}\nhw.gpu.enabled=yes\ndisk.dataPartition.size=6G\nhw.cpu.ncore=4\nvm.heapSize=128\n' >> "$ANDROID_AVD_HOME/viejo.avd/config.ini"
       - name: Instalar, abrir y sacar fotos
         run: bash tools/android/probar.sh ${{ matrix.ram }}
       - uses: actions/upload-artifact@v4
