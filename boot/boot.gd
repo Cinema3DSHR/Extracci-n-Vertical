@@ -23,6 +23,7 @@ var _sub: Label
 var _bar: ProgressBar
 var _retry: Button
 var _skip: Button
+var _bajarla: Button
 var _http: HTTPRequest
 var _manifest := {}
 var _installed := {}
@@ -43,66 +44,102 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(CONTENT_DIR)
 	_check()
 
+## La misma torre y el mismo letrero de la portada, en el mismo lugar: al terminar de bajar, el menú aparece encima sin que cambie la imagen. Todo esto va adentro del APK.
+const FOTOS := "res://systems/ui/fotos/"
+const AMBAR := Color(1.0, 0.66, 0.2)
 func _build_ui() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var bg := ColorRect.new()
-	bg.color = Color(0.97, 0.97, 0.96)
+	bg.color = Color(0.035, 0.047, 0.062)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-	# imagen de carga: la escena de la portada (tirador, municiones atravesando el cuerpo, letrero), todo en línea
 	var pic := TextureRect.new()
-	pic.texture = load("res://boot/carga.png")
+	pic.texture = load(FOTOS + "nightfall_portada.webp")
 	pic.set_anchors_preset(Control.PRESET_FULL_RECT)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	add_child(pic)
+	var logo := TextureRect.new()
+	logo.texture = load(FOTOS + "logo.webp")
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	logo.position = Vector2(58, 12)
+	logo.size = Vector2(364, 116)
+	add_child(logo)
 	var band := ColorRect.new()
-	band.color = Color(1, 1, 1, 0.82)
+	band.color = Color(0.035, 0.047, 0.062, 0.86)
 	band.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	band.offset_top = -150
+	band.offset_top = -156
 	add_child(band)
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	v.offset_top = -140
-	v.offset_left = 120
-	v.offset_right = -120
+	v.offset_top = -138
+	v.offset_left = 58
+	v.offset_right = -58
 	v.add_theme_constant_override("separation", 8)
 	add_child(v)
 	_label = Label.new()
-	_label.add_theme_font_size_override("font_size", 22)
-	_label.add_theme_color_override("font_color", Color(0.07, 0.07, 0.09))
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_label.add_theme_font_override("font", load("res://systems/ui/fuentes/barlow_700.woff2"))
+	_label.add_theme_font_size_override("font_size", 28)
+	_label.add_theme_color_override("font_color", Color(0.93, 0.95, 0.97))
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	v.add_child(_label)
 	_bar = ProgressBar.new()
-	_bar.custom_minimum_size = Vector2(600, 26)
+	_bar.custom_minimum_size = Vector2(600, 10)
+	_bar.show_percentage = false
+	_bar.add_theme_stylebox_override("background", _caja(Color(1, 1, 1, 0.16)))
+	_bar.add_theme_stylebox_override("fill", _caja(AMBAR))
 	_bar.visible = false
 	v.add_child(_bar)
 	_sub = Label.new()
-	_sub.add_theme_font_size_override("font_size", 16)
-	_sub.add_theme_color_override("font_color", Color(0.35, 0.35, 0.38))
-	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub.add_theme_font_override("font", load("res://systems/ui/fuentes/barlow_500.woff2"))
+	_sub.add_theme_font_size_override("font_size", 21)
+	_sub.add_theme_color_override("font_color", Color(0.62, 0.68, 0.75))
 	v.add_child(_sub)
-	_retry = Button.new()
-	_retry.text = "Reintentar"
-	_retry.custom_minimum_size = Vector2(240, 56)
-	_retry.add_theme_font_size_override("font_size", 22)
-	_retry.visible = false
+	var fila := HBoxContainer.new()                        # a la derecha, sobre la banda: no empujan al texto fuera de la pantalla
+	fila.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	fila.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	fila.offset_top = -72
+	fila.offset_bottom = -16
+	fila.offset_right = -58
+	fila.add_theme_constant_override("separation", 12)
+	add_child(fila)
+	_skip = _boton("CONTINUAR CON LO QUE TENGO", Color(0.16, 0.2, 0.25), Color(0.93, 0.95, 0.97))
+	_skip.pressed.connect(_go)
+	fila.add_child(_skip)
+	_retry = _boton("REINTENTAR", AMBAR, Color(0.06, 0.07, 0.09))
 	_retry.pressed.connect(func():
 		_retry.visible = false
 		_check())
-	v.add_child(_retry)
-	_skip = Button.new()
-	_skip.text = "Continuar con lo que tengo"
-	_skip.custom_minimum_size = Vector2(320, 56)
-	_skip.add_theme_font_size_override("font_size", 20)
-	_skip.visible = false
-	_skip.pressed.connect(_go)
-	v.add_child(_skip)
+	fila.add_child(_retry)
+	_bajarla = _boton("BAJARLA", AMBAR, Color(0.06, 0.07, 0.09))
+	_bajarla.pressed.connect(func(): OS.shell_open(str(_read_json("res://boot/update_config.json").get("apk_url", ""))))
+	fila.add_child(_bajarla)
 	_http = HTTPRequest.new()
 	_http.use_threads = true
 	_http.timeout = 30.0
 	add_child(_http)
+
+func _caja(c: Color, m := 0) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = c
+	s.set_corner_radius_all(4)
+	s.content_margin_left = m
+	s.content_margin_right = m
+	return s
+
+func _boton(t: String, fondo: Color, letra: Color) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.custom_minimum_size = Vector2(0, 56)
+	b.add_theme_font_override("font", load("res://systems/ui/fuentes/barlow_700.woff2"))
+	b.add_theme_font_size_override("font_size", 22)
+	for q in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(q, _caja(fondo if q != "pressed" else fondo.darkened(0.2), 26))
+	for q in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(q, letra)
+	b.visible = false
+	return b
 
 func _read_json(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -142,8 +179,9 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 	_manifest = d
 	if int(_manifest.get("min_apk", 0)) > _apk:
 		# el contenido nuevo necesita código nuevo: no se baja (podría no funcionar con esta APK)
-		_say("Hay una versión nueva del juego", "Instalá la APK más reciente (se instala encima y no pierde tus datos):\n" + str(_read_json("res://boot/update_config.json").get("apk_url", "")))
+		_say("Hay una versión nueva del juego", "Se instala encima y no perdés nada de lo que tenés. Tocá BAJARLA o entrá a:\n" + str(_read_json("res://boot/update_config.json").get("apk_url", "")))
 		_skip.visible = true
+		_bajarla.visible = true
 		return
 	_queue.clear()
 	_total_bytes = 0
@@ -164,7 +202,7 @@ func _finish_offline() -> void:
 	for name_ in ["personajes", "texturas_armas"]:
 		if not FileAccess.file_exists("%s/%s.pck" % [CONTENT_DIR, name_]):
 			_say("Falta descargar el contenido del juego", "Conectate a internet (mejor con Wi-Fi) y tocá Reintentar.")
-			_retry.text = "Reintentar"
+			_retry.text = "REINTENTAR"
 			_retry.visible = true
 			return
 	_go()
@@ -319,7 +357,7 @@ func _verify_and_install(part: String) -> void:
 func _fail(msg: String) -> void:
 	_bar.visible = false
 	_say(msg, "Revisá la conexión y tocá Reintentar: sigue desde la última parte completa.")
-	_retry.text = "Reintentar"
+	_retry.text = "REINTENTAR"
 	_retry.visible = true
 
 # ---------------------------------------------------------------- montar y arrancar

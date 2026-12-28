@@ -26,7 +26,8 @@ if a.endswith("z"): q["abierto"]=h(sys.argv[2]+"/srv/codigo.pck")
 json.dump({"apk":9,"min_apk":1,"packs":[q]},open(sys.argv[2]+"/srv/manifest.json","w"))
 PY
 }
-run() { HOME="$T/home$1" EV_FORZAR_DESCARGA=1 EV_MANIFEST_URL=http://127.0.0.1:$PORT/manifest.json timeout 25 godot --headless --main-pack "$T/base.pck" > "$T/out.txt" 2>&1; echo $?; }
+# desde una carpeta vacía: parado en el proyecto, Godot encuentra en el disco lo que le falta al paquete y nada falla
+mkdir -p "$T/vacia"; run() { cd "$T/vacia"; HOME="$T/home$1" EV_FORZAR_DESCARGA=1 EV_MANIFEST_URL=http://127.0.0.1:$PORT/manifest.json timeout 25 godot --headless --main-pack "$T/base.pck" > "$T/out.txt" 2>&1; echo $?; cd - >/dev/null; }
 fail=0
 # 1) código bueno
 sed -i '/^\t_smooth_motion()/a\	print("PARCHE_ACTIVO " + ("CATALOGO_NUEVO" if Gear.def("vest_2").has("malla") else "catalogo viejo"))' scenes/main.gd
@@ -34,6 +35,7 @@ godot --headless --path . --export-pack "Paquete código" "$T/srv/codigo.pck" >/
 python3 tools/comprimir_pck.py "$T/srv/codigo.pck" 3 >/dev/null; manifest bueno; run A >/dev/null
 grep -q PARCHE_ACTIVO "$T/out.txt" && echo "OK   1) baja y monta el código nuevo al abrir" || { echo "FALLA 1)"; fail=1; }
 grep -q CATALOGO_NUEVO "$T/out.txt" && echo "OK   1a) el catálogo es el de la actualización, no el de la APK" || { echo "FALLA 1a)"; fail=1; }
+grep -E "Failed to load script|Compile Error|Parse Error" "$T/out.txt" | sort | uniq -c | head -5 | cut -c1-200 | grep . && { echo "FALLA 1c) errores en una instalación nueva"; fail=1; } || echo "OK   1c) instalación nueva sin errores de arranque"
 run A >/dev/null; grep -q PARCHE_ACTIVO "$T/out.txt" && echo "OK   1b) sigue activo en la apertura siguiente (sin volver a bajar)" || { echo "FALLA 1b)"; fail=1; }
 # 2) código roto → modo seguro
 printf '\nfunc roto(:\n' >> scenes/main.gd

@@ -84,6 +84,16 @@ def clases(jar):
     return o.getvalue()
 
 
+def falta(so, propia, cpu):
+    """Lo que la biblioteca del motor le pide al sistema y no está ni en Android MIN ni en libantiguos.so. Vale para el procesador de los teléfonos de verdad, que en la nube no se puede prender."""
+    nm = str(ndk() / "llvm-nm"); tri = cpu.replace("armv7a", "arm")
+    sim = lambda *a: {l.split()[-1].split("@")[0] for l in subprocess.run([nm, "-D", *a], check=True, capture_output=True, text=True).stdout.splitlines() if l.strip() and " w " not in l and " v " not in l}
+    hay = sim("--defined-only", str(propia))
+    for l in (ndk().parent / "sysroot/usr/lib" / tri / str(MIN)).glob("*.so"):
+        hay |= sim("--defined-only", str(l))
+    return sorted(sim("--undefined-only", str(so)) - hay)
+
+
 def main():
     z = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/godot/templates/android_source.zip"))
     d = R / "android" / "build"
@@ -122,6 +132,11 @@ def main():
                 subprocess.run([str(clang), "--target=%s21" % cpu, "-shared", "-fPIC", "-Os", "-s", "-fvisibility=hidden", "-Wl,-soname,libantiguos.so", "-Wl,-z,max-page-size=16384",
                                 "-Wl,--hash-style=both", "-o", str(so), str(R / "tools/android/antiguos.c"), "-ldl"], check=True)
                 o.write(so, "jni/%s/libantiguos.so" % abi)
+                m = R / "android" / "motor.so"
+                m.write_bytes(a.read("jni/%s/libgodot_android.so" % abi))
+                f = falta(m, so, cpu)
+                m.unlink()
+                assert not f, "%s: Android %d no tiene %s" % (abi, MIN, ", ".join(f))
         t.replace(aar)
         print(aar.name, "listo: Android %d+, %s" % (MIN, ", ".join(CPU)))
 

@@ -41,4 +41,5 @@ Hasta la 0.99.19 el APK traía sólo el procesador de 64 bits (`arm64-v8a`) y pe
 * Por eso el APK se arma con Gradle (`gradle_build/use_gradle_build`), en GitHub Actions. Al cambiar de versión de Godot, el programa avisa si algo de lo que reemplaza ya no está.
 * Más abajo no se puede: el juego necesita OpenGL ES 3.0 y las bibliotecas de Google que usa el motor piden Android 5 o 6.
 * La primera vez, un teléfono viejo (placa de esa época o menos de 2,2 GB de memoria) arranca con el 3D en 480 y el detalle en 25 % (`c90_options.viejo()`).
-* Prueba: `.github/workflows/android_viejo.yml` instala y abre el juego en teléfonos virtuales de 32 bits con Android 6 y 7 y guarda fotos.
+* Al armar cada APK, `preparar.py` revisa en los cuatro procesadores que todo lo que el motor le pide al sistema exista en Android 6 o esté en `libantiguos.so`. Es lo único que se puede comprobar del procesador de 32 bits de verdad (ARM) sin un teléfono: el virtual es x86.
+* Prueba: `.github/workflows/android_viejo.yml` instala y abre el juego en teléfonos virtuales de 32 bits con Android 6 y 7, baja los paquetes, entra a una partida y deja las fotos en el registro de la corrida (líneas `FOTO`, en base64).
