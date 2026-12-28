@@ -58,24 +58,24 @@ static func _cupo(quien: Node) -> float:
 	_n += 1
 	return 1.0 if _n > POR_TIRO else -3.0 * (_n - 1)
 
-static func _suena(n: String, viejo: String, p: Vector3, vol: float, tono: float, ruido: float, quien: Node) -> void:
+static func _suena(n: String, p: Vector3, vol: float, tono: float, ruido: float, quien: Node) -> void:
 	ultimo = n
-	ESPACIO.golpe(n if Sfx._streams.has(n) else viejo, p, vol, tono, ruido, quien)
+	ESPACIO.golpe(n, p, vol, tono, ruido, quien)
 
 static func pega(mat: String, p: Vector3, normal: Vector3, dir: Vector3, quien: Node) -> void:
 	var baja := _cupo(quien)
 	if baja > 0.0:
 		return
 	p += normal * 0.12                                          # apenas despegado: que la propia pared no lo tape
-	_suena("imp_" + mat, "impact_concrete", p, float(VOL.get(mat, -4.0)) + baja, 1.0, 6.0, quien)
-	if absf(dir.dot(normal)) < 0.36 and randf() < float(REBOTA.get(mat, 0.0)) and Sfx._streams.has("rebote"):
+	_suena("imp_" + mat, p, float(VOL.get(mat, -4.0)) + baja, 1.0, 6.0, quien)
+	if absf(dir.dot(normal)) < 0.36 and randf() < float(REBOTA.get(mat, 0.0)):
 		ESPACIO.golpe("rebote", p, -6.0 + baja, randf_range(0.9, 1.15), 0.0, quien)
 
 static func cuerpo(zona: String, p: Vector3, quien: Node) -> void:
 	var baja := _cupo(quien)
 	if baja > 0.0:
 		return
-	_suena("imp_cabeza" if zona in ["head", "neck"] else ("imp_cuerpo" if zona in ["torso", "pelvis"] else "imp_miembro"), "impact_flesh", p, baja, 1.0, 0.0, quien)
+	_suena("imp_cabeza" if zona in ["head", "neck"] else ("imp_cuerpo" if zona in ["torso", "pelvis"] else "imp_miembro"), p, baja, 1.0, 0.0, quien)
 
 ## ¿La bala de esta arma va más rápido que el sonido? (por el calibre real: la velocidad del juego no lo dice)
 static func supersonica(w) -> bool:
@@ -95,4 +95,4 @@ static func pasa(donde: Vector3, d: float, quien: Node) -> void:
 		_paso.clear()
 	_paso[id] = c
 	var w = quien.weapon() if quien != null and quien.has_method("weapon") else null
-	_suena("pasa_super" if supersonica(w) else "pasa_sub", "bullet_whoosh", donde, lerpf(0.0, -13.0, clampf((d - 0.4) / (PASA_M - 0.4), 0.0, 1.0)), randf_range(0.92, 1.1), 0.0, null)
+	_suena("pasa_super" if supersonica(w) else "pasa_sub", donde, lerpf(0.0, -13.0, clampf((d - 0.4) / (PASA_M - 0.4), 0.0, 1.0)), randf_range(0.92, 1.1), 0.0, null)

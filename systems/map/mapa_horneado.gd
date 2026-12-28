@@ -155,7 +155,6 @@ func _cerrar_pasos() -> void:
 		mi.mesh = bm
 		mi.material_override = mat
 		mi.position = c
-		mi.set_meta("no_tech", true)
 		add_child(mi)
 
 const PERSIANA := """shader_type spatial;
@@ -348,7 +347,6 @@ func _poner_pieza(padre: Node3D, mesh: Mesh, dx: float, nombre: String) -> void:
 	mi.position.x = dx
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mi.set_meta("no_tech", true)
 	padre.add_child(mi)
 	dibujadas += 1
 
@@ -518,7 +516,6 @@ func _build_sky() -> void:
 	_cielo.material_override = m
 	_cielo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cielo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_cielo.set_meta("no_tech", true)
 	add_child(_cielo)
 
 # ------------------------------------------------------------------------------------------------ agua (shaders livianos de Black Veil: opacos, sin luces)
@@ -651,7 +648,6 @@ func _build_water() -> void:
 			mi.position.y = float(a.y)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.extra_cull_margin = 4.0
-			mi.set_meta("no_tech", true)
 			add_child(mi)
 	for c in d.get("caidas_agua", []):
 		_cascada(c, hor)
@@ -732,7 +728,6 @@ func _cascada(c: Dictionary, hor: Color) -> void:
 	mi.mesh = mesh
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("no_tech", true)
 	add_child(mi)
 
 # ------------------------------------------------------------------------------------------------ llama de la antorcha y nieve
@@ -772,7 +767,6 @@ func _build_flare() -> void:
 	mi.position = Vector3(float(l[0]), float(l[1]), float(l[2]))
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.extra_cull_margin = 4.0
-	mi.set_meta("no_tech", true)
 	add_child(mi)
 
 ## Copos: 220 cuadraditos OPACOS que cruzan alrededor de la cámara a la velocidad del tren (nada transparente); dentro de los vagones no hay.
@@ -818,5 +812,4 @@ func _build_snow() -> void:
 	_nieve.multimesh = mm
 	_nieve.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_nieve.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_nieve.set_meta("no_tech", true)
 	add_child(_nieve)

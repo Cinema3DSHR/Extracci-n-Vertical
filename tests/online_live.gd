@@ -120,8 +120,8 @@ func _ready() -> void:
 		return
 	for i in 10:
 		(c1[1] as PhoenixSocket).send_broadcast(room, "hb", {"i": "live", "t": Time.get_ticks_msec()})
-		(c1[1] as PhoenixSocket).send_broadcast(cellc, "p", InterestGrid.pack("live", Vector3(5.0 + i, 1.0, 0), 2.0, 0, 1.0))
-		(c1[1] as PhoenixSocket).send_broadcast(beat, "hb", InterestGrid.pack("live", Vector3(5.0 + i, 1.0, 0), 0.0, 0, 1.0))
+		(c1[1] as PhoenixSocket).send_broadcast(cellc, "p", {"i": "live", "x": 5.0 + i})
+		(c1[1] as PhoenixSocket).send_broadcast(beat, "hb", {"i": "live", "x": 5.0 + i})
 		await get_tree().create_timer(0.1).timeout
 	await get_tree().create_timer(1.5).timeout
 	var lat: Array = got.lat

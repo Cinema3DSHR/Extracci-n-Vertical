@@ -9,7 +9,6 @@ static func poner() -> void:
 	Firearm._all = {}
 	Firearm._models = {}
 	Inventory._items = {}
-	Inventory._tables = {}
 	Ammo._d = {}
 	Progression._data = {}
 	Explosion._defs = {}
@@ -18,9 +17,5 @@ static func poner() -> void:
 	CharacterModel._ref_rest = {}
 	CharacterModel._ref_height = 0.0
 	CharacterModel._fix = {}
-	Injuries._table = {}
-	Injuries._keys = []
-	WeaponMaterials._cache = {}
-	WeaponMaterials._catalog = {}
 	if hash([Gear.data(), Firearm.all_stats(), Inventory.def("bandage")]) != antes:
 		Profile.load_profile()                   # con el catálogo viejo, las piezas nuevas guardadas se descartaban

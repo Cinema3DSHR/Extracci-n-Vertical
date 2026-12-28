@@ -112,16 +112,16 @@ func _build_body() -> void:
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const GOLPES := preload("res://systems/actor/c90_golpes.gd")
 const TRAPO := preload("res://systems/actor/c90_trapo.gd")
-const HERIDAS := preload("res://systems/actor/c90_heridas.gd")
 const CURA := preload("res://systems/actor/curar.gd")
 const HAB := preload("res://systems/actor/habilidades.gd")
 const ESP := preload("res://systems/actor/especialidades.gd")
 var mej := HAB.Efecto.new()             ## lo que le cambian sus habilidades y su especialidad (jugador y bots, las mismas cuentas)
 const VIDRIOS := preload("res://systems/torre/vidrios.gd")
-func _init() -> void:
-	injuries = HERIDAS.new()
 var golpes
 var trapo
+const DECEL := 26.0                   ## m/s² con que se frena solo (caído, haciendo algo)
+const AIM_RATE := 119.0               ## °/s con que gira un rival
+var _aim_step_prev := 0.0
 var _empuje := Vector3.ZERO
 var _charco := false
 func _impacto(info: Dictionary) -> void:
@@ -134,7 +134,6 @@ func _impacto(info: Dictionary) -> void:
 	var punto: Vector3 = info.get("point", global_position + Vector3.UP * 1.2)
 	var plano := Vector3(dir.x, 0.0, dir.z).normalized()
 	if state == State.DEAD:
-		velocity.x = 0.0                             # (el empujón del 2.5D sólo corría en X)
 		if trapo and trapo.activo:
 			trapo.golpe(hueso, punto, dir, k)
 			golpes.golpe(hueso, punto, dir, k * 0.45)    # además, el espasmo del hueso
@@ -148,9 +147,9 @@ func _fisica_golpes(delta: float) -> void:
 		_empuje = Vector3.ZERO
 		if trapo and trapo.activo:
 			golpes.tirado = 1.0 if trapo.fuerza < 0.5 else 0.0
-			if not _charco and trapo.en_piso_t > 0.45 and Blood.instance and Blood.instance.has_method("charco"):
+			if not _charco and trapo.en_piso_t > 0.45 and Blood.instance:
 				_charco = true
-				Blood.instance.call("charco", trapo.x[TRAPO.PEL])
+				Blood.instance.charco(trapo.x[TRAPO.PEL])
 	elif _empuje.length() > 0.02:
 		move_and_collide(_empuje * delta)            # respeta paredes y muebles
 		_empuje = _empuje.move_toward(Vector3.ZERO, 4.0 * delta)
@@ -172,8 +171,8 @@ func _physics_process(delta: float) -> void:
 		injuries.deaf = maxf(injuries.deaf - delta, 0.0)
 		if is_player:
 			Sfx.set_deaf(injuries.deaf)
-	if (injuries as HERIDAS).dolor_t > 0.0:
-		(injuries as HERIDAS).dolor_t = maxf((injuries as HERIDAS).dolor_t - delta, 0.0)
+	if injuries.dolor_t > 0.0:
+		injuries.dolor_t = maxf(injuries.dolor_t - delta, 0.0)
 	ESP.tic(self, delta)
 	if injuries.bleeding > 0.0 and state != State.DEAD:
 		health -= injuries.bleeding * delta * mej.aguante
@@ -201,6 +200,7 @@ func _physics_process(delta: float) -> void:
 	_seguir_piso(delta)
 	velocity.y = 0.0
 	_update_action(delta)
+	_seguir_tarea()
 	_update_proc(delta)
 	_update_drag()
 	if state != State.DEAD and is_player:
@@ -315,6 +315,7 @@ func _seguir_piso(delta: float) -> void:
 
 ## Cuándo apoya cada pie en cada clip de caminar o correr: {clip: [fase 0…1, …]} (tools/pisadas/medir.gd).
 static var _pisa := {}
+var _step_t := 0.0                       ## metros desde la última pisada
 var pies := 0.0                          ## pisadas dadas, contando la que está en el aire (entero = un pie recién apoyado): brazos_1p.gd hamaca el arma con esto
 var _fase := -1.0
 var _fase_c := ""
@@ -427,7 +428,7 @@ func _update_aim(delta := 1.0 / 60.0) -> void:
 			var diff := angle_difference(a, tgt.angle())
 			var t := clampf((mag - dz) / maxf(1.0 - dz, 0.05), 0.0, 1.0)
 			t = pow(t, Settings.aim_curve if is_player else 1.0)
-			var sens := Settings.aim_sens_h if is_player else Settings.aim_sensitivity
+			var sens := Settings.aim_sens_h if is_player else 1.0
 			var rate := deg_to_rad(Settings.aim_max_speed * 1.5 if is_player else AIM_RATE) * (0.15 + 0.85 * t) * sens
 			rate *= clampf(0.3 + 0.7 * absf(diff) / deg_to_rad(12.0), 0.3, 1.0)          # freno de precisión cerca del objetivo
 			var step := clampf(diff, -rate * delta, rate * delta)
@@ -521,12 +522,8 @@ func _move_top(delta: float) -> void:
 		spd *= 0.4
 	if str(_proc.get("id", "")) == "curar":
 		spd = minf(spd, 0.8)                                     # poniéndose algo de pie: se camina despacio
-	if injuries.paralysis:
-		spd = minf(spd, 0.35)
-	elif (injuries as HERIDAS).renguea():
+	if injuries.renguea():
 		spd = minf(spd, 0.9)
-	elif injuries.breath:
-		spd = minf(spd, 1.3)
 	spd *= lastre * peso_arma() * lerpf(1.0, mej.paso_mira, apunta_mira) * (1.0 - 0.18 * supresion)
 	speed_target = spd
 	var want := dir * spd
@@ -655,7 +652,7 @@ func _loco_anim() -> Array:
 			return ["crouch_aim" if w else "crouch_idle", 1.0]
 		var cn: String = "cwalk_" + SUF[_sector()]
 		return [cn, clampf(aspeed / float(CLIP_SPEED.get(cn, 1.3)), 0.45, 1.4)]
-	if (injuries as HERIDAS).renguea():
+	if injuries.renguea():
 		if aspeed < 0.12:
 			return ["injured_idle" if w == null else ("pistol_idle" if pistol else "idle_aim"), 1.0]
 		var fwd := _sector() in [0, 1, 7]
@@ -819,7 +816,7 @@ func _update_visual(delta: float) -> void:
 		xclear.hold_r = 0.0
 		xclear.hold_l = 0.0
 	if w and not ik.enabled_arms and state != State.DEAD:
-		_stow_weapon(w, mb)
+		_stow_weapon(w)
 	_update_stowed()
 	_update_props(pose)
 
@@ -869,7 +866,7 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 		tgt = roundf(_sh)
 	_sh = move_toward(_sh, tgt, delta * mej.hombro / SHOULDER_T)
 	# los pies: con el arma apuntada, de pie o agachado. En las acciones con las manos (recarga, cerrojo) se quedan como están
-	var pies := _izq and w != null and state == State.GROUND and posture != "prone" and not (injuries as HERIDAS).renguea()
+	var pies := _izq and w != null and state == State.GROUND and posture != "prone" and not injuries.renguea()
 	if pies and not aiming:
 		pies = xik.puppet and _esp > 0.5
 		_esp = move_toward(_esp, 1.0 if pies else 0.0, delta / 0.22)
@@ -1013,30 +1010,23 @@ func _ver_objeto() -> void:
 
 ## Vendas, botiquín, inyecciones: se ven en la mano mientras se usan.
 ## En la incursión, cada cosa cura lo suyo (systems/actor/curar.gd). En las partidas rápidas, sólo la jeringa: +50 de vida, de pie y caminando.
-func use_medical(item := "", target := -1) -> bool:
+func use_medical(item := "") -> bool:
 	if item == "":
 		item = _pick_medical()
-	if HERIDAS.real or item == "inj_life":
-		return CURA.usar(self, item)
-	if not super.use_medical(item, target):
-		return false
-	_objeto_mano(item)
-	return true
+	return CURA.usar(self, item) if Injuries.real or item == "inj_life" else false
 
 func quick_heal() -> bool:
-	if CURA.cortar(self):                            # tocarlo otra vez: lo deja
-		return true
-	return super.quick_heal()
+	return CURA.cortar(self) or use_medical()              # tocarlo otra vez: lo deja
 
 func _pick_medical() -> String:
-	if HERIDAS.real:
+	if Injuries.real:
 		return CURA.mejor(self)
-	return "inj_life" if inventory.count("inj_life") > 0 and health < max_health - 4.0 else super._pick_medical()
+	return "inj_life" if inventory.count("inj_life") > 0 and health < max_health - 4.0 else ""
 
 func heal_suggested() -> bool:
-	if not HERIDAS.real:
+	if not Injuries.real:
 		return is_player and health < max_health * 0.5 and _pick_medical() != ""
-	return is_player and (injuries.bleeding >= HERIDAS.FUERTE or health < max_health * 0.4) and _pick_medical() != ""
+	return is_player and (injuries.bleeding >= Injuries.FUERTE or health < max_health * 0.4) and _pick_medical() != ""
 
 func _update_action(delta: float) -> void:
 	if _stow_hold > 0.0 and _action_anim != "":
@@ -1071,7 +1061,7 @@ func _back_pose(w: Firearm, hp: Dictionary) -> Dictionary:
 
 ## Láser del fusil: línea roja desde la boca del cañón hasta lo primero que toca, en la dirección REAL del disparo (3D, no en el plano z = 0).
 func _update_laser(w: Firearm, on: bool) -> void:
-	if BulletTime.closeup_active or not laser_enabled:
+	if not laser_enabled:
 		on = false
 	if laser == null:
 		laser = MeshInstance3D.new()
@@ -1087,10 +1077,8 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		laser.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		laser.top_level = true
 		laser.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		laser.set_meta("no_tech", true)
 		add_child(laser)
 		laser_dot = MeshInstance3D.new()
-		laser_dot.set_meta("no_tech", true)
 		var sm := SphereMesh.new()
 		sm.radius = 0.05
 		sm.height = 0.1
@@ -1110,7 +1098,7 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		if is_player:                                         # por la lente de una mira se ve el retículo, no el rayo
 			laser.layers = LENTE.CAPA
 			laser_dot.layers = LENTE.CAPA
-	var show := on and w != null and w.stats.has("pz_laser") and Settings.laser and state != State.DEAD and (is_player or Settings.laser_enemies) and not TimeFx.active
+	var show := on and w != null and w.stats.has("pz_laser") and Settings.laser and state != State.DEAD and is_player
 	_punto_w = w if on and not show and is_player and state != State.DEAD else null
 	_laser_w = w if show else null
 	if show and is_player and PZ.rayo_verde(w.id, int(w.stats.pz_laser) == 2) != _laser_verde:
@@ -1306,6 +1294,40 @@ func _posture_update() -> void:
 		posture = want
 	crouching = posture != "stand"
 
+## Arma guardada: fusil en diagonal sobre la espalda (sigue a la columna), pistola en la funda de la cadera derecha.
+func _stow_weapon(w: Firearm) -> void:
+	# frente y derecha REALES del cuerpo (por los hombros): algunas animaciones (escalera) vienen giradas
+	var gt := skel.global_transform
+	var rs := gt * skel.get_bone_global_pose(skel.find_bone(P + "RightArm")).origin
+	var ls := gt * skel.get_bone_global_pose(skel.find_bone(P + "LeftArm")).origin
+	var right := (rs - ls).normalized()
+	var fwd := Vector3.UP.cross(right).normalized()
+	var mid := (w.muzzle + w.butt) * 0.5
+	if w.is_pistol:
+		var hips := skel.global_transform * skel.get_bone_global_pose(skel.find_bone(P + "Hips"))
+		var at := hips.origin + right * 0.17 - fwd * 0.02 + Vector3.DOWN * 0.08
+		var bp := Basis.looking_at(Vector3.DOWN, fwd)
+		slot.global_transform = Transform3D(bp, at - bp * w.grip)
+		return
+	var sp := skel.global_transform * skel.get_bone_global_pose(skel.find_bone(P + "Spine2"))
+	var dir := (sp.basis.y.normalized() * 0.85 + right * 0.5).normalized()      # boca arriba, cruzado
+	var b := Basis.looking_at(dir, fwd.cross(dir).normalized())     # de plano contra la espalda (el costado hacia afuera)
+	var center := sp.origin - fwd * 0.15 + Vector3.DOWN * 0.05
+	slot.global_transform = Transform3D(b, center - b * mid)
+
+## Transform (mundo) del arma apuntando en aim_dir: culata en el hombro derecho (fusiles) o brazos estirados (pistola).
+func _weapon_target(w: Firearm) -> Transform3D:
+	var sr := ik.shoulder_world(true)
+	var sl := ik.shoulder_world(false)
+	var d := fire_dir()
+	var b := Basis.looking_at(d, Vector3.UP if absf(d.y) < 0.97 else Vector3(facing, 0, 0))
+	if w.is_pistol:
+		var center := (sr + sl) * 0.5 + Vector3(0, -0.05, 0)
+		var grip_pos := center + d * 0.48
+		return Transform3D(b, grip_pos - b * w.grip)
+	var pocket := sr + d * 0.06 + Vector3(0, -0.03, 0)
+	return Transform3D(b, pocket - b * w.butt)
+
 # ---------------------------------------------------------------- sacar / guardar
 
 ## Cambiar de arma: la que está en la mano se GUARDA (fusil por encima del hombro a la espalda, pistola a la funda) y la nueva se SACA.
@@ -1371,7 +1393,6 @@ func give_weapon(slot_name: String, weapon_id: String) -> Firearm:
 	weapons[slot_name] = f
 	if current == "fists" or current == slot_name:
 		equip(slot_name)
-	BackGear.update(self)
 	return f
 
 static func ajustar_arma(f: Firearm) -> void:
@@ -1485,7 +1506,6 @@ func _nuevo_cargador(w: Firearm) -> Node3D:
 	var n := Node3D.new()
 	n.top_level = true
 	n.set_meta("wid", PZ.clave(w))
-	n.set_meta("no_tech", true)
 	if w.has_meta("n_carg") and is_instance_valid(w.get_meta("n_carg")) and (w.get_meta("n_carg") as Node3D).get_child_count() > 0:
 		var q := (w.get_meta("n_carg") as Node3D).duplicate() as Node3D
 		q.visible = true
@@ -1575,7 +1595,6 @@ func _prop_mesh(kind: String) -> MeshInstance3D:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.top_level = true
-	mi.set_meta("no_tech", true)
 	add_child(mi)
 	return mi
 
@@ -1709,26 +1728,7 @@ func _release_grenade(kind: String) -> void:
 	var tapa := _ray(pecho, p + (p - pecho).normalized() * 0.08, 17)       # pegado a una pared: no aparece del otro lado
 	if not tapa.is_empty():
 		p = (tapa.position as Vector3) - (p - pecho).normalized() * 0.1
-	var g := Grenade.spawn(get_parent(), kind, p, grenade_velocity(), self)
-	if g:
-		var o2 := EQUIPO.objeto("g_" + kind)
-		if o2:                                    # la de verdad en lugar de la cápsula
-			for c in g.get_children():
-				if c is MeshInstance3D:
-					c.queue_free()
-			g.add_child(o2)
-			o2.transform = Transform3D(giro, -(giro * o2.mesh.get_aabb().get_center()))
-			if luz != null:
-				o2.set_instance_shader_parameter("luz_sala", luz)
-		g.add_to_group("granadas")
-		GRANADAS.armar(g, kind, self)             # humo, aturdidora e incendiaria
-		if VIDRIOS.yo != null and kind == "frag":
-			g.tree_exiting.connect(func(): if VIDRIOS.yo != null: VIDRIOS.yo.onda(g.global_position, 7.5, self if is_instance_valid(self) else null))
-		g.collision_mask |= 16                    # pisos y escaleras de los mapas de varios niveles
-		g.axis_lock_linear_z = false              # vista cenital: la granada vuela en el plano del piso (x, z), no en el plano del 2.5D
-		g.global_position = p
-		g.linear_velocity = grenade_velocity()
-		g.angular_velocity = aim_world().cross(Vector3.UP) * -10.0
+	Grenade.spawn(get_parent(), kind, p, grenade_velocity(), self, giro, luz)
 
 # ---------------------------------------------------------------- cuerpo a cuerpo
 
@@ -1815,7 +1815,6 @@ func _melee_hit(anim_name: String, _dir: float) -> void:
 		"zone": best.get_meta("zone"), "bone": best.get_meta("bone"), "point": center, "dir": fw, "shooter": self, "force": m.force, "anim": anim_name}
 	target.take_damage(info)
 	Sfx.play(str(m.sound), center, 0.0, randf_range(0.9, 1.1), 14.0, self)
-	TimeFx.hitstop(0.045 if not blade else 0.06)
 	if is_player:
 		TimeFx.shake(0.15)
 
@@ -1837,7 +1836,7 @@ func _react(info: Dictionary, amount: float) -> void:
 	while _hits.size() > 8:
 		_hits.pop_front()
 	var t := str(info.get("type", "bullet"))
-	if t in ["punch", "kick", "blast", "fall"] or state in [State.DOWN, State.CLIMB]:
+	if t in ["punch", "kick", "blast", "fall"] or state == State.DOWN:
 		super._react(info, amount)
 		return
 	var deg := _push_deg(info)
@@ -1934,24 +1933,15 @@ func _elegir_muerte(info: Dictionary, dir: Vector3, tipo: String, vel: Vector3) 
 ## En las partidas rápidas dura menos: aparicion.PROTEGE_S.
 const PROTEGE_S := 1.8
 var protegido := 0.0
-## Sin desmembramiento (dueño 28/12/2026): recortar el cuerpo en pleno tiroteo frenaba el juego y dejaba un segundo cuerpo dibujándose. Dismember está congelado en la APK:
-## arranca un miembro cuando el daño acumulado ahí llega a su tope, así que se le hace arrancar la cuenta tan abajo que no llega nunca.
-static func _entero() -> Dictionary:
-	var d := {}
-	for h in Dismember.CUTS:
-		d[h] = -1e18
-	return d
 
 func take_damage(info: Dictionary) -> void:
 	if protegido > 0.0:
 		return
-	if not limb_damage.has("Neck"):
-		limb_damage = _entero()
 	if str(info.get("type", "")) == "blast":                      # esquirlas y onda: lo que lleve puesto en el torso y la cabeza las frena
 		var v := (0.16 if armor.get("vest") is Dictionary and float(armor.vest.get("dur", 0.0)) > 0.0 else 0.0) + (0.12 if armor.get("helmet") is Dictionary and float(armor.helmet.get("dur", 0.0)) > 0.0 else 0.0)
 		info["damage"] = float(info.get("damage", 0.0)) * (1.0 - v)
 	super.take_damage(info)
-	if Blood.instance and "muda" in Blood.instance:
+	if Blood.instance:
 		Blood.instance.muda = false
 
 ## La cuenta de la protección (systems/actor/proteccion.gd) reemplaza al porcentaje fijo de Actor. Si la pieza frenó la bala: sin sangre, chispa o pelusa, golpe seco y quedarse sin aire.
@@ -1963,7 +1953,7 @@ func _armor_absorb(zone: String, amount: float, info: Dictionary) -> float:
 	var p: Vector3 = info.get("point", global_position + Vector3.UP * 1.2)
 	var dura: bool = str(info.pieza) in ["helmet", "df", "dt", "lateral"] and str((armor.get("vest", {}) as Dictionary).get("id", "")) != "vest_1"
 	if fr == 2:
-		if Blood.instance and "muda" in Blood.instance:
+		if Blood.instance:
 			Blood.instance.muda = true
 		HUMO.pega("placa" if dura else "tela", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 0.9)      # (antes, chispas)
 		stunned = maxf(stunned, 0.45 if str(info.pieza) == "helmet" else 0.12)
@@ -2028,8 +2018,7 @@ func revivir(donde: Vector3) -> bool:
 	for n in skel.get_children():
 		if n is Blood.BleedSource:
 			n.queue_free()
-	injuries = HERIDAS.new()
-	limb_damage = {}
+	injuries = Injuries.new()
 	last_hit_info = {}
 	killer = null
 	health = max_health

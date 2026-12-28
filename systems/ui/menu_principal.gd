@@ -87,14 +87,6 @@ func _hoja(nombre: String) -> Control:
 	_pag.create_tween().tween_property(_pag, "modulate:a", 1.0, 0.22)
 	return _pag
 
-func _linea(p: Control, desde: Vector2, largo: float, c := K.LINEA, alto := 1.0) -> ColorRect:
-	var l := ColorRect.new()
-	l.color = c
-	l.position = desde
-	l.size = Vector2(largo, alto)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	p.add_child(l)
-	return l
 
 func _pon(p: Control, n: Control, pos: Vector2) -> Control:
 	n.position = pos

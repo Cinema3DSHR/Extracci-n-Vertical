@@ -1,4 +1,4 @@
-extends SideCamera
+extends Camera3D
 ## CÁMARA DEL JUGADOR, con dos vistas (Opt.vista, botón VISTA): 1.ª persona (desde los ojos; los brazos y el arma los dibuja brazos_1p.gd, ver
 ## _primera) y 3.ª persona táctica, sobre el hombro del operador:
 ##  * HOMBRO: la cámara va del lado del hombro donde está el fusil y se pasa al otro cuando el operador cambia de hombro (botón HOMBRO o al
@@ -11,6 +11,9 @@ extends SideCamera
 ## Sin class_name (se carga con preload): viaja en el paquete de código.
 
 const Opt := preload("res://systems/map/c90_options.gd")
+var target: Actor
+var _shake := 0.0                         ## sacudida que queda (explosiones: TimeFx.shake)
+var _shake_t := 0.0
 var interior := false                     ## edificio de ambientes chicos (torre): la cámara va más cerca
 var excluye: Array[RID] = []              ## hojas de puerta abiertas: no la empujan
 var pegada := false                       ## quedó tan cerca que el cuerpo taparía la vista: el juego lo esconde
@@ -42,7 +45,7 @@ var _tp_d := 2.4                          ## distancia actual (se acorta si hay 
 var _ready_done := false
 
 func _ready() -> void:
-	super._ready()
+	TimeFx.shake_requested.connect(func(a: float): _shake = minf(_shake + a, 1.2))
 	Opt.load_opts()
 	fov = Opt.fov_3p
 	near = CERCA_LIBRE

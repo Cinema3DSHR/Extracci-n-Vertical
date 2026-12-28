@@ -101,7 +101,6 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 void vertex() { MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * length(MODEL_MATRIX[0]), INV_VIEW_MATRIX[1] * length(MODEL_MATRIX[0]), INV_VIEW_MATRIX[2], MODEL_MATRIX[3]); }
 void fragment() { float r = length(UV - 0.5) * 2.0; float k = max(1.0 - r, 0.0); ALBEDO = vec3(1.0, 0.98, 0.90) * (pow(k, 3.0) * 0.8 + smoothstep(0.16, 0.10, r)); }"""
 		_brillo.material_override = m
-		_brillo.set_meta("no_tech", true)
 		_brillo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_brillo.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		add_child(_brillo)

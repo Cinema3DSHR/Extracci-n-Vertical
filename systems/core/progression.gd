@@ -58,31 +58,6 @@ static func level_reward(lv: int) -> int:
 
 # ---------------------------------------------------------------- destreza y nivel de los rivales
 
-## Destreza 0–1 con las últimas partidas (0,5 si todavía no hay datos suficientes).
-static func skill() -> float:
-	var s := cfg("skill")
-	var h: Array = Profile.history
-	if h.size() < 3:
-		return 0.5
-	var ext := 0.0
-	var kills := 0.0
-	var alive := 0.0
-	for e in h:
-		ext += 1.0 if bool(e.get("ok", false)) else 0.0
-		kills += float(e.get("k", 0))
-		alive += 0.0 if str(e.get("r", "")) in ["muerto", "abandono"] else 1.0
-	var n := float(h.size())
-	var v := float(s.w_extract) * ext / n + float(s.w_kills) * minf(kills / n / float(s.kills_ref), 1.0) + float(s.w_alive) * alive / n
-	return clampf(v, 0.0, 1.0)
-
-## Nivel de los rivales (1–10): base por el nivel del jugador y ± por la destreza.
-static func bot_level() -> int:
-	var s := cfg("skill")
-	var base := 1 + (level() - 1) / int(s.levels_per_bot)
-	var off := 0
-	if Profile.history.size() >= 3:
-		off = roundi((skill() - 0.5) * 2.0 * float(s.spread))
-	return clampi(base + off, 1, BotLevel.MAX)
 
 # ---------------------------------------------------------------- resultado de una partida
 
@@ -217,14 +192,6 @@ static func deal_off(id: String) -> int:
 			return int(d.off)
 	return 0
 
-## Precio de un consumible hoy (con la oferta del día si la tiene).
-static func supply_price(id: String) -> int:
-	var base := Profile.supply_price(id)
-	return int(round(float(base) * (1.0 - float(deal_off(id)) / 100.0)))
-
-static func gear_price(id: String) -> int:
-	var base := int(Gear.def(id).price)
-	return int(round(float(base) * (1.0 - float(deal_off(id)) / 100.0)))
 
 static func gear_min_level(id: String) -> int:
 	return int(cfg("gear_level").get(str(int(Gear.def(id).get("lvl", 1))), 1))
@@ -238,53 +205,6 @@ static func bundle_price(b: Dictionary) -> int:
 		sum += Profile.supply_price(str(id)) * int(b.items[id])
 	return int(round(float(sum) * (1.0 - float(b.get("off", 0)) / 100.0)))
 
-## Celdas del depósito que agrega el paquete.
-static func bundle_cells(b: Dictionary) -> int:
-	var n := 0
-	for id in b.items:
-		var cur := int(Profile.supplies.get(str(id), 0))
-		var st := maxi(Carry.stack_of(str(id)), 1)
-		n += ceili(float(cur + int(b.items[id])) / st) - ceili(float(cur) / st)
-	return n
-
-static func can_buy_bundle(b: Dictionary) -> bool:
-	return Profile.credits >= bundle_price(b) and bundle_cells(b) <= Profile.stash_free()
-
-static func buy_bundle(b: Dictionary) -> bool:
-	if not can_buy_bundle(b):
-		return false
-	Profile.credits -= bundle_price(b)
-	for id in b.items:
-		Profile.supplies[str(id)] = int(Profile.supplies.get(str(id), 0)) + int(b.items[id])
-	Profile.save()
-	Profile.changed.emit()
-	return true
-
-# ---------------------------------------------------------------- reparación
-
-## Costo de dejar como nueva la pieza vestida de ese tipo (0 si no hay nada que reparar).
-static func repair_cost(kind: String) -> int:
-	var p = Profile.worn.get(kind)
-	if not (p is Dictionary):
-		return 0
-	var d := Gear.def(str(p.id))
-	var mx := float(d.get("dur", 0))
-	if mx <= 0.0:
-		return 0
-	var miss := clampf(1.0 - float(p.get("dur", mx)) / mx, 0.0, 1.0)
-	if miss <= 0.001:
-		return 0
-	return maxi(ceili(float(d.price) * float(cfg("repair").rate) * miss), 1)
-
-static func repair(kind: String) -> bool:
-	var c := repair_cost(kind)
-	if c <= 0 or Profile.credits < c:
-		return false
-	Profile.credits -= c
-	Profile.worn[kind].dur = float(Gear.def(str(Profile.worn[kind].id)).dur)
-	Profile.save()
-	Profile.changed.emit()
-	return true
 
 # ---------------------------------------------------------------- kit de reposición (contra la bancarrota)
 
@@ -328,14 +248,7 @@ static func emergency_kit() -> String:
 
 # ---------------------------------------------------------------- tienda premium y campaña (preparado, sin cobro)
 
-static func premium_items() -> Array:
-	return cfg("premium").get("items", [])
-
-static func owns_premium(id: String) -> bool:
-	return Profile.premium.has(id)
 
 static func chapters() -> Array:
 	return cfg("campaign").get("chapters", [])
 
-static func chapter_open(c: Dictionary) -> bool:
-	return bool(c.get("free", false)) or owns_premium("campana_completa")

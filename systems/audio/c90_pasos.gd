@@ -66,8 +66,6 @@ static func pisada(pos: Vector3, ritmo: String, quien := 0) -> Array:
 		else:                                       # chapa, madera, tierra, alfombra: la pisada de caminar, apoyada con cuidado
 			n = "paso_%s_camina" % p
 			db = -7.0
-	if not Sfx._streams.has(n + "_0"):              # sin el paquete de sonidos
-		return ["fs_sneak" if ritmo == "sigilo" else ("fs_metal" if s == "metal" else "step_" + s), -3.0]
 	var i := randi() % 8
 	if i == int(_ult.get(quien, -1)):
 		i = (i + 1 + randi() % 7) % 8

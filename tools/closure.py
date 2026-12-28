@@ -6,7 +6,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 cls = {}   # class_name -> path
 for p in ROOT.rglob("*.gd"):
     rel = p.relative_to(ROOT).as_posix()
-    if rel.startswith(("tools/", "tests/", ".godot/")): continue
+    if rel.startswith(("tools/", "tests/", ".godot/", "android/")): continue
     m = re.search(r"^class_name\s+(\w+)", p.read_text(errors="ignore"), re.M)
     if m: cls[m.group(1)] = rel
 auto = re.findall(r'="\*?res://([^"]+\.gd)"', (ROOT / "project.godot").read_text().split("[autoload]")[1].split("[")[0])

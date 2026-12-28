@@ -89,7 +89,6 @@ func _tomar(q: String, m: String) -> void:
 		var mi := MeshInstance3D.new()
 		mi.name = "Malla"
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.set_meta("no_tech", true)
 		mano.add_child(mi)
 		get_skeleton().move_child(mano, 0)
 	mano.visible = q != ""

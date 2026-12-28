@@ -186,14 +186,6 @@ func _ready() -> void:
 			_tiro(n2, "torso", "", 30.0))
 	# 3) a la cabeza
 	if casos.has("3"): await _caso(out, "c_cabeza", vivos[2], "head", func(_t): pass)
-	# 4) sin las dos piernas: muslos volados apenas cae
-	var n3 = vivos[3 % vivos.size()]
-	var hecho := [false]
-	if casos.has("4"): await _caso(out, "d_sin_piernas", n3, "torso", func(t):
-		if t >= 0.2 and not hecho[0]:
-			hecho[0] = true
-			Dismember.sever(n3, "mixamorig_LeftUpLeg", {"dir": Vector3.LEFT, "damage": 120.0})
-			Dismember.sever(n3, "mixamorig_RightUpLeg", {"dir": Vector3.RIGHT, "damage": 120.0}))
 	# 5) en la escalera: a mitad de un tramo, empujado cuesta abajo
 	var r: Dictionary = g.map.d.rampas[0]
 	var PasosS := preload("res://systems/audio/c90_pasos.gd")
@@ -249,33 +241,6 @@ func _ready() -> void:
 		print("(el último es con el enemigo VIVO: %s)" % (vivo.state != Actor.State.DEAD))
 	g.player.pitch = 0.0
 	_revisar_sangre()
-	var sl = Blood.instance
-	var ch := 0
-	for mi in sl._stains:
-		if mi.visible and mi.material_override == sl._pool_mat:
-			ch += 1
-			print("CHARCO en y=%.2f tamaño %.2f" % [mi.global_position.y, mi.global_basis.get_scale().x])
-	print("SANGRE script=", sl.get_script().resource_path.get_file(), " charcos=", ch)
-	var cam := Camera3D.new()                                        # los cuerpos y su charco, vistos desde arriba
-	g.add_child(cam)
-	var antes: Camera3D = get_viewport().get_camera_3d()
-	var i := 0
-	for mi in sl._stains:
-		if mi.visible and mi.material_override == sl._pool_mat:
-			g.player.global_position = mi.global_position + Vector3(0, 0, 3.0)
-			cam.global_position = mi.global_position + Vector3(0, 2.2, 1.2)
-			cam.look_at(mi.global_position)
-			cam.make_current()
-			for k in 60:
-				await get_tree().process_frame
-			cam.make_current()
-			for a in g.npcs:
-				if is_instance_valid(a) and a.global_position.distance_to(mi.global_position) < 2.5:
-					print("CUERPO junto al charco %d: visible=%s estado muerto=%s" % [i, a.visible, a.state == Actor.State.DEAD])
-			await _shot(out, "e_charco_%d" % i)
-			i += 1
-	antes.make_current()
-	cam.queue_free()
 	# 6) muere el jugador, y cuánto cuesta la física por cuadro (3 pasos) mientras el cuerpo está despierto
 	var j = g.player
 	j.health = 1.0

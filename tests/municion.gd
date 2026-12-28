@@ -331,10 +331,6 @@ func _humo() -> void:
 	_sin_paredes()
 func _particulas() -> int:
 	var n := 0
-	for k in ["spark", "splinter", "dust"]:
-		for x in Fx._pools.get(k, []):
-			if is_instance_valid(x) and x.emitting:
-				n += 1
 	for x in Blood.instance._em:                                # las gotas de antes
 		n += int(x.emitting)
 	return n

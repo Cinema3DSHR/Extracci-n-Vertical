@@ -4,20 +4,18 @@ extends Node
 
 var results := []
 var g
-var bal: Ballistics           ## balística de plano z = 0 (de los mapas de costado): se prueba aparte porque C90 usa c90_shots
 
 func _ready() -> void:
-	AnatomyBody.use_version()          # la única anatomía del juego es la v3
 	var filt := ""
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "velocidad", "settings", "opciones", "muertes", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "datos", "fichas", "juego"]
+	var tests := ["scripts", "mapa", "settings", "opciones", "muertes", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "datos", "fichas", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
 		if t == "juego":
-			await _game_tests(filt)
+			await _game_tests("" if filt == "partida" else filt)
 		else:
 			_report(t, await call("t_" + t))
 	var bad := results.filter(func(r): return r[1] != "")
@@ -131,7 +129,7 @@ func t_municion() -> String:
 	pr.reset()
 	if pr.can_buy_ammo("scar", "hp"):
 		return "se pudo comprar munición de un arma que no se tiene"
-	pr.add_credits(100000)
+	pr.credits += 100000
 	if not pr.buy_weapon("scar"):
 		return "no se pudo comprar el arma con créditos suficientes"
 	if not pr.can_buy_ammo("scar", "hp"):
@@ -787,8 +785,6 @@ func t_reaparecer() -> String:
 ## Ráfagas largas con el tiroteo de todos encima: cada bala suena y nadie corta los tiros del jugador. Todas las armas tienen su sonido.
 func t_sonido() -> String:
 	var son := preload("res://systems/audio/c90_sonidos.gd")
-	if not son.hay():
-		return "falta el paquete de sonidos"
 	var g = load("res://systems/core/c90_game.gd").new()
 	add_child(g)
 	for i in 60:
@@ -799,7 +795,7 @@ func t_sonido() -> String:
 		if (son._lista.get(son.familia(w), []) as Array).size() < 2:
 			err = "%s no tiene disparo propio (%s)" % [id, son.familia(w)]
 		w.free()
-	for n in ["casing", "impact_concrete", "rec_saca", "rec_p_mete", "paso_ceramica_corre_0", "bv_dry_fire", "amb_mar", "explosion"]:
+	for n in ["casing", "imp_hormigon", "rec_saca", "rec_p_mete", "paso_ceramica_corre_0", "dry_fire", "amb_mar", "explosion"]:
 		if err == "" and not str((Sfx._variants(n)[0] as AudioStream).resource_path).begins_with(son.DIR):
 			err = "«%s» sigue siendo el sonido viejo" % n
 	var antes: int = Sfx._i3
@@ -904,34 +900,6 @@ func t_vista() -> String:
 	return err
 var pies_en: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
-func t_velocidad() -> String:
-	if Actor.speed_for(0.08) != 0.0:
-		return "zona muerta"
-	var prev := 0.0
-	for i in range(2, 21):
-		var v := Actor.speed_for(i / 20.0)
-		if v < prev:
-			return "no es progresiva en %.2f" % (i / 20.0)
-		prev = v
-	if Actor.speed_for(0.3) > 1.3:
-		return "inclinación chica no es sigilo"
-	if Actor.speed_for(1.0) < 5.0:
-		return "inclinación máxima no llega a velocidad máxima"
-	return ""
-
-func t_settings() -> String:
-	var keep := Settings.quality_preset
-	Settings.preset(0)
-	if Settings.particles != 0 or Settings.shadows != 0 or Settings.lights != 0 or Settings.xray != 1:
-		return "preset BAJA no baja todo"
-	Settings.set_value("particles", 2)
-	if Settings.quality_preset != 3:
-		return "un cambio suelto no pasa a Personalizada"
-	Settings.preset(2)
-	if Settings.quality_preset != 2:
-		return "preset ALTA"
-	Settings.preset(clampi(keep, 0, 2))
-	return ""
 
 ## Lo que se elige y lo que no: de fábrica viene encendido lo que ayuda, una configuración vieja se pone al día una sola vez y lo que apague el jugador queda apagado.
 func t_opciones() -> String:
@@ -946,12 +914,11 @@ func t_opciones() -> String:
 	for k in viejo:
 		cf.set_value("c90", k, viejo[k])
 	cf.save(o.PATH)
-	Settings.camera_shake = 0.0
 	o._loaded = false
 	o.load_opts()
 	if err == "" and not (o.fire2 and o.fire_mira):
 		err = "la configuración vieja no encendió las ayudas"
-	if err == "" and (o.dist_3p != 2.4 or o.vel != 1.7 or Settings.camera_shake != 1.0):
+	if err == "" and (o.dist_3p != 2.4 or o.vel != 1.7):
 		err = "un valor que ya no se elige quedó como lo había dejado la versión vieja"
 	if err == "" and o.fov_1p != 70.0:
 		err = "se perdió el campo visual que eligió el jugador"
@@ -999,19 +966,39 @@ func t_muertes() -> String:
 				return "%s: salió %s, que no es de %s" % [c, m[0], c]
 	return ""
 
+
+## La cantidad de sangre, chispas y polvo es lo único que cambia con la calidad; un archivo viejo («personalizada», cámaras, rayos X…) se lee sin romper nada.
+func t_settings() -> String:
+	var antes := FileAccess.get_file_as_bytes(Settings.PATH) if FileAccess.file_exists(Settings.PATH) else PackedByteArray()
+	var err := ""
+	for n in 3:
+		Settings.preset(n)
+		if Settings.quality_preset != n or Settings.particles != n:
+			err = "la calidad %d no quedó puesta" % n
+	var cf := ConfigFile.new()
+	for k in {"quality_preset": 3, "particles": 0, "xray": 2, "cam_fov": 55.0, "vol_sfx": 0.4}:
+		cf.set_value("ajustes", k, {"quality_preset": 3, "particles": 0, "xray": 2, "cam_fov": 55.0, "vol_sfx": 0.4}[k])
+	cf.save(Settings.PATH)
+	Settings.load_settings()
+	if err == "" and (Settings.quality_preset != 0 or Settings.vol_sfx != 0.4):
+		err = "no se leyó bien la configuración de una versión vieja"
+	if antes.is_empty():
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Settings.PATH))
+	else:
+		FileAccess.open(Settings.PATH, FileAccess.WRITE).store_buffer(antes)
+	Settings.vol_sfx = 1.0
+	Settings.load_settings()
+	Settings.apply()
+	return err
+
 func t_inventario() -> String:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	var items := Inventory.roll("crate_metal", 0, rng)
-	if items.size() != 3:
-		return "tiradas de botín"
-	for it in items:
-		if Inventory.def(it[0]).is_empty():
-			return "objeto sin definición: %s" % it[0]
 	var inv := Inventory.new()
-	inv.add("cash", 2)
-	if inv.total_value() != 2 * int(Inventory.def("cash").value):
-		return "valor del inventario"
+	inv.add("bandage", 2)
+	if inv.count("bandage") != 2 or inv.remove("bandage", 3) or not inv.remove("bandage", 2) or inv.items.has("bandage"):
+		return "sumar y sacar del inventario"
+	for q in [["bandage", 3], ["inj_life", 2], ["medkit", 1], ["g_frag", 2]]:
+		if Carry.stack_of(q[0]) != q[1]:
+			return "%s: se apilan de a %d y tenían que ser %d" % [q[0], Carry.stack_of(q[0]), q[1]]
 	return ""
 
 # ---------------------------------------------------------------- con partida
@@ -1019,18 +1006,12 @@ func t_inventario() -> String:
 func _game_tests(filt: String) -> void:
 	g = load("res://systems/core/c90_game.gd").new()
 	add_child(g)
-	bal = Ballistics.new()
-	add_child(bal)
 	await _wait_phys(20)
 	g.controller.set_physics_process(false)
-	for e in g.npcs:
-		for c in e.get_children():
-			if c is BotBrain:
-				c.set_physics_process(false)
 	var p = g.player
 	p.max_health = 1000.0
 	p.health = 1000.0
-	for t in ["apuntado", "consumibles", "carga", "deposito", "dos_largas", "acomodo", "flujo", "balistica", "granada", "desmembrar", "cierre", "economia"]:
+	for t in ["apuntado", "consumibles", "deposito", "disparo", "granada", "cierre", "economia"]:
 		if filt != "" and not t.contains(filt):
 			continue
 		p.inp = ActorInput.new()
@@ -1039,17 +1020,10 @@ func _game_tests(filt: String) -> void:
 		p.velocity = Vector3.ZERO
 		p._action_anim = ""
 		p._proc = {}
-		p._task = Callable()
 		p.stunned = 0.0
-		if g.get("bullet_time") != null:
-			g.bullet_time.skip()
-		TimeFx.end_slowmo()
-		Engine.time_scale = 1.0
 		await _wait_phys(2)
-		p._thrown = false
-		p._bad_fall = false
 		p.health = 1000.0
-		p.injuries = p.HERIDAS.new()
+		p.injuries = Injuries.new()
 		var err: String = await call("g_" + t, p)
 		_report(t, err)
 
@@ -1085,95 +1059,6 @@ func g_apuntado(p: Actor) -> String:
 		return "no retrocedió (%.2f m)" % (x0 - p.global_position.x)
 	return ""
 
-func g_balistica(p: Actor) -> String:
-	var b = bal
-	var pred = b.predict(Vector3(2, 1.5, 0), Vector3(30, 0, 0), 0.0, [], 3.0)
-	if pred.is_empty():
-		return "la predicción no encontró la pared"
-	if (pred.point as Vector3).y >= 1.5:
-		return "sin caída por gravedad"
-	var e: Actor = g.npcs[0]
-	var h0 := e.health
-	var tramo := _linea_libre(g)
-	if tramo.is_empty():
-		return "no hay un tramo libre de 7 m desde el inicio"
-	var dl: Vector3 = tramo[1]
-	await _place(p, tramo[0])
-	e.global_position = tramo[0] + dl * 6.0
-	e.velocity = Vector3.ZERO
-	await _wait_phys(6)
-	p.aim_dir = Vector2(dl.x, -dl.z)
-	p.pitch = -0.04                     # al pecho: parejo, a 6 m, pasa por el cuello
-	Settings.bullet_time = 0
-	await _wait_phys(10)
-	for _try in 4:                      # la dispersión del arma puede hacer fallar un disparo suelto: hasta 4 intentos
-		p.inp.fire = true
-		await _wait_phys(3)
-		p.inp.fire = false
-		await _wait_phys(30)
-		if e.health < h0:
-			break
-	Settings.bullet_time = 1
-	if e.health >= h0:
-		return "el disparo no hizo daño (4 intentos)"
-	if not e.last_hit_info.has("injuries"):
-		return "sin lesiones calculadas"
-	# alcance máximo: la bala desaparece a 2× el alcance del arma (sin chocar con nada)
-	var hits0 := int(b.stats.hits)
-	var org := Vector3.INF
-	var dir := Vector3.RIGHT
-	for cx in [10.0, 30.0, 50.0, 70.0, 90.0]:
-		for cy in [1.6, 6.5, 11.5]:
-			for dd in [Vector3.RIGHT, Vector3.LEFT]:
-				if org == Vector3.INF and b.predict(Vector3(cx, cy, 0), dd * 120.0, 0.0, [], 0.5).is_empty():
-					org = Vector3(cx, cy, 0)
-					dir = dd
-	if org == Vector3.INF:
-		return "no hay un tramo libre de 60 m para probar el alcance"
-	var idx = b.fire(org, dir, 120.0, 10.0, p, [], {"range": 5.0})
-	var idx2 = b.fire(org, dir, 120.0, 10.0, p, [], {})          # sin alcance: sólo la vida máxima
-	await _wait_phys(30)                                                                    # 0,5 s = 60 m a 120 m/s
-	if int(b.stats.hits) != hits0:
-		return "prueba de alcance mal planteada: la bala chocó con algo"
-	if b.is_alive(idx):
-		return "la bala con alcance 5 m siguió viva pasados 10 m"
-	if not b.is_alive(idx2):
-		return "la bala sin alcance declarado murió antes de tiempo"
-	return ""
-
-## Desmembramiento: sólo en cuerpos muertos (o que mueren con el tiro); el miembro suelto existe y el muñón se achica.
-func g_desmembrar(p: Actor) -> String:
-	var e: Actor = null
-	for c in g.npcs:
-		if is_instance_valid(c) and not (c as Actor).is_dead():
-			e = c
-			break
-	if e == null:
-		return "no quedan enemigos vivos para la prueba"
-	await _place(p, Vector3(50, 0.05, 0))
-	e.global_position = Vector3(56, 0.05, 0)
-	e.velocity = Vector3.ZERO
-	await _wait_phys(6)
-	# vivo: un tiro al antebrazo NO arranca nada
-	e.max_health = 5000.0
-	e.health = 5000.0
-	for k in 4:
-		e.take_damage({"damage": 30.0, "type": "bullet", "zone": "arm", "bone": "mixamorig_LeftForeArm", "point": e.global_position + Vector3(0, 1.2, 0), "dir": Vector3(1, 0, 0), "shooter": p})
-	if not e.severed.is_empty():
-		return "se desmembró un cuerpo que seguía vivo"
-	e.health = 1.0
-	e.take_damage({"damage": 90.0, "type": "bullet", "zone": "head", "bone": "mixamorig_Head", "point": e.global_position + Vector3(0, 1.6, 0), "dir": Vector3(1, 0, 0), "shooter": p})
-	if not e.is_dead():
-		return "el enemigo no murió"
-	for k in 3:
-		e.take_damage({"damage": 40.0, "type": "bullet", "zone": "arm", "bone": "mixamorig_LeftForeArm", "point": e.global_position + Vector3(0, 0.3, 0), "dir": Vector3(1, 0, 0), "shooter": p})
-	await _wait_phys(10)
-	if not e.severed.is_empty():                                    # el desmembramiento se sacó (28/12/2026)
-		return "se cortó un miembro"
-	for n in e.get_parent().get_children():
-		if n is Limb:
-			return "apareció un miembro suelto"
-	return ""
 
 func g_granada(p: Actor) -> String:
 	var e: Actor = g.npcs[1]
@@ -1188,335 +1073,99 @@ func g_granada(p: Actor) -> String:
 		return "la explosión no dañó"
 	return ""
 
+
+## Un tiro de verdad, desde el gatillo hasta la herida.
+func g_disparo(p: Actor) -> String:
+	var e: Actor = g.npcs[0]
+	var h0 := e.health
+	var tramo := _linea_libre(g)
+	if tramo.is_empty():
+		return "no hay un tramo libre de 7 m desde el inicio"
+	var dl: Vector3 = tramo[1]
+	await _place(p, tramo[0])
+	e.global_position = tramo[0] + dl * 6.0
+	e.velocity = Vector3.ZERO
+	p.equip("primary")
+	p.aim_dir = Vector2(dl.x, -dl.z)
+	p.pitch = -0.04                     # al pecho: parejo, a 6 m, pasa por el cuello
+	await _wait_phys(40)
+	for _try in 4:                      # la dispersión del arma puede hacer fallar un disparo suelto: hasta 4 intentos
+		p.inp.fire = true
+		await _wait_phys(3)
+		p.inp.fire = false
+		await _wait_phys(30)
+		if e.health < h0:
+			return ""
+	return "el disparo no hizo daño (4 intentos)"
+
 func g_consumibles(p: Actor) -> String:
-	await _place(p, Vector3(4.0, 0.05, 0))
 	p.inventory.items.clear()
-	p.injuries.bleeds = [{"rate": 1.0, "treat": "surgical", "text": "hígado", "src": null}, {"rate": 0.5, "treat": "bandage", "text": "músculos", "src": null}]
-	p.inventory.add("medkit")
-	p.inventory.add("surgical_kit")
 	p.inventory.add("inj_life")
 	p.inventory.add("inj_adrenaline")
 	p.health = 40.0
-	# botiquín: corta lo común, no el órgano
-	p.injuries.treat("medkit")
-	if p.injuries.bleeds.size() != 1 or str(p.injuries.bleeds[0].treat) != "surgical":
-		return "el botiquín debía dejar sólo la hemorragia del órgano"
-	if p.injuries.zones().is_empty() or p.injuries.zones()[0].item != "surgical_kit":
-		return "la zona del órgano debía pedir kit quirúrgico"
-	p.injuries.treat("surgical")
-	if not p.injuries.bleeds.is_empty():
-		return "el kit quirúrgico no detuvo el órgano"
 	if not p.use_medical("inj_life"):
 		return "no se pudo usar la inyección de vida"
-	await _wait_phys(120)
+	await _wait_phys(200)
 	if p.health < 85.0:
 		return "la inyección de vida no curó (%.0f)" % p.health
-	if not p.use_medical("inj_adrenaline"):
+	if p.use_medical("inj_adrenaline"):
+		return "en una partida rápida sólo se usa la inyección de vida"
+	Injuries.real = true                            # como en la extracción
+	var pudo: bool = p.use_medical("inj_adrenaline")
+	await _wait_phys(200)
+	Injuries.real = false
+	if not pudo:
 		return "no se pudo usar la adrenalina"
-	await _wait_phys(90)
 	if p.boost_t < 5.0:
 		return "la adrenalina no dio velocidad (%.1f)" % p.boost_t
 	return ""
 
-func g_carga(p: Actor) -> String:
-	# Espacios = suma de lo que dan chaleco, cinturón y mochila vestidos; munición 100 por espacio; vendas 3 por espacio
-	var cap := Profile.slots_total()
-	if cap != Profile.slots_of("vest") + Profile.slots_of("belt") + Profile.slots_of("pack") or cap < 1:
-		return "capacidad mal sumada (%d)" % cap
-	p.inventory.items.clear()
-	var base := Carry.used(p)
-	if Carry.stack_of("bandage") != 3 or Carry.stack_of("inj_life") != 2 or Carry.stack_of("medkit") != 1:
-		return "tamaño de apilado incorrecto"
-	p.inventory.add("bandage", 4)                 # 2 espacios (3 + 1)
-	if Carry.used(p) != base + 2:
-		return "4 vendas debían ocupar 2 espacios (%d)" % (Carry.used(p) - base)
-	var left := Carry.free_slots(p)
-	var fit := Carry.room_for(p, "medkit", 99)
-	if fit != left:
-		return "cupo de botiquines %d, esperaba %d" % [fit, left]
-	var msg := Inventory.apply_pickup(p, "medkit", left + 3)
-	if Inventory.last_left != 3 or Carry.free_slots(p) != 0:
-		return "sobrante %d (esperaba 3) libres %d: %s" % [Inventory.last_left, Carry.free_slots(p), msg]
-	p.inventory.items.clear()
-	return ""
-
+## Del depósito a un espacio y de vuelta, y la protección: el casco frena, se gasta y destruido no sirve; la perforante pasa mucho más.
 func g_deposito(p: Actor) -> String:
 	Profile.reset()
-	# reglas: depósito limitado, equipar/desequipar, espacios de contenedor, ida y vuelta, protección
-	if Profile.stash_cap != 30 or Profile.slots_total() != 26:
-		return "estado inicial: celdas %d espacios %d (esperaba 30 y 26)" % [Profile.stash_cap, Profile.slots_total()]
-	Profile.credits = 99999
-	Profile.xp = 100000                     # el equipo de nivel alto pide nivel de jugador (Progression.gear_min_level)
-	if not Profile.buy_gear("vest_2") or Profile.gear.size() != 1:
-		return "no se compró el chaleco"
-	var base := Profile.stash_used()
-	if not Profile.wear(0):
-		return "no se vistió el chaleco nuevo"
-	if Profile.slots_of("vest") != 8 or Profile.gear.size() != 1 or str(Profile.gear[0].id) != "vest_1":
-		return "el chaleco anterior debía volver al depósito"
-	# munición y consumibles del depósito → contenedor y de vuelta
 	Profile.supplies["medkit"] = 2
-	var cells0 := Profile.stash_used()
-	if Profile.put("vest", 0, "medkit", 2) != 1:       # un botiquín por espacio
+	Profile.worn["vest"] = Gear.piece("vest_2")
+	Profile.contents = {"vest": [], "belt": [], "pack": []}
+	Profile._fit_contents()
+	var std: int = int(Profile.ammo["45acp_std"])
+	if Profile.put("vest", 0, "medkit", 2) != 1 or Profile.put("vest", 1, "medkit", 1) != 1 or Profile.supplies.has("medkit"):
 		return "un espacio guarda 1 botiquín"
-	if Profile.put("vest", 1, "medkit", 1) != 1 or Profile.supplies.has("medkit"):
-		return "el segundo botiquín no pasó al otro espacio"
-	if Profile.put("vest", 2, "ammo:45acp_std", 50) != 50 or int(Profile.ammo["45acp_std"]) != 46:
+	if Profile.put("vest", 2, "ammo:45acp_std", 5) != 5 or int(Profile.ammo["45acp_std"]) != std - 5:
 		return "munición mal movida (%s)" % str(Profile.ammo.get("45acp_std"))
 	if not Profile.take("vest", 0) or int(Profile.supplies.get("medkit", 0)) != 1:
 		return "sacar un espacio debía devolverlo al depósito"
-	# al cambiar el chaleco, lo guardado vuelve al depósito
-	Profile.gear.append(Gear.piece("vest_3"))
-	if not Profile.wear(Profile.gear.size() - 1):
-		return "no se cambió de chaleco"
-	if Profile.contents["vest"].any(func(e): return e is Dictionary):
-		return "el chaleco nuevo debía estar vacío"
-	if int(Profile.ammo["45acp_std"]) != 96 or int(Profile.supplies.get("medkit", 0)) != 2:
-		return "lo guardado no volvió al depósito (%s / %s)" % [str(Profile.ammo.get("45acp_std")), str(Profile.supplies.get("medkit"))]
-	# depósito lleno no admite compras
-	Profile.stash_cap = Profile.stash_used()
-	if Profile.can_buy_gear("helmet_1"):
-		return "con el depósito lleno no se debía poder comprar"
-	Profile.stash_cap = 30
-	# protección: casco frena el daño a la cabeza y gasta vida útil
-	Profile.gear.append(Gear.piece("helmet_1"))
-	if not Profile.wear(Profile.gear.size() - 1):
-		return "no se vistió el casco"
-	p.armor = {"helmet": Profile.worn["helmet"], "vest": Profile.worn["vest"]}
-	var before := float(Profile.worn["helmet"].dur)
-	var blocked := p._armor_absorb("head", 40.0, {})
-	if blocked < 20.0 or float(Profile.worn["helmet"].dur) >= before:
-		return "el casco nivel 2 debía frenar el tiro y gastarse (frenó %.1f de 40)" % blocked
-	Profile.worn["helmet"].dur = 0.0
+	p.armor = {"helmet": Gear.piece("helmet_1"), "vest": Gear.piece("vest_2")}
+	var antes := float(p.armor.helmet.dur)
+	var freno := p._armor_absorb("head", 40.0, {})
+	if freno < 20.0 or float(p.armor.helmet.dur) >= antes:
+		return "el casco debía frenar el tiro y gastarse (frenó %.1f de 40)" % freno
+	p.armor.helmet.dur = 0.0
 	if p._armor_absorb("head", 40.0, {}) > 0.0:
 		return "un casco destruido no debe proteger"
-	var std := p._armor_absorb("torso", 40.0, {"damage": 40.0, "shooter": p})
+	var comun := p._armor_absorb("torso", 40.0, {"damage": 40.0, "shooter": p})
 	var ap := p._armor_absorb("torso", 40.0, {"damage": 40.0, "shooter": p, "penetration": 2.6, "ammo_fx": {"type": "ap", "pen": 2.6}})
-	if ap >= std * 0.5:
-		return "la munición perforante debía pasar mucho más que la común (frenó %.1f y %.1f)" % [ap, std]
+	if ap >= comun * 0.5:
+		return "la munición perforante debía pasar mucho más que la común (frenó %.1f y %.1f)" % [ap, comun]
 	Profile.reset()
 	return ""
 
-func g_acomodo(p: Actor) -> String:
-	Profile.reset()
-	p.inventory.items.clear()
-	p.layout = {}
-	p.grenades = {"frag": 2}
-	p.mines = 0
-	p.inventory.add("inj_life", 2)
-	p.inventory.add("bandage", 3)
-	p.inventory.add("hard_drive", 1)
-	Carry.sync_layout(p)
-	var q := Carry.quick_slots(p)
-	var ids: Array = q.filter(func(e): return e is Dictionary).map(func(e): return str(e.id))
-	if not ("inj_life" in ids and "bandage" in ids and "g_frag" in ids):
-		return "los consumibles debían ir al cinturón/chaleco: %s" % str(ids)
-	var in_pack := false
-	for e in p.layout["pack"]:
-		if e is Dictionary and str(e.id) == "hard_drive":
-			in_pack = true
-	if not in_pack:
-		return "el botín debía ir a la mochila"
-	# mover un espacio de la mochila al cinturón y tirarlo
-	var idx := -1
-	for i in p.layout["pack"].size():
-		if p.layout["pack"][i] is Dictionary:
-			idx = i
-	var tgt := -1
-	for i in p.layout["belt"].size():
-		if p.layout["belt"][i] == null:
-			tgt = i
-	if tgt >= 0 and not Carry.layout_move(p, "pack", idx, "belt", tgt):
-		return "no se pudo mover entre contenedores"
-	var before := p.inventory.count("inj_life")
-	var kind := "belt"
-	var slot := -1
-	for k in ["belt", "vest", "pack"]:
-		for i in p.layout[k].size():
-			var e = p.layout[k][i]
-			if e is Dictionary and str(e.id) == "inj_life":
-				kind = k
-				slot = i
-	if Carry.discard(p, kind, slot) == "" or p.inventory.count("inj_life") != before - 2:
-		return "tirar el espacio debía sacar las 2 inyecciones (quedan %d)" % p.inventory.count("inj_life")
-	Carry.sync_layout(p)
-	for k in ["belt", "vest", "pack"]:
-		for e in p.layout[k]:
-			if e is Dictionary and str(e.id) == "inj_life":
-				return "lo tirado seguía en el acomodo"
-	p.inventory.items.clear()
-	p.grenades = {"frag": 2, "smoke": 1}
-	Profile.reset()
-	return ""
-
-func g_dos_largas(p: Actor) -> String:
-	# segunda arma larga: va a la espalda (otro costado de la mochila); con las dos ocupadas, la nueva reemplaza a la que no está en la mano
-	p.give_weapon("primary", "m4a1")
-	p.pack_id = "pack_2"
-	p.equip("primary")
-	Inventory.apply_pickup(p, "w_shotgun_1", 1)
-	if not p.weapons.has("back") or (p.weapons["back"] as Firearm).id != "shotgun_1":
-		return "la segunda arma larga debía ir a la espalda (%s)" % str(p.weapons.keys())
-	p.equip("primary")
-	var root := p.skel.get_node_or_null("BackGear")
-	var hb := root.get_node_or_null("Hang_back") as Node3D
-	if hb == null or not hb.visible or (root.get_node_or_null("Hang_primary") != null and (root.get_node("Hang_primary") as Node3D).visible):
-		return "con el fusil en la mano debía colgar sólo la escopeta (del otro costado)"
-	p.equip("fists")
-	if not (root.get_node("Hang_primary") as Node3D).visible or not (root.get_node("Hang_back") as Node3D).visible:
-		return "con las manos libres deben colgar las dos armas largas, una de cada lado"
-	# cambiar de arma larga con el botón de la raid recorre principal → espalda → pistola
-	p.give_weapon("secondary", "m1911")
-	p.equip("primary")
-	p.cycle_weapon()
-	if p.current != "back":
-		return "cambiar de arma debía pasar a la escopeta de la espalda (%s)" % p.current
-	# las armas largas NO van a la mochila: con los dos costados ocupados no se puede levantar otra
-	var msg := Inventory.apply_pickup(p, "w_shotgun_2", 1)
-	if Inventory.last_left != 1 or (p.weapons["primary"] as Firearm).id != "m4a1" or p.inventory.count("w_shotgun_2") != 0 or p.inventory.count("w_m4a1") != 0:
-		return "con las dos largas ocupadas no debía levantar otra ni guardarla en la mochila (%s)" % msg
-	# una pistola de repuesto sí va a la mochila, y se puede cambiar por la que tiene
-	Inventory.apply_pickup(p, "w_pistol_1", 1)
-	if p.inventory.count("w_pistol_1") != 1 or (p.weapons["secondary"] as Firearm).id != "m1911":
-		return "la pistola de repuesto debía quedar en la mochila (%d)" % p.inventory.count("w_pistol_1")
-	# soltar un arma la deja en el piso y libera el costado
-	Carry.drop_weapon(p, "back")
-	if p.weapons.has("back"):
-		return "soltar el arma de la espalda debía liberar el puesto"
-	Inventory.apply_pickup(p, "w_shotgun_2", 1)
-	if not p.weapons.has("back") or (p.weapons["back"] as Firearm).id != "shotgun_2":
-		return "con el puesto libre la nueva arma larga debía ir a la espalda"
-	p.inventory.items.clear()
-	return ""
-
-func g_flujo(p: Actor) -> String:
-	# Recorrido completo del depósito a la partida y vuelta: nada se pierde ni se inventa
-	Profile.reset()
-	Profile.contents = {"vest": [], "belt": [], "pack": []}     # (reset ya carga los contenedores: se vacían para medir desde cero)
-	Profile._fit_contents()
-	Profile.credits = 10000
-	Profile.supplies = {"bandage": 4, "medkit": 2, "inj_life": 2, "g_frag": 3}
-	Profile.ammo = {"556_std": 150, "45acp_std": 40}
-	Profile.auto_fill()
-	var before_supplies := {}
-	var carried_ammo := 0
-	for k in ["vest", "belt", "pack"]:
-		for e in Profile.contents[k]:
-			if e is Dictionary:
-				if str(e.id).begins_with("ammo:"):
-					carried_ammo += int(e.n)
-				else:
-					before_supplies[str(e.id)] = int(before_supplies.get(str(e.id), 0)) + int(e.n)
-	if carried_ammo <= 0 or before_supplies.is_empty():
-		return "el equipo automático no cargó nada"
-	var stash_ammo := int(Profile.ammo.get("556_std", 0)) + int(Profile.ammo.get("45acp_std", 0))
-	p.inventory.items.clear()
-	for g in p.grenades:
-		p.grenades[g] = 0
-	p.mines = 0
-	for slot in p.weapons.keys():
-		(p.weapons[slot] as Node).queue_free()
-	p.weapons.clear()
-	Profile.deploy(p)
-	for slot in ["primary", "secondary"]:
-		Profile.load_weapon(p.give_weapon(slot, str(Profile.equipped[slot])), p)
-	if p.inventory.count("bandage") + p.inventory.count("medkit") + p.inventory.count("inj_life") <= 0:
-		return "lo guardado en los contenedores no pasó al operador"
-	var rounds := 0
-	for slot in p.weapons:
-		rounds += (p.weapons[slot] as Firearm).reserve
-	if rounds != carried_ammo:
-		return "la munición llevada (%d) no coincide con la guardada (%d) · libres %d de %d · carry %s · armas %s" % [rounds, carried_ammo, Carry.free_slots(p), Carry.capacity(), str(Profile._carry_ammo), str(p.weapons.keys())]
-	if Profile.contents["pack"].any(func(e): return e is Dictionary) or Profile.contents["vest"].any(func(e): return e is Dictionary):
-		return "los contenedores debían quedar vacíos al salir"
-	# se usa un poco y se extrae con un arma encontrada
-	p.inventory.remove("bandage", 1)
-	(p.weapons["primary"] as Firearm).reserve -= 10
-	Inventory.apply_pickup(p, "w_shotgun_1", 1)
-	Profile.keep_found_weapons(p)
-	if not Profile.owned.has("shotgun_1"):
-		return "el arma encontrada debía pasar al depósito"
-	for slot in p.weapons:
-		Profile.store_weapon(p.weapons[slot] as Firearm)
-	Profile.undeploy(p)
-	var back_ammo := int(Profile.ammo.get("556_std", 0)) + int(Profile.ammo.get("45acp_std", 0))
-	if back_ammo != stash_ammo + carried_ammo - 10:
-		return "munición: antes %d, después %d (se gastaron 10)" % [stash_ammo + carried_ammo, back_ammo]
-	var meds_back := int(Profile.supplies.get("medkit", 0)) + int(Profile.supplies.get("inj_life", 0)) + int(Profile.supplies.get("bandage", 0)) + int(Profile.supplies.get("g_frag", 0))
-	var meds_total := 0
-	for id in before_supplies:
-		meds_total += int(before_supplies[id])
-	if meds_back < meds_total - 1:
-		return "los consumibles no volvieron al depósito (%d de %d)" % [meds_back, meds_total]
-	# vender libera celdas y paga
-	var used := Profile.stash_used()
-	var cr := Profile.credits
-	var wid_cell := {"t": "weapon", "id": "shotgun_1", "n": 1}
-	if Profile.sell(wid_cell) <= 0 or Profile.owned.has("shotgun_1") or Profile.stash_used() != used - 1 or Profile.credits <= cr:
-		return "vender el arma debía pagar y liberar una celda"
-	# comprar munición ocupa celdas del depósito
-	Profile.stash_cap = Profile.stash_used()
-	if Profile.can_buy_ammo("m4a1", "std") and int(Profile.ammo.get("556_std", 0)) % Carry.AMMO_STACK == 0:
-		return "con el depósito lleno no se debía poder comprar munición"
-	Profile.stash_cap = 30
-	Profile.reset()
-	return ""
-
-## Cuentas y salas: apodos, logros y el relleno de la sala (toma el lugar de enemigos, se va a medida que entran humanos).
 ## Cierre del juego, corte de conexión y partes repetidos: nada se duplica ni se pierde a medias.
-func g_cierre(p: Actor) -> String:
+func g_cierre(_p: Actor) -> String:
 	Profile.reset()
-	Profile.supplies = {"bandage": 6, "medkit": 2}
-	Profile.auto_fill()
-	var total_before := 0
-	for id in ["bandage", "medkit"]:
-		total_before += int(Profile.supplies.get(id, 0))
-	for k in ["vest", "belt", "pack"]:
-		for e in Profile.contents[k]:
-			if e is Dictionary and str(e.id) in ["bandage", "medkit"]:
-				total_before += int(e.n)
-	p.inventory.items.clear()
-	Profile.begin_batch()
 	Profile.begin_raid("torre")
-	Profile.deploy(p)
-	Profile.end_batch()
 	var on_disk = JSON.parse_string(FileAccess.get_file_as_string(Profile.PATH))
 	if not (on_disk is Dictionary) or (on_disk.get("raid", {}) as Dictionary).is_empty():
 		return "la partida abierta debía quedar anotada en el disco antes de jugar"
-	var carried := p.inventory.count("bandage") + p.inventory.count("medkit")
-	if carried <= 0:
-		return "no salió ningún consumible a la partida"
-	# el juego se cierra a mitad de partida: al abrirlo de nuevo se lee el disco
-	Profile.load_profile()
-	var rec := Profile.recover_raid()
-	if rec.is_empty():
-		return "al reabrir debía detectarse la partida cortada"
-	if not Profile.recover_raid().is_empty():
-		return "la partida cortada se informó dos veces"
-	var stash_after := int(Profile.supplies.get("bandage", 0)) + int(Profile.supplies.get("medkit", 0))
-	if stash_after > total_before - carried:
-		return "cerrar el juego devolvió consumibles de más (depósito %d, antes %d, llevaba %d)" % [stash_after, total_before, carried]
+	Profile.load_profile()                          # el juego se cierra a mitad de partida: al abrirlo de nuevo se lee el disco
+	if Profile.recover_raid().is_empty() or not Profile.recover_raid().is_empty():
+		return "al reabrir debía detectarse la partida cortada, una sola vez"
 	if Profile.end_raid("muerto") != "" or Profile.raids != 1:
 		return "una partida cortada debe contarse una sola vez (raids=%d)" % Profile.raids
-	# una unidad a medio usar no vuelve entera al depósito (si no, usar la mitad de un botiquín y salir lo duplicaría)
 	Profile.reset()
-	Profile.supplies = {}
-	p.inventory.items.clear()
-	p.inventory.add("medkit", 2)
-	p.charge["medkit"] = 5.0
-	Profile.undeploy(p)
-	p.charge.clear()
-	if int(Profile.supplies.get("medkit", 0)) != 1:
-		return "con un botiquín a medio usar debía volver 1 unidad al depósito (volvieron %d)" % int(Profile.supplies.get("medkit", 0))
-	# extracción: lo que volvió + lo que se perdió = lo de antes (nada de más)
-	Profile.reset()
-	Profile.supplies = {"bandage": 5}
 	Profile.begin_raid("torre")
-	var id1 := Profile.end_raid("extraido")
-	if id1 == "" or Profile.end_raid("extraido") != "" or Profile.extractions != 1:
+	if Profile.end_raid("extraido") == "" or Profile.end_raid("extraido") != "" or Profile.extractions != 1:
 		return "cerrar dos veces la misma partida no debe contar dos veces (extracciones %d)" % Profile.extractions
-	# disco corrupto (se cortó la luz escribiendo): se usa la copia anterior
-	Profile.credits = 4242
+	Profile.credits = 4242                          # disco corrupto (se cortó la luz escribiendo): se usa la copia anterior
 	Profile.save()
 	Profile.credits = 4243
 	Profile.save()
@@ -1527,23 +1176,19 @@ func g_cierre(p: Actor) -> String:
 	if Profile.credits != 4242:
 		return "con el perfil dañado debía volver la copia anterior (créditos %d)" % Profile.credits
 	Profile.reset()
-	# parte al ranking: un mismo uid no se anota dos veces; sin red queda pendiente
-	if FileAccess.file_exists(Online.OUTBOX_PATH):
+	if FileAccess.file_exists(Online.OUTBOX_PATH):  # parte al ranking: un mismo uid no se anota dos veces; sin red queda pendiente
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Online.OUTBOX_PATH))
 	var sig := Online.signed
 	Online.signed = false
-	await Online.submit_report({"uid": "t-1", "map": "torre", "result": "muerto", "kills": 1, "loot": 0, "secs": 40, "keys": []})
-	await Online.submit_report({"uid": "t-1", "map": "torre", "result": "muerto", "kills": 1, "loot": 0, "secs": 40, "keys": []})
+	for i in 2:
+		await Online.submit_report({"uid": "t-1", "map": "torre", "result": "muerto", "kills": 1, "loot": 0, "secs": 40, "keys": []})
 	var q := Online._outbox()
 	Online.signed = sig
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Online.OUTBOX_PATH))
-	if q.size() != 1:
-		return "el mismo parte quedó %d veces en la cola" % q.size()
-	return ""
+	return "" if q.size() == 1 else "el mismo parte quedó %d veces en la cola" % q.size()
 
-## Progresión y economía (0.37): nivel y premio, destreza que mueve a los rivales, contratos que pagan una sola vez, armas repetidas que
-## se cobran (y las propias no), sin doble cobro con el depósito lleno, reparación, kit contra la bancarrota, ofertas, nivel del equipo, paquetes.
-func g_economia(p: Actor) -> String:
+## Nivel y premio, contratos que pagan una sola vez, kit contra la bancarrota y ofertas del día.
+func g_economia(_p: Actor) -> String:
 	Profile.reset()
 	if Progression.level_info(0).level != 1 or Progression.level_info(Progression.xp_need(1)).level != 2:
 		return "curva de nivel mal armada"
@@ -1551,78 +1196,20 @@ func g_economia(p: Actor) -> String:
 	var up := Progression.add_xp(Progression.xp_need(1))
 	if up != [2] or Profile.credits != cr + Progression.level_reward(2):
 		return "subir de nivel debía pagar el premio una vez (%s, %d)" % [str(up), Profile.credits - cr]
-	# destreza: perder seguido baja a los rivales, ganar seguido los sube
-	Profile.xp = 4000
-	var base := Progression.bot_level()
-	Profile.history = []
-	for i in 10:
-		Profile.history.append({"m": "extraccion", "r": "muerto", "k": 0, "ok": false})
-	var low := Progression.bot_level()
-	Profile.history = []
-	for i in 10:
-		Profile.history.append({"m": "extraccion", "r": "extraido", "k": 4, "ok": true})
-	var high := Progression.bot_level()
-	if not (low < base and high > base):
-		return "la destreza no mueve a los rivales (bajo %d, base %d, alto %d)" % [low, base, high]
-	# contratos: iguales en el mismo día y se cobran una sola vez
 	Profile.contracts = {}
 	var a := JSON.stringify(Progression.contracts())
 	Profile.contracts = {}
 	if JSON.stringify(Progression.contracts()) != a or Progression.contracts().size() != 3:
 		return "los contratos del día no son fijos"
-	var kc: Dictionary = {}
-	for c in Progression.contracts():
-		if str(c.kind) == "kills":
-			kc = c
-	if kc.is_empty():
-		Profile.contracts.list[0] = {"kind": "kills", "goal": 5, "cr": 350, "xp": 140, "text": "Abatí %d rivales", "prog": 0, "done": false}
-		kc = Profile.contracts.list[0]
-	cr = Profile.credits
+	var kc := {"kind": "kills", "goal": 5, "cr": 350, "xp": 140, "text": "Abatí %d rivales", "prog": 0, "done": false}
+	Profile.contracts.list[0] = kc
 	var rep := Progression.record({"mode": "extraccion", "result": "muerto", "kills": 50, "map": "torre"})
 	if not bool(kc.done) or int(rep.contract_cr) < int(kc.cr):
 		return "el contrato de bajas no se cobró"
-	var rep2 := Progression.record({"mode": "extraccion", "result": "muerto", "kills": 50, "map": "torre"})
-	for d in rep2.contracts:
+	for d in Progression.record({"mode": "extraccion", "result": "muerto", "kills": 50, "map": "torre"}).contracts:
 		if str(d.text) == Progression.contract_text(kc):
 			return "un contrato se cobró dos veces"
-	# armas encontradas: la propia no cuenta, la repetida se cobra al 25 %, la nueva va al depósito
-	Profile.reset()
-	Profile.equipped = {"primary": "m4a1", "secondary": "m1911"}
-	for slot in p.weapons.keys():
-		(p.weapons[slot] as Node).queue_free()
-	p.weapons.clear()
-	p.inventory.items.clear()
-	p.give_weapon("primary", "m4a1")
-	p.give_weapon("secondary", "m1911")
-	p.give_weapon("back", "m4a1")                          # otra M4A1 encontrada
-	p.inventory.add("w_deagle", 1)                       # pistola de repuesto en la mochila
-	cr = Profile.credits
-	var f := Profile.keep_found_weapons(p)
-	var dup := int(Profile.weapon_price("m4a1") * float(Progression.cfg("found_weapon").duplicate_rate))
-	if f.kept != ["deagle"] or f.sold != ["m4a1"] or int(f.cr) != dup or Profile.credits != cr + dup:
-		return "armas encontradas mal resueltas: %s (repetida %d)" % [str(f), dup]
-	# con el depósito lleno se cobra UNA vez (antes se contaba también en el botín)
-	Profile.stash_cap = Profile.stash_used()
-	p.inventory.items.clear()
-	p.inventory.add("w_revolver_3", 1)
-	(p.weapons["back"] as Node).queue_free()
-	p.weapons.erase("back")
-	cr = Profile.credits
-	f = Profile.keep_found_weapons(p)
-	var loot_after := p.inventory.total_value()
-	if Profile.credits != cr + int(Profile.weapon_price("revolver_3") * 0.4) or loot_after != 0:
-		return "arma sin lugar: se cobró %d y quedó %d en el botín" % [Profile.credits - cr, loot_after]
-	Profile.stash_cap = 30
-	# reparación
-	Profile.worn["vest"] = Gear.piece("vest_2")
-	Profile.worn["vest"].dur = 10.0
-	var rc := Progression.repair_cost("vest")
-	cr = Profile.credits
-	if rc <= 0 or not Progression.repair("vest") or Profile.credits != cr - rc or float(Profile.worn["vest"].dur) != float(Gear.def("vest_2").dur):
-		return "la reparación no cobró o no reparó"
-	if Progression.repair_cost("vest") != 0:
-		return "una pieza nueva no debe costar reparación"
-	# kit de reposición: sólo en bancarrota y una vez por período
+	Profile.equipped = {"primary": "m4a1", "secondary": "m1911"}      # kit de reposición: sólo en bancarrota y una vez por período
 	Profile.credits = 0
 	Profile.ammo = {}
 	Profile.contents = {"vest": [], "belt": [], "pack": []}
@@ -1633,38 +1220,7 @@ func g_economia(p: Actor) -> String:
 	Profile.ammo = {}
 	if Progression.emergency_kit() != "":
 		return "el kit de reposición se dio dos veces seguidas"
-	# ofertas: fijas en el día y cobradas con descuento
 	if JSON.stringify(Progression.deals()) != JSON.stringify(Progression.deals()) or Progression.deals().size() != 3:
 		return "las ofertas del día no son fijas"
-	Profile.credits = 100000
-	for d in Progression.deals():
-		if str(d.t) == "supply":
-			cr = Profile.credits
-			Profile.buy_supply(str(d.id))
-			if Profile.credits != cr - Progression.supply_price(str(d.id)) or Progression.supply_price(str(d.id)) >= Profile.supply_price(str(d.id)):
-				return "la oferta no se cobró con descuento"
-	# equipo por nivel
-	Profile.xp = 0
-	if Profile.can_buy_gear("helmet_3"):
-		return "el casco táctico pide nivel %d" % Progression.gear_min_level("helmet_3")
-	Profile.xp = 100000
-	if not Profile.can_buy_gear("helmet_3"):
-		return "con nivel alto debía poder comprarse el casco táctico"
-	# paquete
-	var b: Dictionary = Progression.bundles()[0]
-	var before := int(Profile.supplies.get("bandage", 0))
-	cr = Profile.credits
-	if not Progression.buy_bundle(b) or Profile.credits != cr - Progression.bundle_price(b) or int(Profile.supplies.get("bandage", 0)) != before + int(b.items.get("bandage", 0)):
-		return "el paquete no entregó lo que dice"
 	Profile.reset()
 	return ""
-
-## HISTORIA cap. 1: arma el nivel (exterior, guardias con rutina, trampas), órdenes a Lobo (marcar no mueve, avanzar recorre la ruta y
-## sube escaleras solo), disparo del francotirador (toma de la bala en cada impacto, nada al errar, dos de un tiro), trampa, cuerpo
-## descubierto, caja fuerte, helicóptero y final; la muerte de Lobo hace fallar la misión.
-func _zone_pos(a: Actor, zone: String) -> Vector3:
-	for c in a.find_children("*", "Area3D", true, false):
-		if str(c.get_meta("zone", "")) == zone:
-			return (c as Area3D).global_position
-	return a.global_position + Vector3.UP * 1.6
-

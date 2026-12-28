@@ -141,7 +141,6 @@ func _hacer_ciudad() -> void:
 	mi.mesh = mesh
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("no_tech", true)
 	add_child(mi)
 	techos = mi
 

@@ -38,7 +38,6 @@ func _ready() -> void:
 	process_physics_priority = -10
 
 var _q_down := false
-var _m_down := false
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and not hud.touch_mode:
@@ -83,7 +82,7 @@ func _physics_process(_delta: float) -> void:
 		inp.aim = aim
 	else:
 		inp.aim = Vector2.ZERO
-	inp.fire = hud.hold.fire or Input.is_action_pressed("fire") or (Settings.auto_fire_stick and hud.right_stick.active and hud.right_stick.value.length() > 0.95)
+	inp.fire = hud.hold.fire or Input.is_action_pressed("fire")
 	inp.jump = inp.jump or hud.take_edge("jump") or Input.is_action_just_pressed("jump")
 	inp.jump_held = hud.hold.jump or Input.is_action_pressed("jump")
 	inp.melee = inp.melee or hud.take_edge("melee") or Input.is_action_just_pressed("melee")
@@ -98,9 +97,6 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_physical_key_pressed(KEY_Q) and not _q_down:
 		hud.toast(actor.use_specialty())
 	_q_down = Input.is_physical_key_pressed(KEY_Q)
-	if Input.is_physical_key_pressed(KEY_M) and not _m_down:
-		hud.toast(actor.plant_mine())
-	_m_down = Input.is_physical_key_pressed(KEY_M)
 	if hud.take_edge("swap") or Input.is_action_just_pressed("swap"):
 		inp.switch_to = "next"
 	for i in 4:

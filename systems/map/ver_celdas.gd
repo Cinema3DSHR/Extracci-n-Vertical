@@ -71,6 +71,3 @@ func _poner(l: int) -> void:
 			if x.visible != ver:
 				x.visible = ver
 
-## Cuántas piezas se dibujan ahora (pruebas).
-func cuantas() -> int:
-	return piezas.filter(func(x): return x != null and x.visible).size()

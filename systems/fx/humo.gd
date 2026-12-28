@@ -82,7 +82,6 @@ func _grupo(n: String, malla: Mesh, sh: String, k: int, orden: int) -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mi.set_meta("no_tech", true)
 	mi.visible = false
 	add_child(mi)
 	_mm[n] = [mi, m, 0, k, []]

@@ -17,10 +17,8 @@ const TIENDA := preload("res://systems/inventory/tienda.gd")
 const CamS := preload("res://systems/camera/c90_camera.gd")
 const BrazosS := preload("res://systems/actor/brazos_1p.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
-const BakeOpt := preload("res://systems/map/bake_options.gd")
 const ShotsS := preload("res://systems/map/c90_shots.gd")
 const CamRotS := preload("res://systems/core/c90_camrot.gd")
-const SangreS := preload("res://systems/map/c90_sangre_lab.gd")
 const ManchasS := preload("res://systems/map/c90_blood.gd")
 const PartidaS := preload("res://systems/modes/partida.gd")
 const EspacioS := preload("res://systems/audio/espacio.gd")
@@ -55,7 +53,6 @@ var _panel: Control                    ## pausa y ajustes (systems/ui/settings_m
 var brazos                             ## vista en 1.ª persona (systems/actor/brazos_1p.gd)
 var _tira_t := 0.0                     ## s que faltan para bajar la mira que puso el botón de disparo (Opt.fire_mira)
 var _ads := false                      ## MIRA puesta (un toque la pone, otro la saca)
-var _shade0 := 1.0
 var _respawn := {}
 var _lean_hold := 0             ## -1 / +1 mientras se mantiene apretado un botón (o Q / E)
 var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mientras se mantiene y SE QUEDA donde la dejás
@@ -96,15 +93,11 @@ func _armar() -> void:
 	add_child(ra)
 	PlayerController.setup_input_map()
 	Opt.load_opts()
-	BakeOpt.load_opts()
 	Fx.attach(self)
 	humo = preload("res://systems/fx/humo.gd").new()          # estela de las balas y bocanada donde pegan
 	humo.name = "Humo"
 	preload("res://systems/fx/granadas.gd").limpiar()
 	add_child(humo)
-	_sangre_del_laboratorio()
-	AnatomyBody._shaders_warmed = true                        # no hay rayos X: preparar sus shaders era un tirón (190 ms en el teléfono) en el primer balazo
-	child_entered_tree.connect(_hijo_nuevo)
 	_environment()
 	add_child(preload("res://systems/audio/c90_sonidos.gd").new())
 	map = map_script.new()
@@ -139,7 +132,6 @@ func _armar() -> void:
 	espacio_s.torre = torre
 	add_child(espacio_s)
 	map.radius = Opt.radio
-	_apply_clean()
 	await respiro()
 	if modo != "":
 		partida = (load("res://systems/modes/incursion.gd") if modo == "incursion" else PartidaS).new()
@@ -152,7 +144,7 @@ func _armar() -> void:
 	await respiro()
 	_spawn_player()
 	await respiro()
-	preload("res://systems/actor/c90_heridas.gd").real = modo == "incursion"
+	Injuries.real = modo == "incursion"
 	if modo == "":
 		for n in map.npcs:
 			_spawn_npc(n)
@@ -165,12 +157,9 @@ func _armar() -> void:
 	if map.get("alcance") != null:
 		camera.far = map.alcance
 	camera.make_current()
-	_fx_sin_interpolacion()
 	var cr := CamRotS.new()
 	cr.juego = self
 	add_child(cr)
-	Settings.xray = 0                                    # sin anatomía ni rayos X en este juego (dueño 22/12/2026)
-	Settings.xray_hits = 0
 	hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
 	hud = Hud.new()
@@ -290,15 +279,6 @@ func _notification(q: int) -> void:
 func vestir(a) -> void:
 	EQUIPO.basico(a)
 
-## La sangre de siempre (Blood) asume un mapa de un solo piso y cajas visibles: en el laboratorio dejaba manchas en el aire.
-func _sangre_del_laboratorio() -> void:
-	var vieja := Blood.instance
-	if vieja == null:
-		return
-	var nueva = SangreS.new()
-	nueva.name = "SangreLab"
-	vieja.get_parent().add_child(nueva)             # su _ready la deja como Blood.instance
-	vieja.queue_free()
 
 func _exit_tree() -> void:
 	ROPA.partidas -= 1
@@ -306,7 +286,6 @@ func _exit_tree() -> void:
 		PZ.soltar_armas()
 		EQUIPO.soltar_cargadores()
 	ESP.guardar()
-	TechView.set_param("shade", _shade0)
 	Engine.time_scale = 1.0
 
 func _environment() -> void:
@@ -320,20 +299,6 @@ func _environment() -> void:
 	env.environment = e
 	add_child(env)
 
-## Sin sombreado de 4 tonos, sin luces ni sombras del motor (el mapa ya trae su luz): regla permanente del dueño para mapas prerenderizados.
-func _apply_clean() -> void:
-	_shade0 = TechView.shade
-	TechView.set_param("shade", 0.0)
-	Settings.shadows = 0
-	Settings.lights = 0
-	for l in get_tree().root.find_children("*", "Light3D", true, false):
-		_mute(l as Light3D)
-	get_tree().node_added.connect(func(n: Node): if n is Light3D: _mute(n as Light3D))
-
-func _mute(l: Light3D) -> void:
-	l.light_cull_mask = 0
-	l.shadow_enabled = false
-	l.visible = false
 
 const DATOS := preload("res://systems/modes/datos.gd")
 const ESP := preload("res://systems/actor/especialidades.gd")
@@ -358,7 +323,6 @@ func _spawn_player() -> void:
 			wid = DOTACION.DE_FABRICA[slot]
 		var w: Firearm = player.give_weapon(slot, wid)
 		PZ.poner(w, TIENDA.piezas(wid))                 # las piezas que le pusiste en el banco de armas
-	BackGear.update(player)
 	player.with_pack = modo in ["", "incursion"]        # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
 	if _mej == null:                                    # tus habilidades y tu especialidad (la misma toda la partida, aunque vuelvas a entrar)
@@ -443,23 +407,6 @@ func _relevo(n: Dictionary) -> void:
 		return
 	_spawn_npc(n)
 
-func _hijo_nuevo(n: Node) -> void:
-	if n is RigidBody3D:
-		(n as RigidBody3D).collision_mask |= 16                 # pisos de los mapas de varios niveles
-
-## Con la interpolación de física activa, los emisores reutilizados (fogonazos, polvo, chispas, marcas) se veían «viajar» desde donde estuvieron la vez anterior:
-## la ráfaga salía lejos de la boca del arma. Los efectos de Fx se colocan a mano en el punto exacto, así que se les apaga la interpolación (sin tocar fx.gd, que está congelado).
-func _fx_sin_interpolacion() -> void:
-	for arr in Fx._pools.values():
-		for n in arr:
-			if is_instance_valid(n):
-				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	for lst in [Fx._marks, Fx._lights, Fx._debris]:
-		for n in lst:
-			if n is RigidBody3D:
-				(n as RigidBody3D).collision_mask |= 16
-			if is_instance_valid(n):
-				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
 ## Mapas grandes: los NPC lejos del jugador se duermen (sin animación, física ni IA) y se despiertan al acercarse.
 ## Medido en el contenedor: 16 NPC activos cuestan ≈ 7 ms de script y ≈ 3 ms de física por cuadro (cada NPC: 73 nodos, 18 hitbox en huesos, 2 modificadores de esqueleto).
@@ -519,8 +466,7 @@ func _process(dt: float) -> void:
 		_style_t -= dt
 		if _style_t <= 0.0:
 			_style_t = 1.0
-			_fx_sin_interpolacion()
-	RenderingServer.global_shader_parameter_set("flash_c", Vector4(0, 0, 0, 1))      # sin destello global del motor
+			RenderingServer.global_shader_parameter_set("flash_c", Vector4(0, 0, 0, 1))      # sin destello global del motor
 
 # ---------------------------------------------------------------------------------------------- visión
 

@@ -34,7 +34,6 @@ const BOTONES := {
 	"swap": ["cambiar", 25.0, "ARMA", "Cambiar de arma", Vector2(0.745, 0.91)],
 	"spec": ["radar", 25.0, "RADAR", "Especialidad", Vector2(0.245, 0.91)],
 	"heal": ["curar", 25.0, "CURAR", "Curarse", Vector2(0.309, 0.91)],
-	"mine": ["mina", 25.0, "MINA", "Plantar una mina", Vector2(0.309, 0.76)],
 	"use": ["usar", 32.0, "USAR", "Usar", Vector2(0.665, 0.60)],
 	"ctx": ["volar", 30.0, "VOLAR", "Volar puerta / arrastrar", Vector2(0.735, 0.60)],
 	"ctx2": ["reanimar", 30.0, "REANIMAR", "Reanimar a un compañero", Vector2(0.735, 0.44)],
@@ -47,7 +46,7 @@ const STICKS := {"stick_l": Vector2(0.15, 0.76), "stick_r": Vector2(0.87, 0.74)}
 
 var game: Node
 var player: Actor
-var camera: SideCamera
+var camera: Camera3D
 var touch_mode := false
 var left_stick: TouchStick
 var right_stick: TouchStick
@@ -61,7 +60,6 @@ var _firma := []                         ## lo último que se dibujó: si no cam
 var _vivo: Control                       ## lo que se mueve con la cámara (marca, arco de la granada, destello)
 var _vivo_antes := false
 var _fps_t := 0.0
-var _elev_panel: PanelContainer
 var hold := {"fire": false, "grenade": false, "jump": false, "use": false}
 var edge := {"jump": false, "melee": false, "use": false, "reload": false, "swap": false, "crouch": false, "heal": false}
 var crouch_toggle := false
@@ -190,8 +188,7 @@ func _ver_botones() -> void:
 			"pause": v = not oculto
 			"fire2": v = on and Opt.fire2
 			"use": v = on and (it != null or (game != null and bool(game.get("pide_uso"))))
-			"heal": v = on and player != null and (player._pick_medical() != "" or (not player.HERIDAS.real and player.inventory.count("inj_life") > 0))
-			"mine": v = on and player != null and player.mines > 0
+			"heal": v = on and player != null and (player._pick_medical() != "" or (not Injuries.real and player.inventory.count("inj_life") > 0))
 			"pack": v = on and con_mochila
 			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
 			"grenade2": v = on and player != null and _granadas().size() > (1 if buttons.grenade.visible else 0)
@@ -223,8 +220,6 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		var e := event as InputEventScreenTouch
-		if _elev_panel and is_instance_valid(_elev_panel):
-			return
 		if e.pressed:
 			if not touch_mode:
 				touch_mode = true
@@ -288,7 +283,6 @@ func _button(n: String, down: bool) -> void:
 			var gr := _granadas()
 			if not gr.is_empty() and not player._grenade_hold and not player.busy():
 				player.grenade_kind = gr[(gr.find(player.grenade_kind) + 1) % gr.size()]
-		"mine": if player: toast(player.plant_mine())
 		"crouch":
 			if player and player.get("prone_in") == true:
 				crouch_toggle = true
@@ -322,33 +316,6 @@ func toast(msg: String) -> void:
 func flashbang(k: float) -> void:
 	_flash = maxf(_flash, clampf(k, 0.3, 1.0))
 
-func set_cinematic(_on: bool) -> void:            # (lo llama la cámara lenta vieja, que ya no se usa)
-	pass
-
-func show_injuries(_victim: Actor, _lines: Array) -> void:
-	pass
-
-func show_elevator_menu(e: Node) -> void:
-	if _elev_panel:
-		_elev_panel.queue_free()
-	_elev_panel = PanelContainer.new()
-	_elev_panel.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.92), 3, K.LINEA, 1, 18, 14))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
-	_elev_panel.add_child(box)
-	box.add_child(K.texto("ASCENSOR", 24, K.TEXTO, 700))
-	for i in e.stops.size() + 1:
-		var fin: bool = i == e.stops.size()
-		var b := K.boton("CERRAR" if fin else "%s%s" % [e.stop_names[i], "   ·   ACÁ" if i == e.current else ""], "cerrar" if fin else "adelante", Vector2(270, 52))
-		b.disabled = not fin and i == e.current
-		b.pressed.connect(func():
-			if not fin:
-				e.go_to(i)
-			_elev_panel.queue_free()
-			_elev_panel = null)
-		box.add_child(b)
-	add_child(_elev_panel)
-	_elev_panel.position = Vector2(get_viewport_rect().size.x * 0.5 - 150, 90)
 
 # ---------------------------------------------------------------- dibujo
 
@@ -368,7 +335,6 @@ func _process(delta: float) -> void:
 		player.grenade_kind = gr[0]
 	g.poner(GRANADA[player.grenade_kind][0], GRANADA[player.grenade_kind][1])
 	g.cuenta(str(int(player.grenades.get(player.grenade_kind, 0))))
-	(buttons.mine as TouchButton).cuenta(str(player.mines))
 	var sp: TouchButton = buttons.spec
 	var de: Dictionary = ESP.DEFS.get(player.mej.esp, ESP.DEFS.radar)
 	var va: bool = player.mej.prendida()                 # prendida: ámbar, con lo que le queda; después, apagado, con lo que falta
@@ -383,7 +349,7 @@ func _process(delta: float) -> void:
 	(buttons.reload as TouchButton).cuenta(str(_carg) if _carg >= 0 else "")
 	(buttons.reload as TouchButton).apagar(_carg == 0)
 	(buttons.heal as TouchButton).urgente(player.heal_suggested())
-	if player.HERIDAS.real and buttons.heal.visible:
+	if Injuries.real and buttons.heal.visible:
 		var cm: String = player._pick_medical()
 		(buttons.heal as TouchButton).poner("curar", str(player.CURA.NOMBRE.get(cm, "CURAR")))
 		(buttons.heal as TouchButton).cuenta(str(player.inventory.count(cm)))

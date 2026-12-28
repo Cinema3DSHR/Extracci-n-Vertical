@@ -61,7 +61,7 @@ func _pego(info: Dictionary, victima) -> void:
 				if randf() < 0.5:
 					Sfx.play_ui("breath_fast", -12.0)
 			else:
-				Sfx.play_ui("impact_flesh", lerpf(-8.0, -2.0, f))
+				Sfx.play_ui("imp_cuerpo", lerpf(-8.0, -2.0, f))
 			if info.has("rota"):
 				Sfx.play_ui("placa_rota", -2.0)
 		if str(info.get("type", "")) != "fall":
@@ -89,8 +89,6 @@ func _pego(info: Dictionary, victima) -> void:
 		Sfx.play_ui("casco_frena" if str(info.get("pieza", "")) == "helmet" else "placa_frena", -10.0)
 	if info.has("rota"):
 		Sfx.play_ui("placa_rota", -5.0)
-	if clase == 2:
-		Sfx.play_ui("headshot" if cabeza else "one_down", -8.0 if cabeza else -11.0)
 
 func _draw() -> void:
 	var cam: Camera3D = juego.camera

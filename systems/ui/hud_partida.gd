@@ -285,7 +285,7 @@ func _termino(r: Dictionary) -> void:
 	_mapa.visible = false
 	if _med:
 		_med.visible = false
-	Sfx.play_ui("cine_win" if r.gano else "mission_fail", -6.0)
+	Sfx.play_ui("cine_win" if r.gano else "nf_corte", -6.0)
 	_final = Control.new()
 	_final.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_final.mouse_filter = Control.MOUSE_FILTER_STOP

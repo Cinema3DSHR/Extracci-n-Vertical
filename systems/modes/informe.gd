@@ -3,7 +3,6 @@ extends RefCounted
 ## `anotar` guarda los últimos golpes del jugador (señal `damaged`); `armar` lo resume. Lo dibuja systems/ui/informe_muerte.gd. Sin class_name (paquete de código).
 
 const PROTE := preload("res://systems/actor/proteccion.gd")
-const HER := preload("res://systems/actor/c90_heridas.gd")
 const ZONA := {"head": "CABEZA", "neck": "CUELLO", "torso": "PECHO", "pelvis": "ABDOMEN", "arm": "BRAZO", "leg": "PIERNA", "hand": "MANO", "foot": "PIE"}
 const DE_BALA := {"std": "bala común", "hp": "punta hueca", "tr": "trazante", "in": "incendiaria", "ap": "perforante", "fl": "dardos"}
 
@@ -82,7 +81,7 @@ static func _paso(q: Dictionary) -> String:
 ## Una sola cosa, la que más hubiera cambiado el final.
 static func _consejo(o: Dictionary, u: Dictionary, ver: Array, a, tipo: String) -> String:
 	if tipo == "bleed":
-		if (a.injuries as HER).cuello():
+		if a.injuries.cuello():
 			return "La herida del cuello no perdona: la venda la frena un rato, sólo un kit quirúrgico la cierra."
 		return "Te desangraste. Una venda o un torniquete dejan la vida quieta donde está; después, inyección o botiquín para subirla."
 	if u.is_empty():

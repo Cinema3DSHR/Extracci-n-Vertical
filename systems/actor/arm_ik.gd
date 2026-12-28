@@ -125,15 +125,6 @@ func shoulder_world(right: bool) -> Vector3:
 func bone(n: String) -> int:
 	return _b.get(n, -1)
 
-## Objetivo de mano a partir de un marco {wrist, finger, palm} (ver WeaponGrip).
-func set_hand(right: bool, frame: Dictionary, weight := 1.0) -> void:
-	var fl := finger_local_r if right else finger_local_l
-	var pl := palm_local_r if right else palm_local_l
-	var t := Transform3D(WeaponGrip.frame_basis(fl, pl, frame.finger, frame.palm), frame.wrist)
-	if right:
-		right_target = t; right_weight = weight
-	else:
-		left_target = t; left_weight = weight
 
 func _process_modification() -> void:
 	var sk := get_skeleton()

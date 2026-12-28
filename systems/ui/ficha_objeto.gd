@@ -17,7 +17,7 @@ const QUE := {
 	"inj_stamina": "Un minuto y medio corriendo sin cansarte, y recuperás el aire de golpe. De pie, 1,6 s.",
 	"diamante_negro": "Clase NEGRA, de colección. No hay dos iguales: si salís con él, es lo que más vale del edificio.", "moneda_negra": "Clase NEGRA, de colección. La dan una sola vez a quien sale de NIGHTFALL.",
 	"g_frag": "Explota a los 3,5 s: esquirlas a 8 m.", "g_smoke": "Tapa la vista unos 15 s.", "g_stun": "Aturde y encandila al que la mire.", "g_incendiary": "Cierra un paso con fuego.",
-	"mine": "Se activa al pasarle cerca.", "keycard": "Abre una puerta."}
+	"keycard": "Abre una puerta."}
 
 ## De qué color es la punta de cada tipo de bala (el mismo del dibujo del cargador).
 const PUNTA := {"hp": "punta gris, hueca", "std": "punta de cobre", "tr": "punta roja", "in": "punta azul", "ap": "punta negra", "fl": "punta verde"}

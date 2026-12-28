@@ -103,7 +103,7 @@ static func nivel(id: String) -> int:
 	var d := REJ.def(id)
 	if str(d.get("type", "")) == "llave":
 		return 5
-	if str(d.get("type", "")) in ["medico", "explosivo", "mina"]:
+	if str(d.get("type", "")) in ["medico", "explosivo"]:
 		return 2 if int(d.get("value", 0)) < 100 else 3
 	var v := int(d.get("value", 0))
 	return 0 if v < 60 else (1 if v < 200 else (2 if v < 450 else (3 if v < 900 else (4 if v < 2000 else (5 if v < 8000 else 6)))))

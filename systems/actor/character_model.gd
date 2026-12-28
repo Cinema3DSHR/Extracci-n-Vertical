@@ -35,8 +35,6 @@ static func find(id: String) -> Dictionary:
 			return c
 	return all()[0]
 
-static func enemies() -> Array:
-	return all().filter(func(c): return str(c.get("uso", "")) == "enemigo")
 
 static func normalize_bone_names(sk: Skeleton3D) -> void:
 	for i in sk.get_bone_count():
@@ -56,11 +54,7 @@ static func find_skeleton(root: Node) -> Skeleton3D:
 
 static func instantiate(id: String) -> Node3D:
 	var def := find(id)
-	var lp := LinedBake.lined_path("characters", str(def.id))
-	var skin := "res://assets/lined/characters_skin/%s.scn" % str(def.id)
-	if ResourceLoader.exists(skin):
-		lp = skin                       # «piel»: ~25 % de los triángulos, color sólido tenue y contorno (tools/character_skin)
-	var src: Node = (load(lp if lp != "" else str(def.path)) as PackedScene).instantiate()
+	var src: Node = (load(str(def.path)) as PackedScene).instantiate()
 	var sk := find_skeleton(src)
 	if sk == null:
 		return src as Node3D
@@ -81,10 +75,6 @@ static func instantiate(id: String) -> Node3D:
 	root.add_child(sk)
 	sk.transform = Transform3D(fix.rc, Vector3.ZERO) * sk_xf
 	src.free()
-	if lp != "":
-		root.set_meta("no_tech", true)        # ya viene en línea (sin texturas): TechView no lo convierte
-	else:
-		_apply_materials(root, def)
 	return root
 
 static func anim_library(id: String) -> AnimationLibrary:
@@ -203,23 +193,3 @@ static func _load_ref() -> void:
 		_ref_rest[n] = Quaternion(a[0], a[1], a[2], a[3])
 	_ref_height = float(d.head_y)
 
-static var _mat_done := {}
-static func _apply_materials(root: Node, def: Dictionary) -> void:
-	var m: Dictionary = def.get("material", {})
-	if m.is_empty() or _mat_done.has(str(def.id)):
-		return
-	_mat_done[str(def.id)] = true
-	var stack: Array = [root]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		if n is MeshInstance3D and (n as MeshInstance3D).mesh:
-			var mi := n as MeshInstance3D
-			for s in mi.mesh.get_surface_count():
-				var sm := mi.mesh.surface_get_material(s) as StandardMaterial3D
-				if sm:
-					if m.has("roughness"):
-						sm.roughness = float(m.roughness)
-					if m.has("metallic"):
-						sm.metallic = float(m.metallic)
-		for c in n.get_children():
-			stack.append(c)

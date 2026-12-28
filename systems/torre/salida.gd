@@ -297,7 +297,6 @@ func _noche() -> void:
 	m.shader = sh
 	m.set_shader_parameter("hondo", 1.0 if id == "camion" else 0.0)
 	_pared.material_override = m
-	_pared.set_meta("no_tech", true)
 	_pared.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var c := Vector3((float(h[0]) + float(h[3])) * 0.5, (float(h[1]) + float(h[4])) * 0.5, (float(h[2]) + float(h[5])) * 0.5)
 	if en_x:
@@ -374,7 +373,6 @@ func _pieza(malla: Mesh, mat: Material, p: Vector3, padre: Node3D = null) -> Mes
 	mi.mesh = malla
 	mi.material_override = mat
 	mi.position = p
-	mi.set_meta("no_tech", true)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	(padre if padre != null else tren).add_child(mi)

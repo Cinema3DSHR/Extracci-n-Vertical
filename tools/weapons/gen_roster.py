@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Arma el catálogo de armas: las 40 del pack Quaternius (clasificadas por tipo, con calibre y características reales
 simuladas) + los datos de calibre de las 21 anteriores. Escribe data/weapons.json, data/items.json (armas para vender y
-munición por calibre), data/loot_tables.json y docs/ARMAS.md. Los modelos se convierten con convert_fbx.py (ROSTER=roster.json).
+munición por calibre) y docs/ARMAS.md. Los modelos se convierten con convert_fbx.py (ROSTER=roster.json).
 
 Uso:  python3 tools/weapons/gen_roster.py --write        (actualiza data/ y docs/)
       python3 tools/weapons/gen_roster.py --convert-list /tmp/roster_convert.json   (lista para convert_fbx.py)
@@ -104,9 +104,7 @@ Q = [
 OLD_CAL = {"m1911": "45acp", "m1911_1": "45acp", "m1911t": "45acp", "deagle": "50ae", "mp7": "46x30", "p90": "57x28", "vector": "45acp",
            "mp5_1": "9x19", "mp5_2": "9x19", "cqbm4": "556", "m4a1": "556", "m4a1_1": "556", "g36c": "556", "m16": "556", "m16_1": "556",
            "m4supp": "556", "aug": "556", "scar": "556", "ak47": "762x39", "scarh": "762x51", "m4dmr": "762x51"}
-SOUND = {"pistol": ("bv_pistol_shot", "bv_pistol_reload", None), "smg": ("shot_smg", "bv_rifle_reload", None),
-         "rifle": ("bv_rifle_shot", "bv_rifle_reload", None), "dmr": ("bv_dmr_shot", "bv_rifle_reload", None),
-         "sniper": ("bv_sniper_shot", "bv_bolt_reload", "bv_bolt_cycle"), "shotgun": ("shot_shotgun", "shell_in", "pump")}
+CICLO = {"sniper": "bolt", "shotgun": "pump"}      # lo que suena entre tiro y tiro
 NOISE = {"pistol": 0, "smg": -2, "rifle": 0, "dmr": 4, "sniper": 8, "shotgun": 4}
 # escopetas: daño de cada posta según el largo y el choque del caño (cañones cortos queman menos pólvora adentro; la de caza junta y pega más)
 DANO_POSTA = {"shotgun_sawed": 11, "shotgun_short": 12, "shotgun_1": 14, "shotgun_2": 15, "shotgun_3": 12, "shotgun_4": 16, "flat_shotgun_p": 14, "flat_shotgun_a": 12}
@@ -124,14 +122,14 @@ def entry(q):
     d = dmg
     if cls == "shotgun":
         d = DANO_POSTA[wid]
-    snd, rsnd, cyc = SOUND[cls]
+    cyc = CICLO.get(cls)
     dps = d * pellets * rpm / 60.0
     metric = dps * (0.6 if pellets > 1 else 1.0) + 1.2 * d * (pellets ** 0.6)
     price = int(round(metric * (8 + rng / 12.0) * 0.6 * CLASSMUL[cls] / 50.0)) * 50
     price = max(price, 150)
     e = {"model": wid, "name": name, "class": cls, "hold": "pistol" if wid.startswith(("pistol_", "revolver_")) else "rifle",
          "caliber": cname, "mag": mag, "reserve": mag * 3, "rpm": rpm, "auto": auto, "damage": d, "pellets": pellets, "speed": speed,
-         "drag": 0.05 if cls != "shotgun" else 0.5, "spread": spread, "recoil": recoil, "reload": reload_, "sound": snd, "reload_sound": rsnd,
+         "drag": 0.05 if cls != "shotgun" else 0.5, "spread": spread, "recoil": recoil, "reload": reload_,
          "noise": noise + NOISE[cls], "penetration": pen, "ricochet": ric, "price": price, "range": rng, "tier": tier_of(price)}
     if cyc and wid not in ("shotgun_sawed", "shotgun_3", "flat_shotgun_a"):      # las que no se bombean
         e["cycle_sound"] = cyc
@@ -182,27 +180,6 @@ def main():
         it[key] = {"name": "Munición " + cname, "type": "municion", "value": max(4, int(CAL_ENERGY(cname) ** 0.5 / 4)), "amount": amount[cls],
                    "ammo_for": wl, "icon": icon_for.get(cname, "ammo_9mm_common")}
     json.dump(it, open(R + "/data/items.json", "w"), indent=1, ensure_ascii=False)
-    # --- botín: armas por nivel en cajas y maletines (para vender); munición vigente
-    lt = json.load(open(R + "/data/loot_tables.json"))
-    def clean(items):
-        out = []
-        for x in items:
-            if x[0].startswith("w_") or x[0].startswith("ammo_"):
-                continue
-            out.append(x)
-        return out
-    low = [k for k in ids if w[k]["tier"] <= 1]
-    mid = [k for k in ids if 2 <= w[k]["tier"] <= 3]
-    high = [k for k in ids if w[k]["tier"] >= 4]
-    for name, wl, wt in (("crate_wood", low, 1), ("crate_metal", low + mid, 1), ("suitcase", mid, 1), ("lab_case", mid + high, 1)):
-        base = clean(lt[name]["items"])
-        base += [["ammo_556x45mm", 14, 1, 2], ["ammo_9x19mm", 14, 1, 2]] if name in ("crate_wood", "crate_metal") else []
-        base += [["ammo_12gapostas", 8, 1, 1]] if name in ("crate_wood", "crate_metal") else []
-        base += [["ammo_338lapua", 6, 1, 2]] if name == "lab_case" else []
-        for k in wl:
-            base.append(["w_" + k, max(1, 6 - w[k]["tier"]), 1, 1])
-        lt[name]["items"] = base
-    json.dump(lt, open(R + "/data/loot_tables.json", "w"), indent=1, ensure_ascii=False)
     write_docs(w, ids)
 
 def CAL_ENERGY(cname):

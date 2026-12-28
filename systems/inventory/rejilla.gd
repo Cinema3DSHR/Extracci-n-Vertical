@@ -67,8 +67,8 @@ static func va_en(kind: String, id: String) -> bool:
 		return true
 	var t := "municion" if id.begins_with("ammo:") else str(def(id).get("type", ""))
 	match kind:
-		"belt": return t in ["cargador", "medico", "explosivo", "mina"]
-		"vest": return t in ["cargador", "medico", "explosivo", "mina", "pieza", "llave"]
+		"belt": return t in ["cargador", "medico", "explosivo"]
+		"vest": return t in ["cargador", "medico", "explosivo", "pieza", "llave"]
 		"caja", "bolsa": return not t in ["arma", "equipo"]
 	return false
 
@@ -338,7 +338,7 @@ static func orden_de(id: String) -> Array:
 	match t:
 		"cargador": return ["vest", "belt", "bolsa", "pack"]
 		"municion": return ["bolsa", "pack"]
-		"medico", "explosivo", "mina": return ["belt", "vest", "bolsa", "pack"]
+		"medico", "explosivo": return ["belt", "vest", "bolsa", "pack"]
 	return ["bolsa", "pack", "vest"]
 
 ## Lleva o une lo de una casilla a otra (de cualquier lugar a cualquier lugar). `ib` es la casilla donde cae la esquina. Si no entra derecho, prueba girado.
@@ -449,8 +449,6 @@ static func _lo_demas(a) -> Dictionary:
 	for g in a.grenades:
 		if int(a.grenades[g]) > 0:
 			t["g_" + str(g)] = int(a.grenades[g])
-	if a.mines > 0:
-		t["mine"] = a.mines
 	return t
 
 ## Todo lo que ocupa lugar, {id: cantidad} (cargadores: «carg:…», sus balas).
@@ -520,7 +518,7 @@ static func clase(e: Dictionary) -> String:
 	match str(def(str(e.id)).get("type", "")):
 		"arma": return "arma"
 		"pieza": return "pieza"
-		"medico", "explosivo", "mina": return "medico"
+		"medico", "explosivo": return "medico"
 	return "valor"
 
 static func del_alijo(filtro := "") -> Array:

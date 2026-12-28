@@ -94,6 +94,8 @@ func _desfile(cam: Camera3D, juego: Node) -> void:
 	juego.process_mode = Node.PROCESS_MODE_DISABLED                # nadie se mueve ni tira hasta que se vea
 	while EQUIPO.ROPA.trabajando() and Time.get_ticks_msec() - t0 < 9000:
 		await get_tree().process_frame
+		if not is_instance_valid(juego):                           # se salió antes de que terminara de cargar
+			return
 	for p in [500, 600, 700, 800]:
 		K.letra(p)
 	var ya := {}
@@ -104,6 +106,8 @@ func _desfile(cam: Camera3D, juego: Node) -> void:
 		if a != juego.player:                                      # una vuelta de cada uno: lo que se arma recién la primera vez (cargadores puestos, su versión de lejos) queda hecho
 			a._process(0.0)
 			await get_tree().process_frame
+			if not is_instance_valid(juego):
+				return
 			if not is_instance_valid(a):
 				continue
 		for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false):
@@ -135,14 +139,17 @@ func _desfile(cam: Camera3D, juego: Node) -> void:
 		for s in l[i][2].size():
 			mi.set_surface_override_material(s, l[i][2][s])
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.set_meta("no_tech", true)
 		mi.scale = Vector3.ONE * 0.1
 		mi.lod_bias = 100.0
 		r.add_child(mi)
 		if i % 6 == 5:                                             # de a poco: que tampoco se congele la pantalla de carga
 			await get_tree().process_frame
+			if not is_instance_valid(juego):
+				return
 	for i in 3:
 		await get_tree().process_frame
+		if not is_instance_valid(juego):
+			return
 	r.queue_free()
 	juego.process_mode = Node.PROCESS_MODE_INHERIT
 
@@ -153,12 +160,9 @@ func listo(juego = null) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and juego != null:
 		await _desfile(cam, juego)
-	if cam:
+	if cam and is_instance_valid(cam):
 		var p := cam.global_position - cam.global_basis.z * 5.0
-		var ks := ["spark", "dust", "splinter", "glass", "blood"]        # (el humo usa lo mismo que el polvo, y duraba 6 s: quedaba una mancha negra al empezar)
-		for k in ks:
-			Fx.emit(k, p, Vector3.UP, 0.3)
-		Fx.muzzle(p, Vector3.UP)
+		Fx.calentar(p, cam.global_basis.z)
 		HUMO.pega("hormigon", p, Vector3.UP)
 		HUMO.llama(p, Vector3.UP)
 		HUMO.sangre(p, Vector3.UP, true)
@@ -174,11 +178,7 @@ func listo(juego = null) -> void:
 			br.calentar(false)
 		if HUMO.yo != null:
 			HUMO.yo.limpiar()
-		for k in ks + ["muzzle"]:                                         # ya se dibujaron: se vacían antes de que la foto se vaya
-			for n in Fx._pools[k]:
-				if is_instance_valid(n) and n.emitting:
-					n.emitting = false
-					n.amount += 1                                 # cambiar la cantidad borra las partículas vivas (el próximo uso la vuelve a poner)
+		Fx.enfriar()
 	await get_tree().process_frame
 	var tw := create_tween()
 	tw.tween_property(_c, "modulate:a", 0.0, 0.35)

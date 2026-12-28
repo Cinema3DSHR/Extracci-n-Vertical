@@ -1,5 +1,5 @@
 extends Control
-## Lanzador (cliente liviano). La APK trae el motor y el código; los personajes, armas, anatomía, sonidos y cada mapa
+## Lanzador (cliente liviano). La APK trae el motor y el código; los personajes, armas, sonidos y cada mapa
 ## (assets) viajan en paquetes .pck que se descargan al abrir el juego, se verifican (SHA-256) y se montan encima.
 ##
 ## Flujo: lee el manifiesto (boot/update_config.json → manifest_url) → por cada paquete obligatorio compara su versión con la
@@ -12,7 +12,8 @@ extends Control
 const CONTENT_DIR := "user://content"
 const INSTALLED := "user://content/instalado.json"
 const NEXT_SCENE := "res://scenes/main.tscn"
-const PROBE := "res://assets/lined/characters/alfa.scn"
+const PROBE := "res://assets/lined/characters/oliver.scn"
+const PCKZ := preload("res://boot/pckz.gd")
 const CODE_PACK := "codigo"                       ## paquete de CÓDIGO (systems/ scenes/ data/): parcha la APK sin reinstalar
 const PENDING := "user://content/arranque_pendiente"
 const BAD_CODE := "user://content/codigo_malo.json"
@@ -160,7 +161,7 @@ func _on_manifest(result: int, code: int, _h: PackedStringArray, body: PackedByt
 
 func _finish_offline() -> void:
 	# sin conexión: se usa lo ya descargado; si falta algo imprescindible se avisa
-	for name_ in ["personajes", "mapa_torre_alfa"]:
+	for name_ in ["personajes", "texturas_armas"]:
 		if not FileAccess.file_exists("%s/%s.pck" % [CONTENT_DIR, name_]):
 			_say("Falta descargar el contenido del juego", "Conectate a internet (mejor con Wi-Fi) y tocá Reintentar.")
 			_retry.text = "Reintentar"
@@ -292,18 +293,23 @@ func _assemble() -> void:
 	_verify_and_install(part)
 
 func _verify_and_install(part: String) -> void:
-	var sha := FileAccess.get_sha256(part)
 	for k in _segs():
 		DirAccess.remove_absolute(_seg_path(k))
-	if str(_cur.get("sha256", "")) != "" and sha != str(_cur.sha256):
+	var ficha := _cur
+	var mal := [""]
+	var id := WorkerThreadPool.add_task(func(): mal[0] = PCKZ.abrir(part, ficha, func(v: float): _say("Instalando… %d %%" % int(v * 100.0))))
+	while not WorkerThreadPool.is_task_completed(id):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(id)
+	if mal[0] != "":
 		DirAccess.remove_absolute(part)
-		_fail("El archivo descargado no coincide (se descartó)")
+		_fail(mal[0])
 		return
 	var final := "%s/%s.pck" % [CONTENT_DIR, _cur.name]
 	if FileAccess.file_exists(final):
 		DirAccess.remove_absolute(final)
 	DirAccess.rename_absolute(part, final)
-	_installed[str(_cur.name)] = {"version": str(_cur.version), "sha256": sha}
+	_installed[str(_cur.name)] = {"version": str(_cur.version), "sha256": str(_cur.get("sha256", ""))}
 	var f := FileAccess.open(INSTALLED, FileAccess.WRITE)
 	f.store_string(JSON.stringify(_installed))
 	f.close()

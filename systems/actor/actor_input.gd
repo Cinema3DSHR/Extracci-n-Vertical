@@ -25,7 +25,3 @@ func clear_edges() -> void:
 	interact = false
 	switch_to = ""
 
-func copy_from(o: ActorInput) -> void:
-	move = o.move; aim = o.aim; fire = o.fire; jump = o.jump; jump_held = o.jump_held; crouch = o.crouch
-	reload = o.reload; melee = o.melee; grenade = o.grenade; interact = o.interact; interact_held = o.interact_held
-	switch_to = o.switch_to

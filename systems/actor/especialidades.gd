@@ -218,7 +218,7 @@ static func _auxilio(a, n: int) -> String:
 	if not h.is_empty():
 		a.injuries.cerrar(h)
 		que = "HEMORRAGIA CERRADA"
-	if not a.HERIDAS.real and a.health < a.max_health - 1.0:
+	if not Injuries.real and a.health < a.max_health - 1.0:
 		a.heal(v(n, 15.0, 35.0))
 		que = "PRIMEROS AUXILIOS"
 	return que
@@ -358,7 +358,7 @@ static func bot(b, dt: float) -> void:
 		"escucha": ya = not b.ve and quieto and b.alerta > 0.0
 		"veloz": ya = not dormido and a.gait == "run" and (b.ve or b.alerta > 2.0 or a.health < a.max_health * 0.5)
 		"carga": ya = a.gait == "run" and b.alerta > 2.0
-		"medico": ya = a.injuries.bleeding > 0.0 or (not a.HERIDAS.real and a.health < a.max_health * 0.5 and not b.ve)
+		"medico": ya = a.injuries.bleeding > 0.0 or (not Injuries.real and a.health < a.max_health * 0.5 and not b.ve)
 		"tirador": ya = b.ve and quieto and b.blanco != null and a.global_position.distance_to(b.blanco.pos()) > 12.0
 		"fantasma": ya = not b.ve and b.alerta > 0.0 and a.gait != "run"
 	if ya:

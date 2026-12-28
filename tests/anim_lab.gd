@@ -184,7 +184,6 @@ func _floor() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(0.45, 0.47, 0.47)
 	mi.material_override = m
-	mi.set_meta("no_tech", true)
 	add_child(mi)
 	var pl := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -196,7 +195,6 @@ func _floor() -> void:
 	pm.albedo_color = Color(0.82, 0.83, 0.82)
 	pl.material_override = pm
 	pl.position.y = -0.002
-	pl.set_meta("no_tech", true)
 	add_child(pl)
 	# regla de 1,80 m para comparar la altura
 	var r := MeshInstance3D.new()
@@ -207,7 +205,6 @@ func _floor() -> void:
 	rm.albedo_color = Color(0.9, 0.3, 0.2)
 	r.material_override = rm
 	r.position = Vector3(1.6, 0.9, 0)
-	r.set_meta("no_tech", true)
 	add_child(r)
 
 func _ui() -> void:
@@ -381,7 +378,6 @@ func _make_actor() -> void:
 		actor.queue_free()
 	actor = ActorS.new()
 	actor.name = "Operador"
-	actor.character_id = Settings.character_id if CharacterModel.find(Settings.character_id).id == Settings.character_id else "alfa"
 	actor.is_player = false
 	actor.team = 0
 	add_child(actor)
@@ -496,7 +492,6 @@ func _demo(n: String) -> void:
 			actor._die({"dir": d, "zone": "head" if n == "muerte_cabeza" else "torso", "type": "bullet"})
 		"arrastre", "rcp":
 			_buddy = ActorS.new()
-			_buddy.character_id = actor.character_id
 			add_child(_buddy)
 			_buddy.global_position = Vector3(0.3, 0, -0.9)
 			await get_tree().physics_frame

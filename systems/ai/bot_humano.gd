@@ -377,20 +377,19 @@ func _curarse() -> bool:
 			meds -= 1
 			a.injuries.cerrar_todo(false)
 			if a.injuries.cuello():
-				a.injuries._poner_ritmo(a.injuries.peor(), a.HERIDAS.CUELLO_VENDADO))
+				a.injuries._poner_ritmo(a.injuries.peor(), Injuries.CUELLO_VENDADO))
 		return true
 	_ponerse(4.2, "cura", pos() + a.aim_world(), func():
 		meds -= 1
 		a.health = minf(a.health + 55.0, a.max_health)
 		if a.injuries.cuello() and grado < 3 and (eq + meds) % 3 > 0:      # no todos llevan con qué operarse: se aprieta la venda y sigue goteando
 			a.injuries.cerrar_todo(false)
-			a.injuries._poner_ritmo(a.injuries.peor(), a.HERIDAS.CUELLO_VENDADO)
+			a.injuries._poner_ritmo(a.injuries.peor(), Injuries.CUELLO_VENDADO)
 			a.injuries.leg_broken = false
 			a.injuries.arm = 0.0
 		else:
 			a.injuries.cerrar_todo()
-			a.injuries = a.HERIDAS.new()
-		a.limb_damage = {})
+			a.injuries = Injuries.new())
 	return true
 
 ## Qué le conviene ahora. Es lo que haría una persona: ¿ya tengo bastante?, ¿me da el tiempo?, ¿qué hay acá para revisar?

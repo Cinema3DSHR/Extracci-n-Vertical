@@ -9,6 +9,7 @@ extends Node
 signal cambio(id: String)                      ## cambió el estado o el avance de ese mapa
 signal listo(id: String)
 
+const PCKZ := preload("res://boot/pckz.gd")
 const DIR := "user://content"
 const INSTALADO := DIR + "/instalado.json"
 const COPIA := DIR + "/manifiesto.json"        ## última lista vista (para saber tamaños y versiones sin conexión)
@@ -53,7 +54,7 @@ static func _json(r: String) -> Dictionary:
 
 func _tomar(m: Dictionary) -> void:
 	for p in m.get("packs", []):
-		if str(p.name).begins_with("mapa_") and not str(p.name) == "mapa_torre_alfa":
+		if str(p.name).begins_with("mapa_"):
 			packs[str(p.name).substr(5)] = p
 	con_lista = con_lista or not packs.is_empty()
 
@@ -278,7 +279,7 @@ func _instalar(ruta: String) -> void:
 	instalando = 0.0
 	cambio.emit(actual)
 	var hilo := Thread.new()
-	hilo.start(_abrir.bind(ruta, _p.duplicate(true)))
+	hilo.start(PCKZ.abrir.bind(ruta, _p.duplicate(true), func(v: float): instalando = v))
 	while hilo.is_alive():
 		await get_tree().process_frame
 	var mal := str(hilo.wait_to_finish())
@@ -309,37 +310,6 @@ func _instalar(ruta: String) -> void:
 		error[id] = "Se bajó, pero hay que cerrar y volver a abrir el juego"
 	cambio.emit(id)
 	_siguiente()
-
-## En otro hilo: verifica lo bajado y, si vino comprimido, lo abre en su lugar. Devuelve el problema, o "".
-func _abrir(ruta: String, p: Dictionary) -> String:
-	if str(p.get("sha256", "")) != "" and FileAccess.get_sha256(ruta) != str(p.sha256):
-		return "El archivo llegó mal y se descartó. Tocá para bajarlo otra vez."
-	if not p.has("abierto"):
-		return ""
-	var f := FileAccess.open(ruta, FileAccess.READ)
-	if f == null or f.get_buffer(4).get_string_from_ascii() != "EVZ1":
-		return "El archivo llegó mal y se descartó. Tocá para bajarlo otra vez."
-	var o := FileAccess.open(ruta + "2", FileAccess.WRITE)
-	if o == null:
-		return "No hay lugar en el teléfono"
-	var t := PackedInt64Array()
-	for i in f.get_32() * 2:
-		t.append(f.get_32())
-	for i in t.size() / 2:
-		o.store_buffer(f.get_buffer(t[i * 2 + 1]).decompress(t[i * 2], FileAccess.COMPRESSION_ZSTD))
-		if o.get_error() != OK:
-			o.close()
-			DirAccess.remove_absolute(ruta + "2")
-			return "No hay lugar en el teléfono"
-		set_deferred("instalando", float(i + 1) / (t.size() / 2))
-	f.close()
-	o.close()
-	if FileAccess.get_sha256(ruta + "2") != str(p.abierto.sha256):
-		DirAccess.remove_absolute(ruta + "2")
-		return "El archivo llegó mal y se descartó. Tocá para bajarlo otra vez."
-	DirAccess.remove_absolute(ruta)
-	DirAccess.rename_absolute(ruta + "2", ruta)
-	return ""
 
 ## Los mapas que ya no se publican dejan de ocupar lugar en el teléfono: los siete de antes de MERIDIANO (unos 80 MB). Sólo con la lista recién leída y completa.
 func _retirar(m: Dictionary) -> void:

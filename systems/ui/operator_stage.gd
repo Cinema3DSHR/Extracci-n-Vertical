@@ -1,7 +1,6 @@
 class_name OperatorStage
 extends SubViewportContainer
-## Operador de pie en una plataforma blanca (3D real, como en la Armería): se le pone un arma en la mano o se lo deja sin nada.
-## Sirve para la pantalla de equipo y para el panel de heridas. Arrastrar gira la cámara.
+## El operador de pie en un escenario propio (portada, PREPARAR EQUIPO y ALIJO): se le pone un arma en la mano o se lo deja sin nada. Arrastrar lo gira.
 
 var plataforma := true               ## false: parado sobre lo que haya detrás (la portada), sin el disco blanco
 var vp: SubViewport
@@ -24,7 +23,6 @@ func _ready() -> void:
 	vp.msaa_3d = Viewport.MSAA_2X
 	add_child(vp)
 	var env := WorldEnvironment.new()
-	env.set_meta("no_tech", true)
 	var e := Environment.new()
 	e.background_mode = Environment.BG_CLEAR_COLOR
 	env.environment = e
@@ -65,22 +63,18 @@ func _ready() -> void:
 	gt.gradient = gr
 	sm.albedo_texture = gt
 	shadow.material_override = sm
-	shadow.set_meta("no_tech", true)
 	vp.add_child(shadow)
 	_cam = Camera3D.new()
 	_cam.fov = 34.0
 	_cam.near = 0.05
 	vp.add_child(_cam)
-	op = Actor.new()
+	op = preload("res://systems/actor/figura.gd").new()
 	op.name = "Operador"
-	op.character_id = Settings.character_id
+	op.character_id = "oliver"
 	op.team = 0
-	op.laser_enabled = false
 	vp.add_child(op)
 	op.global_position = Vector3(0, 0.05, 0)
-	op.facing = 1.0
 	op.aim_dir = Vector2(1, 0)
-	LinedBake.style_tree(vp)
 	_update_cam()
 
 ## Pone el arma en la mano (id vacío = sin arma, parado con los brazos al costado).
@@ -98,8 +92,7 @@ func hold(weapon_id: String, pz := {}) -> void:
 	if not pz.is_empty():
 		preload("res://systems/actor/piezas.gd").poner(w, pz)
 	op.equip(slot)
-	op.inp.aim_snap = true
-	op.inp.aim = Vector2(1, 0.0)
+	op.aim_dir = Vector2(1, 0)
 
 ## Lo da vuelta de a poco hasta ese ángulo (sólo si cambió lo que se quiere mirar).
 var _giro := 18.0
@@ -131,14 +124,9 @@ func _gui_input(ev: InputEvent) -> void:
 func project(world_pos: Vector3) -> Vector2:
 	return _cam.unproject_position(world_pos) if _cam else Vector2.ZERO
 
-## Acerca la cámara al tronco (para ver las zonas dañadas con rayos X).
+## Acerca la cámara a esa altura.
 func focus(target_y: float, dist: float) -> void:
 	_target = Vector3(0, target_y, 0)
 	_dist = dist
 	_update_cam()
 
-## Mira a un punto del mundo del visor desde cerca (para ver el daño de una zona).
-func focus_world(p: Vector3, dist: float) -> void:
-	_target = p
-	_dist = dist
-	_update_cam()

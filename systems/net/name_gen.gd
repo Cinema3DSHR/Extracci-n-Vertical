@@ -26,13 +26,3 @@ static func one(rng: RandomNumberGenerator) -> String:
 		5: return "%s_%d" % [a, yr + 1900 if rng.randf() < 0.5 else n]
 		_: return "%s%s" % [a, b]
 
-## `count` apodos distintos (hasta 20 letras, como los reales) y que no choquen con los de `taken`.
-static func batch(rng: RandomNumberGenerator, count: int, taken: Array = []) -> Array:
-	var out: Array = []
-	var guard := 0
-	while out.size() < count and guard < count * 40:
-		guard += 1
-		var n := one(rng).left(20)
-		if n.length() >= 3 and not out.has(n) and not taken.has(n):
-			out.append(n)
-	return out

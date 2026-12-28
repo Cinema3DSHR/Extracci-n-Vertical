@@ -2,7 +2,7 @@ class_name Firearm
 extends Node3D
 ## Arma de fuego en mano: modelo 3D (de Operación Nexus) + estado (cargador, reserva, cadencia, recarga) + datos de
 ## data/weapons.json. No decide hacia dónde se dispara: recibe la dirección de apuntado del Actor (apuntado persistente)
-## y pide los proyectiles a Ballistics. Marcadores del modelo (espacio del arma, -Z adelante): Grip, Support, Muzzle, Sight.
+## y los proyectiles los hace c90_shots.gd. Marcadores del modelo (espacio del arma, -Z adelante): Grip, Support, Muzzle, Sight.
 
 signal fired(shots: int)
 signal reloaded
@@ -39,11 +39,8 @@ static func all_stats() -> Dictionary:
 		for k in d:
 			if not str(k).begins_with("_"):
 				_all[k] = d[k]
-				if not (d[k] as Dictionary).has("reload_sound"):
-					(d[k] as Dictionary)["reload_sound"] = "reload_pistol" if str((d[k] as Dictionary).get("hold", "rifle")) == "pistol" else "reload_rifle"
 	return _all
 
-## Resumen de capacidades de un arma (para el modo práctica y la tienda): calibre, daño, cadencia, DPS, alcance, cargador, recarga.
 ## Cambia el tipo de munición cargada (recalcula daño, penetración, rebote, velocidad y dispersión).
 func mag_cap() -> int:
 	return int(round(float(stats.mag) * mag_mult))
@@ -55,16 +52,6 @@ func set_ammo(type: String) -> void:
 	stats = Ammo.apply(all_stats()[id], id, type)
 	ammo_fx = Ammo.fx(id, type)
 
-static func summary(stats: Dictionary) -> String:
-	var pellets := int(stats.get("pellets", 1))
-	var dmg := float(stats.get("damage", 0))
-	var rpm := float(stats.get("rpm", 0))
-	var dps := dmg * pellets * rpm / 60.0
-	var dmg_txt := ("%d×%d" % [int(dmg), pellets]) if pellets > 1 else str(int(dmg))
-	var ttk := int(ceil(100.0 / maxf(dmg * (pellets if pellets > 1 else 1), 1.0)))
-	return "%s · daño %s · %d disp/min (%s) · DPS %d · %d tiros p/ 100 de vida\nalcance %d m · cargador %d · recarga %.1f s · dispersión %.1f° · retroceso %.1f°" % [
-		str(stats.get("caliber", "—")), dmg_txt, int(rpm), "auto" if bool(stats.get("auto", false)) else "semi", int(dps), ttk,
-		int(stats.get("range", 0)), int(stats.get("mag", 0)), float(stats.get("reload", 0)), float(stats.get("spread", 0)), float(stats.get("recoil", 0))]
 
 static func models() -> Dictionary:
 	if _models.is_empty():
@@ -77,18 +64,7 @@ static func create(weapon_id: String) -> Firearm:
 	f.name = weapon_id
 	f.stats = all_stats()[weapon_id]
 	f.ammo_fx = Ammo.fx(weapon_id, "std")
-	var mpath := "res://assets/weapons/%s.scn" % f.stats.model
-	if not ResourceLoader.exists(mpath):
-		mpath = "res://assets/weapons/%s.glb" % f.stats.model        # armas nuevas (tools/weapons/convert_fbx.py)
-	var lp := LinedBake.lined_path("weapons", str(f.stats.model))
-	var skin := "res://assets/lined/weapons_skin/%s.scn" % str(f.stats.model)
-	if ResourceLoader.exists(skin):
-		f.model = (load(skin) as PackedScene).instantiate()        # «piel»: cáscara simple 35 % + contorno + color por pieza (tools/weapon_skin)
-	elif lp != "":
-		f.model = (load(lp) as PackedScene).instantiate()          # ya en línea (sin texturas ni colores): no se convierte al vuelo
-	else:
-		f.model = (load(mpath) as PackedScene).instantiate()
-		WeaponMaterials.apply(str(f.stats.model), f.model)
+	f.model = (load("res://assets/lined/weapons_skin/%s.scn" % str(f.stats.model)) as PackedScene).instantiate()        # malla liviana + contorno + textura (tools/weapon_skin, tools/armas)
 	f.add_child(f.model)
 	_set_shadow(f.model)
 	var mk: Dictionary = models().get(str(f.stats.model), {}).get("markers", {})
@@ -118,8 +94,6 @@ static func _set_shadow(n: Node) -> void:
 	for c in n.get_children():
 		_set_shadow(c)
 
-func display_name() -> String:
-	return str(stats.get("name", id))
 
 func muzzle_world() -> Vector3:
 	return global_transform * muzzle
@@ -139,7 +113,7 @@ func trigger(down: bool, now: float) -> bool:
 		return false
 	if mag <= 0:
 		if pressed:
-			Sfx.play("bv_dry_fire", global_position, -6.0)
+			Sfx.play("dry_fire", global_position, -6.0)
 		return false
 	mag -= 1
 	_next_shot = now + interval()
@@ -161,7 +135,7 @@ func start_reload() -> bool:
 		holder = holder.get_parent()
 	if holder and (holder as Actor).injuries.arm > 0.0:
 		reload_t *= 1.0 + (holder as Actor).injuries.arm * 0.6     # brazo herido: recarga más lenta
-	Sfx.play(str(stats.get("reload_sound", "mag_out")), global_position, -4.0, 1.0, 6.0, get_parent())
+	NoiseBus.emit_noise(global_position, 6.0, get_parent())      # los rivales la oyen; el sonido va por partes, con la mano (c90_sonidos.gd)
 	return true
 
 func cancel_reload() -> void:

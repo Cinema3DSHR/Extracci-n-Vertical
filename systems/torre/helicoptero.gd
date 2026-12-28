@@ -38,7 +38,6 @@ func _ready() -> void:
 			var mi := MeshInstance3D.new()
 			mi.mesh = z.malla
 			mi.material_override = PUERTA.material(z.on if z.on != null else z.on_b)
-			mi.set_meta("no_tech", true)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			_mats.append([mi.material_override, z])
@@ -95,7 +94,6 @@ static func _caja(s: Vector3, p: Vector3, c: Color, padre) -> MeshInstance3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = c
 	mi.material_override = m
-	mi.set_meta("no_tech", true)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if padre != null:
 		padre.add_child(mi)

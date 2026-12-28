@@ -105,7 +105,7 @@ func swing(actor: Node3D, violent: bool) -> void:
 	if destroyed:
 		return
 	if locked and not violent:
-		Sfx.play("impact_wood", handle_world(), -6.0, 1.3, 6.0, actor)
+		Sfx.play("imp_madera", handle_world(), -6.0, 1.3, 6.0, actor)
 		if actor and actor.get("is_player"):
 			actor.get_tree().call_group("hud", "toast", "Trabada: patealá (GOLPE) o volala")
 		return
@@ -113,7 +113,7 @@ func swing(actor: Node3D, violent: bool) -> void:
 	var side := 1.0 if hinge.global_basis.z.dot(actor.global_position - hinge.global_position) > 0.0 else -1.0
 	_rotate_to(-side * 100.0 if violent else -side * 95.0, 0.16 if violent else 0.7)
 	if violent:
-		Sfx.play("impact_wood", handle_world(), 4.0, 0.7, 25.0, actor)
+		Sfx.play("imp_madera", handle_world(), 4.0, 0.7, 25.0, actor)
 		var behind := hinge.global_position - hinge.global_basis.z * side * 0.9 + hinge.global_basis.x * width * 0.5
 		for a in actor.get_tree().get_nodes_in_group("actors"):
 			if a != actor and (a as Node3D).global_position.distance_to(behind) < 1.2 and a.has_method("stun"):

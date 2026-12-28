@@ -67,7 +67,7 @@ func _ready() -> void:
 					if Manchas.empujar(lugar + Vector3(0, 1, 0), 0.3) != lugar + Vector3(0, 1, 0): break
 					lugar.x += 0.1
 				lugar.x -= 0.35
-			if not n.revivir(lugar): print("no revivió ", n.severed)
+			if not n.revivir(lugar): print("no revivió")
 			n.protegido = 0.0
 			n.model.position = Vector3.ZERO
 			var mira := Vector3(-1, 0, 0) if caso == "pared" else Vector3(0, 0, 1)

@@ -1,6 +1,6 @@
 extends Node
 ## SONIDOS DE LA PARTIDA (dueño 24/12/2026: «no queremos más sonidos genéricos, usá ElevenLabs», «hago unos disparos y se corta»).
-##  * Los archivos nuevos (assets/sonidos, paquete «sonidos») reemplazan a los viejos del mismo nombre adentro de Sfx (que viaja en la APK y no se puede tocar).
+##  * Los de la partida están en assets/sonidos (paquete «sonidos») y se suman a los de Sfx (assets/sounds: puertas, menú, objetos).
 ##  * DISPAROS: cada arma tiene su voz propia, que nadie le puede robar. Antes todo (tiros, impactos, vainas, pisadas de todos) salía de la misma rueda de 28
 ##    reproductores: en un tiroteo la rueda daba la vuelta en menos de un segundo y cortaba los disparos por la mitad.
 ##  * RECARGA por partes (sacar el cargador, clavarlo, cerrojo), en el momento en que lo hace la mano.
@@ -8,8 +8,6 @@ extends Node
 
 const ESPACIO := preload("res://systems/audio/espacio.gd")
 const DIR := "res://assets/sonidos/"
-const ALIAS := {"dry_fire": ["bv_dry_fire"], "bolt": ["bv_bolt_cycle"], "tiro_lejos": ["shot_distant"], "imp_hormigon": ["impact_concrete"], "imp_madera": ["impact_wood"], "imp_chapa": ["impact_metal"],
-	"imp_tierra": ["impact_dirt"], "imp_cuerpo": ["impact_flesh"], "pasa_super": ["bullet_whoosh"]}
 const LEJOS_M := 32.0                         ## más lejos que esto se oye el eco, no el chasquido
 const PROPIO_DB := -3.0
 
@@ -17,12 +15,8 @@ static var yo = null                          ## el de la partida en curso
 static var _lista := {}                       ## nombre → [AudioStream]
 var _voz := {}                                ## «id del tirador:sonido» → reproductor
 
-## Hay paquete de sonidos (si todavía no bajó, suenan los de antes).
-static func hay() -> bool:
-	return ResourceLoader.exists(DIR + "tiro_556_0.wav")
-
 static func cargar() -> void:
-	if not _lista.is_empty() or not hay():
+	if not _lista.is_empty():
 		return
 	for f in ResourceLoader.list_directory(DIR):
 		var n := f.get_basename()
@@ -33,17 +27,14 @@ static func cargar() -> void:
 		_lista[k].append(load(DIR + f))
 		if k.begins_with("paso_"):              # las pisadas se eligen de a una (c90_pasos.pisada)
 			Sfx._streams[n] = [_lista[k][-1]]
-	for k in _lista:
-		for q in [k] + ALIAS.get(k, []):
-			Sfx._streams[q] = _lista[k]
-	for id in Firearm.all_stats():              # la recarga suena por partes: la grabación larga de antes, no
-		Firearm.all_stats()[id]["reload_sound"] = "mudo"
+	Sfx._streams.merge(_lista, true)
 
 func _ready() -> void:
 	yo = self
 	cargar()
 
 func _exit_tree() -> void:
+	Sfx.set_deaf(0.0)
 	if yo == self:
 		yo = null
 
@@ -79,10 +70,9 @@ static func tono(w: Firearm) -> float:
 
 ## Un disparo. `quien` = el que tira; el ruido para los rivales sale igual.
 static func disparo(quien: Node3D, w: Firearm, desde: Vector3, propio := false) -> void:
-	if yo == null or not is_instance_valid(yo) or _lista.is_empty():
-		Sfx.play(str(w.stats.sound), desde, -14.0 if w.stats.get("suppressed", false) else 0.0, randf_range(0.97, 1.03), float(w.stats.noise), quien)
-		return
 	NoiseBus.emit_noise(desde, float(w.stats.noise), quien)
+	if yo == null or not is_instance_valid(yo):
+		return
 	yo._tirar(quien, familia(w), desde, propio, tono(w))
 
 func _tirar(quien: Node3D, n: String, desde: Vector3, propio: bool, t := 1.0) -> void:

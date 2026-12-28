@@ -51,7 +51,6 @@ func _dar(b) -> void:
 				a.current = "fists"
 	if id == "knife":
 		a.equip_now("knife")
-		BackGear.update(a)
 		return
 	var w: Firearm = a.weapons.get(lugar)
 	if w == null:

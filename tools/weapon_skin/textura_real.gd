@@ -103,7 +103,6 @@ func _hacer(id: String, glb: String) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Barrel"
 	mi.mesh = mesh
-	mi.set_meta("no_tech", true)
 	root.add_child(mi)
 	mi.owner = root
 	root.set_meta("textura_real", true)

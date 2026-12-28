@@ -16,8 +16,8 @@ func _ready() -> void:
 	var a = v[0].a
 	var p: Vector3 = a.global_position + Vector3(0, 1.2, 0)
 	for q in [["tiro", func(): g.partida.yo.a.inp.fire = true],
-			["impacto pared", func(): Fx.impact(p, Vector3.UP, "concrete")], ["impacto carne", func(): Fx.impact(p, Vector3.UP, "flesh")],
-			["salpicadura", func(): Blood.instance.spray(p, Vector3.FORWARD, true, true)], ["mancha", func(): Blood.instance.stain(p, Vector3.UP, 0.3)],
+			["impacto pared", func(): Fx.mark(p, Vector3.UP)],
+			["salpicadura", func(): Blood.instance.spray(p, Vector3.FORWARD, true, 1.0)], ["mancha", func(): Blood.Manchas.stain(g, p, 0.3)],
 			["herida", func(): Blood.instance.wound(a, "Spine1", p, Vector3.FORWARD, 1.0)], ["herida 2", func(): Blood.instance.wound(a, "Spine1", p, Vector3.FORWARD, 1.0)],
 			["daño", func(): a.take_damage({"damage": 20.0, "type": "bullet", "zone": "torso", "bone": "Spine1", "point": p, "dir": Vector3.FORWARD, "from": g.partida.yo.a})],
 			["muerte", func(): a.take_damage({"damage": 900.0, "type": "bullet", "zone": "torso", "bone": "Spine1", "point": p, "dir": Vector3.FORWARD, "from": g.partida.yo.a})],

@@ -117,7 +117,6 @@ func montar(s) -> void:
 	mi.material_override = _mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mi.set_meta("no_tech", true)
 	mi.visible = false
 	add_child(mi)
 	e.mm = mi

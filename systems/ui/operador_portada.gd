@@ -29,7 +29,7 @@ func vestir() -> void:
 	if w == "":
 		w = str(Profile.equipped.get("secondary", ""))
 	_e.hold(w, TIENDA.piezas(w) if w != "" else {})
-	_e.op.inp.aim = Vector2(0.93, -0.36)                       # el arma baja: está esperando, no apuntando
+	_e.op.aim_dir = Vector2(0.93, -0.36)                       # el arma baja: está esperando, no apuntando
 	EQUIPO.vestir(_e.op, EQUIPO.de_perfil(), EQUIPO.tela())
 
 func _process(_dt: float) -> void:

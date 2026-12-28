@@ -264,7 +264,6 @@ static func _preparar(mi: GeometryInstance3D) -> void:
 	mi.custom_aabb = TODO
 	mi.lod_bias = 32.0
 	mi.layers = LENTE.CAPA                                             # la lente de una mira con aumento no ve el arma ni las manos propias
-	mi.set_meta("no_tech", true)
 
 func vestir() -> void:
 	var r := ROPA

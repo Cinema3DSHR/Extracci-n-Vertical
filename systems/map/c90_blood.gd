@@ -2,7 +2,7 @@ extends RefCounted
 ## Sangre del laboratorio: manchas planas en el PISO y en las PAREDES. Regla: una mancha sólo se dibuja si entra ENTERA sobre una superficie
 ## real (nunca flotando en el aire, asomando en el vano de una puerta, sobre un mueble o a través de una pared). Si no entra, se achica; si
 ## tampoco, no se dibuja. Las superficies salen de la descripción del mapa (pisos, muros), no de las cajas de colisión de los muebles.
-## Cantidad fija: la más vieja deja su lugar. Usa la textura de mancha del resto del juego (Blood), sin tocar sus scripts.
+## Cantidad fija: la más vieja deja su lugar.
 const MAX := 140
 const MAX_W := 60
 const CELDA := 2.0
@@ -157,10 +157,35 @@ static func _cabe_pared(p: Vector3, n: Vector3, w: float, h: float) -> bool:
 			return false
 	return true
 
+## La mancha: una gota grande y catorce chicas alrededor, con el borde más oscuro.
+static func _textura() -> Texture2D:
+	var n := 128
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1807
+	var blobs: Array = [[0.5, 0.5, 0.24]]
+	for i in 14:
+		var a := rng.randf() * TAU
+		var r := rng.randf_range(0.12, 0.44)
+		blobs.append([0.5 + cos(a) * r, 0.5 + sin(a) * r, rng.randf_range(0.02, 0.09)])
+	for y in n:
+		for x in n:
+			var u := float(x) / n
+			var v := float(y) / n
+			var a := 0.0
+			for b in blobs:
+				a = maxf(a, clampf(1.0 - Vector2(u - float(b[0]), v - float(b[1])).length() / float(b[2]), 0.0, 1.0))
+			var edge := clampf(1.0 - absf(a - 0.25) * 6.0, 0.0, 1.0)
+			a = clampf(a * 3.0, 0.0, 1.0)
+			var c := Color(0.48, 0.02, 0.02).lerp(Color(0.22, 0.0, 0.0), edge * 0.7)
+			img.set_pixel(x, y, Color(c.r, c.g, c.b, a * 0.92))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
 static func _material() -> StandardMaterial3D:
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
-		_mat.albedo_texture = Blood.instance._stain_mat.albedo_texture if Blood.instance else Blood._stain_tex()   # la misma (dibujarla otra vez trababa)
+		_mat.albedo_texture = _textura()
 		_mat.albedo_color = Color(0.5, 0.03, 0.03, 0.8)
 		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -172,8 +197,8 @@ static func _material() -> StandardMaterial3D:
 ## Todas las manchas del piso son UN dibujo, y las de las paredes otro (28/12/2026). Eran doscientas mallas sueltas transparentes: después de un rato a los tiros, cada una que
 ## quedaba en la pantalla era un dibujo más para el teléfono. El que las tiene cuelga de la partida y se va con ella.
 class Capa extends MultiMeshInstance3D:
-	func _process(_dt: float) -> void:
-		preload("res://systems/map/c90_blood.gd").tic()
+	func _process(dt: float) -> void:
+		preload("res://systems/map/c90_blood.gd").tic(dt)
 static func _capa(parent: Node, piso: bool) -> MultiMesh:
 	var c = _piso if piso else _pared
 	if c != null and is_instance_valid(c) and c.is_inside_tree():
@@ -192,7 +217,6 @@ static func _capa(parent: Node, piso: bool) -> MultiMesh:
 	c.multimesh = mm
 	c.material_override = _material()
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	c.set_meta("no_tech", true)
 	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	c.top_level = true
 	parent.add_child(c)
@@ -200,6 +224,7 @@ static func _capa(parent: Node, piso: bool) -> MultiMesh:
 	c.set_process(piso)
 	if piso:
 		_piso = c
+		_crecen = []
 		_ring = []
 		_i = 0
 	else:
@@ -212,7 +237,15 @@ static var _pared
 
 ## Lo que salpicó un balazo cae en los cuadros que siguen, de a dos manchas: buscarles lugar a todas juntas costaba un milisegundo por tiro.
 static var _cola := []
-static func tic() -> void:
+static var _crecen := []               ## charcos: [cuál es, su tamaño final, segundos que lleva]
+static func tic(dt: float) -> void:
+	for k in range(_crecen.size() - 1, -1, -1):
+		var c: Array = _crecen[k]
+		c[2] += dt
+		var f := 1.0 - pow(1.0 - minf(c[2] / 4.0, 1.0), 2.0)
+		_piso.multimesh.set_instance_transform(c[0], (c[1] as Transform3D).scaled_local(Vector3.ONE * lerpf(0.15, 1.0, f)))
+		if c[2] >= 4.0:
+			_crecen.remove_at(k)
 	for _k in 2:
 		if _cola.is_empty():
 			return
@@ -240,11 +273,28 @@ static func stain(parent: Node, pos: Vector3, size: float) -> bool:
 		if _ring.size() < MAX:
 			_ring.append(Transform3D())
 			mm.visible_instance_count = _ring.size()
+		for x in _crecen:                                  # (dio la vuelta: ése ya es otra mancha)
+			if x[0] == _i:
+				_crecen.erase(x)
+				break
 		_ring[_i] = Transform3D(Basis(Vector3.UP, randf() * TAU).scaled_local(Vector3(s, 1.0, s)), Vector3(pos.x, y + 0.012 + randf() * 0.004, pos.z))
 		mm.set_instance_transform(_i, _ring[_i])
 		_i = (_i + 1) % MAX
 		return true
 	return false
+
+## Una gota que llegó a esa superficie.
+static func mancha(parent: Node, pos: Vector3, normal: Vector3, size: float) -> void:
+	if normal.y > 0.7:
+		_encolar([parent, pos + Vector3.UP * 0.05, size])
+	elif absf(normal.y) < 0.3:
+		_encolar([parent, pos, normal, size])
+
+## El charco debajo de un cuerpo: una mancha más de las del piso, que crece en cuatro segundos.
+static func charco(parent: Node, pos: Vector3) -> void:
+	var antes := _i
+	if stain(parent, pos, 1.1):
+		_crecen.append([antes, _ring[antes], 0.0])
 
 ## Salpicadura de un impacto en carne: en el piso, hacia donde seguía la bala; `damage` = cuánta.
 static func splat(parent: Node, point: Vector3, dir: Vector3, damage: float) -> void:
@@ -285,9 +335,20 @@ static func wall_spray(parent: Node, space: PhysicsDirectSpaceState3D, point: Ve
 			continue
 		_encolar([parent, h.position, h.normal, randf_range(0.14, 0.34)])
 
+## (pantalla de carga) Una mancha de piso y una de pared a la vista, para que el teléfono las tenga listas.
+static func calentar(parent: Node, p: Vector3) -> void:
+	for piso in [true, false]:
+		var mm := _capa(parent, piso)
+		mm.set_instance_transform(0, Transform3D(Basis().scaled(Vector3.ONE * 0.2), p))
+		mm.visible_instance_count = 1
+
 static func clear() -> void:
 	_cola.clear()
+	_crecen.clear()
 	_ring.clear()
 	_i = 0
 	_wring.clear()
 	_wi = 0
+	for c in [_piso, _pared]:
+		if c != null and is_instance_valid(c):
+			c.multimesh.visible_instance_count = 0

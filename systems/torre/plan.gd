@@ -69,13 +69,6 @@ static func _ala(rng: RandomNumberGenerator, alt: float, no: Array, k: int) -> S
 			return q[0]
 	return l[-1][0]
 
-static func modulos(pisos: Array) -> Array:
-	var r := []
-	for p in pisos:
-		for m in p.mods:
-			if not m[0] in r:
-				r.append(m[0])
-	return r
 
 ## Contrato más alto que puede tomar ese nivel.
 static func hasta(nivel: int) -> int:

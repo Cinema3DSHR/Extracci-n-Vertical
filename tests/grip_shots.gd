@@ -4,8 +4,6 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	var out: String = a[0]
 	DirAccess.make_dir_recursive_absolute(out)
-	if OS.get_environment("CHAR") != "":
-		Settings.character_id = OS.get_environment("CHAR")
 	var e := OperatorStage.new()
 	e.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(e)

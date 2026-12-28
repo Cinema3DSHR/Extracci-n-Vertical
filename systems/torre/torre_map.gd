@@ -808,7 +808,6 @@ func _dibujar(s: Inst) -> void:
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		mi.set_meta("no_tech", true)
 		mi.visible = false
 		s.nodo.add_child(mi)
 		s.mats.append([m, zid])
@@ -816,7 +815,6 @@ func _dibujar(s: Inst) -> void:
 		if z.has("hoja"):
 			var h := mi.duplicate() as MeshInstance3D
 			h.mesh = z.hoja
-			h.set_meta("no_tech", true)
 			s.nodo.add_child(h)
 			s.mallas.append([h, zid, false])
 			s.hojas.append(h)
@@ -868,7 +866,6 @@ func _hacer_ciudad() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mi.set_meta("no_tech", true)
 	mi.extra_cull_margin = 200.0
 	add_child(mi)
 	ciudad = mi
@@ -1009,8 +1006,6 @@ func set_focus(p: Vector3) -> void:
 func _tapar(_s: Inst) -> void:
 	pass
 
-func loaded_count() -> int:
-	return _montados.size()
 
 # ------------------------------------------------------------------------------------------------ luces
 

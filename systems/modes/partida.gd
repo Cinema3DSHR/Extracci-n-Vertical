@@ -983,8 +983,7 @@ func _bomba(dt: float) -> void:
 		if int(antes / cada) != int(float(ronda.bt) / cada):
 			Sfx.play("extract_beep", ronda.plantada.c + Vector3.UP * 0.3, -2.0, 1.2)
 		if ronda.bt <= 0.0:
-			Fx.flash(ronda.plantada.c + Vector3.UP, 6.0, 9.0, 0.4)
-			Fx.smoke(ronda.plantada.c + Vector3.UP * 0.6, 2.5)
+			Explosion.efecto(ronda.plantada.c + Vector3.UP * 0.4, 1.8)
 			Sfx.play("explosion", ronda.plantada.c, 4.0)
 			TimeFx.shake(0.7)
 			_fin_ronda(at, "LA CARGA EXPLOTÓ")

@@ -20,7 +20,6 @@ func _ready() -> void:
 	await foto(out, "1_hud")
 	var y = g.player
 	y.weapon().mag = 5
-	y.mines = 2
 	g._boton("ads")
 	g._inclinar(-1)
 	g.hud.crouch_toggle = true

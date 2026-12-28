@@ -60,8 +60,6 @@ static func load_opts() -> void:
 	if _loaded:
 		return
 	_loaded = true
-	Settings.camera_shake = 1.0              # el retroceso y la sacudida son parte del juego, no una opción
-	Settings.laser_enemies = false
 	var cf := ConfigFile.new()
 	if cf.load(PATH) != OK:
 		return

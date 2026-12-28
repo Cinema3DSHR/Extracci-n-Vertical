@@ -42,8 +42,6 @@ func build() -> void:
 func set_focus(p: Vector3) -> void:
 	_focus = p
 
-func loaded_count() -> int:
-	return 0
 
 ## Fuera del mapa, negro (si no, al acercarse a un borde asoma el gris de fondo de c90_game).
 func _build_border() -> void:
@@ -58,7 +56,6 @@ func _build_border() -> void:
 	em.albedo_color = Color(0.01, 0.01, 0.012)
 	edge.material_override = em
 	edge.position.y = -0.02
-	edge.set_meta("no_tech", true)
 	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(edge)
 	move_child(edge, 0)

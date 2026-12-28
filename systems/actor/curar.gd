@@ -12,7 +12,6 @@ extends RefCounted
 ## Lo que está en el cinturón o el chaleco se saca enseguida; lo de la mochila tarda 1,2 s más. Lo rápido se hace de pie, caminando despacio; lo largo, de rodillas.
 ## Se corta con el gatillo, corriendo o tocando CURAR otra vez. Sin class_name.
 
-const HER := preload("res://systems/actor/c90_heridas.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const GESTO := preload("res://systems/actor/gesto.gd")
 const MV := preload("res://systems/actor/c90_moves.gd")
@@ -25,6 +24,7 @@ const NOMBRE := {"torniquete": "TORNIQUETE", "bandage": "VENDA", "medkit": "BOTI
 const MOCHILA_S := 1.2
 const DOLOR_S := 60.0
 const PUNTOS := 100.0
+const PARTES := {"medkit": 3.5, "surgical_kit": 3.0}        ## lo que trae entero cada uno (en `Actor.charge` queda lo que le falta gastar)
 
 static func es(id: String) -> bool:
 	return T.has(id)
@@ -47,7 +47,7 @@ static func motivo(a, id: String) -> String:
 	return "Eso no cura"
 
 static func _solo_cuello_vendado(h) -> bool:
-	return h.bleeds.size() == 1 and h.cuello() and float(h.bleeds[0].rate) <= HER.CUELLO_VENDADO
+	return h.bleeds.size() == 1 and h.cuello() and float(h.bleeds[0].rate) <= Injuries.CUELLO_VENDADO
 
 ## La placa más gastada del chaleco («df» o «dt»), si le falta al menos un cuarto.
 static func _placa(a) -> String:
@@ -69,7 +69,7 @@ static func mejor(a) -> String:
 	if h.cuello():                                                # nada más lo cierra; si no hay, la venda te compra tiempo
 		if hay.call("surgical_kit"):
 			return "surgical_kit"
-		if hay.call("bandage") and float(p.rate) > HER.CUELLO_VENDADO:
+		if hay.call("bandage") and float(p.rate) > Injuries.CUELLO_VENDADO:
 			return "bandage"
 		p = h.peor(false, true)
 	if not p.is_empty():
@@ -170,7 +170,7 @@ static func _puesto(a, id: String, lugar: String) -> void:
 static func _de_a_poco(a, id: String, i: int) -> void:
 	var h = a.injuries
 	var entero: bool = id == "surgical_kit"
-	var full := float(Injuries.ITEM_POINTS[id])
+	var full := float(PARTES[id])
 	var pts := float(a.charge.get(id, full)) / full * PUNTOS
 	if i >= 2 and i % 3 == 2 and not h.peor().is_empty():
 		if entero or not h.peor(false, true).is_empty():
@@ -196,14 +196,14 @@ static func _listo(a, id: String) -> void:
 		"bandage":
 			h.cerrar_todo(false)
 			if h.cuello():
-				h._poner_ritmo(h.peor(), HER.CUELLO_VENDADO)
+				h._poner_ritmo(h.peor(), Injuries.CUELLO_VENDADO)
 				h.peor().treat = "surgical"
 				if a.is_player:
 					a.get_tree().call_group("hud", "toast", "EL CUELLO SIGUE GOTEANDO: BUSCÁ UN KIT QUIRÚRGICO")
 			elif a.is_player:
 				a.get_tree().call_group("hud", "toast", "SANGRADO DETENIDO" + (" · PARA SUBIR LA VIDA: INYECCIÓN O BOTIQUÍN" if a.health < a.max_health * 0.7 else ""))
 		"medkit":
-			if float(a.charge.get(id, 0.0)) > 0.12 * float(Injuries.ITEM_POINTS[id]):
+			if float(a.charge.get(id, 0.0)) > 0.12 * float(PARTES[id]):
 				return                                                     # le queda: sigue en la mochila («Botiquín 40 %»)
 			a.charge.erase(id)
 		"surgical_kit":
@@ -213,13 +213,12 @@ static func _listo(a, id: String) -> void:
 			h.arm = 0.0
 			h.hand = 0.0
 			h.head = 0.0
-			a.limb_damage = {}
 			a.heal(a.max_health)
 			a.charge.erase(id)
 		"analgesico": h.dolor_t = DOLOR_S
 		"inj_life":
 			a.heal(50.0)
-			if a.is_player and not HER.real:
+			if a.is_player and not Injuries.real:
 				var q: int = DOTACION.quedan(a, id) - 1
 				a.get_tree().call_group("hud", "toast", "+50 DE VIDA" + (" · TE QUEDAN %d JERINGAS" % q if q >= 0 else ""))
 		"inj_adrenaline": a.boost_t = maxf(a.boost_t, 15.0)

@@ -34,7 +34,6 @@ static func _sumar(a, id: String, n: int) -> void:
 	var d := REJ.def(id)
 	match tipo(id):
 		"explosivo": a.grenades[str(d.grenade)] = int(a.grenades.get(str(d.grenade), 0)) + n
-		"mina": a.mines += n
 		_: a.inventory.add(id, n)
 ## Saca `n` unidades. De los cargadores, primero los que están lejos.
 static func _restar(a, id: String, n: int) -> void:
@@ -55,7 +54,6 @@ static func _restar(a, id: String, n: int) -> void:
 	var d := REJ.def(id)
 	match tipo(id):
 		"explosivo": a.grenades[str(d.grenade)] = maxi(int(a.grenades.get(str(d.grenade), 0)) - n, 0)
-		"mina": a.mines = maxi(a.mines - n, 0)
 		_: a.inventory.remove(id, mini(n, a.inventory.count(id)))
 ## Vacía una casilla (tirar, dejar en un mueble): ese cargador y no otro.
 static func sacar_casilla(a, k: String, i: int) -> Array:
@@ -248,7 +246,6 @@ static func desplegar(a) -> void:
 	a.layout = lay
 	a.inventory.items.clear()
 	a.grenades.clear()
-	a.mines = 0
 	for s in a.weapons:
 		(a.weapons[s] as Firearm).reserves.clear()
 		(a.weapons[s] as Firearm).reserve = 0
@@ -391,7 +388,7 @@ static func _descargar(a, r: Dictionary, cuales: Array) -> void:
 			var e = lay[i]
 			if not (e is Dictionary) or (CARG.fisico(str(e.id)) and int(e.n) <= 0):      # los vacíos no se llevan a casa: ahí sobran
 				continue
-			if tipo(str(e.id)) in ["cargador", "municion", "medico", "explosivo", "mina"] and i < (Profile.contents[k] as Array).size():
+			if tipo(str(e.id)) in ["cargador", "municion", "medico", "explosivo"] and i < (Profile.contents[k] as Array).size():
 				Profile.contents[k][i] = {"id": str(e.id), "n": int(e.n), "r": int(e.get("r", 0))}
 			else:
 				_al_alijo(str(e.id), int(e.n), r)

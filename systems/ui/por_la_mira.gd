@@ -220,7 +220,6 @@ func _poligono() -> void:
 		n.pixel_size = 0.006
 		n.modulate = Color(K.FUERTE, 1.0)
 		n.position = Vector3(-3.4, 2.75, z)
-		n.set_meta("no_tech", true)
 		_vp.add_child(n)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -230,7 +229,6 @@ func _poligono() -> void:
 	mt.vertex_color_is_srgb = true
 	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mi.material_override = mt
-	mi.set_meta("no_tech", true)
 	_vp.add_child(mi)
 	var f := StaticBody3D.new()
 	var cs := CollisionShape3D.new()

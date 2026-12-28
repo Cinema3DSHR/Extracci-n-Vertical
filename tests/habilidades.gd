@@ -355,13 +355,13 @@ func _especialidades() -> void:
 	p.health = 50.0
 	p.use_specialty()
 	ok(is_equal_approx(p.health, 65.0) and p.mej.gano > 0, "en las rápidas recupera 15 (%.0f)" % p.health)
-	p.HERIDAS.real = true
+	Injuries.real = true
 	_pone({}, "medico", 1)
 	p.health = 50.0
 	p.injuries.sangrar(p, "torso", 1.5, "", p.global_position, Vector3.FORWARD)
 	p.use_specialty()
 	ok(p.injuries.bleeding <= 0.0 and p.health < 51.0, "en la extracción cierra la hemorragia y no te cura")
-	p.HERIDAS.real = false
+	Injuries.real = false
 	# VELOZ
 	riv.global_position = O + Vector3(30, 0, 30)
 	await _f(3)

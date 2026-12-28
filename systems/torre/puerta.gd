@@ -74,7 +74,6 @@ static func hoja(tipo: String, w: float, h: float) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mi.set_meta("no_tech", true)
 	if q.is_empty():
 		var bm := BoxMesh.new()
 		bm.size = Vector3(w, h, 0.05)

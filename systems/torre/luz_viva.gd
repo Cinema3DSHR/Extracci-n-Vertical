@@ -4,7 +4,7 @@ extends Node
 ## No hay luces del motor: un multiplicador por instancia en los shaders de siempre (se agrega una sola vez). Sin class_name (paquete de código).
 
 const SHADERS := ["res://assets/lined/s/personaje_textura.gdshader", "res://assets/lined/s/arma_textura.gdshader", "res://assets/lined/s/arma_color.gdshader",
-	"res://systems/render/tech_color.gdshader", "res://systems/render/tech_color_vc.gdshader", "res://systems/render/c90_arma_textura_clip.gdshader",
+	"res://systems/render/c90_arma_textura_clip.gdshader",
 	"res://systems/render/c90_arma_color_clip.gdshader", "res://systems/render/brazo_1p.gdshader", "res://systems/render/arma_1p.gdshader",
 	"res://systems/render/arma_1p_clip.gdshader", "res://systems/render/liso_1p.gdshader"]
 static var _listo := false

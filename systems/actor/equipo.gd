@@ -118,7 +118,6 @@ static func pieza(id: String, t: String) -> MeshInstance3D:
 		r.name = id
 		r.material_override = _tiras()
 		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		r.set_meta("no_tech", true)
 		return r
 	var m := ROPA.suelta(con_modelo("au_vincha" if n == "au" else n))
 	if m == null:
@@ -128,7 +127,6 @@ static func pieza(id: String, t: String) -> MeshInstance3D:
 	o.name = id
 	o.material_override = material(t)
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	o.set_meta("no_tech", true)
 	return o
 static func con_modelo(n: String) -> String:
 	return n if ResourceLoader.exists(ROPA.D + n + ".res") else ("mo_sanitaria" if n.begins_with("mo_") else n)
@@ -167,7 +165,6 @@ static func objeto(id: String, primera := false) -> MeshInstance3D:
 	o.name = id
 	o.material_override = _obj[id][1][1 if primera else 0]
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	o.set_meta("no_tech", true)
 	return o
 
 ## En el puño derecho de `a`: el objeto parado (su alto a lo largo del pulgar), apoyado contra la palma.
@@ -268,7 +265,6 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 	if not mi.has_meta("propio"):                                # cada uno con su material: los colores y lo que ya usó
 		mi.material_override = ROPA.material()
 		mi.set_meta("propio", true)
-		mi.set_meta("no_tech", true)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ROPA.manga(a.skel)
 	var u := str(w.get("traje", ""))
@@ -312,7 +308,6 @@ static func _guilli(a, cu: MeshInstance3D, malla: String) -> void:
 		v.extra_cull_margin = 1.0
 		v.visibility_range_begin = GUILLI_M[i]
 		v.visibility_range_end = GUILLI_M[i + 1]
-		v.set_meta("no_tech", true)
 		a.skel.add_child(v)
 		a.skel.move_child(v, cu.get_index() + 1)
 		v.skeleton = NodePath("..")
@@ -512,7 +507,6 @@ static func al_dia(a, en_la_mano := 0) -> void:
 			mi.name = "Malla"
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = 22.0                        # más lejos no se distinguen
-			mi.set_meta("no_tech", true)
 			at.add_child(mi)
 		(at.get_node("Malla") as MeshInstance3D).mesh = malla_cargadores(w, n, ch) if w != null else null
 	var cu: MeshInstance3D = a.skel.get_node_or_null("oliver_cuerpo")
@@ -560,7 +554,6 @@ static func poner_venda(a, n: int) -> void:
 		v.layers = cu.layers
 		v.visibility_range_end = 30.0
 		v.material_override = material("coyote").duplicate()
-		v.set_meta("no_tech", true)
 		v.set_meta("puestas", 0)
 		a.skel.add_child(v)
 		a.skel.move_child(v, cu.get_index() + 1)

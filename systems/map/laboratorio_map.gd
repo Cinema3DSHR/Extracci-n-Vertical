@@ -246,7 +246,6 @@ func _build_glass() -> void:
 	vidrio_nodo.mesh = mesh
 	vidrio_nodo.material_override = mat
 	vidrio_nodo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	vidrio_nodo.set_meta("no_tech", true)
 	add_child(vidrio_nodo)
 
 # ------------------------------------------------------------------------------------------------ zonas y grafo
@@ -308,7 +307,6 @@ func _crear_zona(id: String) -> void:
 	mat.albedo_texture = zonas[id].baja
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("no_tech", true)
 	mi.visible = false
 	add_child(mi)
 	zonas[id].mi = mi
@@ -433,8 +431,6 @@ func prioridad(id: String, foco: Vector3, saltos: Dictionary, soltando: bool, fw
 func set_focus(p: Vector3) -> void:
 	_focus = p
 
-func loaded_count() -> int:
-	return cargadas
 
 func _process(dt: float) -> void:
 	if not has_bake:

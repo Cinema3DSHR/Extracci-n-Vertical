@@ -776,7 +776,6 @@ func soltar_arma(lugar: String, c = null) -> void:
 		botin.vaciar(c)
 	else:
 		botin.soltar(p.global_position, [[id, 1]])
-	BackGear.update(p)
 	REJ.acomodar(p)
 	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP * 0.4, -8.0, 1.0, 3.0, p)
 

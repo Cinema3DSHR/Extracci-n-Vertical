@@ -220,7 +220,7 @@ func _redibujar() -> void:
 
 func _restaurar() -> void:
 	Opt.reset()
-	Settings.reset_camera_aim()
+	Settings.reset_aim()
 	Settings.laser = true
 	Settings.haptics = true
 	Settings.joystick_size = 1.0
