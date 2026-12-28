@@ -12,7 +12,7 @@ echo "Android $($ADB shell getprop ro.build.version.release | tr -d '\r') · API
 $ADB shell input keyevent 82; $ADB shell settings put system screen_off_timeout 3600000
 sistema() { { $ADB shell ps 2>/dev/null; $ADB shell ps -A 2>/dev/null; } | tr -d '\r' | awk '$NF=="system_server" {print $2; exit}'; }
 for i in $(seq 6); do a=$(sistema); sleep 25; [ -n "$a" ] && [ "$a" = "$(sistema)" ] && break; echo "el Android se reinició solo antes de instalar nada"; done      # recién creado, el teléfono virtual suele reiniciarse una vez
-$ADB logcat -c
+$ADB logcat -G 16M; $ADB logcat -c                      # (con el tamaño de fábrica, a los dos minutos ya no quedaba nada de lo que dijo el juego)
 $ADB install srv/prueba.apk 2>&1 | tail -2 | tee fotos/instalar.txt
 grep -q Success fotos/instalar.txt || { echo "NO SE INSTALÓ"; exit 1; }
 foto() { $ADB exec-out screencap -p > "fotos/$1.png" 2>/dev/null || { $ADB shell screencap -p /sdcard/f.png; $ADB pull /sdcard/f.png "fotos/$1.png" >/dev/null; }; }
@@ -34,7 +34,7 @@ fi
 vivo && echo "SIGUE ABIERTO AL TERMINAR"
 $ADB logcat -d -v time > fotos/logcat.txt
 P=$(grep -oE "Start proc [0-9]+:$PKG" fotos/logcat.txt | grep -oE "[0-9]+" | paste -sd"|")      # lo que dijo el juego (todas sus vidas) y lo del sistema que lo toca
-grep -E "\( *($P)\):|system_server|SYSTEM PROCESS|FATAL|has died|lowmemory|Force finishing|WIN DEATH|libc  |Abort message" fotos/logcat.txt | grep -vE "chatty|DEBUG +\(|OpenGLRenderer|zygote" | cut -c1-260 > fotos/juego.txt; (head -70 fotos/juego.txt; echo "  …"; tail -70 fotos/juego.txt) | awk '!v[$0]++'
+grep -E "\( *(${P:-0})\):|/(godot|antiguos) *\(|system_server|SYSTEM PROCESS|FATAL|has died|lowmemory|Force finishing|WIN DEATH|libc  |Abort message" fotos/logcat.txt | grep -vE "FastMixer|oom_score_adj|chatty|DEBUG +\(|OpenGLRenderer|zygote" | cut -c1-260 > fotos/juego.txt; (head -70 fotos/juego.txt; echo "  …"; tail -70 fotos/juego.txt) | awk '!v[$0]++'
 grep -A14 -E "DEBUG .*name: .*extraccion|DEBUG .*>>> com.webmaletin" fotos/logcat.txt | cut -c1-200 | head -40
 echo "== paquetes servidos"; grep -oE '"GET [^ ]+ [^"]*" [0-9]+' fotos/servidor.txt | sort | uniq -c | head -40; grep -iE "error|opengl|gles" fotos/emulador.txt | cut -c1-200 | head -8
 # las fotos, chiquitas, también en el registro (desde donde se programa no se pueden bajar los adjuntos): cada línea FOTO nombre base64

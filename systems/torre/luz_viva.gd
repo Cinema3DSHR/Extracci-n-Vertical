@@ -7,6 +7,11 @@ const SHADERS := ["res://assets/lined/s/personaje_textura.gdshader", "res://asse
 	"res://systems/render/c90_arma_textura_clip.gdshader",
 	"res://systems/render/c90_arma_color_clip.gdshader", "res://systems/render/brazo_1p.gdshader", "res://systems/render/arma_1p.gdshader",
 	"res://systems/render/arma_1p_clip.gdshader", "res://systems/render/liso_1p.gdshader"]
+## Las placas viejas (16 KB por bloque) tienen lugar para la luz de 64 mallas a la vez; la que no entra salía NEGRA. Ahí la llevan los cuerpos y lo de 1.ª persona,
+## que son los que se miran; las armas ajenas y los objetos se ven con su luz fija.
+const SUELTOS := ["res://systems/render/objeto.gdshader"]
+static var corto: bool = load("res://systems/map/c90_options.gd").viejo()
+static var _guardados: Array = []  ## si nadie los usa, Godot los suelta y al volver a leerlos vienen sin la luz: las armas de los rivales brillaban a oscuras
 static var _listo := false
 
 var torre
@@ -22,12 +27,18 @@ static func preparar_shaders() -> void:
 		if not ResourceLoader.exists(r):
 			continue
 		var sh := load(r) as Shader
+		_guardados.append(sh)
 		var c := sh.code
-		if "luz_sala" in c:
+		if "luz_sala" in c or (corto and not "1p" in r and not "personaje" in r):
 			continue
 		var i := c.find(";", c.find("render_mode")) + 1
 		var f := c.rfind("}")
 		sh.code = c.substr(0, i) + "\n#include \"res://systems/render/luz_sala.gdshaderinc\"" + c.substr(i, f - i) + ("\tALBEDO = mix(alumbrar(ALBEDO, NORMAL, VIEW), ALBEDO, plano);\n}\n" if "uniform float plano" in c else "\tALBEDO = alumbrar(ALBEDO, NORMAL, VIEW);\n}\n")
+	for r in SUELTOS:
+		var sh := load(r) as Shader
+		_guardados.append(sh)
+		if corto:
+			sh.code = sh.code.replace("#include \"res://systems/render/luz_sala.gdshaderinc\"", "#define alumbrar(c, n, v) (c)")
 
 var _sueltos: Array = []
 var vision := 0                    ## 0 a simple vista · 1 mira nocturna · 2 mira térmica (toda la pantalla)

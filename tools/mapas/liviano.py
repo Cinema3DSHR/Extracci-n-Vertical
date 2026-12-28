@@ -11,7 +11,7 @@ import glob, gzip, json, math, os, struct, sys, tarfile, io, time
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
-from scipy.ndimage import binary_dilation, distance_transform_edt, maximum_filter1d
+from scipy.ndimage import binary_dilation, binary_erosion, distance_transform_edt, maximum_filter1d
 import shapely, shapely.geometry as sg
 from shapely.ops import unary_union
 import mapbox_earcut as earcut
@@ -298,7 +298,7 @@ def acomodar(s, W):
 def var(t, d, k): return struct.pack("<II", t, len(d) // k) + np.asarray(d, "<f4").tobytes()
 
 _src = open(os.path.join(AQUI, "preparar.py")).read(); exec(_src[_src.index("IMP = "):_src.index("if sys.argv[1]")])          # plantilla .import e importar()
-def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray, ppm, chapa, RES=None):
+def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray, ppm, chapa, RES=None, VT=None, EM=None):
     dst = os.path.join(BASE, "nightfall", mod, "h"); [os.remove(f) for f in glob.glob(dst + "/*") if not f.endswith(".import")]; n = len(TR); ids = [z["id"] for z in Zs]
     # zona de carga y ambiente de cada cara
     q = cen + nor * 0.05; d = np.array([np.maximum(np.maximum(z["rect"][0] - q[:, 0], q[:, 0] - z["rect"][2]), 0) + np.maximum(np.maximum(z["rect"][1] - q[:, 2], q[:, 2] - z["rect"][3]), 0) + 2 * np.maximum(np.maximum(z["y0"] - q[:, 1], q[:, 1] - z["y1"]), 0) for z in Zs]).T; zn = np.array([ids.index(ZF[i]) if ZF[i] in ids else int(d[i].argmin()) for i in range(n)])
@@ -310,6 +310,7 @@ def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG,
         for z in np.unique(Zt[tri]):
             m = Zt[tri] == z; r[m, 0] = leer_img(IMG[z][0], uv[m]); r[m, 1] = leer_img(IMG[z][1], uv[m]) if IMG[z][1] is not None else r[m, 0]
         return r
+    luz = np.nonzero(EM)[0] if EM is not None else []; rluz = Rayos(T[luz]) if len(luz) else None; VT = np.zeros(len(T), bool) if VT is None else VT
     # cada cara, un rectángulo
     ux = np.zeros((n, 3)); vx = np.zeros((n, 3)); o0 = np.zeros((n, 3)); tam = np.zeros((n, 2)); P2 = []
     for i, t in enumerate(TR):
@@ -336,21 +337,32 @@ def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG,
             m &= (X > -tol) & (Y > -tol) & (X < tam[i, 0] + tol) & (Y < tam[i, 1] + tol); y_, x_ = np.nonzero(m)
             if not len(y_): y_, x_ = np.array([h // 2]), np.array([w // 2])
             eps = np.minimum(.004, tam[i] * .2); x3 = np.clip(X[y_, x_], eps[0], tam[i, 0] - eps[0]); y3 = np.clip(Y[y_, x_], eps[1], tam[i, 1] - eps[1]); O.append(o0[i] + x3[:, None] * ux[i] + y3[:, None] * vx[i]); II.append(np.full(len(y_), i)); a_, b_ = P[j]; XY.append(np.stack([a_ + (y_ if gira[j] else x_), b_ + (x_ if gira[j] else y_)], 1))
-        O, II, XY = np.concatenate(O), np.concatenate(II), np.concatenate(XY); C = np.zeros((len(O), 2, 3), np.float32); val = np.zeros(len(O)); hoja_ = np.array([HO[i] <= 0 for i in range(n)])[II]
-        paso = (1 / dens[II] * .25)[:, None]
+        O, II, XY = np.concatenate(O), np.concatenate(II), np.concatenate(XY); C = np.zeros((len(O), 2, 3), np.float32); val = np.zeros(len(O)); sale = np.full(len(O), -9.0); hoja_ = np.array([HO[i] <= 0 for i in range(n)])[II]
+        paso = (1 / dens[II] * .25)[:, None]; esc = np.array([q == "casco" for q in ID])[II]
         for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
             for q in range(0, len(O), 2000000):
                 r = slice(q, q + 2000000); i = II[r]; o = O[r] + (ux[i] * sx + vx[i] * sy) * paso[r]; tr, di = ray.primera(o + nor[i] * SALE, -nor[i], SALE + np.array(HO)[i]); g = (tr >= 0) & ~hoja_[r]
+                g &= ~(esc[r] & VT[tr] & (SALE - di > .004))           # delante de la pared está un mueble que se dibuja aparte: su foto no va en la pared
                 if not g.any(): continue
                 p = o[g] + nor[i][g] * (SALE - di[g][:, None]); cc = color(tr[g], bari(T[tr[g]], p)); ne = np.nonzero(cc[:, 0].max(1) < 14)[0]
                 if len(ne):                                              # negro porque ahí se tocan dos caras: vale la otra
                     sin = np.ones(len(T), bool); sin[tr[g][ne]] = False; so = np.nonzero(sin)[0]; t2, d2 = Rayos(T[so]).primera(o[g][ne] + nor[i][g][ne] * SALE, -nor[i][g][ne], np.full(len(ne), SALE) + np.array(HO)[i][g][ne]); k = (t2 >= 0) & (np.abs(d2 - di[g][ne]) < .006)
                     if k.any(): c2 = color(so[t2[k]], bari(T[so[t2[k]]], p[ne[k]])); m2 = c2[:, 0].max(1) > cc[ne[k], 0].max(1); cc[ne[k][m2]] = c2[m2]
-                C[r][g] += cc; val[r][g] += 1
+                if len(luz):                                             # un cartel encendido al ras de su caja: el horno nuevo lo hunde atrás de la chapa y se apagaba
+                    t3, d3 = rluz.primera(o[g] + nor[i][g] * SALE, -nor[i][g], SALE + np.array(HO)[i][g]); k = (t3 >= 0) & (np.abs(d3 - di[g]) < .006)
+                    if k.any(): cc[k] = color(luz[t3[k]], bari(T[luz[t3[k]]], p[k]))
+                C[r][g] += cc; val[r][g] += 1; sale[np.nonzero(g)[0] + q] = np.maximum(sale[np.nonzero(g)[0] + q], SALE - di[g])
         g = val > 0; C[g] /= val[g][:, None, None]
         if RES:                                                          # casi negro en el horneado nuevo (se tocan dos piezas) y pintado en el mapa de siempre: vale el de siempre, con su borde
             nb = np.zeros((H, W), bool); m = g & (C[:, 0].max(1) < 14); nb[XY[m, 1], XY[m, 0]] = True; ent = (np.bincount(II, m, n) > .15 * np.maximum(np.bincount(II, g, n), 1))[II]; m = np.nonzero(g & (ent | binary_dilation(nb, np.ones((3, 3)), 3)[XY[:, 1], XY[:, 0]] & (C[:, 0].max(1) < 150)))[0]
             if len(m): t2, d2 = RES[0].primera(O[m] + nor[II[m]] * SALE, -nor[II[m]], SALE + np.minimum(np.array(HO)[II[m]], .03)); k = t2 >= 0; m = m[k]; c2 = color(t2[k], bari(RES[1][t2[k]], O[m] + nor[II[m]] * (SALE - d2[k][:, None])), *RES[1:]); b2 = c2[:, 0].max(1); k = np.where(ent[m], b2 > 14, (b2 > 30) & (b2 > C[m, 0].max(1) * 1.25)); C[m[k]] = c2[k]          # (si la mancha es más de un sexto de la cara, la cara entera: a parches se nota)
+        # pared o techo que el horno dio por tapado (entre dos muebles arrimados) y quedó en negro, o con un agujero que muestra lo de atrás: se pinta con lo que sigue al costado
+        lu = C[:, 0].max(1); esc &= nor[II][:, 1] < .5; ne = np.nonzero(g & esc & (lu < 14) & (sale < .004))[0]
+        if len(ne):
+            med_ = np.zeros(n); cu = np.unique(II[ne]); cl = np.nonzero(g & (lu >= 14) & np.isin(II, cu))[0]; cl = cl[np.argsort(II[cl], kind="stable")]; co = np.searchsorted(II[cl], cu); cf = np.searchsorted(II[cl], cu, "right")
+            for i, a_, b_ in zip(cu, co, cf): med_[i] = np.median(lu[cl[a_:b_]]) if b_ > a_ else 0
+            ne = ne[med_[II[ne]] > 45]; nb = np.zeros((H, W), bool); nb[XY[ne, 1], XY[ne, 0]] = True; nb = binary_dilation(binary_erosion(nb, np.ones((7, 7))), np.ones((3, 3)), 7)
+            g &= ~(esc & nb[XY[:, 1], XY[:, 0]] & (sale < .004) & (lu < .6 * med_[II]))
         osc = g & (C[:, 0].max(1) < 7); fr = np.bincount(II, osc, n) / np.maximum(np.bincount(II, minlength=n), 1); g &= ~(osc & (fr[II] < .7)); B[XY[g, 1], XY[g, 0]] = C[g]; ok[XY[g, 1], XY[g, 0]] = True; bien = np.bincount(II, g, n) / np.maximum(np.bincount(II, minlength=n), 1)
         m = ~g & (bien[II] < 0.12)
         if m.any():
@@ -359,7 +371,7 @@ def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG,
         for j, i in enumerate(K):                                        # lo que faltó y el borde: el punto bueno más cercano de la misma cara
             a_, b_ = P[j]; w, h = s2[j]; q = ok[b_:b_ + h, a_:a_ + w]
             if q.all() or not q.any(): continue
-            y_, x_ = distance_transform_edt(~q, return_distances=False, return_indices=True); R = B[b_:b_ + h, a_:a_ + w]; B[b_:b_ + h, a_:a_ + w] = R[y_, x_]
+            y_, x_ = distance_transform_edt(~q, sampling=((1, 1) if abs(nor[i][1]) > .5 else (1, 8) if gira[j] else (8, 1)), return_distances=False, return_indices=True); R = B[b_:b_ + h, a_:a_ + w]; B[b_:b_ + h, a_:a_ + w] = R[y_, x_]
         # malla
         V, UV, CO = [], [], []; ch = []
         for j, i in enumerate(K):
@@ -421,11 +433,19 @@ def modulo(mod, contar=False, ppm=47.0, fuente=None):
     c = T.mean(1); suelta = np.ones(len(T), bool)
     for o, (cc, E, h) in zip(L, OB): suelta &= ~(np.abs((c - cc) @ E) < h + 0.015).all(1)
     for b in ncas: a, d = [(1, 2), (2, 0), (0, 1)][b[0]]; q = suelta & (np.abs(c[:, b[0]] - b[2]) < 0.015); suelta[q] &= ~shapely.contains_xy(b[3].buffer(0.05), c[q][:, a], c[q][:, d])
+    VT = suelta.copy(); EM = np.zeros(len(T), bool)                          # lo que se dibuja aparte (no es pared) y lo que da luz
+    for o in L:
+        if o.viva: VT |= (np.abs((c - o.c) @ o.E) < o.h + .002).all(1)
+    for p in M["partes"]:
+        if p["s"] == "box" and not p.get("invis") and max(p["t"]) > .15 and p.get("m", "").startswith(("neon", "pantalla", "panel_luz", "luz_", "cartel", "vidrio_luz")): o = pieza(p); q = np.nonzero((np.abs((c - o.c) @ o.E) < o.h + .006).all(1))[0]; EM[q[(np.abs((T[q].reshape(-1, 3) - o.c) @ o.E) < o.h + .006).all(1).reshape(-1, 3).all(1)]] = True
     for p in M["partes"]:                                                   # modelos bajados: la caja o el tambor de su tamaño, con su foto; las estatuas quedan
         if p["s"] != "glb" or p.get("invis"): continue
         q = np.nonzero(suelta)[0]; q = q[(np.hypot(c[q, 0] - p["c"][0], c[q, 2] - p["c"][1]) < 1.5) & (c[q, 1] > p["y0"] - .05) & (c[q, 1] < p["y0"] + 2.2)]
         if len(q) > 40 and ("arrel" in p["modelo"] or p["modelo"] in ("medical_box", "metal_tool_chest", "portable_generator")):
-            E = giro(p); X = (T[q].reshape(-1, 3) - [p["c"][0], p["y0"], p["c"][1]]) @ E; q = q[(np.abs(X.reshape(-1, 3, 3) - np.median(X, 0)) < 1.0).all((1, 2))]; X = (T[q].reshape(-1, 3) - [p["c"][0], p["y0"], p["c"][1]]) @ E; lo, hi = X.min(0), X.max(0); o = Pz(E @ ((lo + hi) / 2) + [p["c"][0], p["y0"], p["c"][1]], E, (hi - lo) / 2, "cyl" if "arrel" in p["modelo"] else "box", {"tag": "modelo"}); suelta[q] = False
+            E = giro(p); X = ((T[q].reshape(-1, 3) - [p["c"][0], p["y0"], p["c"][1]]) @ E).reshape(-1, 3, 3)[:, :, ::2]; me = np.array(p["t"])[::2] / 2          # sólo lo suyo: los tambores van de a dos o tres, pegados
+            q = q[(np.linalg.norm(X, axis=2) < me.max() * 1.05 + .02).all(1) if "arrel" in p["modelo"] else (np.abs(X) < me + .05).all((1, 2))]
+            if not len(q): continue
+            X = (T[q].reshape(-1, 3) - [p["c"][0], p["y0"], p["c"][1]]) @ E; lo, hi = X.min(0), X.max(0); o = Pz(E @ ((lo + hi) / 2) + [p["c"][0], p["y0"], p["c"][1]], E, (hi - lo) / 2, "cyl" if "arrel" in p["modelo"] else "box", {"tag": "modelo"}); suelta[q] = False
             for f in formas(o): f = f[:]; TR.append(np.array([[f[0], f[k], f[k + 1]] for k in range(1, len(f) - 1)])); ID.append("modelo"); ZF.append(None); AF.append(None); HO.append(0.2 if o.s == "cyl" else HONDO)
         elif len(q) > 400:                                               # una estatua: la misma silueta con unos 350 triángulos
             import fast_simplification
@@ -458,6 +478,6 @@ def modulo(mod, contar=False, ppm=47.0, fuente=None):
     for i in K: cu[ID[i]] = cu.get(ID[i], 0) + len(TR[i])
     print("%-16s %6d → %5d triángulos (−%d ocultos) · piezas %d: %d a la foto, %d adentro, %d en filas · sueltos %d · %.0f s · %s" % (mod, antes, tri, ocul, todas, np_ + np2, nh, nf, nsu, time.time() - t0, " ".join("%s %d" % q for q in sorted(cu.items(), key=lambda q: -q[1])[:9])), flush=True)
     if contar: return antes, tri
-    hornear(mod, [TR[i] for i in K], [ZF[i] for i in K], [AF[i] for i in K], [ID[i] for i in K], [HO[i] for i in K], DE[K], nor[K], cen[K], ar[K], [next(z for z in Zs if z["id"] == q) for q in ZI], A, IX, T, U, Zt, IMG, ray, ppm, (M.get("salida") or {}).get("hoja"), RES); print("   listo · %.0f s" % (time.time() - t0), flush=True); return antes, tri
+    hornear(mod, [TR[i] for i in K], [ZF[i] for i in K], [AF[i] for i in K], [ID[i] for i in K], [HO[i] for i in K], DE[K], nor[K], cen[K], ar[K], [next(z for z in Zs if z["id"] == q) for q in ZI], A, IX, T, U, Zt, IMG, ray, ppm, (M.get("salida") or {}).get("hoja"), RES, VT, EM); print("   listo · %.0f s" % (time.time() - t0), flush=True); return antes, tri
 if __name__ == "__main__":
     a = sys.argv[1:]; con = "--contar" in a; arg = lambda k, d: a[a.index(k) + 1] if k in a else d; fu, pm = arg("--fuente", None), float(arg("--ppm", 47)); a = [q for i, q in enumerate(a) if not q.startswith("--") and (i == 0 or a[i - 1] not in ("--fuente", "--ppm"))]; S = [modulo(m, con, pm, fu) for m in a]; print("TOTAL %d → %d" % (sum(q[0] for q in S), sum(q[1] for q in S)))

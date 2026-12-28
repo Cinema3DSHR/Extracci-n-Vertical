@@ -144,6 +144,8 @@ func _desfile(cam: Camera3D, juego: Node) -> void:
 		r.add_child(mi)
 		if i % 6 == 5:                                             # de a poco: que tampoco se congele la pantalla de carga
 			await get_tree().process_frame
+			while r.get_child_count() > 6:                         # lo que ya se dibujó se va: en una placa vieja sólo entran 64 mallas con luz propia
+				r.get_child(0).free()
 			if not is_instance_valid(juego):
 				return
 	for i in 3:

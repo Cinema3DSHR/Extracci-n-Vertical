@@ -1,6 +1,6 @@
 extends Node
 ## Fotos de MERIDIANO dentro del juego, por sector: la cámara a la altura de los ojos en los puntos de foto de cada módulo (los mismos que usa el horneado), con los sectores
-## vecinos puestos, sin HUD.   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 960x540 tests/mundo_shots.tscn -- <carpeta> <sector[,sector…]|lugar:x:y:z:mirax:miray:miraz>
+## vecinos puestos, sin HUD.   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 --resolution 960x540 tests/mundo_shots.tscn -- <carpeta> <sector[,sector…]|sector@x:y:z:mirax:miray:miraz (dentro del sector)|lugar:x:y:z:mirax:miray:miraz>
 const GameS := preload("res://systems/core/c90_game.gd")
 var g
 func _ready() -> void:
@@ -26,6 +26,11 @@ func _ready() -> void:
 	add_child(cam)
 	var l := []                                              # [nombre, ojo, mira]
 	for id in a[1].split(","):
+		if id.contains("@"):                                    # sector@x:y:z:mirax:miray:miraz, medido dentro del sector
+			var q := id.get_slice("@", 1).split(":")
+			var xf: Transform3D = g.map._por[id.get_slice("@", 0)].xf
+			l.append([id.get_slice("@", 0) + "_en_%d" % l.size(), xf * Vector3(float(q[0]), float(q[1]), float(q[2])), xf * Vector3(float(q[3]), float(q[4]), float(q[5]))])
+			continue
 		if id.contains(":"):
 			var q := id.split(":")
 			l.append([q[0], Vector3(float(q[1]), float(q[2]), float(q[3])), Vector3(float(q[4]), float(q[5]), float(q[6]))])

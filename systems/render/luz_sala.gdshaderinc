@@ -11,7 +11,7 @@ vec3 alumbrar_(vec3 c, vec3 n, vec3 v, vec2 vista) {
 		if (por_lente.x < 1.5) { return vec3(clamp((0.10 + pow(q, 0.72) * 1.05) * por_lente.y, 0.0, 1.0)); }
 		return vec3(1.0, 0.0, 1.0) * clamp(por_lente.y * (0.62 + 0.30 * abs(dot(normalize(n), normalize(v))) + q * 0.22), 0.02, 1.0);
 	}
-	if (luz_sala.r >= 0.0) { return c * luz_sala; }
+	if (luz_sala.r >= 0.0) { return luz_sala == vec3(0.0) ? c * 0.8 : c * luz_sala; }      // cero justo: la placa no le dio lugar a esta malla
 	float g = dot(c, vec3(0.30, 0.59, 0.11));
 	if (luz_sala.r > -1.5) {
 		float t = luz_sala.g * (0.62 + 0.30 * abs(dot(normalize(n), normalize(v))) + g * 0.22);
