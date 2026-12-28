@@ -2,12 +2,12 @@
 
 ## Al 25/12/2026 (0.99) — lo vigente; lo de más abajo es historia
 * **Barco (EL AUSTRAL) y PLATAFORMA TIFÓN con 12 bots:** el dueño los sintió pesados. Medir en el teléfono dibujos, triángulos y memoria por zona y comparar con LAB-02.
-* **Familia M4 y bullpup simples:** siguen pesadas (7 a 10 mil triángulos la M4); para bajarlas hay que rehacerles la textura (hornear de nuevo).
-* **Cuerpo del rival de cerca** (unos 9 mil triángulos, dos veces por el contorno): es lo que más pesa ahora de un rival; retopología posible pero toca las piezas de Oliver.
+* **Familia M4:** se probó rehacerle la textura (28/12): libre de la textura sólo bajaría un 2 %; sus 6 a 10 mil triángulos son detalle modelado. De lejos usa versiones de 1.500 o menos.
 * **NIGHTFALL en el Z2356:** cuadros por segundo, memoria, cambio de piso, volumen de pasos y ambientes, tamaño de los botones del inventario.
 * **Servidor:** el proyecto de Supabase del juego está pausado y el plan gratis permite dos activos (están los dos de Black Veil). Decide el dueño: pausar uno o pasar de plan. Mientras tanto el día sale de la fecha.
 * Rivales con humo y aturdidoras; segundo edificio unido por el pasillo; caminar por la cornisa (el dueño dijo que no importa si no está).
 * Tráiler de una incursión · jugar en línea.
+* **Moto G3 y otros de esa época:** probar en uno de verdad (en la nube se probó en teléfonos virtuales con Android 6 y 7).
 * Cámara de la 3.ª persona: cambiar sola de hombro sólo si del otro lado hay 25 % más de lugar durante 0,25 s, nunca apuntando; ignorar objetos finos (del estudio NIGHTFALL).
 
 **02/12/2026: el juego es SOLO el modo lateral vertical (Torre Alfa y Abismo Vertical). Se quitó por completo el modo de 1.ª y 3.ª persona (Torre explorable).** Se mantienen las mejoras gráficas: armas al 35 %, personajes de color, colores tenues, sonidos nuevos.
@@ -27,13 +27,12 @@
 ## Economía y tienda (0.37, ver `docs/ECONOMIA_Y_PROGRESION.md` §8)
 * Probar el ciclo en el teléfono (5 extracciones + 5 partidas rápidas) y ajustar `data/economy.json` con los créditos reales.
 * Facturación de Google Play para PREMIUM (campaña y pieles) y validación en el servidor; pieles con las paletas de líneas.
-* Contratos semanales y temporada con premios de aspecto. HISTORIA: capítulo 1 jugable para que el dueño lo analice (`docs/CAMPANA_CAP1.md`); capítulos 2–8, música, medallas y guardar el progreso de la campaña.
+* Contratos semanales y temporada con premios de aspecto. HISTORIA: capítulo 1 jugable para que el dueño lo analice; capítulos 2–8, música, medallas y guardar el progreso de la campaña.
 * Munición de más en los contenedores: si se guarda más de 5 cargadores de un tipo, el sobrante no pasa al arma (vuelve al extraer, se pierde al morir). Decidir si se sube el tope o se avisa en el depósito.
 
 ## Más adelante
 * Progresión: resistencia/velocidad del operador (nivel, XP, contratos y equipo por nivel ya están en 0.37).
 * Modos de juego (`docs/MODOS_DE_JUEGO.md`) y online hasta 20 jugadores (`docs/ANALISIS_VISION_BALAS_ONLINE.md`, `docs/MULTIJUGADOR.md`): servidor autoritativo, visibilidad por rayos, cámara de muerte sin cámara lenta pero con rayos X en cada impacto. IA por perfiles.
-* Rendimiento del rayos X: `docs/RENDIMIENTO.md`.
 * Colores sólidos pálidos: elegir entre pocos / medios / full.
 
 ## Pendientes que se habían perdido (restaurados 02/12/2026)

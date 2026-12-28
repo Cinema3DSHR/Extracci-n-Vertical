@@ -8,7 +8,6 @@ Regla: reutilizar lo que hay, comprobar que funciona, no tocar los repositorios 
 |---|---|---|---|---|---|---|
 | `mixamo-respaldo` | Todas las animaciones de Mixamo clasificadas (18 categorías, 38 packs) | FBX binario 7.7, 30 fps, **sin piel** (la malla está en `personajes/ybot_tpose.fbx`) | 3099 archivos / 2446 únicas + 2 packs GLB extra (personas y perro, no Mixamo) | Mixamo (`mixamorig:*`, 65 huesos con dedos) | ✅ directa: mismos nombres de hueso que los personajes de Nexus | Términos de Mixamo (uso en juegos permitido) |
 | `Operaci-n-Nexus-1` (BLACK VEIL) | 15 personajes rigeados, 15 armas procesadas con marcadores, munición 3D, íconos, 723 modelos de decorado, sonidos de armas y ambiente, IK de brazos | GLB (personajes ~20 k triángulos), `.scn` + texturas webp (armas), OGG/WAV | ver abajo | Mixamo (rig de Tripo3D, el esqueleto viene girado a +X: lo corrige `CharacterModel`) | ✅ | Propio (mismo autor); decorado: bibliotecas de Sweet Home 3D (FAL / CC0 / CC BY) |
-| Subida «Extracción Vertical» (anatomía) — **se usa Z-Anatomy** (completa: músculos de todo el cuerpo, pulmones, nervios) | BodyParts3D por sistemas (huesos 244, órganos 276, vasos 623, músculos 53, nervios 52, ligamentos 8, piel 2) + Z-Anatomy y Z-Biomechanics (`.blend`) | GLB 83 MB (3,1 M triángulos) · Blend 300 MB | 1258 piezas | ninguno (piezas sueltas, posición anatómica) | ✅ tras reducir y asignar a huesos (`tools/anatomy`) | BodyParts3D: **CC BY 4.0**; Z-Anatomy: CC BY-SA 4.0 (sólo para trabajar en Blender, no entra al juego) |
 
 ## Usado en el juego
 
@@ -96,13 +95,6 @@ el original no se toca. Las recargas, el cambio de hombro, sacar/guardar el arma
 | `lab_a_climb_through` | `animaciones/saltos_parkour/Climbing_Down_2.fbx` | cadera fija 0.0 |
 | `lab_a_inspect_rifle` | `animaciones/trabajo_acciones/Inspecting.fbx` |  |
 
-### Anatomía (rayos X) — reemplazada en 0.2 por Z-Anatomy completa (ver docs/ANATOMIA.md)
-
-`tools/anatomy/build_anatomy.py` toma huesos, órganos (sin cámaras ni conductos chicos), cerebro y 141 vasos
-principales, los reduce a **~63 000 triángulos** repartidos por importancia (huesos largos y cráneo con más detalle) y
-los agrupa en 71 regiones asignadas a huesos Mixamo → `assets/anatomy/anatomy.glb` (1,5 MB) + `anatomy.json`.
-Limitaciones de BodyParts3D: no trae pulmones (sí tráquea y bronquios) y casi no tiene músculos de brazos y piernas.
-
 ### Sonidos
 
 * De Nexus (`assets/sounds`): disparos y recargas grabados de BLACK VEIL (`bv_*`), pasos por material, impactos,
@@ -111,44 +103,12 @@ Limitaciones de BodyParts3D: no trae pulmones (sí tráquea y bronquios) y casi 
   tapa), madera y vidrio rompiéndose, chapa cayendo, escalón de escalera, ascensor (arranque, marcha, frenada), botón,
   acceso denegado, aturdidora, humo, fuego, vapor, latido y bala en cámara lenta. Registro con el texto de cada uno y los
   créditos: `docs/audio/elevenlabs_ledger.jsonl` (≈300 créditos en total).
-* HISTORIA (ElevenLabs): efectos `car_alarm`, `heli_rotor`, `chain_snap`, `heavy_crash`, `vault_dial`, `vault_open`,
-  `radio_click`, `cine_intro`, `cine_win` y 42 frases de radio en `assets/audio/story/` (texto a voz, voces de la
-  biblioteca Miguel, George y El Faraón; filtro de radio con ffmpeg). Gasto anotado en el mismo registro.
 
 ### Decorado (galería de Nexus / Sweet Home 3D)
 
 30 modelos industriales y de laboratorio (`assets/props/props.json`): cajas, barriles, palets, contenedor, montacargas,
 estanterías, bancos de trabajo, armarios, consolas y equipos de laboratorio, luces, rejas. Licencias en
 `assets/props/CREDITOS_SH3D.txt`.
-
-### Alfa Full (mapa realista)
-* Texturas PBR de **Poly Haven** (CC0, dominio público): `assets/alfa_full/tex/` — lista y procedencia en
-  `assets/alfa_full/tex/procedencia.json` (`concrete_wall_008`, `concrete_slab_wall`, `concrete_floor_worn_001`,
-  `garage_floor`, `corrugated_iron_02`, `metal_plate`, `rusty_painted_metal`, `rusty_metal_02`, `metal_grate_rusty`,
-  `concrete_debris`, `painted_concrete`, `plywood`), 1k. Franjas de peligro y carteles: propios (`tools/alfa_full/make_textures.py`).
-* Modelos con sus texturas originales: copia de `Operaci-n-Nexus-1/game/assets/sh3d/models` (galería Sweet Home 3D,
-  mismos créditos que `assets/props/CREDITOS_SH3D.txt`) en `assets/alfa_full/props/`. Nexus no se modificó.
-
-### HISTORIA · árboles y arbustos «papercraft» (propios, procedurales)
-* `assets/textures/campaign/{tree_round,tree_round_lima,tree_poplar,tree_pine,tree_autumn,bush_flor,bush_lima}.png`: dibujados
-  hoja por hoja por `tools/art/papercraft_trees.py` (PIL; sin imágenes de terceros). En el juego son dos láminas cruzadas en
-  X (`CampaignExterior._papercraft`). El decorado del patio (contenedores, palés, tambores, cajas, bolsas de arena, barreras,
-  carretes, generador, garita, postes) es geometría del código; autoelevador, reja, cajas plásticas, carro y contenedor de
-  basura son modelos de la galería ya usados en la torre.
-
-## Anatomía liviana (v2) — `assets/anatomy_v2/`
-
-Esqueleto y músculo: Tripo3D, generados por el dueño (propio). Corazón, cerebro, ojos, pulmones, hígado/estómago, intestinos y riñones: Tripo3D (imagen → 3D, `flux.1_kontext_pro` para la imagen), gasto en `docs/tripo/ledger.jsonl`. Hígado, estómago, páncreas, vesícula, vasos, aparato reproductor, tiroides y esófago: de Z-Anatomy (CC BY-SA 4.0, ver `assets/anatomy/CREDITOS.md`), pasados por `tools/anatomy_v2/importar_anatomia_juego.py`. Detalle en `docs/ANATOMIA_V2.md`.
-
-## Anatomía v3 (esqueleto y órganos de un paquete comprado)
-Paquete 3D de anatomía comprado por el dueño (€1). Licencia, según el dueño (releída el 28/11/2026): **se puede usar en un juego, en una página, en un visor, en videos y como material educativo; NO se pueden vender ni facturar los archivos ni hacerlos pasar por propios.** El repo es
-público y los archivos sueltos quedarían descargables por cualquiera, así que (criterio prudente, no una obligación confirmada) sólo se sube el resultado final ajustado a los personajes (`assets/anatomy/fit_v3/*.scn`); nunca los OBJ/GLB
-originales ni intermedios (`fuentes_privadas/` ignorada). Completado con corazón, cerebro y ojos de Tripo3D y vasos de Z-Anatomy.
-
-
-### Alfa Full prerenderizado
-* Mosaicos `assets/alfa_full/bake/` renderizados en Blender (Cycles) con las mismas texturas Poly Haven CC0 y el decorado de arriba;
-  flujo y escenas en Cinema3DSHR `prerender/alfa_full/` (release `mapa-alfa-full-v1`).
 
 ## Hacienda La Roca (14/12/2026)
 * Plano: imagen del dueño (14/12/2026). Texturas PBR de **Poly Haven** (CC0), 1k, bajadas por `Cinema3DSHR/prerender/hacienda/bajar_texturas.py`
@@ -228,3 +188,6 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 - **Mochila de Asalto y Travesía:** propias (`tools/oliver/mochilas.py`), armadas con el taller de Nexus; tejidos hechos por código. Horneadas en Cinema3DSHR. Costo: 0.
 - **Cargadores de los bolsillos:** sacados de las armas de este juego (`tools/oliver/cargadores.gd`).
 - **Botín y piezas del 27/12/2026:** cascos, protector de cuello, mochilas, 19 piezas de arma, camuflajes, íconos y sonido de alarma, propios y hechos por código. Retoque de texturas de armas: propio, sobre las horneadas.
+
+## Heridas pintadas en la ropa (28/12/2026)
+`assets/piezas/herida_agujeros.webp` y `herida_corre.webp`: hechas a partir de `heridas.png` y `sangre_corre.png` de BLACK VEIL (Operación Nexus, mismo dueño; no se modificó). El dibujo de los agujeros es el mismo; `herida_corre` guarda en qué momento llega la sangre a cada punto.

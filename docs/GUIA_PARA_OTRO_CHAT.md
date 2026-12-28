@@ -62,7 +62,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Extracción y partidas rápidas son mundos aparte** (0.99.7): cada una con su menú. En las rápidas nada se pierde salvo jeringas, granadas y balas especiales, que salen de una bolsa propia; siempre hay un arma de fábrica. En la extracción se prepara el equipo paso a paso y el aviso de los cargadores en la mochila sale en todas las partidas.
 * **La extracción es realista: sin medallas, carteles de puntos ni rellenos** (0.99.8). Las medallas son de las partidas rápidas.
 * Una sola moneda (CR) para los dos mundos. Con dinero real se compran créditos (sin cobro todavía) y aspecto.
-* Desmembramiento sólo si se está muriendo o ya cayó.
+* Sin desmembramiento (0.99.20). Las heridas se pintan en la ropa (`systems/actor/heridas_ropa.gd`).
 * Ajustes sin deslizadores: botones − y + («en el celu se movían solos»). Pocos y sólo los que el jugador necesita; lo que ayuda viene encendido y él lo apaga; el retroceso no se elige (0.98).
 * **Puntería:** el tiro sale por la línea del cañón. Prohibido un imán al centro del cuerpo.
 * **Nunca** dibujar en una pantalla aparte y traer la imagen (`get_image`) mientras se juega ni en el menú: el juego se cerró en el Z2356 las tres veces que lo hacía (0.99.1).

@@ -1,12 +1,13 @@
 # Cliente liviano: la APK se instala poco; las mejoras se bajan al abrir
 
 **Qué viaja por paquete (`.pck`, se bajan al abrir el juego, se verifican con SHA-256 y se montan encima):**
-`personajes`, `mapa_torre_alfa`, `mapa_alfa_full`, `alfa_full_prerender` y **`codigo`** (systems/, scenes/, data/; ≈ 1 MB).
+`personajes` (cuerpos, animaciones, modelos de armas; 11 MB), `texturas_armas` (62 MB), `armas` (4,5 MB), `equipo`, `piezas`, `brazos`, `sonidos` y **`codigo`** (systems/, scenes/, data/; ≈ 9 MB).
+Desde la 0.99.20 todos menos `codigo` viajan comprimidos (EVZ1 + Zstandard, `tools/comprimir_pck.py`) y el lanzador los abre al instalarlos (`boot/pckz.gd`). Los arma `tools/publicar/paquetes.sh`.
 El lanzador (`boot/boot.gd`) compara la versión de cada paquete con la instalada y baja sólo lo que cambió (partes de 16 MB, con reintento).
 
 **El código se actualiza sin reinstalar:** `codigo.pck` se monta ÚLTIMO con `replace_files = true`, así sus scripts y escenas pisan los de
 la APK. Límite: lo que el motor ya cargó antes de montar paquetes (autoloads, lanzador y todo lo que ellos referencian) no se puede
-pisar. `tools/closure.py --list` lo enumera (53 scripts). Si cambia algo de eso, `project.godot`, `boot/` o aparece/mueve un `class_name`,
+pisar. `tools/closure.py --list` lo enumera (29 scripts). Si cambia algo de eso, `project.godot`, `boot/` o aparece/mueve un `class_name`,
 la firma (`tools/closure.py --sig`) cambia y `build.yml` sube `min_apk`: los teléfonos viejos muestran «Instalá la APK más reciente» (se instala
 encima, sin perder datos). Si la firma no cambia, `min_apk` se conserva y los teléfonos viejos se actualizan solos.
 
@@ -29,4 +30,13 @@ APK siempre en: https://github.com/webmaletin-art/Extracci-n-Vertical/releases/l
 El lanzador (`boot/boot.gd`, congelado) baja sólo los paquetes con `"required": true`. Los mapas grandes van al manifiesto como `mapa_<id>` con
 `"required": false`: el lanzador los ignora y los baja el menú con `systems/core/paquetes.gd` (partes de 16 MB que se retoman, SHA-256, montaje sin
 reiniciar). Lo ya bajado queda en `user://content` y el lanzador lo monta solo en la próxima apertura. Si una versión nueva cambia un mapa, el menú
-vuelve a ofrecer BAJAR. Los arma `.github/workflows/build.yml` con los ajustes 5–10 de `export_presets.cfg`. Prueba: `tools/test_mapas.sh <id>`.
+vuelve a ofrecer BAJAR. Los arma `.github/workflows/build.yml` con sus ajustes de `export_presets.cfg`. Prueba: `tools/test_mapas.sh <id>`.
+
+## Teléfonos viejos y de 32 bits (0.99.20)
+Hasta la 0.99.19 el APK traía sólo el procesador de 64 bits (`arm64-v8a`) y pedía Android 7: en un Moto G3 (32 bits, Android 6) no se instalaba. Ahora un solo APK trae los dos (`armeabi-v7a` y `arm64-v8a`) y pide **Android 6**.
+* El motor oficial pide Android 7 porque su biblioteca nombra la cámara y cinco funciones que aparecieron ahí. `tools/android/preparar.py` baja el mínimo en la plantilla y agrega `libantiguos.so` (`tools/android/antiguos.c`):
+  la cámara contesta «no hay» (el juego no la usa) y las cinco funciones se resuelven con las de siempre. En los teléfonos nuevos se usan las del sistema.
+* Por eso el APK se arma con Gradle (`gradle_build/use_gradle_build`), en GitHub Actions. Al cambiar de versión de Godot, el programa avisa si algo de lo que reemplaza ya no está.
+* Más abajo no se puede: el juego necesita OpenGL ES 3.0 y las bibliotecas de Google que usa el motor piden Android 5 o 6.
+* La primera vez, un teléfono viejo (placa de esa época o menos de 2,2 GB de memoria) arranca con el 3D en 480 y el detalle en 25 % (`c90_options.viejo()`).
+* Prueba: `.github/workflows/android_viejo.yml` instala y abre el juego en teléfonos virtuales de 32 bits con Android 6 y 7 y guarda fotos.

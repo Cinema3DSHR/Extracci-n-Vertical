@@ -4,49 +4,36 @@
 
 * GDScript con tabuladores, `class_name` en cada sistema reutilizable, tipado explícito, comentarios `##` y textos en
   español; identificadores en inglés.
-* **Ejes:** X = horizontal (0..60 m), Y = arriba, plano de juego **z = 0** (los personajes, balas y granadas se mueven
-  sólo en X/Y; la profundidad es decorado). Cámara en +Z mirando a −Z. Altura de piso 4,5 m.
+* **Ejes:** Y = arriba; se juega en los tres ejes, en metros.
 * **Capas de física:** 1 mundo · 2 cuerpos de personajes · 3 hitbox (zonas del cuerpo, `Area3D`) · 4 destructibles ·
-  6 interacción (`Interactable`, `Ladder`) · 7 escombros / granadas. HISTORIA: bit 128 (valor) coberturas de vista
-  (`BotBrain.VISION_MASK`), 256 blancos de la mira (cadenas de trampas, tambores de ruido), 512 decorado sólido del
-  exterior que sólo detiene la bala del francotirador (`CampaignExterior.SOLID_LAYER`, `Sniper.BODY_MASK`).
-* **HISTORIA (`systems/campaign/`):** `Sniper` (balística: integración en pasos de 2,5 ms, penetración en cadena con
-  `Actor.last_hit_info.bullet_exit`), `BulletFx` (onda de choque), `SniperCamera` (aumento continuo, retícula en mil),
-  `CampaignHud`, `CampaignExterior`, `Chapter1` (datos). Detalle: `docs/CAMPANA_CAP1.md`.
+  6 interacción (`Interactable`) · 7 escombros / granadas.
 * Los balances viven en datos (`data/*.json`) y en constantes al principio de cada clase (`Actor.SPEED_CURVE`,
   `Actor.ZONE_MULT`, `Actor.MELEE`, `Elevator.speed`…).
 
 ## Flujo
 
-`scenes/main.tscn` (menú) → `Game` arma: `Ballistics` → `TowerBuilder.build(TorreAlfa.data())` → jugador (`Actor` +
-`PlayerController`) → `SideCamera` → `Hud` → `BulletTime` → `PerfProbe`.
+`scenes/main.tscn` (menú, `scenes/main.gd`) → `systems/core/c90_game.gd` arma la partida: mapa (`map/cual.gd`: arena de MERIDIANO, torre entera o laboratorio) → jugador (`c90_actor`) y rivales (`systems/ai/`)
+→ `c90_camera` → `c90_shots` (balas) → `Hud` → el modo (`systems/modes/partida.gd` o la extracción). Mientras tanto `ui/cargando.gd` dibuja una vez detrás de la foto todo lo que después va a aparecer.
 
 ## Sistemas
 
 | Sistema | Responsabilidad | Depende de |
 |---|---|---|
-| `Actor` | Personaje (jugador y bots). Lee un `ActorInput` por cuadro: movimiento progresivo, **apuntado persistente en el mundo** (`aim_dir`, sólo lo cambia el joystick derecho/mouse), estados (suelo, aire, escalera, colgado, trepando, acción, caído, muerto), parkour, combate, daño por zonas, reacciones, láser, curación | `ActorInput`, `CharacterModel`, `ArmIK`, `Firearm`, `Ballistics`, `Injuries`, `XRayAnatomy` |
+| `Actor` | Personaje (jugador y bots). Lee un `ActorInput` por cuadro: movimiento progresivo, **apuntado persistente en el mundo** (`aim_dir`, sólo lo cambia el joystick derecho/mouse), estados (suelo, aire, escalera, colgado, trepando, acción, caído, muerto), parkour, combate, daño por zonas, reacciones, láser, curación | `ActorInput`, `CharacterModel`, `ArmIK`, `Firearm`, `Injuries` |
 | `ActorInput` | Intención de un cuadro (lo llena el jugador o la IA; en red, lo que manda cada cliente) | — |
 | `CharacterModel` | Carga personajes de Nexus y adapta las animaciones a cada esqueleto (retarget por rotaciones de reposo) | `assets/anims/ref_skeleton.json` |
 | `ArmIK` / `WeaponGrip` | (de Nexus) IK de dos huesos: el arma va hacia donde se apunta y las manos la siguen; flexión de columna y cabeza | — |
-| `Injuries` | Trauma: qué se rompe con cada golpe (bala, esquirla, cuchillo, onda, lanzado, caída, puño) y sus efectos y hemorragias por órgano; venda y botiquín | `AnatomyBody`, `data/anatomy_damage.json` |
-| `Firearm` | Arma en mano: modelo + marcadores, cargador, cadencia, recarga, ciclo de cerrojo | `data/weapons.json`, `WeaponMaterials` |
-| `Ballistics` | Proyectiles físicos sin nodos sueltos: integración con gravedad y resistencia, rayo por tramo, daño por zona, penetración, rebote, predicción para la cámara de bala | `Fx`, `Sfx` |
-| `Grenade` / `Explosion` | Granada con trayectoria real y espoleta; explosión con daño radial ocluido, onda, humo (`SmokeCloud` tapa la vista de la IA) y fuego (`FireZone`) | `data/explosives.json` |
-| `Destructible` | Intacto → dañado → roto; fragmentos del grupo fijo; barriles explotan; suelta botín | `Fx`, `Explosion`, `LootContainer` |
-| `LootContainer` | Abrir en silencio con cuchillo (arrodillado, sonidos), forzar (ruido) o destruir | `Inventory` |
-| `Ladder` / `Elevator` | Escalera de mano al ritmo de la animación; ascensor `AnimatableBody3D` con paradas, panel y llamada | — |
-| `TowerBuilder` | Construye el mapa desde datos; geometría juntada por material (`BoxBatcher`); velos de sectores; luces; ajustes gráficos del mapa | `TorreAlfa`, `MapGraph` |
-| `MapGraph` | Esquema de sectores y conexiones; comprobación de accesibilidad | — |
-| `SideCamera` | Sigue en X/Y con adelanto hacia el apuntado, límites, vibración; la toma prestada la cámara de bala | `TimeFx` |
-| `BotBrain` | IA: patrulla, alerta por ruido, combate con tiempo de reacción y error, búsqueda | `NoiseBus` |
+| `Injuries` | Qué se lastima con cada golpe (bala, esquirla, cuchillo, onda, caída, puño), sus efectos y hemorragias; venda, torniquete, botiquín y kit quirúrgico | — |
+| `Firearm` | Arma en mano: modelo + marcadores, cargador, cadencia, recarga, ciclo de cerrojo. El modelo se lee del disco una sola vez y queda guardado | `data/weapons.json` |
+| `Grenade` / `Explosion` | Granada con trayectoria real y espoleta; explosión con daño radial ocluido y onda. Humo, fuego y chispas: `fx/granadas.gd`, de grupos fijos | `data/explosives.json` |
+| `Destructible` | Intacto → dañado → roto; fragmentos del grupo fijo; barriles explotan | `Fx`, `Explosion` |
 | `NoiseBus` | Ruido para la IA: radio por acción, atenuado por paredes | — |
-| `AnatomyBody` | Anatomía ajustada del personaje (mallas con su piel), trayectorias por dentro del cuerpo, heridas en espacio de enlace, shader de heridas, destello y toma de muerte | `assets/anatomy/fit` |
-| `BulletTime` | Cámara de muerte (lenta + acercamiento) y destellos de heridas graves | `AnatomyBody`, `Ballistics`, `TimeFx` |
-| `c90_sonidos` (paquete) | Sonidos nuevos (`assets/sonidos`), una voz de arma por operador, disparo por calibre con y sin silenciador (`familia`, `tono`), recarga por partes; si falta el paquete quedan los de `Sfx` | `Sfx`, `Firearm` |
+| `c90_sonidos` (paquete) | Sonidos (`assets/sonidos`), una voz de arma por operador, disparo por calibre con y sin silenciador (`familia`, `tono`), recarga por partes | `Sfx`, `Firearm` |
 | `impactos` (paquete) | Qué suena y qué salta donde pega la bala: material de cada choque (`data/materiales.json`, meta `mat` del cuerpo: una letra por forma), piso, cuerpo por zona, rebote y la bala que pasa cerca | `espacio`, `c90_pasos`, `c90_shots` |
 | `Sfx` / `Fx` | Sonido 3D con reverberación por lugar; partículas y fragmentos reutilizables escalados por calidad | `Settings` |
-| `Settings` / `SettingsMenu` / `PerfProbe` | Calidad gráfica y efectos; captador de rendimiento | — |
+| `Settings` / `SettingsMenu` / `c90_options` | Calidad, sonido y controles. En un teléfono viejo (`c90_options.viejo()`) arranca en 480 de alto y detalle 25 % | — |
+| `ropa` / `figura` (paquete) | Un rival = UNA malla con toda su ropa y equipo, con versiones para lejos. Cada uno conserva su ropa toda la partida: al reaparecer no se fabrica nada | `equipo`, `data/detalle.json` |
+| `heridas_ropa` (paquete) | Agujeros de bala y sangre que se extiende, pintados en la misma ropa por el sombreador (hasta 6 por cuerpo): no suman dibujos | `ropa`, `oliver.gdshader` |
 | `c90_camera` (paquete) | ÚNICA cámara, dos vistas (`Opt.vista`): 1.ª persona en los ojos (`_primera`) y táctica en 3.ª persona sobre el hombro del fusil (cambia de lado con HOMBRO), APUNTAR acerca y cierra el campo visual, asomarse e inclinarse, paso lateral, rayo contra paredes. Sin cámara lenta ni cámara de muerte | `c90_game`, `c90_options` |
 | `brazos_1p` (paquete) | Brazos, manos y arma de la 1.ª persona: agarres de `data/agarres_1p.json`, piezas móviles de `data/partes_1p.json`, todo animado por código; proyección propia (`vista_1p.gdshaderinc`). Detalle: `docs/PRIMERA_PERSONA.md` | `c90_camera`, `c90_actor`, paquete `brazos` |
 | `c90_game._update_vision` | Qué rivales se dibujan: rayos de la cámara a todo el contorno; con una parte libre alcanza (meta `asoma`) y la placa recorta contra la pared. De cerca, siempre | `partida._lod` |
@@ -98,24 +85,17 @@
 
 | Qué | Valor | Dónde |
 |---|---|---|
-| Gravedad del personaje / salto | 18 m/s² / 6,2 m/s (≈1,07 m) | `Actor.GRAVITY`, `JUMP_V` |
-| Velocidad por inclinación | 0,15→0,55 · 0,40→1,15 · 0,70→2,0 · 0,92→3,6 · 1,0→5,2 m/s | `Actor.SPEED_CURVE` |
-| Bordes que se agarran | 1,15–2,35 m sobre los pies · cajas 0,35–1,3 m | `Actor.HANG_*`, `VAULT_*` |
-| Caída sin daño / mortal | 3,6 m / 11 m | `Actor.SAFE_FALL`, `DEADLY_FALL` |
 | Multiplicador por zona (bala) | cabeza 3,5 · cuello 2,5 · torso 1 · pelvis 0,9 · brazo 0,55 · pierna 0,6 | `Actor.ZONE_MULT` |
 | Daño de bots al jugador | ×0,6 (PvE) | `Actor.BOT_DAMAGE_TO_PLAYER` |
-| Proyectiles simultáneos | 96 | `Ballistics.MAX` |
 | Fragmentos físicos / marcas | 40 / 48 | `Fx.MAX_DEBRIS`, `MAX_MARKS` |
 
 ## Decisiones
 
-* **2.5D real:** personajes y armas 3D; el escenario es 3D modular (losas, paredes, props) con fondo en planos lejanos.
-  Los fondos prerenderizados en Blender se agregan como texturas de esos planos sin cambiar código.
+* **Mapa horneado:** la luz viene pintada desde Blender; Godot no agrega luces, sombras ni niebla.
 * **Apuntado persistente:** `aim_dir` es un vector del mundo; el cuerpo mira hacia donde se apunta y retrocede si se
   camina al revés. Sin arma de fuego (puños, cuchillo) el cuerpo mira hacia donde camina (el apuntado queda guardado).
 * **Sin destrucción estructural:** paredes, losas y vigas no se rompen; sí cajas, barriles, vidrios y paneles.
-* **Velos por sector:** el jugador sólo ve bien el sector donde está; lo ya visto queda en penumbra y lo no visitado
-  oscuro. Además se ocultan los pisos lejanos (menos dibujo).
+* **Nada se crea en plena partida:** mallas, materiales, sombreadores y sonidos se cargan y se dibujan una vez en la pantalla de carga; los efectos salen de grupos fijos.
 * **IA con las mismas reglas que el jugador** (llena un `ActorInput`): sirve igual en red.
 
 
@@ -125,13 +105,13 @@
 | Perfil / depósito | `core/profile.gd` | Créditos, armas, munición y consumibles guardados en un **depósito de celdas limitadas** (`stash_cap` 30, +6 hasta 54), equipo vestido (`worn`) y lo guardado en chaleco, cinturón y mochila (`contents`). `deploy/undeploy` sacan y devuelven lo que se lleva a la partida; `keep_found_weapons`, `sell`, `buy_*`. | `Gear`, `Carry`, `Ammo` |
 | Equipo | `data/gear.json`, `inventory/gear.gd` | Las piezas de Oliver: protección, vida útil, espacios, peso, precio y malla (`docs/EQUIPO_OLIVER.md`). | — |
 | Espacios de carga | `inventory/carry.gd` | Un espacio = un apilado de un solo tipo (munición 100, vendas 3, botiquín 1…). `sync_layout` reparte lo que lleva el operador en cinturón/chaleco/mochila (`Actor.layout`), `discard`, `drop_weapon`, `quick_slots` (barra rápida). | `Profile`, `Inventory` |
-| Armas largas | `actor.gd` (`weapons`: primary/back/secondary), `inventory.gd` (`_long_slot`), `actor/back_gear.gd` | Mano + un costado de la mochila cada una; la pistola va aparte y una pistola de repuesto sí cabe en la mochila. | `Carry` |
-| Curación | `actor/injuries.gd` (`wounds/plan/apply_plan`), `actor.gd` (`use_medical/heal_wound/quick_heal/charge`) | Puntos de gravedad por consumible, de lo más grave a lo más leve; se interrumpe sin perder lo gastado (`charge`). | `Anatomía` |
-| Pantallas | `ui/stash_screen.gd` (depósito y equipo), `ui/raid_inventory.gd` (inventario sobre el mapa), `ui/market.gd`, `ui/operator_stage.gd`, `ui/weapon_icons.gd`, `ui/safe_scroll.gd` | Arrastrar y soltar entre depósito, puestos y contenedores; rayos X sobre el operador real; listas con desplazamiento táctil que no aprietan botones. | `Profile`, `Carry`, `AnatomyBody` |
-| En línea | `net/online.gd`, `net/net_mesh.gd`, `net/interest_grid.gd`, `net/phoenix_socket.gd`, `net/remote_ghost.gd`, `supabase/migrations/*.sql`, `data/online.json` | Perfil/ranking por REST y tiempo real por cuadrantes (Supabase). Ver `docs/ONLINE.md`. | `Game`, `NoiseBus`, `Sfx` |
+| Armas largas | `actor.gd` (`weapons`: primary/back/secondary), `inventory.gd` (`_long_slot`) | Mano + un costado de la mochila cada una; la pistola va aparte y una pistola de repuesto sí cabe en la mochila. | `Carry` |
+| Curación | `actor/injuries.gd` (`wounds/plan/apply_plan`), `actor.gd` (`use_medical/heal_wound/quick_heal/charge`) | Puntos de gravedad por consumible, de lo más grave a lo más leve; se interrumpe sin perder lo gastado (`charge`). | — |
+| Pantallas | `ui/stash_screen.gd` (depósito y equipo), `ui/market.gd`, `ui/operator_stage.gd`, `ui/weapon_icons.gd`, `ui/safe_scroll.gd` | Arrastrar y soltar entre depósito, puestos y contenedores; listas con desplazamiento táctil que no aprietan botones. | `Profile`, `Carry`, `AnatomyBody` |
+| En línea | `net/online.gd`, `net/phoenix_socket.gd`, `supabase/migrations/*.sql`, `data/online.json` | Perfil/ranking por REST y tiempo real por cuadrantes (Supabase). Ver `docs/ONLINE.md`. | `Game`, `NoiseBus`, `Sfx` |
 
 ## Progresión, economía y tienda (0.37)
-* `Progression` (`systems/core/progression.gd`, estático) + `data/economy.json`: nivel por XP, destreza, nivel de los rivales, contratos diarios, ofertas del día, paquetes, reparación, kit de reposición, catálogo premium y capítulos. El estado vive en `Profile` (`xp`, `history`, `contracts`, `kit_t`, `premium`) y viaja a la nube con el resto.
+* `Progression` (`systems/core/progression.gd`, estático) + `data/economy.json`: nivel por XP, destreza, nivel de los rivales, contratos diarios, ofertas del día, paquetes, kit de reposición, y catálogo premium. El estado vive en `Profile` (`xp`, `history`, `contracts`, `kit_t`, `premium`) y viaja a la nube con el resto.
 * `Progression.record(r)` se llama UNA vez por partida dentro del guardado del resultado (`Game._on_extracted/_on_player_died/_end_quick`, abandono): reparte XP, contratos y premios en un solo guardado.
-* `Game.mode`: `"extraccion"` (con riesgo, `Profile.begin_raid/deploy`) o `"rapida"` (equipo prestado, no toca el depósito). `ResultScreen` muestra el resumen y JUGAR OTRA; `Market` es la TIENDA con pestañas; `CampaignScreen` la HISTORIA.
-* Números fijos: armas repetidas 25 %, venta 40 % (armas/equipo) y 50 % (consumibles/munición), reparación 45 % × gasto, equipo por nivel 1/3/6/10.
+* `Game.mode`: `"extraccion"` (con riesgo, `Profile.begin_raid/deploy`) o `"rapida"` (equipo prestado, no toca el depósito). `ResultScreen` muestra el resumen y JUGAR OTRA; `Market` es la TIENDA con pestañas.
+* Números fijos: armas repetidas 25 %, venta 40 % (armas/equipo) y 50 % (consumibles/munición), equipo por nivel 1/3/6/10.

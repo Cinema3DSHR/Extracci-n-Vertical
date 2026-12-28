@@ -7,7 +7,7 @@ Proyecto Supabase: `dultoruyzkitfbyucoyi` (Extracci-n-Vertical, us-east-1, plan 
 |---|---|---|
 | Esquema SQL | `supabase/migrations/*.sql` (en orden, idempotentes; se prueban con `tools/online/sql_test.sh` y el flujo «SQL · prueba de migraciones») | Tablas `profiles`, `rankings`, `matches`; seguridad por filas (RLS); funciones `ensure_profile`, `set_name`, `submit_result`, `top_players`, `my_rank`; políticas de los canales privados de Realtime. |
 | Sesión | `systems/net/online.gd` (autoload `Online`), `supabase_api.gd` | Usuario **anónimo** de Supabase Auth (sin registro, se guarda el refresh token en `user://online_session.json`), perfil, ranking. Renueva el token solo. |
-| Tiempo real | `phoenix_socket.gd`, `interest_grid.gd`, `net_mesh.gd`, `remote_ghost.gd` | Un solo WebSocket (protocolo Phoenix de Realtime) con canales privados por cuadrante. |
+| Tiempo real | `phoenix_socket.gd` | Un solo WebSocket (protocolo Phoenix de Realtime) con canales privados por cuadrante. |
 | Pantalla | `ui/ranking_screen.gd` (botón RANKING del menú) | Tu puesto, los 50 mejores, cambiar nombre. |
 | Configuración | `data/online.json` | URL y clave **anon** (pública por diseño). **Nunca** poner la `service_role`. |
 
@@ -60,7 +60,6 @@ Validar partidas en el servidor (anti-trampa), ver a los demás con el modelo re
 * **Ajustes del dueño (SQL en el panel de Supabase):** `update app_config set value='250' where key='fake_online_target';` · `fake_online_enabled` = `false` para mostrar sólo el número real · `bots_enabled` = `false` para no rellenar · `capacity` = tamaño de sala.
 * **Aviso honesto:** el relleno sin etiqueta y el contador ficticio pueden considerarse engañosos (tiendas de apps, consumidor). Los resultados los informa el cliente (se puede hacer trampa; hay topes). Humano contra humano: el daño aún no se sincroniza.
 * **Supabase Pro** aporta: sin pausa por inactividad, más mensajes y conexiones simultáneas de Realtime (Free: 100 msg/s, 200 conexiones), copias de seguridad diarias, más base de datos y ancho de banda. Hasta ~10 jugadores simultáneos Free alcanza; salas de 20 o varias salas a la vez, pasar a Pro.
-* **Historia:** sólo un botón deshabilitado; falta diseñar escenas y la colaboración francotirador-operador.
 
 ## El día de NIGHTFALL (0.99)
 * **Qué hace:** una fila por fecha en `public.nightfall_dias` dice qué abunda ese día en la torre, cuántas valijas caen, si los ascensores andan y qué paga de más un comprador. El juego la pide con la
