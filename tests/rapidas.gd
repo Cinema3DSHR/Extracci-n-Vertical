@@ -218,3 +218,22 @@ func _granadas() -> void:
 	ok(s != Vector3.INF and s.distance_to(O + Vector3(6, 0, 0)) > GRAN.FUEGO_R, "y el rival sabe para dónde salir")
 	await _f(60 * 7)
 	ok(GRAN.fuegos.is_empty(), "se apaga solo")
+	# la placa se la frena: el que sabe deja de tirarle al pecho
+	riv.destreza(9)
+	riv.blanco = comp
+	riv.ve = true
+	riv._adonde()
+	ok(riv._parte == 0 and riv.se_aviva < 6, "de entrada apunta al pecho")
+	comp.a.protegido = 0.0
+	comp.a.health = comp.a.max_health
+	comp.a.armor["vest"] = Gear.piece("vest_6")
+	poner.call(comp.a, Vector3(9, 0, 0), Vector2(-1, 0))
+	await _f(3)
+	for i in riv.se_aviva:
+		var pe: Vector3 = comp.pecho()
+		comp.a.take_damage({"damage": 28.0, "type": "bullet", "zone": "torso", "bone": "mixamorig_Spine2", "point": pe, "dir": Vector3.RIGHT, "normal": Vector3.LEFT, "distance": 9.0, "shooter": riv.a, "pellets": 1})
+	riv._adonde()
+	ok(int(riv.a.get_meta("frenadas", 0)) >= riv.se_aviva and riv._parte > 0, "%d tiros frenados y cambia: ahora a %s" % [int(riv.a.get_meta("frenadas", 0)), ["", "las piernas", "la cara"][riv._parte]])
+	ok(comp.a.health > comp.a.max_health * 0.7 and comp.a.armor.vest.df < 190.0, "al de las placas le dolió y se le gastó: vida %.0f, placa %.0f" % [comp.a.health, comp.a.armor.vest.df])
+	riv.destreza(1)
+	ok(riv.se_aviva == 99, "el que recién empieza no se da cuenta")

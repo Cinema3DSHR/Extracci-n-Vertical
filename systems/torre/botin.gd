@@ -208,14 +208,18 @@ func negro(al: float) -> Array:
 		return ["eq_" + g, 1, roundf(float(Gear.def(g).get("dur", 0)) * rng.randf_range(0.7, 1.0)), EQUIPO.color_al_azar(rng)]
 	return ["diamante_negro" if x > 0.88 else "moneda_negra", 1]
 const NEGRO_EN := {"caja_fuerte": 0.030, "caja_armas": 0.022, "caja_militar": 0.012, "boveda": 0.05, "joyas": 0.03, "caja_seguridad": 0.02}
+const EQ_CLASE: Dictionary = preload("res://systems/actor/proteccion.gd").CLASE
 func _por_nivel(l: Array, nivel: Callable, s: float) -> String:
 	var k := 0.36 + 0.44 * s
 	var t := 0.0
-	for i in l:
-		t += _peso(k, int(nivel.call(i)), s)
+	var w := []
+	for i in l:                                                    # lo que protege aparece el doble que un sombrero o unos lentes: es lo que todos andan buscando
+		w.append(_peso(k, int(nivel.call(i)), s) * (2.0 if EQ_CLASE.has(str(i)) else 1.0))
+		t += w[-1]
 	var x := rng.randf() * t
-	for i in l:
-		x -= _peso(k, int(nivel.call(i)), s)
+	for j in l.size():
+		var i = l[j]
+		x -= w[j]
 		if x <= 0.0:
 			return str(i)
 	return str(l[0])

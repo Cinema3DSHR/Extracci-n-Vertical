@@ -6,6 +6,8 @@ extends Node
 const GameS := preload("res://systems/core/c90_game.gd")
 const EQ := preload("res://systems/ai/equipado.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
+const PROTE := preload("res://systems/actor/proteccion.gd")
 const RIV := preload("res://systems/ai/rivales.gd")
 var fallas := 0
 
@@ -43,6 +45,7 @@ func _ready() -> void:
 		var sin := 0
 		var mal := ""
 		var ej := []
+		var lleva := {"cara": 0, "cuello": 0, "ingle": 0}
 		for i in 240:
 			b.perso = RIV.PERSO.keys()[i % RIV.PERSO.size()]
 			b.q = RIV.rasgos(b.perso, rng)
@@ -58,6 +61,12 @@ func _ready() -> void:
 			for q in [e.pack, e.belt, e.helmet, e.vest] + e.extra:
 				if q != null and not Gear.def(str(q.id)).get("fijo", false) and int(Gear.def(str(q.id)).get("price", 0)) <= 0:
 					mal = "no se vende: " + str(q.id)
+			var pu: Dictionary = EQUIPO.de_piezas([e.pack, e.belt, e.helmet, e.vest] + e.extra).piezas
+			for l in lleva:
+				lleva[l] += 1 if PROTE.frena(pu.get(l)) else 0
+			for l in pu:
+				if EQUIPO.choca(l, str(pu[l].id), pu) != "":
+					mal = "no va junto: %s (%s)" % [pu[l].id, EQUIPO.choca(l, str(pu[l].id), pu)]
 			var ca: int = Gear.def(str(e.helmet.id)).lvl if e.helmet != null else 0
 			var ch: int = Gear.def(str(e.vest.id)).lvl if e.vest != null else 0
 			if maxi(ca, ch) < 6 and absi(ca - ch) > (2 if ca == 1 else 1) or k >= 2 and (ca == 0 or ch == 0):      # el reglamentario va con Sombra y con Asalto; lo NEGRO (6), con cualquiera
@@ -68,6 +77,7 @@ func _ready() -> void:
 		ok(mal == "", "%s: todo se vende y combina %s" % [EQ.NOMBRE[k], mal])
 		ok(suma / 240 > antes * (1.5 if antes > 0 else 0.0), "%s: vale $%d en promedio · sin protección %d%% · %s" % [EQ.NOMBRE[k], suma / 240, sin * 100 / 240, ", ".join(ej)])
 		antes = suma / 240
+		ok(k < 4 or lleva.cara > 48 and lleva.cara < 180 and lleva.cuello > 60, "%s: careta %d %% · cuello %d %% · ingle %d %%" % [EQ.NOMBRE[k], lleva.cara * 100 / 240, lleva.cuello * 100 / 240, lleva.ingle * 100 / 240])
 	# el novato encuentra un cuerpo con cosas buenas
 	b.grado = 0
 	EQ.vestir(b, 0.0, rng)
@@ -85,10 +95,19 @@ func _ready() -> void:
 	ok(b.arma == "m4a1" and b.piezas.get("mira") == "mira_holo", "el novato agarra el fusil (%s) y suelta la pistola" % b.arma)
 	ok(e.vest != null and e.helmet != null and e.pack != null and e.extra.size() == 1 and b.lugares == 30, "se pone chaleco, casco, mochila y cubre ingle")
 	ok(b.bala == "ap", "carga las balas que le sirven (%s)" % b.bala)
-	ok(EQ.falta(b) <= 0.11 and f0 > 0.9, "ya no le falta nada (%.2f → %.2f) · valía $%d y ahora $%d" % [f0, EQ.falta(b), antes_v, EQ.valor(b)])
+	ok(EQ.falta(b) <= 0.32 and EQ.falta(b) > 0.0 and f0 > 0.9, "le falta mucho menos, y sigue buscando algo mejor (%.2f → %.2f) · valía $%d y ahora $%d" % [f0, EQ.falta(b), antes_v, EQ.valor(b)])
 	e.vest.dur = 20.0
 	b._guardar_de(p.botin.cuerpo(b.pos(), "prueba2", [["eq_vest_2", 1, 70.0], ["w_shotgun_1", 1]]))
 	ok(str(e.vest.id) == "vest_2" and b.arma == "m4a1", "cambia uno roto por uno sano más barato, y no baja de arma")
+	for q in [["eq_helmet_3", 1, 90.0], ["eq_cuello_4", 1, 35.0]]:                # va mejorando pieza por pieza: casco mejor, cuello, careta, y la careta por una mejor
+		b._guardar_de(p.botin.cuerpo(b.pos(), "p", [q]))
+	var f1: float = EQ.falta(b)
+	b._guardar_de(p.botin.cuerpo(b.pos(), "p", [["eq_cara_1", 1]]))
+	b._guardar_de(p.botin.cuerpo(b.pos(), "p", [["eq_cara_4", 1, 40.0]]))
+	b._guardar_de(p.botin.cuerpo(b.pos(), "p", [["eq_cara_5", 1, 75.0]]))
+	b._guardar_de(p.botin.cuerpo(b.pos(), "p", [["eq_vest_4", 1, 130.0], ["eq_gorro_1", 1]]))
+	var lo: Array = e.extra.map(func(z): return str(z.id))
+	ok(str(e.helmet.id) == "helmet_3" and str(e.vest.id) == "vest_4" and lo.has("cara_5") and not lo.has("cara_4") and not lo.has("cara_1") and lo.has("cuello_4") and EQ.falta(b) < f1, "mejora a medida que explora: %s, %s, %s (le falta %.2f)" % [e.helmet.id, e.vest.id, ", ".join(lo), EQ.falta(b)])
 	if a.size() > 1:
 		await _foto(g, p, gente, rng, a[1], sem)
 	print("GRADOS %d fallas" % fallas)

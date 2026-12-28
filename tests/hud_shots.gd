@@ -44,6 +44,27 @@ func _ready() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 	await foto(out, "2_golpes")
+	if riv:                                                        # se lo frena el casco y la bala sale desviada; sin marca: se oye
+		var f: Vector3 = y.aim_world()
+		for k in ["helmet_3", "cara_5", "cuello_5", "vest_4"]:
+			riv.armor[str(Gear.def(k).kind)] = Gear.piece(k)
+		riv.health = riv.max_health
+		preload("res://systems/actor/equipo.gd").vestir(riv, preload("res://systems/actor/equipo.gd").de_piezas(riv.armor.values()))
+		for i in 50: await get_tree().process_frame
+		var h: Vector3 = riv.skel.global_transform * riv.skel.get_bone_global_pose(riv.skel.find_bone("mixamorig_Head")).origin + Vector3(0, 0.15, 0)
+		var de: Vector3 = y.global_position + Vector3(0, 1.55, 0)
+		preload("res://systems/map/c90_shots.gd").fire(get_tree(), de, h - de, 28.0, y, y.hitbox_rids(), {"cal": 5.7})
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await foto(out, "2b_frena")
+		for i in 40: await get_tree().process_frame
+		y.health = y.max_health                                    # y ahora a vos: te pega en la placa. Sacudón y borde rojo, sin herida
+		y.armor["vest"] = Gear.piece("vest_4")
+		var p: Vector3 = y.skel.global_transform * y.skel.get_bone_global_pose(y.skel.find_bone("mixamorig_Spine2")).origin
+		preload("res://systems/map/c90_shots.gd").fire(get_tree(), p + f * 0.55, -f, 28.0, riv, riv.hitbox_rids(), {"cal": 5.7})
+		print("LA FRENÓ: vida %.0f de %.0f · heridas %d · placas %.0f y %.0f" % [y.health, y.max_health, y.injuries.bleeds.size(), y.armor.vest.get("df", -1), y.armor.vest.get("dt", -1)])
+		for i in 3: await get_tree().process_frame
+		await foto(out, "2c_me_frena")
 	g._toggle_panel()
 	for i in 4: await get_tree().process_frame
 	await foto(out, "3_pausa")

@@ -219,7 +219,9 @@ static func en_mano(a, id: String) -> BoneAttachment3D:
 
 ## Lo que se vende de un lugar.
 static func en_venta(k: String) -> Array:
-	return Gear.data().keys().filter(func(i): return not str(i).begins_with("_") and str(Gear.def(str(i)).kind) == k and int(Gear.def(str(i)).get("price", 0)) > 0 and int(Gear.def(str(i)).get("lvl", 1)) < 6)
+	var l: Array = Gear.data().keys().filter(func(i): return not str(i).begins_with("_") and str(Gear.def(str(i)).kind) == k and int(Gear.def(str(i)).get("price", 0)) > 0 and int(Gear.def(str(i)).get("lvl", 1)) < 6)
+	l.sort_custom(func(x, y): return int(Gear.def(str(x)).price) < int(Gear.def(str(y)).price))      # de la más barata a la más cara
+	return l
 
 static func es_fija(id: String) -> bool:
 	return bool(Gear.def(id).get("fijo", false))
@@ -251,7 +253,9 @@ static func choca(k: String, id: String, puestas: Dictionary) -> String:
 		return "Ese casco tapa las orejas: los auriculares no entran"
 	var ca := id if k == "cara" else (str(puestas.cara.id) if puestas.get("cara") is Dictionary else "")
 	if k in ["cara", "helmet"] and careta(ca) and not c in CON_CARETA:
-		return "Ese casco ya cubre la cara: no lleva careta" if c in ["helmet_6", "helmet_7"] else "La careta va prendida a un casco con riel: Vigía, táctico o el NEGRO"
+		if k == "helmet":
+			return "Primero sacate la careta: " + ("ese casco ya trae la suya" if c in ["helmet_6", "helmet_7"] else "en ese casco no se prende")
+		return "Tu casco ya cubre la cara: no lleva careta" if c in ["helmet_6", "helmet_7"] else "La careta va prendida a un casco con riel: Vigía, táctico o el NEGRO"
 	if ca == "cara_6" and (k == "cara" and (puestas.get("ojos") is Dictionary or puestas.get("noche") is Dictionary) or k in ["ojos", "noche"]):
 		return "La Cúpula cubre los ojos: no entran lentes ni visión nocturna"
 	var b := str(puestas.bolsa.id) if puestas.get("bolsa") is Dictionary else FIJAS.bolsa
@@ -283,7 +287,8 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 	for k in LUGARES:
 		if q.get(k) is Dictionary:
 			var d := Gear.def(str(q[k].id))
-			if k != "guilli":                                    # las tiras van aparte (abajo)
+			var suelta: bool = k == "cara" and careta(str(q[k].id)) and not (q.get("helmet") is Dictionary and str(q.helmet.id) in CON_CARETA)      # le sacaron el casco: la careta no queda en el aire
+			if k != "guilli" and not suelta:                    # las tiras van aparte (abajo)
 				l.append(con_modelo(str(d.get("malla", ""))))
 			if COLOR_DE.has(k):
 				col[COLOR_DE[k]] = str(q[k].get("col", "")) if str(q[k].get("col", "")) != "" else t

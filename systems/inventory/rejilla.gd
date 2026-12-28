@@ -145,7 +145,7 @@ static func _retiradas() -> void:
 			Profile.worn[k] = Gear.piece(EQUIPO.FIJAS[k])
 		elif EQUIPO.es_fija(str(Profile.worn[k].id)):
 			Profile.worn[k].dur = float(Gear.def(EQUIPO.FIJAS[k]).dur)          # el de entrada te lo dan sano cada vez
-	for k in ["oidos", "noche", "bolsa"]:
+	for k in ["cara", "ojos", "oidos", "noche", "bolsa"]:
 		if Profile.worn.get(k) is Dictionary and EQUIPO.choca(k, str(Profile.worn[k].id), Profile.worn) != "":
 			Profile.gear.append(Profile.worn[k])
 			Profile.worn.erase(k)

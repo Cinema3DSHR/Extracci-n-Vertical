@@ -119,7 +119,7 @@ static func elegir_pieza(k: String, q) -> void:
 	_eq()[k] = {"id": str(q.id), "dur": float(q.dur)} if q is Dictionary else null
 	_listo()
 
-## Lo que se le ve puesto: lo elegido y tu camuflaje. Lo que no va junto (auriculares con el casco reglamentario) se queda afuera.
+## Lo que se le ve puesto: lo elegido y tu camuflaje. Lo que no va junto (auriculares con el casco reglamentario, careta sin casco con riel) se queda afuera.
 static func vestido() -> Dictionary:
 	var o := {}
 	for k in EQUIPO.LUGARES:
@@ -129,7 +129,7 @@ static func vestido() -> Dictionary:
 	for k in EQUIPO.FIJAS:
 		if not o.has(k):
 			o[k] = fija(k)
-	for k in ["oidos", "noche", "bolsa"]:
+	for k in ["cara", "ojos", "oidos", "noche", "bolsa"]:
 		if o.has(k) and EQUIPO.choca(k, str(o[k].id), o) != "":
 			o.erase(k)
 	return EQUIPO.de_piezas(o.values(), EQUIPO.traje())
@@ -263,7 +263,11 @@ static func proteger_otro(a) -> void:
 			_de_quien = pa
 			_conjuntos = []
 		if _conjuntos.size() < CONJUNTOS:
-			_conjuntos.append({"helmet": f[1].pick_random(), "vest": f[2].pick_random(), "cara": "cara_%d" % (1 + randi() % 3) if randf() < 0.5 else "", "ojos": "ojos_1" if randf() < 0.35 else ""})
+			var ca: String = f[1].pick_random()
+			var cu := "cara_%d" % (1 + randi() % 3) if randf() < 0.5 else ""
+			if ca in EQUIPO.CON_CARETA and randf() < 0.35:
+				cu = "cara_4" if randf() < 0.6 else "cara_5"
+			_conjuntos.append({"helmet": ca, "vest": f[2].pick_random(), "cara": cu, "cuello": "cuello_4" if int(f[0]) >= 7 and randf() < 0.3 else "", "ojos": "ojos_1" if randf() < 0.35 else ""})
 			a.set_meta("le_toco", _conjuntos[-1])
 		else:
 			a.set_meta("le_toco", _conjuntos.pick_random())
@@ -272,7 +276,7 @@ static func proteger_otro(a) -> void:
 	for k in c_:
 		if c_[k] != "":
 			l.append(Gear.piece(c_[k]))                          # sin estrenar cada vez que vuelve
-			if k in ["helmet", "vest"] and PROTE.frena(l[-1]):
+			if PROTE.frena(l[-1]):
 				a.armor[k] = l[-1]
 	var c: Array = BANDOS.get(int(a.team), [])
 	if c.is_empty():                                             # todos contra todos: cada uno a su gusto

@@ -49,18 +49,20 @@ static func fuerza(info: Dictionary) -> float:
 static func _a(c: Array, punta: String, d: float) -> float:
 	return float(c[0]) + float(PUNTA.get(punta, 0.0)) * (0.5 if float(c[0]) < 2.0 else 1.0) + QUEMARROPA * clampf((6.0 - d) / 4.0, 0.0, 1.0) - maxf(d - 3.0, 0.0) * float(c[1])
 
-## LO QUE DICE LA TIENDA, sacado de la misma cuenta: qué hace esa pieza, sana, contra esa bala. [0 la frena · 1 la frena desde tantos metros · 2 sólo te salva del primer tiro · 3 pasa, metros]
-const LEJOS_M := 45.0
-static func contra(id: String, cal: String, punta := "std", fza := []) -> Array:
-	var cl := float(CLASE.get(id, 0.0))
+## LO QUE DICE LA TIENDA, sacado de la misma cuenta: qué hace esa pieza, con la vida que le queda, contra esa bala. [0 la frena · 1 la frena desde tantos metros · 2 sólo te salva del primer tiro · 3 pasa, metros]
+const LEJOS_M := 30.0          ## más lejos que eso, adentro de un edificio, da lo mismo
+static func contra(id: String, cal: String, punta := "std", fza := [], parte := 1.0, vida := 1.0) -> Array:
+	var cl := float(CLASE.get(id, 0.0)) * parte * (0.62 + 0.38 * vida)
 	var c: Array = fza if not fza.is_empty() else CALIBRE.get(cal, [1.3, 0.02])
-	var x := _a(c, punta if fza.is_empty() else "std", 3.0) - cl
-	if x <= 0.0:
+	if not fza.is_empty():
+		punta = "std"
+	if _a(c, punta, 3.0) <= cl:
 		return [0, 0]
-	var x6 := _a(c, punta if fza.is_empty() else "std", 6.0) - cl
-	if x6 / maxf(float(c[1]), 0.001) + 6.0 <= LEJOS_M:
-		return [1, maxi(ceili(x6 / float(c[1]) + 6.0), 4)]
-	return [2 if x6 <= AGUANTA else 3, 0]
+	var d := (_a(c, punta, 6.0) - cl) / maxf(float(c[1]), 0.001) + 6.0
+	if d <= LEJOS_M:
+		return [1, maxi(ceili(d), 4)]
+	var x := _a(c, punta, 12.0) - cl
+	return [2 if x <= AGUANTA and (vida >= SANA or vida * float(Gear.def(id).get("dur", 60.0)) >= 30.0 * (0.95 + 2.2 * x)) else 3, 0]
 
 static var _cals := {}
 static func _cal(id: String) -> String:
@@ -269,4 +271,6 @@ static func estado(a) -> Dictionary:
 			o["lado"] = maxf(o.df, o.dt) if q is Dictionary and COSTADO.has(str(q.id)) else -1.0
 		else:
 			o[k] = float(q.get("dur", 0.0)) / m if q is Dictionary else -1.0
+	if o.cara < 0.0 and a.armor.get("helmet") is Dictionary and str(a.armor.helmet.id) == "helmet_7":      # trae la visera puesta
+		o.cara = o.helmet
 	return o

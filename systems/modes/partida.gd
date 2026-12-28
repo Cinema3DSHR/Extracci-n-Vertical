@@ -289,6 +289,8 @@ func _crear_cuerpo(b) -> void:
 		a.add_to_group("enemies")
 	a.died.connect(func(info: Dictionary): _murio(b, info))
 	a.damaged.connect(func(info: Dictionary):
+		if int(info.get("freno", -1)) == 2:
+			b.dolio(info)
 		if yo != null and is_instance_valid(yo.a) and info.get("shooter") == yo.a:
 			ESP.pego(yo.a, info))
 	if medallas != null:

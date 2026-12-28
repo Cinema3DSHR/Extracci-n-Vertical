@@ -379,6 +379,13 @@ func boca(k: int, e: int) -> Vector3:
 			if q.k == k + 1 and not l.any(func(p): return Vector2(p.x - q.p.x, p.z - q.p.z).length() < 1.5):
 				var pie := Vector3(q.p.x, k * ALTO, q.p.z)
 				l.append(nav.punto(nav.cerca(pie)) if nav.cerca(pie) >= 0 else pie)
+		var pisa := l.filter(func(p): return nav.cerca(p) >= 0)      # una llegada del entrepiso del subte daba al aire: el grupo que entraba por ahí quedaba flotando toda la partida
+		if pisa.is_empty():                                    # ninguna sirve: un paso cualquiera de ese piso
+			for s in planta(k):
+				for c in s.get_meta("cruces", []):
+					pisa.append(s.xf * (s.mod.nav.p as PackedVector3Array)[c[1]])
+		if not pisa.is_empty():
+			l = pisa
 		l.sort_custom(func(a, b): return a.z < b.z)
 		if l.is_empty():
 			l.append(Vector3(-2.4, k * ALTO, -11.0))

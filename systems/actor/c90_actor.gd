@@ -1851,6 +1851,12 @@ func _react(info: Dictionary, amount: float) -> void:
 	var zone := str(info.get("zone", "torso"))
 	var k := clampf(amount / 45.0, 0.08, 0.45) * mej.aguante
 	_flinch += Vector3(cos(deg_to_rad(deg)) * k, 0.0, -sin(deg_to_rad(deg)) * k)
+	if int(info.get("freno", -1)) == 2:                          # no entró, pero el golpe es el mismo: el cuerpo lo acusa igual que si hubiera entrado
+		var g := clampf(float(info.get("damage", 20.0)) / 45.0, 0.3, 0.8) * mej.aguante
+		_flinch += Vector3(cos(deg_to_rad(deg)) * g, 0.0, -sin(deg_to_rad(deg)) * g) * (0.9 if zone in ["head", "neck"] else 0.6)
+		if zone in ["head", "neck"] and weapon() != null and _proc.is_empty() and _action_anim == "":      # en el casco, la cabeza se va para atrás
+			_action("lab_d_prone_hit" if posture == "prone" else "hit_small", 1.35)
+		return
 	var big := amount > 28.0 or (zone in ["head", "neck"] and amount > 12.0)
 	if not big or not _proc.is_empty() or _action_anim in ["throw_grenade", "getting_up"]:
 		return
@@ -1969,6 +1975,9 @@ func _armor_absorb(zone: String, amount: float, info: Dictionary) -> float:
 			Blood.instance.muda = true
 		HUMO.pega("placa" if dura else "tela", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 0.9)      # (antes, chispas)
 		stunned = maxf(stunned, 0.45 if cabeza else 0.12)
+		var q = info.get("shooter")
+		if q is Actor and is_instance_valid(q) and not q.is_player:      # el rival que tira se da cuenta de que ahí no le entra (bot_tactico._adonde)
+			q.set_meta("frenadas", int(q.get_meta("frenadas", 0)) + 1)
 	if not is_player:
 		ESPACIO.sonar("casco_frena" if cabeza and dura else ("placa_frena" if dura else "imp_chaleco"), p, -3.0 if fr == 2 else -9.0, 1.0, 6.0, self)
 	if info.has("rota"):

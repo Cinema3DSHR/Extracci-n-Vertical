@@ -512,8 +512,8 @@ func _elegir_mueble(k: int, aca := false) -> Variant:
 		if c.k != k or _vistos.has(c) or c.t == "entrega" or c.items.is_empty() or (c.get("quien") != null and c.quien != self and c.quien.vivo):
 			continue
 		var d: float = p.distance_to(c.p)
-		if d < 11.0 and torre.ambiente(c.p)[1] == am and c.inst == mio and not esc.tomado(self, c.p):
-			var v: float = 13.0 * (0.5 + q.codicia) - d * 0.5
+		if d < 11.0 + 12.0 * falta and torre.ambiente(c.p)[1] == am and c.inst == mio and not esc.tomado(self, c.p):
+			var v: float = 13.0 * (0.5 + q.codicia) + (float(EQ.DONDE.cuerpo) * falta if c.t == "cuerpo" else 0.0) - d * 0.5      # un caído lleva puesto justo lo que a uno le falta
 			if v > mv:
 				mv = v
 				mejor = c
@@ -902,6 +902,14 @@ func _guardar_de(c: Dictionary) -> void:
 				l.erase(it)
 				eqp.extra.append(q)
 				m.anota("se pone algo mejor")
+				m._ponerle(self, m._tela_de(self))
+			elif k in ["cuello", "ingle", "cara"] and eqp.extra.any(func(z): return str(Gear.def(str(z.id)).kind) == k and EQ.aguanta(q) > EQ.aguanta(z) + 0.2):
+				l.erase(it)
+				m.anota("se pone algo mejor")
+				for z in eqp.extra:
+					if str(Gear.def(str(z.id)).kind) == k:
+						l.append(m.LLEVAR.suelta(z))
+				EQ._cambia(eqp.extra, q)
 				m._ponerle(self, m._tela_de(self))
 			elif eqp.has(k) and EQ.aguanta(q) > EQ.aguanta(eqp[k]) + 0.2:
 				l.erase(it)

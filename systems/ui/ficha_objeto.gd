@@ -7,6 +7,7 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const ENCARGOS := preload("res://systems/modes/encargos.gd")
+const FRENA := preload("res://systems/ui/frena_ui.gd")
 const QUE := {
 	"bandage": "Para la sangre: la vida deja de bajar y se queda donde está. No repone vida. En el cuello sólo la frena. De pie, 2,4 s.",
 	"torniquete": "Lo más rápido para un brazo o una pierna: 1,7 s, de pie, y ese miembro no vuelve a sangrar. No repone vida.",
@@ -56,6 +57,8 @@ func _armar() -> void:
 	if _e.is_empty():
 		if _av == "":
 			add_child(_parrafo(nada, K.SUAVE, 16))
+			add_child(_parrafo("LO QUE LLEVÁS PUESTO, CONTRA UN FUSIL COMÚN", K.SUAVE, 13))
+			add_child(FRENA.nuevo(FRENA.cuerpo(Profile.worn)))
 		return
 	var d: Array = _e.txt if _e.has("txt") else datos(_e)
 	var t := K.texto(d[0], 21, K.TEXTO, 700)
@@ -69,6 +72,11 @@ func _armar() -> void:
 		add_child(_parrafo(d[1], RUI.COL[RUI.nivel_e(_e)].lightened(0.25), 15))
 	if d[2] != "" and _av == "":
 		add_child(_parrafo(d[2], K.SUAVE, 15))
+	if _av == "":
+		for q in FRENA.de(("eq_" if str(_e.get("t", "")) in ["gear", "worn"] else "") + str(_e.get("id", "")), float(_e.get("dur", -1.0))):
+			if q[0] != "":
+				add_child(_parrafo(q[0], K.SUAVE, 13))
+			add_child(FRENA.nuevo(q[1]))
 	var aire := Control.new()
 	aire.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(aire)
@@ -106,8 +114,6 @@ static func datos(e: Dictionary) -> Array:
 		if "@" in id:
 			e = {"dur": float(id.get_slice("@", 1))}
 		var p := []
-		if float(g.get("prot", 0)) > 0.0:
-			p.append("frena %d %%" % int(float(g.prot) * 100.0))
 		if float(g.get("dur", 0)) > 0.0:
 			p.append("aguanta %d de %d" % [int(e.get("dur", g.dur)), int(g.dur)])
 		if int(g.get("slots", 0)) > 0:

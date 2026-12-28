@@ -1,6 +1,8 @@
 extends Control
 ## LO QUE SE SIENTE AL PEGAR Y AL RECIBIR (en todos los mapas y modos):
-##  * marca de impacto en el lugar exacto donde pegó la bala: blanca al cuerpo, ámbar a la cabeza, roja al abatir, celeste y cerrada si lo frenó la protección, con su sonido;
+##  * marca de impacto en el lugar exacto donde ENTRÓ la bala: blanca al cuerpo, ámbar a la cabeza, roja al abatir, con su sonido. Si se la frenó la protección no hay
+##    marca ni dibujito (dueño 28/12/2026: «no pongas escuditos ni nada de eso»): se escucha contra qué pegó, y el que la recibió acusa el golpe;
+##  * cuando te pegan, el borde se pone rojo un instante, entre o no entre la bala;
 ##  * arco que señala de qué lado te tiraron, y la vista que se sacude para el lado contrario;
 ##  * con poca vida, marco rojo fino que late y el corazón de fondo.
 ## Sólo líneas: nada transparente a pantalla completa. Lo crea c90_game. Sin class_name (paquete de código).
@@ -12,7 +14,9 @@ var _arcos: Array = []                      ## [posición del que tiró, edad, f
 var _busca := 0.0
 var _late := 0.0
 var _vida := 1.0
-const DURA := [0.16, 0.24, 0.42, 0.20]
+const DURA := [0.16, 0.24, 0.42]
+var _rojo := 0.0                            ## el golpe recibido recién (1 → 0)
+var _pinto := false
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -42,7 +46,8 @@ func _process(dt: float) -> void:
 		if _late <= 0.0:
 			_late = lerpf(0.62, 1.0, v / 0.35)
 			Sfx.play_ui("heartbeat", lerpf(-7.0, -15.0, v / 0.35))
-	if antes > 0 or v < 0.35 or _vida < 0.35:
+	_rojo = maxf(_rojo - dt / 0.45, 0.0) if _rojo > 0.0 else 0.0
+	if antes > 0 or v < 0.35 or _vida < 0.35 or _rojo > 0.0 or _pinto:
 		queue_redraw()
 	_vida = v
 
@@ -57,13 +62,14 @@ func _pego(info: Dictionary, victima) -> void:
 		if str(info.get("type", "")) in ["bullet", "fragment"]:            # se siente adentro del chaleco (o del casco), no como un tiro ajeno
 			var f := clampf(float(info.get("final_damage", 20.0)) / 40.0, 0.3, 1.0)
 			if int(info.get("freno", -1)) == 2:                     # lo frenó: el golpe adentro, el zumbido si fue el casco y el aire que falta
-				Sfx.play_ui("me_dan_casco" if str(info.get("pieza", "")) == "helmet" else "me_dan", -1.0)
+				Sfx.play_ui("me_dan_casco" if str(info.get("pieza", "")) in ["helmet", "cara"] else "me_dan", -1.0)
 				if randf() < 0.5:
 					Sfx.play_ui("breath_fast", -12.0)
 			else:
 				Sfx.play_ui("imp_cuerpo", lerpf(-8.0, -2.0, f))
 			if info.has("rota"):
 				Sfx.play_ui("placa_rota", -2.0)
+		_rojo = maxf(_rojo, 0.8 if int(info.get("freno", -1)) == 2 else 1.0)
 		if str(info.get("type", "")) != "fall":
 			for m in _arcos:
 				if (m[0] as Vector3).distance_to(de) < 3.0:
@@ -80,13 +86,16 @@ func _pego(info: Dictionary, victima) -> void:
 		return
 	var cabeza: bool = str(info.get("zone", "")) in ["head", "neck"]
 	var frenada := int(info.get("freno", -1)) == 2
-	var clase := 2 if bool(info.lethal) else (3 if frenada else (1 if cabeza else 0))
+	if frenada and not bool(info.lethal):                            # sólo se oye: chapa en el casco, placa en el chaleco, seco en la tela
+		Sfx.play_ui(("casco_frena" if str(info.get("pieza", "")) in ["helmet", "cara"] else "placa_frena") if bool(info.get("dura", true)) else "imp_chaleco", -5.0)
+		if info.has("rota"):
+			Sfx.play_ui("placa_rota", -4.0)
+		return
+	var clase := 2 if bool(info.lethal) else (1 if cabeza else 0)
 	_marcas.append([info.get("point", victima.global_position + Vector3.UP * 1.2), clase, 0.0])
 	if _marcas.size() > 6:
 		_marcas.pop_front()
-	Sfx.play_ui("hitmarker", -9.0 if clase in [0, 3] else -5.0, [1.0, 1.25, 0.8, 0.62][clase])
-	if frenada:
-		Sfx.play_ui("casco_frena" if str(info.get("pieza", "")) == "helmet" else "placa_frena", -10.0)
+	Sfx.play_ui("hitmarker", -9.0 if clase == 0 else -5.0, [1.0, 1.25, 0.8][clase])
 	if info.has("rota"):
 		Sfx.play_ui("placa_rota", -5.0)
 
@@ -99,10 +108,10 @@ func _draw() -> void:
 			continue
 		var c := cam.unproject_position(m[0])
 		var t: float = m[2] / DURA[m[1]]
-		var col: Color = [Color.WHITE, K.FUERTE, K.ROJO, K.AZUL][m[1]]
+		var col: Color = [Color.WHITE, K.FUERTE, K.ROJO][m[1]]
 		var a := 1.0 - t * t
-		var r0: float = lerpf(5.0, 9.0, t) + (m[1] * 1.5 if m[1] < 3 else 0.0)
-		var r1: float = r0 + (8.0 + m[1] * 3.0 if m[1] < 3 else 6.0)
+		var r0: float = lerpf(5.0, 9.0, t) + m[1] * 1.5
+		var r1: float = r0 + 8.0 + m[1] * 3.0
 		for i in 4:
 			var u := Vector2.from_angle(PI * 0.25 + i * PI * 0.5)
 			draw_line(c + u * r0, c + u * r1, Color(0, 0, 0, a * 0.7), 4.5)
@@ -120,6 +129,10 @@ func _draw() -> void:
 			var p := o + Vector2.from_angle(ang) * 163.0
 			var n := Vector2.from_angle(ang + PI * 0.5)
 			draw_colored_polygon(PackedVector2Array([p + n * 8.0, p - n * 8.0, p + Vector2.from_angle(ang) * 12.0]), Color(K.ROJO, al))
+	_pinto = _rojo > 0.0
+	if _pinto:                                                     # sólo el borde: nada transparente sobre la pantalla entera
+		for i in 9:
+			draw_rect(Rect2(Vector2.ONE * (i * 7.0 + 3.5), size - Vector2.ONE * (i * 14.0 + 7.0)), Color(0.85, 0.05, 0.04, _rojo * 0.62 * (1.0 - i / 9.0)), false, 7.0)
 	if _vida < 0.35 and _vida > 0.0:
 		var f := (1.0 - _vida / 0.35) * (0.45 + 0.35 * clampf(_late * 2.0 - 0.6, 0.0, 1.0))
 		for i in 4:

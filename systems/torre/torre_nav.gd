@@ -73,6 +73,11 @@ func cerca(q: Vector3) -> int:
 	if s == null:
 		return -1
 	var j: int = s.mod.cerca(s.inv * q)
+	if j < 0 and s.piso > 0 and q.y < s.piso * t.ALTO - 0.15:      # en los últimos escalones, y arriba no hay piso tan cerca: es la escalera de abajo (un grupo quedaba ahí clavado para siempre)
+		for o in t.planta(s.piso - 1):
+			j = o.mod.cerca(o.inv * q)
+			if j >= 0:
+				return o.i * BASE + j
 	if j < 0:                                             # en el borde entre dos módulos: el vecino
 		for o in t.planta(s.piso):
 			if o != s:

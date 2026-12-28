@@ -8,6 +8,7 @@ extends RefCounted
 ## Sin class_name (paquete de código).
 const PZ := preload("res://systems/actor/piezas.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 enum {NUEVO, PRINCIPIANTE, NORMAL, VETERANO, CHETADO}
 const NOMBRE := ["recién empieza", "principiante", "normal", "veterano", "chetado"]
 ## arma: precio desde y hasta por clase · prot: casco y chaleco · uso: cuánto le queda a lo que lleva puesto · plata: lo que gastó en piezas
@@ -125,6 +126,14 @@ static func _pieza(id: String, u: Array, rng: RandomNumberGenerator) -> Dictiona
 	q.dur = roundf(float(q.dur) * rng.randf_range(u[0], u[1]))
 	return q
 
+## Pone la pieza en su lugar, en vez de la que hubiera.
+static func _cambia(ex: Array, q: Dictionary) -> void:
+	var k := str(Gear.def(str(q.id)).kind)
+	for i in range(ex.size() - 1, -1, -1):
+		if str(Gear.def(str(ex[i].id)).kind) == k:
+			ex.remove_at(i)
+	ex.append(q)
+
 ## Todo lo que lleva: deja puesto el arma, las piezas, las balas, la protección, la mochila y lo que carga encima. `c` de 0 a 1: qué tan alto es el contrato.
 static func vestir(b, c: float, rng: RandomNumberGenerator) -> void:
 	var g: Dictionary = G[b.grado]
@@ -154,24 +163,32 @@ static func vestir(b, c: float, rng: RandomNumberGenerator) -> void:
 		if rng.randf() < p_:
 			ex.append(_pieza(id, g.uso, rng))
 	var bien: float = [0.0, 0.10, 0.25, 0.55, 0.90][b.grado]
-	con.call("ingle_%d" % [1, 1, rng.randi_range(1, 2), rng.randi_range(1, 3), 4][b.grado], bien * 0.7 + c * 0.1)
-	con.call("cara_%d" % rng.randi_range(1, 3), 0.45)
+	con.call("ingle_%d" % [1, 1, rng.randi_range(1, 2), rng.randi_range(1, 4), rng.randi_range(4, 5)][b.grado], bien * 0.7 + c * 0.1)
 	var cas: String = CASCO[casco]                                  # cada uno elige: hay varios cascos de cada nivel (dueño 27/12/2026)
 	if casco == 2 or (casco == 3 and rng.randf() < 0.35):
 		cas = "helmet_5" if rng.randf() < 0.6 else cas
 	elif casco >= 4:
-		cas = ["helmet_3", "helmet_6", "helmet_7"][rng.randi() % 3]
+		cas = ["helmet_3", "helmet_3", "helmet_6", "helmet_7"][rng.randi() % 4]
 	var chaleco := "vest_%d" % chal
-	con.call("cuello_2", [0.0, 0.0, 0.03, 0.14, 0.40][b.grado])
-	con.call("ojos_%d" % (rng.randi_range(2, 5) if b.grado >= NORMAL and rng.randf() < 0.5 else 1), 0.15 + bien * 0.4)
-	if cas != "helmet_1":
+	con.call(["cuello_4", "cuello_4", "cuello_4", "cuello_2", "cuello_5" if rng.randf() < 0.5 else "cuello_2"][b.grado], [0.0, 0.0, 0.10, 0.22, 0.45][b.grado])
+	# la cara: careta si el casco la lleva y le alcanzó la plata (la mitad de los mejores: siempre queda a quién pegarle ahí); si no, a veces un pañuelo
+	var cu := ""
+	if cas in EQUIPO.CON_CARETA and rng.randf() < [0.0, 0.0, 0.12, 0.28, 0.50][b.grado]:
+		cu = "cara_4" if b.grado == NORMAL else ["cara_4", "cara_5", "cara_6"][rng.randi() % (2 if b.grado == VETERANO else 3)]
+	con.call(cu if cu != "" else "cara_%d" % rng.randi_range(1, 3), 1.0 if cu != "" else 0.45)
+	if cu != "cara_6":
+		con.call("ojos_%d" % (rng.randi_range(2, 5) if b.grado >= NORMAL and rng.randf() < 0.5 else 1), 0.15 + bien * 0.4)
+	if not cas in EQUIPO.TAPA_OREJAS:
 		con.call("oidos_%d" % (2 if b.grado == CHETADO and rng.randf() < 0.35 else 1), bien * 0.8)
 	if b.grado == CHETADO and rng.randf() < 0.04 + 0.05 * c:        # uno cada tanto trae algo NEGRO: es la única forma de quitárselo a alguien
-		match rng.randi() % 3:
+		match rng.randi() % 4:
 			0: cas = "helmet_8"
 			1: chaleco = "vest_6"
-			2: ex.append(_pieza("cuello_3", g.uso, rng))
-	if cas == "helmet_3":
+			2: _cambia(ex, _pieza("cuello_3", g.uso, rng))
+			3:
+				cas = "helmet_3"
+				_cambia(ex, _pieza("cara_7", g.uso, rng))
+	if cas == "helmet_3" and cu != "cara_6":
 		con.call("noche_1", 0.25 if b.grado == CHETADO else 0.06)
 	con.call("guilli_%d" % rng.randi_range(1, 6), (0.22 if b.perso in CALLADOS else 0.03) if b.grado >= NORMAL else 0.0)      # los que esperan escondidos
 	con.call("bolsa_%d" % ([1, 2, 3, 4, 5][b.grado] if ci >= 3 else [1, 2, 3, 3, 3][b.grado]), 1.0 if b.grado > NUEVO else 0.0)
@@ -197,8 +214,8 @@ static func aguanta(q) -> float:
 	if q == null:
 		return 0.0
 	var d := Gear.def(str(q.id))
-	if str(d.kind) == "helmet" and float(d.get("dur", 0.0)) <= 0.0:
-		return 0.05                                              # un sombrero no aguanta nada
+	if str(d.kind) in ["helmet", "cara"] and float(d.get("dur", 0.0)) <= 0.0:
+		return 0.05                                              # un sombrero o una balaclava no aguantan nada
 	return float(d.lvl) * (1.0 if float(d.get("dur", 0.0)) <= 0.0 else 0.25 + 0.75 * float(q.dur) / float(d.dur))
 
 ## Lo que costaría en la tienda todo lo que lleva puesto.
@@ -211,12 +228,19 @@ static func valor(b) -> int:
 			v += int(float(d.get("price", 0)) * (1.0 if float(d.get("dur", 0.0)) <= 0.0 else clampf(float(q.dur) / float(d.dur), 0.1, 1.0)))
 	return v
 
-## De 0 (tiene de todo) a 1 (no tiene nada): el que anda mal armado busca primero donde suele haber armas y equipo.
+## De 0 (tiene de todo, y del bueno) a 1 (no tiene nada): cuanto más le falta, más va primero donde suele haber armas y equipo. Nadie se conforma: con un chaleco
+## común sigue buscando uno mejor, y si se lo rompieron vuelve a buscar (dueño 28/12/2026: «que vaya buscando lo mejor… así mejora a medida que explora el mapa»).
 static func falta(b) -> float:
 	var e: Dictionary = b.get_meta("equipo", {})
 	if e.is_empty():
 		return 0.0
-	var x := 0.4 if str(Firearm.all_stats()[b.arma].get("hold", "rifle")) == "pistol" else 0.0
-	x += 0.25 * (1.0 - clampf(aguanta(e.vest) / 2.0, 0.0, 1.0)) + 0.2 * (1.0 - clampf(aguanta(e.helmet) / 1.5, 0.0, 1.0)) + (0.15 if e.pack == null else 0.0)
+	var x := 0.35 if str(Firearm.all_stats()[b.arma].get("hold", "rifle")) == "pistol" else 0.0
+	x += 0.25 * (1.0 - clampf(aguanta(e.vest) / 4.0, 0.0, 1.0)) + 0.2 * (1.0 - clampf(aguanta(e.helmet) / 3.0, 0.0, 1.0))
+	x += 0.11 * (1.0 - (clampf(float(Gear.def(str(e.pack.id)).slots) / 30.0, 0.0, 1.0) if e.pack != null else 0.0))
+	var tiene := {}
+	for z in e.extra:
+		tiene[str(Gear.def(str(z.id)).kind)] = aguanta(z)
+	for k in ["cuello", "ingle", "cara"]:
+		x += 0.03 * (1.0 - clampf(float(tiene.get(k, 0.0)) / 2.0, 0.0, 1.0))
 	return x
 const DONDE := {"caja_armas": 26.0, "caja_militar": 24.0, "cuerpo": 22.0, "casillero": 9.0, "baul": 9.0, "ropero": 8.0, "cajon": 6.0, "caja_municion": 4.0}

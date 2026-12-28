@@ -164,6 +164,13 @@ func _ready() -> void:
 		print("   %-20s %-10s %-34s entró %4.0f s · piso %2d · revisó %2s · juntó $%5d · bajas %d · %s%s · %s" % [m, q.p, q.par, q.t, q.piso, q.rev, q.v, q.bajas, q.arma, " (cambió)" if q.has("cambio") else "", q.fin if q.fin != "" else "sigue adentro"])
 	for q in trab:
 		print("   trabado: ", q, " ", trab[q])
+	var aire := []
+	for k in range(0, p.torre.plantas + 2):
+		for j in 2:
+			var w: Vector3 = p.torre.boca(k, j)
+			if p.nav.camino(w, p.torre.entradas()[0]).is_empty():
+				aire.append("%d:%s" % [k, w])
+	ok(aire.is_empty(), "toda llegada a un piso tiene suelo y camino %s" % [aire])
 	var tot: int = per.size()
 	var faltan: int = p.gente.filter(func(b): return b != p.yo and b.afuera and b.entra_t > 0.0 and not per.has(b.nombre)).size()
 	ok(tot + faltan >= p.gente.size() - 2, "entraron todos o están por entrar (%d personas, %d por llegar)" % [tot, faltan])

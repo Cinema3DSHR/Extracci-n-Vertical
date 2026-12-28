@@ -49,8 +49,10 @@ static func armar(l: Array, a, info: Dictionary, por, t: float) -> Dictionary:
 		o.seg = snappedf(ver[-1].t - ver[0].t, 0.1)
 	for q in ver.slice(-6):
 		o.golpes.append({"zona": ZONA.get(q.zona, q.zona.to_upper()), "dano": roundi(q.dano), "paso": _paso(q), "bueno": q.freno == 2, "mortal": q == ult and tipo != "bleed"})
-	for k in [["helmet", "CASCO"], ["vest", "CHALECO"], ["cuello", "CUELLO"]]:
+	for k in [["helmet", "CASCO"], ["cara", "CARA"], ["vest", "CHALECO"], ["cuello", "CUELLO"], ["ingle", "INGLE"]]:
 		var p = a.armor.get(k[0])
+		if k[0] in ["cara", "ingle"] and not p is Dictionary:       # sólo si la llevabas: la lista es corta
+			continue
 		if not p is Dictionary:
 			o.piezas.append([k[1], "no llevabas", 0])
 		elif p.has("df") or k[0] == "vest" and p.has("dt"):
@@ -93,7 +95,9 @@ static func _consejo(o: Dictionary, u: Dictionary, ver: Array, a, tipo: String) 
 	if u.tipo == "fire":
 		return "El fuego no se apaga adentro: cruzalo o andá para atrás, pero no te quedes."
 	if u.zona == "head" and u.freno < 0:
-		return "Sin casco que cubra, un tiro a la cabeza alcanza. Hasta uno básico frena una pistola."
+		if a.armor.get("helmet") is Dictionary and not a.armor.get("cara") is Dictionary:
+			return "Te dieron en la cara, abajo del casco. Una careta (va en los cascos con riel) o el Fortaleza la cubren."
+		return "Sin casco que cubra, un tiro a la cabeza alcanza. Hasta uno básico te salva del primero."
 	if u.freno == 0 and u.bala == "ap":
 		return "Tiraba perforantes: contra eso, un chaleco de nivel IV o más… o no dejar que tire primero."
 	if ver.any(func(q): return q.rota in ["df", "dt"]):

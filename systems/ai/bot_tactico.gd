@@ -89,6 +89,31 @@ func destreza(nivel: int) -> void:
 	vista = lerpf(26.0, 44.0, t)
 	pausa_k = lerpf(1.25, 0.7, t)
 	contra_jugador = lerpf(2.1, 1.15, t)
+	se_aviva = 99 if nivel < 4 else roundi(lerpf(6.0, 2.0, t))
+
+## DÓNDE APUNTA: al pecho, hasta que ve que las placas se lo frenan. El que sabe, a los pocos tiros baja a las piernas (o, cada tanto, sube a la cara), si las ve.
+var se_aviva := 99                         ## tiros frenados que necesita para darse cuenta (99 = nunca)
+var _parte := 0                            ## 0 pecho · 1 piernas · 2 cara
+var _parte_de = null
+func _adonde() -> Vector3:
+	if blanco != _parte_de:
+		_parte_de = blanco
+		_parte = 0
+		a.set_meta("frenadas", 0)
+	elif _parte == 0 and int(a.get_meta("frenadas", 0)) >= se_aviva:
+		_parte = 2 if se_aviva <= 3 and randf() < (0.08 if blanco.es_jugador else 0.3) else 1      # (a la cara de una persona, casi nunca: sería morir sin poder hacer nada)
+	if _parte == 0:
+		return blanco.pecho()
+	var p: Vector3 = blanco.ojo() if _parte == 2 else blanco.pos() + Vector3(0, 0.62 if blanco.a.posture == "stand" else 0.36, 0)
+	return p if a.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ojo(), p, 1 | 8 | 16)).is_empty() else blanco.pecho()
+var _al_cuerpo := Vector3.ZERO             ## desde el pecho hasta esa parte (se fija cada vez que corrige la puntería)
+
+## LE DUELE: la placa lo salvó, pero el golpe le corta la ráfaga y le corre la mira; en el casco, bastante más.
+func dolio(info: Dictionary) -> void:
+	var f := 1.0 if str(info.get("pieza", "")) in ["helmet", "cara"] else 0.4
+	_pausa = maxf(_pausa, 0.45 * f)
+	_err += Vector2(randfn(0.0, 0.09), randfn(0.03, 0.05)) * f
+	_err_t = maxf(_err_t, 0.25 * f)
 
 func reiniciar() -> void:
 	blanco = null
@@ -275,9 +300,10 @@ func tick(dt: float) -> void:
 	var tgt := Vector3.ZERO
 	var pit := 0.0
 	if blanco != null and (ve or perdido_t < 1.2):
-		var c: Vector3 = blanco.pecho() if ve else ult + Vector3(0, 1.2, 0)
 		_err_t -= dt
+		var c: Vector3 = blanco.pecho() + _al_cuerpo if ve else ult + Vector3(0, 1.2, 0)
 		if _err_t <= 0.0:
+			_al_cuerpo = _adonde() - blanco.pecho() if ve else Vector3.ZERO
 			_err_t = randf_range(0.18, 0.34)
 			var e: float = lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0)) * (1.0 + a.velocity.length() * 0.18 + blanco.a.velocity.length() * 0.10) * encandilado * a.mej.spread * a.mej.a_spread
 			if blanco.es_jugador:
