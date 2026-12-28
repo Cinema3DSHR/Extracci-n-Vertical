@@ -244,10 +244,10 @@ def carg_tiron():                                                    # base con 
     for s in (-1, 1): cx((s * .0139, 0, -.0040), (.0012, .0420, .0050), "arma3", .0004, fina=True)
 
 # Tercera tanda (dueño 27/12/2026: «necesito más partes para las armas»): miras que se suman en el riel, bocas, camisa ventilada, empuñaduras y culatas
-def mira_micro():                                                    # micro alta sobre torre: se ve por encima de todo
+def mira_micro():                                                    # micro alta sobre torre: se ve por encima de todo (sin vidrios: se mira por adentro)
     garra(.030, 0, .0225, .010); placa([(-.0095, .010), (.0095, .010), (.0062, .0190), (.0062, .0290), (-.0062, .0290), (-.0062, .0190)], .024, "arma", None, .0014); cx((0, 0, .0215), (.0140, .0100, .0080), "hueco", .0016)
     c = (0, 0, .0420); cx((0, 0, .0315), (.0250, .036, .0070), "arma", .0018); hueco_y(.0148, .0122, -.0200, .0220, "arma", c, 30); hueco_y(.0160, .0128, .0140, .0215, "arma3", c, 30); hueco_y(.0156, .0126, -.0215, -.0160, "arma3", c, 30)
-    disco_y(.0122, .0130, "lente_r", c); disco_y(.0122, -.0130, "lente_t", c); perilla((.0140, -.001, .0420), (1, 0, 0), .0088, .0085); perilla((0, .003, .0560), (0, 0, 1), .0064, .0042); texto("MICRO", .0034, T(-.0126, 0, .0315) @ G(-90), "blanco")
+    perilla((.0140, -.001, .0420), (1, 0, 0), .0088, .0085); perilla((0, .003, .0560), (0, 0, 1), .0064, .0042); texto("MICRO", .0034, T(-.0126, 0, .0315) @ G(-90), "blanco")
 def mira_tritio():                                                   # 3,5× de fibra: cuerpo de fundición, fibra colorada arriba y guion de respaldo
     garra(.060, 0, .0225, .010); c = (0, 0, .0390); placa([(-.030, .010), (.030, .010), (.022, .0240), (-.026, .0240)], .0150, "arma", G(90), .0020)
     tubo_y([(.0138, -.0640), (.0160, -.0625), (.0160, -.0420), (.0135, -.0350), (.0140, -.0120), (.0182, .0180), (.0196, .0240), (.0196, .0560), (.0186, .0580)], "arma", c, 32); cx((0, -.006, .0530), (.0150, .070, .0060), "arma", .0022, seg=2)
