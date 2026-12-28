@@ -490,8 +490,10 @@ static func _apoyo_corrido(m: Array, aj: Dictionary) -> Array:
 # ================================================================ encender / apagar
 
 ## Los brazos viajan en su propio paquete («brazos»): si todavía no bajó, se juega en 3.ª persona (c90_game._vista).
+static var _estan := false                 ## una vez que están, están: se preguntaba al disco en cada cuadro
 static func disponible() -> bool:
-	return ResourceLoader.exists("res://assets/brazos/brazo.glb")
+	_estan = _estan or ResourceLoader.exists("res://assets/brazos/brazo.glb")
+	return _estan
 
 func encender(on: bool) -> void:
 	if on == activo:

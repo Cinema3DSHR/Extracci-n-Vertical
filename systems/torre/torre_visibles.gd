@@ -100,6 +100,7 @@ func armar(insts: Array) -> void:
 	_vt.resize(amb.size())
 	_mr.resize(huecos.size())
 	_mt.resize(huecos.size())
+	_aplanar()
 
 ## Los huecos entre dos ambientes que se tocan: el borde común, menos las paredes; cada puerta, aparte.
 func _borde(i: int, j: int, muros: Array, hojas: Array) -> void:
@@ -209,6 +210,8 @@ func mirar(cam: Camera3D, tam: Vector2) -> bool:
 	ve.fill(0)
 	_turno += 1
 	_cupo = 900
+	for h in _hr:
+		_hc[h[0]] = ABRE if abierta(h[1]) else CIERRA
 	return _donde(0.2) or _donde(0.65)                 # 20 cm de margen: parado en un vano, se está en los dos; en el túnel entre dos sectores, 65
 
 func _donde(margen: float) -> bool:
@@ -237,6 +240,35 @@ var _mr: Array[Rect2] = []                             ## hueco → dónde cae e
 var _mt := PackedInt32Array()
 var _cupo := 0                                         ## tope de pasos por cuadro: en un lugar muy abierto, lo que falte se da por visto
 
+## Los huecos en listas planas (0.99.22): en una partida de diez ésta era la cuenta más cara del juego, y la mitad se iba en buscar por nombre en cada hueco.
+var _ha := PackedInt32Array()                          ## hueco → sus dos ambientes
+var _hb := PackedInt32Array()
+var _hm := PackedInt32Array()                          ## el lugar de su marco en `ve` (−1: no tiene)
+var _hn := PackedVector3Array()                        ## normal de a hacia b, y cuánto vale sobre el plano del hueco
+var _hd := PackedFloat32Array()
+var _hq := PackedVector3Array()                        ## las cuatro esquinas, seguidas
+var _hc := PackedByteArray()                           ## qué es: ABRE (se pasa) · CIERRA (una puerta cerrada) · PARED (no se pasa, sólo se ve su cara) · JUNTO (el mismo espacio)
+var _hr: Array = []                                    ## [hueco, puerta]: los que se abren y se cierran
+var _dv: Array[PackedInt32Array] = []                  ## ambiente → sus huecos
+enum {ABRE, CIERRA, PARED, JUNTO}
+
+func _aplanar() -> void:
+	for k in huecos.size():
+		var h: Dictionary = huecos[k]
+		var junto: bool = h.q.is_empty()
+		_ha.append(h.a)
+		_hb.append(h.b)
+		_hm.append(h.marco)
+		_hn.append(h.n)
+		_hd.append(0.0 if junto else (h.n as Vector3).dot(h.q[0]))
+		_hc.append(JUNTO if junto else (PARED if h.pared else ABRE))
+		for i in 4:
+			_hq.append(Vector3.ZERO if junto else h.q[i])
+		if h.r != null:
+			_hr.append([k, h.r])
+	for l in _de:
+		_dv.append(PackedInt32Array(l))
+
 func _paso(i: int, r: Rect2, n: int, vino: int) -> void:
 	ve[i] = 1
 	_cupo -= 1
@@ -247,50 +279,53 @@ func _paso(i: int, r: Rect2, n: int, vino: int) -> void:
 	if n > 10:
 		return
 	if _cupo < 0:
-		for k: int in _de[i]:
-			ve[huecos[k].b if huecos[k].a == i else huecos[k].a] = 1
+		for k in _dv[i]:
+			ve[_hb[k] if _ha[k] == i else _ha[k]] = 1
 		return
-	for k: int in _de[i]:
+	for k in _dv[i]:
 		if k == vino:
 			continue
-		var h: Dictionary = huecos[k]
-		if not abierta(h.r):
-			if h.marco >= 0 and ve[h.marco] == 0:      # cerrada, pero alrededor se ve el marco, que es del otro sector
-				var c := _en_pantalla(k).intersection(r)
-				if c.size.x > 0.0005 and c.size.y > 0.0005:
-					ve[h.marco] = 1
+		var c := _hc[k]
+		if c == CIERRA:
+			var mk := _hm[k]
+			if mk >= 0 and ve[mk] == 0:                    # cerrada, pero alrededor se ve el marco, que es del otro sector
+				if _mt[k] != _turno:
+					_marco(k)
+				var j := _mr[k].intersection(r)
+				if j.size.x > 0.0005 and j.size.y > 0.0005:
+					ve[mk] = 1
 			continue
-		var otro: int = h.b if h.a == i else h.a
-		if h.q.is_empty():
+		var de_a := _ha[k] == i
+		var otro := _hb[k] if de_a else _ha[k]
+		if c == PARED and ve[otro] != 0:                 # la cara de esa pared ya está
+			continue
+		if c == JUNTO:
 			if ve[otro] != 1:
 				_paso(otro, r, n + 1, k)
 			continue
-		var s: Vector3 = h.n if h.a == i else -h.n
-		if s.dot(h.q[0] - _ojo) < -0.25:               # ya quedó atrás: la mirada no vuelve
+		var s := _hd[k] - _hn[k].dot(_ojo)
+		if (s if de_a else -s) < -0.25:                  # ya quedó atrás: la mirada no vuelve
 			continue
-		var m := _en_pantalla(k).intersection(r)
+		if _mt[k] != _turno:
+			_marco(k)
+		var m := _mr[k].intersection(r)
 		if m.size.x <= 0.0005 or m.size.y <= 0.0005:
 			continue
-		if not h.pared:
-			if _vt[otro] != _turno or _vn[otro] > n + 1 or not _vr[otro].encloses(m):
-				_paso(otro, m, n + 1, k)
-		elif ve[otro] == 0:
+		if c == PARED:
 			ve[otro] = 2
+		elif _vt[otro] != _turno or _vn[otro] > n + 1 or not _vr[otro].encloses(m):
+			_paso(otro, m, n + 1, k)
 
-func _en_pantalla(k: int) -> Rect2:
-	if _mt[k] != _turno:
-		_mt[k] = _turno
-		_mr[k] = _marco(huecos[k].q)
-	return _mr[k]
-
-## El hueco en la pantalla (−1…1). Lo que queda detrás de la cámara se corta en un plano a 2 cm.
-func _marco(q: Array) -> Rect2:
+## El hueco en la pantalla (−1…1), una vez por cuadro. Lo que queda detrás de la cámara se corta en un plano a 2 cm.
+func _marco(k: int) -> void:
+	_mt[k] = _turno
 	var d := Vector2(99, 99)
 	var h := Vector2(-99, -99)
-	var a: Vector3 = _inv * (q[3] as Vector3)
+	var e := k * 4
+	var a := _inv * _hq[e + 3]
 	var va := a.z < -0.02
 	for i in 4:
-		var b: Vector3 = _inv * (q[i] as Vector3)
+		var b := _inv * _hq[e + i]
 		var vb := b.z < -0.02
 		if va != vb:
 			var c := a.lerp(b, (-0.02 - a.z) / (b.z - a.z))
@@ -303,7 +338,7 @@ func _marco(q: Array) -> Rect2:
 			h = h.max(p)
 		a = b
 		va = vb
-	return Rect2(d, h - d) if h.x >= d.x else Rect2(5, 5, 0, 0)
+	_mr[k] = Rect2(d, h - d) if h.x >= d.x else Rect2(5, 5, 0, 0)
 
 # ------------------------------------------------------------------------------------------------ preguntas
 

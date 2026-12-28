@@ -98,18 +98,37 @@ func _punto(sk: Skeleton3D, i: int) -> Vector3:
 		o += (o - oc).normalized() * 0.14
 	return o
 
-## Última pose visible (vivo): posiciones y giros en el mundo.
+## Última pose visible (vivo): se guarda en crudo, tal como la tiene el esqueleto, porque corre en cada cuadro de cada operador; pasarla a posiciones y giros del
+## mundo (_revelar) hace falta una sola vez, al morir.
+var _cruda: Array[Transform3D] = []            ## un hueso de HUESOS por lugar (ahí están también todos los de PUNTO)
+var _cruda_h: PackedInt32Array = []
+var _cruda_g := Transform3D()
+var _hay_foto := false
 func _sacar_foto(sk: Skeleton3D) -> void:
-	_indices(sk)
-	if _foto.size() != PUNTO.size():
-		_foto.resize(PUNTO.size())
+	if _cruda_h.is_empty():
+		_indices(sk)
+		for n in HUESOS:
+			_cruda_h.append(_idx[n])
+		_cruda.resize(HUESOS.size())
+	_cruda_g = sk.global_transform
+	for i in _cruda_h.size():
+		if _cruda_h[i] >= 0:
+			_cruda[i] = sk.get_bone_global_pose(_cruda_h[i])
+	_hay_foto = true
+
+## Volvió a empezar (reapareció en otro lado): la pose vieja no sirve.
+func olvidar_foto() -> void:
+	_hay_foto = false
+
+func _revelar() -> void:
+	_foto.resize(PUNTO.size())
 	for i in PUNTO.size():
-		_foto[i] = _punto(sk, i)
-	var g := sk.global_transform.basis.orthonormalized()
-	for n in HUESOS:
-		var h: int = _idx[n]
-		if h >= 0:
-			_bases[n] = g * sk.get_bone_global_pose(h).basis.orthonormalized()
+		_foto[i] = _cruda_g * _cruda[HUESOS.find(PUNTO[i])].origin
+	_foto[CAB] += (_foto[CAB] - _foto[CUE]).normalized() * 0.14                         # la coronilla, no la base del cráneo
+	var g := _cruda_g.basis.orthonormalized()
+	for i in HUESOS.size():
+		if _cruda_h[i] >= 0:
+			_bases[HUESOS[i]] = g * _cruda[i].basis.orthonormalized()
 
 static func _marco(arriba: Vector3, derecha: Vector3) -> Basis:
 	var y := arriba.normalized()
@@ -119,8 +138,9 @@ static func _marco(arriba: Vector3, derecha: Vector3) -> Basis:
 ## Empieza a morir. `vel` = velocidad que traía; `dir`/`k` = el tiro que mata; `m` = la muerte elegida (fila de c90_anim_set.DEATHS), que ya está sonando.
 func activar(vel: Vector3, dir: Vector3, k: float, zona: String, hueso: String, tipo: String, m: Array) -> bool:
 	var sk := get_skeleton()
-	if sk == null or _foto.size() != PUNTO.size() or _idx.values().has(-1):
+	if sk == null or not _hay_foto or _idx.values().has(-1):
 		return false
+	_revelar()
 	activo = true
 	dormido = false
 	suelto = false

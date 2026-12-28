@@ -246,6 +246,39 @@ func _process_modification() -> void:
 	head_yaw = _head_base
 	spine_pitch = pitch_base
 
+## Los dedos, como ArmIK pero con los giros ya hechos: la cuenta (treinta giros) se rehace sólo cuando cambia el agarre. Y al que está lejos no se le ven: ni se tocan.
+var sin_dedos := false                       ## (segun_distancia.gd)
+var _dd := []                                ## con qué agarre se hicieron
+var _db := PackedInt32Array()
+var _dg: Array[Quaternion] = []
+func _apply_curl(sk: Skeleton3D) -> void:
+	if sin_dedos:
+		return
+	var con := [grip_r, grip_l, curl_r, curl_l, item_r, item_l, trigger_curl]
+	if con != _dd:
+		_dd = con
+		_db.clear()
+		_dg.clear()
+		for f in _fingers:
+			var prof: Dictionary = GRIP_FIST if (item_r if f.right else item_l) else (grip_r if f.right else grip_l)
+			var c: float = curl_r if f.right else curl_l
+			if prof.is_empty() and c < 0.0:
+				continue
+			var ang := c
+			if prof.is_empty():
+				if f.right and f.index:
+					ang *= trigger_curl
+				if f.thumb:
+					ang *= 0.7 if f.k == 1 else 0.6
+				elif f.k == 1:
+					ang *= 0.85
+			else:
+				ang = deg_to_rad(float(prof[f.f][f.k - 1]))
+			_db.append(f.bone)
+			_dg.append(f.rest * Quaternion(f.axis, ang))
+	for i in _db.size():
+		sk.set_bone_pose_rotation(_db[i], _dg[i])
+
 ## Pone (o saca) el agarre resuelto de la pistola que tiene en la mano y deja en el arma los marcos de las dos manos, para las poses de c90_moves.
 func tomar(w: Firearm, t: Dictionary) -> void:
 	toma = t
@@ -287,7 +320,7 @@ func _mano_a(sk: Skeleton3D, inv: Transform3D, der: bool, f: Dictionary, w: floa
 ## Dedos resueltos: enteros con la mano en su lugar sobre el arma, y se van soltando a medida que se aleja (recarga, corredera).
 func _dedos_a(sk: Skeleton3D, der: bool, lejos: float, w: float) -> void:
 	var k := (1.0 - smoothstep(0.015, 0.09, lejos)) * w
-	if k < 0.01:
+	if k < 0.01 or sin_dedos:
 		return
 	var h: Array = _dq[0 if der else 1]
 	var t := toma if not toma.is_empty() else manopla

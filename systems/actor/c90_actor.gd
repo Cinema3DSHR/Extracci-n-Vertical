@@ -289,11 +289,19 @@ func rozo(d: float) -> void:
 ## Mapa de varios pisos: los pies siguen el piso y las escaleras. Si el borde quedó atrás (techo de un contenedor, una plataforma), cae con
 ## gravedad y siente el golpe; antes aparecía abajo de un cuadro al otro.
 var _vcae := 0.0
+var _alt_en := Vector3(0, -1e6, 0)
+var _alt_y := 0.0
+var _alt_t := 0.0
 func _seguir_piso(delta: float) -> void:
 	if not PASOS.multinivel:
 		global_position.y = 0.0
 		return
-	var y := PASOS.altura(global_position.x, global_position.z, global_position.y)
+	_alt_t -= delta                                              # parado en el mismo lugar, el piso es el mismo: no se busca de nuevo en cada paso
+	if _alt_t <= 0.0 or global_position.distance_squared_to(_alt_en) > 0.0001:
+		_alt_t = 0.15
+		_alt_y = PASOS.altura(global_position.x, global_position.z, global_position.y)
+		_alt_en = global_position
+	var y := _alt_y
 	if state == State.DEAD or (_vcae <= 0.0 and global_position.y - y < 0.45):
 		global_position.y = y
 		return
@@ -2007,7 +2015,7 @@ func revivir(donde: Vector3) -> bool:
 	if trapo:
 		trapo.activo = false
 		trapo.dormido = false
-		trapo._foto = PackedVector3Array()
+		trapo.olvidar_foto()
 	if golpes:
 		golpes.tirado = 0.0                  # (quedaba en 1: al volver casi no acusaba los tiros en el torso y daba saltitos)
 		golpes.quieto()

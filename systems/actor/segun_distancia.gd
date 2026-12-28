@@ -10,6 +10,8 @@ const ROPA := preload("res://systems/actor/ropa.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const M := [6.0, 12.0, 22.0]                  ## m: desde dónde va cada versión (a 70° de campo)
 const CADA := [0.0, 0.0, 0.04, 0.066]         ## s entre poses en cada nivel
+const CADA_VIEJO := [0.0, 0.03, 0.05, 0.08]   ## en un teléfono de hace años (Moto G3: 60 cuadros solo, 30 con diez rivales) y las distancias, a tres cuartos
+static var viejo := preload("res://systems/map/c90_options.gd").viejo()
 const SIN_VER := 0.1                          ## s entre poses del que la cámara no mira
 const ARMA_LOD := [1.0, 0.6, 0.35, 0.2]
 static var lupa := 1.0                        ## aumento de la lente que está mirando el jugador (c90_game)
@@ -55,11 +57,13 @@ func _revisa() -> void:
 		var d := v.length()
 		ve = a.is_visible_in_tree() and (d < 2.5 or (-c.global_basis.z).dot(v / d) > cos(deg_to_rad(minf(c.fov * 0.95 + 90.0 / d, 180.0))))       # media diagonal de la pantalla, más el cuerpo y un margen para girar
 		d *= tan(deg_to_rad(c.fov * 0.5)) / 0.7 / maxf(lupa, 1.0)
+		if viejo:
+			d /= 0.75
 		while n < 3 and d > M[n] * (1.0 if nivel > n else 1.1):              # con un poco de aire: no va y viene en el borde
 			n += 1
 		if fuerza >= 0:
 			n = fuerza
-	cada = 0.0 if n < 0 else maxf(CADA[n], 0.0 if ve else SIN_VER)
+	cada = 0.0 if n < 0 else maxf((CADA_VIEJO if viejo else CADA)[n], 0.0 if ve else SIN_VER)
 	if (cada > 0.0) != _mano:
 		_mano = cada > 0.0
 		_acum = randf() * cada
@@ -70,6 +74,8 @@ func _revisa() -> void:
 		ROPA.nivel(cu, maxi(n, 0))
 	if n != nivel and a.xclear != null:
 		a.xclear.active = n < 1                                      # el brazo que roza el chaleco no se nota a más de 6 m
+	if a.xik != null:
+		a.xik.sin_dedos = n >= 2                                     # a más de 12 m la mano son unos pocos puntos
 	nivel = n
 	_arma(maxi(n, 0))
 
