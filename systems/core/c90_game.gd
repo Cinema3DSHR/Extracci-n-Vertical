@@ -57,7 +57,6 @@ var _respawn := {}
 var _lean_hold := 0             ## -1 / +1 mientras se mantiene apretado un botón (o Q / E)
 var _lean_val := 0.0            ## inclinación actual -1..1: sube de a poco mientras se mantiene y SE QUEDA donde la dejás
 var _vis_t := 0.0
-var _style_t := 0.0
 var _styled := {}
 var _keys_prev := {}
 
@@ -463,10 +462,6 @@ func _process(dt: float) -> void:
 		if _vis_t <= 0.0:
 			_vis_t = 0.045
 			_update_vision()
-		_style_t -= dt
-		if _style_t <= 0.0:
-			_style_t = 1.0
-			RenderingServer.global_shader_parameter_set("flash_c", Vector4(0, 0, 0, 1))      # sin destello global del motor
 
 # ---------------------------------------------------------------------------------------------- visión
 
