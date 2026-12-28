@@ -6,7 +6,7 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: **un solo m
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
 > la 0.94 (torre de costado, rayos X, anatomía, C90, Hacienda) se borró del juego y queda en el historial de Git.
 
-## Estado (0.99.20)
+## Estado (0.99.21)
 **Toda la torre se dibuja con caras planas y la foto del render** (`docs/MERIDIANO_LIVIANO.md`), sin tirones cuando aparecen rivales (`docs/RENDIMIENTO.md`), heridas que se abren en la ropa y manchan de a poco, sin desmembramiento, y un APK que se
 instala desde Android 6, también en teléfonos de 32 bits (`docs/CLIENTE_LIVIANO.md`).
 

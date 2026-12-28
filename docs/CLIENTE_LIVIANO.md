@@ -33,6 +33,7 @@ reiniciar). Lo ya bajado queda en `user://content` y el lanzador lo monta solo e
 vuelve a ofrecer BAJAR. Los arma `.github/workflows/build.yml` con sus ajustes de `export_presets.cfg`. Prueba: `tools/test_mapas.sh <id>`.
 
 ## Teléfonos viejos y de 32 bits (0.99.20)
+El dueño confirmó (28/12/2026) que con esto se instaló en otros celulares.
 Hasta la 0.99.19 el APK traía sólo el procesador de 64 bits (`arm64-v8a`) y pedía Android 7: en un Moto G3 (32 bits, Android 6) no se instalaba. Ahora un solo APK trae los dos (`armeabi-v7a` y `arm64-v8a`) y pide **Android 6**.
 * El motor oficial pide Android 7 porque su biblioteca nombra la cámara y cinco funciones que aparecieron ahí. `tools/android/preparar.py` baja el mínimo en la plantilla y agrega `libantiguos.so` (`tools/android/antiguos.c`):
   la cámara contesta «no hay» (el juego no la usa) y las cinco funciones se resuelven con las de siempre. En los teléfonos nuevos se usan las del sistema.

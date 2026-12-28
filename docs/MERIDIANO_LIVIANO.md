@@ -39,7 +39,7 @@ Después mira para todos lados desde los caminos y mide lo que quedó **negro** 
 | Se quedan como modelos: autos, helicóptero, tren que pasa, puertas | 8 | 53 mil |
 
 Si algún día hace falta, un módulo sin convertir se puede mezclar con éstos. En la placa ocupan casi lo mismo que antes: lo que baja son los triángulos.
-La 0.99.20 salió con 29; los otros 16 van en la próxima. **Al convertir muchos juntos:** hasta 3 procesos a la vez (la estación sola usa 5 GB de memoria).
+La 0.99.20 salió con 29; los otros 16, con la 0.99.21. **Al convertir muchos juntos:** hasta 3 procesos a la vez (la estación sola usa 5 GB de memoria).
 
 ## Godot o Blender
 La forma y el armado no necesitan ninguno de los dos: salen de los datos del plano. Para la foto conviene **Blender (Cycles) en la nube**: luz que rebota, sombras blandas y colores que se contagian. Godot no lo hace igual
