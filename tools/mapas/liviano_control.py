@@ -54,7 +54,8 @@ def negro(mod, n=600000, ver=True):
     """Lo negro que en el completo no es negro, mirando para todos lados desde los caminos: parte de la vista (por mil) y dónde."""
     g = np.random.default_rng(3); N = np.array(json.load(open(f"{L.BASE}/nightfall/{mod}/nav.json"))["p"], float).reshape(-1, 3); O = N[g.integers(len(N), size=n)] + np.stack([0 * g.random(n), g.choice([.9, 1.6], n), 0 * g.random(n)], 1)
     D = g.normal(size=(n, 3)); D /= np.linalg.norm(D, axis=1)[:, None]; A, B = pintura(mod, L.COMPLETO), pintura(mod, HOY); ka, ta, ca = mirar(A, L.Rayos(A[0]), O, D); kb, tb, cb = mirar(B, L.Rayos(B[0]), O, D)
-    m = (ka >= 0) & (kb >= 0) & (np.abs(ta - tb) < .12) & (cb < 12) & (ca > 45); T = B[0][kb[m]]; pr = 1000 * m.sum() / n; v, c = np.unique(np.concatenate([T.min(1), T.max(1)], 1).round(2), axis=0, return_counts=True)
+    d = np.abs(ta - tb); m = (ka >= 0) & (kb >= 0) & ((d < .12) & (cb < 12) & (ca > 45) | (d < .3) & (cb < 5) & (ca > 20))      # lo segundo: falta la tapa de algo oscuro y se ve el fondo sin luz (la tarima del auto)
+    T = B[0][kb[m]]; pr = 1000 * m.sum() / n; v, c = np.unique(np.concatenate([T.min(1), T.max(1)], 1).round(2), axis=0, return_counts=True)
     if ver:
         print("%-16s negro de más: %.2f por mil de la vista" % (mod, pr))
         for i in np.argsort(-c)[:10]: print("   %5.2f  de %s a %s" % (1000 * c[i] / n, v[i][:3].tolist(), v[i][3:].tolist()))

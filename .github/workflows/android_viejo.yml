@@ -78,9 +78,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 23, ram: 2048, gpu: swangle_indirect, img: "google_apis" }
-          - { api: 23, ram: 1024, gpu: swangle_indirect, img: "google_apis" }
-          - { api: 24, ram: 2048, gpu: swangle_indirect, img: "google_apis" }
+          - { api: 23, ram: 2048, gpu: swangle_indirect, img: "google_apis", sonido: mudo }
+          - { api: 23, ram: 1024, gpu: swangle_indirect, img: "google_apis", sonido: normal }
+          - { api: 24, ram: 2048, gpu: swangle_indirect, img: "google_apis", sonido: normal }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/android }
@@ -100,7 +100,7 @@ jobs:
           echo no | avdmanager create avd -f -n viejo -k "system-images;android-${{ matrix.api }};${{ matrix.img }};x86" >/dev/null
           printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nhw.ramSize=${{ matrix.ram }}\nhw.gpu.enabled=yes\ndisk.dataPartition.size=6G\nhw.cpu.ncore=4\nvm.heapSize=128\n' >> "$ANDROID_AVD_HOME/viejo.avd/config.ini"
       - name: Instalar, abrir y sacar fotos
-        run: bash tools/android/probar.sh ${{ matrix.ram }} ${{ matrix.gpu }}
+        run: bash tools/android/probar.sh ${{ matrix.ram }} ${{ matrix.gpu }} ${{ matrix.sonido }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "fotos_${{ matrix.api }}_${{ matrix.ram }}_${{ matrix.gpu }}", path: fotos, retention-days: 5 }

@@ -131,7 +131,7 @@ def main():
             for abi, cpu in CPU.items():
                 so = R / "android" / ("antiguos_%s.so" % abi)
                 subprocess.run([str(clang), "--target=%s21" % cpu, "-shared", "-fPIC", "-Os", "-s", "-fvisibility=hidden", "-Wl,-soname,libantiguos.so", "-Wl,-z,max-page-size=16384",
-                                "-Wl,--hash-style=both", "-o", str(so), str(R / "tools/android/antiguos.c"), "-ldl"], check=True)
+                                "-Wl,--hash-style=both", "-o", str(so), str(R / "tools/android/antiguos.c"), "-ldl", "-llog"], check=True)
                 o.write(so, "jni/%s/libantiguos.so" % abi)
                 v = R / "android" / "control"
                 shutil.rmtree(v, ignore_errors=True)
