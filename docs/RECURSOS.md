@@ -191,3 +191,6 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 
 ## Heridas pintadas en la ropa (28/12/2026)
 `assets/piezas/herida_agujeros.webp` y `herida_corre.webp`: hechas a partir de `heridas.png` y `sangre_corre.png` de BLACK VEIL (Operación Nexus, mismo dueño; no se modificó). El dibujo de los agujeros es el mismo; `herida_corre` guarda en qué momento llega la sangre a cada punto.
+
+## Protección nueva (0.99.23 · 28/12/2026)
+Caretas Perfil, Yunque y Cúpula, Collarín, Gola, Gola Muralla y Faldón: modelos de Operación Nexus (rama `claude/nexus-1-infiltration-mission-gpzymj`), del mismo dueño y a su pedido («vamos a hacer lo mismo»); sólo se leyó ese repositorio. Las versiones OBSIDIANA son un color. Íconos propios. Costo: 0.

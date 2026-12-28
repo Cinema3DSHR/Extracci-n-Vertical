@@ -68,6 +68,7 @@
 | `banco_armas` (paquete, `systems/ui/`) | La hoja del arma en los dos modos: munición, cargadores y piezas | `cargadores_ui`, `tienda`, `dotacion` |
 | `colores_ui` (paquete, `systems/ui/`) | Los colores de una prenda, debajo de la prenda | `equipo` |
 | `preparar_rapida` (paquete, `systems/ui/`) | MI EQUIPO de las partidas rápidas: operador, armas, protección, tela y consumibles | `dotacion`, `banco_armas` |
+| `frena_ui` (paquete, `systems/ui/`) | Qué frena cada pieza contra cada bala, para la ficha y MI EQUIPO | `proteccion.contra` |
 | `equipo`, `proteccion`, `curar`, `piezas` (paquete) | Equipo a la vista con su tela, protección por lado del cuerpo, curación por herida y piezas de armas | `data/{camuflajes,gear,piezas,montajes}.json` |
 | `espacio` (paquete) | Sonido con lugar: libre, detrás de una pared o de otro piso. `sonar` para pasos, puertas y cajones; `golpe` para impactos, con reproductores aparte | `Sfx` |
 | `humo` (paquete, `systems/fx/`) | Estela en una línea (el ancho sale del calibre), bocanada por material, niebla roja del balazo, pedacitos y llama corta: un MultiMesh por cosa, sin crear nodos. Los shaders no convierten color: en Compatibility un shader sin luz escribe ALBEDO tal cual en la pantalla | `c90_shots`, `c90_actor`, `c90_game` |

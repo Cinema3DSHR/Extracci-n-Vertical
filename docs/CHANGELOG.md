@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.99.23 La protección frena balas de verdad (28/12/2026)
+Dueño: «la bala hace daño en el casco y se desvía… si va a la cabeza y pega en el casco te salva, lo mismo el chaleco»; «el sombrero no»; «no pongas escuditos ni nada: si pega en el casco se va a escuchar… mi cuerpo reacciona, la pantalla se ve roja pero no me hace heridas»; «en extracción ellos se van a ir equipando y la IA debe ir buscando lo mejor».
+- **Cada pieza frena ciertas balas y otras no** (`proteccion.gd`): la bala tiene una fuerza (calibre, punta y distancia) y la pieza una clase y una vida. Lo que le queda grande la pasa; lo que es apenas más, una pieza sana lo frena **una vez** y queda rota o en las últimas. Las cifras y los balazos medidos: `docs/NIGHTFALL.md` §6.
+- **Lo que se frena no lastima:** sin sangre ni hueso, un poco de vida menos, dolor, y nunca mata. En lo duro la bala sale desviada: se ve la estela partir para otro lado, suena el rebote y marca la pared. En la tela queda adentro. Los sombreros no frenan nada.
+- **Sin marcas en pantalla.** Se oye distinto según dónde pegó (casco, placa, tela o placa que se rompe), el cuerpo acusa el golpe y a vos se te pone roja la orilla de la pantalla, también cuando te salvó.
+- **Piezas nuevas:** caretas Perfil, Yunque, Cúpula y OBSIDIANA (van con un casco de rieles), Collarín, Gola y Gola Muralla para el cuello, y el Faldón, que baja hasta medio muslo. Quedan sin nada los ojos, las axilas, los brazos y las piernas: ahí se busca.
+- **Los rivales juegan con las mismas cuentas:** se visten mejor cuanto más saben; si les frenás varios tiros te apuntan a las piernas o a la cara; al que le frenan uno lo siente y se cubre.
+- **Se equipan mientras exploran:** siguen queriendo algo mejor aunque ya tengan, van más a los cuerpos cuando les falta, y aparece más protección en roperos, casilleros y baúles (4 → 10 %) y en cajas de armas y militares (7 y 12 → 12 y 16 %). En tres partidas de 7 minutos se cambiaron a algo mejor 10, 8 y 3 veces (antes, entre 1 y 5).
+- **Antes de comprar se lee qué frena:** la ficha y MI EQUIPO dicen, contra cada bala, si la frena, desde cuántos metros, si salva de un solo tiro o si pasa. Sale de la misma cuenta que usa el tiro.
+- **Rivales clavados en el subte (error viejo):** una de las llegadas del entrepiso daba al aire y el grupo que entraba por ahí flotaba toda la partida sobre los molinetes. Ahora sólo se usan llegadas con suelo, y la prueba de extracción las revisa todas.
+- **Se actualiza solo:** no hace falta instalar otra APK.
+- **Verificado en el contenedor. Sin probar en el Z2356.** Los sonidos se eligieron por mediciones, no de oído.
+
 ## 0.99.22 Un solo lugar para cada cosa en los menús, miras claras y rivales más livianos (28/12/2026)
 Dueño: «el menú tiene cosas confusas… no que si quiero cambiar munición tengo que adivinar de abajo y de arriba», «que me salga el monto y cuántas quiero», «puedo llevarme un casco blanco y un chaleco gris», y dos fotos de POR LA MIRA que no dejaban ver.
 - **Se toca lo que se quiere cambiar y ahí está todo lo de eso.** Fuera las cuatro solapas de PREPARAR EQUIPO (EQUIPO, CARGADORES, ARMAS, TELAS) y los botoncitos de bala y PIEZAS de MI EQUIPO.

@@ -60,31 +60,39 @@ Los rivales no entran todos juntos: algo más de la mitad ya anda adentro, otros
   **caja de seguridad** 2×2 (cualquier cosa menos armas y equipo; no se pierde nunca). No se puede salir con todas las armas del edificio: ocupan.
 * Lo del cinturón y el chaleco se usa enseguida; lo de la mochila tarda 1,2 s más. Lo que se saca del alijo se arriesga; lo que se extrae va al alijo, se vende o se cambia (trueque).
 
-## 6. Protección real por lado del cuerpo (`systems/actor/proteccion.gd`)
-Casco (la cabeza, no la cara), placa delantera, placa trasera y cubre ingle. La bala tiene fuerza (calibre + punta − distancia) y la pieza una clase que baja
-a medida que se rompe: la frena y duele, pasa frenada, o pasa. Sin nada en esa zona el daño es completo. Las cuentas son las mismas para vos y para ellos. La silueta de la pantalla muestra qué
-tenés, cuánto le queda y dónde sangrás.
+## 6. Protección real por lado del cuerpo (`systems/actor/proteccion.gd`, 0.99.23)
+**Una cuenta para vos y para ellos.** La bala tiene una **fuerza** (calibre + punta, más a quemarropa y menos cuanto más lejos) y la pieza una **clase** y una vida:
+* fuerza ≤ clase → **la frena**;
+* hasta 1,35 más → una pieza sana (60 % de su vida o más) la frena **una vez** y queda rota o en las últimas;
+* más que eso, o la pieza ya gastada → **pasa**.
 
-**Medido (0.99.7): balazos hasta caer**, con tiros de verdad en el contenedor. Los medios son promedios entre tandas.
+**Lo que frena** duele, saca unos puntos de vida y nunca mata ni abre herida. En lo duro la bala sale desviada (`c90_shots._desvia`: estela, rebote y marca en la pared; no lastima a otros); en la tela queda adentro.
+**No va ninguna marca ni escudo en la pantalla** (dueño, 28/12/2026): se oye en qué pegó, el cuerpo reacciona y al jugador se le enrojece la orilla (`golpes_hud.gd`).
 
-| Cabeza (cráneo) | sin casco | nivel 1 | nivel 2 | nivel 3 | nivel 4 |
-|---|---|---|---|---|---|
-| 9 mm a 10 m | 2 | 5 | 5 | 6 | 9 |
-| .45 a 10 m | 1 | 3 | 4 | 5 | 7 |
-| M4 a 10 m / 40 m | 1 / 1 | 1 / 1 | 1 / 1 | 1 / 2 | 3,5 / 4 |
-| AK-47 a 10 m | 1 | 1 | 1 | 1 | 2 |
-| SCAR-H a 20 m | 1 | 1 | 1 | 1 | 1 |
+| Pieza | Qué cubre | Qué queda afuera |
+|---|---|---|
+| Casco | la copa; el de asalto, la mandíbula; el Fortaleza, la cara con su visera | la cara. Los sombreros y pasamontañas no frenan nada |
+| Careta (casco de rieles) | de la nariz para abajo; la Cúpula, también los ojos, con un vidrio más flojo | los ojos |
+| Cuello | toda la vuelta; el Collarín deja la nuca | |
+| Chaleco | placa delantera y trasera, cada una con su vida; la panza menos que el pecho | costados (sólo tela, salvo Muralla y OBSIDIANA) y axilas |
+| Cubre ingle | la pelvis de frente; Alas, el arranque de los muslos; Faldón, hasta medio muslo | brazos y piernas |
 
-| Pecho | sin chaleco | nivel 1 | nivel 2 | nivel 3 | nivel 4 |
-|---|---|---|---|---|---|
-| 9 mm | 5 | 11 | 12+ | 12+ | 12+ |
-| .45 | 3 | 6,5 | 9 | 10 | 12+ |
-| M4 | 3 | 4 | 5 | 7 | 10 |
-| AK-47 | 3 | 3 | 4 | 5 | 7 |
-| SCAR-H | 2 | 3 | 3 | 3 | 5,5 |
+**Medido (0.99.23): balazos hasta caer**, con tiros de verdad en el contenedor (`tests/proteccion.tscn`); los medios son promedios.
+«Básico» = casco y chaleco de nivel 1 y 2 (`helmet_1`, `vest_2`). «Completo» = casco táctico, careta Yunque, Gola Muralla, chaleco Muralla y Faldón.
 
-(Las hombreras salieron en la 0.99.12. El cuello tiene su protector, que se abrocha al chaleco. Los costados los protegen el Muralla y el OBSIDIANA.)
-Cubre ingle: 9 mm 4 → 8, .45 3 → 6, M4 3 → 4, SCAR-H 2 → 3. El casco no cubre la cara.
+| Sin nada / básico / completo | Pecho | Cabeza | Boca | Cuello | Panza | Ingle |
+|---|---|---|---|---|---|---|
+| .45 a 8 m | 3 / 8,5 / 12 | 1 / 4 / 6 | 1 / 1 / 4,5 | 1 / 1 / 6 | 3 / 3 / 8 | 3 / 3 / 8 |
+| M4 a 6 m | 3 / 5 / 10 | 1 / 2 / 2 | 1 / 1 / 2,5 | 1 / 1 / 4 | 3 / 3 / 5 | 3 / 3 / 5 |
+| AK-47 a 10 m | 3 / 4 / 8 | 1 / 2 / 2 | 1 / 1 / 2 | 1 / 1 / 3 | 3 / 3 / 4 | 3 / 3 / 4 |
+| SCAR-H a 15 m | 2 / 3,5 / 5 | 1 / 1 / 2 | 1 / 1 / 2 | 1 / 1 / 2 | 2 / 2 / 3 | 2 / 2 / 3 |
+| Francotirador a 40 m | 2 / 3 / 4 | 1 / 1 / 2 | 1 / 1 / 2 | 1 / 1 / 2 | 2 / 2 / 3 | 2 / 2 / 3 |
+
+De lejos rinde más: M4 a 40 m contra el equipo completo, 11 al pecho, 3 a la cabeza y 4 a la boca. A los ojos, uno siempre alcanza, salvo con la Cúpula o la visera.
+
+**Qué dice la tienda** (`frena_ui.gd`): por cada bala, FRENA, FRENA desde tantos metros, UN TIRO o PASA; sale de `proteccion.contra`, la misma cuenta del disparo (la prueba lo compara).
+
+**Los rivales** (`equipado.gd`, `bot_tactico.gd`, `bot_humano.gd`): entran con protección según su nivel; `falta()` los hace seguir buscando algo mejor en muebles y cuerpos; al que le frenan de 2 a 6 tiros se aviva y apunta a las piernas o a la cara (`_adonde`).
 
 ## 7. Curarse (`systems/actor/curar.gd`)
 **Frenan la pérdida y dejan la vida donde está:** venda (todos los sangrados menos el cuello) y torniquete (el peor de un brazo o una pierna; ese miembro no vuelve a sangrar hasta operarlo).

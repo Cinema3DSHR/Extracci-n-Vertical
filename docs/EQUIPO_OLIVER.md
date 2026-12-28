@@ -7,10 +7,11 @@ Pedido del dueño (26/12/2026): traer el sistema de equipo de Operación Nexus (
 | --- | --- |
 | Siempre puesto (de entrada, gratis) | Chaleco, cinturón y bolsa reglamentarios |
 | Chaleco | Reglamentario 6 espacios · Sombra 8 · Asalto 10 · Muralla 12 · OBSIDIANA (negro) |
-| Cuello | Protector (se abrocha al chaleco) · OBSIDIANA (negro) |
+| Cuello (se abrocha al chaleco) | Collarín · Gola · Gola Muralla · OBSIDIANA (negro) |
+| Careta (se engancha a los rieles del casco) | Perfil · Yunque · Cúpula · OBSIDIANA (negro) |
 | Cinturón | Reglamentario 4 · Liviano 5 · Asalto 6 (el único que aguanta las bolsas grandes) |
 | Bolsa de cargadores usados | Gota 4 · Red 5 · Buche 6 · Faena 8 · Rastro 10 |
-| Cubre ingle | Básico · Porte 1 · Morral 4 · Alas |
+| Cubre ingle | Básico · Porte 1 · Morral 4 · Alas · Faldón |
 | Cabeza, cara, ojos, oídos | 6 cascos (uno negro), 3 sombreros, 3 balaclavas, 5 lentes, 2 auriculares, visión nocturna (cascos con riel). Lentes: comunes y ahumados contra aturdidora y linterna, amarillos para lo oscuro, ámbar para despegar a la gente, azules para ver la sangre |
 | Mochila | Mini 16 · Sanitaria 20 · Asalto 30 · Travesía 36 · Recta · Portafusil · Carguera · OBSIDIANA (negra) |
 | Guilli | Capa, Escombro, Monte, Hojarasca, Médano, Ventisca |
