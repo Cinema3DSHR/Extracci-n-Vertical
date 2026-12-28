@@ -62,4 +62,20 @@ Contado con `liviano.py --contar` y con una variante de prueba que junta las pie
 * **Peso.** Las mallas son sólo 27 MB de los 491 MB que ocupa el mapa en la placa; el resto es imagen. Las mallas bajarían a unos 8 MB, pero las imágenes de los cuatro convertidos crecieron 11 % (muebles a 70 px/m). La descarga del mapa (hoy 238 MB) quedaría entre 250 y 285 MB si
   **reemplaza** al completo, y cerca del doble si se dejan los dos. Para que no crezca: mismos px/m que hoy.
 * No hace falta renderizar de nuevo: se copia de lo ya horneado.
-* Sin medir en el teléfono. Antes de convertir el resto: AJUSTES › IMAGEN › MEDIR.
+
+## Medido en el Z2356 por el dueño (28/12/2026, AJUSTES › IMAGEN › MEDIR)
+3D a 2400×1080 (resolución NATIVA; la de fábrica es 720), detalle 50 %, tres rivales quietos. Cuadros por segundo · dibujos por cuadro:
+
+| Lugar | Completo | Liviano | Liviano, una cara |
+|---|---|---|---|
+| Bowling | 44,3 · 81 | 46,2 · 80 | 46,3 · 80 |
+| Banco | 42,9 · 82 | 45,0 · 82 | 45,7 · 82 |
+| Restaurante | 40,2 · 72 | 43,3 · 72 | 44,1 · 72 |
+| Oficinas | 40,0 · 84 | 42,4 · 84 | 43,2 · 84 |
+| **Promedio** | **41,8** | **44,2** | **44,8** |
+
+* Peor tirón: 36 ms en las tres columnas. Triángulos por cuadro en el lugar más cargado: 112 mil → 77 mil → 77 mil.
+* Mejora en los cuatro lugares: de 23,9 a 22,6 ms por cuadro (22,3 con una cara). Para 60 hacen falta 16,7: el mapa solo no alcanza.
+* Dibujar una sola cara suma siempre (0,1 a 0,8 cuadros): conviene dejarlo de fábrica en el liviano.
+* Los 77 mil que quedan son sobre todo gente y arma. Falta medir la misma pantalla en 720: son 2,25 veces menos píxeles, y no se sabe cuánto pesa eso.
+* Galería, estación, cocheras, hotel y terraza no se pudieron medir: no tienen versión liviana.
