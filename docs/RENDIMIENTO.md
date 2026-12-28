@@ -17,6 +17,8 @@ tiempo real, rayos X) está en el historial de Git (commit `007ad06`).
 | Hasta 48 marcas de bala y 200 manchas de sangre, cada una un dibujo | tres dibujos en total (`fx.gd`, `c90_blood.gd`) |
 | El goteo de sangre tiraba hasta 108 rayos por cuadro; varios cuerpos caían en el mismo cuadro; varios rivales pensaban en el mismo cuadro | repartido |
 | Todo golpe cuerpo a cuerpo de cualquiera frenaba el juego 45–60 ms a propósito | sacado |
+| Al reaparecer, el cuerpo repetía la caída entera sin mostrarla (2 ms) | arranca parado (`c90_actor.gd › revivir`) |
+| Un error del motor que se escribía una vez por segundo (un color de sangre que ya no existía) | sacado |
 | Un aviso por cada nodo creado se sumaba en cada partida y no se sacaba nunca | sacado |
 
 Medido en el contenedor (`tests/tirones.tscn`, solo, cuadros con más de 6 ms de cuentas en 35 s de duelo 5 contra 5): galería 50 → 6 · terraza 43 → 8. **Sin medir en el teléfono.**

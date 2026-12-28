@@ -10,7 +10,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	if a.size() >= 2 and a[0] == "--filter":
 		filt = a[1]
-	var tests := ["scripts", "mapa", "settings", "opciones", "muertes", "inventario", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "datos", "fichas", "juego"]
+	var tests := ["scripts", "mapa", "settings", "opciones", "muertes", "inventario", "luz", "municion", "laboratorio", "mirar", "tactil", "reaparecer", "sonido", "vista", "asoma", "datos", "fichas", "juego"]
 	for t in tests:
 		if filt != "" and not t.contains(filt) and t != "juego":
 			continue
@@ -968,6 +968,42 @@ func t_muertes() -> String:
 
 
 ## La cantidad de sangre, chispas y polvo es lo único que cambia con la calidad; un archivo viejo («personalizada», cámaras, rayos X…) se lee sin romper nada.
+## La luz del lugar sobre las armas (systems/torre/luz_viva.gd): el sombreador preparado no se puede soltar (al releerlo venía sin la luz y las armas ajenas brillaban a oscuras),
+## y en una placa vieja no pueden pasar de 64 las mallas con luz propia: la que no entra salía negra.
+func t_luz() -> String:
+	var LV = load("res://systems/torre/luz_viva.gd")
+	LV.preparar_shaders()
+	await get_tree().process_frame
+	for r in LV.SHADERS:
+		if ResourceLoader.exists(r) and not "luz_sala" in (load(r) as Shader).code:
+			return "perdió la luz: " + r
+	var g2 = load("res://systems/core/c90_game.gd").new()
+	g2.map_script = load("res://systems/map/cual.gd").de("mer_galeria")
+	g2.map_estilo = "mapa"
+	g2.map_id = "mer_galeria"
+	g2.modo = "duelo"
+	g2.modo_n = 5
+	add_child(g2)
+	if not g2.armada:
+		await g2.lista
+	for i in 30:
+		await get_tree().process_frame
+	var fijas := 0                                               # las que la llevan también en una placa vieja: cuerpos y 1.ª persona
+	var armas := 0
+	for m: GeometryInstance3D in g2.find_children("*", "GeometryInstance3D", true, false):
+		var q = m.material_override if m.material_override else (m.get_active_material(0) if m is MeshInstance3D and m.mesh and m.mesh.get_surface_count() > 0 else null)
+		if q is ShaderMaterial and "luz_sala" in q.shader.code:
+			if "arma_" in q.shader.resource_path and not "1p" in q.shader.resource_path:
+				armas += 1
+			elif not q.shader.resource_path in LV.SUELTOS:
+				fijas += 1
+	g2.queue_free()
+	await get_tree().process_frame
+	print("      luz propia: %d cuerpos y 1.ª persona, %d armas ajenas" % [fijas, armas])
+	if armas == 0:
+		return "las armas de los rivales no toman la luz"
+	return "" if fijas > 0 and fijas <= 48 else "%d mallas con luz propia: en una placa vieja entran 64" % fijas
+
 func t_settings() -> String:
 	var antes := FileAccess.get_file_as_bytes(Settings.PATH) if FileAccess.file_exists(Settings.PATH) else PackedByteArray()
 	var err := ""
