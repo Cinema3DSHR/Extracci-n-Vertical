@@ -1,6 +1,7 @@
 extends RefCounted
 ## DETALLE de personajes y equipo: agrega a una malla sus versiones con menos triángulos (data/detalle.json, las hace tools/detalle/detalle.tscn). El motor elige
 ## cuál dibujar según el tamaño que tiene en la pantalla; AJUSTES › IMAGEN › Detalle dice desde qué tamaño (mesh_lod_threshold, c90_options.imagen()).
+## Los objetos y las piezas de las armas (o_*) traen además la malla rehecha con menos triángulos (tools/armas): va primera, con error 0, en lugar de la del archivo.
 ## Las mallas del juego sólo mueven vértices (pistolera, cabeza bajo el casco) y no cambian los triángulos: sirven los mismos índices. Sin class_name.
 
 static var _d := {}
@@ -33,16 +34,28 @@ static func lods(clave: String, m: Mesh, s: int) -> Dictionary:
 	var o := {}
 	if s < l.size():
 		for q in l[s]:
-			o[q[0]] = q[1]
+			if q[0] > 0.0:
+				o[q[0]] = q[1]
 	return o
+static func _rehecha(l: Array) -> int:
+	return int(not l.is_empty() and l[0][0] == 0.0)
+
+## La versión de lo que se tiene en las manos en 1.ª persona según AJUSTES › IMAGEN › Detalle: 0 = entera · 1 (sólo en 25 %) = 0,9 mm de error.
+## Está a un palmo de los ojos: con más error que ese, un tubo se ve con caras.
+static func nivel_1p() -> int:
+	return int(preload("res://systems/map/c90_options.gd").detalle <= 25)
 
 ## Copia de `m` con sus versiones livianas.
 static func con(m: Mesh, clave: String) -> Mesh:
 	if de(clave, m).is_empty():
 		return m
 	var o := ArrayMesh.new()
+	var l := de(clave, m)
 	for s in m.get_surface_count():
-		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.surface_get_arrays(s), [], lods(clave, m, s), m.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		var ar := m.surface_get_arrays(s)
+		if _rehecha(l[s]) == 1:
+			ar[Mesh.ARRAY_INDEX] = l[s][0][1]
+		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], lods(clave, m, s), m.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		o.surface_set_material(s, m.surface_get_material(s))
 	o.custom_aabb = m.get_aabb()
 	return o
@@ -50,13 +63,13 @@ static func con(m: Mesh, clave: String) -> Mesh:
 ## Copia de `m` que usa siempre la versión `n` (1 = la mitad de los triángulos, 2 = un cuarto…): lo que está pegado a la cámara no cambia de tamaño.
 static func fija(m: Mesh, clave: String, n: int) -> Mesh:
 	var l := de(clave, m)
-	if l.is_empty() or n <= 0:
+	if l.is_empty() or (n <= 0 and _rehecha(l[0]) == 0):
 		return m
 	var o := ArrayMesh.new()
 	for s in m.get_surface_count():
 		var ar := m.surface_get_arrays(s)
 		if not l[s].is_empty():
-			ar[Mesh.ARRAY_INDEX] = l[s][mini(n, l[s].size()) - 1][1]
+			ar[Mesh.ARRAY_INDEX] = l[s][clampi(n - 1 + _rehecha(l[s]), 0, l[s].size() - 1)][1]
 		o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar, [], {}, m.surface_get_format(s) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		o.surface_set_material(s, m.surface_get_material(s))
 	o.custom_aabb = m.get_aabb()

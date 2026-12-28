@@ -25,6 +25,8 @@ var _llevo := [0, 0, 0]                      ## [$, casillas ocupadas, casillas]
 var _pista := ""
 var _amb_t := 0.0
 var _amb := ""
+var _fijo: Control                         ## reloj, piso, plata y encargo (ver _dibuja_fijo)
+var _firma := []
 var _plano: Plano
 var _cuerpo: Cuerpo
 var _pide: Array = []                      ## lo que falta del encargo que seguís (encargos.gd › faltan)
@@ -35,6 +37,12 @@ var _llave: Button                         ## la llave de un auto: al tocarla, e
 func _ready() -> void:
 	super._ready()
 	_mapa.queue_free()
+	_fijo = Control.new()
+	_fijo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fijo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fijo.show_behind_parent = true
+	_fijo.draw.connect(_dibuja_fijo)
+	add_child(_fijo)
 	_plano = Plano.new()
 	_plano.h = self
 	_plano.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -86,6 +94,10 @@ func _process(dt: float) -> void:
 		r[3] -= dt
 	_ruidos = _ruidos.filter(func(r): return r[3] > 0.0)
 	_ojo = maxf(_ojo - dt, 0.0)
+	var f := [size, int(p.tiempo), _amb, _llevo, _pide_n, _pide.map(func(q): return [q[0], q[1], q[2]]), _panel == null, _final, p.yo.a == null, p.sucesos.riesgo if p.sucesos != null else 0]
+	if f != _firma:
+		_firma = f
+		_fijo.queue_redraw()
 	_amb_t -= dt
 	if _amb_t <= 0.0 and p.yo.a != null and is_instance_valid(p.yo.a):
 		_amb_t = 0.25
@@ -114,19 +126,6 @@ func _draw() -> void:
 	var s := size
 	var cx := s.x * 0.5
 	var cam: Camera3D = juego.camera
-	# ---- arriba: reloj, piso, lo que llevás
-	K.bloque(self, Rect2(cx - 210, 8, 420, 52), Color(K.NOCHE, 0.62))
-	K.bloque(self, Rect2(cx - 210, 60, 420, 1), K.LINEA)
-	K.pinta_icono(self, "mochila", Vector2(cx + 198 - 76, 27), 22, K.SUAVE)
-	if p.sucesos != null and p.sucesos.riesgo > 0:                # cuánto se corrió la voz: tres rayas al lado de la plata
-		for i in 3:
-			K.bloque(self, Rect2(cx - 198 + i * 16, 43, 12, 5), K.ROJO if i < p.sucesos.riesgo else Color(1, 1, 1, 0.16))
-	K.pinta(self, _reloj(), Vector2(cx, 33), 25, K.TEXTO if p.tiempo > 120.0 else K.ROJO, 1, 700)
-	K.pinta(self, _amb, Vector2(cx, 53), 15, K.SUAVE, 1, 500)
-	K.pinta(self, "$ %s" % p._miles(_llevo[0]), Vector2(cx - 198, 34), 22, K.FUERTE, 0, 700)
-	var us: int = _llevo[1]
-	var cap: int = _llevo[2]
-	K.pinta(self, "%d / %d" % [us, cap], Vector2(cx + 198, 34), 20, K.TEXTO if us < cap else K.ROJO, 2, 600)
 	if p.sucesos != null:
 		for v in p.sucesos.cerradas(p.torre.piso):                  # la valija, si está en este piso
 			_marca(cam, v.p + Vector3(0, 0.7, 0), "", K.FUERTE, {}, "maletin")
@@ -203,18 +202,40 @@ func _draw() -> void:
 	_cuerpo.position = Vector2(cx - 262, s.y - 128)
 	_cuerpo.size = Vector2(80, 120)
 
-## El encargo que seguís: arriba a la izquierda (al lado de la pausa), sólo lo que falta. Si es una cosa escondida y estás en su sector, una marca dice en qué mueble.
+## Lo que cambia de a ratos (reloj, piso, plata, encargo): en su propia capa, que se redibuja sólo cuando cambia algo.
+func _dibuja_fijo() -> void:
+	if _final or p.yo.a == null or not is_instance_valid(p.yo.a):
+		return
+	var cx := size.x * 0.5
+	# ---- arriba: reloj, piso, lo que llevás
+	K.bloque(_fijo, Rect2(cx - 210, 8, 420, 52), Color(K.NOCHE, 0.62))
+	K.bloque(_fijo, Rect2(cx - 210, 60, 420, 1), K.LINEA)
+	K.pinta_icono(_fijo, "mochila", Vector2(cx + 198 - 76, 27), 22, K.SUAVE)
+	if p.sucesos != null and p.sucesos.riesgo > 0:                # cuánto se corrió la voz: tres rayas al lado de la plata
+		for i in 3:
+			K.bloque(_fijo, Rect2(cx - 198 + i * 16, 43, 12, 5), K.ROJO if i < p.sucesos.riesgo else Color(1, 1, 1, 0.16))
+	K.pinta(_fijo, _reloj(), Vector2(cx, 33), 25, K.TEXTO if p.tiempo > 120.0 else K.ROJO, 1, 700)
+	K.pinta(_fijo, _amb, Vector2(cx, 53), 15, K.SUAVE, 1, 500)
+	K.pinta(_fijo, "$ %s" % p._miles(_llevo[0]), Vector2(cx - 198, 34), 22, K.FUERTE, 0, 700)
+	var us: int = _llevo[1]
+	var cap: int = _llevo[2]
+	K.pinta(_fijo, "%d / %d" % [us, cap], Vector2(cx + 198, 34), 20, K.TEXTO if us < cap else K.ROJO, 2, 600)
+	if _pide_n == "" or _panel != null:                         # el encargo que seguís: arriba a la izquierda, al lado de la pausa; sólo lo que falta
+		return
+	var y := 30.0
+	K.bloque(_fijo, Rect2(88, 13, 3, 24 + _pide.size() * 21 if not _pide.is_empty() else 44), _pide_c)
+	K.pinta(_fijo, _pide_n, Vector2(99, y), 15, _pide_c, 0, 700)
+	if _pide.is_empty():
+		K.pinta(_fijo, "Listo: ahora salí", Vector2(99, y + 20), 16, K.VERDE, 0, 600)
+	for q in _pide:
+		y += 21.0
+		K.pinta(_fijo, "%s%s" % [q[0], "  %d/%d" % [q[1], q[2]] if q[2] > 1 else ""], Vector2(99, y), 16, K.TEXTO, 0, 500)
+
+## Si lo que pide el encargo es una cosa escondida y estás en su sector, una marca dice en qué mueble.
 func _encargo(cam: Camera3D) -> void:
 	if _pide_n == "" or _panel != null:
 		return
-	var y := 30.0
-	K.bloque(self, Rect2(88, 13, 3, 24 + _pide.size() * 21 if not _pide.is_empty() else 44), _pide_c)
-	K.pinta(self, _pide_n, Vector2(99, y), 15, _pide_c, 0, 700)
-	if _pide.is_empty():
-		K.pinta(self, "Listo: ahora salí", Vector2(99, y + 20), 16, K.VERDE, 0, 600)
 	for q in _pide:
-		y += 21.0
-		K.pinta(self, "%s%s" % [q[0], "  %d/%d" % [q[1], q[2]] if q[2] > 1 else ""], Vector2(99, y), 16, K.TEXTO, 0, 500)
 		if q[3] != null and p.torre.inst_en(p.yo.pos()) == q[3].inst:
 			_marca(cam, q[3].p + Vector3(0, 0.5, 0), "", _pide_c, {}, "contrato")
 

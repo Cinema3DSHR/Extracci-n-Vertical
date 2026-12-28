@@ -248,6 +248,7 @@ func _detalle() -> void:
 	if _det == Opt.detalle:
 		return
 	_det = Opt.detalle
+	_clave = "·"                                                       # el arma también cambia de versión: se rearma en el próximo cuadro
 	var n: int = {75: 1, 50: 2, 25: 3}.get(_det, 0)
 	for b in [_der, _izq]:
 		for mi in b.nodo.find_children("*", "MeshInstance3D", true, false):
@@ -302,10 +303,11 @@ static func _toma(d: Dictionary, l: String) -> Array:
 
 ## Arma lista para 1.ª persona (una vez por arma): las mallas de siempre con el shader propio, la corredera / el bombeo aparte y el cargador suelto.
 func _armar(w: Firearm) -> Dictionary:
-	var clave := PZ.clave(w)
+	var nv := DET.nivel_1p()
+	var clave := "%s|%d" % [PZ.clave(w), nv]
 	if _armas.has(clave):
 		return _armas[clave]
-	for k in _armas.keys():                                            # la misma arma con otras piezas: ya no se usa
+	for k in _armas.keys():                                            # la misma arma con otras piezas u otro detalle: ya no se usa
 		if str(k).get_slice("|", 0) == w.id:
 			_armas[k].n.queue_free()
 			_armas[k].carg.queue_free()
@@ -346,14 +348,12 @@ func _armar(w: Firearm) -> Dictionary:
 			x = (p as Node3D).transform * x
 			p = p.get_parent()
 		var quieta := MeshInstance3D.new()
-		var malla: Mesh = PZ.recortar(src.mesh, w.id, x, pz) if not pt.has("tramos") else src.mesh
-		quieta.mesh = malla
+		var parte: bool = pt.has("tipo") and src.mesh.has_meta("partes")
+		quieta.mesh = PZ.recortar(src.mesh, pz, nv, PZ.G_MOVIL if parte else 0)
 		var mov: MeshInstance3D = null
-		if pt.has("tramos"):
-			var r := _partir(src.mesh, pt.tramos)
-			quieta.mesh = r[0]
+		if parte:
 			mov = MeshInstance3D.new()
-			mov.mesh = r[1]
+			mov.mesh = PZ.recortar(src.mesh, pz, nv, 0, PZ.G_MOVIL)
 			mov.transform = x
 			_preparar(mov)
 			movil.add_child(mov)
@@ -363,7 +363,7 @@ func _armar(w: Firearm) -> Dictionary:
 		var car: MeshInstance3D = null
 		if caja != null and not tambor:
 			car = MeshInstance3D.new()
-			car.mesh = src.mesh
+			car.mesh = PZ.parte(src.mesh, 0, nv)
 			car.transform = x
 			_preparar(car)
 			carg.add_child(car)
@@ -443,29 +443,6 @@ func _mat(o: ShaderMaterial, sh: Shader) -> ShaderMaterial:
 		for u in ["tex_color", "tex_normal", "tex_orm"]:
 			m.set_shader_parameter(u, o.get_shader_parameter(u))
 	return m
-
-## Separa los triángulos de `tramos` (por superficie: [desde, cuántos, …]) en otra malla con los mismos vértices.
-static func _partir(m: Mesh, tramos: Array) -> Array:
-	var a := ArrayMesh.new()
-	var b := ArrayMesh.new()
-	for s in m.get_surface_count():
-		var arr := m.surface_get_arrays(s)
-		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-		var t: Array = tramos[s] if s < tramos.size() else []
-		var va := PackedInt32Array()
-		var no := PackedInt32Array()
-		var k := 0
-		for j in range(0, t.size(), 2):
-			var d := int(t[j])
-			no.append_array(ix.slice(k, d))
-			va.append_array(ix.slice(d, d + int(t[j + 1])))
-			k = d + int(t[j + 1])
-		no.append_array(ix.slice(k))
-		for q in [[a, no], [b, va]]:
-			var r := arr.duplicate()
-			r[Mesh.ARRAY_INDEX] = q[1] if q[1].size() > 0 else PackedInt32Array([0, 0, 0])
-			(q[0] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r)
-	return [a, b]
 
 func _sin_cargador(on: bool) -> void:
 	if _a.is_empty() or _a.sin == on:

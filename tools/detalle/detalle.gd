@@ -1,5 +1,5 @@
 extends Node
-## Versiones con menos triángulos (LOD) de los operadores, los brazos de 1.ª persona y el equipo que se cuelga. No toca los modelos: escribe sólo los índices
+## Versiones con menos triángulos (LOD) de los operadores y los brazos de 1.ª persona. No toca los modelos: escribe sólo los índices
 ## de triángulos en data/detalle.json (viaja en el paquete de código); systems/render/detalle.gd los agrega al cargar.
 ##   godot --headless --path . tools/detalle/detalle.tscn
 const DET := preload("res://systems/render/detalle.gd")
@@ -18,13 +18,10 @@ func _ready() -> void:
 	for m in b.find_children("*", "MeshInstance3D", true, false):
 		_mallar(out, "brazo/" + str(m.name), m.mesh, 3)
 	b.free()
-	for d in ["res://assets/equipo/", "res://assets/piezas/"]:
-		for f in ResourceLoader.list_directory(d):
-			if f.ends_with(".glb"):
-				var e: Node = (load(d + f) as PackedScene).instantiate()
-				for m in e.find_children("*", "MeshInstance3D", true, false):
-					_mallar(out, "%s/%s" % [f.get_basename(), m.name], m.mesh, 3)
-				e.free()
+	var antes = JSON.parse_string(FileAccess.get_file_as_string("res://data/detalle.json"))      # los objetos y las piezas (o_*) los hace tools/armas
+	for k in antes:
+		if str(k).begins_with("o_"):
+			out[k] = antes[k]
 	var fo := FileAccess.open("res://data/detalle.json", FileAccess.WRITE)
 	fo.store_string(JSON.stringify(out))
 	fo.close()

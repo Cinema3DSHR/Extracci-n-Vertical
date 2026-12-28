@@ -95,3 +95,33 @@ Peor tirón 51 · 35 · 35 ms; triángulos 153 mil · 118 mil · 118 mil.
 * **Los píxeles no son lo que frena:** con 2,25 veces menos no subió. Los 41 mil triángulos de más explican unos 1,5 ms de los 2,1 que empeoró. NATIVA está bien elegida.
 * Sacando la cuenta de los triángulos quedan unos 19 ms por cuadro que no dependen del mapa. Sospecha: el procesador (cuentas del juego y órdenes de dibujo). En el contenedor las cuentas son 1,9 ms con los rivales congelados y 2,9 con los tres vivos;
   el teléfono es varias veces más lento. MEDIR › QUÉ FRENA lo va a decir.
+
+### Tercera medición, NATIVA, con la 0.99.18 (28/12/2026)
+| Lugar | Completo | Liviano | Liviano, una cara |
+|---|---|---|---|
+| Bowling | 49,8 | 56,9 | 54,3 |
+| Banco | 36,2 | 38,8 | 40,1 |
+| Restaurante | 38,5 | 40,0 | 40,1 |
+| Oficinas | 36,8 | 39,8 | 39,8 |
+| **Promedio** | **40,4** | **43,9** | **43,6** |
+
+Peor tirón 35 · 33 · 32 ms; triángulos 144 mil · 106 mil · 106 mil.
+
+**QUÉ FRENA** (oficinas, mapa completo): se apaga una cosa por vez.
+
+| Sin… | Cuadros | ms | Miles de triángulos | Lo que costaba |
+|---|---|---|---|---|
+| (como se juega) | 38,3 | 26,1 | 149 | |
+| mapa | 49,1 | 20,4 | 84 | **5,7 ms** |
+| rivales (tres) | 44,9 | 22,3 | 117 | **3,8 ms** |
+| cuentas del juego | 43,0 | 23,2 | 153 | 2,9 ms |
+| botones y carteles | 40,1 | 24,9 | 152 | 1,2 ms |
+| brazos y arma | 38,4 | 26,0 | 144 | no vale: MEDIR no los apagaba (arreglado en la 0.99.19) |
+| (a 720 en vez de nativa) | 35,6 | 28,1 | 153 | 720 sale 2 ms **peor** |
+
+* Lo que más pesa es el mapa, no el procesador como se sospechaba. Aun sin mapa quedan 20 ms: el mapa solo no lleva a 60.
+* Contado en el contenedor: el arma propia y las de los rivales eran buena parte de los triángulos que no eran mapa. De ahí la retopología de la 0.99.19 (`tools/armas/README.md`).
+
+## La idea del dueño (28/12/2026): «únicamente fotos, ni un modelo»
+Es este mismo método. Una foto plana son dos triángulos (la placa no sabe dibujar otra cosa); una caja de cinco fotos, diez. Llevado al máximo (cada mueble, una caja) la torre quedaría en 388 mil contra 569 mil de hoy y 1.636 mil del
+completo. No conviene pintar en la pared un mueble con fondo (de costado se ve como un póster) ni recortar con transparencia lo que tiene huecos (en el Mali cuesta más que los triángulos). El dueño lo entendió y le gustó; **todavía no pidió convertir toda la torre**.

@@ -4,6 +4,8 @@
 
 ### Pistolas y revólveres (15)
 
+**Triángulos (0.99.19):** todas rehechas con `tools/armas/`; de 600 a 10.000 cada una de cerca, con versiones para lejos dentro del mismo archivo.
+
 **71 armas** clasificadas por tipo y ordenadas por poder (precio). Las 21 primeras son las subidas del usuario; las 40 `Quaternius` son del pack *Ultimate Gun Pack* (modelos de bajo poligonaje: 700-1 900 triángulos). Calibre, cadencia, cargador y alcance simulan los reales (ver `tools/weapons/gen_roster.py`). **DPS** = daño × perdigones × disparos/min ÷ 60; **TTK** = tiros para 100 de vida (sin zonas del cuerpo; la anatomía puede matar antes).
 
 ### Pistolas y revólveres (17)

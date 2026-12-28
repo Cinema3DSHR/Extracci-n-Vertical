@@ -2,6 +2,8 @@
 
 ## Al 25/12/2026 (0.99) — lo vigente; lo de más abajo es historia
 * **Barco (EL AUSTRAL) y PLATAFORMA TIFÓN con 12 bots:** el dueño los sintió pesados. Medir en el teléfono dibujos, triángulos y memoria por zona y comparar con LAB-02.
+* **Familia M4 y bullpup simples:** siguen pesadas (7 a 10 mil triángulos la M4); para bajarlas hay que rehacerles la textura (hornear de nuevo).
+* **Cuerpo del rival de cerca** (unos 9 mil triángulos, dos veces por el contorno): es lo que más pesa ahora de un rival; retopología posible pero toca las piezas de Oliver.
 * **NIGHTFALL en el Z2356:** cuadros por segundo, memoria, cambio de piso, volumen de pasos y ambientes, tamaño de los botones del inventario.
 * **Servidor:** el proyecto de Supabase del juego está pausado y el plan gratis permite dos activos (están los dos de Black Veil). Decide el dueño: pausar uno o pasar de plan. Mientras tanto el día sale de la fecha.
 * Rivales con humo y aturdidoras; segundo edificio unido por el pasillo; caminar por la cornisa (el dueño dijo que no importa si no está).

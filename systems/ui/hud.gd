@@ -57,6 +57,9 @@ var _lbl := {}
 var _ley: Leyendas
 var _toasts: Array = []
 var _flash := 0.0
+var _firma := []                         ## lo último que se dibujó: si no cambió, no se redibuja
+var _vivo: Control                       ## lo que se mueve con la cámara (marca, arco de la granada, destello)
+var _vivo_antes := false
 var _fps_t := 0.0
 var _elev_panel: PanelContainer
 var hold := {"fire": false, "grenade": false, "jump": false, "use": false}
@@ -106,6 +109,12 @@ func _ready() -> void:
 		b.name = "Btn_" + str(n)
 		add_child(b)
 		buttons[n] = b
+	_vivo = Control.new()
+	_vivo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_vivo.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_vivo.draw.connect(_dibuja_vivo)
+	add_child(_vivo)
+	move_child(_vivo, 0)
 	_ley = Leyendas.new()                                  # los textos de todos los botones, juntos y después: la placa los hace de una
 	_ley.h = self
 	_ley.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -401,7 +410,18 @@ func _process(delta: float) -> void:
 		_fps_t = 0.5
 		_lbl.fps.text = "%d FPS · %d dibujos" % [Engine.get_frames_per_second(), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)] if Settings.show_fps else ""
 	_flash = move_toward(_flash, 0.0, rd * 0.5)
-	queue_redraw()
+	var f := [size, oculto, int(ceil(player.health)), _baja_t if _baja_t > 0.0 else 0.0, int(player.noise_level * 2.4), _carg, _cargs, player.action_progress, player.current]
+	if player.aire < 0.99 or player.estamina_t > 0.0:
+		f.append_array([player.aire, player.estamina_t, player._sin_aire])
+	if w != null:
+		f.append_array([w.id, w.mag, w.mag_cap(), w.reserve, w.ammo_type, w.reload_t if w.reloading else -1.0])
+	if f != _firma:                                    # vida, balas y carteles: sólo cuando cambia algo
+		_firma = f
+		queue_redraw()
+	var vivo: bool = not oculto and (Opt.marca < 3 or hold.grenade or Input.is_action_pressed("grenade") or _flash > 0.01)
+	if vivo or _vivo_antes:                            # la marca y el arco de la granada siguen a la cámara
+		_vivo.queue_redraw()
+	_vivo_antes = vivo
 
 ## Chica, clara y con borde oscuro: se ve igual sobre una pared blanca que a oscuras.
 func _marca(c: Vector2) -> void:
@@ -409,17 +429,17 @@ func _marca(c: Vector2) -> void:
 	var cla := Color(1, 1, 1, 0.95)
 	match Opt.marca:
 		0:
-			draw_circle(c, 4.0, osc)
-			draw_circle(c, 2.5, cla)
+			_vivo.draw_circle(c, 4.0, osc)
+			_vivo.draw_circle(c, 2.5, cla)
 		1:
-			draw_arc(c, 11.0, 0.0, TAU, 28, osc, 4.0)
-			draw_arc(c, 11.0, 0.0, TAU, 28, cla, 1.8)
-			draw_circle(c, 2.6, osc)
-			draw_circle(c, 1.5, cla)
+			_vivo.draw_arc(c, 11.0, 0.0, TAU, 28, osc, 4.0)
+			_vivo.draw_arc(c, 11.0, 0.0, TAU, 28, cla, 1.8)
+			_vivo.draw_circle(c, 2.6, osc)
+			_vivo.draw_circle(c, 1.5, cla)
 		2:
 			for v in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]:
-				draw_line(c + v * 5.0, c + v * 14.0, osc, 4.0)
-				draw_line(c + v * 6.0, c + v * 13.0, cla, 1.8)
+				_vivo.draw_line(c + v * 5.0, c + v * 14.0, osc, 4.0)
+				_vivo.draw_line(c + v * 6.0, c + v * 13.0, cla, 1.8)
 
 func _draw() -> void:
 	var s := size
@@ -469,6 +489,11 @@ func _draw() -> void:
 		K.pinta(self, (str(w.stats.get("name", "")) + ("" if w.ammo_type == "std" else " · " + PZ.nombre_bala(w.id, w.ammo_type))).to_upper(), Vector2(cx + 24, y - 28), 14, K.SUAVE, 0, 500)
 	else:
 		K.pinta(self, "CUCHILLO" if player.current == "knife" else "PUÑOS", Vector2(cx + 24, y), 24, K.TEXTO, 0, 600)
+
+## Lo que se mueve con la cámara: va en su propia capa (_vivo).
+func _dibuja_vivo() -> void:
+	if player == null or not is_instance_valid(player) or oculto:
+		return
 	# ---- sin láser en el arma: la marca de adónde va el tiro (AJUSTES › CÁMARA: punto, círculo, cruz o nada)
 	if Opt.marca < 3 and not hold.grenade:
 		var pt: Vector3 = player.punto_tiro()
@@ -484,11 +509,11 @@ func _draw() -> void:
 				continue
 			var q := camera.unproject_position(pts[i])
 			if prev != Vector2.INF and i % 2 == 0:
-				draw_line(prev, q, Color(K.FUERTE, maxf(0.9 - i * 0.02, 0.15)), 3.0)
+				_vivo.draw_line(prev, q, Color(K.FUERTE, maxf(0.9 - i * 0.02, 0.15)), 3.0)
 			prev = q
 	# (sin mira blanca: se apunta con el láser que sale de la boca del cañón)
 	if _flash > 0.01:
-		draw_rect(Rect2(Vector2.ZERO, s), Color(1, 1, 1, _flash))
+		_vivo.draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _flash))
 
 ## Leyenda y número de cada botón. Se redibuja sólo cuando alguno cambia.
 class Leyendas extends Control:

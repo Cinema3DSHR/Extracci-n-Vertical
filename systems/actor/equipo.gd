@@ -155,10 +155,15 @@ static func objeto(id: String, primera := false) -> MeshInstance3D:
 			for q in ["c", "n"]:
 				m.set_shader_parameter("tex_" + q, load(dir + "o_%s_%s.webp" % [id, q]))
 			ms.append(m)
-		_obj[id] = [DET.con(mi.mesh, "o_%s/%s" % [id, mi.name]), ms]
+		_obj[id] = [DET.con(mi.mesh, "o_%s/%s" % [id, mi.name]), ms, mi.mesh, "o_%s/%s" % [id, mi.name], {}]
 		e.free()
 	var o := MeshInstance3D.new()
 	o.mesh = _obj[id][0]
+	if primera:                                                       # pegado a la cámara: siempre la misma versión, según el detalle elegido
+		var nv := DET.nivel_1p()
+		if not _obj[id][4].has(nv):
+			_obj[id][4][nv] = DET.fija(_obj[id][2], _obj[id][3], nv)
+		o.mesh = _obj[id][4][nv]
 	o.name = id
 	o.material_override = _obj[id][1][1 if primera else 0]
 	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

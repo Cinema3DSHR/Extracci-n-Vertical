@@ -1,5 +1,25 @@
 # Registro de cambios
 
+## 0.99.19 Armas, láser y accesorios rehechos con menos triángulos (28/12/2026)
+Dueño: «revisá las armas, el láser y los accesorios; si algo está de más, ajustarlo, hacer retopología en todo lo que se pueda».
+- **Retopología de las 71 armas y de 77 accesorios y objetos** (miras, láseres, silenciadores, caños, empuñaduras, cargadores, culatas, botiquines): 327.302 → 224.990 triángulos, con la misma textura. Armas solas: 227.047 → 151.533. Se sacó lo que no se ve
+  desde ningún lado y se juntaron puntos sin que la forma se corra más de medio milímetro. Cómo se hace: `tools/armas/README.md`.
+
+| Arma | Antes | Ahora | | Arma | Antes | Ahora |
+|---|---|---|---|---|---|---|
+| SCAR‑H | 11.478 | 4.083 | | M16 | 12.204 | 5.432 |
+| Vector | 15.971 | 6.932 | | G36C | 8.816 | 3.408 |
+| AUG | 15.999 | 8.633 | | MP5 | 6.043 | 2.704 |
+| AK‑47 | 5.452 | 2.469 | | M1911 | 5.046 | 1.838 |
+
+- **Las que casi no bajan:** la familia M4 (M4 con silenciador 10.888 → 10.036, M4 de tirador 11.463 → 9.241, M4A1 9.279 → 7.178) y las tres bullpup simples. Su textura está cortada en pedacitos y juntar puntos la correría; para bajarlas más habría que rehacerles la textura.
+- **El arma de los rivales es liviana también con mira o cargador especial.** Al ponerle una mira, el arma perdía sus versiones para lejos y se dibujaba entera a cualquier distancia (`piezas.gd › parte`).
+- **Láser:** el haz nace a menos de 8 mm del aparato en las 57 armas que lo llevan, de los dos lados, y no se despega al girar, caminar ni correr en 1.ª ni en 3.ª persona. La prueba `tests/laser_shots.tscn` medía mal (contra la boca del caño y con el signo al revés) y no fallaba nunca; ahora falla sola.
+- **Botones y textos:** vida, balas, reloj, piso y plata se vuelven a dibujar sólo cuando cambian; en cada cuadro queda la cruz, el arco de la granada y las marcas del mapa (`hud.gd`, `hud_incursion.gd`).
+- **MEDIR › SIN BRAZOS NI ARMA** no apagaba nada; ahora sí.
+- **Descarga:** paquete propio para las armas (`armas`, 4,6 MB): el de personajes (163 MB) no se vuelve a bajar.
+- **Medido en el contenedor**, detalle 50 %, misma oficina con tres rivales y SCAR‑H: 119.624 → 106.831 triángulos en pantalla; brazos y arma, 20.602 → 13.207; un rival a 3 m, 38.408 → 25.308; a 20 m, 9.057 → 4.824. **Sin probar en el teléfono.**
+
 ## 0.99.18 Puntos de habilidad (27/12/2026)
 Dueño: «¿se paga con experiencia y te las quita? No debería; esos puntos se obtienen subiendo experiencia, obvio».
 - El árbol se paga con **puntos de habilidad**, que se ganan al subir de nivel: 1 por nivel hasta el 10, 2 hasta el 20… 5 hasta el 50 (149 en total), y después uno cada 1.500 XP. La experiencia no se gasta. Cada paso cuesta 1, 1, 1, 2, 2, 2, 3, 3, 3 y 4

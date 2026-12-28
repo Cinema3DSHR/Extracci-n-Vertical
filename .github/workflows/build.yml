@@ -110,7 +110,9 @@ jobs:
           packs='[]'
           add_pack() { # nombre, preset, descripción, carpetas... (REQ=false: no lo baja el lanzador; se baja desde el menú)
             name=$1; preset=$2; desc=$3; shift 3
-            ver=$(find "$@" -type f | LC_ALL=C sort | xargs sha256sum | sha256sum | cut -c1-16)
+            # Las armas (assets/lined/weapons_skin) viajan en su propio paquete desde la 0.99.19. «personajes» (163 MB) todavía las trae adentro, sin uso: para no hacerlo bajar
+            # de nuevo sólo por eso, su versión se calcula con las sumas de las armas de antes (build/armas_0.99.18.sha256). Cuando cambie otra cosa suya, sale ya sin ellas.
+            ver=$( { find "$@" -type f -not -path "assets/lined/weapons_skin/*" | xargs -r sha256sum; [ "$name" = personajes ] && cat build/armas_0.99.18.sha256; [ "$name" = armas ] && find "$@" -type f | xargs -r sha256sum; true; } | LC_ALL=C sort -k2 | sha256sum | cut -c1-16)
             pv=$(echo "$PREV" | jq -r --arg n "$name" '.packs[]? | select(.name==$n) | .version')
             if [ "$pv" = "$ver" ]; then
               echo "$name sin cambios ($ver): se reutiliza el de la publicación anterior"
@@ -130,6 +132,8 @@ jobs:
           }
           NEW_FILES=""
           add_pack personajes "Paquete personajes" "personajes, armas, anatomía y sonidos" assets/lined assets/weapons_tex assets/anatomy assets/anims assets/weapons assets/ammo assets/sounds assets/icons
+          # Se monta antes que «personajes» (orden alfabético, boot.gd) y el primero gana: valen estas mallas.
+          add_pack armas "Paquete armas" "las 71 armas" assets/lined/weapons_skin
           add_pack mapa_torre_alfa "Paquete mapa Torre Alfa" "mapa Torre Alfa (decorado y texturas)" assets/props assets/textures build/paquete_torre_alfa.txt
           # MERIDIANO es el único mapa (0.99.10): trae la extracción y todas las partidas rápidas. Los siete de antes siguen en el repositorio pero no se publican más,
           # y el juego los borra del teléfono (paquetes.gd _retirar). Para volver a ofrecer uno: agregarlo a esta lista y a tools/mapas/catalogo_menu.py.

@@ -49,7 +49,7 @@ static func vista(pz: Dictionary) -> Dictionary:
 const CERCA := 11.0                        ## m: más cerca que esto, la variable casi no aumenta y la doble usa su punto rojo
 static var _p := {}
 static var _m := {}
-static var _cortes := {}                   ## malla|arma → malla sin la mira de fábrica
+static var _cortes := {}                   ## malla|grupos|versión → malla sin esas partes
 
 static func _leer(r: String) -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(r)) if FileAccess.file_exists(r) else null
@@ -326,7 +326,7 @@ static func _forma(w, pz: Dictionary) -> void:
 		if not mi.has_meta("malla0"):
 			mi.set_meta("malla0", mi.mesh)
 		var m0: Mesh = mi.get_meta("malla0")
-		mi.mesh = recortar(m0, w.id, _en_arma(mi, w), pz)
+		mi.mesh = recortar(m0, pz)
 	for k in ["clip_mats_dentro", "clip_mats_fuera"]:
 		if w.has_meta(k): w.remove_meta(k)
 
@@ -499,60 +499,47 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 			r.fondo = Vector3(0, 0, 0.026 if pz.culata == "culata_cant" else 0.041)
 	return r
 
-## La malla sin lo de fábrica que estas piezas reemplazan: la mira (los triángulos que caen enteros en las cajas medidas) y, con el tambor, el cargador.
-static func recortar(m: Mesh, arma: String, x: Transform3D, pz: Dictionary) -> Mesh:
-	var mj := montaje(arma)
-	var mira := pz.has("mira")
-	var kit: bool = pz.has("kit") and mj.has("kit")
-	var tam: bool = pz.get("carg", "") == "carg_tambor" and mj.has("caja")
-	var cajas: Array = (mj.get("saca", []) if mira else []) + (mj.kit.saca if kit else [])
-	var quita: Array = mj.get("quita", []) if mira else []           # [desde, cuántos] triángulos, contando todas las superficies de corrido
-	if (cajas.is_empty() and quita.is_empty() and not tam) or m == null:
+## Las partes de un arma: cada malla guarda (meta «partes», tools/armas) de qué grupo es cada triángulo, en la versión entera y en las livianas.
+const G_MIRA := 1
+const G_KIT := 2
+const G_CARG := 4
+const G_MOVIL := 8                          ## la corredera o el bombeo
+## La malla sin lo de fábrica que estas piezas reemplazan: la mira, lo que saca la conversión y, con el tambor, el cargador.
+static func recortar(m: Mesh, pz: Dictionary, nivel := 0, ademas := 0, solo := 0) -> Mesh:
+	return parte(m, (G_MIRA if pz.has("mira") else 0) | (G_KIT if pz.has("kit") else 0) | (G_CARG if pz.get("carg", "") == "carg_tambor" else 0) | ademas, nivel, solo)
+
+## `m` sin los grupos `quita` (o sólo con los de `solo`). `nivel` 0 = entera, con sus versiones para lejos · 1, 2… = siempre esa versión (1.ª persona: está pegada a la cámara).
+static func parte(m: Mesh, quita: int, nivel := 0, solo := 0) -> Mesh:
+	if m == null or not m.has_meta("partes") or (quita == 0 and nivel == 0 and solo == 0):
 		return m
-	var cj := AABB()
-	if tam:
-		var c: Array = mj.caja[0]
-		var h: Array = mj.caja[1]
-		cj = AABB(Vector3(c[0] - h[0], c[1] - h[1] - 0.01, c[2] - h[2]), Vector3(h[0], h[1], h[2]) * 2.0 + Vector3(0, 0.01 - 0.003, 0))
-	var k := "%d|%s|%d%d%d" % [m.get_instance_id(), arma, int(mira), int(tam), int(kit)]
+	var k := "%d|%d|%d|%d" % [m.get_instance_id(), quita, nivel, solo]
 	if _cortes.has(k):
 		return _cortes[k]
-	var bs: Array[AABB] = []
-	for c in cajas:
-		bs.append(AABB(Vector3(c[0], c[1], c[2]), Vector3(c[3] - c[0], c[4] - c[1], c[5] - c[2])))
+	var pa: Array = m.get_meta("partes")
 	var a := ArrayMesh.new()
-	var van := 0
 	for s in m.get_surface_count():
 		var arr := m.surface_get_arrays(s)
-		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var den := PackedByteArray()
-		var car := PackedByteArray()                                    # 0 lejos del cargador · 1 arriba o abajo de su caja · 2 adentro
-		den.resize(v.size())
-		car.resize(v.size())
-		for i in v.size():
-			var p := x * v[i]
-			for b in bs:
-				if b.has_point(p):
-					den[i] = 1
-			if tam:
-				car[i] = 2 if cj.has_point(p) else (1 if cj.has_point(Vector3(p.x, cj.position.y + 0.001, p.z)) else 0)
-		var ix: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-		var no := PackedInt32Array()
-		for i in range(0, ix.size(), 3):
-			var fuera := den[ix[i]] + den[ix[i + 1]] + den[ix[i + 2]] == 3
-			for q in quita:
-				if van >= int(q[0]) and van < int(q[0]) + int(q[1]):
-					fuera = true
-			van += 1
-			if tam:                                                        # del cargador se va todo, también lo que entra en el cajón (no se ve)
-				var c0 := car[ix[i]]
-				var c1 := car[ix[i + 1]]
-				var c2 := car[ix[i + 2]]
-				fuera = fuera or (c0 > 0 and c1 > 0 and c2 > 0 and maxi(c0, maxi(c1, c2)) == 2)
-			if not fuera:
-				no.append_array([ix[i], ix[i + 1], ix[i + 2]])
-		arr[Mesh.ARRAY_INDEX] = no if no.size() > 0 else PackedInt32Array([0, 0, 0])
-		a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		var vs := [[0.0, arr[Mesh.ARRAY_INDEX], pa[s].g]] + (pa[s].l as Array)
+		var base := PackedInt32Array()
+		var lods := {}
+		var ult := 0
+		for j in range(mini(nivel, vs.size() - 1), vs.size()):
+			var ix: PackedInt32Array = vs[j][1]
+			var g: PackedInt32Array = vs[j][2]
+			var va := PackedInt32Array()
+			for i in range(0, g.size(), 3):
+				if g[i] & quita == 0 and (solo == 0 or g[i] & solo != 0):
+					va.append_array(ix.slice(g[i + 1], g[i + 1] + g[i + 2]))
+			if ult == 0:
+				base = va
+				ult = maxi(va.size(), 1)
+				if nivel > 0:
+					break
+			elif va.size() >= 12 and va.size() < ult * 0.85:
+				lods[float(vs[j][0])] = va
+				ult = va.size()
+		arr[Mesh.ARRAY_INDEX] = base if base.size() > 0 else PackedInt32Array([0, 0, 0])
+		a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], lods, m.surface_get_format(s) & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES)
 		a.surface_set_material(s, m.surface_get_material(s))
 	_cortes[k] = a
 	return a

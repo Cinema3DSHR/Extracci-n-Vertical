@@ -152,24 +152,18 @@ func _apagar(k: int, quietos: Array) -> Callable:
 	var g = juego
 	match k:
 		1:
-			var l := []
 			for a in quietos:
 				a.process_mode = Node.PROCESS_MODE_DISABLED
-				for m in a.find_children("*", "VisualInstance3D", true, false):    # por capa: la partida les prende y apaga `visible` en cada cuadro
-					l.append([m, m.layers])
-					m.layers = 0
+			var ver := _ocultar(quietos)
 			return func():
-				for x in l:
-					if is_instance_valid(x[0]):
-						x[0].layers = x[1]
+				ver.call()
 				for a in quietos:
 					a.process_mode = Node.PROCESS_MODE_INHERIT
 		2:
 			g.map.visible = false
 			return func(): g.map.visible = true
 		3:
-			g.brazos.visible = false
-			return func(): g.brazos.visible = true
+			return _ocultar([g.brazos])
 		4:
 			var l: Array = g.find_children("*", "CanvasLayer", true, false).filter(func(c): return c != self and c.visible)
 			for c in l:
@@ -192,6 +186,19 @@ func _apagar(k: int, quietos: Array) -> Callable:
 				Opt.imagen()
 				Engine.max_fps = 0
 	return func(): pass
+
+## Deja de dibujar todo lo que cuelga de esos nodos y devuelve cómo volver atrás. Por capa: la partida les prende `visible` en cada cuadro (hasta la 0.99.18 «sin brazos
+## ni arma» no apagaba nada por eso).
+func _ocultar(nodos: Array) -> Callable:
+	var l := []
+	for a in nodos:
+		for m in a.find_children("*", "VisualInstance3D", true, false):
+			l.append([m, m.layers])
+			m.layers = 0
+	return func():
+		for x in l:
+			if is_instance_valid(x[0]):
+				x[0].layers = x[1]
 
 func _ir(l: Array, quietos: Array) -> void:
 	var g = juego
