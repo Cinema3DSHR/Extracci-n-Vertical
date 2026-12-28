@@ -3,7 +3,6 @@
  *  - cinco cosas de la biblioteca del sistema que aparecieron en Android 7. En los teléfonos nuevos se usa la del sistema.
  * Lo compila y lo mete tools/android/preparar.py. */
 #include <dlfcn.h>
-#include <netinet/in.h>
 #include <stdio.h>
 #include <stdint.h>
 
@@ -20,7 +19,7 @@ NADA(ACameraManager_create) NADA(ACameraCaptureSession_close) NADA(ACameraManage
 NADA(ACameraOutputTarget_free) NADA(ACaptureRequest_free) NADA(ACaptureSessionOutputContainer_free) NADA(ACaptureSessionOutput_free) NADA(AImageReader_delete)
 NADA(AImage_delete)
 
-V const struct in6_addr in6addr_any = IN6ADDR_ANY_INIT;
+V __attribute__((aligned(4))) const unsigned char cualquiera6[16] __asm__("in6addr_any") = {0};          /* «::», con otro nombre acá: en el sistema es un «static» */
 
 static void *del_sistema(const char *n) {
 	static void *c;
