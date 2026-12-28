@@ -13,10 +13,10 @@ Dueño: «cuando aparecen los enemigos baja a 20–25 y después se estabiliza»
 - **MEDIR:** nueve lugares de la torre, qué frena, y al lado lo que dio la vez anterior.
 - **Android 6 en adelante y teléfonos de 32 bits.** Hasta ahora el APK pedía Android 7 y 64 bits: por eso no se instalaba en otros teléfonos. Probado en la nube en tres teléfonos virtuales de 32 bits (Android 6 con 1 y 2 GB, Android 7 con 2 GB): instala, baja todo, entra y juega sin cerrarse; en uno, hasta el resultado. **Sin probar en un teléfono viejo de verdad**, que va a ir más lento. Con poca memoria o placa vieja arranca con la imagen más liviana. Cómo se hace: `docs/CLIENTE_LIVIANO.md`.
 - **La pantalla de descarga** es la misma torre de la portada, con botón para bajar el APK nuevo cuando haga falta. La vieja todavía era blanca y con el muñeco de anatomía.
-- **Descarga:** los paquetes viajan comprimidos. Lo obligatorio baja de 265 a 153 MB. El mapa pasa de 238 a 280 MB (antes, con el liviano aparte, 261). El APK sube de 35 a 60 MB porque lleva dos procesadores.
+- **Descarga:** los paquetes viajan comprimidos. Lo obligatorio baja de 265 a 167 MB. El mapa queda en 238 MB (antes 261, con el liviano aparte). El APK sube de 35 a 60 MB porque lleva dos procesadores. Quien ya jugaba baja 86 MB, el mapa y el APK.
 - **La familia M4 no se rehízo:** se probó liberarla de su textura en pedacitos y sólo bajaba un 2 %; sus triángulos son detalle modelado. De lejos usa versiones de 1.500 o menos.
 - **Hay que instalar este APK a mano una vez**; después se sigue actualizando solo.
-- **Verificado en el contenedor. Sin probar en el Z2356.**
+- **Publicada (v511, 28/12/2026).** Verificado en el contenedor. Sin probar en el Z2356.
 
 ## 0.99.19 Armas, láser y accesorios rehechos con menos triángulos (28/12/2026)
 Dueño: «revisá las armas, el láser y los accesorios; si algo está de más, ajustarlo, hacer retopología en todo lo que se pueda».

@@ -32,12 +32,12 @@ Después mira para todos lados desde los caminos y mide lo que quedó **negro** 
 ## Cómo está (28/12/2026)
 | | Módulos | Triángulos |
 |---|---|---|
-| Convertidos | 29 | 977 mil → 335 mil |
-| Faltan (horneado `mapas-39`): azotea, banco y banco_b, clinica y clinica_b, club y club_b, datos y datos_b, deposito y deposito_b, obra, oficinas_b, penthouse, presidencia, m_subte | 16 | 606 mil |
+| Convertidos | 35 | 1.209 mil → 404 mil |
+| Faltan (horneado `mapas-39`): banco_b, clinica, clinica_b, club_b, datos_b, deposito_b, m_subte, oficinas_b, penthouse, presidencia | 10 | 375 mil |
 | Se quedan como modelos: autos, helicóptero, tren que pasa, puertas | 8 | 53 mil |
 
-Los que faltan se dibujan con su versión anterior: se pueden mezclar. Lo que ocupan los 29 en la placa queda casi igual (452 → 458 MB si estuvieran todos cargados; el juego carga sólo lo cercano).
-De los 29, siete ya salieron con el generador corregido (barriles, carteles, frisos): deptos, hotel, m_armeria, m_banco, m_bolera, m_galeria_o y m_tecnica. Los demás se rehacen con el mismo comando.
+Los que faltan se dibujan con su versión anterior: se pueden mezclar. Lo que ocupaban los 29 de la 0.99.20 en la placa queda casi igual (452 → 458 MB si estuvieran todos cargados; el juego carga sólo lo cercano).
+La 0.99.20 salió con 29; azotea, banco, club, datos, deposito y obra se sumaron después y van en la próxima. Todos están hechos con el generador corregido.
 
 ## Godot o Blender
 La forma y el armado no necesitan ninguno de los dos: salen de los datos del plano. Para la foto conviene **Blender (Cycles) en la nube**: luz que rebota, sombras blandas y colores que se contagian. Godot no lo hace igual
