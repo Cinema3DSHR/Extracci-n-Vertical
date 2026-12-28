@@ -7,7 +7,7 @@ func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	var g = load("res://systems/core/c90_game.gd").new()
 	if a.size() > 1 and a[1] != "lab":
-		g.map_script = load("res://systems/map/mapa_horneado.gd")
+		g.map_script = preload("res://systems/map/cual.gd").de(a[1])
 		g.map_id = a[1]
 		g.modo = a[2] if a.size() > 2 else "duelo"
 	else:

@@ -160,6 +160,9 @@ func listo(juego = null) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam and juego != null:
 		await _desfile(cam, juego)
+		if not is_instance_valid(juego):                               # salió antes de que terminara: que la foto no tape el menú
+			queue_free()
+			return
 	if cam and is_instance_valid(cam):
 		var p := cam.global_position - cam.global_basis.z * 5.0
 		Fx.calentar(p, cam.global_basis.z)

@@ -19,8 +19,11 @@ cp "$T/lv.bak" boot/local_version.json
 sleep 1
 manifest() { PORT=$PORT python3 - "$1" "$T" <<'PY'
 import json,hashlib,os,sys
-p=sys.argv[2]+"/srv/codigo.pck"
-json.dump({"apk":9,"min_apk":1,"packs":[{"name":"codigo","version":sys.argv[1],"desc":"código","url":"http://127.0.0.1:%s/codigo.pck" % os.environ['PORT'],"sha256":hashlib.sha256(open(p,"rb").read()).hexdigest(),"size":os.path.getsize(p),"required":True}]},open(sys.argv[2]+"/srv/manifest.json","w"))
+a="codigo.pckz" if sys.argv[1]=="bueno" else "codigo.pck"            # el bueno viaja comprimido, como los paquetes grandes: el lanzador tiene que abrirlo
+h=lambda f:{"sha256":hashlib.sha256(open(f,"rb").read()).hexdigest(),"size":os.path.getsize(f)}
+q={"name":"codigo","version":sys.argv[1],"desc":"código","url":"http://127.0.0.1:%s/%s" % (os.environ['PORT'],a),**h(sys.argv[2]+"/srv/"+a),"required":True}
+if a.endswith("z"): q["abierto"]=h(sys.argv[2]+"/srv/codigo.pck")
+json.dump({"apk":9,"min_apk":1,"packs":[q]},open(sys.argv[2]+"/srv/manifest.json","w"))
 PY
 }
 run() { HOME="$T/home$1" EV_FORZAR_DESCARGA=1 EV_MANIFEST_URL=http://127.0.0.1:$PORT/manifest.json timeout 25 godot --headless --main-pack "$T/base.pck" > "$T/out.txt" 2>&1; echo $?; }
@@ -28,7 +31,7 @@ fail=0
 # 1) código bueno
 sed -i '/^\t_smooth_motion()/a\	print("PARCHE_ACTIVO " + ("CATALOGO_NUEVO" if Gear.def("vest_2").has("malla") else "catalogo viejo"))' scenes/main.gd
 godot --headless --path . --export-pack "Paquete código" "$T/srv/codigo.pck" >/dev/null 2>&1; cp "$T/main.bak" scenes/main.gd
-manifest bueno; run A >/dev/null
+python3 tools/comprimir_pck.py "$T/srv/codigo.pck" 3 >/dev/null; manifest bueno; run A >/dev/null
 grep -q PARCHE_ACTIVO "$T/out.txt" && echo "OK   1) baja y monta el código nuevo al abrir" || { echo "FALLA 1)"; fail=1; }
 grep -q CATALOGO_NUEVO "$T/out.txt" && echo "OK   1a) el catálogo es el de la actualización, no el de la APK" || { echo "FALLA 1a)"; fail=1; }
 run A >/dev/null; grep -q PARCHE_ACTIVO "$T/out.txt" && echo "OK   1b) sigue activo en la apertura siguiente (sin volver a bajar)" || { echo "FALLA 1b)"; fail=1; }

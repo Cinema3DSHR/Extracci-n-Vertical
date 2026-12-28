@@ -37,6 +37,16 @@ static func imagen() -> void:
 	if vp:
 		vp.mesh_lod_threshold = {100: 1.0, 75: 3.0, 50: 6.0, 25: 14.0}.get(detalle, 1.0)
 
+## Teléfono viejo: placa de video de la época de Android 5 y 6, o menos de 2,2 GB de memoria.
+static func viejo() -> bool:
+	if not OS.has_feature("mobile"):
+		return false
+	var placa := RenderingServer.get_video_adapter_name().to_lower()
+	for x in ["adreno (tm) 3", "adreno (tm) 4", "adreno (tm) 50", "mali-4", "mali-t", "powervr rogue g6", "powervr rogue ge8"]:
+		if x in placa:
+			return true
+	return int(OS.get_memory_info().get("physical", 4000000000)) < 2200000000
+
 ## Tamaño real con que se está dibujando el 3D, para mostrarlo.
 static func tam_3d() -> Vector2i:
 	var w := DisplayServer.window_get_size()
@@ -62,6 +72,9 @@ static func load_opts() -> void:
 	_loaded = true
 	var cf := ConfigFile.new()
 	if cf.load(PATH) != OK:
+		if viejo():                      # la primera vez en un teléfono de hace años (Moto G3…): arranca con la imagen más liviana; después manda lo que elija
+			alto_3d = 480
+			detalle = 25
 		return
 	leyendas = bool(cf.get_value("c90", "leyendas", leyendas))
 	hud_v = int(cf.get_value("c90", "hud_v", 0))
