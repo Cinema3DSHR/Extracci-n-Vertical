@@ -23,6 +23,9 @@ tiempo real, rayos X) está en el historial de Git (commit `007ad06`).
 
 Medido en el contenedor (`tests/tirones.tscn`, solo, cuadros con más de 6 ms de cuentas en 35 s de duelo 5 contra 5): galería 50 → 6 · terraza 43 → 8. **Sin medir en el teléfono.**
 
+## Moto G3 (contado por el dueño, 28/12/2026, sin foto de MEDIR; todavía no estaba publicada la 0.99.21)
+60 FPS en casi todo el mapa y **en todas las calidades**; con unos 10 rivales baja a 30. Si la calidad no cambia nada, lo probable es que el límite sea el procesador (rivales) y no la placa. Falta confirmarlo con MEDIR.
+
 ## Un rival, antes y ahora (a 3 m)
 | | 0.98 | 0.99.19 | 0.99.20 |
 |---|---|---|---|
