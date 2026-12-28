@@ -155,6 +155,16 @@ func _prestamo() -> void:
 	var f2 = JSON.parse_string(JSON.stringify([Profile.equipped, Profile.worn, Profile.contents, Profile.ammo, Profile.supplies, Profile.gear, Profile.owned]))
 	ok(JSON.stringify(f2) == JSON.stringify(JSON.parse_string(foto)) and not PR.activo(), "se cierra el juego en el medio y lo tuyo vuelve igual")
 	foto = JSON.stringify(f2)
+	for e in PR.EQUIPOS + PR.BUENOS:                              # todos, no sólo el del día: la MP5 prestada entraba sin cargadores y dejaba 150 balas en el alijo
+		PR.fijo = e
+		PR.poner()
+		var con: int = REJ.CARG.cuenta(Profile.contents, e.arma).mano
+		REJ.al_dia()                                              # lo primero que hace la partida al arrancar
+		var quedan: int = REJ.CARG.cuenta(Profile.contents, e.arma).mano
+		PR.sacar()
+		var f3 := JSON.stringify(JSON.parse_string(JSON.stringify([Profile.equipped, Profile.worn, Profile.contents, Profile.ammo, Profile.supplies, Profile.gear, Profile.owned])))
+		ok(con >= 2 and quedan == con and f3 == foto, "«%s»: entra con sus %d cargadores y lo tuyo queda igual" % [e.n, con])
+	PR.fijo = PR.EQUIPOS[0]                                       # un arma que no es tuya
 	for sale in [true, false]:
 		var cr := Profile.credits
 		var g = await _partida(true)

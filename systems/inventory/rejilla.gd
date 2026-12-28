@@ -235,7 +235,7 @@ static func _a_cargadores() -> void:
 				if n > 0:
 					al_alijo(id, n)
 			elif CARG.es(id):
-				var tuya: bool = Profile.owned.any(func(w): return CARG.va_con(id, str(w)))
+				var tuya: bool = (Profile.owned + Profile.equipped.values()).any(func(w): return str(w) != "" and CARG.va_con(id, str(w)))      # también la prestada
 				if not tuya:
 					arr[i] = null
 					al_alijo(id, n)

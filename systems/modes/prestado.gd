@@ -18,7 +18,10 @@ const TRAE := {"bandage": 3, "torniquete": 1, "inj_life": 1, "g_frag": 1}
 
 static func parte() -> float:
 	return PARTE + (0.10 if REFUGIO.nivel("deposito") >= 3 else 0.0)
+static var fijo := {}                      ## (pruebas) este equipo, sea el día que sea
 static func equipo() -> Dictionary:
+	if not fijo.is_empty():
+		return fijo
 	var l: Array = BUENOS if REFUGIO.nivel("taller") >= 2 else EQUIPOS
 	return l[absi(hash("presta " + Time.get_date_string_from_system())) % l.size()]
 

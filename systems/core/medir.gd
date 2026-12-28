@@ -20,6 +20,8 @@ const DOS := [
 	["Banco", 3, "m_banco", Vector3(-8, 0, 4.6), Vector3(3, 0, -3), [Vector3(-4, 0, 3), Vector3(0, 0, 0), Vector3(3, 0, 5)], false, false],
 	["Restaurante", 9, "restaurante", Vector3(12.2, 0, 2.2), Vector3(27, 0, 9), [Vector3(16, 0, 5), Vector3(21, 0, 4), Vector3(25, 0, 9)], false, false],
 	["Oficinas", 16, "oficinas", Vector3(7.5, 0, 7.5), Vector3(16, 0, -5), [Vector3(11, 0, 3), Vector3(14, 0, 2), Vector3(16, 0, -3)], false, false]]
+const EQ := preload("res://systems/ai/equipado.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const MOD := preload("res://systems/torre/modulo.gd")
 var lug: Array = LUGARES
 signal fin
@@ -65,6 +67,7 @@ func _medir() -> void:
 		else:
 			b.a.process_mode = Node.PROCESS_MODE_DISABLED
 			b.a.global_position = Vector3(0, -500, 0)
+	_fijos(quietos)
 	Engine.max_fps = 0
 	var n := 0
 	var dos := MOD.hay_liviano()                             # con el mapa liviano bajado se comparan las dos versiones; si no, las tres maneras de dibujar
@@ -89,6 +92,13 @@ func _medir() -> void:
 				var k := "%d:%d" % [i, (int(MOD.liviano) + int(q == 3)) if dos else q]
 				datos[k] = datos.get(k, []) + [r]
 	_modo(1)
+	if (not dos or pasada == 0) and not _corta:
+		await _que_frena(quietos)
+		if _corta or not is_instance_valid(g):
+			Settings.apply()
+			pasada = 0
+			fin.emit()
+			return
 	Settings.apply()                                        # vuelve el tope de cuadros elegido
 	if dos and pasada < 2:
 		pasada += 1
@@ -98,6 +108,90 @@ func _medir() -> void:
 		return
 	pasada = 0
 	_mostrar(["COMPLETO", "LIVIANO", "LIVIANO, UNA CARA"] if dos else ["ANTES", "AHORA", "EL DOBLE"])
+
+## Los tres rivales, SIEMPRE con lo mismo puesto (0.99.18). Salían del reparto de la partida, que mira lo guardado: dos mediciones de distinto día tenían otra gente
+## enfrente (41 mil triángulos de diferencia en el Z2356) y no se podían comparar.
+func _fijos(quietos: Array) -> void:
+	var p = juego.partida
+	p._tela0 = 0
+	for b in p.gente:
+		var k := quietos.find(b.a)
+		if k < 0:
+			continue
+		b.grado = [4, 3, 1][k]
+		b.perso = "tactico"
+		var r := RandomNumberGenerator.new()
+		r.seed = 100 + k
+		EQ.vestir(b, 0.5, r)
+		b.arma = ["ar2_1", "m16_1", "mp5_1"][k]
+		b.piezas = [{"mira": "mira_holo", "boca": "freno"}, {"mira": "mira_holo"}, {}][k]
+		b.bala = "std"
+		b.a.give_weapon("primary", b.arma)
+		p.cargar_arma(b)
+		b.a.equip_now("primary")
+		p._ponerle(b, str(EQUIPO.telas().orden[k]))
+
+## QUÉ FRENA (0.99.18): el mismo lugar, apagando una cosa por vez. Lo que más suba al apagarse es lo que hay que aligerar. «Juego quieto» deja sólo el dibujo: la
+## diferencia es lo que gasta el procesador en cuentas. Ida y vuelta, por el calor.
+const FRENA := ["COMO SE JUEGA", "SIN RIVALES", "SIN MAPA", "SIN BRAZOS NI ARMA", "SIN BOTONES NI TEXTOS", "JUEGO QUIETO", "OTRA RESOLUCIÓN"]
+func _que_frena(quietos: Array) -> void:
+	await _ir(DOS[3], quietos)
+	var orden := range(FRENA.size())
+	for k in orden + range(FRENA.size() - 1, -1, -1):
+		_t.text = "QUÉ FRENA · %s · no toques la pantalla" % FRENA[k]
+		var vuelve := _apagar(k, quietos)
+		var r: Array = await _contar()
+		if not is_instance_valid(juego):
+			return
+		vuelve.call()
+		datos["f:%d" % k] = datos.get("f:%d" % k, []) + [r]
+		if _corta:
+			return
+
+func _apagar(k: int, quietos: Array) -> Callable:
+	var g = juego
+	match k:
+		1:
+			var l := []
+			for a in quietos:
+				a.process_mode = Node.PROCESS_MODE_DISABLED
+				for m in a.find_children("*", "VisualInstance3D", true, false):    # por capa: la partida les prende y apaga `visible` en cada cuadro
+					l.append([m, m.layers])
+					m.layers = 0
+			return func():
+				for x in l:
+					if is_instance_valid(x[0]):
+						x[0].layers = x[1]
+				for a in quietos:
+					a.process_mode = Node.PROCESS_MODE_INHERIT
+		2:
+			g.map.visible = false
+			return func(): g.map.visible = true
+		3:
+			g.brazos.visible = false
+			return func(): g.brazos.visible = true
+		4:
+			var l: Array = g.find_children("*", "CanvasLayer", true, false).filter(func(c): return c != self and c.visible)
+			for c in l:
+				c.visible = false
+				c.process_mode = Node.PROCESS_MODE_DISABLED
+			return func():
+				for c in l:
+					if is_instance_valid(c):
+						c.visible = true
+						c.process_mode = Node.PROCESS_MODE_INHERIT
+		5:
+			process_mode = Node.PROCESS_MODE_ALWAYS
+			g.process_mode = Node.PROCESS_MODE_DISABLED
+			return func(): g.process_mode = Node.PROCESS_MODE_INHERIT
+		6:
+			Settings.render_scale = 1.0 if Opt.alto_3d != 720 else 100.0
+			Settings.apply()
+			Engine.max_fps = 0
+			return func():
+				Opt.imagen()
+				Engine.max_fps = 0
+	return func(): pass
 
 func _ir(l: Array, quietos: Array) -> void:
 	var g = juego
@@ -118,6 +212,7 @@ func _ir(l: Array, quietos: Array) -> void:
 		if l[7] and x.is_open():
 			x._rotate_to(0.0, 0.1)
 	for i in 3:
+		quietos[i].process_mode = Node.PROCESS_MODE_INHERIT     # al cambiar de piso la partida los duerme: quedaban congelados con los brazos abiertos
 		quietos[i].global_position = pisa.call(l[5][i])
 		quietos[i].velocity = Vector3.ZERO
 		var d: Vector3 = p - quietos[i].global_position
@@ -208,6 +303,26 @@ func _mostrar(modos: Array) -> void:
 	if modos.size() == 3 and modos[1] == "LIVIANO" and sin.size() > 0:
 		v.add_child(K.texto("Sin medir, porque todavía no tienen versión liviana: %s." % ", ".join(sin), 19, K.SUAVE))
 	v.add_child(K.texto("Sacale una captura a esta pantalla y mandala por el chat.", 24, K.FUERTE, 700))
+	if datos.has("f:0"):
+		var d := VBoxContainer.new()
+		d.position = Vector2(940, 130)
+		d.add_theme_constant_override("separation", 8)
+		add_child(d)
+		d.add_child(K.texto("QUÉ FRENA  ·  oficinas, mapa completo", 20, K.FUERTE, 700))
+		var u := GridContainer.new()
+		u.columns = 4
+		u.add_theme_constant_override("h_separation", 34)
+		u.add_theme_constant_override("v_separation", 6)
+		d.add_child(u)
+		for x in ["", "FPS", "ms", "mil tri."]:
+			u.add_child(K.texto(x, 18, K.SUAVE))
+		for k in FRENA.size():
+			var l: Array = datos["f:%d" % k]
+			var pr := func(c: int) -> float: return l.reduce(func(a, r): return a + r[c], 0.0) / l.size()
+			var nom: String = FRENA[k] if k != 6 else ("A 720" if Opt.alto_3d != 720 else "A NATIVA")
+			u.add_child(K.texto(nom, 22, K.TEXTO, 700 if k == 0 else 500))
+			for x in ["%.1f" % pr.call(0), "%.1f" % (1000.0 / maxf(pr.call(0), 0.1)), str(roundi(pr.call(3) / 1000.0))]:
+				u.add_child(K.texto(x.replace(".", ","), 22, K.TEXTO, 700 if k == 0 else 500))
 	var b := K.boton("VOLVER AL MENÚ", "atras", Vector2(280, 56), "fuerte", 22)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(func(): fin.emit())

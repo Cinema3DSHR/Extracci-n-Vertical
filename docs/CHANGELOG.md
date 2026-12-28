@@ -6,6 +6,10 @@ Dueño: «¿se paga con experiencia y te las quita? No debería; esos puntos se 
   (22 una habilidad entera) y sigue pidiendo nivel. Lo que ya se subió con la 0.99.17 queda.
 - TU OPERADOR dice cuántos puntos hay y cuánta experiencia falta para los próximos; el final de la partida avisa los ganados.
 - **Verificado en el contenedor. Sin probar en el teléfono.**
+- **MEDIR (AJUSTES › IMAGEN) ahora se puede comparar de un día para otro.** El dueño lo corrió dos veces en el Z2356 (nativa y 720) y la segunda tenía 41 mil triángulos más: los tres rivales de la medición salían del reparto de la partida, que mira lo guardado, y eran otra gente con otro equipo. Ahora llevan siempre lo mismo (`medir.gd › _fijos`). Además estaban congelados con los brazos abiertos: al cambiar de piso la partida los dormía.
+- **MEDIR dice QUÉ FRENA:** en la misma oficina apaga una cosa por vez (rivales, mapa, brazos y arma, botones, cuentas del juego, resolución) y muestra cuadros por segundo, milésimas y triángulos de cada una. Tarda un minuto más.
+- **Equipo prestado:** si el arma que te prestaba el armero no era tuya (MP5 del «PASILLERO»), al arrancar se le vaciaban los cargadores: entrabas con los 2 de cortesía en vez de 5 y las balas quedaban en tu alijo. `rejilla.gd › _a_cargadores` ahora también cuenta lo que llevás puesto. La prueba (`tests/encargos`) recorre los cinco equipos; antes sólo veía el del día.
+- Verificado en el contenedor: dos mediciones con datos guardados distintos dan los mismos triángulos (diferencia máxima, 8). Falta correrlo en el teléfono.
 
 ## 0.99.17 Tu operador mejora: habilidades, especialidades y rivales según tu promedio (27/12/2026)
 Dueño: «¿hay un árbol de mejora? ¿y funcionan las especialidades?… realistas como el radar, trampas, uno que escucha mejor, el rápido, el que tiene un espacio más pero va más lento… si uso más radar gano más exp para eso… los bots
