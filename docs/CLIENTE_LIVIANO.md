@@ -36,6 +36,8 @@ vuelve a ofrecer BAJAR. Los arma `.github/workflows/build.yml` con sus ajustes d
 Hasta la 0.99.19 el APK traía sólo el procesador de 64 bits (`arm64-v8a`) y pedía Android 7: en un Moto G3 (32 bits, Android 6) no se instalaba. Ahora un solo APK trae los dos (`armeabi-v7a` y `arm64-v8a`) y pide **Android 6**.
 * El motor oficial pide Android 7 porque su biblioteca nombra la cámara y cinco funciones que aparecieron ahí. `tools/android/preparar.py` baja el mínimo en la plantilla y agrega `libantiguos.so` (`tools/android/antiguos.c`):
   la cámara contesta «no hay» (el juego no la usa) y las cinco funciones se resuelven con las de siempre. En los teléfonos nuevos se usan las del sistema.
+  También vacía, en las clases Java del motor, cuatro preguntas que Android 6 no sabe contestar y el juego no necesita: si hay Vulkan, el dibujo del cursor del ratón (al crear la vista y al cambiarlo) y la lista de discos.
+* **Lo que va adentro del APK no puede pedir nada de `assets/` al arrancar** (`preload`): en una instalación nueva los paquetes todavía no bajaron. Lo vigila `python3 tools/closure.py --check`, que corre con las pruebas.
 * Por eso el APK se arma con Gradle (`gradle_build/use_gradle_build`), en GitHub Actions. Al cambiar de versión de Godot, el programa avisa si algo de lo que reemplaza ya no está.
 * Más abajo no se puede: el juego necesita OpenGL ES 3.0 y las bibliotecas de Google que usa el motor piden Android 5 o 6.
 * La primera vez, un teléfono viejo (placa de esa época o menos de 2,2 GB de memoria) arranca con el 3D en 480 y el detalle en 25 % (`c90_options.viejo()`).
