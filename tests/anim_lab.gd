@@ -6,7 +6,6 @@ extends Node3D
 signal match_over(result: Dictionary)
 
 const ActorS := preload("res://systems/actor/c90_actor.gd")
-const Style := preload("res://systems/map/c90_style.gd")
 const SET := preload("res://systems/actor/c90_anim_set.gd")
 const DoorS := preload("res://systems/interaction/c90_door.gd")
 
@@ -280,7 +279,6 @@ func _ui() -> void:
 	var cst := CheckButton.new()
 	cst.text = "Luz del render"
 	cst.button_pressed = true
-	cst.toggled.connect(func(on): Style.apply(actor, on))
 	row3.add_child(cst)
 	var hint := Label.new()
 	hint.text = "Arrastrá en el fondo para girar la cámara."
@@ -394,7 +392,6 @@ func _make_actor() -> void:
 		var w: Firearm = actor.give_weapon(sl, "m4a1" if sl == "primary" else "m1911")
 		w.mag = w.mag_cap()
 	actor.grenades["c4"] = 3
-	Style.apply(actor, true)
 
 func _new_door() -> void:
 	_door = DoorS.new()

@@ -4,7 +4,7 @@ const ROPA := preload("res://systems/actor/ropa.gd")
 func _ready() -> void:
 	var u := OS.get_cmdline_user_args()
 	var sal := {}
-	for f in DirAccess.get_files_at(ROPA.D):
+	for f in (DirAccess.get_files_at(ROPA.D) if u[0] != "puesto" else PackedStringArray()):
 		var r: Resource = load(ROPA.D + f) if f.ends_with(".res") else null
 		if r == null or not r.has_meta("a"):
 			continue
@@ -37,4 +37,9 @@ func _ready() -> void:
 		m.set_meta("vistas", q[2])
 		ResourceSaver.save(m, ROPA.PUESTO, ResourceSaver.FLAG_COMPRESS)
 		print("puesto ", q[0][Mesh.ARRAY_INDEX].size() / 3, " ", q[1].values().map(func(x): return x.size() / 3))
+	if u[0] in ["junta", "puesto"]:                             # «puesto»: sólo el operador de entrada, versión de la partida
+		var l: Array = ROPA.de_verdad(ROPA.DE_ENTRADA)
+		var m: ArrayMesh = ROPA._fabrica(ROPA._numeros(l, true), true)
+		ResourceSaver.save(m, ROPA.PUESTO_JUEGO, ResourceSaver.FLAG_COMPRESS)
+		print("en la partida ", [m.surface_get_array_len(0)] + m.get_meta("niveles").slice(1).map(func(x): return x.surface_get_array_len(0)), " puntos")
 	get_tree().quit()

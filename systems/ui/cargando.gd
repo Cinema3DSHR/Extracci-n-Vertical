@@ -84,11 +84,75 @@ static func calentar() -> void:
 			await (Engine.get_main_loop() as SceneTree).process_frame
 			t0 = Time.get_ticks_msec()
 
+## EL DESFILE (28/12/2026): el teléfono recién sube a la placa una malla o una imagen la primera vez que la dibuja, y al aparecer un rival subía de golpe su cuerpo, su ropa,
+## su fusil y sus piezas: ahí caían los cuadros. Acá se espera a que esté cosida la ropa de todos y se dibuja una vez, chiquito y detrás de la foto, lo que lleva cada uno en
+## todas sus versiones de lejos, más lo que se tira o se usa (granadas, minas, curas).
+const EQUIPO := preload("res://systems/actor/equipo.gd")
+const QUE_SE_USA := ["g_frag", "g_smoke", "g_stun", "g_incendiary", "mine", "c4", "bandage", "medkit", "surgical_kit", "torniquete", "analgesico", "inj_life", "inj_adrenaline"]
+func _desfile(cam: Camera3D, juego: Node) -> void:
+	var t0 := Time.get_ticks_msec()
+	juego.process_mode = Node.PROCESS_MODE_DISABLED                # nadie se mueve ni tira hasta que se vea
+	while EQUIPO.ROPA.trabajando() and Time.get_ticks_msec() - t0 < 9000:
+		await get_tree().process_frame
+	for p in [500, 600, 700, 800]:
+		K.letra(p)
+	var ya := {}
+	var l := []                                                    # [malla, material de encima, materiales por superficie]
+	for a in [juego.player] + juego.npcs:
+		if not is_instance_valid(a):
+			continue
+		if a != juego.player:                                      # una vuelta de cada uno: lo que se arma recién la primera vez (cargadores puestos, su versión de lejos) queda hecho
+			a._process(0.0)
+			await get_tree().process_frame
+			if not is_instance_valid(a):
+				continue
+		for mi: MeshInstance3D in a.find_children("*", "MeshInstance3D", true, false):
+			var ms: Array = [mi.mesh]
+			var e: Mesh = mi.get_meta("entera") if mi.has_meta("entera") else null
+			if e != null:
+				EQUIPO.ROPA.forma(mi)
+				ms = [e] + e.get_meta("niveles", [])
+			for m in ms:
+				if m != null and not ya.has(m):
+					ya[m] = true
+					l.append([m, mi.material_override, range(mi.get_surface_override_material_count()).map(func(i): return mi.get_surface_override_material(i))])
+		for m in EQUIPO.cargadores_de(a):
+			if not ya.has(m):
+				ya[m] = true
+				l.append([m, null, []])
+	for id in QUE_SE_USA:
+		var o := EQUIPO.objeto(id)
+		if o != null:
+			l.append([o.mesh, o.material_override, []])
+			o.free()
+	var r := Node3D.new()
+	cam.add_child(r)
+	r.position = Vector3(0, 0, -2.0)
+	for i in l.size():
+		var mi := MeshInstance3D.new()
+		mi.mesh = l[i][0]
+		mi.material_override = l[i][1]
+		for s in l[i][2].size():
+			mi.set_surface_override_material(s, l[i][2][s])
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.set_meta("no_tech", true)
+		mi.scale = Vector3.ONE * 0.1
+		mi.lod_bias = 100.0
+		r.add_child(mi)
+		if i % 6 == 5:                                             # de a poco: que tampoco se congele la pantalla de carga
+			await get_tree().process_frame
+	for i in 3:
+		await get_tree().process_frame
+	r.queue_free()
+	juego.process_mode = Node.PROCESS_MODE_INHERIT
+
 ## El mapa ya está. Detrás de la foto se dibuja una vez cada efecto (la placa prepara ahí sus shaders y no en el primer tiroteo), se espera
 ## un momento a que entren las texturas de cerca y se funde.
-func listo() -> void:
+func listo(juego = null) -> void:
 	await get_tree().process_frame
 	var cam := get_viewport().get_camera_3d()
+	if cam and juego != null:
+		await _desfile(cam, juego)
 	if cam:
 		var p := cam.global_position - cam.global_basis.z * 5.0
 		var ks := ["spark", "dust", "splinter", "glass", "blood"]        # (el humo usa lo mismo que el polvo, y duraba 6 s: quedaba una mancha negra al empezar)

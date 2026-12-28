@@ -17,7 +17,6 @@ const TIENDA := preload("res://systems/inventory/tienda.gd")
 const CamS := preload("res://systems/camera/c90_camera.gd")
 const BrazosS := preload("res://systems/actor/brazos_1p.gd")
 const Opt := preload("res://systems/map/c90_options.gd")
-const Style := preload("res://systems/map/c90_style.gd")
 const BakeOpt := preload("res://systems/map/bake_options.gd")
 const ShotsS := preload("res://systems/map/c90_shots.gd")
 const CamRotS := preload("res://systems/core/c90_camrot.gd")
@@ -43,8 +42,6 @@ var espacio_s                          ## sonido con lugar (systems/audio/espaci
 var partida                            ## árbitro (systems/modes/partida.gd) cuando hay modo
 var hud_p                              ## marcador de la partida (systems/ui/hud_partida.gd)
 var pide_uso := false                  ## el modo ofrece una acción con USAR (plantar / desactivar)
-var style_script = Style               ## estilo de personajes (c90_style.gd)
-var style_always := false              ## true = el estilo de personajes va siempre (no depende de la opción de C90)
 var player
 var camera
 var hud: Hud
@@ -80,7 +77,10 @@ func respiro() -> void:
 		await get_tree().process_frame
 		_corte_t = Time.get_ticks_msec()
 
+const HERIDAS := preload("res://systems/actor/heridas_ropa.gd")
+const ROPA := preload("res://systems/actor/ropa.gd")
 func _ready() -> void:
+	ROPA.partidas += 1
 	if por_partes:
 		process_mode = Node.PROCESS_MODE_DISABLED
 	await _armar()
@@ -103,6 +103,7 @@ func _armar() -> void:
 	preload("res://systems/fx/granadas.gd").limpiar()
 	add_child(humo)
 	_sangre_del_laboratorio()
+	AnatomyBody._shaders_warmed = true                        # no hay rayos X: preparar sus shaders era un tirón (190 ms en el teléfono) en el primer balazo
 	child_entered_tree.connect(_hijo_nuevo)
 	_environment()
 	add_child(preload("res://systems/audio/c90_sonidos.gd").new())
@@ -288,7 +289,6 @@ func _notification(q: int) -> void:
 
 func vestir(a) -> void:
 	EQUIPO.basico(a)
-	style_script.apply(a, Opt.estilo == 1 or style_always)
 
 ## La sangre de siempre (Blood) asume un mapa de un solo piso y cajas visibles: en el laboratorio dejaba manchas en el aire.
 func _sangre_del_laboratorio() -> void:
@@ -301,6 +301,10 @@ func _sangre_del_laboratorio() -> void:
 	vieja.queue_free()
 
 func _exit_tree() -> void:
+	ROPA.partidas -= 1
+	if ROPA.partidas == 0:
+		PZ.soltar_armas()
+		EQUIPO.soltar_cargadores()
 	ESP.guardar()
 	TechView.set_param("shade", _shade0)
 	Engine.time_scale = 1.0
@@ -439,35 +443,9 @@ func _relevo(n: Dictionary) -> void:
 		return
 	_spawn_npc(n)
 
-## Miembro cortado (Limb, lo crea Dismember junto al actor): la piel del personaje guarda debajo un material «papel» del dibujo técnico
-## (tech_surface_vc) y Dismember copia ése, por eso los miembros salían blancos. Se lo reemplaza por el color real de los vértices
-## (tech_color_vc), con el mismo estilo que el resto del cuerpo.
-static var _vc_shader: Shader
 func _hijo_nuevo(n: Node) -> void:
 	if n is RigidBody3D:
 		(n as RigidBody3D).collision_mask |= 16                 # pisos de los mapas de varios niveles
-	if n is Limb:
-		_colorear_miembro.call_deferred(n)
-
-func _colorear_miembro(l: Limb) -> void:
-	if not is_instance_valid(l) or l.suit == null or not (l.suit.mesh is ArrayMesh):
-		return
-	if _vc_shader == null:
-		_vc_shader = load("res://systems/render/tech_color_vc.gdshader")
-	var am := l.suit.mesh as ArrayMesh
-	for i in am.get_surface_count():
-		var src := am.surface_get_material(i) as ShaderMaterial
-		if src == null or src.shader == null or not src.shader.resource_path.ends_with("tech_surface_vc.gdshader"):
-			continue
-		var vm := ShaderMaterial.new()
-		vm.shader = _vc_shader
-		am.surface_set_material(i, vm)
-
-## Aplica el estilo a los actores nuevos (reaparecen NPC, cambia el equipo del jugador, se equipa otra arma).
-func _restyle_new() -> void:
-	if Opt.estilo != 1 and not style_always:
-		return
-	_restyle()
 
 ## Con la interpolación de física activa, los emisores reutilizados (fogonazos, polvo, chispas, marcas) se veían «viajar» desde donde estuvieron la vez anterior:
 ## la ráfaga salía lejos de la boca del arma. Los efectos de Fx se colocan a mano en el punto exacto, así que se les apaga la interpolación (sin tocar fx.gd, que está congelado).
@@ -483,13 +461,6 @@ func _fx_sin_interpolacion() -> void:
 			if is_instance_valid(n):
 				(n as Node).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 
-func _restyle() -> void:
-	if player and is_instance_valid(player):
-		style_script.apply(player, Opt.estilo == 1 or style_always)
-	for a in npcs:
-		if is_instance_valid(a):
-			style_script.apply(a, Opt.estilo == 1 or style_always)
-
 ## Mapas grandes: los NPC lejos del jugador se duermen (sin animación, física ni IA) y se despiertan al acercarse.
 ## Medido en el contenedor: 16 NPC activos cuestan ≈ 7 ms de script y ≈ 3 ms de física por cuadro (cada NPC: 73 nodos, 18 hitbox en huesos, 2 modificadores de esqueleto).
 const NPC_DESPIERTA_M := 15.0
@@ -500,12 +471,6 @@ func _dormir_lejanos(dt: float) -> void:
 		return
 	_dormir_t = 0.3
 	var pp: Vector3 = player.global_position
-	for a in npcs + [player]:                                  # armas guardadas (espalda/funda) creadas después de aplicar el estilo: mismo color que la empuñada
-		if is_instance_valid(a) and a.get("_stowed") is Dictionary:
-			for n in a._stowed.values():
-				if is_instance_valid(n) and not n.has_meta("estilo_ok"):
-					style_script.apply(n, Opt.estilo == 1 or style_always)
-					n.set_meta("estilo_ok", true)
 	for a in get_tree().get_nodes_in_group("enemies") if partida == null else []:      # en los modos lo decide el árbitro (partida._lod)
 		if not is_instance_valid(a) or a == player:
 			continue
@@ -530,6 +495,7 @@ func _vista() -> void:
 
 func _process(dt: float) -> void:
 	_dormir_lejanos(dt)
+	HERIDAS.tic(dt)
 	_vista()
 	if player and is_instance_valid(player):
 		_tira_t = 0.45 if hud.hold.fire else maxf(_tira_t - dt, 0.0)
@@ -553,7 +519,6 @@ func _process(dt: float) -> void:
 		_style_t -= dt
 		if _style_t <= 0.0:
 			_style_t = 1.0
-			_restyle_new()
 			_fx_sin_interpolacion()
 	RenderingServer.global_shader_parameter_set("flash_c", Vector4(0, 0, 0, 1))      # sin destello global del motor
 
@@ -617,8 +582,8 @@ func _contorno(n: Node3D, ojo: Vector3) -> PackedVector3Array:
 	var res := PackedVector3Array()
 	var tr = n.get("trapo")
 	if tr != null and tr.activo:
-		for x in tr.x:                                             # caído: los puntos del cuerpo de trapo
-			res.append((x as Vector3) + Vector3.UP * 0.12)
+		for i in [1, 3, 0, 12, 15]:                                # caído: pecho, cabeza, cadera y pies del cuerpo de trapo (eran los 16 puntos: un rayo cada uno)
+			res.append(tr.x[i] + Vector3.UP * 0.12)
 		return res
 	var p: Vector3 = n.global_position
 	var vel: Vector3 = n.get("velocity") if n.get("velocity") != null else Vector3.ZERO
@@ -794,7 +759,6 @@ func _toggle_panel() -> void:
 		get_tree().paused = false
 		hud.oculto = false
 		hud._layout()
-		_restyle()
 		return
 	if partida and partida.fin:
 		return

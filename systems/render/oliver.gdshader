@@ -12,6 +12,14 @@ uniform int pal[34];                    // color de cada lámina
 uniform int oculto = 0;                 // un bit por cosa que ya no está en su hueco
 uniform vec4 traje = vec4(0.0);         // color de la tela · a: 0 como viene, 1 liso, 2 + n camuflado
 uniform vec4 accesorio = vec4(0.0);     // rodilleras, pañuelo, guantes y botas · a = 1 si cambian
+// heridas (systems/actor/heridas_ropa.gd), en el cuerpo quieto · donde: lugar y ancho del agujero · hacia: por dónde iba la bala y qué dibujo · abajo: hacia dónde corre y hasta dónde llegó
+uniform int heridas = 0;
+uniform vec4 h_donde[6];
+uniform vec4 h_hacia[6];
+uniform vec4 h_abajo[6];
+uniform sampler2D h_dibujo : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D h_corre : filter_linear, repeat_disable;
+varying vec3 quieto;
 varying flat vec4 e0;
 varying flat vec4 e1;
 varying flat vec2 lam;                  // lámina · 1 = cuerpo
@@ -36,6 +44,7 @@ void vertex() {
 	wt = normalize((MODEL_MATRIX * vec4(TANGENT, 0.0)).xyz);
 	wb = normalize((MODEL_MATRIX * vec4(BINORMAL, 0.0)).xyz);
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	quieto = CUSTOM0.xyz;
 }
 void fragment() {
 	vec3 k = texture(dibujo, vec3(UV, lam.x)).rgb;
@@ -56,6 +65,39 @@ void fragment() {
 		c = mix(mix(tn * k.g * k.g * 4.0, e1.rgb, k.r), vec3(0.54), k.b);
 		duro = mix(40.0, 4.0, e0.a);
 		brillo = mix(0.05, 0.5, e1.a) * smoothstep(1.05, 0.5, e0.a) * k.g;
+	}
+	if (heridas > 0) {
+		vec3 gx = dFdx(quieto);
+		vec3 gy = dFdy(quieto);
+		for (int i = 0; i < heridas; i++) {
+			vec3 r = quieto - h_donde[i].xyz;
+			vec3 h = h_hacia[i].xyz;
+			float z = abs(dot(r, h));
+			if (z > 0.075 || dot(r, r) > 0.05) { continue; }
+			vec3 ab = h_abajo[i].xyz;
+			vec3 la = cross(ab, h);
+			vec2 u = vec2(dot(r, la), dot(r, ab));
+			float hondo = smoothstep(0.075, 0.05, z);
+			float n_ = floor(h_hacia[i].w);
+			// la sangre que empapa y baja
+			vec3 co = textureLod(h_corre, u / 0.30 + 0.5, 0.0).rgb;
+			float llega = n_ == 4.0 || n_ == 5.0 ? co.b : mod(n_, 2.0) < 0.5 ? co.r : co.g;
+			float t = h_abajo[i].w;
+			float orilla = smoothstep(t - 0.16, t - 0.01, llega);
+			float moja = (1.0 - smoothstep(t - 0.035, t + 0.004, llega)) * mix(0.94, 0.78, orilla) * hondo;
+			c = mix(c, mix(vec3(0.034, 0.0012, 0.0014), vec3(0.052, 0.0024, 0.0024), orilla), moja);
+			brillo = mix(brillo, 0.30, moja * (1.0 - orilla));
+			duro = mix(duro, 34.0, moja * (1.0 - orilla));
+			// el agujero
+			float g = fract(h_hacia[i].w) * 6.2832;
+			mat2 gi = mat2(vec2(cos(g), sin(g)), vec2(-sin(g), cos(g))) / h_donde[i].w;
+			vec2 d = gi * u;
+			if (max(abs(d.x), abs(d.y)) < 0.49) {
+				vec2 e = vec2(0.25, 0.5);
+				vec4 a = textureGrad(h_dibujo, (vec2(mod(n_, 4.0), floor(n_ * 0.25)) + d + 0.5) * e, gi * vec2(dot(gx, la), dot(gx, ab)) * e, gi * vec2(dot(gy, la), dot(gy, ab)) * e);
+				c = mix(c, a.rgb * (a.rgb * 0.6 + 0.14), a.a * hondo);          // (la curva de la sala levanta los oscuros)
+			}
+		}
 	}
 	vec3 l = normalize(vec3(-0.45, 0.75, 0.6));
 	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);

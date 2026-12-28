@@ -362,19 +362,6 @@ static func basico(a) -> void:
 static func lleva(a, k: String) -> bool:
 	return (a.get_meta("puesto", {}) as Dictionary).get(k) is Dictionary
 
-## Al perder un brazo o una pierna, lo que llevaba ahí se va con ella (está atado a los mismos huesos); la pistola de la funda del muslo, también.
-static func sin_miembro(a, hueso: String) -> void:
-	var gu: MeshInstance3D = a.skel.get_node_or_null("Guilli0") if a.skel != null else null
-	if gu != null:
-		var b := int(gu.get_meta("cortado", 0))
-		for z in {"LeftArm": [2, 3], "LeftForeArm": [3], "RightArm": [4, 5], "RightForeArm": [5], "LeftUpLeg": [6, 7], "LeftLeg": [7], "RightUpLeg": [8, 9], "RightLeg": [9]}.get(hueso.trim_prefix(P), []):
-			b |= 1 << int(z)
-		gu.set_meta("cortado", b)
-		(gu.material_override as ShaderMaterial).set_shader_parameter("cortado", b)
-	var f := _funda(a)
-	if not f.is_empty() and hueso.ends_with(str(f[0]).trim_prefix(P)):
-		a.set_meta("sin_funda", true)
-
 ## El hueso que lleva la funda: la cadera, o el muslo con el cinturón Asalto.
 static func hueso_funda(a) -> String:
 	var f := _funda(a)
@@ -422,8 +409,26 @@ static func al_costado(a, w: Firearm, lado: float) -> Transform3D:
 static var _carg := {}
 const DE_HUECO := {"torniquete": ["torniquete"], "jeringa": ["inj_life", "inj_adrenaline", "inj_stamina"], "venda": ["bandage"]}
 
-## Los cargadores del arma `w` en los primeros `n` bolsillos de ese chaleco, en el marco de la columna.
+## Los cargadores del arma `w` en los primeros `n` bolsillos de ese chaleco, en el marco de la columna. Cada juego se arma una vez y queda mientras dura la partida
+## (antes se armaba y se subía a la placa de nuevo en cada recarga de cada uno, en pleno tiroteo); la pantalla de carga los deja hechos.
+static var _puestos := {}
 static func malla_cargadores(w: Firearm, n: int, chaleco: String) -> ArrayMesh:
+	if n <= 0:
+		return null
+	var k := "%s|%d|%s|%s" % [w.id, n, chaleco, load("res://systems/actor/piezas.gd").clave(w)]
+	if not _puestos.has(k):
+		var m := _malla_cargadores(w, n, chaleco)
+		if ROPA.partidas <= 0:
+			return m
+		_puestos[k] = m
+	return _puestos[k]
+static func soltar_cargadores() -> void:
+	_puestos = {}
+## Los que le van a hacer falta a `a` durante la partida: [mallas].
+static func cargadores_de(a) -> Array:
+	var w := _larga(a)
+	return [1, 2, 3].map(func(n): return malla_cargadores(w, n, _chaleco(a))).filter(func(m): return m != null) if w != null and _chaleco(a) != "" else []
+static func _malla_cargadores(w: Firearm, n: int, chaleco: String) -> ArrayMesh:
 	if _carg.is_empty():
 		var r := "res://assets/equipo/oliver/cargadores.res"
 		_carg = (load(r) as Resource).get_meta("cargadores") if ResourceLoader.exists(r) else {"-": []}

@@ -330,10 +330,23 @@ static func _forma(w, pz: Dictionary) -> void:
 	for k in ["clip_mats_dentro", "clip_mats_fuera"]:
 		if w.has_meta(k): w.remove_meta(k)
 
+## El modelo de cada arma que se usó queda en la memoria hasta salir de la partida (28/12/2026). Firearm.create lo pide al disco y nadie lo guardaba: cada vez que uno caía y se
+## le soltaba el fusil, el teléfono volvía a leer del disco el arma entera en ese cuadro (el mismo AK‑47, cinco veces en veinte segundos).
+static var _armas := {}
+static func retener(id: String) -> void:
+	if _armas.has(id):
+		return
+	var r := "res://assets/lined/weapons_skin/%s.scn" % str(Firearm.all_stats().get(id, {}).get("model", ""))
+	_armas[id] = load(r) if ResourceLoader.exists(r) else null
+static func soltar_armas() -> void:
+	_armas.clear()
+
 ## Copia del arma con sus piezas para mostrarla colgada, en el piso o en un menú (sin cifras).
 static func copia(w) -> Node3D:
 	return copia_de(w.id, de(w))
 static func copia_de(arma: String, pz: Dictionary) -> Node3D:
+	if EQUIPO.ROPA.partidas > 0:
+		retener(arma)
 	var f := Firearm.create(arma)
 	if not pz.is_empty():
 		poner(f, pz)

@@ -18,7 +18,7 @@ func preparar() -> void:
 func empezar() -> void:
 	for id in l:                                               # que ninguna se cargue del disco en medio de un tiroteo
 		if id != "knife":
-			Firearm.create(id).free()
+			preload("res://systems/actor/piezas.gd").retener(id)
 
 func de(b) -> String:
 	return l[mini(int(nivel.get(b, 0)), l.size() - 1)]
@@ -56,7 +56,6 @@ func _dar(b) -> void:
 	var w: Firearm = a.weapons.get(lugar)
 	if w == null:
 		w = a.give_weapon(lugar, id)
-		m.juego.style_script.apply(w, m.juego.Opt.estilo == 1 or m.juego.style_always)
 	w.reserves.clear()
 	w.set_ammo("std")
 	PZ.al_dia(w)

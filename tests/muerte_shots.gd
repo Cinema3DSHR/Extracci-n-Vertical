@@ -90,13 +90,12 @@ func _caso(out: String, nombre: String, npc, zona: String, extra: Callable) -> v
 	var x: PackedVector3Array = trapo.x
 	var peor := 0.0
 	for u in trapo._uniones:
-		if float(u[3]) >= 1.0 and not trapo._sin[u[0]] and not trapo._sin[u[1]]:
+		if float(u[3]) >= 1.0:
 			peor = maxf(peor, absf(x[u[0]].distance_to(x[u[1]]) - float(u[2])))
 	var Manchas := preload("res://systems/map/c90_blood.gd")
 	var adentro := 0.0
 	for i in x.size():
-		if not trapo._sin[i]:
-			adentro = maxf(adentro, maxf(Manchas.empujar(x[i], 0.0).distance_to(x[i]), inicio.y - x[i].y))
+		adentro = maxf(adentro, maxf(Manchas.empujar(x[i], 0.0).distance_to(x[i]), inicio.y - x[i].y))
 	print("%s: activo %s · cadera en el piso a los %.2f s · corrió %.2f m · cadera %.2f m, cabeza %.2f m · dormido %s · peor hueso %.3f m · metido %.2f m · juego %.2f" % [
 		nombre, trapo.activo, piso, Vector2(x[0].x - inicio.x, x[0].z - inicio.z).length(), x[0].y - inicio.y, x[3].y - inicio.y, trapo.dormido, peor, adentro, lento_max])
 	cam.fov = 45.0                                                   # primer plano desde arriba: nada deformado
@@ -138,15 +137,11 @@ func _revisar_sangre() -> void:
 	var Manchas := preload("res://systems/map/c90_blood.gd")
 	var total := 0
 	var flotan := 0
-	for mi in g.find_children("*", "MeshInstance3D", true, false) + get_tree().root.find_children("*", "MeshInstance3D", true, false):
-		if Manchas._mat == null or mi.material_override != Manchas._mat or not mi.visible or mi.mesh == null:
-			continue
-		total += 1
-		var p: Vector3 = mi.global_position
-		if (mi.mesh as QuadMesh).orientation == PlaneMesh.FACE_Y:
-			var y: float = Manchas.piso_bajo(p)
-			if is_nan(y) or absf(p.y - y) > 0.05:
-				flotan += 1
+	total = Manchas._ring.size() + Manchas._wring.size()
+	for x in Manchas._ring:
+		var y: float = Manchas.piso_bajo(x.origin)
+		if is_nan(y) or absf(x.origin.y - y) > 0.05:
+			flotan += 1
 	print("SANGRE: %d manchas, %d de piso en el aire" % [total, flotan])
 	# ninguna marca de herida se puede ver a través de una pared o un mueble
 	var atraviesan := 0
@@ -162,7 +157,7 @@ func _revisar_sangre() -> void:
 	print("HERIDAS: %d marcas, %d se ven a través de las paredes" % [heridas, atraviesan])
 	# en el piso de arriba la mancha tiene que quedar arriba (antes iba siempre a altura 0)
 	var ok: bool = Manchas.stain(g, Vector3(37, 5.8, 5.5), 0.3)
-	print("SANGRE piso de arriba: ", "dibujada a y=%.2f" % (Manchas._ring[(Manchas._i - 1 + Manchas.MAX) % Manchas.MAX] if Manchas._ring.size() >= Manchas.MAX else Manchas._ring[-1]).global_position.y if ok else "no entró")
+	print("SANGRE piso de arriba: ", "dibujada a y=%.2f" % Manchas._ring[(Manchas._i - 1 + Manchas.MAX) % Manchas.MAX].origin.y if ok else "no entró")
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -292,9 +287,4 @@ func _ready() -> void:
 	print("JUGADOR muerto=%s trapo=%s · física: %.2f ms por cuadro (en el contenedor)" % [j.state == Actor.State.DEAD, j.trapo.activo, (Time.get_ticks_usec() - us) / 60000.0])
 	for k in 90:
 		await get_tree().process_frame
-	for l in g.get_children():
-		if l is Limb:
-			var mi: MeshInstance3D = (l as Limb).suit
-			var m: Material = mi.mesh.surface_get_material(0)
-			print("MIEMBRO shader=", (m as ShaderMaterial).shader.resource_path.get_file() if m is ShaderMaterial else "-")
 	get_tree().quit()

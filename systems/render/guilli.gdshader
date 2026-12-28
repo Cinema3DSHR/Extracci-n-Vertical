@@ -7,7 +7,6 @@ render_mode world_vertex_coords, cull_disabled, unshaded;
 #include "res://systems/render/luz_sala.gdshaderinc"
 uniform sampler2D tiras : source_color, filter_linear_mipmap;
 uniform vec3 arrastre = vec3(0.0);         // al moverse las tiras quedan atrás
-uniform int cortado = 0;                   // un bit por zona: miembro perdido
 varying float sombra;
 varying float luz;
 
@@ -28,7 +27,7 @@ void vertex() {
 	p.y -= largo * (zona == 0 ? 0.55 : 0.16) * t * t * arriba;       // en la cabeza sigue la curva del cráneo
 	vec3 s = normalize(cross(dir, n) + vec3(0.0001));
 	s = s * cos(giro) + cross(dir, s) * sin(giro);
-	VERTEX = ((cortado >> zona) & 1) == 1 ? raiz : p + s * UV2.x * mix(0.4, 1.0, cerca);
+	VERTEX = p + s * UV2.x * mix(0.4, 1.0, cerca);
 	vec3 no = normalize(n + vec3(0.0, 0.30, 0.0) + s * sign(UV2.x) * 0.45);
 	NORMAL = no;
 	luz = 0.52 + 0.50 * smoothstep(-0.7, 0.9, dot(no, normalize(vec3(-0.45, 0.75, 0.6))));

@@ -204,6 +204,7 @@ static func pick_death(fall_deg: float, posture: String, causa := "", libre := C
 				best = m
 		return best
 	for pasada in 2:
+		var l := []
 		for m in DEATHS:
 			var tg: Array = m[2]
 			if pasada == 0 and causa != "" and not (tg.has(causa) and (tg.has(posture) or tg.has(posture + "_v"))):
@@ -214,11 +215,15 @@ static func pick_death(fall_deg: float, posture: String, causa := "", libre := C
 			if causa == "vientre":                         # el que se agarra el estómago se dobla y cae para cualquier lado
 				d *= 0.25
 			d += randf() * 0.7 + (0.8 if m[0] == _ultima else 0.0)
-			if libre.is_valid() and not bool(libre.call(float(m[1]))):
-				d += 1.6
+			l.append([d, m])
+		l.sort_custom(func(p, q): return p[0] < q[0])
+		for e in l:                                        # mirar si hay lugar para caer cuesta: del más parecido en adelante, hasta que ninguno pueda ganarle al elegido
+			if e[0] >= bd:
+				break
+			var d: float = e[0] + (1.6 if libre.is_valid() and not bool(libre.call(float(e[1][1]))) else 0.0)
 			if d < bd:
 				bd = d
-				best = m
+				best = e[1]
 		if not best.is_empty():
 			break
 	if best.is_empty():

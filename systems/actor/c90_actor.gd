@@ -7,6 +7,7 @@ extends Actor
 ## Sin class_name (se carga con preload): viaja en el paquete de código, sin APK nueva.
 
 const PZ := preload("res://systems/actor/piezas.gd")
+const HERIDAS_ROPA := preload("res://systems/actor/heridas_ropa.gd")
 const LENTE := preload("res://systems/actor/lente.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
@@ -66,7 +67,6 @@ func _ready() -> void:
 	for h in hitboxes:
 		h.disable_mode = CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
 	damaged.connect(_impacto)
-	dismembered.connect(func(j: String, _i: Dictionary): EQUIPO.sin_miembro(self, j))       # la funda o la hombrera se van con lo que se pierde
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	wall_min_slide_angle = 0.0                    # de fábrica son 15°: chocar casi de frente un canto (marco, columna, contenedor) lo dejaba clavado; así siempre resbala
 	collision_mask = 1 | 8 | 2
@@ -1363,6 +1363,7 @@ func dar_arma(slot_name: String, weapon_id: String, pz: Dictionary) -> Firearm:
 func give_weapon(slot_name: String, weapon_id: String) -> Firearm:
 	if weapons.has(slot_name):
 		(weapons[slot_name] as Firearm).queue_free()
+	PZ.retener(weapon_id)
 	var f := Firearm.create(weapon_id)
 	ajustar_arma(f)
 	f.visible = false
@@ -1517,7 +1518,7 @@ static func _poner_cargador(n: Node3D, w: Firearm, base: Vector3, arriba: Vector
 func _update_stowed() -> void:
 	for sl in ["primary", "back", "secondary"]:
 		var w = weapons.get(sl)
-		var show: bool = w is Firearm and current != sl and state != State.DEAD and posture != "prone" and model.visible and not (sl == "secondary" and has_meta("sin_funda"))      # en 1.ª persona el cuerpo no se dibuja: lo colgado tampoco
+		var show: bool = w is Firearm and current != sl and state != State.DEAD and posture != "prone" and model.visible      # en 1.ª persona el cuerpo no se dibuja: lo colgado tampoco
 		var n: Node3D = _stowed.get(sl)
 		if not show:
 			if n:
@@ -1897,8 +1898,11 @@ func _die(info: Dictionary) -> void:
 	if trapo and trapo.activar(vel, dir, k, str(info.get("zone", "")), str(info.get("bone", "")), t, mu):
 		for m in model.find_children("*", "GeometryInstance3D", true, false):
 			(m as GeometryInstance3D).extra_cull_margin = 3.0        # el cuerpo puede caer lejos de donde estaba parado
-	if w:
-		_drop_weapon(w, wxf)
+	if w:                                                             # el arma se suelta un instante después: el cuadro de la caída ya tiene bastante
+		var wr: WeakRef = weakref(w)
+		get_tree().create_timer(0.03).timeout.connect(func():
+			if state == State.DEAD and wr.get_ref() != null:
+				_drop_weapon(wr.get_ref(), wxf))
 
 func _elegir_muerte(info: Dictionary, dir: Vector3, tipo: String, vel: Vector3) -> Array:
 	var f := model.global_basis.z.normalized()
@@ -1926,14 +1930,23 @@ func _elegir_muerte(info: Dictionary, dir: Vector3, tipo: String, vel: Vector3) 
 	return SET.pick_death(grados, pos, causa, libre)
 
 ## Vuelve a ponerse de pie en otro lugar (modos de juego): se reutiliza el cuerpo, porque crear un personaje nuevo da un tirón.
-## false = le falta un miembro, hay que crear uno nuevo.
 ## Recién aparecido no recibe daño: PROTEGE_S segundos o hasta que tire, pegue, apunte o lance algo (lo que pase primero).
 ## En las partidas rápidas dura menos: aparicion.PROTEGE_S.
 const PROTEGE_S := 1.8
 var protegido := 0.0
+## Sin desmembramiento (dueño 28/12/2026): recortar el cuerpo en pleno tiroteo frenaba el juego y dejaba un segundo cuerpo dibujándose. Dismember está congelado en la APK:
+## arranca un miembro cuando el daño acumulado ahí llega a su tope, así que se le hace arrancar la cuenta tan abajo que no llega nunca.
+static func _entero() -> Dictionary:
+	var d := {}
+	for h in Dismember.CUTS:
+		d[h] = -1e18
+	return d
+
 func take_damage(info: Dictionary) -> void:
 	if protegido > 0.0:
 		return
+	if not limb_damage.has("Neck"):
+		limb_damage = _entero()
 	if str(info.get("type", "")) == "blast":                      # esquirlas y onda: lo que lleve puesto en el torso y la cabeza las frena
 		var v := (0.16 if armor.get("vest") is Dictionary and float(armor.vest.get("dur", 0.0)) > 0.0 else 0.0) + (0.12 if armor.get("helmet") is Dictionary and float(armor.helmet.get("dur", 0.0)) > 0.0 else 0.0)
 		info["damage"] = float(info.get("damage", 0.0)) * (1.0 - v)
@@ -1998,7 +2011,7 @@ func revivir(donde: Vector3) -> bool:
 	shoulder_left = false                    # vuelve con el arma en el hombro de siempre
 	_hay_lado = false
 	_lado_mov = false
-	if not severed.is_empty() or skel == null:
+	if skel == null:
 		return false
 	process_mode = Node.PROCESS_MODE_INHERIT
 	if trapo:
@@ -2011,10 +2024,7 @@ func revivir(donde: Vector3) -> bool:
 	if is_instance_valid(_arma_caida):
 		_arma_caida.queue_free()
 	_arma_caida = null
-	for n in get_meta("wound_holes", []):
-		if is_instance_valid(n):
-			n.queue_free()
-	set_meta("wound_holes", [])
+	HERIDAS_ROPA.limpiar(self)
 	for n in skel.get_children():
 		if n is Blood.BleedSource:
 			n.queue_free()

@@ -55,7 +55,7 @@ var orden_t := 0.0
 var ruta := PackedVector3Array()
 var ri := 0
 var _destino := Vector3.INF
-var _piensa := 0.0
+var _piensa := randf() * 0.4                ## s hasta que vuelve a pensar (repartidos desde el principio)
 var _mov_t := 0.0
 var _mov := Vector3.ZERO
 var _agacha := false
@@ -236,6 +236,20 @@ func llego() -> bool:
 
 # ------------------------------------------------------------------------------------------------ cuerpo cerca del jugador
 
+## PIENSAN DE A UNO: como cada uno lo hace cada tanto, a veces caían todos en el mismo cuadro (hasta 20 ms de golpe). Hasta `n` por cuadro; el que no entra espera al
+## siguiente. El que está peleando no espera a nadie.
+static var _cuadro := -1
+static var _van := 0
+static func hay_turno(n: int) -> bool:
+	var c := Engine.get_process_frames()
+	if c != _cuadro:
+		_cuadro = c
+		_van = 0
+	if _van >= n:
+		return false
+	_van += 1
+	return true
+
 func tick(dt: float) -> void:
 	var inp = a.inp
 	inp.move = Vector2.ZERO
@@ -243,7 +257,7 @@ func tick(dt: float) -> void:
 	inp.crouch = _agacha and llego()
 	a.apunta_mira = move_toward(a.apunta_mira, 1.0 if ve and a.velocity.length() < 1.3 else 0.0, dt * 3.0)       # al pelear, usa la mira
 	_piensa -= dt
-	if _piensa <= 0.0:
+	if _piensa <= 0.0 and (ve or hay_turno(3)):
 		var paso := randf_range(0.16, 0.24)
 		_pensar(paso - _piensa)
 		_piensa = paso
@@ -413,8 +427,8 @@ func _compa_en_medio(dir: Vector3, dist: float) -> bool:
 
 func lejos(dt: float) -> void:
 	_piensa -= dt
-	if _piensa <= 0.0:
-		_pensar(0.35)
+	if _piensa <= 0.0 and hay_turno(2):
+		_pensar(0.35 - _piensa)
 		_piensa = randf_range(0.3, 0.42)
 	var p: Vector3 = a.global_position
 	if (not ve or (m.ap != null and _empuja())) and ri < ruta.size():

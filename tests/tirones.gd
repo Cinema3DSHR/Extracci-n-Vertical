@@ -40,18 +40,37 @@ func _physics_process(dt: float) -> void:              ## al jugador lo lleva la
 	if pl.inp.aim.length() > 0.1: pl.aim_dir = Vector2.from_angle(rotate_toward(pl.aim_dir.angle(), pl.inp.aim.angle(), dt * 3.0))
 	pl.inp.aim = Vector2.ZERO
 	pl.inp.move = (pl.inp.move as Vector2).rotated(pl.cam_yaw)
+var miradas := []
+func _vista() -> Array:                               ## cuánto cuesta averiguar qué se ve por las puertas (torre_visibles.gd), repetido acá para medirlo solo
+	var m = g.map
+	if m.get("_ver") == null or not m._ver.has(m._bloque[m.piso]): return [0.0, 0]
+	var v = m._ver[m._bloque[m.piso]]
+	var copia: PackedByteArray = v.ve.duplicate()
+	var t0 := Time.get_ticks_usec()
+	v.mirar(get_viewport().get_camera_3d(), get_viewport().get_visible_rect().size)
+	var r := [(Time.get_ticks_usec() - t0) / 1000.0, 900 - v._cupo]
+	v.ve = copia
+	miradas.append(r[0])
+	return r
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	seed(3)
 	if a.size() > 4: piso = float(a[4])
 	g = GameS.new()
-	g.map_script = preload("res://systems/map/cual.gd").de(a[0])
+	g.map_script = preload("res://systems/map/cual.gd").de(a[0]) if a[1] != "incursion" else load("res://systems/torre/mundo_map.gd")
+	if a[1] == "incursion": g.map_variante = "29:7"
 	g.map_estilo = "mapa"
 	g.map_id = a[0]
 	g.modo = a[1]
 	g.modo_n = int(a[2])
 	add_child(g)
 	if not g.armada: await g.lista
+	var carga = load("res://systems/ui/cargando.gd").new()                  # como en el juego: con la pantalla de carga, que deja todo leído
+	add_child(carga)
+	var tc := Time.get_ticks_msec()
+	await carga._desfile(get_viewport().get_camera_3d(), g)
+	carga.queue_free()
+	print("DESFILE ", Time.get_ticks_msec() - tc, " ms")
 	for ini in [true, false]:
 		var m := Marca.new()
 		m.d = self
@@ -75,6 +94,7 @@ func _ready() -> void:
 		var real := (ya - ult) / 1000.0
 		ult = ya
 		var e := _estado()
+		var vi := _vista()
 		var tot: float = ms[0] + ms[1]
 		var k := "cerca" if e.cerca > 0 else "solo"
 		suma[k][0] += tot
@@ -84,10 +104,13 @@ func _ready() -> void:
 			var cam := []
 			for n in e.niv:
 				if antes.niv.get(n, -9) != e.niv[n]: cam.append("%s %s→%s" % [n.left(12), antes.niv.get(n, "·"), e.niv[n]])
-			filas.append([tot, "%6.1f s · cuadro %5.1f ms · cuentas %5.1f (proceso %.1f · física %.1f) · nodos %+d · recursos %+d · cerca %d · %s" % [(Time.get_ticks_msec() - t0) / 1000.0, real, tot, ms[0], ms[1], e.nodos - antes.nodos, e.rec - antes.rec, e.cerca, ", ".join(cam)]])
+			filas.append([tot, "%6.1f s · cuadro %5.1f ms · cuentas %5.1f (proceso %.1f · física %.1f) · nodos %+d · recursos %+d · cerca %d · mirada %.1f ms %d pasos · %s" % [(Time.get_ticks_msec() - t0) / 1000.0, real, tot, ms[0], ms[1], e.nodos - antes.nodos, e.rec - antes.rec, e.cerca, vi[0], vi[1], ", ".join(cam)]])
 		antes = e
 	todos.sort()
 	print("CUENTAS por cuadro: media %.2f · 95 %% %.2f · peor %.1f ms · sin nadie cerca %.2f (%d) · con alguien a menos de 14 m %.2f (%d)" % [todos.reduce(func(x, y): return x + y) / todos.size(), todos[int(todos.size() * 0.95)], todos[-1], suma.solo[0] / maxi(suma.solo[1], 1), suma.solo[1], suma.cerca[0] / maxi(suma.cerca[1], 1), suma.cerca[1]])
+	if not miradas.is_empty():
+		miradas.sort()
+		print("QUÉ SE VE POR LAS PUERTAS: media %.2f ms · 95 %% %.2f · peor %.2f" % [miradas.reduce(func(x, y): return x + y) / miradas.size(), miradas[int(miradas.size() * 0.95)], miradas[-1]])
 	filas.sort_custom(func(x, y): return x[0] > y[0])
 	print("TIRONES: %d" % filas.size())
 	for f in filas.slice(0, 25): print(f[1])

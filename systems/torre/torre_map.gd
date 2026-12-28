@@ -97,6 +97,7 @@ var por_puertas := true                  ## se dibuja sólo lo que se ve por las
 var _ver := {}                           ## bloque → torre_visibles.gd
 var _corte := {}                         ## bloque → lo que dio la última vez (vacío: se dibuja el bloque entero); si no cambió, no se toca nada
 var _rehacer := true
+var _mirado := []                        ## los bloques de la última cuenta
 var vidrios
 var dibujadas := 0
 
@@ -925,7 +926,11 @@ func _recortar() -> void:
 		if not _ver.has(b):
 			_ver[b] = VISIBLES.new()
 			_ver[b].armar(_bloques[b])
+			_mirado = []
 			break
+	if por_puertas and not _rehacer and _mirado == cerca_ and not cerca_.any(func(b): return _ver.has(b) and _ver[b].cambio(cam)):
+		return
+	_mirado = cerca_
 	var ven := {}                                         # bloque → torre_visibles.gd que tiene algo a la vista
 	if por_puertas:
 		var tam_ := get_viewport().get_visible_rect().size

@@ -4,7 +4,6 @@ extends RefCounted
 ## visual de 3.ª persona, velocidad de marcha, luz de los personajes, sacudida y vibración del disparo) son valores fijos: no se guardan ni se leen.
 const PATH := "user://c90.cfg"
 static var radio := 15.0        ## radio (m) alrededor del operador en que se cargan las zonas del mapa
-static var estilo := 1        ## 0 = color de siempre · 1 = color con la luz del render
 static var vel := 1.7        ## velocidad máxima de marcha (m/s): paso táctico
 static var fire2 := true        ## segundo botón de disparo
 static var fire2_antes := Vector2.ZERO        ## dónde lo había puesto con la versión anterior (el Hud lo pasa al editor de controles, una vez)

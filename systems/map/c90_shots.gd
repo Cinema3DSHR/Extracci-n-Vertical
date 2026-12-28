@@ -37,12 +37,18 @@ static func _cupo(quien: Node) -> bool:
 	_n += 1
 	return _n <= POR_TIRO
 
+static var _cal := {}
+static func _calibre(id: String) -> float:
+	if not _cal.has(id):
+		_cal[id] = float(Ammo.data().calibers.get(Ammo.caliber_key(id), {}).get("d_bullet", 5.7))
+	return _cal[id]
+
 ## Cómo tira esta arma con lo que tiene cargado (jugador, bots a la vista y bots de lejos: los mismos números).
 static func de_arma(w, boca = null) -> Dictionary:
 	var st: Dictionary = w.stats
 	var o := {"penetration": st.penetration, "range": float(st.get("range", 0.0)), "pellets": int(st.pellets), "ammo": w.ammo_type, "ammo_fx": w.ammo_fx, "speed": float(st.speed),
 		"boca": boca, "grueso": 0.55 if int(st.pellets) > 1 else clampf(sqrt(float(st.damage) / 32.0), 0.75, 1.5),
-		"cal": 8.0 if int(st.pellets) > 1 else float(Ammo.data().calibers.get(Ammo.caliber_key(w.id), {}).get("d_bullet", 5.7))}
+		"cal": 8.0 if int(st.pellets) > 1 else _calibre(w.id)}
 	for k in ["muro", "quema", "explota", "fuerza"]:      # lo que la munición hace de más (data/ammo.json)
 		if st.has(k):
 			o[k] = st[k]

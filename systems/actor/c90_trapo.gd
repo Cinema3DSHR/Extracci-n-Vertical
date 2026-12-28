@@ -66,7 +66,6 @@ var _bases0 := {}                ## hueso → giro (mundo) al morir
 var _idx := {}                   ## hueso → índice en el esqueleto
 var _uniones: Array = []         ## [a, b, largo, rigidez]
 var _minimos: Array = []         ## [a, b, distancia mínima]
-var _sin: Array = []             ## punto → arrancado
 var _x0: PackedVector3Array = []
 var _fr_cad := Basis()
 var _fr_pec := Basis()
@@ -77,6 +76,12 @@ var _y0 := 0.0
 var _alto := 0.0                 ## desnivel entre donde murió y el piso que tiene abajo
 var _suelo: PackedFloat32Array = []   ## piso bajo cada punto (se busca de nuevo sólo si el punto se corrió: recorrer los pisos es lo caro)
 var _suelo_en: PackedVector3Array = []
+var _cerca := []                 ## lo que puede tocar en este cuadro (c90_blood.alrededor): se mira una vez y no por cada parte del cuerpo y cada paso
+var _u_a: PackedInt32Array = []  ## las uniones, en listas planas: se recorren tres veces por paso
+var _u_b: PackedInt32Array = []
+var _u_l: PackedFloat32Array = []
+var _u_ka: PackedFloat32Array = []   ## cuánto se mueve cada punta (rigidez y peso)
+var _u_kb: PackedFloat32Array = []
 
 func _indices(sk: Skeleton3D) -> void:
 	if not _idx.is_empty():
@@ -123,6 +128,7 @@ func activar(vel: Vector3, dir: Vector3, k: float, zona: String, hueso: String, 
 	en_piso_t = 0.0
 	_quieto = 0.0
 	_acum = 0.0
+	_cerca = []
 	_t = 0.0
 	_afloja = maxf((float(m[5]) - float(m[4])) / float(m[3]), 0.05)
 	_dura = clampf((actor.ap.get_animation(m[0]).length - float(m[5])) / float(m[3]), 0.4, 2.4)
@@ -144,12 +150,10 @@ func activar(vel: Vector3, dir: Vector3, k: float, zona: String, hueso: String, 
 	_suelo.resize(x.size())
 	_suelo_en.resize(x.size())
 	_suelo_en.fill(Vector3.INF)
-	_sin = []
-	_sin.resize(PUNTO.size())
-	_sin.fill(false)
 	_uniones = []
 	for u in UNIONES:
 		_uniones.append([u[0], u[1], x[u[0]].distance_to(x[u[1]]), u[2]])
+	_aplanar()
 	var l_brazo := x[HOI].distance_to(x[COI]) + x[COI].distance_to(x[MAI])
 	var l_pierna := x[CAI].distance_to(x[ROI]) + x[ROI].distance_to(x[PII])
 	var l_cuello := x[PEC].distance_to(x[CUE]) + x[CUE].distance_to(x[CAB])
@@ -162,8 +166,6 @@ func activar(vel: Vector3, dir: Vector3, k: float, zona: String, hueso: String, 
 	_fr_pec = _marco(x[CUE] - x[PEC], x[HOD] - x[HOI])
 	var mira: Vector3 = (actor as Node3D).get("model").global_basis.z
 	_frente = 1.0 if (x[PEC] - x[PEL]).cross(x[CAD] - x[CAI]).dot(mira) > 0.0 else -1.0
-	if not (actor.severed as Dictionary).is_empty():
-		_mirar_cortes()
 	golpe(hueso, x[PEC], dir, k, true)
 	set_process(true)
 	return true
@@ -222,33 +224,9 @@ func _process(delta: float) -> void:
 	var sk := get_skeleton()
 	if not activo or dormido or sk == null:
 		return
-	_mirar_cortes()
 	_acum = minf(_acum + delta, 0.05)                  # la cuenta se hace en _process_modification, con el clip de este cuadro ya puesto
 	# si el clip terminó hay que pedir que el esqueleto se recalcule para que corra este modificador
 	sk.set_bone_pose_position(0, sk.get_bone_pose_position(0))
-
-## Miembros arrancados: sus puntos dejan de existir (quedan en la articulación). Sin una pierna ya no se aguanta parado.
-func _mirar_cortes() -> void:
-	var sev: Dictionary = actor.severed
-	if sev.is_empty():
-		return
-	for j in sev:
-		var n := str(j).trim_prefix(P)
-		var puntos: Array = []
-		match n:
-			"LeftUpLeg", "LeftLeg": puntos = [ROI, PII]
-			"RightUpLeg", "RightLeg": puntos = [ROD, PID]
-			"LeftFoot": puntos = [PII]
-			"RightFoot": puntos = [PID]
-			"LeftArm", "LeftForeArm": puntos = [COI, MAI]
-			"RightArm", "RightForeArm": puntos = [COD, MAD]
-			"LeftHand": puntos = [MAI]
-			"RightHand": puntos = [MAD]
-			"Head", "Neck": puntos = [CAB]
-		for p in puntos:
-			_sin[p] = true
-		if not puntos.is_empty() and (n.ends_with("Leg") or n.ends_with("Foot")):
-			_afloja = minf(_afloja, _t)
 
 ## El clip de este cuadro, en el mundo: con el desplazamiento que le devuelve el pie apoyado y mezclado con la pose que tenía al morir.
 func _leer_clip(sk: Skeleton3D, dt: float) -> void:
@@ -283,6 +261,26 @@ func _leer_clip(sk: Skeleton3D, dt: float) -> void:
 	for u in _uniones:                                # el tronco queda con la curva de la caída
 		if float(u[3]) < 1.0:
 			u[2] = _ref[u[0]].distance_to(_ref[u[1]])
+	_aplanar()
+
+func _aplanar() -> void:
+	var n := _uniones.size()
+	if _u_a.size() != n:
+		_u_a.resize(n)
+		_u_b.resize(n)
+		_u_l.resize(n)
+		_u_ka.resize(n)
+		_u_kb.resize(n)
+	for i in n:
+		var u: Array = _uniones[i]
+		var a: int = u[0]
+		var b: int = u[1]
+		var k: float = u[3] / (LIV[a] + LIV[b])
+		_u_a[i] = a
+		_u_b[i] = b
+		_u_l[i] = u[2]
+		_u_ka[i] = k * LIV[a]
+		_u_kb[i] = k * LIV[b]
 
 func _simular(meta: PackedVector3Array) -> void:
 	_t += DT
@@ -309,10 +307,9 @@ func _simular(meta: PackedVector3Array) -> void:
 			_desvio = Vector3.ZERO
 			var n := 0.0
 			for i in x.size():
-				if not _sin[i]:
-					var pe := 1.0 - _flojo[i]
-					_desvio += (x[i] - meta[i]) * pe
-					n += pe
+				var pe := 1.0 - _flojo[i]
+				_desvio += (x[i] - meta[i]) * pe
+				n += pe
 			_desvio /= maxf(n, 0.1)
 			_desvio.y = minf(_desvio.y, _alto)
 		var bajo := _y0 + _alto + 0.05
@@ -328,28 +325,27 @@ func _simular(meta: PackedVector3Array) -> void:
 		_separar()
 	# ---- articulaciones y choques
 	for it in 3:
-		for u in _uniones:
-			var a: int = u[0]
-			var b: int = u[1]
-			if _sin[a] or _sin[b]:
+		for i in _u_a.size():
+			var a := _u_a[i]
+			var b := _u_b[i]
+			var d := x[b] - x[a]
+			var l := d.length()
+			if l < 0.0001:
 				continue
-			_unir(a, b, u[2], u[3])
+			d *= (l - _u_l[i]) / l
+			x[a] += d * _u_ka[i]
+			x[b] -= d * _u_kb[i]
 		for m in _minimos:
 			var a2: int = m[0]
 			var b2: int = m[1]
 			var lm: float = m[2] if suelto else m[3]
-			if not _sin[a2] and not _sin[b2] and x[a2].distance_squared_to(x[b2]) < lm * lm:
+			if x[a2].distance_squared_to(x[b2]) < lm * lm:
 				_unir(a2, b2, lm, 0.5)
 		if fuerza < 0.3:
 			_topes()
 		if it == 2:
 			for i in x.size():
 				_chocar(i)
-	for i in x.size():
-		if _sin[i]:
-			var padre := i - 1 if not i in [ROI, ROD, COI, COD, CAB] else (CAI if i == ROI else (CAD if i == ROD else (HOI if i == COI else (HOD if i == COD else CUE))))
-			x[i] = x[padre]
-			v[i] = x[i]
 	# ---- quieto → se duerme
 	var mayor := 0.0
 	for i in x.size():
@@ -373,11 +369,10 @@ func _unir(a: int, b: int, largo: float, rigidez: float) -> void:
 
 ## Mientras manda el clip: paredes, muebles y desniveles. Si lo frenan de verdad, se afloja ahí mismo y resbala contra lo que tocó.
 func _chocar_clip(meta: PackedVector3Array) -> void:
-	for i in x.size():
-		if _sin[i]:
-			continue
+	_par = (_par + 1) % 3
+	for i in range(_par, x.size(), 3):                 # un tercio de los puntos por paso (cada punto, 40 veces por segundo): era lo más caro de cada muerte
 		var p := x[i]
-		var q := Manchas.empujar(p, float(RADIO[i]) * 0.7)
+		var q := _empuja(p, float(RADIO[i]) * 0.7)
 		var y: float = _piso(p) + float(RADIO[i]) * 0.6
 		if q.y < y:
 			q.y = y
@@ -399,8 +394,6 @@ func _separar() -> void:
 		var b: int = s[1]
 		var c: int = s[2]
 		var d: int = s[3]
-		if _sin[b] or _sin[d]:
-			continue
 		var lim: float = s[4]
 		if (x[a] + x[b] - x[c] - x[d]).length_squared() > 4.0 * 0.45 * 0.45:      # lejos: ni se calcula
 			continue
@@ -425,8 +418,6 @@ func _topes() -> void:
 	if f.length_squared() < 0.5:
 		return
 	for t in [[CAI, ROI, PII], [CAD, ROD, PID]]:
-		if _sin[t[1]]:
-			continue
 		var a: int = t[0]
 		var m: int = t[1]
 		var b: int = t[2]
@@ -442,17 +433,22 @@ func _topes() -> void:
 			x[m] -= f * atras * 0.6
 			x[a] += f * atras * 0.2
 	for t in [[HOI, COI, MAI], [HOD, COD, MAD]]:
-		if _sin[t[1]]:
-			continue
 		var eje2 := (x[t[2]] - x[t[0]]).normalized()
 		var sale2 := x[t[1]] - x[t[0]] - eje2 * (x[t[1]] - x[t[0]]).dot(eje2)
 		var k2 := sale2.dot(f)
 		if k2 > 0.06:
 			x[t[1]] -= f * (k2 - 0.06) * 0.25
 
+func _empuja(p: Vector3, r: float) -> Vector3:
+	if _cerca.is_empty():
+		return Manchas.empujar(p, r)
+	if _cerca[2].is_empty():
+		return p
+	var l: Vector3 = _cerca[1] * p
+	var q := Manchas._empujar(l, r, _cerca[2])
+	return p if q == l else _cerca[0] * q
+
 func _chocar(i: int) -> void:
-	if _sin[i]:
-		return
 	var r: float = RADIO[i]
 	var p := x[i]
 	if absf(p.x - _suelo_en[i].x) + absf(p.z - _suelo_en[i].z) > 0.08 or absf(p.y - _suelo_en[i].y) > 0.4:
@@ -463,7 +459,7 @@ func _chocar(i: int) -> void:
 	if p.y < suelo:
 		p.y = suelo
 		toca = true
-	var q := Manchas.empujar(p, r)
+	var q := _empuja(p, r)
 	if q != p:
 		toca = true
 		if q.y <= p.y:                                # pared o costado de un mueble: sin velocidad hacia adentro
@@ -501,6 +497,13 @@ func _process_modification() -> void:
 		_acum -= pasos * DT
 		var meta := PackedVector3Array()
 		meta.resize(x.size())
+		if pasos > 0:
+			var lo := x[0]
+			var hi := x[0]
+			for p in x:
+				lo = lo.min(p)
+				hi = hi.max(p)
+			_cerca = Manchas.alrededor(lo - Vector3(0.15, 0.0, 0.15), hi + Vector3(0.15, 0.0, 0.15))
 		for s in pasos:
 			if not suelto:
 				for i in x.size():

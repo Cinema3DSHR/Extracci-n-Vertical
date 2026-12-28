@@ -5,6 +5,10 @@ extends RefCounted
 const D := "res://assets/equipo/oliver/"
 const LEJOS_RES := "res://assets/piezas/lejos.res"       ## las versiones para lejos (tools/oliver/lejos.py): reemplazan a las que trae cada pieza
 const PUESTO := "res://assets/piezas/puesto.res"
+const PUESTO_JUEGO := "res://assets/piezas/puesto_juego.res"      ## lo mismo, en la versión que se usa adentro de la partida
+## Adentro de una partida (c90_game) el cuerpo de cerca es el de la mitad de puntos: a 1,6 m no se distingue del entero y al teléfono le cuesta la mitad moverlo, subirlo
+## a la placa y cambiarlo cuando alguien se acerca. El entero queda para el menú y la Armería, donde el operador se mira solo y quieto.
+static var partidas := 0
 const SH := preload("res://systems/render/oliver.gdshader")
 ## Láminas de cada lugar (el orden es el de tools/oliver/laminas.py)
 const LAMINAS := {"chaleco": [0, 1, 2, 3], "cinturon": [4, 5, 6], "cabeza": [7, 8, 9, 10, 11, 12, 29, 30, 31, 32], "bolsa": [14, 15], "ingle": [16], "cara": [17], "mochila": [18, 22, 23, 26, 27, 28], "cuello": [33]}
@@ -97,12 +101,13 @@ static func _lee(n: String) -> Dictionary:
 	return _leidas[n]
 
 static func _clave(mallas: Array) -> String:
-	return "+".join(mallas)
+	return ("j:" if partidas > 0 else "") + "+".join(mallas)
 ## La malla de esa combinación si ya está hecha (o null). Vive mientras alguien la lleve puesta; las últimas quedan a mano para no rehacerlas al cambiar y volver.
 static func _hecha(k: String) -> ArrayMesh:
 	var m: ArrayMesh = _juntas[k].get_ref() if _juntas.has(k) else null
-	if m == null and k == _clave(de_verdad(DE_ENTRADA)) and ResourceLoader.exists(PUESTO):
-		m = load(PUESTO)
+	var f := PUESTO_JUEGO if partidas > 0 else PUESTO
+	if m == null and k == _clave(de_verdad(DE_ENTRADA)) and ResourceLoader.exists(f):
+		m = load(f)
 		_guarda(k, m)
 	return m
 static var _ultimas := []
@@ -116,16 +121,48 @@ static func _guarda(k: String, m: ArrayMesh) -> void:
 static func malla(mallas: Array) -> ArrayMesh:
 	var k := _clave(mallas)
 	var m := _hecha(k)
-	return m if m != null else _terminar(k, _numeros(mallas))
+	return m if m != null else _terminar(k, _numeros(mallas, k.begins_with("j:")))
 
 static func _terminar(k: String, q: Array) -> ArrayMesh:
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, q[0], [], q[1])
-	m.set_meta("vistas", q[2])
-	if q.size() > 3:
-		_con_niveles(m, q[3])
+	var m := _fabrica(q, k.begins_with("j:"))
 	_guarda(k, m)
 	return m
+
+## De los números a la malla. Se puede hacer en el otro hilo: el juego sólo la recibe hecha. En la partida no se fabrica la entera: la de cerca es la primera compacta.
+static func _fabrica(q: Array, juego: bool) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	m.set_meta("vistas", q[2])
+	if juego:
+		var l: Array = _compactas(q, [2, 3]) if q.size() < 4 else q[3]
+		_con_niveles(m, l, [m])
+		m.set_meta("forma", _forma(l[0][0]))
+	elif q.size() > 3:
+		_con_niveles(m, q[3])
+	_con_quieto(m, q[0], q[1])
+	return m
+## La forma de la ropa con el cuerpo quieto, para saber qué toca una bala (heridas_ropa.gd). De la versión del medio; se arma en el otro hilo o detrás de la pantalla de carga.
+static func _forma(a: Array) -> TriangleMesh:
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var f := PackedVector3Array()
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	f.resize(ix.size())
+	for i in ix.size():
+		f[i] = v[ix[i]]
+	var t := TriangleMesh.new()
+	t.create_from_faces(f)
+	return t
+static func forma(mi: MeshInstance3D) -> TriangleMesh:
+	var m: Mesh = mi.get_meta("entera") if mi.has_meta("entera") else mi.mesh
+	if m == null:
+		return null
+	if not m.has_meta("forma"):
+		var l: Array = m.get_meta("niveles", [])
+		m.set_meta("forma", _forma((l[1] if l.size() > 1 and l[1] != null else m).surface_get_arrays(0)))
+	return m.get_meta("forma")
+## CUSTOM0 = dónde está cada punto con el cuerpo quieto: por ahí se pintan las heridas (heridas_ropa.gd).
+static func _con_quieto(m: ArrayMesh, a: Array, lod: Dictionary) -> void:
+	a[Mesh.ARRAY_CUSTOM0] = (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lod, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 
 ## Le pone a `mi` esa combinación. Si todavía no se armó y está en plena partida, se arma aparte (≈ 60 ms) y se cambia sola al terminar: no frena el juego.
 static func poner(mi: MeshInstance3D, mallas: Array) -> void:
@@ -137,28 +174,49 @@ static func poner(mi: MeshInstance3D, mallas: Array) -> void:
 	elif not mi.is_inside_tree():
 		_pone(mi, malla(mallas))
 	elif _pedidas.has(k):
+		_mientras(mi)
 		_pedidas[k].append(weakref(mi))
 	else:
+		_mientras(mi)
 		var r := mi.get_tree().root
 		if not r.tree_exiting.is_connected(_cerrar):
 			r.tree_exiting.connect(_cerrar)
 		_pedidas[k] = [weakref(mi)]
 		datos()                                    # leído acá: que el hilo nunca lo cargue al mismo tiempo que el juego
-		_tareas[k] = WorkerThreadPool.add_task(_aparte.bind(k, mallas))
+		_fila.append([k, mallas])
+		_sigue()
+## Hasta que llegue la suya, el que recién aparece lleva la ropa de entrada (ya está en la placa).
+static func _mientras(mi: MeshInstance3D) -> void:
+	if not mi.has_meta("entera"):
+		var m := _hecha(_clave(de_verdad(DE_ENTRADA)))
+		if m != null:
+			_pone(mi, m)
 static var _pedidas := {}
 static var _tareas := {}
 static var _cierra := false
+## De a una: diez rivales que aparecen juntos ocupaban todos los núcleos del teléfono y sus mallas llegaban a la placa en el mismo cuadro.
+static var _fila := []
+static var _ahora := ""
+static func _sigue() -> void:
+	if _ahora != "" or _fila.is_empty() or _cierra:
+		return
+	var x: Array = _fila.pop_front()
+	_ahora = x[0]
+	_tareas[x[0]] = WorkerThreadPool.add_task(_aparte.bind(x[0], x[1]))
 static func _aparte(k: String, mallas: Array) -> void:
 	if not _cierra:
-		var q := _numeros(mallas)
-		q.append(_compactas(q))
-		_llego.call_deferred(k, q)
-static func _llego(k: String, q: Array) -> void:
+		var j := k.begins_with("j:")
+		var q := _numeros(mallas, j)
+		q.append(_compactas(q, [2, 3] if j else [1, 2, 3]))
+		_llego.call_deferred(k, _fabrica(q, j))
+static func _llego(k: String, m: ArrayMesh) -> void:
 	if _cierra:
 		return
 	WorkerThreadPool.wait_for_task_completion(_tareas[k])
 	_tareas.erase(k)
-	var m := _terminar(k, q)
+	_guarda(k, m)
+	_ahora = ""
+	_sigue.call_deferred()
 	for r in _pedidas[k]:
 		var mi = r.get_ref()
 		if mi != null and str(mi.get_meta("quiere")) == k:
@@ -177,15 +235,16 @@ static func nivel(mi: MeshInstance3D, n: int) -> void:
 	var m: ArrayMesh = mi.get_meta("entera")
 	if n > 0:
 		if m.has_meta("niveles"):
-			m = m.get_meta("niveles")[n - 1]
+			var x = m.get_meta("niveles")[n - 1]
+			m = x if x != null else m
 		elif mi.is_inside_tree() and mi.has_meta("quiere"):
 			_pedir_niveles(mi, m)
 	if mi.mesh != m:
 		mi.mesh = m
-static func _compactas(q: Array) -> Array:
+static func _compactas(q: Array, cuales := [1, 2, 3]) -> Array:
 	var o := []
 	var nada := PackedInt32Array()
-	for n in [1, 2, 3]:
+	for n in cuales:
 		var de := []
 		for l in 4:
 			de.append(nada if n + l > 3 else q[1][LEJOS[n + l - 1]])
@@ -199,16 +258,19 @@ static func _compactas(q: Array) -> Array:
 			lod[LEJOS[n + l - 1]] = ix[l]
 		o.append([sal, lod])
 	return o
-static func _con_niveles(m: ArrayMesh, l: Array) -> void:
-	var o := []
+static func _con_niveles(m: ArrayMesh, l: Array, o := []) -> void:
 	for x in l:
 		var q := ArrayMesh.new()
-		q.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, x[0], [], x[1])
+		_con_quieto(q, x[0], x[1])
 		q.set_meta("vistas", m.get_meta("vistas", []))
 		o.append(q)
+	if m in o:                                        # (la de cerca es la primera de la lista: guardarse a sí misma sería un círculo que nunca se suelta)
+		o[0] = null
 	m.set_meta("niveles", o)
 ## Las que se armaron de una (la de entrada, viene en un archivo): sus versiones se piden la primera vez que hacen falta.
 static func _pedir_niveles(mi: MeshInstance3D, m: ArrayMesh) -> void:
+	if str(mi.get_meta("quiere")).begins_with("j:"):
+		return
 	var k := "n:" + str(mi.get_meta("quiere"))
 	if _tareas.has(k):
 		return
@@ -237,8 +299,9 @@ static func _cerrar() -> void:
 static func trabajando() -> bool:
 	return not _pedidas.is_empty()
 
-## La cuenta, sin tocar nada del motor: [arrays, versiones para lejos, vistas].
-static func _numeros(mallas: Array) -> Array:
+## La cuenta, sin tocar nada del motor: [arrays, versiones para lejos, vistas]. `juego`: sin la entera, la de cerca es la primera de las compactas.
+static func _numeros(mallas: Array, juego := false) -> Array:
+	var d := int(juego)
 	_llave.lock()
 	var sal := []
 	sal.resize(Mesh.ARRAY_MAX)
@@ -248,16 +311,17 @@ static func _numeros(mallas: Array) -> Array:
 		if not ResourceLoader.exists(D + n + ".res"):
 			continue
 		var p := _lee(n)
-		_suma(sal, ix, p.a, _visibles(p, mallas))
+		var v := _visibles(p, mallas)
+		_suma(sal, ix, p.a, v if not juego else [v[1], v[2], v[3], PackedInt32Array()])
 		for q in datos().get(n, {}).get("cosas", []):
 			var e: Array = EN[q.que]
 			vistas.append([n, q.que])
-			_hueco(sal, ix, _lee(e[0]), e, q, vistas.size())
+			_hueco(sal, ix, _lee(e[0]), e, q, vistas.size(), 3 - d)
 	_llave.unlock()
 	sal[Mesh.ARRAY_INDEX] = ix[0]
 	var lod := {}
-	for i in 3:
-		lod[LEJOS[i]] = ix[i + 1]
+	for i in 3 - d:
+		lod[LEJOS[i + d]] = ix[i + 1]
 	return [sal, lod, vistas]
 
 ## Una pieza suelta, sin cuerpo: para el piso, las manos o la foto. Su centro queda en el origen; meta «centro»: dónde estaba, con Oliver parado.
@@ -351,8 +415,8 @@ static func _visibles(p: Dictionary, puestas: Array) -> Array:
 	for l in range(1, 4):
 		var de: PackedInt32Array = o[l]
 		var q := PackedInt32Array()
-		for t in range(0, de.size(), 3):
-			if se_ve[de[t]] + se_ve[de[t + 1]] + se_ve[de[t + 2]] > 0:
+		for t in range(0, de.size(), 3):                 # más de la mitad a la vista: con un punto solo, el pelo asomaba por el pasamontañas
+			if se_ve[de[t]] + se_ve[de[t + 1]] + se_ve[de[t + 2]] > 1:
 				q.append_array([de[t], de[t + 1], de[t + 2]])
 		o[l] = q
 	return o
@@ -390,7 +454,7 @@ static func _suma(sal: Array, ix: Array, a: Array, caras: Array) -> void:
 			sal[c].append_array(x)
 
 ## Una jeringa, un torniquete, una venda o un cargador de pistola en su hueco, atado a la tela que lo lleva; `bit`: con cuál se esconde.
-static func _hueco(sal: Array, ix: Array, p: Dictionary, e: Array, q: Dictionary, bit: int) -> void:
+static func _hueco(sal: Array, ix: Array, p: Dictionary, e: Array, q: Dictionary, bit: int, hasta := 3) -> void:
 	var a: Array = p.a
 	var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 	var cr: Vector3 = e[2]
@@ -407,7 +471,7 @@ static func _hueco(sal: Array, ix: Array, p: Dictionary, e: Array, q: Dictionary
 			b[i] = usa.size()
 			usa.append(i)
 	var base: int = (sal[0] as PackedVector3Array).size()
-	for l in 3:                                                  # de lejos del todo no se ven
+	for l in hasta:                                              # de lejos del todo no se ven
 		var o: PackedInt32Array = ix[l]
 		for i in su:
 			o.append(b[i] + base)

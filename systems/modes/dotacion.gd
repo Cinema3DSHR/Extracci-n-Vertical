@@ -232,23 +232,35 @@ static func proteger(a) -> void:
 		if PROTE.frena(q):
 			a.armor[k] = q.duplicate(true)
 
+## Qué se pone cada uno se sortea UNA vez por partida: antes se sorteaba en cada reaparición y el teléfono tenía que armar y subir un cuerpo entero nuevo en plena
+## partida (28/12/2026: «cuando aparecen los enemigos baja a 20, después se estabiliza»). Y son pocos conjuntos distintos, que se arman con la pantalla de carga; el color
+## es de cada uno.
+const CONJUNTOS := 6
+static var _conjuntos := []
+static var _de_quien := 0
 static func proteger_otro(a) -> void:
 	var f: Array = RIVALES[0]
 	for x in RIVALES:
 		if Progression.level() >= int(x[0]):
 			f = x
 	a.armor = {}
+	if not a.has_meta("le_toco"):
+		var pa: int = a.get_parent().get_instance_id() if a.get_parent() != null else 0
+		if pa != _de_quien:
+			_de_quien = pa
+			_conjuntos = []
+		if _conjuntos.size() < CONJUNTOS:
+			_conjuntos.append({"helmet": f[1].pick_random(), "vest": f[2].pick_random(), "cara": "cara_%d" % (1 + randi() % 3) if randf() < 0.5 else "", "ojos": "ojos_1" if randf() < 0.35 else ""})
+			a.set_meta("le_toco", _conjuntos[-1])
+		else:
+			a.set_meta("le_toco", _conjuntos.pick_random())
 	var l := []
-	for q in [["helmet", f[1]], ["vest", f[2]]]:
-		var id: String = q[1].pick_random()
-		if id != "":
-			l.append(Gear.piece(id))
-			if PROTE.frena(l[-1]):
-				a.armor[q[0]] = l[-1]
-	if randf() < 0.5:
-		l.append(Gear.piece("cara_%d" % (1 + randi() % 3)))
-	if randf() < 0.35:
-		l.append(Gear.piece("ojos_1"))
+	var c_: Dictionary = a.get_meta("le_toco")
+	for k in c_:
+		if c_[k] != "":
+			l.append(Gear.piece(c_[k]))                          # sin estrenar cada vez que vuelve
+			if k in ["helmet", "vest"] and PROTE.frena(l[-1]):
+				a.armor[k] = l[-1]
 	var c: Array = BANDOS.get(int(a.team), [])
 	if c.is_empty():                                             # todos contra todos: cada uno a su gusto
 		var t: Array = EQUIPO.telas().orden

@@ -951,7 +951,7 @@ func t_opciones() -> String:
 	o.load_opts()
 	if err == "" and not (o.fire2 and o.fire_mira):
 		err = "la configuración vieja no encendió las ayudas"
-	if err == "" and (o.dist_3p != 2.4 or o.vel != 1.7 or o.estilo != 1 or Settings.camera_shake != 1.0):
+	if err == "" and (o.dist_3p != 2.4 or o.vel != 1.7 or Settings.camera_shake != 1.0):
 		err = "un valor que ya no se elige quedó como lo había dejado la versión vieja"
 	if err == "" and o.fov_1p != 70.0:
 		err = "se perdió el campo visual que eligió el jugador"
@@ -1168,14 +1168,11 @@ func g_desmembrar(p: Actor) -> String:
 	for k in 3:
 		e.take_damage({"damage": 40.0, "type": "bullet", "zone": "arm", "bone": "mixamorig_LeftForeArm", "point": e.global_position + Vector3(0, 0.3, 0), "dir": Vector3(1, 0, 0), "shooter": p})
 	await _wait_phys(10)
-	if e.severed.is_empty():
-		return "el cuerpo muerto no perdió el antebrazo"
-	var limbs := 0
+	if not e.severed.is_empty():                                    # el desmembramiento se sacó (28/12/2026)
+		return "se cortó un miembro"
 	for n in e.get_parent().get_children():
 		if n is Limb:
-			limbs += 1
-	if limbs == 0:
-		return "no apareció el miembro suelto"
+			return "apareció un miembro suelto"
 	return ""
 
 func g_granada(p: Actor) -> String:

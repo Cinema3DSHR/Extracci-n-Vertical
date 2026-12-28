@@ -20,10 +20,26 @@ static func centro(s, a: int) -> Vector3:
 
 ## Las entradas de un cuarto, en el mundo.
 static func entradas(s, a: int) -> PackedVector3Array:
-	var r := PackedVector3Array()
-	for v in sala(s, a).get("v", []):
-		r.append(en(s, [v[1], v[2]], float(s.mod.ambientes[a][4])))
-	return r
+	return cuartos(s)[a][1] if a >= 0 and a < s.mod.ambientes.size() else PackedVector3Array()
+
+## De cada cuarto del sector, una sola vez: [se revisa (0 no · 1 sí · 2 con llave), entradas en el mundo]. Elegir el próximo cuarto pasaba por todo esto con todos los del piso.
+static func cuartos(s) -> Array:
+	if not s.has_meta("cuartos"):
+		var l := []
+		for a in s.mod.ambientes.size():
+			var r := PackedVector3Array()
+			var q := sala(s, a)
+			for v in q.get("v", []):
+				r.append(en(s, [v[1], v[2]], float(s.mod.ambientes[a][4])))
+			var n := str(s.mod.ambientes[a][6])
+			var va := 1
+			if not q.get("c") is Array or bool(s.mod.ambientes[a][7]) or AFUERA.any(func(x): return n.begins_with(x)):
+				va = 0
+			elif n in ["BÚNKER", "Búnker", "Bóveda"]:
+				va = 2
+			l.append([va, r])
+		s.set_meta("cuartos", l)
+	return s.get_meta("cuartos")
 
 ## La entrada de este cuarto que está a menos de `r` metros de `p`: {p, n (hacia afuera), w (ancho)} en el mundo, o {}.
 static func puerta_cerca(s, a: int, p: Vector3, r: float) -> Dictionary:
@@ -87,11 +103,10 @@ static func esquinas(s, a: int) -> PackedVector3Array:
 
 ## ¿Se puede ir a revisar? (con techo, con lugar donde pararse, que no sea caja de ascensor ni escalera, y sin llave)
 static func sirve(torre, s, a: int, tarjeta: bool) -> bool:
-	var q := sala(s, a)
-	if not q.get("c") is Array or bool(s.mod.ambientes[a][7]):
+	if a < 0 or a >= s.mod.ambientes.size():
 		return false
-	var n := str(s.mod.ambientes[a][6])
-	return not AFUERA.any(func(x): return n.begins_with(x)) and (tarjeta or not n in ["BÚNKER", "Búnker", "Bóveda"]) and s.piso <= torre.plantas
+	var va: int = cuartos(s)[a][0]
+	return (va == 1 or (va == 2 and tarjeta)) and s.piso <= torre.plantas
 
 ## El próximo cuarto de este piso: el más a mano de los que no vio, con algo de azar; el que está pegado al que se encuentra sale primero, como quien va
 ## puerta por puerta. `gana` = cuánto le importa lo que haya adentro. [instancia, ambiente] o [].

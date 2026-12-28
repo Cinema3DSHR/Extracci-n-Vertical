@@ -23,6 +23,7 @@ func armar(insts: Array) -> void:
 	var muros := {}                                    # instancia → [Rect2, desde, hasta]
 	var hojas := {}
 	for s in insts:
+		_regs.append_array(s.vivas)
 		muros[s] = []
 		hojas[s] = []
 		var todo := Rect2()
@@ -180,12 +181,30 @@ func _hueco(a: int, b: int, q: Array, r, n: Vector3, pared: bool) -> void:
 static func abierta(r) -> bool:                       # `giro`: la hoja se está moviendo (lo pone la puerta mientras dura el movimiento)
 	return r == null or r.abierta or r.rota or r.get("giro", false)
 
+## ¿Cambió algo desde la última vez que se miró? Apuntando casi quieto la cuenta da siempre lo mismo: se la vuelve a hacer cuando la cámara se corrió 2 cm o giró un grado
+## y medio (la ventana se mira un 6 % más ancha para cubrir justo eso), cambió el aumento o se movió una puerta.
+const AIRE := 1.06
+var _antes := Transform3D()
+var _fov := 0.0
+var _puertas := -1
+func cambio(cam: Camera3D) -> bool:
+	var n := 0
+	for r in _regs:
+		n = n * 31 + int(abierta(r))
+	var t := cam.get_global_transform_interpolated()
+	if n == _puertas and absf(cam.fov - _fov) < 0.2 and t.origin.distance_squared_to(_antes.origin) < 0.0004 and t.basis.z.dot(_antes.basis.z) > 0.99966 and t.basis.y.dot(_antes.basis.y) > 0.99966:
+		return false
+	_puertas = n
+	_fov = cam.fov
+	_antes = t
+	return true
+
 ## Una vez por cuadro, con la cámara ya en su lugar. false = la cámara no está en ningún ambiente: dibujar todo, como siempre.
 func mirar(cam: Camera3D, tam: Vector2) -> bool:
 	var t := cam.get_global_transform_interpolated()   # la que de verdad usa el dibujo (el proyecto interpola la física)
 	_ojo = t.origin
 	_inv = t.affine_inverse()
-	_ty = tan(deg_to_rad(cam.fov) * 0.5)
+	_ty = tan(deg_to_rad(cam.fov) * 0.5) * AIRE
 	_tx = _ty * tam.x / maxf(tam.y, 1.0)
 	ve.fill(0)
 	_turno += 1
@@ -213,6 +232,7 @@ var _vr: Array[Rect2] = []                             ## por dónde ya se miró
 var _vn := PackedInt32Array()
 var _vt := PackedInt32Array()
 var _turno := 0
+var _regs := []                                        ## las puertas de este bloque
 var _mr: Array[Rect2] = []                             ## hueco → dónde cae en la pantalla en este cuadro
 var _mt := PackedInt32Array()
 var _cupo := 0                                         ## tope de pasos por cuadro: en un lugar muy abierto, lo que falte se da por visto

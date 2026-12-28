@@ -11,6 +11,7 @@ signal pista(texto: String)
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const ESPACIO := preload("res://systems/audio/espacio.gd")
 const HUMANO := preload("res://systems/ai/bot_humano.gd")
+const SALAS := preload("res://systems/ai/salas.gd")
 const ESC := preload("res://systems/ai/escuadra.gd")
 const EQ := preload("res://systems/ai/equipado.gd")
 const BOTIN := preload("res://systems/torre/botin.gd")
@@ -197,6 +198,11 @@ func armar(jugador) -> void:
 			_ponerle(b, _tela_de(b))
 			await juego.respiro()
 			i += 1
+	for k in torre._pisos.size():
+		for s in torre.planta(k):
+			HUMANO.prometer(self, torre, s)
+			SALAS.cuartos(s)
+		await juego.respiro()
 	_repartir()
 
 ## Quiénes son: estilo del grupo, personalidad, nombre, arma y equipo de cada uno. Sirve para los que empiezan y para los que llegan después.

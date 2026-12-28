@@ -188,7 +188,7 @@ func start_partida(cfg := {}) -> void:
 	if not partida.armada:
 		await partida.lista
 	partida.match_over.connect(_fin_partida)
-	carga.listo()
+	carga.listo(partida)
 	if partida.medir:
 		var m = load("res://systems/core/medir.gd").new()
 		m.juego = partida

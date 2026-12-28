@@ -70,6 +70,7 @@ func _leer(mid: String) -> void:
 	_leer_choques()
 	_leer_nav()
 	_leer_zonas()
+	cajas(Vector3.ZERO)                                           # ahora, y no en el primer balazo
 
 # ------------------------------------------------------------------------------------------------ choques
 

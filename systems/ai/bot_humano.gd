@@ -488,6 +488,10 @@ func _ir_a_sala(s, a: int, busca := 0) -> Dictionary:
 
 ## Cuánto promete un cuarto por lo que se ve desde la puerta.
 func _promete(s, a: int) -> float:
+	prometer(m, torre, s)
+	return minf(sqrt(float(s.get_meta("promete")[a])) * 1.1, 7.0) * (0.4 + q.codicia)
+## Lo saca la pantalla de carga para toda la torre (incursion.gd): el primero que pisaba un piso lo pagaba en un solo cuadro.
+static func prometer(m, torre, s) -> void:
 	if not s.has_meta("promete"):
 		var l := []
 		l.resize(s.mod.ambientes.size())
@@ -497,7 +501,6 @@ func _promete(s, a: int) -> float:
 			if i >= 0:
 				l[i] += m.interes(c.t)
 		s.set_meta("promete", l)
-	return minf(sqrt(float(s.get_meta("promete")[a])) * 1.1, 7.0) * (0.4 + q.codicia)
 
 func _elegir_mueble(k: int, aca := false) -> Variant:
 	var falta := EQ.falta(self)                                      # mal armado: primero donde suele haber armas y equipo
@@ -1364,7 +1367,7 @@ func tick(dt: float) -> void:
 			inp.aim = Vector2(d.x, -d.z).normalized()
 		_manos(dt)
 		_piensa -= dt
-		if _piensa <= 0.0:
+		if _piensa <= 0.0 and hay_turno(3):
 			_piensa = 0.2
 			_pensar(0.2)
 		return
@@ -1494,7 +1497,7 @@ func lejos(dt: float) -> void:
 	if _ocup > 0.0:
 		_manos(dt)
 		_piensa -= dt
-		if _piensa <= 0.0:
+		if _piensa <= 0.0 and hay_turno(2):
 			_piensa = randf_range(0.3, 0.42)
 			_pensar(0.35)
 		return

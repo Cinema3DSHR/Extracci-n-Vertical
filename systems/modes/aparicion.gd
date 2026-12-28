@@ -144,6 +144,7 @@ func cayo(b, donde: Vector3) -> void:
 	usados.append([donde, m.transcurrido, b, 1])
 
 ## Cada cuadro: la protección de los que volvieron, si las bases se dan vuelta, y el trabajo adelantado de los que están por volver.
+var _base_t := 0.0
 func tic(dt: float) -> void:
 	for b in m.gente:
 		var a = b.a
@@ -154,10 +155,13 @@ func tic(dt: float) -> void:
 		if a.apunta_mira > 0.3 or a._grenade_hold or (b != m.yo and b.ve and b.visto_t > b.reac * 0.5):
 			a.protegido = 0.0
 	if m.equipos():
-		_mirar_bases(dt)
+		_base_t += dt
+		if _base_t >= 0.25:                                        # (era en todos los cuadros: buscar el lugar de cada uno era lo más caro del árbitro)
+			_mirar_bases(_base_t)
+			_base_t = 0.0
 	for b in m._en_orden():
-		if not b.vivo and b.reaparece_t < 0.6 and m.vuelve_solo():
-			pensar(b, maxi(1, roundi(dt * 70.0)))
+		if not b.vivo and b.reaparece_t < 0.9 and m.vuelve_solo():
+			pensar(b, maxi(1, roundi(dt * 70.0)), false)
 			break                                                  # de a uno
 
 ## La base propia está TOMADA: la mitad de los rivales adentro de tu tercio y menos compañeros que ellos, durante 4 s. Recién ahí se dan vuelta los dos lados.
@@ -235,11 +239,13 @@ func conviene_esperar(b) -> bool:
 	var lleva: float = b.get_meta("espero", 0.0)
 	if lleva >= (1.5 if b == m.yo else 2.5):
 		return false
-	pensar(b, 8)
-	var ok: Array = _cola[b].ok
+	if not _cola.has(b):
+		pensar(b, 3)
+	var ok: Array = _cola[b].ok                                    # lo que tic() ya estuvo mirando; sólo si nada sirve se miran tres más (eran ocho en cada intento: un tirón por regreso)
 	for e in ok:
 		if float(e[2]) <= 0.0 and float(e[3]) < PRONTO and _cerca(b, e[1].p) >= CERCA and not _ocupado(b, e[1].p) and _lo_ven(b, e[1].p + Vector3(0, 1.3, 0)) <= 0.0:
 			return false
+	pensar(b, 3)
 	var falta: bool = _cola[b].i < _cola[b].l.size()               # todavía quedan lugares sin mirar: se sigue con ésos antes de empezar de nuevo
 	if not falta:
 		_cola.erase(b)
@@ -273,15 +279,24 @@ func _sorteo(ok: Array) -> Array:
 			return ok[i]
 	return ok[0]
 
-## Trabajo adelantado: la cuenta liviana de todos la primera vez; después, `n` candidatos por llamada con rayos y camino.
-func pensar(b, n: int) -> void:
+## Trabajo adelantado: primero la cuenta liviana de todos los lugares; después, `n` candidatos por llamada con rayos y camino. Sin apuro (`ya` = false) la liviana se
+## reparte en varios cuadros: hecha de una sola vez, cada rival que estaba por volver trababa el juego un instante (28/12/2026, tests/tirones).
+const DE_A := 14
+func pensar(b, n: int, ya := true) -> void:
 	if not _cola.has(b):
-		var l := []
-		for s in sitios:
-			l.append([_liviano(b, s), s])
-		l.sort_custom(func(x, y): return x[0] > y[0])
-		_cola[b] = {"l": l, "i": 0, "ok": []}      # ok: [puntaje, sitio, cuánto lo ven, cuánto resta todo]
+		_cola[b] = {"l": [], "i": 0, "ok": [], "j": 0, "x": _contexto(b)}      # ok: [puntaje, sitio, cuánto lo ven, cuánto resta todo]
 	var c: Dictionary = _cola[b]
+	if c.j < sitios.size():
+		for _k in (sitios.size() if ya else DE_A):
+			if c.j >= sitios.size():
+				break
+			c.l.append([_liviano(sitios[c.j], c.x), sitios[c.j]])
+			c.j += 1
+		if c.j < sitios.size():
+			return
+		c.l.sort_custom(func(x, y): return x[0] > y[0])
+		if not ya:
+			return
 	for _k in n:
 		if c.i >= c.l.size():
 			return
@@ -290,25 +305,46 @@ func pensar(b, n: int) -> void:
 		var v: Array = _pesado(b, e[1])
 		c.ok.append([float(e[0]) - v[0], e[1], v[1], v[0]])
 
+## Lo que es igual para todos los lugares: dónde está cada uno, qué se disputa, dónde cayeron. Se saca una sola vez.
+func _contexto(b) -> Dictionary:
+	var g := []
+	for o in m.gente:
+		if o.vivo and o != b and o.a != null:
+			g.append([o.pos(), o.eq == b.eq, o.ve])
+	var u_ := []
+	for u in usados:
+		var viejo: float = 1.0 - (m.transcurrido - u[1]) / MEMORIA_S
+		if u[2] == b:                                              # donde recién apareció o cayó: el que lo bajó sigue mirando ahí
+			u_.append([u[0], 8.0 * viejo, 70.0 if m.transcurrido - u[1] < 18.0 else 0.0])
+		elif u[3] == 1:                                            # acá están cayendo
+			u_.append([u[0], 4.0 * viejo * (1.0 if u[2].eq == b.eq else 0.5), 0.0])
+		else:
+			u_.append([u[0], 2.5 * viejo, 0.0])
+	var t_ := []
+	for t in tiros:
+		if m.transcurrido - t[1] < 5.0:
+			t_.append(t[0])
+	var eqs: bool = m.equipos()
+	return {"gente": g, "equipos": eqs, "eq": b.eq, "retaguardia": _retaguardia(b.eq) if eqs else 0.0, "disputado": m.disputado(b.eq), "usados": u_, "tiros": t_}
+
 ## Lo que se sabe sin tirar rayos.
-func _liviano(b, s: Dictionary) -> float:
+func _liviano(s: Dictionary, x: Dictionary) -> float:
 	var p: Vector3 = s.p
 	var v: float = float(s.rep) * 5.0 - (12.0 if int(s.sal) < 2 else 0.0) + m._rng.randf() * 6.0
 	var md := 99.0
 	var amigos := 0
 	var junto := 0
-	for o in m.gente:
-		if not o.vivo or o == b or o.a == null:
-			continue
-		var d: float = p.distance_to(o.pos())
+	var eqs: bool = x.equipos
+	for o: Array in x.gente:
+		var d: float = p.distance_to(o[0])
 		if d < 1.2:
 			v -= 60.0
-		if o.eq == b.eq:
-			amigos += int(d > 3.0 and d < 16.0 and not o.ve)      # al lado de un compañero tranquilo; al que está a los tiros, no
+		if o[1]:
+			amigos += int(d > 3.0 and d < 16.0 and not o[2])      # al lado de un compañero tranquilo; al que está a los tiros, no
 			junto += int(d < 7.0)
 		else:
 			md = minf(md, d)
-			if not m.equipos():
+			if not eqs:
 				v -= maxf(14.0 - d, 0.0) * 1.6                    # todos contra todos: cuenta cuánta gente hay alrededor, no sólo el más cercano
 	if md < CERCA:                                                # sólo si no queda otra; aun así, a 8 m con una pared en el medio es mejor que a la vista de alguien
 		v -= 100.0 if md > 7.0 else 150.0
@@ -317,27 +353,19 @@ func _liviano(b, s: Dictionary) -> float:
 	elif md > LEJOS and md < 99.0:
 		v -= (md - LEJOS) * 1.4
 	v += minf(amigos, 2) * 4.0 - maxi(junto - 2, 0) * 8.0
-	if m.equipos():
-		var k := _de_equipo(s.k, b.eq)
-		v -= maxf(k - _retaguardia(b.eq), 0.0) * 70.0             # más adelante que los propios, no
+	if eqs:
+		var k := _de_equipo(s.k, x.eq)
+		v -= maxf(k - float(x.retaguardia), 0.0) * 70.0           # más adelante que los propios, no
 		v -= maxf(-0.25 - k, 0.0) * 10.0                          # y tan atrás tampoco hace falta
-	for z in m.disputado(b.eq):                                   # cerca de lo que se disputa, pero nunca encima
+	for z in x.disputado:                                         # cerca de lo que se disputa, pero nunca encima
 		var d := p.distance_to(z)
 		v -= (45.0 if d < 8.0 else 0.0) + maxf(d - 28.0, 0.0) * 0.8
-	for u in usados:
+	for u: Array in x.usados:
 		var d := (u[0] as Vector3).distance_to(p)
-		if d > 9.0:
-			continue
-		var hace: float = m.transcurrido - u[1]
-		var viejo := 1.0 - hace / MEMORIA_S
-		if u[2] == b:
-			v -= (9.0 - d) * 8.0 * viejo + (70.0 if d < 6.0 and hace < 18.0 else 0.0)      # donde recién apareció o cayó: el que lo bajó sigue mirando ahí
-		elif u[3] == 1:
-			v -= (9.0 - d) * 4.0 * viejo * (1.0 if u[2].eq == b.eq else 0.5)               # acá están cayendo
-		else:
-			v -= (9.0 - d) * 2.5 * viejo
-	for t in tiros:
-		if m.transcurrido - t[1] < 5.0 and (t[0] as Vector3).distance_to(p) < 11.0:
+		if d < 9.0:
+			v -= (9.0 - d) * float(u[1]) + (float(u[2]) if d < 6.0 else 0.0)
+	for t: Vector3 in x.tiros:
+		if t.distance_squared_to(p) < 121.0:
 			v -= 5.0
 	return v
 

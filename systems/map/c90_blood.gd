@@ -2,12 +2,12 @@ extends RefCounted
 ## Sangre del laboratorio: manchas planas en el PISO y en las PAREDES. Regla: una mancha sólo se dibuja si entra ENTERA sobre una superficie
 ## real (nunca flotando en el aire, asomando en el vano de una puerta, sobre un mueble o a través de una pared). Si no entra, se achica; si
 ## tampoco, no se dibuja. Las superficies salen de la descripción del mapa (pisos, muros), no de las cajas de colisión de los muebles.
-## Anillo de manchas reutilizables (barato en el teléfono). Usa la textura de mancha del resto del juego (Blood), sin tocar sus scripts.
+## Cantidad fija: la más vieja deja su lugar. Usa la textura de mancha del resto del juego (Blood), sin tocar sus scripts.
 const MAX := 140
 const MAX_W := 60
 const CELDA := 2.0
 const MUROS := ["pared", "dintel", "marco_mina"]        ## únicos objetos que reciben sangre de pared
-static var _ring: Array = []
+static var _ring: Array = []           ## dónde está cada mancha del piso
 static var _i := 0
 static var _wring: Array = []
 static var _wi := 0
@@ -74,6 +74,33 @@ static func empujar(p: Vector3, r: float) -> Vector3:
 		var q: Array = torre.local(p)
 		return torre.mundo(q[0], _empujar(q[1], r, q[0].mod.cajas(q[1]))) if q[0] != null else p
 	return _empujar(p, r, _cajas.get(Vector2i(floori(p.x / CELDA), floori(p.z / CELDA)), []))
+
+## Todo lo que puede tocar algo que ocupa de `a` a `b`, de una vez: [al sector, del sector, cajas en el sector]. [] = queda entre dos sectores: hay que preguntar punto por punto.
+static func alrededor(a: Vector3, b: Vector3) -> Array:
+	var x := Transform3D()
+	var inv := x
+	var mod = null
+	if torre != null:
+		var s = torre.inst_en(a)
+		if s == null or torre.inst_en(b) != s or torre.inst_en(Vector3(a.x, b.y, b.z)) != s or torre.inst_en(Vector3(b.x, a.y, a.z)) != s:
+			return []
+		mod = s.mod
+		x = s.xf
+		inv = s.inv
+	var p := inv * a
+	var q := inv * b
+	var lo := p.min(q) - Vector3(0.15, 0.15, 0.15)
+	var hi := p.max(q) + Vector3(0.15, 0.15, 0.15)
+	var res := []
+	for gx in range(floori(lo.x / CELDA), floori(hi.x / CELDA) + 1):
+		for gz in range(floori(lo.z / CELDA), floori(hi.z / CELDA) + 1):
+			for c in (mod.cajas(Vector3((gx + 0.5) * CELDA, 0.0, (gz + 0.5) * CELDA)) if mod != null else _cajas.get(Vector2i(gx, gz), [])):
+				var ax: float = c[2] * absf(c[6]) + c[3] * absf(c[7])
+				var az: float = c[2] * absf(c[7]) + c[3] * absf(c[6])
+				if c[5] < lo.y or c[4] > hi.y or c[0] + ax < lo.x or c[0] - ax > hi.x or c[1] + az < lo.z or c[1] - az > hi.z or c in res:
+					continue
+				res.append(c)
+	return [x, inv, res]
 
 static func _empujar(p: Vector3, r: float, lista: Array) -> Vector3:
 	for b in lista:
@@ -142,19 +169,63 @@ static func _material() -> StandardMaterial3D:
 		_mat.render_priority = -100
 	return _mat
 
-static func _nueva(parent: Node, piso: bool) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
+## Todas las manchas del piso son UN dibujo, y las de las paredes otro (28/12/2026). Eran doscientas mallas sueltas transparentes: después de un rato a los tiros, cada una que
+## quedaba en la pantalla era un dibujo más para el teléfono. El que las tiene cuelga de la partida y se va con ella.
+class Capa extends MultiMeshInstance3D:
+	func _process(_dt: float) -> void:
+		preload("res://systems/map/c90_blood.gd").tic()
+static func _capa(parent: Node, piso: bool) -> MultiMesh:
+	var c = _piso if piso else _pared
+	if c != null and is_instance_valid(c) and c.is_inside_tree():
+		return c.multimesh
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
 	if piso:
 		q.orientation = PlaneMesh.FACE_Y
-	mi.mesh = q
-	mi.material_override = _material()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.set_meta("no_tech", true)
-	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	parent.add_child(mi)
-	return mi
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = q
+	mm.instance_count = MAX if piso else MAX_W
+	mm.visible_instance_count = 0
+	mm.custom_aabb = AABB(Vector3(-2000, -500, -2000), Vector3(4000, 1500, 4000))
+	c = Capa.new()
+	c.multimesh = mm
+	c.material_override = _material()
+	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	c.set_meta("no_tech", true)
+	c.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	c.top_level = true
+	parent.add_child(c)
+	c.global_transform = Transform3D.IDENTITY
+	c.set_process(piso)
+	if piso:
+		_piso = c
+		_ring = []
+		_i = 0
+	else:
+		_pared = c
+		_wring = []
+		_wi = 0
+	return mm
+static var _piso
+static var _pared
+
+## Lo que salpicó un balazo cae en los cuadros que siguen, de a dos manchas: buscarles lugar a todas juntas costaba un milisegundo por tiro.
+static var _cola := []
+static func tic() -> void:
+	for _k in 2:
+		if _cola.is_empty():
+			return
+		var q: Array = _cola.pop_front()
+		if is_instance_valid(q[0]):
+			if q.size() == 3:
+				stain(q[0], q[1], q[2])
+			else:
+				wall(q[0], q[1], q[2], q[3])
+static func _encolar(q: Array) -> void:
+	_capa(q[0], true)                                  # (la del piso es la que despacha)
+	if _cola.size() < 60:
+		_cola.append(q)
 
 ## Mancha en el piso que está bajo `pos` (la altura de `pos` elige el nivel). Devuelve false si no entra en ningún tamaño.
 static func stain(parent: Node, pos: Vector3, size: float) -> bool:
@@ -165,21 +236,13 @@ static func stain(parent: Node, pos: Vector3, size: float) -> bool:
 		var s: float = size * k
 		if not _cabe_piso(pos, y, s * 0.5):
 			continue
-		var mi: MeshInstance3D = null
-		if _ring.size() >= MAX:
-			mi = _ring[_i] if is_instance_valid(_ring[_i]) else null
-		if mi == null:
-			mi = _nueva(parent, true)
-			if _ring.size() < MAX:
-				_ring.append(mi)
-			else:
-				_ring[_i] = mi
-		if _ring.size() >= MAX:
-			_i = (_i + 1) % MAX
-		mi.global_position = Vector3(pos.x, y + 0.012 + randf() * 0.004, pos.z)
-		mi.rotation = Vector3(0, randf() * TAU, 0)
-		mi.scale = Vector3(s, 1.0, s)
-		mi.visible = true
+		var mm := _capa(parent, true)
+		if _ring.size() < MAX:
+			_ring.append(Transform3D())
+			mm.visible_instance_count = _ring.size()
+		_ring[_i] = Transform3D(Basis(Vector3.UP, randf() * TAU).scaled_local(Vector3(s, 1.0, s)), Vector3(pos.x, y + 0.012 + randf() * 0.004, pos.z))
+		mm.set_instance_transform(_i, _ring[_i])
+		_i = (_i + 1) % MAX
 		return true
 	return false
 
@@ -189,8 +252,8 @@ static func splat(parent: Node, point: Vector3, dir: Vector3, damage: float) -> 
 	var n := 2 + int(clampf(damage / 18.0, 0.0, 3.0))
 	for _k in n:
 		var off := d.rotated(Vector3.UP, randf_range(-0.4, 0.4)) * randf_range(0.3, 1.3)
-		stain(parent, point + off, randf_range(0.08, 0.22))
-	stain(parent, point + d * 0.2, randf_range(0.16, 0.28))
+		_encolar([parent, point + off, randf_range(0.08, 0.22)])
+	_encolar([parent, point + d * 0.2, randf_range(0.16, 0.28)])
 
 static func wall(parent: Node, point: Vector3, normal: Vector3, size: float) -> bool:
 	var n := Vector3(normal.x, 0.0, normal.z).normalized()
@@ -200,20 +263,14 @@ static func wall(parent: Node, point: Vector3, normal: Vector3, size: float) -> 
 		var h: float = alto * k
 		if not _cabe_pared(point, n, w * 0.5, h * 0.5):
 			continue
-		var mi: MeshInstance3D = null
-		if _wring.size() >= MAX_W:
-			mi = _wring[_wi] if is_instance_valid(_wring[_wi]) else null
-		if mi == null:
-			mi = _nueva(parent, false)
-			if _wring.size() < MAX_W:
-				_wring.append(mi)
-			else:
-				_wring[_wi] = mi
-		if _wring.size() >= MAX_W:
-			_wi = (_wi + 1) % MAX_W
+		var mm := _capa(parent, false)
+		if _wring.size() < MAX_W:
+			_wring.append(Transform3D())
+			mm.visible_instance_count = _wring.size()
 		var b := Basis.looking_at(-n, Vector3.UP).rotated(n, randf_range(-0.3, 0.3))
-		mi.global_transform = Transform3D(b.scaled_local(Vector3(w, h, 1.0)), point + n * 0.012)
-		mi.visible = true
+		_wring[_wi] = Transform3D(b.scaled_local(Vector3(w, h, 1.0)), point + n * 0.012)
+		mm.set_instance_transform(_wi, _wring[_wi])
+		_wi = (_wi + 1) % MAX_W
 		return true
 	return false
 
@@ -226,9 +283,10 @@ static func wall_spray(parent: Node, space: PhysicsDirectSpaceState3D, point: Ve
 		var h := space.intersect_ray(q)
 		if h.is_empty() or absf((h.normal as Vector3).y) > 0.3:
 			continue
-		wall(parent, h.position, h.normal, randf_range(0.14, 0.34))
+		_encolar([parent, h.position, h.normal, randf_range(0.14, 0.34)])
 
 static func clear() -> void:
+	_cola.clear()
 	_ring.clear()
 	_i = 0
 	_wring.clear()
