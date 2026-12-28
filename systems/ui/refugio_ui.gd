@@ -39,7 +39,7 @@ func _ready() -> void:
 	_armar()
 
 func _notification(q: int) -> void:
-	if q == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree():
+	if q == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree() and not load("res://systems/ui/comprar_ui.gd").abierta():
 		cerrar.emit()
 
 func _armar() -> void:
@@ -112,11 +112,13 @@ func _cuarto(c: Dictionary) -> Control:
 	b2.name = "Mejorar"
 	b2.disabled = no != ""
 	b2.pressed.connect(func():
-		if R.mejorar(id):
-			Sfx.play_ui("ui_confirm", -4.0)
+		load("res://systems/ui/comprar_ui.gd").abrir(self, {"nom": "%s · %s" % [c.n, m.n], "txt": "%s Se usan también las cosas que pide." % str(m.da), "icono": "cuartel", "precio": int(m.cr), "verbo": "MEJORAR", "ico": "listo", "hace": func(_n: int) -> bool:
+			if not R.mejorar(id):
+				return false
 			_brilla = id
 			_decir("%s · %s: listo." % [c.n, m.n])
-			_armar())
+			_armar()
+			return true}))
 	w.add_child(b2)
 	return p
 

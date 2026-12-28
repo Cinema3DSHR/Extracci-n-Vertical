@@ -74,9 +74,27 @@ static func _usados() -> Array:
 	return [u, t]
 
 ## Munición y curación de base: compra lo que falte al precio del día y llena los bolsillos. Devuelve lo que costaría (o costó).
+## Lo mismo que cobra `reponer`, dicho en palabras para la tarjeta de compra.
+static func que_falta() -> String:
+	var o := []
+	for q in _faltan():
+		var c: int = ceili(maxf(q[1], 0.0) / TIENDA.caja_de(q[0])) * TIENDA.caja_de(q[0])
+		if c > 0:
+			o.append("%d %s%s" % [c, "balas " if str(q[0]).begins_with("ammo:") else "", RUI.nombre(str(q[0])).to_lower()])
+	return " · ".join(o)
 static func reponer(de_verdad: bool) -> int:
 	var costo := 0
 	var antes := Profile.credits
+	for q in _faltan():
+		for _i in ceili(maxf(q[1], 0.0) / TIENDA.caja_de(q[0])):
+			costo += TIENDA.precio(q[0])
+			if de_verdad and not TIENDA.comprar(q[0]):
+				break
+	if de_verdad:
+		REJ.llenar()
+		return antes - Profile.credits
+	return costo
+static func _faltan() -> Array:
 	var falta := []
 	for s in ["primary", "secondary"]:
 		var w := str(Profile.equipped.get(s, ""))
@@ -90,15 +108,7 @@ static func reponer(de_verdad: bool) -> int:
 		falta.append([id, quiere - Profile._stash_have(id) - int(c.balas_mano) - int(c.balas_lejos)])
 	for e in BASICO:
 		falta.append([e[0], int(e[1]) - Profile._stash_have(e[0]) - _cargado([e[0]])])
-	for q in falta:
-		for _i in ceili(maxf(q[1], 0.0) / TIENDA.caja_de(q[0])):
-			costo += TIENDA.precio(q[0])
-			if de_verdad and not TIENDA.comprar(q[0]):
-				break
-	if de_verdad:
-		REJ.llenar()
-		return antes - Profile.credits
-	return costo
+	return falta
 
 # ------------------------------------------------------------------------------------------------ izquierda: tu equipo
 
@@ -269,6 +279,9 @@ class Equipo extends Control:
 		mouse_filter = Control.MOUSE_FILTER_PASS
 	func _gui_input(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
+			if ev.position.y < 113.0 and ev.position.x < 620.0:                # el arma: su hoja
+				toca.emit("primary" if ev.position.x < 376.0 else "secondary")
+				return
 			var i := int(ev.position.x / 78.5)
 			if ev.position.y > 118.0 and ev.position.y < 214.0 and i >= 0 and i < P.PUESTAS.size():
 				toca.emit(P.PUESTAS[i][0])

@@ -13,6 +13,7 @@ const K := preload("res://systems/ui/kit_ui.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const FICHA := preload("res://systems/ui/ficha_objeto.gd")
@@ -493,12 +494,12 @@ func _detalle() -> void:
 			elif not lugar:
 				tx = "EL ALIJO ESTÁ LLENO"
 			var si: bool = plata and lugar and not q.cerrado
-			a.append([tx, "tienda" if si else "candado", func(): _hacer(TIENDA.comprar(id), "Comprado: %s." % q.nom), si, si])
+			a.append([tx, "tienda" if si else "candado", func(): COMPRAR.de_tienda(self, id, func(n): _hacer(true, "Comprado: %s." % q.nom + (" · %d" % (n * TIENDA.caja_de(id)) if n * TIENDA.caja_de(id) > 1 else "")), str(q.nom)), si, si])
 			if id.begins_with("pz_") and plata and not q.cerrado:              # cada pieza queda en el arma donde se pone
 				for s in ["primary", "secondary"]:
 					var w := str(Profile.equipped.get(s, ""))
 					if w != "" and PZ.admite(w, id.substr(3)) and not id.substr(3) in TIENDA.propias(w):
-						a.append(["COMPRAR Y PONER EN %s" % str(Firearm.all_stats()[w].name).to_upper(), "ajustes", func(): _hacer(TIENDA.comprar_para(w, id.substr(3)), "Puesta en tu %s." % str(Firearm.all_stats()[w].name)), false, true])
+						a.append(["COMPRAR Y PONER EN %s" % str(Firearm.all_stats()[w].name).to_upper(), "ajustes", func(): _carta(q, "Queda puesta en tu %s." % str(Firearm.all_stats()[w].name), func(_n): return TIENDA.comprar_para(w, id.substr(3)), "Puesta en tu %s." % str(Firearm.all_stats()[w].name)), false, true])
 			if id.begins_with("ammo:"):
 				var l := Profile.owned.filter(func(w): return Ammo.item_id(str(w), "std").trim_suffix("_std") == id.substr(5, id.length() - 5 - id.get_slice("_", id.get_slice_count("_") - 1).length() - 1))
 				_pide.add_child(_nota("Para tu " + ", ".join(l.map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 3))))
@@ -511,16 +512,16 @@ func _detalle() -> void:
 				sum += TIENDA.precio(str(id)) * int(q.b.items[id])
 				_pide.add_child(_renglon(str(id), "×%d" % int(q.b.items[id]), K.TEXTO))
 			e["txt"] = ["Paquete %s" % str(q.b.name), "suelto cuesta %s CR" % Armory._fmt(sum), str(q.b.desc)]
-			a.append(["COMPRAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "tienda", func(): _hacer(TIENDA.comprar_paquete(q.b), "Paquete en el alijo."), true, plata])
+			a.append(["COMPRAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "tienda", func(): _carta(q, str(q.b.desc), func(c): return range(c).all(func(_i): return TIENDA.comprar_paquete(q.b)), "Paquete en el alijo.", "COMPRAR", 99), true, plata])
 		"reparar":
 			e["txt"] = ["Reparar " + str(q.nom), "aguanta %d de %d%s" % [int(q.p.dur), int(Gear.def(str(q.p.id)).dur), " · LO TENÉS PUESTO" if q.puesto else ""], "Gastado frena menos; roto no frena nada. Queda como nuevo."]
-			a.append(["REPARAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "ajustes", func(): _hacer(TIENDA.reparar(q.p), "Como nuevo."), true, plata])
+			a.append(["REPARAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "ajustes", func(): COMPRAR.de_reparar(self, q.p, func(): _hacer(true, "Como nuevo.")), true, plata])
 		"alijo":
 			e["txt"] = ["Alijo más grande", "hoy %d casillas · %d libres" % [Profile.stash_cap, REJ.alijo_libre()], "Más lugar para armas, equipo y lo que traigas de la torre."]
-			a.append(["AL MÁXIMO" if q.lleno else ("AMPLIAR · %s CR" % Armory._fmt(q.cr) if plata else falta), "caja", func(): _hacer(REJ.ampliar(), "Alijo más grande."), true, plata and not q.lleno])
+			a.append(["AL MÁXIMO" if q.lleno else ("AMPLIAR · %s CR" % Armory._fmt(q.cr) if plata else falta), "caja", func(): _carta(q, "Más lugar para armas, equipo y lo que traigas de la torre.", func(_n): return REJ.ampliar(), "Alijo más grande.", "AMPLIAR"), true, plata and not q.lleno])
 		"caja":
 			e["txt"] = [str(q.nom), "", "Lo que va adentro no se pierde aunque te bajen. También se consigue por trueque."]
-			a.append(["COMPRAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "caja", func(): _hacer(TIENDA.agrandar_caja(), "Caja de seguridad más grande."), true, plata])
+			a.append(["COMPRAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "caja", func(): _carta(q, "Lo que va adentro no se pierde aunque te bajen.", func(_n): return TIENDA.agrandar_caja(), "Caja de seguridad más grande."), true, plata])
 		"trueque":
 			for id in q.tr.pide:
 				var hay := Profile._stash_have(str(id))
@@ -529,10 +530,12 @@ func _detalle() -> void:
 				e["txt"] = [str(q.nom), "", "Lo que va adentro no se pierde aunque te bajen."]
 			a.append(["CAMBIAR" if q.si else "TE FALTAN COSAS", "cambiar", func(): _hacer(TIENDA.trocar(q.tr), "Hecho el cambio: %s." % q.nom), true, q.si])
 		"vender":
-			a.append(["VENDER · +%s CR" % Armory._fmt(q.cr), "moneda", func(): _hacer(TIENDA.vender(q.e) >= 0, "Vendido por %s CR." % Armory._fmt(q.cr)), true, true])
+			a.append(["VENDER · +%s CR" % Armory._fmt(q.cr), "moneda", func(): COMPRAR.de_venta(self, q.e, func(v): _hacer(v >= 0, "Vendido por %s CR." % Armory._fmt(q.cr))), true, true])
 			var tot: int = TIENDA.total_valioso()
 			if tot > 0:
-				a.append(["VENDER TODO LO DE VALOR · +%s" % Armory._fmt(tot), "it_joyas", func(): _hacer(TIENDA.vender_valioso() > 0, "Vendido por %s CR." % Armory._fmt(tot)), false, true])
+				a.append(["VENDER TODO LO DE VALOR · +%s" % Armory._fmt(tot), "it_joyas", func(): COMPRAR.abrir(self, {"nom": "Vender todo lo de valor", "txt": "Lo que pide tu refugio se aparta.", "icono": "it_joyas", "precio": tot, "gana": true, "verbo": "VENDER", "ico": "moneda", "hace": func(_n: int) -> bool:
+					_hacer(TIENDA.vender_valioso() > 0, "Vendido por %s CR." % Armory._fmt(tot))
+					return true}), false, true])
 				_pide.add_child(_nota("Antes de vender lo de valor mirá TRUEQUE: con eso se consiguen cosas que valen más."))
 		"bolsa":
 			var una: bool = q.cosas.size() == 1
@@ -542,7 +545,7 @@ func _detalle() -> void:
 			if una:
 				_pide.add_child(_nota("En tu bolsa de las partidas rápidas: %d." % DOT.hay(str(q.cosas.keys()[0]))))
 			e["txt"] = [str(q.nom), "PARTIDAS RÁPIDAS" + (" · suelto cuesta %s CR" % str(q.antes) if q.has("antes") else ""), str(q.get("desc", _para_que(str(q.cosas.keys()[0]), str(q.get("arma", "")))))]
-			a.append(["COMPRAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "tienda", func(): _hacer(DOT.comprar(q.cosas, int(q.cr)), "Listo: está en tu bolsa."), true, plata])
+			a.append(["COMPRAR · %s CR" % Armory._fmt(q.cr) if plata else falta, "tienda", func(): _carta(q, "Va a tu bolsa de las partidas rápidas.", func(c): return DOT.comprar(_por(q.cosas, c), int(q.cr) * c), "Listo: está en tu bolsa.", "COMPRAR", 99, int(q.cosas.values()[0]) if una else 1), true, plata])
 			if not plata:
 				a.append(["VER CRÉDITOS", "moneda", func(): _show("creditos"), false, true])
 		"creditos":
@@ -550,6 +553,18 @@ func _detalle() -> void:
 			a.append(["PRÓXIMAMENTE", "candado", func(): pass, false, false])
 			_pide.add_child(_nota("Todavía no se cobra: la compra con dinero real se habilita cuando el juego esté en la tienda de Android."))
 	_ficha.mostrar(e, a)
+
+## La tarjeta de compra con lo que está elegido en la tienda.
+func _carta(q: Dictionary, txt: String, hace: Callable, dicho: String, verbo := "COMPRAR", maximo := 1, por := 1) -> void:
+	COMPRAR.abrir(self, {"nom": str(q.nom), "txt": txt, "e": q.e, "precio": int(q.cr), "max": maximo, "por": por, "verbo": verbo, "hace": func(c: int) -> bool:
+		var bien: bool = hace.call(c)
+		_hacer(bien, dicho)
+		return bien})
+static func _por(c: Dictionary, n: int) -> Dictionary:
+	var o := {}
+	for id in c:
+		o[id] = int(c[id]) * n
+	return o
 
 func _hacer(bien: bool, t: String) -> void:
 	Sfx.play_ui("ui_confirm" if bien else "ui_click", -6.0)

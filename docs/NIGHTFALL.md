@@ -53,7 +53,7 @@ Los rivales no entran todos juntos: algo más de la mitad ya anda adentro, otros
 * **El día de la torre y el pedido del día** (`systems/modes/dia.gd`): diez días distintos y quince pedidos. Los puede mandar el servidor; sin red salen de la fecha (`docs/ONLINE.md`).
 
 ## 5. Lo que llevás (`systems/inventory/rejilla.gd`, `systems/torre/llevar.gd`)
-* **Se prepara antes de entrar** (0.99.7): contrato → PREPARAR EQUIPO (EQUIPO · CARGADORES · ARMAS · TELAS) → LISTO → avisos con botón para corregir → adentro. `stash_screen.gd`, `cargadores_ui.gd`, `avisos_salida.gd`.
+* **Se prepara antes de entrar** (0.99.7): contrato → PREPARAR EQUIPO (se toca el arma o la prenda y ahí está todo lo de eso) → LISTO → avisos con botón para corregir → adentro. `stash_screen.gd`, `cargadores_ui.gd`, `avisos_salida.gd`.
 * **Cargadores** (`cargadores.gd`): uno por casilla, de un calibre y una clase de arma, con su tipo de bala; las escopetas llevan cartucheras de 12. **En el chaleco o el cinturón, RECARGAR los usa; en la mochila no**:
   hay que pasarlos a mano desde MOCHILA. En el alijo hay balas sueltas; al cargarlos salen de ahí y al vaciarlos vuelven. Las balas que se encuentran van a los cargadores que haya a medias.
 * Rejilla con tamaños reales: fusil 3×2, pistola y piezas más chicas, casco 2×2, maletín 3×2. **Cinturón** 4/5/6 casillas (curación y granadas), **chaleco** 6/8/10/12, **mochila** 16/20/30/36,
@@ -113,7 +113,7 @@ adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo l
   | Explosiva | 36 y revienta: hasta 62 a 2,2 m a la redonda, vos incluido | 45 m |
 * **La munición se paga sólo acá.** En los otros modos es gratis y con tope por vida (`docs/MAPAS_Y_MODOS.md` §3).
 * **Granadas:** salen de la mano en el cuadro en que la animación la suelta.
-* **Telas:** 16 camuflajes para traje, chaleco, casco, mochila y cinturón; algunos ayudan a que tarden más en verte en ciertos lugares.
+* **Telas:** 22 camuflajes, cada prenda con el suyo (se toca la prenda; `systems/ui/colores_ui.gd`), para traje, chaleco, casco, mochila y cinturón; algunos ayudan a que tarden más en verte en ciertos lugares.
 
 ## 9. Se asoma solo (`systems/core/c90_game.gd`)
 Dos o tres pasos lentos de costado y el operador se inclina para ese lado; con una esquina al lado, con uno alcanza. No lo hace al avanzar ni corriendo. Se puede inclinar a mano como siempre.

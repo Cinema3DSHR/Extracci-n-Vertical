@@ -48,17 +48,32 @@ static func entra(id: String) -> bool:
 		return REJ.alijo_libre() >= t.x * t.y * (ceili(float(hay + caja_de(id)) / ap) - ceili(float(hay) / ap))
 	return REJ.alijo_libre() >= t.x * t.y
 
-static func comprar(id: String) -> bool:
-	var p := precio(id)
-	if p <= 0 or Profile.credits < p or Progression.level() < nivel_pide(id) or not entra(id):
-		return false
-	Profile.credits -= p
-	if id.begins_with("eq_"):
-		Profile.gear.append(Gear.piece(id.substr(3)))
-	else:
-		Profile._stash_add(id, caja_de(id))
+## Cuántas compras seguidas entran en el alijo (hasta 99).
+static func entran(id: String) -> int:
+	var t := REJ.tam(id)
+	var a := maxi(t.x * t.y, 1)
+	var libre := REJ.alijo_libre()
+	if id.begins_with("eq_") or id.begins_with("w_"):
+		return clampi(libre / a, 0, 99)
+	var ap := maxi(REJ.apila(id), 1)
+	var hay := Profile._stash_have(id)
+	var pilas := ceili(float(hay) / ap) + libre / a
+	return clampi((pilas * ap - hay) / caja_de(id), 0, 99)
+## Compra hasta `n` de una vez (la tarjeta de compra, systems/ui/comprar_ui.gd). Devuelve cuántas compró.
+static func comprar_n(id: String, n: int) -> int:
+	n = mini(mini(n, entran(id)), Profile.credits / maxi(precio(id), 1))
+	if n <= 0 or precio(id) <= 0 or Progression.level() < nivel_pide(id):
+		return 0
+	Profile.credits -= precio(id) * n
+	for _i in n:
+		if id.begins_with("eq_"):
+			Profile.gear.append(Gear.piece(id.substr(3)))
+	if not id.begins_with("eq_"):
+		Profile._stash_add(id, caja_de(id) * n)
 	_listo()
-	return true
+	return n
+static func comprar(id: String) -> bool:
+	return comprar_n(id, 1) > 0
 
 static func comprar_paquete(b: Dictionary) -> bool:
 	var p := Progression.bundle_price(b)

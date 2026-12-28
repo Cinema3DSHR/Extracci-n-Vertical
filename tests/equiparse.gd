@@ -12,6 +12,11 @@ func _foto(n: String) -> void:
 	if dir != "":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/%s.png" % [dir, n])
+func _carta() -> Node:
+	var l := get_tree().root.find_children("Tarjeta", "", true, false).filter(func(x): return not x.get_parent().is_queued_for_deletion())
+	return null if l.is_empty() else l[0]
+func _w(n := 3) -> void:
+	for i in n: await get_tree().process_frame
 func _filas(s) -> Array:
 	return (s._lista.find_child("rollo", true, false).get_child(0).get_children() if s._lista else []).filter(func(x): return x is StashScreen.RAP.Renglon)
 func _ready() -> void:
@@ -34,11 +39,61 @@ func _ready() -> void:
 		if f.is_empty():
 			continue
 		var id: String = f[0].d.e.id
+		var antes := Profile.credits
 		f[0].hace.call()
-		await get_tree().process_frame
-		await get_tree().process_frame
+		await _w()
+		_ok(_carta() != null and Profile.credits == antes, "%s: se cobró sin preguntar" % k)
+		_carta()._si.pressed.emit()
+		await _w()
+		_ok(_carta() == null and Profile.credits < antes, "%s: COMPRAR en la tarjeta no compra" % k)
 		_ok(Profile.worn.get(k) is Dictionary and str(Profile.worn[k].id) == id, "%s: se compró %s y no quedó puesto" % [k, id])
 	await _foto("eq_todo")
+	# cada prenda con su color: casco gris, chaleco oliva; y una tela que hay que comprar
+	for q in [["helmet", "gris"], ["vest", "oliva"]]:
+		s._tocar(s._puestos[q[0]].e, "slot:" + q[0], 0)
+		await _w()
+		s._lista.find_child("tela_" + q[1], true, false).pressed.emit()
+		await _w()
+	_ok(str(Profile.worn.helmet.col) == "gris" and str(Profile.worn.vest.col) == "oliva" and str(Profile.worn.ingle.get("col", "")) == "", "los colores no son de a uno: %s" % [Profile.worn])
+	var cr := Profile.credits
+	s._lista.find_child("tela_bosque", true, false).pressed.emit()
+	await _w()
+	_ok(s._probando == ["vest", "bosque"] and Profile.credits == cr and str(Profile.worn.vest.col) == "oliva", "una tela ajena se prueba, no se cobra")
+	s._lista.find_child("Comprar", true, false).pressed.emit()
+	await _w()
+	_carta().find_child("No", true, false).pressed.emit()
+	await _w()
+	_ok(_carta() == null and Profile.credits == cr, "NO en la tarjeta no gasta nada")
+	s._lista.find_child("Comprar", true, false).pressed.emit()
+	await _w()
+	_carta()._si.pressed.emit()
+	await _w()
+	_ok(Profile.credits == cr - 600 and str(Profile.worn.vest.col) == "bosque" and s._probando.is_empty(), "la tela comprada no quedó en el chaleco")
+	s._tocar(s._puestos.traje.e, "slot:traje", 0)
+	await _w()
+	s._lista.find_child("tela_oliva", true, false).pressed.emit()
+	await _w()
+	_ok(str(Profile.selected.traje) == "oliva" and str(Profile.worn.helmet.col) == "gris", "el traje no se pinta aparte")
+	# la munición: cuántas cajas y cuánto sale
+	Profile.stash_cap = 400
+	Profile.credits = 5000
+	var bala := "ammo:" + Ammo.item_id(str(Profile.equipped.primary), "std")
+	var T := StashScreen.TIENDA
+	var habia := Profile._stash_have(bala)
+	StashScreen.COMPRAR.de_tienda(s, bala)
+	await _w()
+	_carta().find_child("n4", true, false).pressed.emit()
+	_ok(Profile.credits == 5000 and _carta().n == 4, "elegir la cantidad no compra")
+	_carta()._si.pressed.emit()
+	await _w()
+	_ok(Profile.credits == 5000 - 4 * T.precio(bala) and Profile._stash_have(bala) == habia + 4 * T.caja_de(bala), "4 cajas: cuatro precios y cuatro cajas")
+	Profile.credits = T.precio(bala) * 2 + 5
+	StashScreen.COMPRAR.de_tienda(s, bala)
+	await _w()
+	_ok(_carta()._tope() == 2 and _carta().find_child("n3", true, false).disabled and not _carta().find_child("n2", true, false).disabled, "no deja elegir más de lo que alcanza")
+	_carta().cerrar()
+	await _w()
+	Profile.credits = 4000
 	# sacarse el casco y volver a ponérselo desde el alijo
 	var casco := str(Profile.worn.helmet.id)
 	s._tocar({}, "slot:helmet", 0)

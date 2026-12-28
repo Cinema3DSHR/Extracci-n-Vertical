@@ -41,7 +41,7 @@ func _ready() -> void:
 	armar()
 
 func _notification(q: int) -> void:
-	if q == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree():
+	if q == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree() and not load("res://systems/ui/comprar_ui.gd").abierta():
 		cerrar.emit()
 
 func armar() -> void:
@@ -151,9 +151,11 @@ func _habilidades() -> void:
 	b.name = "Subir"
 	b.disabled = f != ""
 	b.pressed.connect(func():
-		if HAB.subir(_sel):
-			Sfx.play_ui("ui_confirm", -6.0)
-			armar())
+		load("res://systems/ui/comprar_ui.gd").abrir(self, {"nom": "%s · paso %d" % [q.n, n + 1], "txt": HAB.dice(_sel, n + 1), "icono": "chispa", "precio": int(HAB.CUESTA[n]), "puntos": HAB.libre(), "verbo": "SUBIR", "ico": "listo", "hace": func(_c: int) -> bool:
+			if not HAB.subir(_sel):
+				return false
+			armar()
+			return true}))
 	v.add_child(b)
 
 class Titulo extends Control:

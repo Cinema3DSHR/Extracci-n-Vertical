@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.99.22 Un solo lugar para cada cosa en los menús, miras claras y rivales más livianos (sin publicar)
+Dueño: «el menú tiene cosas confusas… no que si quiero cambiar munición tengo que adivinar de abajo y de arriba», «que me salga el monto y cuántas quiero», «puedo llevarme un casco blanco y un chaleco gris», y dos fotos de POR LA MIRA que no dejaban ver.
+- **Se toca lo que se quiere cambiar y ahí está todo lo de eso.** Fuera las cuatro solapas de PREPARAR EQUIPO (EQUIPO, CARGADORES, ARMAS, TELAS) y los botoncitos de bala y PIEZAS de MI EQUIPO.
+  - **El arma** abre su hoja (`banco_armas.gd`), la misma en la extracción y en las partidas rápidas: MUNICIÓN y PIEZAS. También desde el contrato.
+  - **Cabeza, chaleco, cinturón, traje…**: lo que tenés, lo que se compra y, debajo de lo puesto, los colores **de esa prenda sola** (`colores_ui.gd`). Una tela que no es tuya se ve puesta antes de comprarla. ESTE COLOR EN TODO pinta el resto.
+- **Cargadores simples** (`cargadores_ui.gd`): EN EL ARMA (sale lleno), EN EL CHALECO y EN LA MOCHILA. Tocar un vacío lo llena con la bala elegida; tocar uno lleno deja pasarlo o vaciarlo; LLENAR LOS VACÍOS hace todo.
+- **Nada se compra de un toque:** la tarjeta (`comprar_ui.gd`) dice qué es, deja elegir cuántas (1 a 10 y más, hasta donde alcance), el TOTAL y cuánto te queda. Pasan por ahí tienda, armería, munición, piezas, telas, reparaciones, refugio, habilidades, alijo y ventas.
+- **Miras:** la Micro alta tenía un disco macizo donde va el vidrio, y el aumento 3× abatible quedaba tapado por su propio vidrio detrás de cualquier punto rojo u holográfica. Las 15 miras de riel, fotografiadas a 10 y 50 m (`tests/miras_shots.tscn`).
+- **Con muchos rivales:** menos cuentas por rival (dedos, piso y poses que se rehacían en cada cuadro) y menos consultas de puertas. Medido en el contenedor: duelo 5 contra 5 en la galería, 4,7 → 3,9 ms de cuentas por cuadro (−17 %). `docs/RENDIMIENTO.md`.
+- **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.21 MERIDIANO entero con caras planas (28/12/2026)
 Dueño: «seguí con las 10 partes que faltan del mapa».
 - **Los 45 módulos convertidos** (en la 0.99.20 iban 29): se suman azotea, banco, club, datos, depósito, obra, estación de subte, penthouse, presidencia, clínica y las seis variantes de los pisos altos. La torre completa pasa de 1.583.000 a 528.000 triángulos.

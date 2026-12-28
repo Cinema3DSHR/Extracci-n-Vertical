@@ -10,6 +10,7 @@ signal closed
 const CLASSES := [["pistol", "PISTOLAS"], ["smg", "SUBFUSILES"], ["rifle", "FUSILES"], ["shotgun", "ESCOPETAS"], ["dmr", "TIRADOR"], ["sniper", "PRECISIÓN"]]
 const K := preload("res://systems/ui/kit_ui.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const INK := Color(0.93, 0.95, 0.97)          ## texto y líneas (sobre fondo noche)
 const PAPER := Color(0.055, 0.07, 0.09)
@@ -124,6 +125,12 @@ func ver_lugar(q: String) -> void:
 	_refresh()
 
 func _comprar(asi: bool) -> void:
+	var pz: Dictionary = _carro.duplicate() if asi else {}
+	COMPRAR.abrir(self, {"nom": str(Firearm.all_stats()[sel].name), "txt": "Con %d %s." % [pz.size(), "pieza puesta" if pz.size() == 1 else "piezas puestas"] if not pz.is_empty() else "Sola, sin piezas.", "e": {"t": "weapon", "id": sel, "n": 1},
+		"precio": TIENDA.precio_asi(sel, pz) if asi else Profile.weapon_price(sel), "hace": func(_n: int) -> bool:
+			_ya_comprar(asi)
+			return Profile.owned.has(sel)})
+func _ya_comprar(asi: bool) -> void:
 	if TIENDA.comprar_asi(sel, _carro.duplicate() if asi else {}):
 		_carro = {}
 		Sfx.play_ui("ui_confirm", -6.0)
@@ -136,6 +143,13 @@ func _comprar_mejoras() -> void:
 	var m := _mejoras()
 	if int(m[1]) > 0 or Profile.credits < int(m[0]):
 		return
+	if int(m[0]) <= 0:                                         # todas eran tuyas: ponerlas no cuesta
+		_ya_mejorar()
+		return
+	COMPRAR.abrir(self, {"nom": "Piezas para tu " + str(Firearm.all_stats()[sel].name), "txt": " · ".join(_carro.values().map(func(i): return str(PZ.ficha(str(i)).n))), "e": {"t": "supply", "id": "pz_" + str(_carro.values()[0]), "n": 1}, "precio": int(m[0]), "hace": func(_n: int) -> bool:
+		_ya_mejorar()
+		return true})
+func _ya_mejorar() -> void:
 	var l := _carro.duplicate()
 	_carro = {}
 	for q in PZ.LUGARES:                                       # en orden: la mira antes que su punto de respaldo
@@ -353,8 +367,12 @@ func _build_ui() -> void:
 				Profile.select_ammo(sel, str(ty)))
 		buy.pressed.connect(func():
 			var pq: Array = DOT.paquete_bala(sel, str(ty)) if rapida else []
-			if DOT.comprar({DOT.id_bala(sel, str(ty)): int(pq[0])}, int(pq[1])) if rapida else Profile.buy_ammo(sel, str(ty)):
-				Sfx.play_ui("ui_confirm", -8.0))
+			var id := "ammo:" + Ammo.item_id(sel, str(ty))
+			if not rapida:
+				COMPRAR.de_tienda(self, id, Callable(), PZ.nombre_bala(sel, str(ty)))
+				return
+			COMPRAR.abrir(self, {"nom": PZ.nombre_bala(sel, str(ty)), "txt": "Para las partidas rápidas.", "e": {"t": "supply", "id": id, "n": 1}, "precio": int(pq[1]), "max": 99, "por": int(pq[0]), "unidad": "balas",
+				"hace": func(c: int) -> bool: return DOT.comprar({DOT.id_bala(sel, str(ty)): int(pq[0]) * c}, int(pq[1]) * c)}))
 
 # ------------------------------------------------------------------------------------------------ selección
 
@@ -510,7 +528,9 @@ func _refresh_piezas(ver: Dictionary) -> void:
 	if _lugar == "carg" and mia:                               # los cargadores propios mejoran de a 20 %, aparte de la pieza
 		var lv := Profile.mag_level(sel)
 		var pr := int(Profile.MAG_PRICE[mini(lv + 1, 3)])
-		_tarjeta("Resorte", "pz_carg_amp", "Reforzados · %d de 3" % lv, "Cada nivel suma un 20 % de tiros a tus cargadores.", "AL MÁXIMO" if lv >= 3 else "COMPRAR · %s CR" % _fmt(pr), K.VERDE if lv >= 3 else K.FUERTE, false, lv >= 3 or Profile.credits < pr, func(): Profile.buy_mag(sel))
+		_tarjeta("Resorte", "pz_carg_amp", "Reforzados · %d de 3" % lv, "Cada nivel suma un 20 % de tiros a tus cargadores.", "AL MÁXIMO" if lv >= 3 else "COMPRAR · %s CR" % _fmt(pr), K.VERDE if lv >= 3 else K.FUERTE, false, lv >= 3, func():
+			COMPRAR.abrir(self, {"nom": "Cargadores reforzados · paso %d" % (lv + 1), "txt": "Un 20 %% más de tiros en cada cargador de tu %s." % str(Firearm.all_stats()[sel].name), "e": {"t": "supply", "id": "pz_carg_amp", "n": 1},
+				"precio": pr, "verbo": "MEJORAR", "hace": func(_n: int) -> bool: return Profile.buy_mag(sel)}))
 	if _lugar == "laser" and mia and ver.has("laser"):
 		var verde := PZ.rayo_verde(sel, str(PZ.ficha(str(ver.laser)).get("rayo", "")) == "verde")
 		for c in ["rojo", "verde"]:

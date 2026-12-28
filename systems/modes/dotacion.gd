@@ -105,6 +105,16 @@ static func pieza(k: String) -> Variant:
 			if parecida == null:
 				parecida = q
 	return parecida
+## La de entrada (chaleco, cinturón, bolsa) cuando ahí no llevás otra: también guarda su color.
+static func fija(k: String) -> Dictionary:
+	var id: String = EQUIPO.FIJAS[k]
+	if Profile.worn.get(k) is Dictionary and str(Profile.worn[k].id) == id:
+		return Profile.worn[k]
+	if not Profile.selected.get("rap_fijas") is Dictionary:
+		Profile.selected["rap_fijas"] = {}
+	if not Profile.selected.rap_fijas.has(k):
+		Profile.selected.rap_fijas[k] = Gear.piece(id)
+	return Profile.selected.rap_fijas[k]
 static func elegir_pieza(k: String, q) -> void:
 	_eq()[k] = {"id": str(q.id), "dur": float(q.dur)} if q is Dictionary else null
 	_listo()
@@ -116,6 +126,9 @@ static func vestido() -> Dictionary:
 		var q = pieza(k)
 		if q is Dictionary:
 			o[k] = q
+	for k in EQUIPO.FIJAS:
+		if not o.has(k):
+			o[k] = fija(k)
 	for k in ["oidos", "noche", "bolsa"]:
 		if o.has(k) and EQUIPO.choca(k, str(o[k].id), o) != "":
 			o.erase(k)

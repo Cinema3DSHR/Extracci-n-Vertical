@@ -50,32 +50,39 @@ static func traje() -> String:
 	var t := str(Profile.selected.get("traje", ""))
 	return t if telas().telas.has(t) else ""
 
-## Elige una tela para `que` («tela» = equipo · «traje» = uniforme); si no es tuya, la compra. Devuelve false si no alcanza.
-## `que` también puede ser una pieza puesta («vest», «pack»…): cada una lleva su color. Elegir la de todo el equipo se lo cambia a todas.
-static func elegir_tela(t: String, que := "tela") -> bool:
-	if t == "":
-		Profile.selected[que] = ""
-		Profile.save()
-		Profile.changed.emit()
+## Las telas se compran una vez y sirven para todo (systems/ui/colores_ui.gd pregunta antes).
+static func comprar_tela(t: String) -> bool:
+	if tiene_tela(t):
 		return true
-	if not tiene_tela(t):
-		var pr := int(telas().telas[t].precio)
-		if Profile.credits < pr:
-			return false
-		Profile.credits -= pr
-		Profile.selected["tela_" + t] = "1"
-	if COLOR_DE.has(que):
-		if Profile.worn.get(que) is Dictionary:
-			Profile.worn[que]["col"] = t
-	else:
-		Profile.selected[que] = t
-		if que == "tela":
-			for k in Profile.worn:
-				if Profile.worn[k] is Dictionary:
-					Profile.worn[k].erase("col")
+	var pr := int(telas().telas[t].precio)
+	if Profile.credits < pr:
+		return false
+	Profile.credits -= pr
+	Profile.selected["tela_" + t] = "1"
 	Profile.save()
 	Profile.changed.emit()
 	return true
+## Una prenda sola: `que` = «traje» o el lugar del cuerpo; `p` = la prenda que va ahí ({id, dur, col}).
+static func pintar(que: String, p, t: String) -> void:
+	if t != "" and not tiene_tela(t):
+		return
+	if que == "traje":
+		Profile.selected["traje"] = t
+	elif p is Dictionary:
+		p["col"] = t
+	Profile.save()
+	Profile.changed.emit()
+## Traje y equipo, lo puesto y lo guardado, del mismo color.
+static func pintar_todo(t: String) -> void:
+	if not tiene_tela(t):
+		return
+	Profile.selected["traje"] = t
+	Profile.selected["tela"] = t
+	for p in Profile.worn.values() + Profile.gear + (Profile.selected.get("rap_fijas", {}) as Dictionary).values():
+		if p is Dictionary:
+			p.erase("col")
+	Profile.save()
+	Profile.changed.emit()
 static func color_de(que: String) -> String:
 	if que == "traje":
 		return traje()

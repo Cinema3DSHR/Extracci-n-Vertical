@@ -1,11 +1,15 @@
 extends HBoxContainer
-## BANCO DE ARMAS (hoja ARMAS del alijo): a la izquierda tus armas, en el medio el arma tal como queda y sus lugares (mira, boca, cañón, empuñadura, riel, cargador,
-## culata y balas), a la derecha qué hay para ese lugar. Tocar una pieza la prueba puesta y muestra qué cambia; el botón la compra, la pone o la saca.
+## LA HOJA DEL ARMA: se toca el arma y acá está TODO lo de ella (dueño 28/12/2026: «me toco en la parte donde está el fusil, puedo elegir la munición, ahí mismo las piezas; no que tenga que
+## adivinar de abajo y de arriba»). La misma en la extracción (PREPARAR EQUIPO) y en las partidas rápidas (MI EQUIPO). Izquierda: con cuál cambiarla. Dos solapas:
+##   MUNICIÓN Y CARGADORES  a la derecha las balas (elegir y comprar); abajo del arma, en la extracción, sus cargadores (cargadores_ui.gd)
+##   PIEZAS                 sus lugares (mira, boca, cañón…), qué hay para cada uno y qué cambia. Tocar una pieza la prueba puesta; el botón la compra, la pone o la saca.
 ## Con un arma que todavía no es tuya (`nueva`) se arma ANTES de comprar, como en Black Veil: se tocan las piezas, se ve cómo queda y cuánto suma
 ## todo, y se compra sola o así. Al comprarla queda puesta y el banco sigue abierto.
 ## Sin class_name (paquete de código).
 
 signal comprada(arma: String)
+signal otra                          ## COMPRAR OTRA ARMA
+signal cerrar                        ## volver al operador
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
@@ -15,12 +19,15 @@ const EQUIPO := preload("res://systems/actor/equipo.gd")
 const DOTACION := preload("res://systems/modes/dotacion.gd")
 const VISOR := preload("res://systems/ui/visor_arma.gd")
 const MIRA := preload("res://systems/ui/por_la_mira.gd")
+const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
+const CUI := preload("res://systems/ui/cargadores_ui.gd")
 const TIPOS := ["hp", "std", "fl", "tr", "in", "ap"]          ## por nivel
 
 var arma := ""
 var rapida := false                  ## abierto desde MI EQUIPO de las partidas rápidas: las balas son las de esa bolsa (las piezas son las mismas: van con el arma)
 var nueva := ""                      ## la que se está armando para comprar
-var lugar := "mira"
+var lugar := "balas"                 ## «balas» = la primera solapa; si no, el lugar que se está viendo en PIEZAS
+var _ult_lugar := "mira"
 var _carro := {}                     ## {lugar: pieza} elegidas para la que se va a comprar
 var _pie: VBoxContainer
 var _prueba := ""                    ## pieza que se está probando
@@ -29,6 +36,9 @@ var _op: VBoxContainer
 var _lugares: HBoxContainer
 var _cifras: GridContainer
 var _tit: Label
+var _llevar: Button
+var _solapas: HBoxContainer
+var _carg
 var _tit2: Label
 var _visor
 
@@ -57,10 +67,50 @@ func _ready() -> void:
 	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.add_theme_constant_override("separation", 8)
 	add_child(m)
+	var ca := HBoxContainer.new()
+	ca.add_theme_constant_override("separation", 8)
+	m.add_child(ca)
+	var ti := VBoxContainer.new()
+	ti.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ti.add_theme_constant_override("separation", -2)
+	ca.add_child(ti)
 	_tit = K.texto("", 30, K.TEXTO, 800)
-	m.add_child(_tit)
+	_tit.clip_text = true
+	ti.add_child(_tit)
 	_tit2 = K.texto("", 16, K.SUAVE, 500)
-	m.add_child(_tit2)
+	_tit2.clip_text = true
+	ti.add_child(_tit2)
+	_llevar = K.boton("LLEVAR ÉSTA", "listo", Vector2(170, 50), "fuerte", 20)
+	_llevar.name = "Llevar"
+	_llevar.pressed.connect(func():
+		if rapida:
+			DOTACION.elegir_arma(arma)
+		elif _puesta(arma):
+			if not Profile.unequip(Profile.slot_for(arma)):
+				_tit2.text = "El alijo está lleno."
+				return
+		else:
+			Profile.equip(arma)
+		Sfx.play_ui("nf_pieza", -6.0)
+		refrescar())
+	ca.add_child(_llevar)
+	var vo := K.boton("MI EQUIPO", "persona", Vector2(140, 50), "", 18)
+	vo.name = "Volver"
+	vo.pressed.connect(func(): cerrar.emit())
+	ca.add_child(vo)
+	_solapas = HBoxContainer.new()
+	_solapas.add_theme_constant_override("separation", 8)
+	m.add_child(_solapas)
+	for q in [["balas", "MUNICIÓN" if rapida else "MUNICIÓN Y CARGADORES", "municion"], ["piezas", "PIEZAS", "ajustes"]]:
+		var b := K.boton(q[1], q[2], Vector2(0, 52), "", 21)
+		b.name = "Solapa_" + q[0]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.pressed.connect(func():
+			_prueba = ""
+			_toco_lugar = false
+			lugar = "balas" if q[0] == "balas" else _ult_lugar
+			refrescar())
+		_solapas.add_child(b)
 	_visor = VISOR.new()
 	_visor.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_visor.carteles = true                                 # tocar una parte del arma es lo mismo que tocar su casilla
@@ -71,10 +121,10 @@ func _ready() -> void:
 		refrescar())
 	m.add_child(_visor)
 	if MIRA.se_puede():
-		var bm := K.boton("POR LA MIRA", "mira", Vector2(176, 46), "", 18)      # con lo que estés probando, sin comprarlo
+		var bm := K.boton("POR LA MIRA", "mira", Vector2(170, 52), "", 18)      # con lo que estés probando, sin comprarlo
 		bm.name = "PorLaMira"
 		bm.pressed.connect(func(): MIRA.abrir(get_tree(), arma, _viendo))
-		_visor.add_child.call_deferred(bm)
+		_solapas.add_child(bm)
 	_lugares = HBoxContainer.new()
 	_lugares.add_theme_constant_override("separation", 6)
 	m.add_child(_lugares)
@@ -83,6 +133,10 @@ func _ready() -> void:
 	_cifras.add_theme_constant_override("h_separation", 22)
 	_cifras.add_theme_constant_override("v_separation", 3)
 	m.add_child(_cifras)
+	if not rapida:
+		_carg = CUI.new()
+		_carg.dice.connect(func(t: String): _tit2.text = t)
+		m.add_child(_carg)
 	_pie = VBoxContainer.new()
 	_pie.add_theme_constant_override("separation", 6)
 	m.add_child(_pie)
@@ -146,11 +200,16 @@ func refrescar() -> void:
 		_tit.text = "SIN ARMAS"
 		return
 	var l: Array = Profile.owned.duplicate()
+	l = l.filter(func(id): return Firearm.all_stats().has(str(id)) and Profile.slot_for(str(id)) == Profile.slot_for(arma))
 	l.sort_custom(func(a, b): return _orden(a) < _orden(b))
 	if nueva != "" and not nueva in l:
 		_lista.add_child(_fila_arma(nueva))
 	for id in l:
 		_lista.add_child(_fila_arma(str(id)))
+	var bo := K.boton("COMPRAR OTRA", "tienda", Vector2(0, 50), "", 17)
+	bo.name = "Otra"
+	bo.pressed.connect(func(): otra.emit())
+	_lista.add_child(bo)
 	var compra := _comprando()
 	var pz: Dictionary = _carro if compra else TIENDA.piezas(arma)
 	var ver := pz.duplicate()
@@ -164,21 +223,60 @@ func refrescar() -> void:
 	var st: Dictionary = Firearm.all_stats()[arma]
 	_tit.text = str(st.name).to_upper()
 	_tit2.text = "%s · %s · %s" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", ""))), "%d piezas puestas" % pz.size() if pz.size() != 1 else "1 pieza puesta"]
-	for q in PZ.lugares(arma) + ([] if compra else ["balas"]):
-		_lugares.add_child(_chip(str(q), pz))
-	_poner_cifras({} if compra else pz, ver)
+	if lugar == "balas" and compra or (lugar != "balas" and not lugar in PZ.lugares(arma)):
+		lugar = str(PZ.lugares(arma)[0]) if not PZ.lugares(arma).is_empty() else "balas"
+	var en_balas := lugar == "balas"
+	if lugar != _op_de:                                    # otro lugar: la lista arranca de arriba
+		_op_de = lugar
+		_vista = ""
+		(_op.get_parent() as ScrollContainer).scroll_vertical = 0
+	if not en_balas:
+		_ult_lugar = lugar
+	for b: Button in _solapas.get_children():
+		if not str(b.name).begins_with("Solapa_"):
+			continue
+		b.visible = not compra
+		var on: bool = (b.name == "Solapa_balas") == en_balas
+		b.add_theme_stylebox_override("normal", K.caja(K.FUERTE if on else Color(K.PIZARRA, 0.92), 2, K.LINEA, 0 if on else 1))
+		for c in ["font_color", "icon_normal_color", "font_hover_color", "icon_hover_color"]:
+			b.add_theme_color_override(c, K.NOCHE if on else K.TEXTO)
+	var puesta := _puesta(arma)
+	_llevar.visible = not compra and not (puesta and rapida)
+	_llevar.icon = load("res://systems/ui/iconos/%s.svg" % ("caja" if puesta else "listo"))
+	_llevar.text = "  GUARDARLA" if puesta else "  LLEVAR ÉSTA"
+	_llevar.add_theme_stylebox_override("normal", K.caja(Color(K.PIZARRA, 0.92) if puesta else K.FUERTE, 2, K.LINEA, 1 if puesta else 0))
+	for c in ["font_color", "icon_normal_color", "font_hover_color", "icon_hover_color"]:
+		_llevar.add_theme_color_override(c, K.TEXTO if puesta else K.NOCHE)
+	_visor.carteles = not en_balas
+	_lugares.visible = not en_balas
+	_cifras.visible = not en_balas or rapida
+	if _carg:
+		_carg.visible = en_balas and not compra
+		_carg.arma = arma
+		_carg.refrescar()
+	if not en_balas:
+		for q in PZ.lugares(arma):
+			_lugares.add_child(_chip(str(q), pz))
+	if _cifras.visible:
+		_poner_cifras({} if compra else pz, ver)
 	if compra:
 		_tit2.text = "%s · %s · armala antes de comprarla: tocá una pieza y mirá cómo queda" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", "")))]
 		_poner_pie(st)
-	if (lugar == "balas" and compra) or (lugar != "balas" and not lugar in PZ.lugares(arma)):
-		lugar = str(PZ.lugares(arma)[0]) if not PZ.lugares(arma).is_empty() else "balas"
-	_op.add_child(K.texto("BALAS" if lugar == "balas" else PZ.nombre_lugar(lugar), 22, K.FUERTE, 700))
+	_op.add_child(K.texto("QUÉ BALA USA" if lugar == "balas" else PZ.nombre_lugar(lugar), 22, K.FUERTE, 700))
 	if lugar == "balas" and compra:
 		return
 	if lugar == "balas":
 		_op.add_child(_nota_balas())
 		for t in (["std", "hp", "tr", "in", "ap", "fl"] if Ammo.is_shotgun(arma) else TIPOS):
-			_op.add_child(_fila_bala(t))
+			var fb := _fila_bala(t)
+			_op.add_child(fb)
+			if t == (_bala() if rapida else Profile.ammo_type(arma)) and _vista != arma:      # al abrir, la elegida a la vista
+				var era := arma
+				(func():
+					await get_tree().process_frame
+					if is_instance_valid(fb) and fb.is_inside_tree() and not fb.is_queued_for_deletion():
+						_vista = era
+						(_op.get_parent() as ScrollContainer).scroll_vertical = int(maxf(fb.position.y - 60.0, 0.0))).call_deferred()
 		return
 	if lugar == "carg" and not compra:
 		_op.add_child(_fila_resorte())
@@ -194,6 +292,9 @@ func refrescar() -> void:
 	op.sort_custom(func(a, b): return [0 if str(pz.get(lugar, "")) == a else 1, 0 if a in suyas or Profile._stash_have("pz_" + a) > 0 else 1, int(PZ.ficha(a).precio)] < [0 if str(pz.get(lugar, "")) == b else 1, 0 if b in suyas or Profile._stash_have("pz_" + b) > 0 else 1, int(PZ.ficha(b).precio)])
 	for i in op:
 		_op.add_child(_fila_pieza(str(i), str(pz.get(lugar, "")) == i))
+
+func _puesta(id: String) -> bool:
+	return (id in [DOTACION.arma("primary"), DOTACION.arma("secondary")]) if rapida else (Profile.equipped.get("primary") == id or Profile.equipped.get("secondary") == id)
 
 func _comprando() -> bool:
 	return arma != "" and arma == nueva and not Profile.owned.has(arma)
@@ -232,14 +333,17 @@ func _poner_pie(st: Dictionary) -> void:
 		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 func _comprar(pz: Dictionary) -> void:
 	var id := arma
+	COMPRAR.abrir(self, {"nom": str(Firearm.all_stats()[id].name), "txt": "Sola, sin piezas." if pz.is_empty() else "Con %d piezas puestas." % pz.size(), "e": {"t": "weapon", "id": id, "n": 1},
+		"precio": Profile.weapon_price(id) if pz.is_empty() else TIENDA.precio_asi(id, pz), "hace": func(_n: int) -> bool: return _ya_comprada(id, pz)})
+func _ya_comprada(id: String, pz: Dictionary) -> bool:
 	if not TIENDA.comprar_asi(id, pz):
-		return
-	Sfx.play_ui("ui_confirm", -6.0)
+		return false
 	nueva = ""
 	_carro = {}
 	_toco_lugar = false
 	comprada.emit(id)                                     # la pantalla que lo abrió la pone donde corresponde
 	refrescar()
+	return true
 
 func _orden(id) -> Array:
 	return [0 if Profile.equipped.get("primary") == id else (1 if Profile.equipped.get("secondary") == id else 2), str(Firearm.all_stats()[id].get("class", "")), str(id)]
@@ -253,6 +357,8 @@ func _mostrar(pz: Dictionary) -> void:
 		_visor.enfocar(lugar)
 	else:
 		_visor.entera()
+var _vista := ""
+var _op_de := ""
 var _toco_lugar := false
 
 func _chip(q: String, pz: Dictionary) -> Control:
@@ -302,8 +408,8 @@ func _fila_arma(id: String) -> Control:
 		var r := Rect2(Vector2.ZERO, c.size)
 		RUI.pinta_objeto(c, r, e, false, id == arma)
 		K.pinta(c, str(Firearm.all_stats()[id].name), Vector2(7, 17), 15, K.TEXTO, 0, 600)
-		if (id in [DOTACION.arma("primary"), DOTACION.arma("secondary")]) if rapida else (Profile.equipped.get("primary") == id or Profile.equipped.get("secondary") == id):
-			K.pinta(c, "PUESTA", Vector2(7, r.size.y - 8), 13, K.VERDE, 0, 700)
+		if _puesta(id):
+			K.pinta(c, "LA LLEVÁS", Vector2(7, r.size.y - 8), 13, K.VERDE, 0, 700)
 		if sin:
 			K.pinta(c, "SIN COMPRAR", Vector2(7, r.size.y - 8), 13, K.FUERTE, 0, 700)
 		if id == arma:
@@ -371,7 +477,7 @@ func _fila_pieza(i: String, puesta: bool) -> Control:
 	var pr: int = TIENDA.precio("pz_" + i)
 	var niv: int = TIENDA.nivel_pide("pz_" + i)
 	var no: bool = Progression.level() < niv
-	var bt := "SACAR" if puesta else ("PONER" if suya else ("PONER LA SUELTA · QUEDA EN ESTA ARMA" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR PARA ESTA ARMA · %s CR" % Armory._fmt(pr))))
+	var bt := "SACAR" if puesta else ("PONER" if suya else ("PONER LA SUELTA · QUEDA EN ESTA ARMA" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR · %s CR" % Armory._fmt(pr))))
 	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("DE ESTA ARMA" if suya else ("SUELTAS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier))), bt, puesta or _prueba == i, puesta or suya or hay > 0 or (Profile.credits >= pr and not no), not puesta and (suya or hay > 0),
 		func():
 			_prueba = "" if puesta or _prueba == i else i
@@ -384,7 +490,9 @@ func _fila_pieza(i: String, puesta: bool) -> Control:
 			elif suya or hay > 0:
 				TIENDA.montar(arma, i)
 			else:
-				TIENDA.comprar_para(arma, i)
+				COMPRAR.abrir(self, {"nom": str(f.n), "txt": "Queda puesta en tu %s." % str(Firearm.all_stats()[arma].name), "e": {"t": "supply", "id": "pz_" + i, "n": 1}, "precio": pr,
+					"hace": func(_n: int) -> bool: return TIENDA.comprar_para(arma, i)})
+				return
 			Sfx.play_ui("nf_pieza", -5.0))
 
 func _bala() -> String:
@@ -395,15 +503,18 @@ func _fila_bala_rapida(t: String) -> Control:
 	var n: int = DOTACION.hay(id)
 	var d: Dictionary = (Ammo.data().shotgun_types if Ammo.is_shotgun(arma) else Ammo.data().types)[t]
 	var p: Array = DOTACION.paquete_bala(arma, t)
-	return _fila(id, PZ.nombre_bala(arma, t), "%s. %s" % [PZ.bala_dice(arma, t), str(d.text)], "SIN LÍMITE" if t == "std" else "TENÉS %d" % n,
-		"" if t == "std" else "COMPRAR %d · %s CR" % [int(p[0]), Armory._fmt(int(p[1]))], _bala() == t, Profile.credits >= int(p[1]), false,
+	return _fila(id, PZ.nombre_bala(arma, t), "%s. %s" % [PZ.bala_dice(arma, t), str(d.text)], ("SIN LÍMITE" if t == "std" else "TENÉS %d" % n) + (" · ELEGIDA" if _bala() == t else ""),
+		"" if t == "std" else "COMPRAR · %d por %s CR" % [int(p[0]), Armory._fmt(int(p[1]))], _bala() == t, Profile.credits >= int(p[1]), false,
 		func():
 			if t == "std" or n > 0:
 				DOTACION.elegir_bala(arma, t),
 		func():
-			if DOTACION.comprar({id: int(p[0])}, int(p[1])):
-				DOTACION.elegir_bala(arma, t)
-				Sfx.play_ui("nf_mochila", -8.0))
+			COMPRAR.abrir(self, {"nom": PZ.nombre_bala(arma, t), "txt": "Para las partidas rápidas. Se gastan sólo las que tirás.", "e": {"t": "supply", "id": id, "n": 1}, "precio": int(p[1]), "max": 99,
+				"por": int(p[0]), "unidad": "cartuchos" if Ammo.is_shotgun(arma) else "balas", "hace": func(c: int) -> bool:
+					if not DOTACION.comprar({id: int(p[0]) * c}, int(p[1]) * c):
+						return false
+					DOTACION.elegir_bala(arma, t)
+					return true}))
 
 func _fila_bala(t: String) -> Control:
 	if rapida:
@@ -416,17 +527,16 @@ func _fila_bala(t: String) -> Control:
 	var pr: int = TIENDA.precio("ammo:" + k)
 	var niv: int = TIENDA.nivel_pide("ammo:" + k)
 	var no: bool = Progression.level() < niv
-	return _fila("ammo:" + k, "%s · %d" % [PZ.nombre_bala(arma, t), hay], "%s. %s" % [PZ.bala_dice(arma, t), str(d.text)], "NIVEL %d" % RUI.nivel("ammo:" + k),
-		"SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR %d · %s CR" % [int(it.get("box", 0)), Armory._fmt(pr)], on, Profile.credits >= pr and not no, false,
+	return _fila("ammo:" + k, PZ.nombre_bala(arma, t), "%s. %s" % [PZ.bala_dice(arma, t), str(d.text)], "ELEGIDA" if on else ("TENÉS %d" % hay if hay > 0 else "NO TENÉS"),
+		"SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR · caja de %d a %s CR" % [int(it.get("box", 0)), Armory._fmt(pr)], on, Profile.credits >= pr and not no, false,
 		func(): Profile.select_ammo(arma, t),
 		func():
-			TIENDA.comprar("ammo:" + k)
-			Sfx.play_ui("nf_mochila", -8.0))
+			COMPRAR.de_tienda(self, "ammo:" + k, func(_c): Profile.select_ammo(arma, t), PZ.nombre_bala(arma, t), "Van sueltas a tu alijo: con ellas llenás los cargadores."))
 
 ## Las balas de la extracción y las de las partidas rápidas son dos cuentas aparte.
 func _nota_balas() -> Control:
-	var n := K.texto(("Las de las PARTIDAS RÁPIDAS. Entran %d por vida; la común no se acaba." % maxi(DOTACION.tope(arma, _bala()), int(PZ.cifras(arma, TIENDA.piezas(arma)).mag))) if rapida
-		else "Las de la EXTRACCIÓN: van al alijo y desde ahí cargás tus cargadores. Las de partidas rápidas se eligen en MI EQUIPO.", 14, K.VERDE, 500)
+	var n := K.texto(("Tocá una para elegirla. Entran %d por vida; la común no se acaba." % maxi(DOTACION.tope(arma, _bala()), int(PZ.cifras(arma, TIENDA.piezas(arma)).mag))) if rapida
+		else "Tocá una para elegirla: con ésa se llenan los cargadores.", 14, K.VERDE, 500)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return n
 
@@ -456,7 +566,9 @@ func _fila_resorte() -> Control:
 	var al := lv >= 3
 	var pr := int(Profile.MAG_PRICE[mini(lv + 1, 3)])
 	return _fila("pz_carg_amp", "Cargadores reforzados · %d de 3" % lv, "Cada nivel suma un 20 %% de tiros. Hoy entran %d." % roundi(float(PZ.cifras(arma, TIENDA.piezas(arma)).mag) * (1.0 + 0.2 * lv)), "+%d %%" % (lv * 20),
-		"AL MÁXIMO" if al else "MEJORAR · %s CR" % Armory._fmt(pr), false, not al and Profile.credits >= pr, false, Callable(), func(): Profile.buy_mag(arma))
+		"AL MÁXIMO" if al else "MEJORAR · %s CR" % Armory._fmt(pr), false, not al and Profile.credits >= pr, false, Callable(), func():
+			COMPRAR.abrir(self, {"nom": "Cargadores reforzados · paso %d" % (lv + 1), "txt": "Un 20 % más de tiros en cada cargador de tu " + str(Firearm.all_stats()[arma].name) + ".", "e": {"t": "supply", "id": "pz_carg_amp", "n": 1},
+				"precio": pr, "verbo": "MEJORAR", "hace": func(_n: int) -> bool: return Profile.buy_mag(arma)}))
 
 func _poner_cifras(pz: Dictionary, ver: Dictionary) -> void:
 	var t := _bala()

@@ -254,6 +254,10 @@ func _loadout() -> void:
 		m.queue_free()
 		_de_menu = "preparar"
 		_market())
+	m.armeria.connect(func():
+		m.queue_free()
+		_de_menu = "preparar"
+		_armory())
 
 func _ranking() -> void:
 	_free_stage()

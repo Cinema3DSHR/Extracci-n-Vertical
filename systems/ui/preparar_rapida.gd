@@ -1,6 +1,7 @@
 extends Control
 ## MI EQUIPO PARA LAS PARTIDAS RÁPIDAS (dueño 25/12/2026: «el menú para prepararme para ir a una partida normal, un menú distinto… sin alijo ni mochila»).
-## A la izquierda lo que llevás, en el medio tu operador vestido así, a la derecha qué hay para eso que tocaste: lo tuyo primero y, abajo, lo que se compra.
+## A la izquierda lo que llevás, en el medio tu operador vestido así, a la derecha qué hay para eso que tocaste: lo tuyo primero, sus colores y, abajo, lo que se compra.
+## Tocar un ARMA abre su hoja con todo lo de ella: munición y piezas (systems/ui/banco_armas.gd, la misma de la extracción). Todo lo que gasta pasa por la tarjeta de compra.
 ##   ARMAS Y PROTECCIÓN: las que tenés para la extracción. Acá no se pierden ni se gastan. El M4A1 y la M1911 están siempre.
 ##   LO QUE SE GASTA: jeringas, granadas y balas especiales, de una bolsa aparte (systems/modes/dotacion.gd).
 ## Emite jugar, volver, y abrir(«armeria» | «tienda»). Sin class_name (paquete de código).
@@ -16,9 +17,11 @@ const TIENDA := preload("res://systems/inventory/tienda.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const BANCO := preload("res://systems/ui/banco_armas.gd")
-const CUERPO := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["cuello", "CUELLO"], ["ingle", "INGLE"], ["ojos", "LENTES"], ["oidos", "OÍDOS"], ["cara", "CARA"], ["pack", "MOCHILA"], ["noche", "NOCHE"], ["guilli", "GUILLI"]]
+const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
+const COLORES := preload("res://systems/ui/colores_ui.gd")
+const CUERPO := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["cuello", "CUELLO"], ["ingle", "INGLE"], ["belt", "CINTURÓN"], ["bolsa", "BOLSA"], ["ojos", "LENTES"], ["oidos", "OÍDOS"], ["cara", "CARA"], ["pack", "MOCHILA"], ["noche", "NOCHE"], ["guilli", "GUILLI"]]
 const CLASE := {"rifle": "Fusil", "smg": "Subfusil", "dmr": "Fusil de precisión", "sniper": "Francotirador", "shotgun": "Escopeta", "pistol": "Pistola"}
-const NADA := {"helmet": "SIN CASCO", "vest": "EL DE ENTRADA", "ingle": "SIN CUBRE INGLE", "cuello": "CUELLO DESCUBIERTO", "ojos": "SIN LENTES", "oidos": "SIN AURICULARES",
+const NADA := {"helmet": "SIN CASCO", "vest": "EL DE ENTRADA", "belt": "EL DE ENTRADA", "bolsa": "LA DE ENTRADA", "ingle": "SIN CUBRE INGLE", "cuello": "CUELLO DESCUBIERTO", "ojos": "SIN LENTES", "oidos": "SIN AURICULARES",
 	"cara": "CARA DESCUBIERTA", "pack": "SIN MOCHILA", "noche": "SIN VISIÓN NOCTURNA", "guilli": "SIN GUILLI"}
 const CABEZA := ["helmet", "ojos", "oidos", "cara", "noche"]
 const GASTA := [["inj_life", "JERINGAS", "Repone 50 de vida en 1,2 segundos, caminando. Entran 3 por vida."],
@@ -29,7 +32,7 @@ const GASTA := [["inj_life", "JERINGAS", "Repone 50 de vida en 1,2 segundos, cam
 const IZQ := 372.0
 const DER := 392.0
 
-static var _que := "primary"                 ## queda donde estaba al volver de la tienda o de la armería
+static var _que := "vest"                    ## queda donde estaba al volver de la tienda o de la armería
 var destino := {}                            ## {t: «CONTENEDORES · DUELO», boton, icono}
 var _izq: Control
 var _der: VBoxContainer
@@ -43,7 +46,8 @@ var _centro: Control
 var _banco: Control
 var _hoja: Control
 var _sucio := false
-var _lado_tela := "traje"
+static var _mano := "primary"                ## el arma que tiene en la mano: la última que se tocó
+var _probando := []                          ## [lugar, tela] que se ve puesta mientras se decide
 var _en_mano := "?"
 
 func _ready() -> void:
@@ -175,6 +179,12 @@ func _armar_operador() -> void:
 	_en_mano = "?"
 
 func elegir(q: String) -> void:
+	_probando = []
+	if q.trim_prefix("balas:") in ["primary", "secondary"]:
+		_mano = q.trim_prefix("balas:")
+		_vestir()
+		_abrir_banco(DOT.arma(_mano))
+		return
 	_que = q
 	refrescar()
 
@@ -191,13 +201,18 @@ func refrescar() -> void:
 func _vestir() -> void:
 	if _escena == null or _escena.op == null:
 		return
-	var l := "secondary" if _que in ["secondary", "balas:secondary"] else "primary"
-	var w := DOT.arma(l)
+	var w := DOT.arma(_mano)
 	var pz := TIENDA.piezas(w)
 	if _en_mano != w + str(pz):
 		_en_mano = w + str(pz)
 		_escena.hold(w, pz)
-	EQUIPO.vestir(_escena.op, DOT.vestido(), EQUIPO.tela())
+	var q := DOT.vestido()
+	if not _probando.is_empty():                                  # la tela que se está mirando, antes de comprarla
+		if _probando[0] == "traje":
+			q.traje = _probando[1]
+		elif q.piezas.get(_probando[0]) is Dictionary:
+			q.piezas[_probando[0]] = (q.piezas[_probando[0]] as Dictionary).merged({"col": _probando[1]}, true)
+	EQUIPO.vestir(_escena.op, q, EQUIPO.tela())
 	_escena.girar(196.0 if _que == "pack" else 18.0)
 	_escena.focus(1.42 if _que in CABEZA else 0.90, 2.2 if _que in CABEZA else 4.3)
 
@@ -207,7 +222,7 @@ func _celda(r: Rect2, que: String, dibuja: Callable) -> void:
 	var c := Celda.new()
 	c.position = r.position
 	c.size = r.size
-	c.act = que == _que or (que.length() < 10 and _que == "balas:" + que)
+	c.act = que == _que
 	c.dibuja = dibuja
 	c.pressed.connect(func(): elegir(que))
 	_izq.add_child(c)
@@ -217,39 +232,26 @@ func _izquierda() -> void:
 	for l in ["primary", "secondary"]:
 		var w := DOT.arma(l)
 		var alto := 124.0 if l == "primary" else 92.0
-		_celda(Rect2(0, y, IZQ, alto), l, func(c: Control):
+		var t := DOT.bala(w, false)
+		var hay := DOT.hay(DOT.id_bala(w, t)) if t != "std" else -1
+		var np: int = TIENDA.piezas(w).size()
+		_celda(Rect2(0, y, IZQ, alto), l, func(c: Control):         # un solo botón: adentro están las balas y las piezas
 			RUI.pinta_objeto(c, Rect2(0, 0, IZQ, alto - 28), {"t": "weapon", "id": w, "n": 1})
 			K.pinta(c, str(Firearm.all_stats()[w].name), Vector2(10, alto - 9), 18, K.TEXTO, 0, 700, false)
 			if w == DOT.DE_FABRICA[l]:
-				K.pinta(c, "SIEMPRE LA TENÉS", Vector2(10, 18), 12, K.AZUL, 0, 700))
-		var b := Celda.new()                                    # la bala de esa arma, en la esquina
-		var t := DOT.bala(w, false)
-		var hay := DOT.hay(DOT.id_bala(w, t)) if t != "std" else -1
-		b.size = Vector2(168, 27)
-		b.position = Vector2(IZQ - 169, y + alto - 28)
-		b.act = _que == "balas:" + l
-		b.dibuja = func(c: Control):
-			var col: Color = RUI.COL[RUI.nivel("ammo:" + Ammo.item_id(w, t))].lightened(0.3)
-			K.bloque(c, Rect2(9, 7, 8, 13), K.ROJO if hay == 0 else col)
-			K.pinta(c, PZ.nombre_bala(w, t).to_upper().left(16) + ("" if hay < 0 else " · %d" % hay), Vector2(24, 19), 14, K.ROJO if hay == 0 else K.TEXTO, 0, 600, false)
-		b.pressed.connect(func(): elegir("balas:" + l))
-		_izq.add_child(b)
-		var np: int = TIENDA.piezas(w).size()                    # y sus piezas, de un toque
-		var bp := Celda.new()
-		bp.size = Vector2(80, 30)
-		bp.position = Vector2(IZQ - 81, y + 1)
-		bp.dibuja = func(c: Control):
-			K.pinta(c, "PIEZAS" + (" %d" % np if np > 0 else ""), Vector2(40, 20), 14, K.AZUL, 1, 700, false)
-		bp.pressed.connect(func(): _abrir_banco(w))
-		_izq.add_child(bp)
+				K.pinta(c, "SIEMPRE LA TENÉS", Vector2(10, 18), 12, K.AZUL, 0, 700)
+			K.pinta(c, "%d PIEZAS" % np if np != 1 else "1 PIEZA", Vector2(IZQ - 10, 20), 14, K.TEXTO if np > 0 else K.SUAVE, 2, 700)
+			var col: Color = K.ROJO if hay == 0 else RUI.COL[RUI.nivel("ammo:" + Ammo.item_id(w, t))].lightened(0.3)
+			var an2 := K.pinta(c, PZ.nombre_bala(w, t).to_upper().left(16) + ("" if hay < 0 else " · %d" % hay), Vector2(IZQ - 10, alto - 9), 15, K.ROJO if hay == 0 else K.TEXTO, 2, 600, false)
+			K.bloque(c, Rect2(IZQ - 24 - an2, alto - 21, 8, 13), col))
 		y += alto + 7.0
 	var x := 0.0
-	var an := (IZQ - 24.0) / 5.0
+	var an := (IZQ - 30.0) / 6.0
 	for i in CUERPO.size():
 		var k: String = CUERPO[i][0]
 		var q = DOT.pieza(k)
 		var alto := 76.0
-		_celda(Rect2((i % 5) * (an + 6.0), y + (i / 5) * (alto + 7.0), an, alto), k, func(c: Control):
+		_celda(Rect2((i % 6) * (an + 6.0), y + (i / 6) * (alto + 7.0), an, alto), k, func(c: Control):
 			if q is Dictionary:
 				RUI.pinta_objeto(c, Rect2(0, 0, an, alto), {"t": "worn", "kind": k, "id": str(q.id), "dur": float(q.dur), "col": str(q.get("col", "")), "n": 1})
 				if float(Gear.def(str(q.id)).dur) > 0.0:
@@ -257,17 +259,17 @@ func _izquierda() -> void:
 			else:
 				K.bloque(c, Rect2(0, 0, an, alto), Color(K.NOCHE, 0.80))
 				K.pinta(c, "NADA", Vector2(an * 0.5, alto * 0.5 + 9), 15, Color(K.SUAVE, 0.75), 1, 600, false)
-			K.pinta(c, CUERPO[i][1], Vector2(5, 16), 12, Color(K.TEXTO, 0.85), 0, 600))
+			K.pinta(c, CUERPO[i][1], Vector2(4, 15), 12, Color(K.TEXTO, 0.85), 0, 600))
 	y += 166.0
 	an = (IZQ - 7.0) / 2.0
 	var tr := EQUIPO.traje()
-	_celda(Rect2(0, y, an, 54), "camuflaje", func(c: Control):
+	_celda(Rect2(0, y, an, 54), "traje", func(c: Control):
 		var tex: Texture2D = load("res://assets/equipo/camo_%s.webp" % tr) if tr != "" else null
 		if tex:
 			c.draw_texture_rect_region(tex, Rect2(0, 0, an, 54), Rect2(0, 0, 330, 98), Color(0.72, 0.72, 0.72))
 		else:
 			K.bloque(c, Rect2(0, 0, an, 54), Color(K.PIZARRA, 0.95))
-		K.pinta(c, "CAMUFLAJE", Vector2(8, 17), 12, Color(K.TEXTO, 0.85), 0, 600)
+		K.pinta(c, "TRAJE", Vector2(8, 17), 12, Color(K.TEXTO, 0.85), 0, 600)
 		K.pinta(c, "ORIGINAL" if tr == "" else str(EQUIPO.telas().telas[tr].nombre), Vector2(8, 41), 18, K.TEXTO, 0, 700))
 	var kg := EQUIPO.peso(DOT.vestido())                          # cuánto pesa lo puesto y qué le hace al paso
 	var pa := roundi((EQUIPO.paso(kg) - 1.0) * 100.0)
@@ -294,11 +296,7 @@ func _izquierda() -> void:
 # ------------------------------------------------------------------------------------------------ derecha: qué hay para eso
 
 func _derecha() -> void:
-	if _que in ["primary", "secondary"]:
-		_armas(_que)
-	elif _que.begins_with("balas:"):
-		_balas(_que.substr(6))
-	elif _que == "camuflaje":
+	if _que == "traje":
 		_telas()
 	elif NADA.has(_que):
 		_proteccion(_que)
@@ -321,52 +319,12 @@ func _fila(d: Dictionary, toca: Callable, hace := Callable()) -> void:
 func _rubro(t: String) -> void:
 	_der.add_child(K.texto(t, 14, K.SUAVE, 700))
 
-func _armas(l: String) -> void:
-	_cabeza("ARMA PRINCIPAL" if l == "primary" else "PISTOLA", "Las que tenés para la extracción. Si perdés una allá, acá tampoco está.")
-	var b := K.boton("PIEZAS Y BALAS DE ESTA ARMA", "ajustes", Vector2(0, 42), "", 16)
-	b.pressed.connect(func(): _abrir_banco(DOT.arma(l)))
-	_der.add_child(b)
-	var act := DOT.arma(l)
-	for w in DOT.armas(l):
-		var st: Dictionary = PZ.cifras(w, TIENDA.piezas(w))
-		_fila({"e": {"t": "weapon", "id": w, "n": 1}, "ancho": 132, "nom": str(st.name), "txt": "%s · cargador de %d" % [CLASE.get(str(st.get("class", "")), "Arma"), int(st.mag)],
-			"txt2": "de fábrica: la tenés siempre" if w == DOT.DE_FABRICA[l] else PZ.bala_dice(w, "std").to_lower(), "on": w == act, "marca": "LLEVÁS" if w == act else ""},
-			func(): DOT.elegir_arma(w))
-	b = K.boton("COMPRAR OTRA ARMA", "tienda", Vector2(0, 50), "", 18)
-	b.pressed.connect(func(): abrir.emit("armeria"))
-	_der.add_child(b)
-
-func _balas(l: String) -> void:
-	var w := DOT.arma(l)
-	_cabeza("BALAS · %s" % str(Firearm.all_stats()[w].name), "La común no se acaba nunca. Las especiales se descuentan según lo que tires.")
-	var act := DOT.bala(w, false)
-	var tipos: Dictionary = Ammo.data().shotgun_types if Ammo.is_shotgun(w) else Ammo.data().types
-	for t in ["std", "hp", "fl", "tr", "in", "ap"]:
-		if not Ammo.data().items.has(Ammo.item_id(w, t)):
-			continue
-		var id := DOT.id_bala(w, t)
-		var n := DOT.hay(id)
-		var p := DOT.paquete_bala(w, t)
-		var d := {"e": {"t": "supply", "id": id, "n": 1}, "nom": PZ.nombre_bala(w, t), "txt": PZ.bala_dice(w, t), "txt2": str(tipos[t].text), "on": t == act,
-			"marca": ("SIN LÍMITE" if t == "std" else "TENÉS %d" % n)}
-		if t != "std":
-			d["boton"] = "+%d" % int(p[0])
-			d["boton2"] = "%s CR" % Armory._fmt(int(p[1]))
-			d["puede"] = Profile.credits >= int(p[1])
-		_fila(d, func():
-			if t != "std" and n <= 0:
-				decir("De esas no te queda ninguna: comprá un paquete", K.FUERTE)
-			else:
-				DOT.elegir_bala(w, t),
-			func():
-				if DOT.comprar({id: int(p[0])}, int(p[1])):
-					DOT.elegir_bala(w, t)
-					_comprado("+%d %s" % [int(p[0]), PZ.nombre_bala(w, t).to_upper()]))
-
 func _proteccion(k: String) -> void:
 	_cabeza(CUERPO.filter(func(q): return q[0] == k)[0][1], DICE.get(k, "Entra con la vida que tiene y en cada reaparición vuelve a esa. Acá no se gasta más."))
 	var act = DOT.pieza(k)
 	_fila({"icono": "cerrar", "nom": NADA[k], "txt": "Frena pistola. Siempre lo tenés" if k == "vest" else ("Más de un tiro te va a doler" if k in ["helmet", "ingle"] else "Más liviano"), "on": act == null}, func(): DOT.elegir_pieza(k, null))
+	if act == null and EQUIPO.FIJAS.has(k):
+		_colores(k, DOT.fija(k))
 	for q in DOT.piezas(k):
 		if EQUIPO.es_fija(str(q.id)):
 			continue
@@ -378,13 +336,14 @@ func _proteccion(k: String) -> void:
 		if cr > 0 and f < 0.99:
 			d["boton"] = "REPARAR"
 			d["boton2"] = "%s CR" % Armory._fmt(cr)
-			d["puede"] = Profile.credits >= cr
 		_fila(d, func(): DOT.elegir_pieza(k, q), func():
 			var era: bool = act is Dictionary and is_same(act, q)
-			if TIENDA.reparar(q):
+			COMPRAR.de_reparar(self, q, func():
 				if era:
 					DOT.elegir_pieza(k, q)
-				_comprado("COMO NUEVO"))
+				decir("COMO NUEVO")))
+		if act is Dictionary and is_same(act, q) and COLORES.tiene(k):
+			_colores(k, q)
 	_rubro("EN LA TIENDA")
 	for g in EQUIPO.en_venta(k):
 		var id := "eq_" + str(g)
@@ -392,12 +351,13 @@ func _proteccion(k: String) -> void:
 		var niv: int = TIENDA.nivel_pide(id)
 		var no: bool = Progression.level() < niv
 		_fila({"e": {"t": "gear", "id": str(g), "dur": float(Gear.def(str(g)).dur), "n": 1}, "nom": str(Gear.def(str(g)).name), "txt": "Aguanta %d" % int(Gear.def(str(g)).dur) if float(Gear.def(str(g)).dur) > 0.0 else _kg(str(g)), "txt2": _frena(str(g)), "tenue": no,
-			"boton": "NIVEL %d" % niv if no else "COMPRAR", "boton2": "" if no else "%s CR" % Armory._fmt(pr), "puede": not no and Profile.credits >= pr}, Callable(), func():
+			"boton": "NIVEL %d" % niv if no else "COMPRAR", "boton2": "" if no else "%s CR" % Armory._fmt(pr), "puede": not no}, Callable(), func():
 			if not TIENDA.entra(id):
 				decir("El alijo está lleno: hacé lugar en EXTRACCIÓN", K.ROJO)
-			elif TIENDA.comprar(id):
-				DOT.elegir_pieza(k, Profile.gear.back())
-				_comprado("%s: PUESTO. También sirve para la extracción" % str(Gear.def(str(g)).name).to_upper()))
+			else:
+				COMPRAR.de_tienda(self, id, func(_n):
+					DOT.elegir_pieza(k, Profile.gear.back())
+					decir("%s: PUESTO" % str(Gear.def(str(g)).name).to_upper()), "", "Queda puesto acá, y también sirve para la extracción."))
 
 ## Qué hace, medido en el juego (tests/proteccion.gd y docs/NIGHTFALL.md), en una línea.
 static func _frena(id: String) -> String:
@@ -419,18 +379,20 @@ func _consumible(id: String) -> void:
 	for p in DOT.reglas().paquetes[id]:
 		var pr := int(p[1])
 		_fila({"e": {"t": "supply", "id": id, "n": 1}, "nom": "%d %s" % [int(p[0]), str(g[1]).to_lower()], "txt": "%s CR cada una" % str(snappedf(float(pr) / float(p[0]), 0.1)).replace(".0", "").replace(".", ","),
-			"boton": "COMPRAR", "boton2": "%s CR" % Armory._fmt(pr), "puede": Profile.credits >= pr}, Callable(), func():
-			if DOT.comprar({id: int(p[0])}, pr):
-				_comprado("+%d %s" % [int(p[0]), g[1]]))
+			"boton": "COMPRAR", "boton2": "%s CR" % Armory._fmt(pr)}, Callable(), func():
+			COMPRAR.abrir(self, {"nom": str(g[1]).capitalize(), "txt": g[2], "e": {"t": "supply", "id": id, "n": 1}, "precio": pr, "max": 99, "por": int(p[0]), "unidad": "jeringas" if id == "inj_life" else "granadas", "hace": func(c: int) -> bool: return DOT.comprar({id: int(p[0]) * c}, pr * c)}))
 	_rubro("KITS: VARIAS COSAS JUNTAS, MÁS BARATO")
 	for k in DOT.reglas().kits:
 		if not k.items.has(id):
 			continue
 		var q := DOT.kit(k)
 		_fila({"e": {"t": "supply", "id": id, "n": 1}, "nom": str(k.name), "txt": _trae(q[0]), "marca": "−%d %%" % int(k.off),
-			"boton": "COMPRAR", "boton2": "%s CR" % Armory._fmt(q[1]), "puede": Profile.credits >= int(q[1])}, Callable(), func():
-			if DOT.comprar(q[0], q[1]):
-				_comprado(str(k.name)))
+			"boton": "COMPRAR", "boton2": "%s CR" % Armory._fmt(q[1])}, Callable(), func():
+			COMPRAR.abrir(self, {"nom": str(k.name), "txt": _trae(q[0]), "e": {"t": "supply", "id": id, "n": 1}, "precio": int(q[1]), "max": 99, "hace": func(c: int) -> bool:
+				var todo := {}
+				for i in q[0]:
+					todo[i] = int(q[0][i]) * c
+				return DOT.comprar(todo, int(q[1]) * c)}))
 	var n := K.texto("Lo de la extracción va aparte: lo que gastes acá no te deja sin curación allá.", 15, K.SUAVE, 500)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_der.add_child(n)
@@ -442,51 +404,14 @@ static func _trae(c: Dictionary) -> String:
 		o.append("%d %s" % [int(c[id]), n])
 	return " · ".join(o)
 
-func _comprado(t: String) -> void:
-	Sfx.play_ui("ui_confirm", -6.0)
-	decir(t)
-
 func _telas() -> void:
-	_cabeza("CAMUFLAJE", "Una tela comprada sirve para el traje y para el equipo, acá y en la extracción.")
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 6)
-	_der.add_child(h)
-	for q in [["traje", "TRAJE"], ["tela", "TODO EL EQUIPO"]]:
-		var b := K.boton(q[1], "", Vector2(0, 42), "fuerte" if q[0] == _lado_tela else "", 16)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(func():
-			_lado_tela = q[0]
-			refrescar())
-		h.add_child(b)
-	var g := GridContainer.new()
-	g.columns = 2
-	g.add_theme_constant_override("h_separation", 6)
-	g.add_theme_constant_override("v_separation", 6)
-	_der.add_child(g)
-	var act := EQUIPO.traje() if _lado_tela == "traje" else EQUIPO.tela()
-	for id in ([""] if _lado_tela == "traje" else []) + EQUIPO.telas().orden:
-		var c := Celda.new()
-		c.custom_minimum_size = Vector2(0, 74)
-		c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		c.act = id == act
-		var mia: bool = id == "" or EQUIPO.tiene_tela(id)
-		var tex: Texture2D = load("res://assets/equipo/camo_%s.webp" % id) if id != "" else null
-		c.dibuja = func(x: Control):
-			if tex:
-				x.draw_texture_rect_region(tex, Rect2(Vector2.ZERO, x.size), Rect2(0, 0, 360, 360.0 * x.size.y / x.size.x), Color.WHITE if mia else Color(0.45, 0.45, 0.45))
-			else:
-				K.bloque(x, Rect2(Vector2.ZERO, x.size), Color(0.10, 0.12, 0.15))
-			K.bloque(x, Rect2(0, x.size.y - 23, x.size.x, 23), Color(0, 0, 0, 0.62))
-			K.pinta(x, "ORIGINAL" if id == "" else str(EQUIPO.telas().telas[id].nombre), Vector2(7, x.size.y - 7), 14, K.TEXTO, 0, 600, false)
-			if not mia:
-				K.pinta(x, "%s CR" % Armory._fmt(int(EQUIPO.telas().telas[id].precio)), Vector2(x.size.x - 7, 20), 16, K.FUERTE, 2, 700)
-		c.pressed.connect(func():
-			var antes := Profile.credits
-			if not EQUIPO.elegir_tela(id, _lado_tela):
-				decir("No te alcanza para esa tela", K.ROJO)
-			elif Profile.credits < antes:
-				_comprado("TELA COMPRADA"))
-		g.add_child(c)
+	_cabeza("TRAJE", "El uniforme. El casco, el chaleco y lo demás se tocan uno por uno: cada prenda tiene su color.")
+	_colores("traje", null)
+
+func _colores(k: String, p) -> void:
+	_der.add_child(COLORES.nuevo(k, p, func(t: String):
+		_probando = [k, t] if t != "" else []
+		_vestir(), _cambio))
 
 # ------------------------------------------------------------------------------------------------ piezas y balas del arma
 
@@ -495,8 +420,12 @@ func _abrir_banco(w: String) -> void:
 		return
 	_hoja = BANCO.hoja(self, w, true, 76)
 	_banco = _hoja.get_node("Banco")
+	_banco.cerrar.connect(_cerrar_banco)
+	_banco.otra.connect(func(): abrir.emit("armeria"))
 	_centro.visible = false                      # tapado no se dibuja
 func _cerrar_banco() -> void:
+	if _banco == null:
+		return
 	_banco = null
 	_hoja.queue_free()
 	_centro.visible = true

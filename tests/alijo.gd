@@ -53,7 +53,7 @@ func _ready() -> void:
 				await get_tree().process_frame
 				_s._banco.lugar = "balas"
 				_s._banco.refrescar()
-			"telas": _s._ir("telas")
+			"telas": _s._tocar(_s._puestos.traje.e, "slot:traje", 0)
 		for i in 50: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/alijo_%s.png" % [_dir, n])

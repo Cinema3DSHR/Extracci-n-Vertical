@@ -36,7 +36,7 @@ func _ready() -> void:
 	_armar()
 
 func _notification(q: int) -> void:
-	if q == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree():
+	if q == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree() and not load("res://systems/ui/comprar_ui.gd").abierta():
 		cerrar.emit()
 
 func _armar() -> void:

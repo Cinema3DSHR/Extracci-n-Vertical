@@ -1,5 +1,5 @@
 extends Node
-## LA EXTRACCIÓN PASO A PASO, tocando los botones de verdad: EXTRACCIÓN → contrato → PREPARAR EQUIPO → CARGADORES → LISTO → avisos → corregir → entrar, y ya en la torre que
+## LA EXTRACCIÓN PASO A PASO, tocando los botones de verdad: EXTRACCIÓN → contrato → PREPARAR EQUIPO → tocar el arma, cargar los cargadores → LISTO → avisos → corregir → entrar, y ya en la torre que
 ## RECARGAR use los del chaleco y no los de la mochila. También que una partida de extracción repetida vuelva a pasar por acá.
 ##   godot --headless --path . --fixed-fps 60 tests/preparar.tscn
 const REJ := preload("res://systems/inventory/rejilla.gd")
@@ -22,6 +22,8 @@ func _toca(de: Node, n: String) -> bool:
 		return false
 	l[0].pressed.emit()
 	return true
+func _tira(donde: String) -> Node:
+	return _st().find_children("Tira_" + donde, "", true, false).filter(func(x): return not x.is_queued_for_deletion())[0]
 func _ids() -> Array:
 	return AVI.lista().map(func(a): return str(a.id).get_slice(":", 0))
 
@@ -59,31 +61,46 @@ func _ready() -> void:
 	await _w(3)
 	m.menu.torre()
 	await _w(3)
+	eq = m.menu.find_children("*", "", true, false).filter(func(x): return x.has_signal("toca") and x is Control and not x.is_queued_for_deletion())
+	ev.position = Vector2(100, 50)
+	eq[0]._gui_input(ev)
+	await _w(6)
+	ok(_st() != null and _st()._modo == "armas" and _st()._banco.arma == "m4a1" and _st()._banco.lugar == "balas", "tocar el fusil en el contrato abre su hoja, en la munición")
+	if _st() != null:
+		_st()._ir("equipo")
+		_st().queue_free()
+	m.show_menu()
+	await _w(3)
+	m.menu.torre()
+	await _w(3)
 	m.menu._jugar.pressed.emit()
 	await _w(4)
 	ok(_st() != null and str(_st().contrato.mapa) == "nightfall" and m.partida == null, "abre la preparación, no la partida")
 	var a := _ids()
 	print("  avisos con lo mínimo: ", a)
 	ok("vacia" in a and not "vest" in a and "helmet" in a and "cura" in a, "sin preparar nada, avisa que faltan cargadores, casco y curación; el chaleco de entrada está siempre")
-	_st()._ir("cargadores")
+	_st()._tocar(_st()._puestos.primary.e, "slot:primary", 0)      # el arma: adentro están la munición y los cargadores
 	await _w(3)
-	# se carga de a uno, con el botón
-	for i in 4:
-		_toca(_st(), "mas_mano")
+	ok(_st()._modo == "armas" and _tira("mano").vacios == 5, "tocar el arma abre su hoja con 5 cargadores vacíos para el chaleco")
+	for i in 4:                                                  # se carga de a uno, tocando un vacío
+		_tira("mano").vacio.emit()
 		await _w(2)
 	var c := CARG.cuenta(Profile.contents, "m4a1")
-	ok(c.mano == 4 and c.balas_mano == 120 and int(Profile.ammo["556_std"]) == 140, "«+» carga un cargador por toque (%s)" % c)
-	_toca(_st(), "mas_mano")
+	ok(c.mano == 4 and c.balas_mano == 120 and int(Profile.ammo["556_std"]) == 140, "tocar un vacío lo llena (%s)" % c)
+	_toca(_st(), "Llenar")
 	await _w(2)
-	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 5, "y otro más: entre cinturón y chaleco de entrada hay lugar")
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 5, "LLENAR LOS VACÍOS completa los que faltan")
 	for i in 2:
-		_toca(_st(), "mas_lejos")
+		_tira("lejos").vacio.emit()
 		await _w(2)
 	c = CARG.cuenta(Profile.contents, "m4a1")
 	ok(c.lejos == 2, "y dos más en la mochila")
-	_toca(_st(), "menos_mano")
+	var uno: Array = _tira("mano").lista[0]
+	_tira("mano").tocado.emit(str(uno[0]), int(uno[1]))
 	await _w(2)
-	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 4 and int(Profile.ammo["556_std"]) == 80, "«−» lo vacía y las balas vuelven al alijo")
+	_toca(_st(), "Vaciar")
+	await _w(2)
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 4 and int(Profile.ammo["556_std"]) == 80, "tocar uno lleno y VACIARLO y las balas vuelven al alijo")
 	_toca(_st(), "listo")
 	await _w(3)
 	ok(m.partida == null and _st()._avisos != null and "mochila" in _ids(), "LISTO avisa: hay cargadores en la mochila (%s)" % [_ids()])

@@ -71,10 +71,16 @@ func _ready() -> void:
 	await _tocar(m.menu._elegir._cuerpo.get_node("MiEquipo"))
 	await _w(5)
 	var pr = m.menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://systems/ui/preparar_rapida.gd") and not c.is_queued_for_deletion())[-1]
-	for q in ["primary", "secondary", "balas:primary", "balas:secondary", "helmet", "vest", "ingle", "ojos", "oidos", "cara", "pack", "noche", "camuflaje", "inj_life", "g_frag", "g_smoke", "g_stun", "g_incendiary"]:
+	for q in ["primary", "secondary", "helmet", "vest", "ingle", "ojos", "oidos", "cara", "pack", "noche", "belt", "bolsa", "traje", "inj_life", "g_frag", "g_smoke", "g_stun", "g_incendiary"]:
 		pr.elegir(q)
 		await _w(1)
+		if q in ["primary", "secondary"]:
+			ok(pr._banco != null and pr._banco.lugar == "balas" and pr._banco._op.get_child_count() > 3, "tocar el arma (%s) abre su hoja en la munición" % q)
+			pr._banco.cerrar.emit()
+			await _w(1)
 	pr._abrir_banco("m4a1")
+	await _w(3)
+	pr._banco.find_child("Solapa_piezas", true, false).pressed.emit()
 	await _w(3)
 	ok(pr._banco._lista.get_child_count() > 0 and pr._banco._op.get_child_count() > 1 and pr._banco._lugares.get_child_count() > 3 and pr._banco._visor._mod != null, "el banco se abre lleno (no en negro)")
 	Profile.credits = 30000
@@ -113,6 +119,7 @@ func _ready() -> void:
 		var bc: Array = ti.find_children("*", "Button", true, false).filter(func(b): return not b.is_queued_for_deletion() and str(b.text).strip_edges().begins_with("COMPRAR"))
 		if not bc.is_empty():
 			bc[0].pressed.emit()
+			await _carta_si()
 		await _w(3)
 		ok(Profile.credits < 9000 and D.hay("inj_life") > j0 and str(Profile.supplies) == al, "un kit comprado en la tienda va a la bolsa (%d → %d jeringas, %d CR)" % [j0, D.hay("inj_life"), Profile.credits])
 		ti.closed.emit()
@@ -201,6 +208,15 @@ func _valores_raros() -> void:
 	await _w(5)
 
 ## ARMERÍA desde los tres lados: comprarla la deja puesta donde corresponde, con sus piezas a mano; armada se paga todo junto y viene con lo elegido.
+## La tarjeta de compra: está, no cobró nada todavía, y se le dice que sí.
+func _carta_si() -> void:
+	await _w(1)
+	var l := get_tree().root.find_children("Tarjeta", "", true, false)
+	var cr: int = Profile.credits
+	ok(l.size() == 1 and not l[0]._si.disabled, "aparece la tarjeta de compra antes de cobrar")
+	if not l.is_empty():
+		l[0]._si.pressed.emit()
+		ok(Profile.credits < cr, "y COMPRAR cobra")
 func _armeria() -> void:
 	var D = load("res://systems/modes/dotacion.gd")
 	var T = load("res://systems/inventory/tienda.gd")
@@ -244,10 +260,12 @@ func _armeria() -> void:
 			var v: int = T.precio_asi(q[1], pz)
 			ok(ar._btn_armada.text.contains(Armory._fmt(v)) and not ar._btn_armada.disabled, "CON MEJORAS dice %d" % v)
 			ar._btn_armada.pressed.emit()
+			await _carta_si()
 			await _w(3)
 			ok(Profile.credits == 30000 - v and v > Profile.weapon_price(q[1]), "y cobra lo que dice")
 		else:
 			ar._btn_buy.pressed.emit()
+			await _carta_si()
 			await _w(3)
 			ok(Profile.credits == 30000 - Profile.weapon_price(q[1]), "%s: comprar de fábrica cobra el arma" % q[0])
 		ok(Profile.owned.has(q[1]) and T.piezas(q[1]) == pz and ar._carro.is_empty(), "es tuya con %s" % [T.piezas(q[1]).values()])
@@ -262,6 +280,7 @@ func _armeria() -> void:
 		await _w(1)
 		ok(ar.cls == "mias" and Profile.credits == c1 and ar._btn_piezas.visible and ar._visor.piezas.get("mira") == "mira_holo" and T.piezas(q[1]).get("mira", "") != "mira_holo", "en una tuya, tocarla la muestra puesta y no cobra")
 		ar._btn_piezas.pressed.emit()
+		await _carta_si()
 		await _w(2)
 		ok(Profile.credits == c1 - T.precio("pz_mira_holo") and T.piezas(q[1]).mira == "mira_holo" and not ar._btn_piezas.visible, "COMPRAR MEJORAS cobra la mira y la pone")
 		ar._piezas.get_node("Pieza_Fabrica").pressed.emit()

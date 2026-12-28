@@ -23,6 +23,25 @@ tiempo real, rayos X) está en el historial de Git (commit `007ad06`).
 
 Medido en el contenedor (`tests/tirones.tscn`, solo, cuadros con más de 6 ms de cuentas en 35 s de duelo 5 contra 5): galería 50 → 6 · terraza 43 → 8. **Sin medir en el teléfono.**
 
+## MEDIR en el Z2356 (foto del dueño, 28/12/2026, NATIVA, detalle 50 %, versión anterior a la 0.99.22)
+| Lugar | FPS | Dibujos |
+|---|---|---|
+| Galería | 32,5 | 103 |
+| Estación | 44,6 | 77 |
+| Cocheras | 44,7 | 109 |
+| Pasillo de hotel | 45,4 | 70 |
+| Terraza con mira | 48,0 | 100 |
+| Bowling | 45,9 | 76 |
+| Banco | 45,1 | 82 |
+| Restaurante | 42,9 | 71 |
+| Oficinas | 41,0 | 83 |
+| **Promedio** | **43,3** | **86** |
+
+Peor tirón, 40 ms. Qué frena (oficinas, 24,6 ms): el mapa 7,3 ms; 3 rivales 4,9; los botones 3,1; brazos y arma 2,6. A 720 no mejora nada: ahí manda el procesador.
+
+**Lo que se hizo con eso (0.99.22, medido en el contenedor, sin medir en el teléfono):** la altura del piso, la pose de la caída y los dedos dejaron de calcularse en cada cuadro; de lejos los cuerpos se simplifican antes en placas viejas (`segun_distancia.gd › CADA_VIEJO`);
+la cuenta de qué se ve por las puertas cuesta un tercio (0,95 → 0,30 ms), con el mismo resultado en 3.200 vistas. Duelo 5 contra 5 en la galería: 4,79 y 4,61 → 4,17 y 3,66 ms por cuadro; el 5 % peor, 7,0 → 5,6 ms.
+
 ## Moto G3 (contado por el dueño, 28/12/2026, sin foto de MEDIR; todavía no estaba publicada la 0.99.21)
 60 FPS en casi todo el mapa y **en todas las calidades**; con unos 10 rivales baja a 30. Si la calidad no cambia nada, lo probable es que el límite sea el procesador (rivales) y no la placa. Falta confirmarlo con MEDIR.
 

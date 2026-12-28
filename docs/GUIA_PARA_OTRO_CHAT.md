@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 28/12/2026, versión 0.99.21)
+# Guía para un chat nuevo (estado al 28/12/2026, 0.99.21 publicada; 0.99.22 en la rama)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -35,13 +35,15 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
   `especialidades.gd` (`usar`, `tic`, `gana`, `bot`). Promedios y nivel de los rivales: `systems/modes/datos.gd`. Todo se guarda en `Profile.selected`. Prueba: `tests/habilidades.tscn`. Iconos nuevos: agregar el svg y correr `tools/ui/lamina_hud.gd`.
 * **Estilo y Armería (0.99.16):** esquinas cortadas y resplandor salen de `systems/ui/kit_ui.gd` (`caja`, `placa`, `recorte`, `barra`); `operador_portada.gd` (operador de la portada), `visor_arma.gd` (arma sola con sus partes, en Armería y banco), `por_la_mira.gd` (la 1.ª persona real en un polígono), `armory.gd` (tocar una parte → sus piezas → DE FÁBRICA / CON MEJORAS).
 * **Menú:** `systems/ui/menu_principal.gd` (portada y extracción) y `systems/ui/elegir_partida.gd` (PARTIDAS RÁPIDAS: modo → mapa → reglas → jugar, todo desde los datos; `docs/MAPAS_Y_MODOS.md`), piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
+* **Menús de equipo (0.99.22):** se toca lo que se quiere cambiar y ahí está todo lo de eso; no volver a poner solapas ni accesos repetidos. Arma = `banco_armas.gd` (los dos modos) con `cargadores_ui.gd` adentro; prenda = lista + `colores_ui.gd`. **Todo botón que
+  gaste o cobre abre `comprar_ui.gd`** (cantidad, total, confirmar). Pruebas: `tests/equiparse`, `tests/preparar`, `tests/flujo`; fotos: `tests/equipo_shots.tscn`. Miras: `tests/miras_shots.tscn -- <carpeta> [arma] [metros] nada,micro,…` (la primera foto sale negra).
 * **Paquetes:** el lanzador de la APK está congelado; los mapas grandes los baja `systems/core/paquetes.gd` desde el menú.
 * **29 scripts congelados** en la APK (`python3 tools/closure.py --list`): no editarlos ni borrarlos; `--sig` tiene que seguir igual o hay que
   reinstalar. Los scripts nuevos van sin `class_name`.
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
-2. **Probar de verdad:** `tools/run_tests.sh` (23 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`), `tests/puertas.tscn -- 120 <semilla>` (nadie ni ninguna bala cruza una hoja cerrada; `--fixed-fps 30`), `tests/pasos.tscn` y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
+2. **Probar de verdad:** `tools/run_tests.sh` (24 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`), `tests/puertas.tscn -- 120 <semilla>` (nadie ni ninguna bala cruza una hoja cerrada; `--fixed-fps 30`), `tests/pasos.tscn` y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
 3. Una prueba nueva debe **fallar sin el arreglo** (comprobarlo, como se hizo con el alcance de la bala).
 4. Actualizar la documentación del sistema tocado y `docs/CHANGELOG.md` en el mismo cambio.
 5. Reglas del proyecto (`CLAUDE.md`): `Actor.aim_dir` nunca lo cambia el movimiento; no destruir estructura (losas, paredes); efectos siempre desde los grupos fijos de `Fx`; nada de luces de Godot en los mapas.
