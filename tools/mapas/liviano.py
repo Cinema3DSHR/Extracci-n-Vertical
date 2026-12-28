@@ -103,7 +103,7 @@ def formas(o, redondo=False):
         nu, A = (6, (-.55, .55)) if g < 0.2 or not redondo and g < 0.5 else (8, (-.7, 0, .7)); nu = 10 if redondo else nu; return tubo_caras(o, [(0, 0, -h[1])] + [(h[0] * math.sqrt(1 - a * a) * 1.06, h[2] * math.sqrt(1 - a * a) * 1.06, h[1] * a) for a in A] + [(0, 0, h[1])], nu)
     if s == "torno":
         R = h[0]; pf = o.perfil if o.perfil[0, 1] <= o.perfil[-1, 1] else o.perfil[::-1]; ab = np.ptp(pf[:, 1]) > 1e-3 and np.linalg.norm(pf[0] - pf[-1]) > 1e-3
-        q = rdp(pf, max(0.006, R * 0.10)) if ab else pf; n = 4 if R < 0.05 else 6 if R < 0.12 else 8 if R < 0.45 else 12 if R < 1.3 else 18
+        q = rdp(pf, max(0.006, min(R * 0.10, np.ptp(pf[:, 1]) * 0.15))) if ab else pf; n = 4 if R < 0.05 else 6 if R < 0.12 else 8 if R < 0.45 else 12 if R < 1.3 else 18
         if redondo: n = max(n, 8)
         fl = np.nonzero(pf[:, 0] < .4 * R)[0]
         if ab and R < .07 and len(fl) and 0 < fl[0] and fl[-1] < len(pf) - 1 and pf[0, 0] > .5 * R:                     # copa: base, pie fino y copa

@@ -2047,7 +2047,7 @@ func revivir(donde: Vector3) -> bool:
 	skel.reset_bone_poses()
 	EQUIPO.poner_venda(self, -1)
 	_anim = ""
-	ap.play()
+	ap.play("idle_aim", 0.0)                 # de pie de una. (Antes: play() a secas, que volvía a empezar la caída: 2 ms tirados en cada reaparición)
 	global_position = donde
 	pitch = 0.0
 	for k in weapons:
