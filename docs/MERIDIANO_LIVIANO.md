@@ -21,6 +21,7 @@ Pedido del dueño (26/12/2026): probar el método de «mapas livianos» de Opera
    * **Lo redondo y bajo** (la tarima giratoria del auto, una fuente, la rueda de un auto estacionado) se simplifica según su alto, no según su ancho: si no, queda un cono.
    * **Aros finos** (el apoyapiés de una banqueta, un volante, la rueda de una bici): quedan huecos; antes salían como un plato macizo.
    * **Estatuas y bustos:** enteros (hasta 900 triángulos). Se separan de la planta que tengan al lado por sus puntos exactos, no por la caja que la envuelve.
+   * **Perfiles torneados** (postes de soga, fuentes, inodoros): quedan las alturas que más forma dan, vistas por fuera; con alturas parejas un poste era una escoba. Diferencia máxima al simplificar: 3 cm.
    * **Barriles pegados:** cada uno toma sólo los triángulos de su propio tamaño; antes, tres juntos quedaban en un bulto.
 6. **Reparto de píxeles** (`--ppm 47`, el de fábrica): lo que se lee (carteles, pantallas, láminas) 85 px/m; muebles a la altura de los ojos 66; paredes 52; pisos y el resto 47; techos 33. Un cartel sobre una pared
    grande es una lámina propia de dos triángulos, para no subir la pared entera.
@@ -34,12 +35,11 @@ Después mira para todos lados desde los caminos y mide lo que quedó **negro** 
 ## Cómo está (28/12/2026)
 | | Módulos | Triángulos |
 |---|---|---|
-| Convertidos | 35 | 1.209 mil → 404 mil |
-| Faltan (horneado `mapas-39`): banco_b, clinica, clinica_b, club_b, datos_b, deposito_b, m_subte, oficinas_b, penthouse, presidencia | 10 | 375 mil |
+| Convertidos | 45 (todos) | 1.583 mil → 528 mil (la tercera parte) |
 | Se quedan como modelos: autos, helicóptero, tren que pasa, puertas | 8 | 53 mil |
 
-Los que faltan se dibujan con su versión anterior: se pueden mezclar. Lo que ocupaban los 29 de la 0.99.20 en la placa queda casi igual (452 → 458 MB si estuvieran todos cargados; el juego carga sólo lo cercano).
-La 0.99.20 salió con 29; azotea, banco, club, datos, deposito y obra se sumaron después y van en la próxima. Todos están hechos con el generador corregido.
+Si algún día hace falta, un módulo sin convertir se puede mezclar con éstos. En la placa ocupan casi lo mismo que antes: lo que baja son los triángulos.
+La 0.99.20 salió con 29; los otros 16 van en la próxima. **Al convertir muchos juntos:** hasta 3 procesos a la vez (la estación sola usa 5 GB de memoria).
 
 ## Godot o Blender
 La forma y el armado no necesitan ninguno de los dos: salen de los datos del plano. Para la foto conviene **Blender (Cycles) en la nube**: luz que rebota, sombras blandas y colores que se contagian. Godot no lo hace igual

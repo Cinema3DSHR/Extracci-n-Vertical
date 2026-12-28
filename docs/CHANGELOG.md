@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## Próxima: MERIDIANO entero con caras planas (28/12/2026, sin publicar)
+Dueño: «seguí con las 10 partes que faltan del mapa».
+- **Los 45 módulos convertidos** (en la 0.99.20 iban 29): se suman azotea, banco, club, datos, depósito, obra, estación de subte, penthouse, presidencia, clínica y las seis variantes de los pisos altos. La torre completa pasa de 1.583.000 a 528.000 triángulos.
+- **Detalles que la simplificación arruinaba, corregidos en el generador y rehechos donde se ven:** el apoyapiés de las banquetas era un plato macizo; los postes de soga, escobas; las estatuas perdían la cabeza si tenían una planta al lado; los tanques y mostradores redondos perdían los bordes.
+- **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.20 Sin tirones, la torre más liviana y para teléfonos viejos (28/12/2026)
 Dueño: «cuando aparecen los enemigos baja a 20–25 y después se estabiliza», «hay cosas que no deberían estar ni siquiera desactivadas», «vamos a suspender el desmembramiento», «¿podés hacer que se instale en androids más viejos?», «ya podemos hacer el mapa completo».
 - **Los tirones.** La causa principal: cada rival que reaparecía sorteaba ropa nueva, y el teléfono fabricaba un cuerpo entero en ese instante. Ahora conserva la suya. También se leían del disco las armas al aparecer, cada recarga rehacía el chaleco, la granada compilaba
