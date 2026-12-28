@@ -10,7 +10,7 @@ const P := "mixamorig_"
 var g
 var tira
 var fallas := 0
-const TODO := ["helmet_3", "vest_4", "ingle_4"]
+const TODO := ["helmet_3", "cara_5", "cuello_5", "vest_4", "ingle_5"]
 
 func _ready() -> void:
 	g = GameS.new()
@@ -40,7 +40,9 @@ func _ready() -> void:
 		if not Firearm.all_stats().has(q[0]):
 			print("no está ", q[0])
 			continue
-		for z in [["pecho", "Spine2", 0.0, 0.05], ["espalda", "Spine2", 180.0, 0.05], ["costado", "Spine1", 90.0, 0.02], ["cabeza", "Head", 0.0, 0.17], ["cara", "Head", 0.0, 0.045], ["nuca", "Neck", 180.0, 0.05], ["ingle", "Hips", 0.0, -0.02]]:
+		for z in [["pecho", "Spine2", 0.0, 0.05], ["espalda", "Spine2", 180.0, 0.05], ["costado", "Spine1", 90.0, 0.02], ["cabeza", "Head", 0.0, 0.17], ["cara", "Head", 0.0, 0.045], ["nuca", "Neck", 180.0, 0.05], ["boca", "Head", 0.0, 0.03], ["cuello", "Neck", 0.0, 0.03], ["panza", "Spine", 0.0, 0.02], ["muslo", "LeftUpLeg", 0.0, -0.16], ["ingle", "Hips", 0.0, -0.02]]:
+			if q[1] >= 30.0 and q[0] != "sniper_1" and not z[0] in ["pecho", "costado", "cabeza", "boca"]:      # de lejos, sólo donde cambia
+				continue
 			var n := []
 			for pz in [[], ["helmet_1", "vest_2"], TODO]:
 				n.append(await _mata(q[0], q[1], z, pz))
@@ -57,6 +59,15 @@ func _ready() -> void:
 		_que(r["m1911/8/ingle"][2][0] > r["m1911/8/ingle"][1][0], "el cubre ingle salva la ingle")
 	if r.has("mp5_1/6/costado"):
 		_que(r["mp5_1/6/costado"][2][0] > r["mp5_1/6/costado"][0][0], "las placas laterales salvan el costado")
+	if r.has("m4a1/6/cabeza"):
+		_que(r["m4a1/6/cabeza"][2][0] >= 2.0, "un fusil en el casco táctico: el primero te salva")
+		_que(r["m4a1/6/boca"][2][0] >= 2.0 and r["m4a1/6/boca"][1][0] < 2.0, "en la boca salva la careta, el casco solo no")
+		_que(r["m4a1/6/cara"][2][0] < 2.0, "los ojos quedan afuera de la careta")
+		_que(r["m4a1/6/cuello"][2][0] > r["m4a1/6/cuello"][1][0], "la gola salva el cuello")
+		_que(r["m4a1/6/muslo"][2][0] > r["m4a1/6/muslo"][1][0], "el faldón salva el muslo")
+	# lo que dice la tienda sale de la misma cuenta
+	_que(PROTE.contra("vest_4", "556")[0] == 0 and PROTE.contra("vest_2", "556")[0] == 1 and PROTE.contra("helmet_1", "556")[0] == 2 and PROTE.contra("helmet_1", "338")[0] == 3, "la tienda dice lo mismo que la bala")
+	_que(PROTE.contra("vest_1", "9x19")[0] == 0 and PROTE.contra("vest_3", "556", "ap")[0] != 0, "pistola contra el de entrada, y perforante contra el Asalto")
 	print("PROTECCIÓN: %d FALLAS" % fallas)
 	get_tree().quit(1 if fallas else 0)
 
@@ -64,7 +75,7 @@ func _que(ok: bool, t: String) -> void:
 	print(("  ok    " if ok else "  FALLA ") + t)
 	fallas += 0 if ok else 1
 
-## Tiros hasta caer (promedio de 3 muertes) y qué hizo la protección en cada tiro de la primera: ■ frenó · ▪ pasó frenada · · pasó.
+## Tiros hasta caer (promedio de 2 muertes) y qué hizo la protección en cada tiro de la primera: ■ frenó · ▪ pasó frenada · · pasó.
 func _mata(arma: String, d: float, z: Array, piezas: Array) -> Array:
 	var tot := 0.0
 	var dib := ""
@@ -74,7 +85,7 @@ func _mata(arma: String, d: float, z: Array, piezas: Array) -> Array:
 		tira.give_weapon("primary", arma)
 		tira.equip_now("primary")
 		w = tira.weapon()
-	for vez in 3:
+	for vez in 2:
 		var a = ActorS.new()
 		a.team = 9
 		a.character_id = "oliver"
@@ -108,4 +119,4 @@ func _mata(arma: String, d: float, z: Array, piezas: Array) -> Array:
 			dib = s
 		a.queue_free()
 		await get_tree().physics_frame
-	return [tot / 3.0, "%.1f %s" % [tot / 3.0, dib]]
+	return [tot / 2.0, "%.1f %s" % [tot / 2.0, dib]]

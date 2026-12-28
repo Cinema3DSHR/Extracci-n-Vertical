@@ -12,7 +12,7 @@ SAL = AQUI + "/oliver"
 LAM = ["ch_basico", "ch_asalto", "ch_sombra", "ch_muralla", "ci_basico", "ci_asalto", "ci_liviano", "ca_basico", "ca_casco", "ca_selva", "ca_patrulla", "ca_monte",
        "chicas", "pistolas", "bolsas_a", "bolsas_b", "ingles", "balaclavas", "espalda", "CUERPO", "MANOS", "CAMISA", "mochilas_a", "mochilas_b",
        "", "",                                      # 24 y 25: la botica y lo puesto (usan otra lámina: oliver.gdshader); en la hoja no ocupan lugar
-       "mochilas_c", "mochilas_d", "mochilas_e", "ca_vigia", "ca_mandibula", "ca_fortaleza", "ca_obsidiana", "cu_cuello"]
+       "mochilas_c", "mochilas_d", "mochilas_e", "ca_vigia", "ca_mandibula", "ca_fortaleza", "ca_obsidiana", "blindaje"]
 FOTOS = {"CUERPO": ("operador/operador_color.jpg", "operador/operador_normal.png"), "MANOS": ("operador/manos_color.png", "operador/manos_normal.png"), "CAMISA": ("equipo/camisa_color.png", "equipo/camisa_relieve.png")}
 
 def hoja(k, lado):

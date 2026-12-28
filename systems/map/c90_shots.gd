@@ -111,6 +111,8 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 				break
 			if int(info.get("freno", -1)) == 2:                   # la placa o el casco la frenó: sin sangre y no sigue hacia el que está atrás
 				end = point
+				if bool(info.get("desvia", false)) and se_ve:
+					_desvia(space, point, dir, normal, float(opts.get("cal", 5.7)), shooter)
 				break
 			var root: Node = tree.current_scene if tree.current_scene else tree.root
 			Blood3.splat(root, point, dir, dmg)
@@ -162,6 +164,19 @@ static func fire(tree: SceneTree, from: Vector3, dir: Vector3, damage: float, sh
 			IMP.pasa(cerca, dc, shooter)
 			if dc < 1.4:
 				oyente.rozo(dc)
+
+## Lo que hizo rebotar el casco o la placa (dueño 28/12/2026: «pega en el casco y se desvía»): sale torcida, silbando, y termina en la pared, el techo o el piso.
+## Ya no lastima a nadie: perdió casi toda la fuerza en la pieza.
+static func _desvia(space: PhysicsDirectSpaceState3D, p: Vector3, dir: Vector3, normal: Vector3, cal: float, quien: Node) -> void:
+	var r := (dir.bounce(normal) + dir * 0.8 + Vector3(randf_range(-0.35, 0.35), randf_range(-0.1, 0.5), randf_range(-0.35, 0.35))).normalized()
+	if r.dot(normal) < 0.12:                                    # nunca para adentro
+		r = (r + normal * (0.12 - r.dot(normal))).normalized()
+	var q := PhysicsRayQueryParameters3D.create(p + normal * 0.03, p + r * 22.0, 1 | 8 | 16)
+	var hit := space.intersect_ray(q)
+	HUMO.estela(p, hit.position if not hit.is_empty() else p + r * 22.0, cal * 0.8)
+	IMP.rebota(p, quien)
+	if not hit.is_empty():
+		_marca(IMP.material(hit.collider, int(hit.shape), hit.position), hit.position, hit.normal, 0.6)
 
 ## Agujero, bocanada de humo del color del material y pedacitos.
 static func _marca(mat: String, p: Vector3, normal: Vector3, esc: float) -> void:

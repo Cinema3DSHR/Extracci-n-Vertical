@@ -24,7 +24,7 @@ static func pega(id: String, d: float) -> float:
 ## Cuánto hay que pegarle para bajarlo: la vida y lo que lleva puesto. Del otro no se sabe la vida, salvo que ya se hayan tirado un rato.
 static func aguante(o, lo_se := 1.0) -> float:
 	var v := lerpf(1.0, clampf(o.a.health / maxf(o.a.max_health, 1.0), 0.05, 1.0), lo_se)
-	for k in [["vest", 0.20], ["helmet", 0.10]]:
+	for k in [["vest", 0.20], ["helmet", 0.10], ["cara", 0.04], ["cuello", 0.03], ["ingle", 0.03]]:
 		var p = o.a.armor.get(k[0])
 		if p is Dictionary and float(p.get("dur", 0.0)) > 4.0:
 			v += v * float(k[1]) * float(Gear.def(str(p.id)).get("lvl", 1))

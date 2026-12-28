@@ -7,6 +7,7 @@ const DET := preload("res://systems/render/detalle.gd")
 const ROPA := preload("res://systems/actor/ropa.gd")
 const P := "mixamorig_"
 const RIEL := ["helmet_3", "helmet_5", "helmet_6", "helmet_8"]      ## cascos con montura para la visión nocturna
+const CON_CARETA := ["helmet_3", "helmet_5", "helmet_8"]      ## y para una careta (los de mandíbula y visera ya traen la suya)
 const TAPA_OREJAS := ["helmet_1", "helmet_7"]
 const FIJAS := {"vest": "vest_1", "belt": "belt_1", "bolsa": "bolsa_1"}
 ## Todos los lugares, en el orden en que se los muestra, y de qué parte toma el color cada uno (los de la cabeza que no están son negros y no cambian).
@@ -99,14 +100,33 @@ static func disimula(a, claridad: float) -> float:
 		return go
 	return go * (1.0 - float(d.ayuda) * (1.0 if a.velocity.length_squared() < 1.0 else 0.4))
 
+## El dibujo de la ropa viene también dentro del APK (ropa.gd lo tiene agarrado desde que arranca): el del paquete, si cambió, se le pone encima antes del primer operador.
+static var _al_dia := false
+static func _material_ropa() -> ShaderMaterial:
+	if not _al_dia:
+		_al_dia = true
+		var c := FileAccess.get_file_as_string("res://systems/render/oliver.gdshader")
+		var sh: Shader = ROPA.SH
+		if c != "" and sh.code != c:
+			sh.code = c
+	return ROPA.material()
+## Los colores de siempre más las dos láminas que ropa.gd no conoce: 34 el faldón y 35 las caretas.
+static func _colores(m: ShaderMaterial, c: Dictionary, u: String) -> void:
+	ROPA.pintar(m, c, u)
+	var p: PackedInt32Array = m.get_shader_parameter("pal")
+	p.resize(34)
+	p.append(ROPA.n_color(str(c.get("ingle", "grafito"))))
+	p.append(ROPA.n_color(str(c.get("cara", "grafito"))))
+	m.set_shader_parameter("pal", p)
+
 static var _mat := {}
 static func material(t: String) -> ShaderMaterial:
 	if not _mat.has(t):
-		var m := ROPA.material()
+		var m := _material_ropa()
 		var c := {}
 		for k in ROPA.LAMINAS:
 			c[k] = t
-		ROPA.pintar(m, c, "")
+		_colores(m, c, "")
 		_mat[t] = m
 	return _mat[t]
 
@@ -214,6 +234,10 @@ static func de_piezas(l: Array, u := "") -> Dictionary:
 static func de_perfil() -> Dictionary:
 	return de_piezas(Profile.worn.values(), traje())
 
+## Las caretas frenan balas; las balaclavas, no.
+static func careta(id: String) -> bool:
+	return id != "" and float(Gear.def(id).get("dur", 0.0)) > 0.0
+
 ## Lo que no va junto: los auriculares no entran con el casco reglamentario y la visión nocturna se prende sólo al táctico. "" = va.
 static func choca(k: String, id: String, puestas: Dictionary) -> String:
 	var c := ""
@@ -225,6 +249,11 @@ static func choca(k: String, id: String, puestas: Dictionary) -> String:
 		return "La visión nocturna va prendida a un casco con riel: táctico, de asalto o el NEGRO"
 	if (k == "oidos" or (k == "helmet" and puestas.get("oidos") is Dictionary)) and c in TAPA_OREJAS:
 		return "Ese casco tapa las orejas: los auriculares no entran"
+	var ca := id if k == "cara" else (str(puestas.cara.id) if puestas.get("cara") is Dictionary else "")
+	if k in ["cara", "helmet"] and careta(ca) and not c in CON_CARETA:
+		return "Ese casco ya cubre la cara: no lleva careta" if c in ["helmet_6", "helmet_7"] else "La careta va prendida a un casco con riel: Vigía, táctico o el NEGRO"
+	if ca == "cara_6" and (k == "cara" and (puestas.get("ojos") is Dictionary or puestas.get("noche") is Dictionary) or k in ["ojos", "noche"]):
+		return "La Cúpula cubre los ojos: no entran lentes ni visión nocturna"
 	var b := str(puestas.bolsa.id) if puestas.get("bolsa") is Dictionary else FIJAS.bolsa
 	var ci := str(puestas.belt.id) if puestas.get("belt") is Dictionary else FIJAS.belt
 	if k == "bolsa":
@@ -264,12 +293,12 @@ static func vestir(a, w: Dictionary, t := "") -> void:
 	a.set_meta("equipo_visto", w)                                # lo que se le ve: al sacarle algo a un caído se vuelve a vestir sin eso (incursion._desnudar)
 	a.set_meta("en_manos", false)
 	if not mi.has_meta("propio"):                                # cada uno con su material: los colores y lo que ya usó
-		mi.material_override = ROPA.material()
+		mi.material_override = _material_ropa()
 		mi.set_meta("propio", true)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ROPA.manga(a.skel)
 	var u := str(w.get("traje", ""))
-	ROPA.pintar(mi.material_override, col, u)
+	_colores(mi.material_override, col, u)
 	a.set_meta("camo", u)
 	if a.is_player:
 		oye = int(Gear.def(str(q.oidos.id)).get("oye", 1)) if q.get("oidos") is Dictionary else 0

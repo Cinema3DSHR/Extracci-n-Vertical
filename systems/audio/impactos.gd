@@ -71,6 +71,10 @@ static func pega(mat: String, p: Vector3, normal: Vector3, dir: Vector3, quien: 
 	if absf(dir.dot(normal)) < 0.36 and randf() < float(REBOTA.get(mat, 0.0)):
 		ESPACIO.golpe("rebote", p, -6.0 + baja, randf_range(0.9, 1.15), 0.0, quien)
 
+## La que rebotó en un casco o en una placa y se fue silbando.
+static func rebota(p: Vector3, quien: Node) -> void:
+	ESPACIO.golpe("rebote", p, -5.0, randf_range(0.95, 1.2), 0.0, quien)
+
 static func cuerpo(zona: String, p: Vector3, quien: Node) -> void:
 	var baja := _cupo(quien)
 	if baja > 0.0:

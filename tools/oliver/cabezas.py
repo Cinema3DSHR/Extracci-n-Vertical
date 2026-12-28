@@ -1,5 +1,5 @@
 """CASCOS Y PROTECTOR DE CUELLO de Oliver, hechos para este juego (27/12/2026) con el taller y las medidas de cabeza de Operación Nexus (commit c9cfad85).
-  EQUIPO=<tools/nightfall_lab/equipo de Nexus> TEX=<texturas> [MODO=juego] blender -b --factory-startup -P cabezas.py -- <vigia|mandibula|fortaleza|obsidiana|cuello> <carpeta con oper.npz> <salida.blend>
+  EQUIPO=<tools/nightfall_lab/equipo de Nexus> TEX=<texturas> [MODO=juego] blender -b --factory-startup -P cabezas.py -- <vigia|mandibula|fortaleza|obsidiana> <carpeta con oper.npz> <salida.blend>
 oper.npz: el cuerpo del juego en las medidas de Nexus (medidas.py). Después, lo mismo que las mochilas: atlas.py → horneado en Cinema3DSHR → mochilas_a_juego.py → mochilas.gd."""
 import sys, os; QUE, D_, SAL_ = sys.argv[sys.argv.index("--") + 1:][:3]; sys.path.insert(0, os.environ["EQUIPO"])
 sys.argv = sys.argv[:sys.argv.index("--") + 1] + [D_, "~nada", SAL_]; f_ = open(os.environ["EQUIPO"] + "/cabeza.py").read(); exec(compile(f_[:f_.index('if "casco" in QUE: casco()')].replace('D, QUE, SAL = ', 'D, QUE_, SAL = ').replace('in QUE.split(",")', 'in QUE_.split(",")').replace('QUE = [q for q in', 'QUE_ = [q for q in'), "cabeza.py", "exec"))
@@ -57,26 +57,6 @@ def visera():          # la chapa de la cara, con la ventana angosta
     for x in np.linspace(-.42, .42, 7): p = cara(x, .30); mm = marco(p + nm((p - cen) * X(1, 1, 0)) * .0052, (p - cen) * X(1, 1, 0)); perfilado(contorno([(-.0040, -.012), (.0040, -.012), (.0040, .012), (-.0040, .012)], .0038, .002), .0020, "goma", mm.c, mm.R, .0005)
     for s in (1, -1):          # bisagra
         p = casco_p(s * 78, 24, .006); mm = marco(p, casco_n(s * 78., 24.)); torno([(0, -.004), (.019, -.004), (.020, -.002), (.020, .006), (.0175, .0085), (.008, .0088), (.0075, .0070), (0, .0070)], "metal", mm.c, mm.R, 28 if not POCO else 12); a = cara(s * .97, .80); C = curva(np.array([p + mm.n * .002, (p + a) / 2 + mm.n * .006, a]), .003); T__ = nm(np.gradient(C, axis=0)); barrer(C, nm(np.cross(T__, X(0, 0, 1)) * -s), chato(.026, .0060), "metal", n="brazo")
-def cuello():
-    """Sigue la forma del chaleco: collar partido adelante, relleno, con el paño que baja a los hombros y la lengua sobre la garganta."""
-    o_ = np.load(D + "/oper.npz", allow_pickle=True); TT = BVHTree.FromPolygons(o_["V"].tolist(), o_["F"].tolist()); cy = .018
-    def radio(a, z): d = X(math.sin(a), -math.cos(a), 0); q = TT.ray_cast(Vector(X(0, cy, z) + d * .35), Vector(-d), .35)[0]; return (np.array(q) - X(0, cy, z)) @ d if q is not None else .06
-    az = np.linspace(-math.pi, math.pi, 97)[:-1]; arriba = np.array([1.584 + .024 * float(ss(.25, 1.5, abs(a))) + .006 * float(ss(1.9, 3.0, abs(a))) for a in az]); medio = np.array([min(.112, max(radio(a, z) for z in (1.565, 1.578, 1.59))) for a in az]); medio = np.array([np.mean([medio[(i + k) % 96] for k in range(-6, 7)]) for i in range(96)])
-    def perfil(i, t):          # t: 0 abajo … 1 arriba
-        a = az[i]; d = X(math.sin(a), -math.cos(a), 0); r1 = max(medio[i], .058) + .010; lado = abs(math.sin(a)); fr = max(0, math.cos(a)); z0 = 1.496 + .046 * lado ** 1.5 - .010 * fr; r0 = r1 + .018 + .040 * lado ** 2 + .006 * fr; k = float(ss(0, .75, t)); r = r0 + (r1 - r0) * k; return X(0, cy, z0 + (arriba[i] - z0) * t) + d * (r + .004 * math.sin(math.pi * t))
-    nt = 14 if not POCO else 4; ii = np.arange(0, 96, 1 if not POCO else 6); w = len(ii); P = np.array([[perfil(i, t) for i in ii] for t in np.linspace(0, 1, nt + 1)]); d1 = np.roll(P, -1, 1) - np.roll(P, 1, 1); d2 = np.gradient(P, axis=0); N_ = nm(np.cross(d1, d2)); N_ *= np.sign((N_ * (P - X(0, cy, 1.54))).sum(2, keepdims=True)); gr = .013; q = P.reshape(-1, 3); nn = N_.reshape(-1, 3); arr = np.array([ruido(q, 30, 3.0) * .0022]).T * (0 if POCO else 1); A = q + nn * (gr * .55 + arr); B = q - nn * gr * .45; n = len(q); F = []
-    for j in range(nt):
-        for i in range(w): k = (i + 1) % w; F += [(j * w + i, j * w + k, j * w + w + k, j * w + w + i), (n + j * w + w + i, n + j * w + w + k, n + j * w + k, n + j * w + i)]
-    for i in range(w): k = (i + 1) % w; F += [(i, n + i, n + k, k), (nt * w + i, nt * w + k, n + nt * w + k, n + nt * w + i)]
-    u = np.array([(ii[i] / 96 * .55, j / nt * .10) for j in range(nt + 1) for i in range(w)]); o = malla("collar", np.concatenate([A, B]), F, "tela", np.concatenate([u, u])); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(o.data); bm.free(); o.data.shade_smooth(); o.data.set_sharp_from_angle(angle=math.radians(55))
-    for j in (0, -1): C = P[j]; Nn = nm(np.where(np.arange(3) == 2, (1 if j else -1) * 1.0, 0) + N_[j] * .35); barrer(C + N_[j] * .001, Nn, chato(gr * 1.28, .0024), "cinta", True, "ribete")
-    if not POCO:
-        for t in (.16, .86): k = int(round(t * nt)); puntadas(P[k] + N_[k] * (gr * .55 + .0008), N_[k], cierra=True)
-    C = np.array([P[nt // 2 + (1 if not POCO else 0)][i] + N_[nt // 2 + (1 if not POCO else 0)][i] * (gr * .55 + .0012) for i in range(w)]); NN = N_[nt // 2 + (1 if not POCO else 0)]; barrer(C, NN, chato(.026, .0020), "cinta", True, "correa")          # la correa que lo cierra, con su hebilla adelante a un costado
-    i = int(round(w * (.5 + .11))); m = marco(C[i] + NN[i] * .0018, NN[i], (0, 0, 1)); sr(m.c, np.stack([m.u, -m.x, m.n], 1), .025)
-    L = marco(P[nt // 2][w // 2] + N_[nt // 2][w // 2] * .010 - X(0, 0, .030), nm(X(0, -1, -.30 + .62)), (0, 0, 1), 1 / .12); Q = contorno([(-.034, -.040), (.034, -.040), (.046, .026), (-.046, .026)], .012, .004); panio(Q, L, .0110, .003, "tela"); panio(contorno([(-.024, -.022), (.024, -.022), (.024, .006), (-.024, .006)], .004), encima(L, .0125), .0016, .0002, "felpa", .003, .0001, 0)          # la lengua de la garganta
-    for s in (1, -1):          # broches a los tirantes del chaleco
-        i = int(round(w * (.5 + s * .23))) % w; p, q = P[1][i], N_[1][i]; m = marco(p + q * .009, q); cinta(np.array([p + q * .010 + m.u * v for v in (.022, .008, -.008, -.022)]), np.repeat(q[None], 4, 0), .022, .0018); triglide(m.c + m.n * .0025, m.R, .022)
 if QUE == "vigia":
     cascara(-.0085, .0, pintura()); burlete()
     for s in (1, -1):
@@ -97,5 +77,4 @@ if QUE == "obsidiana":
         placa(g(70, 104, 100, 76), [18, 16, 32, 34], -.004, .0060, pintura(), 4)          # orejera corta de blindaje
         P, Nn = linea([(s * 24, 64), (s * 60, 70), (s * 100, 74), (s * 150, 68)], .0042); barrer(P, Nn, chato(.0040, .0016), "metal", n="filete")
     riel(42, 52, 132, 16); soporte(43); m = sobre(180, 30, .006); caja(m.c + m.n * .008, (.058, .040, .020), "polimero", .005, m.R); caja(m.c + m.n * .0185, (.040, .024, .003), "goma", .001, m.R); caja(m.c + m.n * .019 + m.u * .015, (.012, .004, .003), "rojo" if False else "metal", .001, m.R); interior()          # contrapeso con la batería
-if QUE == "cuello": cuello()
 guardar(SAL_)

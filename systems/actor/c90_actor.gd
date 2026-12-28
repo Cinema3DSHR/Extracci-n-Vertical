@@ -1945,8 +1945,11 @@ var protegido := 0.0
 func take_damage(info: Dictionary) -> void:
 	if protegido > 0.0:
 		return
-	if str(info.get("type", "")) == "blast":                      # esquirlas y onda: lo que lleve puesto en el torso y la cabeza las frena
-		var v := (0.16 if armor.get("vest") is Dictionary and float(armor.vest.get("dur", 0.0)) > 0.0 else 0.0) + (0.12 if armor.get("helmet") is Dictionary and float(armor.helmet.get("dur", 0.0)) > 0.0 else 0.0)
+	if str(info.get("type", "")) == "blast":                      # esquirlas y onda: lo que lleve puesto las frena un poco
+		var v := 0.0
+		for k in PROTE.KINDS:
+			if PROTE.frena(armor.get(k)) and float(armor[k].get("dur", 0.0)) > 0.0:
+				v += {"vest": 0.16, "helmet": 0.12}.get(k, 0.05)
 		info["damage"] = float(info.get("damage", 0.0)) * (1.0 - v)
 	super.take_damage(info)
 	if Blood.instance:
@@ -1959,19 +1962,20 @@ func _armor_absorb(zone: String, amount: float, info: Dictionary) -> float:
 	if fr < 0:
 		return r
 	var p: Vector3 = info.get("point", global_position + Vector3.UP * 1.2)
-	var dura: bool = str(info.pieza) in ["helmet", "df", "dt", "lateral"] and str((armor.get("vest", {}) as Dictionary).get("id", "")) != "vest_1"
+	var dura: bool = info.dura
+	var cabeza: bool = str(info.pieza) in ["helmet", "cara"]
 	if fr == 2:
 		if Blood.instance:
 			Blood.instance.muda = true
 		HUMO.pega("placa" if dura else "tela", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 0.9)      # (antes, chispas)
-		stunned = maxf(stunned, 0.45 if str(info.pieza) == "helmet" else 0.12)
+		stunned = maxf(stunned, 0.45 if cabeza else 0.12)
 	if not is_player:
-		ESPACIO.sonar("casco_frena" if str(info.pieza) == "helmet" else ("placa_frena" if dura else "imp_chaleco"), p, -3.0 if fr == 2 else -9.0, 1.0, 6.0, self)
+		ESPACIO.sonar("casco_frena" if cabeza and dura else ("placa_frena" if dura else "imp_chaleco"), p, -3.0 if fr == 2 else -9.0, 1.0, 6.0, self)
 	if info.has("rota"):
 		ESPACIO.sonar("placa_rota", p, 0.0, 1.0, 9.0, self)
 		HUMO.pega("placa", p, -(info.get("dir", Vector3.FORWARD) as Vector3), 1.8)
 		if is_player:
-			get_tree().call_group("hud", "toast", "%s ROTA" % PROTE.NOMBRE[info.rota] if not str(info.rota) in ["helmet", "vest", "cuello", "ingle"] else "%s ROTO" % PROTE.NOMBRE[info.rota])
+			get_tree().call_group("hud", "toast", "%s ROTA" % PROTE.NOMBRE[info.rota] if str(info.rota) in ["df", "dt", "cara"] else "%s ROTO" % PROTE.NOMBRE[info.rota])
 	return r
 
 ## Fuego en la ropa (munición incendiaria, aliento de dragón): quema `dps` por segundo durante `seg`. Otro tiro igual lo renueva, no lo suma. Se apaga solo.
