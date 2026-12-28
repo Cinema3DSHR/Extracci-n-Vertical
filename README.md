@@ -9,6 +9,8 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: **un solo m
 ## Estado (0.99.18)
 Menús con estilo nuevo, tu operador en la portada, Armería con el arma sola (tocás una parte y salen sus mejoras) y POR LA MIRA para verla apuntando sin ir a jugar. Detalle: `docs/CHANGELOG.md`.
 
+Puntos de habilidad que se ganan al subir de nivel. AJUSTES › IMAGEN › MEDIR usa siempre los mismos rivales y dice qué es lo que frena en el teléfono (`systems/core/medir.gd`).
+
 ### Antes (0.99.15)
 Encargos con cinco personas, refugio que se mejora con el botín, entrada con equipo prestado e informe de muerte; la venda corta el sangrado y no sube la vida. Detalle: `docs/CHANGELOG.md` y `docs/NIGHTFALL.md` §7 y §13.
 
