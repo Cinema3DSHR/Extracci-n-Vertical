@@ -110,7 +110,12 @@ def formas(o, redondo=False):
         fl = np.nonzero(pf[:, 0] < .4 * R)[0]
         if ab and R < .07 and len(fl) and 0 < fl[0] and fl[-1] < len(pf) - 1 and pf[0, 0] > .5 * R:                     # copa: base, pie fino y copa
             a, b = pf[fl[0]], pf[fl[-1]]; return [anillo(o, (pf[0, 0],) * 2, a[1], 4, 0)[::-1]] + tubo_caras(o, [(a[0], a[0], a[1]), (b[0], b[0], b[1])], 3, (False, False)) + tubo_caras(o, [(x, x, y) for x, y in pf[fl[-1]:]], 5, (False, True))
-        if not ab or (np.diff(q[:, 1]) < -0.004).any() or len(q) > (3 if R < 0.05 else 5 if R < .2 else 6): q = np.array([[R, -h[1]], [R, h[1]]]) if h[1] < 0.04 or not ab else np.array([[max(afuera(pf, y), 1e-5), y] for y in np.linspace(-h[1], h[1], 3 if R < 0.05 else 4)])          # copas y vasos: por fuera, sin el hueco
+        lim = 3 if R < 0.05 else 5 if R < .2 else 6
+        if not ab: q = np.array([[R, -h[1]], [R, h[1]]])
+        elif h[1] < .04 and ((np.diff(q[:, 1]) < -0.004).any() or len(q) > lim): q = np.array([[R, -h[1]], [R, h[1]]])
+        elif (np.diff(q[:, 1]) < -0.004).any() or len(q) > lim:                   # copas, postes, inodoros: por fuera, sin el hueco, con las alturas que más forma dan (un poste con su base chata, no un cono)
+            q = np.array([[max(afuera(pf, y), 1e-5), y] for y in np.unique(pf[:, 1].round(4))]); e = max(0.006, min(R * 0.10, np.ptp(pf[:, 1]) * 0.15)); en = q
+            while len(q) > lim or e < .007: q = rdp(en, e); e *= 1.25
         return tubo_caras(o, [(r, r, y) for r, y in q], n)
     if s == "prisma":
         P = o.p["pts"]; n = len(P); ar = sum(P[k][0] * P[(k + 1) % n][1] - P[(k + 1) % n][0] * P[k][1] for k in range(n)); P = P if ar < 0 else P[::-1]; y = o.p["y0"]; a = np.array([[x, y, z] for x, z in P]); b = a + [0, o.p["h"], 0]
