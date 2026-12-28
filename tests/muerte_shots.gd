@@ -244,6 +244,7 @@ func _ready() -> void:
 	# 6) muere el jugador, y cuánto cuesta la física por cuadro (3 pasos) mientras el cuerpo está despierto
 	var j = g.player
 	j.health = 1.0
+	j.protegido = 0.0
 	j.take_damage({"point": j.global_position + Vector3.UP * 1.3, "dir": Vector3(0, 0, 1), "normal": Vector3(0, 0, -1), "damage": 200.0, "type": "bullet",
 		"kind": "bullet", "zone": "torso", "bone": "mixamorig_Spine2", "speed": 900.0, "distance": 5.0, "penetration": 1.0, "ammo": "", "ammo_fx": {}, "index": 0})
 	var us := Time.get_ticks_usec()
