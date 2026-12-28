@@ -103,7 +103,7 @@ def formas(o, redondo=False):
         nu, A = (6, (-.55, .55)) if g < 0.2 or not redondo and g < 0.5 else (8, (-.7, 0, .7)); nu = 10 if redondo else nu; return tubo_caras(o, [(0, 0, -h[1])] + [(h[0] * math.sqrt(1 - a * a) * 1.06, h[2] * math.sqrt(1 - a * a) * 1.06, h[1] * a) for a in A] + [(0, 0, h[1])], nu)
     if s == "torno":
         R = h[0]; pf = o.perfil if o.perfil[0, 1] <= o.perfil[-1, 1] else o.perfil[::-1]; ab = np.ptp(pf[:, 1]) > 1e-3 and np.linalg.norm(pf[0] - pf[-1]) > 1e-3
-        q = rdp(pf, max(0.006, min(R * 0.10, np.ptp(pf[:, 1]) * 0.15))) if ab else pf; n = 4 if R < 0.05 else 6 if R < 0.12 else 8 if R < 0.45 else 12 if R < 1.3 else 18
+        q = rdp(pf, max(0.006, min(R * 0.10, np.ptp(pf[:, 1]) * 0.15, 0.03))) if ab else pf; n = 4 if R < 0.05 else 6 if R < 0.12 else 8 if R < 0.45 else 12 if R < 1.3 else 18
         if redondo: n = max(n, 8)
         ri = float(pf[:, 0].min())
         if h[1] < .04 and R > .12 and ri > .5 * R and .012 < R - ri < .05: return tubo_caras(o, [(R, R, 0), (ri, ri, h[1]), (ri, ri, -h[1]), (R, R, 0)], n, (False, False))          # aro fino (el apoyapiés de una banqueta): hueco, no un plato
@@ -114,7 +114,7 @@ def formas(o, redondo=False):
         if not ab: q = np.array([[R, -h[1]], [R, h[1]]])
         elif h[1] < .04 and ((np.diff(q[:, 1]) < -0.004).any() or len(q) > lim): q = np.array([[R, -h[1]], [R, h[1]]])
         elif (np.diff(q[:, 1]) < -0.004).any() or len(q) > lim:                   # copas, postes, inodoros: por fuera, sin el hueco, con las alturas que más forma dan (un poste con su base chata, no un cono)
-            q = np.array([[max(afuera(pf, y), 1e-5), y] for y in np.unique(pf[:, 1].round(4))]); e = max(0.006, min(R * 0.10, np.ptp(pf[:, 1]) * 0.15)); en = q
+            q = np.array([[max(afuera(pf, y), 1e-5), y] for y in np.unique(pf[:, 1].round(4))]); e = max(0.006, min(R * 0.10, np.ptp(pf[:, 1]) * 0.15, 0.03)); en = q
             while len(q) > lim or e < .007: q = rdp(en, e); e *= 1.25
         return tubo_caras(o, [(r, r, y) for r, y in q], n)
     if s == "prisma":
