@@ -19,6 +19,7 @@ Pedido del dueño (26/12/2026): probar el método de «mapas livianos» de Opera
    * **Delante de una pared**, lo que se dibuja aparte (la espalda de un estante) no se copia en la pared; el tramo que el horno dejó negro entre dos muebles arrimados se pinta con lo que sigue **al costado**, no arriba: el friso sigue siendo friso.
    * **Lo que da luz** (neones, pantallas, carteles) gana cuando está al ras de su caja: la corrección de caras encimadas lo hundía atrás de la chapa y las maquinitas quedaban apagadas.
    * **Lo redondo y bajo** (la tarima giratoria del auto, una fuente, la rueda de un auto estacionado) se simplifica según su alto, no según su ancho: si no, queda un cono.
+   * **Aros finos** (el apoyapiés de una banqueta, un volante, la rueda de una bici): quedan huecos; antes salían como un plato macizo.
    * **Barriles pegados:** cada uno toma sólo los triángulos de su propio tamaño; antes, tres juntos quedaban en un bulto.
 6. **Reparto de píxeles** (`--ppm 47`, el de fábrica): lo que se lee (carteles, pantallas, láminas) 85 px/m; muebles a la altura de los ojos 66; paredes 52; pisos y el resto 47; techos 33. Un cartel sobre una pared
    grande es una lámina propia de dos triángulos, para no subir la pared entera.

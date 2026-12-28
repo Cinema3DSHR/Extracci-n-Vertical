@@ -105,6 +105,8 @@ def formas(o, redondo=False):
         R = h[0]; pf = o.perfil if o.perfil[0, 1] <= o.perfil[-1, 1] else o.perfil[::-1]; ab = np.ptp(pf[:, 1]) > 1e-3 and np.linalg.norm(pf[0] - pf[-1]) > 1e-3
         q = rdp(pf, max(0.006, min(R * 0.10, np.ptp(pf[:, 1]) * 0.15))) if ab else pf; n = 4 if R < 0.05 else 6 if R < 0.12 else 8 if R < 0.45 else 12 if R < 1.3 else 18
         if redondo: n = max(n, 8)
+        ri = float(pf[:, 0].min())
+        if h[1] < .04 and R > .12 and ri > .5 * R and .012 < R - ri < .05: return tubo_caras(o, [(R, R, 0), (ri, ri, h[1]), (ri, ri, -h[1]), (R, R, 0)], n, (False, False))          # aro fino (el apoyapiés de una banqueta): hueco, no un plato
         fl = np.nonzero(pf[:, 0] < .4 * R)[0]
         if ab and R < .07 and len(fl) and 0 < fl[0] and fl[-1] < len(pf) - 1 and pf[0, 0] > .5 * R:                     # copa: base, pie fino y copa
             a, b = pf[fl[0]], pf[fl[-1]]; return [anillo(o, (pf[0, 0],) * 2, a[1], 4, 0)[::-1]] + tubo_caras(o, [(a[0], a[0], a[1]), (b[0], b[0], b[1])], 3, (False, False)) + tubo_caras(o, [(x, x, y) for x, y in pf[fl[-1]:]], 5, (False, True))
@@ -431,7 +433,10 @@ def modulo(mod, contar=False, ppm=47.0, fuente=None):
             if len(t): TR.append(t); ID.append(o.tag or o.s); ZF.append(None); AF.append(None); HO.append(0.0 if o.s == "malla" and o.tag == "planta" else min(HONDO, max(0.02, .16 if isinstance(o.perfil, str) else 0, (2.4 if isinstance(o.perfil, str) else 1.7) * float(np.abs(o.h * (o.E.T @ (nn[0] / L_[0]))).sum()))) if o.s in ("box", "cartel") else max(.02, float(min(o.h[0], .3)) * 1.1))
     # lo que no sale de ninguna pieza (modelos reales, autos): se queda como está
     c = T.mean(1); suelta = np.ones(len(T), bool)
-    for o, (cc, E, h) in zip(L, OB): suelta &= ~(np.abs((c - cc) @ E) < h + 0.015).all(1)
+    firme = suelta.copy()                                                    # sin contar las plantas: su caja envuelve también lo que tienen al lado (una estatua)
+    for o, (cc, E, h) in zip(L, OB):
+        q = (np.abs((c - cc) @ E) < h + 0.015).all(1); suelta &= ~q
+        if o.s != "malla": firme &= ~q
     for b in ncas: a, d = [(1, 2), (2, 0), (0, 1)][b[0]]; q = suelta & (np.abs(c[:, b[0]] - b[2]) < 0.015); suelta[q] &= ~shapely.contains_xy(b[3].buffer(0.05), c[q][:, a], c[q][:, d])
     VT = suelta.copy(); EM = np.zeros(len(T), bool)                          # lo que se dibuja aparte (no es pared) y lo que da luz
     for o in L:
@@ -447,9 +452,14 @@ def modulo(mod, contar=False, ppm=47.0, fuente=None):
             if not len(q): continue
             X = (T[q].reshape(-1, 3) - [p["c"][0], p["y0"], p["c"][1]]) @ E; lo, hi = X.min(0), X.max(0); o = Pz(E @ ((lo + hi) / 2) + [p["c"][0], p["y0"], p["c"][1]], E, (hi - lo) / 2, "cyl" if "arrel" in p["modelo"] else "box", {"tag": "modelo"}); suelta[q] = False
             for f in formas(o): f = f[:]; TR.append(np.array([[f[0], f[k], f[k + 1]] for k in range(1, len(f) - 1)])); ID.append("modelo"); ZF.append(None); AF.append(None); HO.append(0.2 if o.s == "cyl" else HONDO)
-        elif len(q) > 400:                                               # una estatua: la misma silueta con unos 350 triángulos
+        elif len(q) > 400 or "statue" in p["modelo"] or "bust" in p["modelo"]:                                               # una estatua: la misma silueta con unos 900 triángulos; sólo ella, no la planta de al lado
             import fast_simplification
-            vs, ix = np.unique(np.round(T[q].reshape(-1, 3), 4), axis=0, return_inverse=True); fc = ix.reshape(-1, 3); fc = fc[(fc[:, 0] != fc[:, 1]) & (fc[:, 1] != fc[:, 2]) & (fc[:, 0] != fc[:, 2])]; v2, f2 = fast_simplification.simplify(vs.astype("f4"), fc.astype("i4"), target_count=350); t = v2[f2].astype(float); t = t[np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) > 1e-7]; suelta[q] = False
+            q = np.nonzero(firme & (np.hypot(c[:, 0] - p["c"][0], c[:, 2] - p["c"][1]) < 1.5) & (c[:, 1] > p["y0"] - .02) & (c[:, 1] < p["y0"] + p["t"][1] + .05))[0]
+            X = (T[q].reshape(-1, 3) - [p["c"][0], p["y0"], p["c"][1]]) @ giro(p); q = q[(np.hypot(X[:, 0], X[:, 2]).reshape(-1, 3) < np.hypot(p["t"][0], p["t"][2]) / 2 + .2).all(1)]
+            ho = [np.array(o.p["v"], float) for o in L if o.s == "malla" and np.hypot(o.c[0] - p["c"][0], o.c[2] - p["c"][1]) < 2.5 and len(o.p["v"])]
+            if ho and len(q): q = q[~(cKDTree(np.concatenate(ho)).query(T[q].reshape(-1, 3))[0].reshape(-1, 3) < .003).all(1)]
+            if len(q) < 100: continue
+            vs, ix = np.unique(np.round(T[q].reshape(-1, 3), 4), axis=0, return_inverse=True); fc = ix.reshape(-1, 3); fc = fc[(fc[:, 0] != fc[:, 1]) & (fc[:, 1] != fc[:, 2]) & (fc[:, 0] != fc[:, 2])]; v2, f2 = fast_simplification.simplify(vs.astype("f4"), fc.astype("i4"), target_count=min(900, len(fc))); t = v2[f2].astype(float); t = t[np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) > 1e-7]; suelta[q] = False
             for k in t: TR.append(k[None]); ID.append("modelo"); ZF.append(None); AF.append(None); HO.append(0.06)
     nsu = int(suelta.sum())
     for t in T[suelta & (np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-7)]: TR.append(t[None]); ID.append("modelo"); ZF.append(None); AF.append(None); HO.append(0.02)
