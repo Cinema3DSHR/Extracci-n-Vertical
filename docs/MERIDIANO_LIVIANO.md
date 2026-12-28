@@ -46,3 +46,20 @@ y no sería más rápido, porque los muebles, las luces y las texturas ya están
 
 ## El mapa de siempre
 Se midió cuánto tiene detrás de lo que se ve: 3 a 4 % de los triángulos (bolera 899 de 28.383, oficinas B 1.313 de 31.244, técnica 341 de 17.746). Ya estaba recortado; sacar eso no se nota y puede dejar agujeros. No se tocó.
+
+## Estimación para toda la torre (28/12/2026, sin convertir nada)
+Pedido del dueño: aplicar la técnica «planos con render» de BLACK VEIL (una caja por mueble entero; forma simple sólo si algo sobresale). Es el mismo método de esta página con una regla más fuerte: hoy cada **pieza** del mueble es una caja; ahí, el **mueble** es una caja.
+Contado con `liviano.py --contar` y con una variante de prueba que junta las piezas de un mismo objeto (`g`) cuando su silueta llena el 80 % de la caja, y si no deja sólo las que hacen el contorno (≥ 1,5 % de la silueta).
+
+| Toda la torre (sectores distintos) | Hoy | Como los cuatro ya convertidos | Una caja por mueble |
+|---|---|---|---|
+| Triángulos | 1.636 mil | ≈ 565 mil (35 %) | ≈ 385 mil (24 %) |
+| de esos, los cinco autos (se quedan en 3D) | 49 mil | 48 mil | 48 mil |
+
+* Las plantas son 58 mil de los 385 mil: es lo primero para simplificar después.
+* **En pantalla** (contenedor, 48 vistas en los niveles 0, 1, 3 y 6, sólo el mapa, sin gente): promedio 26 mil triángulos y 9 a 16 dibujos; la peor vista, 166 mil y 100 dibujos (primer piso, la galería). En las vistas desde sectores ya convertidos: 47 → 18 mil en el restaurante, 29 → 17 mil en banco y bowling.
+  Los **dibujos no bajan** (las zonas de carga son las mismas). Para comparar: un rival a 3 m son 38 mil.
+* **Peso.** Las mallas son sólo 27 MB de los 491 MB que ocupa el mapa en la placa; el resto es imagen. Las mallas bajarían a unos 8 MB, pero las imágenes de los cuatro convertidos crecieron 11 % (muebles a 70 px/m). La descarga del mapa (hoy 238 MB) quedaría entre 250 y 285 MB si
+  **reemplaza** al completo, y cerca del doble si se dejan los dos. Para que no crezca: mismos px/m que hoy.
+* No hace falta renderizar de nuevo: se copia de lo ya horneado.
+* Sin medir en el teléfono. Antes de convertir el resto: AJUSTES › IMAGEN › MEDIR.
