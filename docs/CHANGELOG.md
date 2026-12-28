@@ -1,5 +1,21 @@
 # Registro de cambios
 
+## 0.99.20 Toda la torre con caras planas, sin tirones y para teléfonos viejos (28/12/2026)
+Dueño: «cuando aparecen los enemigos baja a 20–25 y después se estabiliza», «hay cosas que no deberían estar ni siquiera desactivadas», «vamos a suspender el desmembramiento», «¿podés hacer que se instale en androids más viejos?», «ya podemos hacer el mapa completo».
+- **Los tirones.** La causa principal: cada rival que reaparecía sorteaba ropa nueva, y el teléfono fabricaba un cuerpo entero en ese instante. Ahora conserva la suya. También se leían del disco las armas al aparecer, cada recarga rehacía el chaleco, la granada compilaba
+  su efecto en cada explosión, y cada marca de bala y mancha de sangre era un dibujo aparte (hasta 248; ahora 3). La lista entera, con lo medido: `docs/RENDIMIENTO.md`.
+- **Un golpe cuerpo a cuerpo de cualquiera frenaba el juego 45 a 60 ms a propósito.** Sacado.
+- **Cuerpos con la mitad de puntos** (20.576 → 10.273 de cerca), la misma textura y la misma silueta. Lo que lleva encima (torniquetes, inyecciones, venda, pistolera) va en esa única malla.
+- **Heridas nuevas, traídas de BLACK VEIL:** cada balazo abre un agujero en la ropa y la sangre se extiende sola durante unos 7 segundos; también en el casco y en los caídos. Es una textura chica por cuerpo, sin mallas ni capas (`systems/actor/heridas_ropa.gd`).
+- **Fuera del juego:** desmembramiento, anatomía, rayos X, cámaras de arriba y de costado, estilos blanco, neutro y tenue, y las mecánicas que ya no se alcanzaban. No quedan apagadas: se borraron, con sus pruebas (29 → 23).
+- **MERIDIANO entero con caras planas y la foto del render**, el método que ganó en el Z2356 en las tres mediciones. Un solo mapa para la extracción y las partidas rápidas; el interruptor MAPA COMPLETO / MAPA LIVIANO se fue. @@TORRE@@ (`docs/MERIDIANO_LIVIANO.md`).
+- **MEDIR:** nueve lugares de la torre, qué frena, y al lado lo que dio la vez anterior.
+- **Android 6 en adelante y teléfonos de 32 bits.** Hasta ahora el APK pedía Android 7 y 64 bits: por eso no se instalaba en otros teléfonos. @@ANDROID@@ Con poca memoria o placa vieja arranca con la imagen más liviana. Cómo se hace: `docs/CLIENTE_LIVIANO.md`.
+- **Descarga:** los paquetes viajan comprimidos. @@PESO@@
+- **La familia M4 no se rehízo:** se probó liberarla de su textura en pedacitos y sólo bajaba un 2 %; sus triángulos son detalle modelado. De lejos usa versiones de 1.500 o menos.
+- **Hay que instalar este APK a mano una vez**; después se sigue actualizando solo.
+- **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.19 Armas, láser y accesorios rehechos con menos triángulos (28/12/2026)
 Dueño: «revisá las armas, el láser y los accesorios; si algo está de más, ajustarlo, hacer retopología en todo lo que se pueda».
 - **Retopología de las 71 armas y de 77 accesorios y objetos** (miras, láseres, silenciadores, caños, empuñaduras, cargadores, culatas, botiquines): 327.302 → 224.990 triángulos, con la misma textura. Armas solas: 227.047 → 151.533. Se sacó lo que no se ve

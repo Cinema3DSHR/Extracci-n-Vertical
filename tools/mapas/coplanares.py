@@ -114,8 +114,8 @@ def _leer(gris, k, p):
     for z in np.unique(k): m = k == z; v[m] = gris[z][p[m, 1], p[m, 0]]
     return v
 
-def corregir(zonas, cajas=()):
-    """zonas: {id: (vértices Nx3, uv Nx2, imagen RGB uint8 que se cambia en el lugar)}; cajas: las partes "box" de mapa.json. Devuelve {id: vértices}, triángulos hundidos, m² en conflicto, {id: píxeles}."""
+def corregir(zonas, cajas=(), negra=0.35):
+    """zonas: {id: (vértices Nx3, uv Nx2, imagen RGB uint8 que se cambia en el lugar)}; cajas: las partes "box" de mapa.json. negra: cuánto más oscura tiene que ser una para que se hunda ella (0: siempre la más chica). Devuelve {id: vértices}, triángulos hundidos, m² en conflicto, {id: píxeles}."""
     plano = _encimes(cajas) if len(cajas) else {}
     ids = list(zonas); V = np.concatenate([zonas[z][0] for z in ids]).reshape(-1, 3, 3).astype(np.float64); UV = np.concatenate([zonas[z][1] for z in ids]).reshape(-1, 3, 2).astype(np.float64)
     cual = np.concatenate([np.full(len(zonas[z][0]) // 3, k) for k, z in enumerate(ids)]); gris = [zonas[z][2].mean(2) for z in ids]; tam = np.array([[g.shape[1], g.shape[0]] for g in gris])
@@ -164,7 +164,7 @@ def corregir(zonas, cajas=()):
             If = I.astype(float)
             for (c0, a0, a1, b0, b1) in plano.get((e, sg), ()): i0, i1 = np.searchsorted(If, [a0 / PASO - 1, a1 / PASO + 1]); r = slice(i0, i1); tapada[r] |= (np.abs(h[r] - c0) < TOL) & (X[r] > a0) & (X[r] < a1) & (Y[r] > b0) & (Y[r] < b1)
             if not tapada.any(): continue
-            m2 += len(j) * PASO * PASO; peor = np.where(luz[A] < 0.35 * luz[B], A, np.where(luz[B] < 0.35 * luz[A], B, np.where(ar[A] < ar[B], A, B))); hundir[np.isin(cara, np.unique(cara[peor]))] = True
+            m2 += len(j) * PASO * PASO; peor = np.where(luz[A] < negra * luz[B], A, np.where(luz[B] < negra * luz[A], B, np.where(ar[A] < ar[B], A, B))); hundir[np.isin(cara, np.unique(cara[peor]))] = True
             # relleno: celdas a la vista, a una celda o menos del conflicto, con la sana más cercana del mismo plano; en las paredes se busca primero de costado (el zócalo pintado se copia del zócalo)
             M = np.concatenate([V[T][:, :, [a, b]], np.ones((len(T), 3, 1))], 2); mapa = np.zeros((len(V), 3, 2)); mapa[T] = np.linalg.solve(M, UV[T]); pos = np.stack([X, Y, h * 50], 1)
             lee = lambda i: gris_en(cual[q[i]], pix(cual[q[i]], np.einsum("ij,ijk->ik", np.concatenate([pos[i, :2], np.ones((len(i), 1))], 1), mapa[q[i]])))

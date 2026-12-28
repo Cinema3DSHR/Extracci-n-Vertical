@@ -44,7 +44,7 @@ add_pack texturas_armas "Paquete texturas de armas" "texturas de las armas" asse
 # y el juego los borra del teléfono (paquetes.gd _retirar). Para volver a ofrecer uno: agregarlo a esta lista y a tools/mapas/catalogo_menu.py.
 # No lo baja el lanzador: se abre el menú enseguida y MERIDIANO se baja solo desde ahí, con su avance a la vista.
 REQ=false
-for m in nightfall liviano; do      # liviano: el mismo edificio con caras planas, sólo para la extracción y sólo si se lo pide desde el menú
+for m in nightfall; do
   [ -f "assets/mapas/$m/h/indice.json" ] || [ -f "assets/mapas/$m/modulos.json" ] || continue
   add_pack "mapa_$m" "Paquete mapa $m" "mapa $m (horneado en Blender)" "assets/mapas/$m"
 done

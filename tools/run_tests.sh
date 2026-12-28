@@ -8,6 +8,7 @@ FILTER_ARGS=()
 if [ "${1:-}" != "" ]; then FILTER_ARGS=(-- --filter "$1"); fi
 # Reimporta siempre: registra clases globales nuevas (class_name) y recursos modificados.
 "$GODOT_BIN" --headless --path . --import >/dev/null 2>&1 || true
+python3 tools/closure.py --check || exit 1              # lo que va adentro del APK no puede pedir nada que se baja después
 OUT="$(mktemp)"
 "$GODOT_BIN" --headless --fixed-fps 60 --path . res://tests/run_tests.tscn "${FILTER_ARGS[@]}" 2>&1 \
   | sed 's/\x1b\[[0-9;]*m//g' | grep -v '^Picked up' | tee "$OUT"

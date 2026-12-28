@@ -4,15 +4,17 @@ extends RefCounted
 ## de una vez y su sombreador (oliver.gdshader) pinta encima hasta MAX heridas. Antes cada balazo colgaba de un hueso dos o tres cartelitos transparentes que miraban a la cámara.
 ## Cada punto de la ropa sabe dónde estaba con el cuerpo quieto (CUSTOM0, lo pone ropa.gd): la herida se anota en ese mismo lugar, así que se dobla con la tela, cae con el cuerpo
 ## y vale para todas las versiones de lejos. Sin class_name.
+## Este script viaja adentro del APK y se lee antes de bajar los paquetes: los dibujos se piden después, en la pantalla de carga (tools/closure.py --check lo vigila).
 const ROPA := preload("res://systems/actor/ropa.gd")
 const MAX := 6                               ## por cuerpo; la siguiente reemplaza a la más vieja
-const DIBUJO := preload("res://assets/piezas/herida_agujeros.webp")      ## 4 × 2: tela (2), tela al salir (2) · piel, piel al salir, casco, casco al salir
-const CORRE := preload("res://assets/piezas/herida_corre.webp")          ## cuándo llega la sangre a cada lugar (tela en R y V, piel en A)
+const DIBUJO := "res://assets/piezas/herida_agujeros.webp"      ## 4 × 2: tela (2), tela al salir (2) · piel, piel al salir, casco, casco al salir
+const CORRE := "res://assets/piezas/herida_corre.webp"          ## cuándo llega la sangre a cada lugar (tela en R y V, piel en A)
 enum { TELA, PIEL, CASCO }
 const GRUESO := {"Head": 0.17, "Neck": 0.11, "Spine2": 0.24, "Spine1": 0.23, "Spine": 0.22, "Hips": 0.23, "UpLeg": 0.15, "Leg": 0.11, "Arm": 0.10, "ForeArm": 0.08}      ## m, para saber por dónde sale
 const RADIO := 0.15                          ## m: hasta dónde puede llegar la sangre
 const SECA_S := 11.0
 
+static var _dib := []                        ## [agujeros, por dónde corre]
 static var _frescas := []                    ## [material (débil), segundos] de las que todavía avanzan
 
 ## `punto`, `dir`: dónde pegó y hacia dónde iba. `tam`: ancho del agujero (m).
@@ -80,8 +82,13 @@ static func _subir(m: ShaderMaterial) -> void:
 	m.set_shader_parameter("h_abajo", c)
 	m.set_shader_parameter("heridas", l.size())
 	if not m.get_shader_parameter("h_dibujo"):
-		m.set_shader_parameter("h_dibujo", DIBUJO)
-		m.set_shader_parameter("h_corre", CORRE)
+		m.set_shader_parameter("h_dibujo", dibujos()[0])
+		m.set_shader_parameter("h_corre", dibujos()[1])
+
+static func dibujos() -> Array:
+	if _dib.is_empty():
+		_dib = [load(DIBUJO), load(CORRE)]
+	return _dib
 
 ## La sangre que avanza: diez veces por segundo y sólo en las heridas recientes. Lo llama la partida.
 static var _t := 0.0

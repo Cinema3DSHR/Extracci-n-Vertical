@@ -3,9 +3,10 @@
 El motor oficial (Godot 4.7.2) pide Android 7: su biblioteca nombra la cámara y cinco funciones que en Android 6 no existen. Acá:
   1. se abre la plantilla (android_source.zip) en android/build, como hace el editor;
   2. se baja el mínimo a 23 (config.gradle y el manifiesto de la biblioteca del motor);
-  3. se compila antiguos.c para cada procesador y la biblioteca del motor lo pide en lugar de libcamera2ndk.so (el nombre, dentro del archivo).
+  3. se sacan de sus clases las cuatro llamadas a funciones que Android 6 no tiene (el juego no las usa: Vulkan, el dibujo del cursor del ratón y la lista de discos);
+  4. se compila antiguos.c para cada procesador y la biblioteca del motor lo pide en lugar de libcamera2ndk.so (el nombre, dentro del archivo).
 Uso: python3 tools/android/preparar.py [plantilla.zip]      (ANDROID_NDK_ROOT o ANDROID_HOME/ndk/*)"""
-import glob, os, pathlib, re, shutil, subprocess, sys, zipfile
+import glob, io, os, pathlib, re, shutil, struct, subprocess, sys, zipfile
 
 R = pathlib.Path(__file__).resolve().parents[2]
 MIN = 23
@@ -20,6 +21,67 @@ def ndk():
         if d and (b / "clang").exists():
             return b
     sys.exit("No hay NDK de Android en esta máquina")
+
+
+# clase → {método y firma: qué queda}. bytes = el cuerpo nuevo entero; (desde, hasta, primer byte) = ese tramo queda en nada
+P = "org/godotengine/godot/"
+NADA, CERO = b"\xb1", b"\x03\xac"                                                 # return · return 0 (o falso)
+CLASES = {P + "Godot.class": {"meetsVulkanRequirements(Landroid/content/pm/PackageManager;)Z": CERO},
+          P + "io/directory/FilesystemDirectoryAccess.class": {"getDriveCount()I": CERO}}
+for q in ("GL", "Vulkan"):
+    CLASES[P + "Godot%sRenderView.class" % q] = {"<init>": (40, 54, 0x2a), "configurePointerIcon(ILjava/lang/String;FF)V": NADA, "setPointerIcon(I)V": NADA}
+
+
+def clase(b, cambios):
+    """Cambia el cuerpo de unos métodos de un .class (formato de la JVM, capítulo 4)."""
+    u2 = lambda i: struct.unpack_from(">H", b, i)[0]
+    u4 = lambda i: struct.unpack_from(">I", b, i)[0]
+    txt, i, k = {}, 10, 1
+    while k < u2(8):                                                              # constantes: sólo interesan los textos
+        c = b[i]
+        if c == 1:
+            txt[k] = b[i + 3:i + 3 + u2(i + 1)].decode("utf-8", "replace")
+            i += 3 + u2(i + 1)
+        else:
+            i += {3: 5, 4: 5, 5: 9, 6: 9, 7: 3, 8: 3, 9: 5, 10: 5, 11: 5, 12: 5, 15: 4, 16: 3, 17: 5, 18: 5, 19: 3, 20: 3}[c]
+            k += c in (5, 6)
+        k += 1
+    i += 6
+    i += 2 + 2 * u2(i)
+    sal, ult, hechos = [], 0, set()
+    for tabla in ("campos", "metodos"):
+        n = u2(i)
+        i += 2
+        for _ in range(n):
+            nom, fir = txt[u2(i + 2)], txt[u2(i + 4)]
+            na = u2(i + 6)
+            i += 8
+            for _ in range(na):
+                lar = u4(i + 2)
+                q = next((q for q in cambios if q in (nom, nom + fir)), None) if tabla == "metodos" and txt[u2(i)] == "Code" else None
+                if q:
+                    hechos.add(q)
+                    if isinstance(cambios[q], tuple):
+                        a, z, uno = cambios[q]
+                        assert b[i + 14 + a] == uno and u4(i + 10) > z, "cambió " + q
+                        sal += [b[ult:i + 14 + a], bytes(z - a)]
+                        ult = i + 14 + z
+                    else:
+                        cod = cambios[q]
+                        sal += [b[ult:i + 2], struct.pack(">IHHI", 12 + len(cod), 1, u2(i + 8), len(cod)), cod, bytes(4)]
+                        ult = i + 6 + lar
+                i += 6 + lar
+    assert hechos == set(cambios), "cambiaron las clases del motor: falta %s" % (set(cambios) - hechos)
+    return b"".join(sal) + b[ult:]
+
+
+def clases(jar):
+    o = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(jar)) as a, zipfile.ZipFile(o, "w", zipfile.ZIP_DEFLATED) as n:
+        assert set(CLASES) <= set(a.namelist()), "cambiaron las clases del motor"
+        for i in a.infolist():
+            n.writestr(i.filename, clase(a.read(i), CLASES[i.filename]) if i.filename in CLASES else a.read(i))
+    return o.getvalue()
 
 
 def main():
@@ -49,6 +111,8 @@ def main():
                     x = b.replace(b'minSdkVersion="24"', b'minSdkVersion="%d"' % MIN)
                     assert x != b, "cambió el manifiesto del motor"
                     b = x
+                if i.filename == "classes.jar":
+                    b = clases(b)
                 if i.filename.endswith("/libgodot_android.so"):
                     assert b.count(VIEJO) == 1, "cambió la biblioteca del motor"
                     b = b.replace(VIEJO, NUEVO)
@@ -62,4 +126,5 @@ def main():
         print(aar.name, "listo: Android %d+, %s" % (MIN, ", ".join(CPU)))
 
 
-main()
+if __name__ == "__main__":
+    main()

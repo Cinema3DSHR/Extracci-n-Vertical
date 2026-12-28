@@ -13,3 +13,4 @@ override.cfg
 /fuentes_privadas/
 __pycache__/
 fotos_hacienda/
+/out/

@@ -156,7 +156,6 @@ func start_partida(cfg := {}) -> void:
 	await get_tree().process_frame                              # que la foto llegue a la pantalla antes de armar el mapa
 	await get_tree().process_frame
 	await carga.calentar()
-	load("res://systems/torre/modulo.gd").usar_liviano(bool(cfg.get("liviano", false)))      # MERIDIANO con caras planas: sólo en extracción
 	if bool(cfg.get("prestado", false)):
 		PrestadoS.poner()
 	partida = load("res://systems/core/c90_game.gd").new()
@@ -194,10 +193,6 @@ func start_partida(cfg := {}) -> void:
 		m.juego = partida
 		partida.add_child(m)
 		m.fin.connect(func(): _fin_partida({"result": "menu"}))
-		m.otra.connect(func(c: Dictionary):                          # la otra versión del mapa
-			partida.queue_free()
-			partida = null
-			start_partida(c))
 
 func _fin_partida(r: Dictionary) -> void:
 	get_tree().paused = false

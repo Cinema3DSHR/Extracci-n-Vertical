@@ -24,20 +24,6 @@ var frentes := {}                       ## mueble → desde dónde se lo revisa 
 var _dir := ""
 var _h := ""                            ## de dónde salen las piezas horneadas
 
-const RAIZ_L := "res://assets/mapas/liviano/"
-static var liviano := false             ## MERIDIANO LIVIANO: el mismo módulo con caras planas (tools/mapas/liviano.py). Se elige antes de armar el mapa.
-
-static func usar_liviano(si: bool) -> void:
-	si = si and hay_liviano()
-	if si != liviano:
-		soltar_todos()
-	liviano = si
-
-static func tiene_liviano(mid: String) -> bool:
-	return FileAccess.file_exists(RAIZ_L + mid + "/h/indice.json")
-static func hay_liviano() -> bool:
-	return FileAccess.file_exists(RAIZ_L + "h/indice.json")
-
 static func de(mid: String):
 	if not _todos.has(mid):
 		var m = load("res://systems/torre/modulo.gd").new()
@@ -54,7 +40,7 @@ static func hay(mid: String) -> bool:
 func _leer(mid: String) -> void:
 	id = mid
 	_dir = RAIZ + mid + "/"
-	_h = RAIZ_L + mid + "/h/" if liviano and FileAccess.file_exists(RAIZ_L + mid + "/h/indice.json") else _dir + "h/"
+	_h = _dir + "h/"
 	d = JSON.parse_string(FileAccess.get_file_as_string(_dir + "modulo.json"))
 	for a in d.ambientes:
 		var r: Array = a.rect
@@ -326,7 +312,7 @@ func recibir(esperar := false) -> Array:
 
 ## Color de la luz de un ambiente [prendida, apagada], medido en lo horneado (preparar.py): tiñe personas, armas y puertas.
 var _tonos := {}
-var una_cara := false                    ## las caras miran todas para afuera (mapa liviano): se puede dibujar un solo lado
+var una_cara := false                    ## las caras miran todas para afuera (tools/mapas/liviano.py): se dibuja un solo lado
 var _t_ya := {}
 func tonos(a: int) -> Array:
 	if not _t_ya.has(a):

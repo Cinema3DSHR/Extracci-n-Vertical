@@ -9,7 +9,6 @@ const PaqS := preload("res://systems/core/paquetes.gd")
 
 var paquetes                                  ## systems/core/paquetes.gd (null en pruebas: sólo se mira si está)
 var id := ""
-var tambien := ""                             ## otro paquete que hace falta además de `id` (MERIDIANO LIVIANO): se baja después
 var texto := "JUGAR"
 var icono := "jugar"
 var tam := Vector2(400, 60)
@@ -31,12 +30,8 @@ func _ready() -> void:
 	ver()
 
 func _cambio(q: String) -> void:
-	if q == PaqS.de(id) or q == tambien:
+	if q == PaqS.de(id):
 		ver()
-
-## El que falta: primero el mapa, después el otro.
-func cual() -> String:
-	return tambien if tambien != "" and estado_de(paquetes, id) == "listo" else id
 
 static func estado_de(paq, q: String) -> String:
 	return paq.estado(q) if paq else ("listo" if PaqS.esta(q) else "falta")
@@ -49,9 +44,8 @@ static func avance(paq) -> String:
 	return "  %s %d %%" % ["INSTALANDO" if paq.instalando >= 0.0 else "BAJANDO", int(paq.avance() * 100.0)]
 
 func ver() -> void:
-	var q := cual()
-	var e := estado_de(paquetes, q)
-	var pide := peso(paquetes, q)
+	var e := estado_de(paquetes, id)
+	var pide := peso(paquetes, id)
 	if pide != "":
 		pide = " · " + pide
 	match e:
@@ -63,22 +57,21 @@ func ver() -> void:
 		"bajando": boton.text = avance(paquetes)
 	boton.icon = K.icono(icono if e == "listo" else ("reloj" if e == "espera" else "bajar"))
 	boton.add_theme_font_size_override("font_size", 30 if e == "listo" else 25)
-	_error.text = str(paquetes.error.get(PaqS.de(q), "")) if e == "error" else ""
+	_error.text = str(paquetes.error.get(PaqS.de(id), "")) if e == "error" else ""
 	_error.visible = _error.text != ""
 
 func apretar() -> void:
-	var q := cual()
-	match estado_de(paquetes, q):
+	match estado_de(paquetes, id):
 		"listo": listo.emit()
-		"bajando", "espera": paquetes.cancelar(q)
+		"bajando", "espera": paquetes.cancelar(id)
 		_:
 			if paquetes:
-				paquetes.bajar(q)
+				paquetes.bajar(id)
 	ver()
 
 func _process(dt: float) -> void:
 	_ref -= dt
 	if _ref <= 0.0:
 		_ref = 0.25
-		if paquetes and paquetes.actual == PaqS.de(cual()):
+		if paquetes and paquetes.actual == PaqS.de(id):
 			ver()

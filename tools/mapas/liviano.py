@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""liviano.py <módulo…> [--contar] [--fuente <carpeta con nf_*.tar>] [--ppm 50] — MERIDIANO LIVIANO: el mismo módulo (mismo plano, choques, caminos y botín) hecho de caras planas.
+"""liviano.py <módulo…> [--contar] [--fuente <carpeta con nf_*.tar>] [--ppm 47] — MERIDIANO LIVIANO: el mismo módulo (mismo plano, choques, caminos y botín) hecho de caras planas.
   · la forma: cada mueble es una caja o un prisma de pocos lados; lo que sobresale menos de 4 cm de una cara (cajones, manijas, cuadros, teclas, papeles, zócalos, llaves de luz) no
     tiene triángulos: queda en la foto. Las filas de cosas (libros, botellas) son una sola caja. Paredes, pisos y techos del mismo plano se juntan en una sola cara.
   · la foto: cada cara se fotografía de frente contra lo horneado en Blender (luz de Cycles): un rayo por píxel desde 6 cm afuera hacia adentro; se copia el color de lo primero que mira al rayo.
   · lo que no se ve desde ningún lugar donde se camina no se hace.
-Sale en assets/mapas/liviano/<módulo>/h/ con el mismo formato que nightfall/<módulo>/h/ (lo lee systems/torre/modulo.gd). Necesita: pip install embreex shapely mapbox_earcut fast_simplification."""
-import glob, gzip, json, math, os, shutil, struct, sys, tarfile, io, time
+Sale en assets/mapas/nightfall/<módulo>/h/ (lo lee systems/torre/modulo.gd). El horneado completo del que se parte ya no está en el juego: va en out/completo/<módulo>/h/ y se saca
+    del historial con   mkdir -p out/completo && git archive 007ad06 assets/mapas/nightfall | tar -x --strip-components=3 -C out/completo
+Necesita: pip install embreex shapely mapbox_earcut fast_simplification."""
+import glob, gzip, json, math, os, struct, sys, tarfile, io, time
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
@@ -15,7 +17,7 @@ from shapely.ops import unary_union
 import mapbox_earcut as earcut
 from embreex import rtcore_scene as rtcs
 from embreex.mesh_construction import TriangleMesh
-AQUI = os.path.dirname(os.path.abspath(__file__)); JUEGO = os.path.abspath(os.path.join(AQUI, "..", "..")); BASE = os.path.join(JUEGO, "assets/mapas"); sys.path.insert(0, AQUI)
+AQUI = os.path.dirname(os.path.abspath(__file__)); JUEGO = os.path.abspath(os.path.join(AQUI, "..", "..")); BASE = os.path.join(JUEGO, "assets/mapas"); COMPLETO = os.environ.get("COMPLETO", os.path.join(JUEGO, "out/completo")); sys.path.insert(0, AQUI)
 import alcance
 CASCO = {"pared", "dintel", "losa", "techo_losa", "piso"}
 SALE = 0.06                                                              # el rayo arranca a 6 cm de la cara
@@ -297,7 +299,7 @@ def var(t, d, k): return struct.pack("<II", t, len(d) // k) + np.asarray(d, "<f4
 
 _src = open(os.path.join(AQUI, "preparar.py")).read(); exec(_src[_src.index("IMP = "):_src.index("if sys.argv[1]")])          # plantilla .import e importar()
 def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray, ppm, chapa, RES=None):
-    dst = os.path.join(BASE, "liviano", mod, "h"); shutil.rmtree(dst, ignore_errors=True); os.makedirs(dst); n = len(TR); ids = [z["id"] for z in Zs]
+    dst = os.path.join(BASE, "nightfall", mod, "h"); [os.remove(f) for f in glob.glob(dst + "/*") if not f.endswith(".import")]; n = len(TR); ids = [z["id"] for z in Zs]
     # zona de carga y ambiente de cada cara
     q = cen + nor * 0.05; d = np.array([np.maximum(np.maximum(z["rect"][0] - q[:, 0], q[:, 0] - z["rect"][2]), 0) + np.maximum(np.maximum(z["rect"][1] - q[:, 2], q[:, 2] - z["rect"][3]), 0) + 2 * np.maximum(np.maximum(z["y0"] - q[:, 1], q[:, 1] - z["y1"]), 0) for z in Zs]).T; zn = np.array([ids.index(ZF[i]) if ZF[i] in ids else int(d[i].argmin()) for i in range(n)])
     q = cen + nor * 0.10; d = np.array([np.hypot(np.maximum(np.maximum(a["rect"][0] - q[:, 0], q[:, 0] - a["rect"][2]), 0), np.maximum(np.maximum(a["rect"][1] - q[:, 2], q[:, 2] - a["rect"][3]), 0)) + (3.0 if a.get("ext") else 0) + np.maximum(a["y"] - 0.6 - q[:, 1], 0) * 2 + np.maximum(q[:, 1] - a["y"] - a.get("alto", 3.0) - 0.65, 0) * 2 for a in A]).T; am = np.array([AF[i] if AF[i] is not None and AF[i] >= 0 else int(d[i].argmin()) for i in range(n)])
@@ -347,8 +349,8 @@ def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG,
                 C[r][g] += cc; val[r][g] += 1
         g = val > 0; C[g] /= val[g][:, None, None]
         if RES:                                                          # casi negro en el horneado nuevo (se tocan dos piezas) y pintado en el mapa de siempre: vale el de siempre, con su borde
-            nb = np.zeros((H, W), bool); m = g & (C[:, 0].max(1) < 14); nb[XY[m, 1], XY[m, 0]] = True; m = np.nonzero(g & binary_dilation(nb, np.ones((3, 3)), 3)[XY[:, 1], XY[:, 0]] & (C[:, 0].max(1) < 150))[0]
-            if len(m): t2, d2 = RES[0].primera(O[m] + nor[II[m]] * SALE, -nor[II[m]], SALE + np.minimum(np.array(HO)[II[m]], .03)); k = t2 >= 0; m = m[k]; c2 = color(t2[k], bari(RES[1][t2[k]], O[m] + nor[II[m]] * (SALE - d2[k][:, None])), *RES[1:]); k = (c2[:, 0].max(1) > 30) & (c2[:, 0].max(1) > C[m, 0].max(1) * 1.25); C[m[k]] = c2[k]
+            nb = np.zeros((H, W), bool); m = g & (C[:, 0].max(1) < 14); nb[XY[m, 1], XY[m, 0]] = True; ent = (np.bincount(II, m, n) > .15 * np.maximum(np.bincount(II, g, n), 1))[II]; m = np.nonzero(g & (ent | binary_dilation(nb, np.ones((3, 3)), 3)[XY[:, 1], XY[:, 0]] & (C[:, 0].max(1) < 150)))[0]
+            if len(m): t2, d2 = RES[0].primera(O[m] + nor[II[m]] * SALE, -nor[II[m]], SALE + np.minimum(np.array(HO)[II[m]], .03)); k = t2 >= 0; m = m[k]; c2 = color(t2[k], bari(RES[1][t2[k]], O[m] + nor[II[m]] * (SALE - d2[k][:, None])), *RES[1:]); b2 = c2[:, 0].max(1); k = np.where(ent[m], b2 > 14, (b2 > 30) & (b2 > C[m, 0].max(1) * 1.25)); C[m[k]] = c2[k]          # (si la mancha es más de un sexto de la cara, la cara entera: a parches se nota)
         osc = g & (C[:, 0].max(1) < 7); fr = np.bincount(II, osc, n) / np.maximum(np.bincount(II, minlength=n), 1); g &= ~(osc & (fr[II] < .7)); B[XY[g, 1], XY[g, 0]] = C[g]; ok[XY[g, 1], XY[g, 0]] = True; bien = np.bincount(II, g, n) / np.maximum(np.bincount(II, minlength=n), 1)
         m = ~g & (bien[II] < 0.12)
         if m.any():
@@ -370,34 +372,36 @@ def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG,
         for e, suf, sub, red in ((0, "", 1, 8), (1, "_x", 2, 4)):
             if e and IMG[ids.index(zid)][1] is None: continue
             im = Image.fromarray(np.clip(B[:, :, e] + .5, 0, 255).astype("u1")); im = im.resize((W // 2, H // 2), Image.BOX) if e else im; o = f"{dst}/{zid}{suf}.webp"; im.save(o, "WEBP", quality=93, method=4); importar(o, 2); q = f"{dst}/{zid}{'_xb' if e else '_b'}.webp"; im.resize((max(64, im.width // red), max(64, im.height // red)), Image.LANCZOS).save(q, "WEBP", quality=88, method=6); importar(q, 1)
-    idx["tonos"] = IX.get("tonos", {}); json.dump(idx, open(dst + "/indice.json", "w"), separators=(",", ":"), ensure_ascii=False); alcance.modulo(mod, os.path.join(BASE, "liviano")); print("   %d triángulos · %.1f Mpx ≈ %.1f MB en la placa" % (tri_t, tot / 1e6, tot * 1.25 * .667 / 1e6), flush=True)
+    idx["tonos"] = IX.get("tonos", {}); json.dump(idx, open(dst + "/indice.json", "w"), separators=(",", ":"), ensure_ascii=False); alcance.modulo(mod, os.path.join(BASE, "nightfall")); print("   %d triángulos · %.1f Mpx ≈ %.1f MB en la placa" % (tri_t, tot / 1e6, tot * 1.25 * .667 / 1e6), flush=True)
 
-def tanda(tar):
-    """Un nf_<módulo>.tar recién horneado, con las mismas curvas de luz que preparar_torre.py: zona → (triángulos, uv, prendida, apagada)."""
-    import preparar_torre as pt
-    R = {}; t = tarfile.open(tar); F = {os.path.basename(q.name): q for q in t.getmembers() if q.isfile()}; ab = lambda n: Image.open(io.BytesIO(t.extractfile(F[n]).read())).convert("RGB")
+def tanda(tar, cajas=()):
+    """Un nf_<módulo>.tar recién horneado, con los mismos arreglos (caras encimadas en un plano) y las mismas curvas de luz que preparar_torre.py: zona → (triángulos, uv, prendida, apagada)."""
+    import coplanares, preparar_torre as pt
+    R = {}; Z = {}; t = tarfile.open(tar); F = {os.path.basename(q.name): q for q in t.getmembers() if q.isfile()}; ab = lambda n: Image.open(io.BytesIO(t.extractfile(F[n]).read())).convert("RGB")
     for n in sorted(F):
         if not n.endswith(".json.gz"): continue
         d = json.loads(gzip.decompress(t.extractfile(F[n]).read())); z = n[:-8]
-        if d.get("vacia"): continue
-        im = pt.pie(ab(z + ".webp").point(pt.LUT), 15); ix = None
+        if not d.get("vacia"): Z[z] = (np.array(d["malla"]["v"], float).reshape(-1, 3), np.array(d["malla"]["uv"], float).reshape(-1, 2), np.array(ab(z + ".webp")))
+    coplanares.TOL, coplanares.HUNDE = .0025, .004; V = coplanares.corregir(Z, cajas, 0)[0]      # (el horneado nuevo separa hasta 1,5 mm las caras encimadas)
+    for z, (_, uv, im) in Z.items():
+        im = pt.pie(Image.fromarray(im).point(pt.LUT), 15); ix = None
         if z + "_x.webp" in F: ix = pt.pie(ab(z + "_x.webp").point(pt.LUTX), 7); b = np.asarray(im.resize(ix.size, Image.BOX), float).min(2); ix = np.asarray(ix, np.float32) * (1 - 0.62 * np.clip((b - 236) / 16, 0, 1))[..., None].astype("f4")
-        R[z] = (np.array(d["malla"]["v"], "f4").reshape(-1, 3, 3), np.array(d["malla"]["uv"], "f4").reshape(-1, 3, 2), np.asarray(im, np.float32), ix)
+        R[z] = (np.asarray(V[z], "f4").reshape(-1, 3, 3), uv.astype("f4").reshape(-1, 3, 2), np.asarray(im, np.float32), ix)
     return R
-def modulo(mod, contar=False, ppm=50.0, fuente=None):
-    t0 = time.time(); src = os.path.join(BASE, "nightfall", mod); J = json.load(open(src + "/modulo.json")); A = J["ambientes"]; M = json.load(open(f"{BASE}/nf_{mod}/mapa.json")); IX = json.load(open(src + "/h/indice.json")); ZI = [z for z in IX if z != "tonos"]
+def modulo(mod, contar=False, ppm=47.0, fuente=None):
+    t0 = time.time(); src = os.path.join(BASE, "nightfall", mod); J = json.load(open(src + "/modulo.json")); A = J["ambientes"]; M = json.load(open(f"{BASE}/nf_{mod}/mapa.json")); com = os.path.join(COMPLETO, mod); IX = json.load(open(com + "/h/indice.json")); ZI = [z for z in IX if z != "tonos"]
     # lo horneado
     T, U, Zt, IMG = [], [], [], {}
     TA = {}; RES = None
-    for q in (fuente or "").split(","): TA.update(tanda(f"{q}/nf_{mod}.tar") if q and os.path.exists(f"{q}/nf_{mod}.tar") else {})      # varias tandas: vale la última
+    for q in (fuente or "").split(","): TA.update(tanda(f"{q}/nf_{mod}.tar", [p for p in M["partes"] if p["s"] == "box" and not p.get("invis")]) if q and os.path.exists(f"{q}/nf_{mod}.tar") else {})      # varias tandas: vale la última
     for k, zid in enumerate(ZI):
         if zid in TA: q = TA.pop(zid); T.append(q[0]); U.append(q[1]); Zt.append(np.full(len(q[0]), k)); IMG[k] = [q[2], q[3]]; continue
-        r = alcance.leer(f"{src}/h/{zid}.bin", IX[zid]["cortes"]); T.append(r[0].reshape(-1, 3, 3)); U.append(r[1].reshape(-1, 3, 2)); Zt.append(np.full(len(T[-1]), k))
-        if not contar: IMG[k] = [np.asarray(Image.open(f"{src}/h/{zid}{q}.webp").convert("RGB"), np.float32) if os.path.exists(f"{src}/h/{zid}{q}.webp") else None for q in ("", "_x")]
+        r = alcance.leer(f"{com}/h/{zid}.bin", IX[zid]["cortes"]); T.append(r[0].reshape(-1, 3, 3)); U.append(r[1].reshape(-1, 3, 2)); Zt.append(np.full(len(T[-1]), k))
+        if not contar: IMG[k] = [np.asarray(Image.open(f"{com}/h/{zid}{q}.webp").convert("RGB"), np.float32) if os.path.exists(f"{com}/h/{zid}{q}.webp") else None for q in ("", "_x")]
     T, U, Zt = np.concatenate(T).astype(float), np.concatenate(U).astype(float), np.concatenate(Zt); ray = Rayos(T); antes = len(T)
     if fuente and not contar:                                            # el mapa de siempre, de respaldo
-        q = [(alcance.leer(f"{src}/h/{z}.bin", IX[z]["cortes"]), k, z) for k, z in enumerate(ZI)]; t = np.concatenate([a[0].reshape(-1, 3, 3) for a, _, _ in q]).astype(float); RES = (Rayos(t), t, np.concatenate([a[1].reshape(-1, 3, 2) for a, _, _ in q]).astype(float), np.concatenate([np.full(a[0].size // 9, k) for a, k, _ in q]),
-            {k: [np.asarray(Image.open(p).convert("RGB"), np.float32) if os.path.exists(p) else None for p in (f"{src}/h/{z}.webp", f"{src}/h/{z}_x.webp")] for _, k, z in q})
+        q = [(alcance.leer(f"{com}/h/{z}.bin", IX[z]["cortes"]), k, z) for k, z in enumerate(ZI)]; t = np.concatenate([a[0].reshape(-1, 3, 3) for a, _, _ in q]).astype(float); RES = (Rayos(t), t, np.concatenate([a[1].reshape(-1, 3, 2) for a, _, _ in q]).astype(float), np.concatenate([np.full(a[0].size // 9, k) for a, k, _ in q]),
+            {k: [np.asarray(Image.open(p).convert("RGB"), np.float32) if os.path.exists(p) else None for p in (f"{com}/h/{z}.webp", f"{com}/h/{z}_x.webp")] for _, k, z in q})
     # piezas
     L = [q for q in (pieza(p) for p in M["partes"] if not p.get("invis") and p["s"] != "glb" and p.get("m") not in ("vidrio_ext", "vidrio_lab", "agua", "vidrio_pano")) if q is not None]; todas = len(L); OB = [(o.c.copy(), o.E.copy(), o.h.copy()) for o in L]
     red = {i for i, o in enumerate(L) if mod == "m_bolera" and (o.s == "sph" and 0.18 < o.h.max() * 2 < 0.26 or o.m == "goma")}
@@ -405,7 +409,7 @@ def modulo(mod, contar=False, ppm=50.0, fuente=None):
     # caras: [triángulos, pieza]
     TR, ID, ZF, AF, HO, FI = [], [], [], [], [], {}; Zs = [z for z in M["zonas"] if z["id"] in IX]
     for e, s, c, p, zid, amb in partir(ncas, Zs, A):
-        for t in a_3d(e, s, c, p): TR.append(t); ID.append("casco"); ZF.append(zid); AF.append(amb); HO.append(0.05)
+        for t in a_3d(e, s, c, p.buffer(.001, join_style=2)): TR.append(t); ID.append("casco"); ZF.append(zid); AF.append(amb); HO.append(0.05)
     for i, o in enumerate(L):
         if not o.viva: continue
         for kf, f in enumerate(formas(o, i in red)):
@@ -428,7 +432,7 @@ def modulo(mod, contar=False, ppm=50.0, fuente=None):
             vs, ix = np.unique(np.round(T[q].reshape(-1, 3), 4), axis=0, return_inverse=True); fc = ix.reshape(-1, 3); fc = fc[(fc[:, 0] != fc[:, 1]) & (fc[:, 1] != fc[:, 2]) & (fc[:, 0] != fc[:, 2])]; v2, f2 = fast_simplification.simplify(vs.astype("f4"), fc.astype("i4"), target_count=350); t = v2[f2].astype(float); t = t[np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) > 1e-7]; suelta[q] = False
             for k in t: TR.append(k[None]); ID.append("modelo"); ZF.append(None); AF.append(None); HO.append(0.06)
     nsu = int(suelta.sum())
-    for t in T[suelta]: TR.append(t[None]); ID.append("modelo"); ZF.append(None); AF.append(None); HO.append(0.02)
+    for t in T[suelta & (np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1) > 1e-7)]: TR.append(t[None]); ID.append("modelo"); ZF.append(None); AF.append(None); HO.append(0.02)
     # ¿se ve? desde donde se camina
     N = json.load(open(src + "/nav.json")); P = np.array(N["p"], float).reshape(-1, 3); OJ = np.concatenate([P + [0, y, 0] for y in (0.9, 1.7, 2.6)] + ([np.array(M["ojos_extra"], float).reshape(-1, 3)] if M.get("ojos_extra") else [])); nor = np.array([np.cross(t[0, 1] - t[0, 0], t[0, 2] - t[0, 0]) for t in TR]); nor /= np.linalg.norm(nor, axis=1)[:, None]
     rng = np.random.default_rng(5); cen = np.array([t.mean((0, 1)) for t in TR]); ar = np.array([np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2 for t in TR]); ve = np.zeros(len(TR), bool); O, D, I = [], [], []
@@ -456,4 +460,4 @@ def modulo(mod, contar=False, ppm=50.0, fuente=None):
     if contar: return antes, tri
     hornear(mod, [TR[i] for i in K], [ZF[i] for i in K], [AF[i] for i in K], [ID[i] for i in K], [HO[i] for i in K], DE[K], nor[K], cen[K], ar[K], [next(z for z in Zs if z["id"] == q) for q in ZI], A, IX, T, U, Zt, IMG, ray, ppm, (M.get("salida") or {}).get("hoja"), RES); print("   listo · %.0f s" % (time.time() - t0), flush=True); return antes, tri
 if __name__ == "__main__":
-    a = sys.argv[1:]; con = "--contar" in a; arg = lambda k, d: a[a.index(k) + 1] if k in a else d; fu, pm = arg("--fuente", None), float(arg("--ppm", 50)); a = [q for i, q in enumerate(a) if not q.startswith("--") and (i == 0 or a[i - 1] not in ("--fuente", "--ppm"))]; S = [modulo(m, con, pm, fu) for m in a]; print("TOTAL %d → %d" % (sum(q[0] for q in S), sum(q[1] for q in S)))
+    a = sys.argv[1:]; con = "--contar" in a; arg = lambda k, d: a[a.index(k) + 1] if k in a else d; fu, pm = arg("--fuente", None), float(arg("--ppm", 47)); a = [q for i, q in enumerate(a) if not q.startswith("--") and (i == 0 or a[i - 1] not in ("--fuente", "--ppm"))]; S = [modulo(m, con, pm, fu) for m in a]; print("TOTAL %d → %d" % (sum(q[0] for q in S), sum(q[1] for q in S)))

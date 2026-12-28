@@ -78,9 +78,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 23, ram: 2048, img: "google_apis" }
-          - { api: 24, ram: 2048, img: "google_apis" }
-          - { api: 24, ram: 1024, img: "google_apis" }
+          - { api: 23, ram: 2048, gpu: host, img: "google_apis" }
+          - { api: 24, ram: 1024, gpu: host, img: "google_apis" }
+          - { api: 24, ram: 2048, gpu: swangle_indirect, img: "google_apis" }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/android }
@@ -93,13 +93,14 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq >/dev/null 2>&1; sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libegl1 libpulse0 >/dev/null 2>&1 || true
           export PATH=$PATH:$ANDROID_SDK_ROOT/cmdline-tools/latest/bin; mkdir -p "$ANDROID_AVD_HOME"
           yes | sdkmanager --install "emulator" "platform-tools" "system-images;android-${{ matrix.api }};${{ matrix.img }};x86" >/dev/null 2>&1 || true
           ls $ANDROID_SDK_ROOT/system-images/* || true
           echo no | avdmanager create avd -f -n viejo -k "system-images;android-${{ matrix.api }};${{ matrix.img }};x86" >/dev/null
           printf 'hw.lcd.width=720\nhw.lcd.height=1280\nhw.lcd.density=320\nhw.ramSize=${{ matrix.ram }}\nhw.gpu.enabled=yes\ndisk.dataPartition.size=6G\nhw.cpu.ncore=4\nvm.heapSize=128\n' >> "$ANDROID_AVD_HOME/viejo.avd/config.ini"
       - name: Instalar, abrir y sacar fotos
-        run: bash tools/android/probar.sh ${{ matrix.ram }}
+        run: bash tools/android/probar.sh ${{ matrix.ram }} ${{ matrix.gpu }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "fotos_${{ matrix.api }}_${{ matrix.ram }}", path: fotos, retention-days: 5 }
+        with: { name: "fotos_${{ matrix.api }}_${{ matrix.ram }}_${{ matrix.gpu }}", path: fotos, retention-days: 5 }

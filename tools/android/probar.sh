@@ -3,11 +3,12 @@
 set -u
 SDK=$ANDROID_SDK_ROOT; ADB=$SDK/platform-tools/adb; PKG=com.webmaletin.extraccionvertical
 mkdir -p fotos
-(cd srv && python3 -m http.server 8000 >/dev/null 2>&1) &
-$SDK/emulator/emulator -avd viejo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -feature GLESDynamicVersion -memory "$1" > fotos/emulador.txt 2>&1 &
+(cd srv && exec python3 -m http.server 8000) > fotos/servidor.txt 2>&1 &
+GPU=${2:-host}; X=""; [ $GPU = host ] && X="xvfb-run -a -s '-screen 0 1280x800x24'"      # host: la placa la hace Mesa por software (SwiftShader 4 no acepta los sombreadores de Godot)
+eval $X $SDK/emulator/emulator -avd viejo -no-window -no-audio -no-boot-anim -no-snapshot -gpu $GPU -feature GLESDynamicVersion -memory "$1" > fotos/emulador.txt 2>&1 &
 timeout 300 $ADB wait-for-device
 for i in $(seq 100); do [ "$($ADB shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
-echo "Android $($ADB shell getprop ro.build.version.release | tr -d '\r') · API $($ADB shell getprop ro.build.version.sdk | tr -d '\r') · $($ADB shell getprop ro.product.cpu.abilist | tr -d '\r') · memoria $1"
+echo "Android $($ADB shell getprop ro.build.version.release | tr -d '\r') · API $($ADB shell getprop ro.build.version.sdk | tr -d '\r') · $($ADB shell getprop ro.product.cpu.abilist | tr -d '\r') · memoria $1 · placa $GPU"
 $ADB shell input keyevent 82; $ADB shell settings put system screen_off_timeout 3600000
 $ADB logcat -c
 $ADB install srv/prueba.apk 2>&1 | tail -2 | tee fotos/instalar.txt
@@ -28,3 +29,16 @@ fi
 vivo && echo "SIGUE ABIERTO AL TERMINAR"
 $ADB logcat -d -v time > fotos/logcat.txt
 grep -E "godot|DEBUG   |AndroidRuntime|FATAL|linker|dlopen" fotos/logcat.txt | grep -viE "chatty" | cut -c1-230 | head -90
+echo "== paquetes servidos"; grep -oE '"GET [^ ]+ [^"]*" [0-9]+' fotos/servidor.txt | sort | uniq -c | head -40; grep -iE "error|opengl|gles" fotos/emulador.txt | cut -c1-200 | head -8
+# las fotos, chiquitas, también en el registro (desde donde se programa no se pueden bajar los adjuntos): cada línea FOTO nombre base64
+pip install -q pillow >/dev/null 2>&1; python3 - <<'P'
+import base64, glob, io
+from PIL import Image
+antes = None
+for f in sorted(glob.glob("fotos/*.png")):
+    try: im = Image.open(f).convert("RGB")
+    except Exception as e: print("sin foto", f, e); continue
+    im.thumbnail((560, 560)); b = io.BytesIO(); im.save(b, "JPEG", quality=45); q = b.getvalue()
+    if q != antes: print("FOTO", f[6:-4], base64.b64encode(q).decode())
+    antes = q
+P

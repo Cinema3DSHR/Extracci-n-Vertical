@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Cierre de dependencias de los autoloads (+ boot): scripts que el motor carga ANTES de montar paquetes de código,
-por lo tanto no se pueden actualizar por paquete (si cambian hace falta APK nueva). Uso: tools/closure.py [--list|--sig]"""
+por lo tanto no se pueden actualizar por paquete (si cambian hace falta APK nueva). Uso: tools/closure.py [--list|--sig|--check]"""
 import re, sys, pathlib, hashlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 cls = {}   # class_name -> path
@@ -23,6 +23,10 @@ while stack:
         if name in cls: stack.append(cls[name])
 if "--list" in sys.argv:
     print("\n".join(sorted(seen)))
+elif "--check" in sys.argv:                    # assets/ no va en el APK: un preload de ahí en un script congelado lo rompe en una instalación nueva (los paquetes todavía no bajaron)
+    mal = [(f, a) for f in sorted(seen) for a in re.findall(r'preload\("res://(assets/[^"]+)"', re.sub(r"#.*", "", (ROOT / f).read_text(errors="ignore")))]
+    for f, a in mal: print("FALLA %s pide %s al arrancar y no está en el APK: usar load()" % (f, a))
+    print("scripts del APK: %d, %d fallas" % (len(seen), len(mal))); sys.exit(bool(mal))
 elif "--sig" in sys.argv:
     h = hashlib.sha256()
     extra = {"project.godot"} | {q.relative_to(ROOT).as_posix() for q in (ROOT / "boot").iterdir() if q.is_file() and q.name != "local_version.json"}

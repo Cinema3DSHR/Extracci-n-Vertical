@@ -95,6 +95,7 @@ func drops(point: Vector3, dir: Vector3, amount: float, speed: float, spread := 
 
 ## (pantalla de carga) Una gota y una mancha de cada clase, a la vista de la cámara; después se borran.
 func calentar(p: Vector3) -> void:
+	HERIDAS.dibujos()
 	_em[0].global_position = p
 	_em[0].restart()
 	_em[0].emitting = true

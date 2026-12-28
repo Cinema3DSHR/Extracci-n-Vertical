@@ -441,7 +441,6 @@ func _rapidas() -> void:
 		salen[c.modo] = int(salen.get(c.modo, 0)) + 1
 	ok(bien and o.cfg() == otro.cfg() and salen.size() == l.size() - 1, "AL AZAR 300 veces: todo aprobado y bajado, sin tocar lo guardado %s" % salen)
 	await _descarga()
-	await _liviano()
 	await _sin_foto()
 	await _sin_datos()
 	for w in [1600, 1280]:
@@ -462,8 +461,7 @@ class Bajador extends Node:
 	var esta := false
 	var instalando := -1.0
 	const DE := preload("res://systems/core/paquetes.gd")      # todas las arenas vienen con MERIDIANO: falta una = faltan todas
-	var sin := ""                                             # con el mapa puesto, el paquete que igual falta (el liviano)
-	func estado(id: String) -> String: return "listo" if esta and id != sin else ("bajando" if actual == DE.de(id) else ("error" if error.has(DE.de(id)) else "falta"))
+	func estado(id: String) -> String: return "listo" if esta else ("bajando" if actual == DE.de(id) else ("error" if error.has(DE.de(id)) else "falta"))
 	func mb(_id: String) -> float: return 118.4
 	func avance() -> float: return 0.43
 	func bajar(id: String) -> void:
@@ -676,39 +674,6 @@ func _guardados() -> void:
 		ok(bien, "guardado %s → %s" % [q[0], [o.modo, o.c()]])
 	DirAccess.remove_absolute(r)                       # y de acá en más, como un juego recién instalado
 	m.menu.ops.cargar()
-
-## EXTRACCIÓN › MAPA LIVIANO: baja su paquete aparte, se guarda y llega a la partida; las rápidas van con el completo.
-func _liviano() -> void:
-	const MOD := preload("res://systems/torre/modulo.gd")
-	var b := Bajador.new()
-	b.esta = true
-	b.sin = "liviano"
-	add_child(b)
-	var de_verdad = m.menu.paquetes
-	m.menu.paquetes = b
-	m.menu.sel.liviano = false
-	m.menu.torre()
-	await _w(5)
-	ok(not m.menu.cfg_actual().liviano and m.menu._jugar.text.strip_edges() == "PREPARAR EQUIPO", "EXTRACCIÓN: de fábrica, el mapa completo")
-	await _tocar(_de(m.menu._panel, func(x): return x is Button and x.text.strip_edges() == "MAPA LIVIANO")[0])
-	await _w(3)
-	var t: String = m.menu._jugar.text.strip_edges()
-	await _tocar(m.menu._jugar)
-	ok(m.menu.cfg_actual().liviano and t.begins_with("BAJAR MAPA") and b.actual == "liviano", "MAPA LIVIANO: si falta, el botón baja sólo ese paquete (%s)" % t)
-	b.sin = ""
-	b.actual = ""
-	b.cambio.emit("liviano")
-	var c := ConfigFile.new()
-	c.load("user://menu.cfg")
-	ok(m.menu._jugar.text.strip_edges() == "PREPARAR EQUIPO" and bool(c.get_value("jugar", "liviano", false)), "y cuando está, se prepara el equipo; queda guardado")
-	MOD.usar_liviano(true)
-	ok(MOD.liviano == MOD.hay_liviano(), "sin el paquete, la partida usa el completo")
-	MOD.usar_liviano(false)
-	ok(not m.menu.ops.cfg().get("liviano", false), "las partidas rápidas, siempre con el completo")
-	m.menu.paquetes = de_verdad
-	m.menu.sel.liviano = false
-	m.menu._guardar()
-	b.queue_free()
 
 ## La pantalla del teléfono (1600×720 lógicos) o la más angosta (1280×720), sin ventana.
 func _pantalla(w: int) -> void:

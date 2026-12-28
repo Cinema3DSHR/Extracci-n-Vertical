@@ -58,8 +58,6 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("solo:"):
 			solo = a.substr(5)
-		elif a == "liviano":                                   # el mismo edificio con caras planas
-			load("res://systems/torre/modulo.gd").usar_liviano(true)
 		else:
 			out = a
 	Profile.set_process(false)

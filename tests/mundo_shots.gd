@@ -7,7 +7,6 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
 	seed(5)
-	load("res://systems/torre/modulo.gd").liviano = OS.get_environment("LIVIANO") != ""      # con las caras planas (tools/mapas/liviano.py)
 	g = GameS.new()
 	g.map_script = load("res://systems/torre/mundo_map.gd")
 	g.map_estilo = "mapa"
@@ -59,7 +58,6 @@ func _ready() -> void:
 		g.hud_layer.visible = false
 		cam.global_position = q[1]
 		cam.look_at(q[2])
-		g.map.una_cara(OS.get_environment("UNA") != "")        # el liviano, sin el lado de atrás de cada cara
 		for _i in 10:
 			for w in g.player.weapons.values():
 				w.visible = false

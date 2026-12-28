@@ -760,25 +760,18 @@ func con_lentes(k: int) -> void:
 			for p in s.puertas:
 				_tenir_puerta(p)
 
-## El sombreador de un sector. Las caras del mapa liviano están ordenadas (tools/mapas/liviano.py): ahí se puede no dibujar el lado de atrás. De fábrica se dibujan los dos, hasta medirlo en el teléfono.
-static var _una := false
+## El sombreador de un sector. Las caras hechas con tools/mapas/liviano.py miran todas para afuera: no se dibuja el lado de atrás (medido en el Z2356: suma siempre). Los autos, el
+## helicóptero, el tren y las puertas son modelos: se dibujan los dos lados.
 static var _una_sh := {}
 func _sombra(s: Inst) -> Shader:
 	var b: Shader = _shx if _con_x else _sh
-	if not _una or not s.mod.una_cara:
+	if not s.mod.una_cara:
 		return b
 	if not _una_sh.has(b):
 		var n := Shader.new()
 		n.code = b.code.replace("cull_disabled", "cull_back")
 		_una_sh[b] = n
 	return _una_sh[b]
-func una_cara(si: bool) -> void:
-	if si == _una:
-		return
-	_una = si
-	for s in insts:
-		for q in s.mats:
-			q[0].shader = _sombra(s)
 
 func _elegir_dibujo() -> void:
 	var x: bool = vision > 0 or haces[0][2] > 0.0 or haces[1][2] > 0.0
