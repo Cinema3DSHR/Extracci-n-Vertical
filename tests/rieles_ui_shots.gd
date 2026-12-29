@@ -1,6 +1,6 @@
 extends Node
 ## Fotos de cómo se arman los rieles y cómo se mira por la segunda mira.
-##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 tests/rieles_ui_shots.tscn -- <carpeta> armeria|hoja|mira|juego1|juego3|inclina [arma] [cuántas] [mira]
+##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 tests/rieles_ui_shots.tscn -- <carpeta> armeria|hoja|mira|juego1|juego3|inclina|lados [arma] [cuántas] [mira]
 const PZ := preload("res://systems/actor/piezas.gd")
 const RI := preload("res://systems/actor/rieles.gd")
 const T := preload("res://systems/inventory/tienda.gd")
@@ -26,6 +26,7 @@ func _ready() -> void:
 		"armeria": await _armeria(arma)
 		"hoja": await _hoja(arma)
 		"mira": await _mira(arma)
+		"lados": await _lados(arma)
 		"inclina": await _inclina(arma)
 		"juego1", "juego3": await _juego(arma, int(a[1].right(1)))
 	get_tree().quit()
@@ -161,3 +162,52 @@ func _inclina(arma: String) -> void:
 			g._lean_val = 0.0
 			g._ads = false
 			for k in 40: await get_tree().process_frame
+
+## 1.ª persona, los dos hombros: nada del arma cambia de costado (perillas de la mira, ventana, láser, letras).
+func _lados(arma: String) -> void:
+	var opt = preload("res://systems/map/c90_options.gd")
+	opt.load_opts()
+	opt.vista = 1
+	var g = preload("res://systems/core/c90_game.gd").new()
+	g.map_script = preload("res://systems/map/laboratorio_map.gd")
+	g.map_estilo = "laboratorio"
+	add_child(g)
+	await get_tree().create_timer(1.0).timeout
+	g.controller.set_physics_process(false)
+	g.hud.oculto = true
+	g.hud._layout()
+	var p = g.player
+	var lz: String = PZ.LASER.get(str(Firearm.all_stats()[arma]["class"]), "")
+	var pz: Dictionary = PZ.limpias(arma, {"mira": _m, "lado": "linterna"})
+	if lz != "": pz = RI.poner(arma, pz, lz, "izq").pz
+	p.dar_arma("primary", arma, pz)
+	p.equip_now("primary")
+	p.global_position = Vector3(37, 0, 15)
+	p.aim_dir = Vector2(-1, 0)
+	p.pitch = 0.0
+	for izq in [false, true]:
+		var l := "izq" if izq else "der"
+		p.shoulder_left = izq
+		g._ads = false
+		await _foto("lados_%s_%s_cadera" % [arma, l], 80)
+		g._ads = true
+		await _foto("lados_%s_%s_mira" % [arma, l], 60)
+		g._ads = false
+		for k in 40: await get_tree().process_frame
+		var w = p.weapon()
+		w.mag = 1
+		w.reserve = 60
+		if str(w.stats.get("class", "")) != "sniper": w.start_reload()
+		var tot := maxf(w.reload_t, 0.1)
+		while w.reloading and 1.0 - w.reload_t / tot < 0.5: await get_tree().process_frame
+		await _foto("lados_%s_%s_recarga" % [arma, l], 1)
+		while w.reloading: await get_tree().process_frame
+		if str(w.stats.get("class", "")) == "sniper":
+			for k in 30: await get_tree().process_frame
+			w.cycle_left = 1.0
+			w.stats.merge({"cycle_sound": ""})
+			p._cycle_len = 1.0
+			for k in 120:
+				if w.cycle_left <= 0.52: break
+				await get_tree().process_frame
+			await _foto("lados_%s_%s_cerrojo" % [arma, l], 1)

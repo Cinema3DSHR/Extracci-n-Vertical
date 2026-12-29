@@ -491,15 +491,15 @@ static func _aparato(id: String, modelo: String) -> Array:
 	if id == "linterna": return [0.0, Vector3(0.025, 0.0, -0.068)]
 	if id == "laser_v": return [PI * 0.5, Vector3(0.022, 0.0135, -0.055)]
 	return [-PI * 0.5, Vector3(0.020, 0.0, -0.0310 if modelo == "laser_e" else -0.0226)]
-## El láser o la linterna en su riel: {x (la pieza), tramo (el pedazo de riel, o null), sale (de dónde sale la luz)}. `espejo` = del otro lado, para la 1.ª persona con el hombro izquierdo.
-static func aparato(arma: String, pz: Dictionary, s: String, espejo := false) -> Dictionary:
+## El láser o la linterna en su riel: {x (la pieza), tramo (el pedazo de riel, o null), sale (de dónde sale la luz)}.
+static func aparato(arma: String, pz: Dictionary, s: String) -> Dictionary:
 	var riel := donde(arma, pz, s)
 	var l := _lista(arma, pz, riel, s)
 	var i := _cero(arma, pz, riel, l) + int(puesto(pz)[s][1])
 	var e := _entra(arma, pz, s, riel, l, i)
 	var v := float(l[1][clampi(i, 0, (l[1] as Array).size() - 1)])
 	var pie := Vector3(0, v, _z(l, i)) if riel == "aba" else Vector3(v, float(l[2]), _z(l, i))
-	return _en(pz, s, "der" if espejo and riel == "izq" else ("izq" if espejo and riel == "der" else riel), pie * (Vector3(-1, 1, 1) if espejo else Vector3.ONE), float(e.get("z", pie.z)), int(l[3]) == 1)
+	return _en(pz, s, riel, pie, float(e.get("z", pie.z)), int(l[3]) == 1)
 static func _en(pz: Dictionary, s: String, riel: String, pie: Vector3, z: float, dientes: bool) -> Dictionary:
 	var md := str(P().ficha(str(pz[s])).get("m", pz[s]))
 	var a := _aparato(str(pz[s]), md)

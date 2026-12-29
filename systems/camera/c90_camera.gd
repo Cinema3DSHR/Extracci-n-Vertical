@@ -245,7 +245,7 @@ var orden_mira := -1
 ## Botón 2.ª MIRA. Si la de 45° está del lado del otro hombro, primero hay que cambiarlo: devuelve true y lo hace la partida.
 func otra_mira() -> bool:
 	var w = target.weapon()
-	if not PZ.tiene_dos(w):
+	if not primera or not PZ.tiene_dos(w):
 		return false
 	orden_mira = 0 if PZ.con_segunda(PZ.mira_de(w), _lejos) else 1
 	var c := PZ.canto(w)
@@ -262,7 +262,9 @@ func _medir_lejos(on: bool) -> void:
 		_dist = 90.0 if h.is_empty() else global_position.distance_to(h.position)
 		_lejos = _dist
 	if on and target.has_method("weapon"):
-		_lejos = PZ.elige(target.weapon(), _dist, orden_mira, _hombro_de())
+		if not primera:                                              # dueño 29/12/2026: en 3.ª persona se apunta con el láser; la segunda no sirve y trababa el hombro al inclinarse
+			orden_mira = -1
+		_lejos = PZ.elige(target.weapon(), _dist, orden_mira if primera else 0, _hombro_de())
 	elif _apunto and orden_mira >= 0 and PZ.mira_de(target.weapon() if target.has_method("weapon") else null).has("lente"):
 		orden_mira = -1                                              # la próxima vez vuelve a elegir sola; con dos puntos rojos se queda en la que elegiste
 	_apunto = on

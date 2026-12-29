@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.99.27 El arma ya no se da vuelta en el hombro izquierdo; en 3.ª persona, sólo la mira principal (29/12/2026)
+Dueño: «cuando me inclino para la izquierda, él se cambia… todos los aparatos de puntería se invierten… queda fijo ahí»; «en tercera persona siempre se usa el láser… tiene que quedar únicamente la primera mira».
+- **1.ª persona, hombro izquierdo: se reflejan la postura y los brazos, no el arma** (`brazos_1p.gd › _derecha`). Perillas de la mira, ventana, palanca, letras, láser, linterna y placa a 45° quedan en su costado de verdad, también con el cargador en la mano. Reemplaza al
+  arreglo pieza por pieza que tenían el láser y la linterna (`costado`, `laser_i`), que se sacó.
+- **De paso se corrigió el zoom:** con el arma en el hombro izquierdo, la imagen adentro de la lente salía espejada (lo de la izquierda se veía a la derecha) y el telémetro con los números al revés.
+- **La vaina salta siempre por la derecha del arma** y **la palanca del cerrojo la mueve la mano derecha** aunque el fusil esté en el hombro izquierdo.
+- **3.ª persona: sin segunda mira.** No sale el botón 2.ª MIRA, el fusil no se inclina a 45° y, al inclinarte a la izquierda, cambia de hombro y la cámara acompaña. En 1.ª todo sigue como en la 0.99.26.
+- Prueba: `tests/rieles.tscn`; fotos: `tests/rieles_ui_shots.tscn -- <carpeta> lados`.
+- **Se actualiza solo.** **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.26 La segunda mira no se pierde al inclinarte (29/12/2026)
 Dueño: «si activo la segunda mira no me deja inclinarme a la izquierda… me deja pero se cambia. Yo creo que se debería usar como quieras».
 - **Con la mira de 45° en uso te inclinás para los dos lados y seguís mirando por ella.** Antes, inclinarse para el otro lado pasaba el fusil de hombro y volvía a la principal. Ahora manda la mira (`c90_actor.gd › lado_mira`).

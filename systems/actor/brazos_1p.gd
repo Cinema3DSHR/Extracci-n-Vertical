@@ -427,7 +427,7 @@ func _armar(w: Firearm) -> Dictionary:
 		_preparar(vidrio)
 		n.add_child(vidrio)
 	var r := {"n": n, "movil": movil, "carg": carg, "n_carg": pa.carg, "tambor": tambor, "mats": mats, "sin": false, "parte": str(pt.get("tipo", "")), "viaje": float(pt.get("viaje", 0.0)), "caja": caja,
-		"grip": f.grip, "boca": f.muzzle + (pa.boca as Vector3), "fondo": f.butt + (pa.fondo as Vector3), "apoyo": f.support, "mira": Vector3(s0[0], s0[1], s0[2]), "ajuste": aj, "ojo": ojo, "vis": fm, "luz": pa.get("luz"), "piezas": pa.n, "costado": pa.costado, "laser_i": pa.laser_i, "mano": 1.0,
+		"grip": f.grip, "boca": f.muzzle + (pa.boca as Vector3), "fondo": f.butt + (pa.fondo as Vector3), "apoyo": f.support, "mira": Vector3(s0[0], s0[1], s0[2]), "ajuste": aj, "ojo": ojo, "vis": fm, "luz": pa.get("luz"), "piezas": pa.n, 
 		"clase": clase, "pistola": f.is_pistol or clase == "pistol", "telescopio": clase in ["sniper", "dmr"] and not bool(aj.get("sin_telescopio", false)) if fm.is_empty() else bool(fm.get("grande", false)), "lente": vidrio, "laser": pa.laser,
 		"mira2": pa.mira2, "ojo2": clampf(ojo0 - (pa.mira2 as Vector3).z, 0.13, 0.42) if pa.mira2 != null else 0.0,
 		"ret": str(fm.get("ret", "")) if not fm.is_empty() else ("punto" if bool(aj.get("punto", false)) else "")}
@@ -522,7 +522,7 @@ func boca() -> Vector3:
 func sale_laser() -> Vector3:              ## el vidrio del aparato láser
 	if _a.is_empty() or _a.laser == null:
 		return boca()
-	return al_mundo(wx * (_a.laser_i if _lado < 0.0 and _a.laser_i != null else _a.laser) as Vector3)
+	return al_mundo(wx * (_derecha() * (_a.laser as Vector3)))
 func apunta_bien() -> bool:                 ## el cañón mira al centro (no corriendo, ni recargando, ni bajando el arma)
 	return activo and not _a.is_empty() and _baja < 0.05 and _corre < 0.15 and _rec.is_empty() and _golpe_t < 0.0 and _cambio <= 0.0
 
@@ -561,7 +561,7 @@ func _brillo(v: float) -> void:
 			if q[j] != null:
 				q[j].set_shader_parameter("destello", v)
 
-## La vaina salta por la derecha del cajón (6 que se reusan).
+## La vaina salta por la derecha del cajón, también desde el hombro izquierdo (6 que se reusan).
 func _vaina() -> void:
 	if _vainas.size() < 6:
 		var mi := MeshInstance3D.new()
@@ -578,12 +578,12 @@ func _vaina() -> void:
 		_vainas.append({"n": mi, "t": 9.0, "v": Vector3.ZERO, "g": Vector3.ZERO})
 	_vaina_i = (_vaina_i + 1) % _vainas.size()
 	var v: Dictionary = _vainas[_vaina_i]
-	var p: Vector3 = (_a.boca as Vector3).lerp(_a.fondo, 0.30 if _a.pistola else 0.46) + Vector3(0.012, 0.004, 0)
+	var p: Vector3 = (_a.boca as Vector3).lerp(_a.fondo, 0.30 if _a.pistola else 0.46) + Vector3(0.012 * _lado, 0.004, 0)
 	if _a.pistola:
 		p.z = (_a.grip as Vector3).z - 0.035
 	v.n.transform = Transform3D(wx.basis * Basis(Vector3.RIGHT, PI * 0.5), wx * p)
 	v.t = 0.0
-	v.v = wx.basis * Vector3(randf_range(1.3, 2.0), randf_range(0.7, 1.3), randf_range(0.1, 0.6))
+	v.v = wx.basis * Vector3(randf_range(1.3, 2.0) * _lado, randf_range(0.7, 1.3), randf_range(0.1, 0.6))
 	v.g = Vector3(randf_range(-20, 20), randf_range(-14, 14), randf_range(-20, 20))
 	v.n.visible = true
 
@@ -665,7 +665,7 @@ func _process(dt: float) -> void:
 
 ## CAMBIO DE HOMBRO (dueño 24/12/2026: «las manos cambian de agarre: la izquierda pasa al agarre de la derecha y la derecha al revés»). El arma cruza por delante
 ## del pecho y las manos se la pasan sin soltarla nunca las dos: la que disparaba deja la empuñadura y va al guardamano; recién ahí la de apoyo lo deja y toma la
-## empuñadura. A la mitad se da vuelta el espejo (_esp): desde ese momento el arma «de zurdo» es la misma de siempre reflejada y cada mano ya es la otra.
+## empuñadura. A la mitad se da vuelta el espejo (_esp): desde ese momento la postura es la de siempre reflejada y cada mano ya es la otra.
 ## Con una recarga, el cerrojo o un culatazo en curso espera a que terminen.
 func _hombro(w: Firearm, dt: float) -> void:
 	var quiere := -1.0 if jugador._sh_left else 1.0
@@ -681,10 +681,11 @@ func _hombro(w: Firearm, dt: float) -> void:
 			_cambio = 0.0
 	_lado = _de_lado if _cambio < 0.5 else -_de_lado
 	_esp.scale = Vector3(_lado, 1, 1)
-	if not _a.is_empty() and float(_a.get("mano", 1.0)) != _lado:         # el láser y la linterna no se reflejan: quedan del lado en que están puestos
-		_a.mano = _lado
-		for q in _a.costado:
-			(q[0] as Node3D).transform = q[1] if _lado > 0.0 else q[2]
+
+## Dueño 29/12/2026: «el regulador de la mira… si te cambia de lado aparece del lado de la derecha; no es así, queda fijo». En el hombro izquierdo se reflejan la postura y los
+## brazos, no el arma: su malla se da vuelta otra vez adentro del espejo y cada cosa (perillas, ventana, láser, letras) queda en el costado que le toca.
+func _derecha() -> Transform3D:
+	return ESPEJO if _lado < 0.0 else Transform3D.IDENTITY
 
 ## Las dos manos durante el cambio, en el espacio del arma y como si fueran derechas: [la que disparaba, la de apoyo]. `s`, `l` = agarres de la empuñadura y del guardamano.
 func _manos_cambio(s: Array, l: Array) -> Array:
@@ -753,7 +754,7 @@ func _posturas() -> Array:
 		cad = Vector3(aj.cadera[0], aj.cadera[1], aj.cadera[2])
 	var bc := Basis.from_euler(giro * PI / 180.0)
 	var x_cad := Transform3D(bc, cad - bc * g)
-	var x_mir := Transform3D(Basis(), Vector3(0, 0, -float(_a.ojo)) - (_a.mira as Vector3))
+	var x_mir := Transform3D(Basis(), Vector3(0, 0, -float(_a.ojo)) - _derecha() * (_a.mira as Vector3))
 	if _seg > 0.0:                                                    # la segunda mira: la de arriba o, inclinando el fusil para el lado de la otra mano, la de 45°
 		var b2 := Basis(Vector3.BACK, PI * 0.25 * absf(float((_a.vis as Dictionary).get("canto", 0.0))))
 		x_mir = _mezcla(x_mir, Transform3D(b2, Vector3(0, 0, -float(_a.ojo2)) - b2 * (_a.mira2 as Vector3)), _suave(_seg))
@@ -821,7 +822,7 @@ func _con_arma(w: Firearm, bj: float, dt: float) -> void:
 		var bg := Basis.from_euler(Vector3(0.10, 0.0, 0.0) * arco * (1.0 - ka * 0.8))
 		x = Transform3D(bg * x.basis, c + bg * (x.origin - c) + Vector3(0.0, -0.022, 0.035) * arco * (1.0 - ka * 0.7))
 	wx = x
-	_a.n.transform = x
+	_a.n.transform = x * _derecha()
 	_a.n.visible = _mira == null or not _mira.visible
 	# ---- manos
 	var esp_x := ESPEJO * x * ESPEJO
@@ -963,7 +964,7 @@ func _recarga(w: Firearm, k: float, res: Dictionary) -> bool:
 					o.visible = false
 			else:
 				_a.carg.visible = fuera
-				_a.carg.transform = cx
+				_a.carg.transform = cx * _derecha()
 		elif not gen:
 			_a.carg.visible = false
 		if k < saca[0]:
@@ -1064,10 +1065,14 @@ func _ciclo(_w: Firearm, c: float, res: Dictionary) -> void:
 		res.o = Vector3(-0.012, -0.006, 0.012) * e * (1.0 - apuntar)
 		res.r = Vector3(2.0, 3.0, 9.0) * G * e * (1.0 - apuntar)
 		var g: Vector3 = _a.grip
-		res.de = func(ag: Array, x: Transform3D) -> Array:
+		var cerrojo := func(ag: Array, x: Transform3D) -> Array:
 			var h := g + Vector3(0.050, 0.062, -0.045)
 			var en := func(p: Vector3, ci: float) -> Array: return _libre(x * (p + Vector3(0.040, -0.052, 0.062)), x.basis * Vector3(-0.42, 0.52, -0.74), x.basis * Vector3(-0.85, 0.25, 0.45), ci)
 			return _camino([[0.0, ag], [0.22, en.call(h, 0.45)], [0.36, en.call(h + Vector3(0, 0.022, 0), 0.5)], [0.52, en.call(h + Vector3(0, 0.022, 0.075), 0.5)], [0.68, en.call(h + Vector3(0, 0.022, 0), 0.5)], [0.80, en.call(h, 0.45)], [1.0, ag]], c)
+		if _lado < 0.0:                                                # del hombro izquierdo la palanca sigue a la derecha del arma: la mueve la mano de apoyo, que es la derecha
+			res.iz = func(sup: Array, _x: Transform3D, ex: Transform3D) -> Array: return cerrojo.call(sup, ex)
+		else:
+			res.de = cerrojo
 
 ## Culatazo / golpe con la pistola: se recoge, cruza y vuelve. Pega a los 0,45 (c90_actor).
 func _culatazo(k: float, res: Dictionary) -> void:
@@ -1365,7 +1370,7 @@ func _por_la_lente() -> void:
 	_lupa.mirar(camara, float(f.get("h", LUPA_H)), aumento_lente(), Opt.fov_1p)
 	var m := l.material_override as ShaderMaterial
 	var c: Vector3 = wx * (l.position as Vector3)
-	var des := Vector2(c.x, c.y) / maxf(-c.z, 0.01) * FOCO / float(f.get("h", LUPA_H))
+	var des := Vector2(c.x * _lado, c.y) / maxf(-c.z, 0.01) * FOCO / float(f.get("h", LUPA_H))
 	m.set_shader_parameter("k", smoothstep(0.35, 0.85, apuntar))
 	m.set_shader_parameter("corre", des * 0.8)
 	if str(f.ret) == "balis":

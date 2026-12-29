@@ -405,9 +405,7 @@ static func _en_arma(mi: Node3D, w: Node) -> Transform3D:
 		p = p.get_parent()
 	return x
 
-const DEL_OTRO := Vector3(-1, 1, 1)
-## Las piezas de `pz` acomodadas en el espacio del arma. `costado` = las que van a un lado ([nodo, su lugar, su lugar con el arma en espejo]): en 1.ª persona, con el
-## hombro izquierdo el arma se dibuja reflejada y el láser o la linterna tienen que seguir viéndose del lado en que están puestos (`laser_i` = el rayo, ídem).
+## Las piezas de `pz` acomodadas en el espacio del arma.
 ## El rayo sale del vidrio del aparato (dueño: «saliendo de su láser, no de la boca del cañón»): en las armas largas, acostado contra el costado izquierdo del
 ## guardamanos, donde midió tools/piezas/laser.py; en las pistolas, colgado abajo (con la linterna de pistola puesta, sale de la misma linterna).
 ##  {n, boca, fondo (cuánto se corren), mira (centro del visor), mira2 (el punto rojo de una doble), laser (de dónde sale el rayo)}
@@ -423,15 +421,13 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 	var cg := Node3D.new()                                                  # lo que sale con el cargador al recargar
 	cg.name = "Cargador"
 	n.add_child(cg)
-	var r := {"n": n, "boca": Vector3.ZERO, "fondo": Vector3.ZERO, "mira": null, "mira2": null, "laser": null, "f": {}, "carg": cg, "costado": [], "laser_i": null}
+	var r := {"n": n, "boca": Vector3.ZERO, "fondo": Vector3.ZERO, "mira": null, "mira2": null, "laser": null, "f": {}, "carg": cg}
 	if m.is_empty():
 		return r
-	var pone := func(modelo: String, x: Transform3D, zurdo = null) -> void:
+	var pone := func(modelo: String, x: Transform3D) -> void:
 		var o := EQUIPO.objeto(modelo, primera)
 		if o == null:
 			return
-		if primera and zurdo is Transform3D:
-			r.costado.append([o, x, zurdo])
 		o.transform = x
 		if not primera:
 			o.visibility_range_end = 24.0                                # de lejos no se distinguen: no se dibujan
@@ -488,12 +484,11 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 			var canto := float(f.get("canto", 0.0))
 			if canto == 0.0:
 				pone.call(md2, Transform3D(Basis(), Vector3(0, y + float(f.lomo[0]), mz + float(f.lomo[1]))))
-			else:                                                        # a 45°: en 1.ª persona con el arma en espejo, del otro lado de la malla para seguir en su costado de verdad
+			else:
 				var a := RI.placa(arma, pz, canto, float(s2.alto))
-				var b := RI.placa(arma, pz, -canto, float(s2.alto))
-				pone.call("mont45", a.placa, b.placa)
-				pone.call(md2, a.mira, b.mira)
-				r.mira2 = (a if canto > 0.0 else b).ojo                    # siempre a la derecha de la malla: es el único lado que se puede usar inclinando
+				pone.call("mont45", a.placa)
+				pone.call(md2, a.mira)
+				r.mira2 = (a.ojo as Vector3) * Vector3(canto, 1, 1)         # del lado de la mano que dispara: la izquierda se usa desde el hombro izquierdo, en espejo
 		if pz.get("laser", "") == "laser_s" and RI.donde(arma, pz, "laser") == "enc" and ficha(str(pz.mira)).has("lomo"):
 			var lm: Array = ficha(str(pz.mira)).lomo
 			var a := RI.encima(pz, Vector3(0, y + float(lm[0]), mz + float(lm[1])))
@@ -516,15 +511,13 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 		if not pz.has(s) or not elegido.has(s) or elegido[s][0] == "enc":
 			continue
 		var a := RI.aparato(arma, pz, s)
-		var b := RI.aparato(arma, pz, s, true) if primera and elegido[s][0] != "aba" else {}
 		if a.tramo != null:
-			pone.call("tramo", a.tramo, b.get("tramo"))
-		pone.call(a.m, a.x, b.get("x"))
+			pone.call("tramo", a.tramo)
+		pone.call(a.m, a.x)
 		if s == "lado":
 			r.luz = a.sale
 		else:
 			r.laser = a.sale
-			r.laser_i = b.get("sale")
 	if pz.has("lado") and not elegido.has("lado"):
 		if pz.lado == "linterna_p":
 			pone.call("linterna_p", Transform3D(Basis(), Vector3(0, float(m.abajo[0]) + 0.002, float(m.abajo[1]))))
@@ -533,23 +526,20 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 		else:
 			var q: Array = m.lado
 			var o := Vector3(float(q[0]) - 0.001, float(q[1]), float(q[2]))
-			pone.call("linterna", Transform3D(Basis(), o), Transform3D(Basis(Vector3.BACK, PI), o * DEL_OTRO))
+			pone.call("linterna", Transform3D(Basis(), o))
 			r.luz = Vector3(float(q[0]) + 0.024, float(q[1]), float(q[2]) - 0.068)
 	if pz.has("laser") and not elegido.has("laser"):
 		var md := str(ficha(str(pz.laser)).get("m", pz.laser))
 		if pz.laser == "laser_v":                                          # el de fusil es grande: acostado contra el costado izquierdo (arriba taparía la mira)
 			var q: Array = m.lado
 			var o := Vector3(-float(q[0]) + 0.004, float(q[1]), float(q[2]))
-			pone.call(md, Transform3D(Basis(Vector3.BACK, PI * 0.5), o), Transform3D(Basis(Vector3.BACK, -PI * 0.5), o * DEL_OTRO))
+			pone.call(md, Transform3D(Basis(Vector3.BACK, PI * 0.5), o))
 			r.laser = Vector3(-float(q[0]) - 0.018, float(q[1]) - 0.0135, float(q[2]) - 0.055)
-			r.laser_i = (r.laser as Vector3) * DEL_OTRO + Vector3(0, 0.027, 0)
 		elif int(m.laser[3]) == 0:
 			var q: Array = m.laser
-			var d := float(m.get("laser_d", -float(q[0])))
 			var ad := 0.0310 if md == "laser_e" else 0.0226
-			pone.call(md, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(float(q[0]) + 0.001, float(q[1]), float(q[2]))), Transform3D(Basis(Vector3.BACK, PI * 0.5), Vector3(d - 0.001, float(q[1]), float(q[2]))))
+			pone.call(md, Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3(float(q[0]) + 0.001, float(q[1]), float(q[2]))))
 			r.laser = Vector3(float(q[0]) - 0.0190, float(q[1]), float(q[2]) - ad)
-			r.laser_i = Vector3(d + 0.0190, float(q[1]), float(q[2]) - ad)
 		elif pz.get("lado", "") == "linterna_p":
 			r.laser = r.luz
 		else:

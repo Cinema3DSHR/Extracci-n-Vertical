@@ -448,7 +448,7 @@ func _process(dt: float) -> void:
 		camera.apuntar = (_ads or (Opt.fire_mira and _tira_t > 0.0) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not player.is_dead()
 		player.apunta_mira = camera.aim_k
 		var c45 := PZ.canto(player.weapon())
-		player.lado_mira = c45 if camera.orden_mira == 1 or (camera.apuntar and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos)) else 0.0
+		player.lado_mira = c45 if (camera.primera and camera.orden_mira == 1) or (camera.apuntar and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos)) else 0.0
 		player.canto = c45 if camera.apuntar and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos) else 0.0
 		SEGUN.mirar(camera, player)
 	if player and is_instance_valid(player):
@@ -677,7 +677,7 @@ func _update_ctx() -> void:
 	hud.marcar("ads", camera.apuntar)
 	hud.contexto("laser", "laser" if player.weapon() != null and player.weapon().stats.has("pz_laser") else "", "LÁSER")      # sólo si el arma lleva láser
 	hud.marcar("laser", Settings.laser)
-	var dos: bool = camera.apuntar and PZ.tiene_dos(player.weapon())
+	var dos: bool = camera.primera and camera.apuntar and PZ.tiene_dos(player.weapon())
 	hud.contexto("mira2", "mira" if dos else "", "2.ª MIRA")
 	hud.marcar("mira2", dos and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos))
 	hud.contexto("linterna", "linterna" if torre != null and player.weapon() != null and player.weapon().stats.has("pz_luz") else "", "LINTERNA")

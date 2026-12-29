@@ -38,7 +38,7 @@ func _peor(que: String) -> void:
 	print("%s: peor desfase %.1f px en %d cuadros%s" % [que, peor, vistos, "   FALLA" if peor > TOPE else ""])
 	vistos = 0
 
-## En las 71 armas: el punto de donde sale el haz (los dos lados) tiene que estar sobre el vidrio del aparato que se dibuja, a menos de 1,2 cm de su malla.
+## En las 71 armas: el punto de donde sale el haz tiene que estar sobre el vidrio del aparato que se dibuja, a menos de 1,2 cm de su malla.
 func _vidrios() -> void:
 	var n := 0
 	var lejos := 0.0
@@ -47,28 +47,24 @@ func _vidrios() -> void:
 		var pz: Dictionary = PZ.limpias(id, {"laser": PZ.LASER.get(clase, "")})
 		if not pz.has("laser"):
 			continue
-		for esp in [false, true]:
-			var a: Dictionary = PZ.armar(id, pz, true)
-			if esp:                                                       # en el hombro izquierdo las piezas de costado van al otro lado
-				for c in a.costado:
-					(c[0] as Node3D).transform = c[2]
-			var punto = a.laser_i if esp and a.laser_i != null else a.laser
-			var d := INF
-			for mi in (a.n as Node3D).find_children("*", "MeshInstance3D", true, false):
-				var x: Transform3D = mi.transform
-				var q: Node = mi.get_parent()
-				while q != a.n and q is Node3D:
-					x = q.transform * x
-					q = q.get_parent()
-				for s in mi.mesh.get_surface_count():
-					for v in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
-						d = minf(d, (x * v).distance_to(punto))
-			n += 1
-			lejos = maxf(lejos, d)
-			if d > 0.012:
-				fallas += 1
-				print("%s%s: el haz nace a %.1f mm del aparato   FALLA" % [id, " espejado" if esp else "", d * 1000.0])
-			(a.n as Node).free()
+		var a: Dictionary = PZ.armar(id, pz, true)
+		var punto = a.laser
+		var d := INF
+		for mi in (a.n as Node3D).find_children("*", "MeshInstance3D", true, false):
+			var x: Transform3D = mi.transform
+			var q: Node = mi.get_parent()
+			while q != a.n and q is Node3D:
+				x = q.transform * x
+				q = q.get_parent()
+			for s in mi.mesh.get_surface_count():
+				for v in mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]:
+					d = minf(d, (x * v).distance_to(punto))
+		n += 1
+		lejos = maxf(lejos, d)
+		if d > 0.012:
+			fallas += 1
+			print("%s: el haz nace a %.1f mm del aparato   FALLA" % [id, d * 1000.0])
+		(a.n as Node).free()
 	print("VIDRIO DEL LÁSER: %d aparatos, el peor a %.1f mm de su malla" % [n, lejos * 1000.0])
 	if n < 40:
 		fallas += 1

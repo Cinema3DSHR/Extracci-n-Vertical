@@ -183,30 +183,27 @@ func _encimadas(largas: Array) -> void:
 				if q[0] != "" and pz.has("mira"):
 					var r: Dictionary = RI.poner(a, pz, q[0], q[1])
 					if r.no == "": pz = r.pz
-			for esp in [false, true]:
-				var arm: Dictionary = PZ.armar(a, pz, true)
-				if esp:
-					for q in arm.costado: (q[0] as Node3D).transform = q[2]
-				var l: Array = arm.n.get_children().filter(func(o): return o is Node3D and o.name != "Cargador")
-				var apar := []
-				for o in l: apar.append(o)
-				for i in apar.size():
-					for j in apar.size():
-						if i != j and not (_de_arriba(apar[i]) and _de_arriba(apar[j])):      # la mira, su riel, la placa y la chica encajan una en otra: eso se mira en las fotos
-							n += 1
-							var d := _adentro(apar[i], apar[j])
-							if d > 0.0065: mal2.append([a, pz.get("rieles", ""), esp, i, j, snappedf(d * 1000.0, 0.1)])
-				for q in ["laser", "luz"]:
-					var p = arm.get("laser_i") if q == "laser" and esp and arm.get("laser_i") != null else arm.get(q)
-					if p == null or (esp and q == "luz"): continue
-					var d := INF
-					for o in apar:
-						if (o.transform * (_nube(o)[1] as AABB)).grow(0.02).has_point(p):
-							for v in _nube(o)[0]: d = minf(d, (o.transform * v).distance_to(p))
-					if d > 0.013: lejos.append([a, pz.get("rieles", ""), q, esp, snappedf(d * 1000.0, 0.1)])
-				arm.n.free()
+			var arm: Dictionary = PZ.armar(a, pz, true)
+			var l: Array = arm.n.get_children().filter(func(o): return o is Node3D and o.name != "Cargador")
+			var apar := []
+			for o in l: apar.append(o)
+			for i in apar.size():
+				for j in apar.size():
+					if i != j and not (_de_arriba(apar[i]) and _de_arriba(apar[j])):      # la mira, su riel, la placa y la chica encajan una en otra: eso se mira en las fotos
+						n += 1
+						var d := _adentro(apar[i], apar[j])
+						if d > 0.0065: mal2.append([a, pz.get("rieles", ""), i, j, snappedf(d * 1000.0, 0.1)])
+			for q in ["laser", "luz"]:
+				var p = arm.get(q)
+				if p == null: continue
+				var d := INF
+				for o in apar:
+					if (o.transform * (_nube(o)[1] as AABB)).grow(0.02).has_point(p):
+						for v in _nube(o)[0]: d = minf(d, (o.transform * v).distance_to(p))
+				if d > 0.013: lejos.append([a, pz.get("rieles", ""), q, snappedf(d * 1000.0, 0.1)])
+			arm.n.free()
 	ok(mal2.is_empty(), "%d pares de piezas: ninguna metida adentro de otra %s (%d)" % [n, mal2.slice(0, 10), mal2.size()])
-	ok(lejos.is_empty(), "el rayo y la luz nacen en su aparato, de los dos lados %s (%d)" % [lejos.slice(0, 8), lejos.size()])
+	ok(lejos.is_empty(), "el rayo y la luz nacen en su aparato %s (%d)" % [lejos.slice(0, 8), lejos.size()])
 
 # ------------------------------------------------------------------------------------------------ comprar, mover y guardar
 
@@ -263,6 +260,9 @@ func _partida() -> void:
 
 ## Dueño 29/12/2026: «si activo la segunda mira… me deja inclinarme pero se cambia». Con la de 45° en uso se inclina para los dos lados sin perderla.
 func _inclinado(g, p) -> void:
+	var opt = preload("res://systems/map/c90_options.gd")
+	var vista: int = opt.vista
+	opt.vista = 1
 	g.controller.set_physics_process(false)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		e.queue_free()
@@ -300,6 +300,37 @@ func _inclinado(g, p) -> void:
 		g._ads = false
 		await espera.call()
 		ok(p.lado_mira == 0.0, "%s: al soltar queda libre" % RI.NOMBRE[q[0]])
+	# en el hombro izquierdo el arma no se refleja: láser a la izquierda y linterna a la derecha de la pantalla desde los dos hombros
+	p.dar_arma("primary", "m4a1", {"mira": "mira_prisma", "laser": "laser_v", "lado": "linterna"})
+	p.equip_now("primary")
+	for izq in [false, true]:
+		p.shoulder_left = izq
+		await espera.call()
+		var b = g.brazos
+		var cam: Node3D = g.camera
+		var lx: float = (cam.global_transform.affine_inverse() * b.sale_laser()).x - (cam.global_transform.affine_inverse() * b.boca()).x
+		var gira: float = b._a.n.global_basis.determinant()
+		ok(b._lado == (-1.0 if izq else 1.0) and gira > 0.0 and lx < 0.0, "hombro %s: el arma se ve derecha y el láser sigue a su izquierda (%.1f cm)" % ["izquierdo" if izq else "derecho", lx * 100.0])
+	# 3.ª persona: sólo la mira principal
+	opt.vista = 3
+	p.shoulder_left = false
+	for q in ["dd", "di"]:
+		p.dar_arma("primary", "m4a1", RI.poner("m4a1", {"mira": "mira_prisma"}, "mira_resp", q).pz)
+		p.equip_now("primary")
+		g.camera.orden_mira = 1                                      # venía usando la segunda en 1.ª
+		g._ads = true
+		var mal := []
+		for l in [0.0, -1.0, 1.0, -1.0]:
+			g._lean_val = l
+			await espera.call()
+			g._boton("mira2")
+			await espera.call()
+			if ve.call() or p.canto != 0.0 or p.lado_mira != 0.0 or g.hud.buttons["mira2"].get_meta("sirve", false) or (l != 0.0 and p._sh_left != (l < 0.0)): mal.append([l, ve.call(), p.canto, p.lado_mira, p._sh_left])
+		ok(mal.is_empty(), "%s en 3.ª persona: ni botón ni segunda mira, y al inclinarse cambia de hombro %s" % [RI.NOMBRE[q], mal])
+		g._lean_val = 0.0
+		g._ads = false
+		await espera.call()
+	opt.vista = vista
 
 func _pantallas() -> void:
 	for a in ["m4a1", "mp7", "sniper_1", "m1911"]:
