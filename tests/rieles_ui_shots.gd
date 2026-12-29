@@ -211,3 +211,15 @@ func _lados(arma: String) -> void:
 				if w.cycle_left <= 0.52: break
 				await get_tree().process_frame
 			await _foto("lados_%s_%s_cerrojo" % [arma, l], 1)
+	# 3.ª persona con las dos miras puestas: recto e inclinado a los dos lados
+	if RI.tiene(arma):
+		opt.vista = 3
+		g.hud.oculto = false
+		g.hud._layout()
+		p.dar_arma("primary", arma, RI.poner(arma, {"mira": _m}, "mira_resp", "dd").pz)
+		p.equip_now("primary")
+		p.shoulder_left = false
+		g._ads = true
+		for l in [["recto", 0.0], ["izq", -1.0], ["der", 1.0]]:
+			g._lean_val = l[1]
+			await _foto("lados_%s_3a_%s" % [arma, l[0]], 90)
