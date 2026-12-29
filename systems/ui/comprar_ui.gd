@@ -7,6 +7,7 @@ extends Control
 const K := preload("res://systems/ui/kit_ui.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
+const EQUIPO := preload("res://systems/actor/equipo.gd")
 const AN := 640.0
 
 static var _abierta: WeakRef
@@ -200,7 +201,7 @@ func _pinta_total() -> void:
 func _foto(c: Control) -> void:
 	var r := Rect2(Vector2.ZERO, c.size)
 	if d.has("tela"):
-		var tx: Texture2D = load("res://assets/equipo/camo_%s.webp" % d.tela)
+		var tx: Texture2D = EQUIPO.dibujo(d.tela)
 		c.draw_texture_rect_region(tx, r, Rect2(0, 0, 330, 330.0 * r.size.y / r.size.x))
 	elif d.has("e"):
 		RUI.pinta_objeto(c, r, d.e)

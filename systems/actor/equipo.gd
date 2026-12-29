@@ -46,6 +46,13 @@ static func color_al_azar(rng: RandomNumberGenerator) -> String:
 static func tiene_tela(t: String) -> bool:
 	return int(telas().telas[t].precio) == 0 or Profile.selected.has("tela_" + t)
 
+## El dibujo de una tela para los menús. Se guarda: el que sólo se pedía al dibujar se soltaba enseguida y quedaba un cuadro blanco.
+static var _dib := {}
+static func dibujo(t: String) -> Texture2D:
+	if not _dib.has(t):
+		_dib[t] = load("res://assets/equipo/camo_%s.webp" % t)
+	return _dib[t]
+
 ## Tela del uniforme ("" = el original del operador). Las telas compradas sirven para todo: traje, chaleco, casco, mochila y cinturón.
 static func traje() -> String:
 	var t := str(Profile.selected.get("traje", ""))

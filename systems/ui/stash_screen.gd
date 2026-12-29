@@ -86,7 +86,7 @@ class Puesto extends Control:
 		if lugar == "traje":
 			var t := str(e.get("id", ""))
 			if t != "":
-				draw_texture_rect_region(load("res://assets/equipo/camo_%s.webp" % t), r, Rect2(0, 0, 330, 330.0 * size.y / size.x), Color(0.8, 0.8, 0.8))
+				draw_texture_rect_region(EQUIPO.dibujo(t), r, Rect2(0, 0, 330, 330.0 * size.y / size.x), Color(0.8, 0.8, 0.8))
 			else:
 				draw_rect(r, Color(0.10, 0.12, 0.15))
 			draw_rect(Rect2(0, size.y - 21, size.x, 21), Color(0, 0, 0, 0.62))

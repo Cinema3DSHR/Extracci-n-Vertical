@@ -57,6 +57,7 @@ func armar(insts: Array) -> void:
 			amb.append([s, -1, Rect2(minf(p.x, q.x), minf(p.z, q.z), absf(q.x - p.x), absf(q.z - p.z)), amb[u][4], amb[u][4] + 3.6])
 			_de.append([])
 			aire.append([u, amb.size() - 1])
+			_caja.append([(amb[-1][2] as Rect2).grow(0.7), amb.size() - 1, amb.size()])      # en la escalera del hueco los ojos están ahí, no en el balcón que quedó atrás
 	for i in amb.size():
 		var a: Rect2 = (amb[i][2] as Rect2).grow(0.36)
 		var a2: Rect2 = (amb[i][2] as Rect2).grow(JUNTA + 0.01)
@@ -69,12 +70,24 @@ func armar(insts: Array) -> void:
 		var r: Rect2 = amb[o[1]][2]
 		var y: float = amb[o[1]][3]
 		_hueco(o[1], o[0], [Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y)], null, Vector3.DOWN, false)
+	for s in insts:                                    # una escalera adentro del sector (el COMANDO del subte): por su hueco se ven las dos plantas
+		for r in s.mod.rampas:
+			var p: Vector3 = s.xf * Vector3(r[0] - 0.2, 0, r[1] - 0.2)
+			var q: Vector3 = s.xf * Vector3(r[2] + 0.2, 0, r[3] + 0.2)
+			var e := Rect2(minf(p.x, q.x), minf(p.z, q.z), absf(q.x - p.x), absf(q.z - p.z))
+			for i in range(_base[s], _base[s] + s.mod.ambientes.size()):
+				for j in range(_base[s], _base[s] + s.mod.ambientes.size()):
+					var c := (amb[i][2] as Rect2).intersection(amb[j][2]).intersection(e)
+					if amb[j][3] >= amb[i][4] and amb[j][3] < amb[i][4] + 0.6 and c.size.x > 0.5 and c.size.y > 0.5:
+						var y: float = (amb[j][3] + amb[i][4]) * 0.5
+						_hueco(j, i, [Vector3(c.position.x, y, c.position.y), Vector3(c.end.x, y, c.position.y), Vector3(c.end.x, y, c.end.y), Vector3(c.position.x, y, c.end.y)], null, Vector3.DOWN, false)
 	for s in insts:                                    # espacios sin ambiente propio por los que igual se ve de un lado al otro (la vía entre dos andenes)
 		for v in s.mod.d.get("vista", []):
 			var p: Vector3 = s.xf * Vector3(v[0], v[4], v[1])
 			var q: Vector3 = s.xf * Vector3(v[2], v[5], v[3])
 			var u := amb.size()
 			amb.append([s, -1, Rect2(minf(p.x, q.x), minf(p.z, q.z), absf(q.x - p.x), absf(q.z - p.z)), p.y, q.y])
+			_caja.append([(amb[-1][2] as Rect2).grow(0.7), u, u + 1])
 			_de.append([])
 			for i in u:
 				if (amb[i][2] as Rect2).grow(0.36).intersects(amb[u][2]) and amb[i][3] < q.y - 0.3 and p.y < amb[i][4] - 0.3:
@@ -131,6 +144,8 @@ func _borde(i: int, j: int, muros: Array, hojas: Array) -> void:
 		if u1 - u0 < 0.08 or is_nan(k):
 			continue
 		var libre: Array = [[u0, u1]]
+		var alto: Array = [[u0, u1]]                     # lo mismo, sólo con las paredes que llegan arriba
+		var bajos := []
 		var y0: float = maxf(amb[i][3], amb[j][3])
 		var y1: float = minf(amb[i][4], amb[j][4])
 		for w: Array in muros:
@@ -138,7 +153,13 @@ func _borde(i: int, j: int, muros: Array, hojas: Array) -> void:
 				continue
 			var m: Rect2 = w[0]
 			if (m.position.x if x else m.position.y) < k + maxf(g, 0.12) and (m.end.x if x else m.end.y) > k - maxf(g, 0.12):
-				libre = _sacar(libre, m.position.y if x else m.position.x, m.end.y if x else m.end.x)
+				var d := m.position.y if x else m.position.x
+				var h := m.end.y if x else m.end.x
+				libre = _sacar(libre, d, h)
+				if y1 - w[2] > 1.5:                         # un vagón en un andén alto: tapa abajo, pero por arriba se ve
+					bajos.append([maxf(d, u0), minf(h, u1), w[2]])
+				else:
+					alto = _sacar(alto, d, h)
 		var n := Vector3(s, 0, 0) if x else Vector3(0, 0, s)
 		for h in hojas:
 			var u: float = h[0].z if x else h[0].x
@@ -153,6 +174,10 @@ func _borde(i: int, j: int, muros: Array, hojas: Array) -> void:
 		for l in libre:
 			if l[1] - l[0] > 0.06:
 				_hueco(i, j, _esquinas(x, k, l[0], l[1], y0, y1), null, n, false)
+		for w: Array in bajos:
+			for l in alto:
+				if minf(l[1], w[1]) - maxf(l[0], w[0]) > 0.06:
+					_hueco(i, j, _esquinas(x, k, maxf(l[0], w[0]), minf(l[1], w[1]), w[2], y1), null, n, false)
 		if g < 0.18:
 			_hueco(i, j, _esquinas(x, k, u0, u1, y0, y1), null, n, true)      # la pared común: la cara que se ve de este lado puede estar en la pieza del otro
 

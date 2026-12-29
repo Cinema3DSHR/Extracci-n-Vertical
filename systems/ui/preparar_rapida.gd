@@ -264,7 +264,7 @@ func _izquierda() -> void:
 	an = (IZQ - 7.0) / 2.0
 	var tr := EQUIPO.traje()
 	_celda(Rect2(0, y, an, 54), "traje", func(c: Control):
-		var tex: Texture2D = load("res://assets/equipo/camo_%s.webp" % tr) if tr != "" else null
+		var tex: Texture2D = EQUIPO.dibujo(tr) if tr != "" else null
 		if tex:
 			c.draw_texture_rect_region(tex, Rect2(0, 0, an, 54), Rect2(0, 0, 330, 98), Color(0.72, 0.72, 0.72))
 		else:

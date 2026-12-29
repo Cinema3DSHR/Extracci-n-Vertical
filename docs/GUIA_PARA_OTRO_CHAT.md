@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 29/12/2026, versión 0.99.29)
+# Guía para un chat nuevo (estado al 29/12/2026, versión 0.99.30)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -17,7 +17,8 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Dos mundos (0.99.7):** PARTIDAS RÁPIDAS = `systems/modes/dotacion.gd` (reglas y bolsa) + `systems/ui/preparar_rapida.gd` (MI EQUIPO); lo guardado, en `Profile.selected.rap` (bolsa) y `rap_eq` (qué se pone). EXTRACCIÓN = `stash_screen.gd` (PREPARAR EQUIPO) + `cargadores_ui.gd` + `avisos_salida.gd`, con `Profile.contents`. Nunca mezclar sus menús. Pruebas: `tests/rapidas`, `tests/preparar`.
 * **Cómo está dibujada la torre (0.99.20):** caras planas con la foto del render, un solo mapa para todo: `docs/MERIDIANO_LIVIANO.md` (`tools/mapas/liviano.py` y `liviano_control.py`).
 * **Nada se fabrica ni se lee en plena partida (0.99.20):** un modelo, material o sombreador nuevo se carga y se dibuja una vez en `ui/cargando.gd`; si no, tirón. Se mira con `tests/tirones.tscn` (sola). `docs/RENDIMIENTO.md`.
-* **Qué se dibuja de la torre (0.99.9):** `systems/torre/torre_visibles.gd` (cuartos que se alcanzan por los vanos) + `torre_map._recortar`; `por_puertas = false` lo apaga. `systems/core/medir.gd` compara en el teléfono. Pruebas: `tests/visibles_torre.tscn -- <piso> <vistas> <semilla>` y `tests/visibles_gente.tscn`.
+* **Qué se dibuja de la torre (0.99.9):** `systems/torre/torre_visibles.gd` (cuartos que se alcanzan por los vanos) + `torre_map._recortar`; `por_puertas = false` lo apaga. `systems/core/medir.gd` compara en el teléfono. Pruebas: `tests/visibles_torre.tscn -- <piso> <vistas> <semilla>` y `tests/visibles_gente.tscn`; en las escaleras, `tests/escaleras_vista.tscn -- mer_galeria`.
+* **Tráiler (0.99.30):** `tests/trailer.tscn` graba a la IA jugando y `tools/trailer/` lo monta (README ahí). Los videos no van al repositorio.
 * **Qué se dibuja en los mapas rápidos (0.99.9):** `systems/map/ver_celdas.gd` consulta `h/ve*.bin` (`tools/mapas/ver_rapidas.py`). Si se mueve o agrega una pieza hay que rehacerlo: orden completo en `docs/MAPAS_Y_MODOS.md`. Pruebas: `tests/visibles_rapidas.tscn` y `tests/apariciones.tscn`.
 * **Rivales de la torre (0.99.9):** `systems/ai/bot_humano.gd` (qué hace) + `escuadra.gd` (en grupo) + `riesgo.gd` (si le conviene) + `equipado.gd` (qué trae). Pruebas: `tests/escuadras.tscn -- <semilla>` y `tests/grados.tscn`.
 * **Encargos, refugio, prestado e informe de muerte (0.99.15):** `systems/modes/{encargos,refugio,prestado,informe}.gd` y `docs/NIGHTFALL.md` §13; se prueban con `tests/encargos.tscn`. La venda no sube la vida.

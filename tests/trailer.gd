@@ -65,6 +65,7 @@ var _corre_t := 0.0
 var _mira_t := 0.0
 var _apunta_n := 0
 var _dato_t := 0.0
+var _botin := false                       ## 9.º dato «botin»: saquear, no buscar pelea
 
 func _perfil(i: int) -> void:
 	var o: Array = OPERADORES[i % OPERADORES.size()]
@@ -90,6 +91,7 @@ func _ready() -> void:
 		await _menus()
 		return
 	_perfil(int(a[6]))
+	_botin = a.size() > 8 and a[8] == "botin"
 	Opt.load_opts()
 	Opt.alto_3d = 0
 	Opt.bordes = 2
@@ -98,6 +100,9 @@ func _ready() -> void:
 	Settings.haptics = false
 	Settings.laser = true
 	g = GameS.new()
+	var techo: bool = mapa == "azotea"
+	if techo:
+		mapa = "nightfall"
 	if mapa == "nightfall":
 		g.map_script = load("res://systems/torre/mundo_map.gd")
 		g.map_variante = "29:%s" % a[3]
@@ -132,6 +137,8 @@ func _ready() -> void:
 		_ser(_otro(true))
 	p.baja.connect(func(q, v, c): _anota({"ev": "baja", "q": q.nombre if q else "", "v": v.nombre, "cab": c, "yo": q == p.yo, "caigo": v == p.yo, "act": v.activo}))
 	_pitch = g.player.pitch
+	if techo:
+		_azotea()
 
 ## El operador se equipa: la armería (cada pieza en su riel) y después lo que se pone.
 func _menus() -> void:
@@ -140,6 +147,8 @@ func _menus() -> void:
 	preload("res://tests/alijo.gd").perfil()
 	Profile.xp = 9000
 	Profile.owned = ["m1911", "m4a1", "ak47", "vector", "aug", "scar"]
+	for t in EQUIPO.telas().orden:
+		Profile.selected["tela_" + str(t)] = "1"
 	Profile.equipped = {"primary": "m4a1", "secondary": "m1911"}
 	Profile.selected.erase("pz:m4a1")
 	Profile.selected["pzt:m4a1"] = ["mira_prisma", "mira_resp", "linterna", "laser_v", "grip_v", "silenciador"]
@@ -296,7 +305,7 @@ func _anota(d: Dictionary) -> void:
 	_f.store_line(JSON.stringify(d))
 
 func _physics_process(dt: float) -> void:
-	if p == null or not is_instance_valid(g.player):
+	if p == null or not is_instance_valid(g.player) or _techo:
 		return
 	var y = p.yo
 	var pl = g.player
@@ -305,10 +314,15 @@ func _physics_process(dt: float) -> void:
 	y.activo = true
 	pl.pitch = _pitch
 	pl.lean_in = _ln_bot
+	if _botin and g.modo == "incursion":                 # tomas de saqueo: es el codicioso del grupo
+		y.q.codicia = 1.0
+		y.lugares = 40
 	y.tick(dt)
 	_ln_bot = pl.lean_in if g.modo == "incursion" and (not y.ve or not y._asoma.is_empty()) else move_toward(_ln_bot, 0.0, dt * 4.0)
 	_tactica(dt, y, pl)
 	_pitch = pl.pitch
+	if y.get("_ocup") != null and y._ocup > 0.3 and Opt.vista == 3:      # con las manos en algo la vista baja: se ve qué revisa
+		_pitch = -0.5
 	if pl.inp.aim.length() > 0.1:                    # la vista gira como la de una persona: arranca y frena suave, más rápido en la pelea
 		var k := 15.0 if y.ve else 8.0
 		var e: float = angle_difference(pl.aim_dir.angle(), pl.inp.aim.angle())
@@ -402,7 +416,7 @@ var _lat := 0.0
 var _lat_t := 0.0
 
 func _process(dt: float) -> void:
-	if p == null:
+	if p == null or _techo:
 		return
 	_t += dt
 	_n += 1
@@ -445,7 +459,7 @@ func _process(dt: float) -> void:
 			if b != y and b.vivo and b.activo and b.eq != y.eq and b.pos().distance_to(y.pos()) < 25.0:
 				otros += 1
 		_anota({"v": Opt.vista, "hp": roundi(pl.health), "ve": y.ve, "d": snappedf(d, 0.1), "f": pl.inp.fire, "man": manos > 0.0, "q": str(y.get("_ocup_que")) if manos > 0.0 else "", "pl": str(pt.get("t", "")), "pastel": pt.has("corta") or not _pie.is_empty(), "ads": g._ads, "m2": Opt.vista == 1 and g._ads and PZ.con_segunda(PZ.mira_de(w), g.camera._lejos), "rel": w != null and w.reloading,
-			"pos": pl.posture, "ln": snappedf(pl._lean, 0.1), "vel": snappedf(pl.velocity.length(), 0.1), "vivo": y.vivo, "y": snappedf(pl.global_position.y, 0.1), "riv": otros,
+			"pos": pl.posture, "x": snappedf(pl.global_position.x, 0.01), "z": snappedf(pl.global_position.z, 0.01), "dib": g.map.get("dibujadas"), "pm": g.map.get("piso"), "ln": snappedf(pl._lean, 0.1), "vel": snappedf(pl.velocity.length(), 0.1), "vivo": y.vivo, "y": snappedf(pl.global_position.y, 0.1), "riv": otros,
 			"mag": w.mag if w != null else 0, "cub": y._cubre_t > 0.0, "aso": y.get("_asoma") != null and not y._asoma.is_empty(), "w": w.id if w != null else ""})
 	if g.modo == "incursion":
 		_corte += dt
@@ -456,7 +470,7 @@ func _process(dt: float) -> void:
 				cerca = o.pos().distance_to(y.pos())
 				cual = o
 		_dato_t -= dt
-		if cual != null and cerca < 60.0 and y.vivo and not y.ve and _corte > 2.0 and _dato_t <= 0.0:      # le pasan el dato de por dónde anda el otro (como en el juego): lo va a buscar con los suyos
+		if not _botin and cual != null and cerca < 60.0 and y.vivo and not y.ve and _corte > 2.0 and _dato_t <= 0.0:      # le pasan el dato de por dónde anda el otro (como en el juego): lo va a buscar con los suyos
 			_dato_t = 18.0
 			for b in y.esc.l:
 				b.soplo(cual.pos(), 2)
@@ -466,7 +480,7 @@ func _process(dt: float) -> void:
 			_muerto_t += dt
 			if _muerto_t > 2.6:
 				_ser(_otro())
-		elif _calma > (16.0 if cerca < 45.0 else 5.0) and _corte > 9.0 and _pie.is_empty() and (y._ocup <= 0.0 or _corte > 16.0):
+		elif _calma > (26.0 if _botin else 16.0 if cerca < 45.0 else 5.0) and _corte > 9.0 and _pie.is_empty() and (y._ocup <= 0.0 or _corte > 16.0):
 			var b = _otro()
 			if b != null:
 				_ser(b)
@@ -474,3 +488,48 @@ func _process(dt: float) -> void:
 		_f.close()
 		get_tree().quit()
 		set_process(false)
+
+var _techo := false
+## El final: el grupo cubre la azotea mientras baja el helicóptero y sale corriendo cuando se posa.
+func _azotea() -> void:
+	_techo = true
+	var m = g.map
+	var pl = g.player
+	var alto: float = (m.plantas + 1) * m.ALTO
+	p.set_process(false)
+	p.set_physics_process(false)
+	var mios: Array = p.yo.esc.l.filter(func(b): return b != p.yo and b.vivo)
+	for b in p.gente:
+		if b != p.yo and not b in mios.slice(0, 2):
+			b.a.global_position = Vector3(0, -400, 0)
+	pl.global_position = Vector3(0, alto + 0.03, 4.4)
+	m.set_focus(pl.global_position)
+	m.enfocar(m.plantas + 1, true)
+	var he = p.heli
+	for i in mini(mios.size(), 2):
+		var c = mios[i].a
+		c.global_position = Vector3(-1.6 if i == 0 else 1.7, alto + 0.03, 2.2 if i == 0 else 1.6)
+		c.set_physics_process(true)
+		c.visible = true
+		c.inp.crouch = true
+		c.aim_dir = Vector2.from_angle(2.4 if i == 0 else 0.6)
+	Opt.vista = 3
+	he._ir("viene")
+	he.t = he.VIENE_S - 15.0
+	var t := 0.0
+	while t < _seg:
+		var dt := get_process_delta_time()
+		t += dt
+		for i in mini(mios.size(), 2):
+			mios[i].a.visible = true
+		var d: Vector3 = he.global_position + Vector3.UP * (1.4 if he.estado == "posado" else 0.4) - (pl.global_position + Vector3.UP * 1.5)
+		var q := Vector2(d.x, d.z)
+		pl.aim_dir = Vector2.from_angle(lerp_angle(pl.aim_dir.angle(), q.angle(), minf(dt * 2.2, 1.0)))
+		pl.pitch = lerpf(pl.pitch, clampf(atan2(d.y, q.length()) * 0.75, -0.2, 0.6), minf(dt * 2.2, 1.0))
+		if he.estado == "posado" and he.t > 0.8 and q.length() > 3.0:
+			pl.inp.move = q.normalized() * Vector2(1, -1)
+		else:
+			pl.inp.move = Vector2.ZERO
+		await get_tree().process_frame
+	_f.close()
+	get_tree().quit()

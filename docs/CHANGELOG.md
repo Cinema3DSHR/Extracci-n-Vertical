@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.99.30 Ni pisos que parpadean ni huecos blancos (29/12/2026)
+Defectos encontrados al filmar el tráiler con la IA jugando.
+- **Shopping, escalera mecánica:** al bajar, el piso de abajo quedaba negro unos 5 cuadros. La cuenta de qué se ve buscaba la cámara sólo en los ambientes con piso y no en el aire de las dobles alturas (`torre_visibles.gd › armar`).
+- **Subte, escalera del COMANDO:** desde arriba faltaba lo que se ve por las puertas de la planta baja. El hueco de una escalera adentro de un sector ahora une las dos plantas.
+- **Subte, andenes:** mirando por arriba de un vagón aparecía un hueco blanco: el vagón (2,7 m) contaba como pared entera en un andén de 5,7 m. Ahora tapa sólo hasta su altura (`_borde`).
+- **Cuadro del TRAJE en blanco** en PREPARAR EQUIPO y en las compras: el dibujo de la tela se soltaba antes de pintarse. Ahora se guarda (`equipo.gd › dibujo`).
+- Prueba nueva: `tests/escaleras_vista.tscn` recorre las escaleras y compara la imagen recortada con la completa. Shopping, subte, banco y cine: 0 diferencias. En `tests/visibles_torre.tscn` quedan dos vistas de 160 con 31 y 361 puntos distintos (de 288.000), que ya estaban. Dibujos por cuadro: iguales, salvo 22,3 → 22,4 en el subte.
+- **Tráiler:** `tests/trailer.tscn` y `tools/trailer/` (la IA juega, Godot graba, sin render). El video no va al repositorio.
+- **Se actualiza solo.** **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.29 Cada cargador es una pieza de verdad, con su bala a la vista (29/12/2026)
 Dueño: «al poner vaciar un cargador ese desaparece, el cargador es una pieza más del arma… quiero poder descargar y quitar el cargador del fusil también… no es un número ficticio, debe ser una pieza más grande… cada arma tiene su cargador y sus tipos»; «¿podés meter las balas reales en los cargadores?».
 - **El cargador existe siempre** (`cargadores.gd`, `mis_cargadores.gd`): vaciarlo devuelve las balas al alijo y **queda vacío donde estaba**. Lleva la cantidad que tenga (40 en uno de 60) y se puede llenar o vaciar entero o de a 5, con la bala que elijas; una sola clase por cargador.

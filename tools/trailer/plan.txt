@@ -1,0 +1,46 @@
+golpe E3 26.8 28.8
+E1 43.6 47.0
+E6 7.2 8.8
+E2 47.4 49.3
+R6 26.8 30.0
+golpe NEGRO 0 3.2 | EXTRACCIÓN VERTICAL | 30 PISOS · ENTRAR ES FÁCIL
+golpe M1 0.6 8.4 crop=1013:570:708:110 | ARMÁ TU FUSIL | miras · láser · cañones · empuñaduras
+M1 9.0 15.0 crop=1130:636:690:110 | ELEGÍ CÓMO SALIR | cascos · chalecos · mochilas · camuflajes
+golpe R1 9.4 13.2 | ENTRÁ EN EQUIPO | torre, shopping, hotel y subte en un solo mapa
+R3 24.0 28.5
+R1 13.6 18.6 | CORTÁ EL ÁNGULO | cada puerta puede ser la última
+R2 54.0 59.4
+R6 18.2 24.8
+golpe R2 18.2 25.0 | DOS MIRAS EN EL MISMO FUSIL | lejos con una, cerca con la otra
+E4 36.8 41.4
+R5 56.2 60.8
+golpe R1 98.4 103.0 | ASOMATE Y TIRÁ | inclinate a los dos lados
+B2 44.4 51.7
+E1 31.0 33.0
+E1 36.2 39.6
+golpe R8 0.2 1.4
+R8 2.4 7.6 | LLEVATE TODO LO QUE PUEDAS | si morís, lo perdés
+B1 50.2 55.6 | REGISTRÁ A LOS CAÍDOS | que alguien te cubra
+R5 84.0 88.0
+golpe R7 24.2 28.4 | NO ESTÁS SOLO
+R6 30.0 34.2
+R1 71.8 77.6
+R5 75.8 79.8
+B1 63.0 69.2 | HASTA CORTAN LA LUZ
+golpe E6 0.8 4.2 | PARTIDAS RÁPIDAS | supermercado, banco, laboratorio, subte, shopping
+E6 5.0 8.8
+E4 1.0 5.0
+E4 19.6 25.8
+E2 9.0 12.4
+E2 43.8 47.4
+E1 19.4 24.6
+E3 13.0 15.6
+E3 22.0 26.4
+E7 19.6 22.4
+B2 59.7 64.8
+E6 22.6 27.0
+E6 28.0 31.0
+R7 86.6 91.0
+golpe H1 9.4 14.4 | LLEGÁ A LA AZOTEA
+H1 16.4 21.6 | SALÍ CON VIDA
+golpe NEGRO 0 4.5 | EXTRACCIÓN VERTICAL | GRABADO DENTRO DEL JUEGO
