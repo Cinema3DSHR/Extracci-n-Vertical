@@ -11,7 +11,7 @@ Dueño: «primero me hace elegir rieles arriba, abajo y a los costados, y luego 
 - **Mover y sacar es gratis; se paga sólo lo que no tenés.** Lo que ya tenías puesto sigue donde estaba.
 - **Dos piezas nuevas, con el proceso de todas** (`tools/armas`): el tramo de riel, 256 triángulos, y la placa a 45°, 420 (una mira tiene entre 336 y 1.967). Cinco versiones según la distancia, una sola lámina para las dos, y en los rivales no se dibujan a más de 24 m.
 - Pistolas y revólveres siguen como estaban.
-- **Se actualiza solo.** **Verificado en el contenedor** (`tests/rieles.tscn`: todas las armas, rieles y topes; 8.636 pares de piezas sin encimarse). **Sin probar en el Z2356.**
+- **Se actualiza solo.** **Verificado en el contenedor** (`tests/rieles.tscn`: todas las armas, rieles y topes; 8.636 pares de piezas sin encimarse; las 24 pruebas, láser, protección, compras, partidas rápidas, una extracción de 11 rivales y la actualización desde el APK instalado). **Sin probar en el Z2356.**
 
 ## 0.99.24 PREPARAR EQUIPO: nada tapa las casillas (28/12/2026)
 Dueño (con foto): «ese cartel no me deja tocar los objetos que están detrás, ponelo arriba. ¿Y dónde se saca el guilli?».
