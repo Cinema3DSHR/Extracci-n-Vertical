@@ -64,6 +64,7 @@ var _bajas := 0
 var _corre_t := 0.0
 var _mira_t := 0.0
 var _apunta_n := 0
+var _dato_t := 0.0
 
 func _perfil(i: int) -> void:
 	var o: Array = OPERADORES[i % OPERADORES.size()]
@@ -285,6 +286,7 @@ func _ser(b) -> void:
 	_ln = 0.0
 	_yv = 0.0
 	_corte = 0.0
+	_dato_t = 0.0
 	_calma = 0.0
 	_muerto_t = 0.0
 	_anota({"ev": "corte", "eq": y.eq, "estilo": gr.estilo, "n": gr.vivos(), "perso": y.perso, "piso": y.piso(), "arma": y.arma, "caigo": false, "yo": false, "act": false})
@@ -448,15 +450,23 @@ func _process(dt: float) -> void:
 	if g.modo == "incursion":
 		_corte += dt
 		var cerca := 99.0
+		var cual = null
 		for o in p.rivales(y):
-			if absf(o.pos().y - y.pos().y) < 3.0:
-				cerca = minf(cerca, o.pos().distance_to(y.pos()))
+			if absf(o.pos().y - y.pos().y) < 3.0 and o.pos().distance_to(y.pos()) < cerca:
+				cerca = o.pos().distance_to(y.pos())
+				cual = o
+		_dato_t -= dt
+		if cual != null and cerca < 60.0 and y.vivo and not y.ve and _corte > 2.0 and _dato_t <= 0.0:      # le pasan el dato de por dónde anda el otro (como en el juego): lo va a buscar con los suyos
+			_dato_t = 18.0
+			for b in y.esc.l:
+				b.soplo(cual.pos(), 2)
+			cual.dato(y.pos())
 		_calma = 0.0 if cerca < 14.0 or y.ve else _calma + dt
 		if not y.vivo:
 			_muerto_t += dt
 			if _muerto_t > 2.6:
 				_ser(_otro())
-		elif _calma > 7.0 and _corte > 9.0 and _pie.is_empty() and (y._ocup <= 0.0 or _corte > 16.0):
+		elif _calma > (16.0 if cerca < 45.0 else 5.0) and _corte > 9.0 and _pie.is_empty() and (y._ocup <= 0.0 or _corte > 16.0):
 			var b = _otro()
 			if b != null:
 				_ser(b)
