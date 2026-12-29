@@ -4,6 +4,7 @@ extends RefCounted
 ## Las lleva puestas el arma en la meta «piezas» = {lugar: id}. Sin class_name (paquete de código).
 
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const RI := preload("res://systems/actor/rieles.gd")
 const LUGARES := ["kit", "mira", "boca", "cano", "abajo", "laser", "lado", "carg", "culata", "mira2", "edicion"]
 ## El láser se compra o se encuentra, uno por tipo de arma (dueño 25/12/2026). Los de precisión y los revólveres no llevan.
 const LASER := {"rifle": "laser_v", "smg": "laser_s", "shotgun": "laser_e", "pistol": "laser_p"}
@@ -22,7 +23,9 @@ static func traba(pz: Dictionary, id: String) -> String:
 		return ""
 	var m := ficha(str(pz.get("mira", "")))
 	if str(f.va) == "lente":
-		return "" if m.has("lomo") else "El punto de respaldo va arriba de una prismática, una tritio o una variable"
+		if RI.puesto(pz).get("mira2", ["", 0])[0] in ["dd", "di"]:                 # en la placa a 45°, con cualquiera
+			return "" if not m.is_empty() else "Es la segunda mira: primero va una en el riel de arriba"
+		return "" if m.has("lomo") else "La mira chica va arriba de una con riel encima (prismática, tritio, variable…) o a 45° al costado"
 	return "" if m.has("atras") else "El aumento 3× va detrás de un punto rojo, una holográfica o una reflex"
 static var _vistas := {}
 ## La mira con la segunda puesta, como una sola: con cuál se apunta de cerca y con cuál de lejos.
@@ -30,13 +33,17 @@ static func vista(pz: Dictionary) -> Dictionary:
 	var f := ficha(str(pz.get("mira", "")))
 	if not pz.has("mira2") or traba(pz, str(pz.mira2)) != "":
 		return f
-	var k := str(pz.mira) + "+" + str(pz.mira2)
+	var canto: float = {"dd": 1.0, "di": -1.0}.get(str(RI.puesto(pz).get("mira2", ["", 0])[0]), 0.0)
+	var k := "%s+%s%d" % [pz.mira, pz.mira2, int(canto)]
 	if not _vistas.has(k):
 		var s := ficha(str(pz.mira2))
 		f = f.duplicate()
 		if str(s.va) == "lente":
-			f.doble = float(f.lomo[0]) + float(s.alto)
+			f.doble = float(f.lomo[0]) + float(s.alto) if canto == 0.0 else float(s.alto)
+			if f.has("z_cerca"): f.z_solo = f.z_cerca                # la variable, si se elige ella estando cerca
 			f.z_cerca = s.z_cerca
+			f.canto = canto
+			f.ret2 = str(s.get("ret", "punto"))
 		else:
 			f.z_cerca = f.z1
 			f.lente = [float(f.atras) + float(s.largo) + float(s.vidrio[0]), s.vidrio[1], s.vidrio[2]]
@@ -145,9 +152,24 @@ static func limpias(arma: String, pz) -> Dictionary:
 				i = str(LASER.get(str(Firearm.all_stats().get(arma, {}).get("class", "")), ""))
 			if i != "" and admite(arma, i):
 				hay[str(ficha(i).s)] = i
+		var donde := RI.puesto(pz)
+		if str(pz.get("laser", "")) == "laser_s" and not hay.has("laser") and donde.get("laser", ["", 0])[0] == "enc" and RI.tiene(arma):
+			hay["laser"] = "laser_s"                                    # el chico, arriba de una mira larga: en cualquier arma larga (dueño 29/12/2026)
+		if not donde.is_empty():
+			r["rieles"] = pz.rieles
 		for l in LUGARES:
 			if hay.has(l) and traba(r, str(hay[l])) == "":
 				r[l] = hay[l]
+		if r.has("rieles"):
+			var q := RI.normal(arma, r)
+			r.erase("rieles")
+			var d := RI.leer(q)
+			if r.has("laser") and not admite(arma, str(r.laser)) and d.get("laser", ["", 0])[0] != "enc":
+				r.erase("laser")
+			if r.has("mira2") and traba(r.merged({"rieles": q}), str(r.mira2)) != "":
+				r.erase("mira2")
+			if q != "":
+				r["rieles"] = q
 	return r
 
 ## Un surtido al azar para armas encontradas y rivales: `suerte` 0…1 (más piezas y mejores con contratos más difíciles).
@@ -169,9 +191,11 @@ static func al_azar(arma: String, suerte: float, rng: RandomNumberGenerator = nu
 				break
 	return r
 
-## Un arma con sus piezas, como objeto de inventario: «w_ak47+mira_holo+silenciador». Así viaja entera por muebles, cuerpos, mochilas y el alijo.
+## Un arma con sus piezas, como objeto de inventario: «w_ak47+mira_holo+silenciador» (y «+@laser.der.2», en qué riel va lo que se corrió de su lugar). Así viaja entera por muebles, cuerpos, mochilas y el alijo.
 static func id_arma(arma: String, pz := {}) -> String:
 	var id := "w_" + arma
+	if pz.has("rieles"):
+		id += "+@" + str(pz.rieles)
 	for l in LUGARES:
 		if pz.has(l):
 			id += "+" + str(pz[l])
@@ -180,7 +204,10 @@ static func id_arma(arma: String, pz := {}) -> String:
 static func de_id(id: String) -> Dictionary:
 	var r := {}
 	for q in id.split("+").slice(1):
-		r[str(ficha(q).get("s", ""))] = q
+		if q.begins_with("@"):
+			r["rieles"] = q.substr(1)
+		else:
+			r[str(ficha(q).get("s", ""))] = q
 	return r
 ## Da de alta el objeto para que el inventario lo conozca (nombre, valor…). También sirve con uno recién leído del perfil.
 static func registrar(id: String) -> void:
@@ -307,6 +334,7 @@ static func _forma(w, pz: Dictionary) -> void:
 		w.set_meta("boca0", w.muzzle)
 		w.set_meta("fondo0", w.butt)
 		w.set_meta("sin_culata0", w.extended)
+		w.set_meta("apoyo0", w.support)
 	var v = w.get_meta("n_piezas") if w.has_meta("n_piezas") else null
 	if v != null and is_instance_valid(v):
 		v.get_parent().remove_child(v)
@@ -315,6 +343,7 @@ static func _forma(w, pz: Dictionary) -> void:
 	w.muzzle = (w.get_meta("boca0") as Vector3) + (a.boca as Vector3)
 	w.butt = (w.get_meta("fondo0") as Vector3) + (a.fondo as Vector3)
 	w.extended = bool(w.get_meta("sin_culata0")) and not pz.has("culata")
+	w.support = (w.get_meta("apoyo0") as Vector3) + Vector3(0, 0, RI.corre_mano(w.id, pz))
 	w.set_meta("n_piezas", a.n)
 	w.set_meta("n_carg", a.carg)
 	if a.has("luz"): w.set_meta("luz", a.luz)
@@ -434,20 +463,37 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 	if pz.has("mira"):
 		var f := vista(pz)
 		var y := float(m.riel[0])
-		var mz := float(m.mira_z)
+		var rz := float(m.mira_z)                                          # el riel agregado queda en su lugar; la mira se corre sobre él
+		var mz := rz + (0.0 if pist else RI.z_mira(arma, pz) - rz)
 		var s2 := ficha(str(pz.get("mira2", ""))) if f.has("lente") or f.has("doble") else {}
 		if str(s2.get("va", "")) == "punto":                               # los dos en fila: el punto rojo se adelanta lo que haga falta para que el aumento entre en el riel
+			var mz0 := mz
 			mz -= clampf(mz + float(f.atras) + float(s2.largo) + 0.020 - float(m.riel[2]), 0.0, maxf(mz - 0.045 - float(m.riel[1]), 0.0))
+			rz += mz - mz0
 		if not pist and int(m.riel[3]) == 0:
-			pone.call("riel_sup", Transform3D(Basis(), Vector3(0, y - 0.001, mz + (0.035 if str(s2.get("va", "")) == "punto" else 0.0))))
+			pone.call("riel_sup", Transform3D(Basis(), Vector3(0, y - 0.001, rz + (0.035 if str(s2.get("va", "")) == "punto" else 0.0))))
 			y += RIEL_ALTO - 0.001
 		pone.call(str(pz.mira), Transform3D(Basis(), Vector3(0, y - 0.0005, mz)))
 		if str(s2.get("va", "")) == "punto":
 			pone.call("lupa", Transform3D(Basis(), Vector3(0, y - 0.0005 + float(f.eje) - 0.0380, mz + float(f.atras) + float(s2.largo))))
 		elif str(s2.get("va", "")) == "lente":
-			pone.call("mira_resp", Transform3D(Basis(), Vector3(0, y + float(f.lomo[0]), mz + float(f.lomo[1]))))
+			var md2 := str(s2.get("m", pz.mira2))
+			var canto := float(f.get("canto", 0.0))
+			if canto == 0.0:
+				pone.call(md2, Transform3D(Basis(), Vector3(0, y + float(f.lomo[0]), mz + float(f.lomo[1]))))
+			else:                                                        # a 45°: en 1.ª persona con el arma en espejo, del otro lado de la malla para seguir en su costado de verdad
+				var a := RI.placa(arma, pz, canto, float(s2.alto))
+				var b := RI.placa(arma, pz, -canto, float(s2.alto))
+				pone.call("mont45", a.placa, b.placa)
+				pone.call(md2, a.mira, b.mira)
+				r.mira2 = (a if canto > 0.0 else b).ojo                    # siempre a la derecha de la malla: es el único lado que se puede usar inclinando
+		if pz.get("laser", "") == "laser_s" and RI.donde(arma, pz, "laser") == "enc" and ficha(str(pz.mira)).has("lomo"):
+			var lm: Array = ficha(str(pz.mira)).lomo
+			var a := RI.encima(pz, Vector3(0, y + float(lm[0]), mz + float(lm[1])))
+			pone.call(a.m, a.x)
+			r.laser = a.sale
 		r.mira = Vector3(0, y + float(f.eje), mz)
-		if f.has("doble"):
+		if f.has("doble") and r.mira2 == null:
 			r.mira2 = Vector3(0, y + float(f.doble), mz + (float(f.lomo[1]) if f.has("lomo") else 0.0))
 		if pz.mira == "mira_hierro":                                    # el guion, bien adelante y a la altura del alza
 			var g: Array = m.get("frente", [y, float(m.riel[1]) + 0.012])
@@ -458,7 +504,21 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 		r.f = f
 	if pz.has("abajo"):
 		pone.call(str(pz.abajo), Transform3D(Basis(), va_abajo(arma, pz)))
-	if pz.has("lado"):
+	var elegido := RI.puesto(pz) if not pist else {}                       # lo que el jugador puso en un riel a elección
+	for s in ["lado", "laser"]:
+		if not pz.has(s) or not elegido.has(s) or elegido[s][0] == "enc":
+			continue
+		var a := RI.aparato(arma, pz, s)
+		var b := RI.aparato(arma, pz, s, true) if primera and elegido[s][0] != "aba" else {}
+		if a.tramo != null:
+			pone.call("tramo", a.tramo, b.get("tramo"))
+		pone.call(a.m, a.x, b.get("x"))
+		if s == "lado":
+			r.luz = a.sale
+		else:
+			r.laser = a.sale
+			r.laser_i = b.get("sale")
+	if pz.has("lado") and not elegido.has("lado"):
 		if pz.lado == "linterna_p":
 			pone.call("linterna_p", Transform3D(Basis(), Vector3(0, float(m.abajo[0]) + 0.002, float(m.abajo[1]))))
 			r.luz = Vector3(0, float(m.abajo[0]) - 0.020, float(m.abajo[1]) - 0.045)
@@ -468,7 +528,7 @@ static func armar(arma: String, pz: Dictionary, primera: bool) -> Dictionary:
 			var o := Vector3(float(q[0]) - 0.001, float(q[1]), float(q[2]))
 			pone.call("linterna", Transform3D(Basis(), o), Transform3D(Basis(Vector3.BACK, PI), o * DEL_OTRO))
 			r.luz = Vector3(float(q[0]) + 0.024, float(q[1]), float(q[2]) - 0.068)
-	if pz.has("laser"):
+	if pz.has("laser") and not elegido.has("laser"):
 		var md := str(ficha(str(pz.laser)).get("m", pz.laser))
 		if pz.laser == "laser_v":                                          # el de fusil es grande: acostado contra el costado izquierdo (arriba taparía la mira)
 			var q: Array = m.lado
@@ -564,11 +624,34 @@ static func aumento(w, primera: bool, lejos := 99.0) -> float:
 	var f := mira_de(w)
 	if f.is_empty():
 		return 0.0
-	if f.has("z_cerca") and lejos < CERCA:
+	if con_segunda(f, lejos):
 		return float(f.z_cerca)
+	if absf(lejos) < CERCA and not f.has("doble") and f.has("z_cerca"):      # la variable
+		return float(f.z_cerca)
+	if absf(lejos) < CERCA and f.has("z_solo"):
+		return float(f.z_solo)
 	return float(f.z1 if primera else f.z3)
+
+## DOS MIRAS: `lejos` dice con cuál se apunta. Menos de CERCA, con la segunda (la de arriba, la de 45°, el punto de una doble); con signo menos, con la principal a esa distancia.
+static func con_segunda(f: Dictionary, lejos: float) -> bool:
+	return f.has("doble") and lejos >= 0.0 and lejos < CERCA
+static func tiene_dos(w) -> bool:
+	return mira_de(w).has("doble")
+## Para dónde está la segunda: 0 arriba, 1 a 45° a la derecha, −1 a la izquierda.
+static func canto(w) -> float:
+	return float(mira_de(w).get("canto", 0.0))
+## Con cuál se apunta a algo que está a `lejos` metros. `orden`: −1 sola, por distancia · 0 la principal · 1 la segunda. `hombro`: 1 derecho, −1 izquierdo: la de 45° sólo sirve
+## desde su hombro (la derecha se levanta inclinando el fusil a la izquierda; para la otra hay que cambiarlo de lado).
+static func elige(w, lejos: float, orden := -1, hombro := 1.0) -> float:
+	var f := mira_de(w)
+	if not f.has("doble"):
+		return absf(lejos)
+	var c := float(f.get("canto", 0.0))
+	var sirve := c == 0.0 or c == hombro
+	var segunda := sirve and (orden == 1 or (orden == -1 and absf(lejos) < CERCA and f.has("lente")))
+	return 0.0 if segunda else -maxf(absf(lejos), 0.01)
 
 ## El zoom se ve adentro de la lente, con el arma a la vista (lente.gd). Pantalla completa, sólo la larga y las de fábrica de los francotiradores.
 static func en_la_lente(w, lejos := 99.0) -> bool:
 	var f := mira_de(w)
-	return f.has("lente") and not bool(f.get("grande", false)) and not (f.has("doble") and lejos < CERCA)
+	return f.has("lente") and not bool(f.get("grande", false)) and not con_segunda(f, lejos)

@@ -447,6 +447,7 @@ func _process(dt: float) -> void:
 		_tira_t = 0.45 if hud.hold.fire else maxf(_tira_t - dt, 0.0)
 		camera.apuntar = (_ads or (Opt.fire_mira and _tira_t > 0.0) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not player.is_dead()
 		player.apunta_mira = camera.aim_k
+		player.canto = PZ.canto(player.weapon()) if camera.apuntar and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos) else 0.0
 		SEGUN.mirar(camera, player)
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
@@ -561,6 +562,9 @@ func _boton(n: String) -> void:
 		"laser":
 			Settings.laser = not Settings.laser
 			Settings.save_settings()
+		"mira2":                                                     # con dos miras: la otra. La de 45° izquierda sólo se usa desde el hombro izquierdo, así que también cambia de hombro
+			if camera.otra_mira():
+				_toggle_shoulder()
 		"vista":
 			Opt.vista = 3 if Opt.vista == 1 else 1
 			Opt.save()
@@ -669,6 +673,9 @@ func _update_ctx() -> void:
 	hud.marcar("ads", camera.apuntar)
 	hud.contexto("laser", "laser" if player.weapon() != null and player.weapon().stats.has("pz_laser") else "", "LÁSER")      # sólo si el arma lleva láser
 	hud.marcar("laser", Settings.laser)
+	var dos: bool = camera.apuntar and PZ.tiene_dos(player.weapon())
+	hud.contexto("mira2", "mira" if dos else "", "2.ª MIRA")
+	hud.marcar("mira2", dos and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos))
 	hud.contexto("linterna", "linterna" if torre != null and player.weapon() != null and player.weapon().stats.has("pz_luz") else "", "LINTERNA")
 	hud.marcar("linterna", player.linterna)
 	var nv: bool = modo == "incursion" and preload("res://systems/actor/equipo.gd").lleva(player, "noche")      # la visión nocturna del casco: sólo sirve en la extracción

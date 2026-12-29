@@ -310,6 +310,7 @@
  "pz_mira_micro": {"name": "Micro alta", "type": "pieza", "value": 720, "pieza": "mira_micro", "icon": "pz_mira_micro"},
  "pz_mira_tritio": {"name": "Tritio 3,5×", "type": "pieza", "value": 1240, "pieza": "mira_tritio", "icon": "pz_mira_tritio"},
  "pz_mira_resp": {"name": "Punto rojo de respaldo", "type": "pieza", "value": 500, "pieza": "mira_resp", "icon": "pz_mira_resp"},
+ "pz_resp_solar": {"name": "Micro solar de respaldo", "type": "pieza", "value": 760, "pieza": "resp_solar", "icon": "pz_resp_solar"},
  "pz_lupa": {"name": "Aumento 3× abatible", "type": "pieza", "value": 760, "pieza": "lupa", "icon": "pz_lupa"},
  "pz_silenciador_c": {"name": "Silenciador corto", "type": "pieza", "value": 920, "pieza": "silenciador_c", "icon": "pz_silenciador_c"},
  "pz_silenciador_q": {"name": "Silenciador cuadrado Q", "type": "pieza", "value": 3120, "pieza": "silenciador_q", "icon": "pz_silenciador_q"},

@@ -461,6 +461,7 @@ func _tomar_arma(w: Firearm) -> void:
 	_wid = w.id if w else ""
 	_clave = PZ.clave(w)
 	_reflex = false
+	_seg = 0.0
 	_a = _armar(w) if w else {}
 	_ag = {}
 	if w:
@@ -473,6 +474,8 @@ func _tomar_arma(w: Firearm) -> void:
 			var mt := _xf(mp.xf)
 			mt.origin += tm[1]
 			_ag.l = [mt, _dedos(mp.d)]
+		elif not _ag.l.is_empty():                           # con algo abajo del guardamanos, la mano se corre para atrás lo que haga falta
+			_ag.l[0] = (_ag.l[0] as Transform3D).translated(Vector3(0, 0, PZ.RI.corre_mano(w.id, PZ.de(w))))
 		var dg: Dictionary = (d.get("r", {}).get("d", {}) as Dictionary).duplicate()
 		dg.merge(d.get("r_gatillo", {}), true)
 		_ag.gat = _dedos(dg)
@@ -750,9 +753,10 @@ func _posturas() -> Array:
 		cad = Vector3(aj.cadera[0], aj.cadera[1], aj.cadera[2])
 	var bc := Basis.from_euler(giro * PI / 180.0)
 	var x_cad := Transform3D(bc, cad - bc * g)
-	var m: Vector3 = _a.mira2 if _reflex else _a.mira                  # la doble: de cerca, por el punto rojo de arriba
-	var d: float = _a.ojo2 if _reflex else _a.ojo
-	var x_mir := Transform3D(Basis(), Vector3(0, 0, -d) - m)
+	var x_mir := Transform3D(Basis(), Vector3(0, 0, -float(_a.ojo)) - (_a.mira as Vector3))
+	if _seg > 0.0:                                                    # la segunda mira: la de arriba o, inclinando el fusil para el lado de la otra mano, la de 45°
+		var b2 := Basis(Vector3.BACK, PI * 0.25 * absf(float((_a.vis as Dictionary).get("canto", 0.0))))
+		x_mir = _mezcla(x_mir, Transform3D(b2, Vector3(0, 0, -float(_a.ojo2)) - b2 * (_a.mira2 as Vector3)), _suave(_seg))
 	var br := Basis.from_euler(Vector3(-24, 46, 16) * PI / 180.0)
 	var x_cor := Transform3D(br, Vector3(0.125, -0.085 - ((_a.boca as Vector3).y - g.y), -0.330) - br * g)
 	if _a.pistola:
@@ -843,8 +847,9 @@ func _con_arma(w: Firearm, bj: float, dt: float) -> void:
 		hd = hd.lerp(hi, kh)
 		hi = hi.lerp(h, kh)
 	_izq.tope_m = lerpf(0.88, 1.12, ka) if _a.pistola else 0.66
-	_der.poner(de[0], de[1], hd, Vector3(0.55, -1.0, 0.10))
-	_izq.poner(iz[0], iz[1], hi, Vector3(0.50, -1.0, 0.0))
+	var rl := _suave(_seg) * ka * 0.6 * absf(float((_a.vis as Dictionary).get("canto", 0.0)))      # con el fusil inclinado los codos acompañan
+	_der.poner(de[0], de[1], hd, Vector3(0.55, -1.0, 0.10).rotated(Vector3.BACK, rl))
+	_izq.poner(iz[0], iz[1], hi, Vector3(0.50, -1.0, 0.0).rotated(Vector3.BACK, -rl))
 
 static func _dedos_mezcla(a: PackedFloat32Array, b: PackedFloat32Array, t: float) -> PackedFloat32Array:
 	if t <= 0.0 or b.is_empty(): return a
@@ -1251,20 +1256,29 @@ func _efectos(dt: float) -> void:
 			v.n.rotate_object_local(Vector3.BACK, v.g.z * dt)
 			if v.t >= 0.55:
 				v.n.visible = false
+	_cual_mira(dt)
 	_telescopio()
 	_por_la_lente()
 	_punto_rojo()
+
+## Con dos miras: cuál se está usando. La elige la cámara (por distancia o con el botón 2.ª MIRA); el arma pasa de una a la otra en un cuarto de segundo.
+var _seg := 0.0                            ## 0 = la principal … 1 = la segunda en el ojo
+func _cual_mira(dt: float) -> void:
+	var c := float((_a.get("vis", {}) as Dictionary).get("canto", 0.0))
+	var va: bool = _a.get("mira2") != null and PZ.con_segunda(_a.vis, camara._lejos) and (c == 0.0 or c == _lado)
+	_seg = float(va) if apuntar < 0.12 else move_toward(_seg, float(va), dt / 0.26)
+	_reflex = _seg > 0.5
 
 ## Mira de reflejo: el punto está siempre en el centro de la vista, que es adonde va la bala (sin importar cómo se mueva el arma por el retroceso), y sólo se ve
 ## con el ojo detrás del visor. Las de hierro no lo llevan: apuntan con el guion. Cada mira tiene su retículo (data/piezas.json → ret).
 var _puntos := {}                          ## retículo → nodo
 func _punto_rojo() -> void:
-	var on: bool = not _a.is_empty() and not _a.telescopio and (_a.lente == null or _reflex) and str(_a.ret) != "" and apuntar > 0.8 and _baja < 0.1 and _rec.is_empty()
+	var on: bool = not _a.is_empty() and (not _a.telescopio or _reflex) and (_a.lente == null or _reflex) and (str(_a.ret) != "" or _reflex) and (_seg <= 0.0 or _seg >= 1.0) and apuntar > 0.8 and _baja < 0.1 and _rec.is_empty()
 	if not on:
 		if _punto != null:
 			_punto.visible = false
 		return
-	var cual: String = "punto" if _reflex else (str(_a.ret) if not (_a.vis as Dictionary).is_empty() else "fabrica")
+	var cual: String = str((_a.vis as Dictionary).get("ret2", "punto")) if _reflex else (str(_a.ret) if not (_a.vis as Dictionary).is_empty() else "fabrica")
 	if not _puntos.has(cual):
 		var rojo := liso(Color("2dff5a") if cual in ["aro_v", "hud", "punto_v"] else Color("ff2418"), 0.0, 1.0)
 		var p := MeshInstance3D.new()
@@ -1304,7 +1318,7 @@ func con_telescopio() -> bool:
 ## Mira con aumento en el arma: la imagen de la segunda cámara, sólo mientras el ojo está llegando o ya llegó.
 const LUPA_H := 0.42                       ## radio de la lente en la pantalla (medias alturas) con el ojo en su lugar
 var _anotada := ""
-var _reflex := false                       ## con una mira doble: se está usando el punto rojo de arriba
+var _reflex := false                       ## con dos miras: se está usando la segunda (el punto rojo de arriba o la de 45°)
 func con_lente() -> bool:
 	return _lupa != null and _lupa.on and _tibio == null
 func aumento_lente() -> float:
@@ -1338,8 +1352,6 @@ func _con_lupa() -> void:
 func _por_la_lente() -> void:
 	if _lupa == null or _tibio != null:
 		return
-	if apuntar < 0.12:                                                 # se elige al empezar a apuntar y no cambia hasta soltar
-		_reflex = _a.get("mira2") != null and camara._lejos < PZ.CERCA
 	var l = _a.get("lente")
 	if l == null or _reflex or apuntar < 0.30 or _baja > 0.4 or not visible:
 		_lupa.apagar()
@@ -1434,7 +1446,7 @@ static func _marcas(cual: String) -> Array:
 
 var _lentes := {}                          ## retículo → nodo
 func _telescopio() -> void:
-	var on: bool = not _a.is_empty() and _a.telescopio and apuntar > 0.86 and _baja < 0.1 and _rec.is_empty()
+	var on: bool = not _a.is_empty() and _a.telescopio and _seg <= 0.0 and apuntar > 0.86 and _baja < 0.1 and _rec.is_empty()
 	if not on:
 		if _mira != null:
 			_mira.visible = false

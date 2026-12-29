@@ -237,8 +237,21 @@ func _puede_apuntar() -> bool:
 ## Piezas del arma (systems/actor/piezas.gd): las livianas y la empuñadura angular apuntan más rápido; las miras largas, más lento. La variable elige su aumento
 ## por lo que hay en el centro de la vista en el momento de empezar a apuntar, y no lo cambia hasta soltar.
 const PZ := preload("res://systems/actor/piezas.gd")
-var _lejos := 99.0
+var _lejos := 99.0                        ## con cuál mira y a cuántos metros: ver PZ.elige (con dos miras, menos de 11 = la segunda; con signo menos, la principal)
 var _apunto := false
+var _dist := 99.0                         ## lo medido al empezar a apuntar
+## Con dos miras puestas (dueño 29/12/2026): −1 = elige sola por distancia, 0 = la principal, 1 = la segunda (la de arriba o la de 45°).
+var orden_mira := -1
+## Botón 2.ª MIRA. Si la de 45° está del lado del otro hombro, primero hay que cambiarlo: devuelve true y lo hace la partida.
+func otra_mira() -> bool:
+	var w = target.weapon()
+	if not PZ.tiene_dos(w):
+		return false
+	orden_mira = 0 if PZ.con_segunda(PZ.mira_de(w), _lejos) else 1
+	var c := PZ.canto(w)
+	return orden_mira == 1 and c != 0.0 and c != _hombro_de()
+func _hombro_de() -> float:
+	return -1.0 if target.get("_sh_left") == true else 1.0
 func _presteza() -> float:
 	return PZ.ef(target.weapon(), "pz_mira") * target.mej.mira if target.has_method("weapon") else 1.0
 func _medir_lejos(on: bool) -> void:
@@ -246,7 +259,12 @@ func _medir_lejos(on: bool) -> void:
 		var q := PhysicsRayQueryParameters3D.create(global_position, global_position - global_basis.z * 90.0, 1 | 2 | 16)
 		q.exclude = [(target as CollisionObject3D).get_rid()]
 		var h := get_world_3d().direct_space_state.intersect_ray(q)
-		_lejos = 90.0 if h.is_empty() else global_position.distance_to(h.position)
+		_dist = 90.0 if h.is_empty() else global_position.distance_to(h.position)
+		_lejos = _dist
+	if on and target.has_method("weapon"):
+		_lejos = PZ.elige(target.weapon(), _dist, orden_mira, _hombro_de())
+	elif _apunto and orden_mira >= 0 and PZ.mira_de(target.weapon() if target.has_method("weapon") else null).has("lente"):
+		orden_mira = -1                                              # la próxima vez vuelve a elegir sola; con dos puntos rojos se queda en la que elegiste
 	_apunto = on
 
 func _fov_1p() -> float:

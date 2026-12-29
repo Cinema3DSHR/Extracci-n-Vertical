@@ -83,13 +83,14 @@ static func frame_of(weapon_xf: Transform3D, marker: Vector3, d: Array) -> Dicti
 	return {"wrist": p - fdir * float(d[2]) - pdir * float(d[3]), "finger": fdir, "palm": pdir}
 
 func _rifle_switch() -> bool:
-	return shoulder_l > 0.001 and enabled_arms and use_attached_weapon and not weapon_is_pistol and not weapon_extended and weapon_target_w > 0.001
+	return (shoulder_l > 0.001 or absf(canteo) > 0.001) and enabled_arms and use_attached_weapon and not weapon_is_pistol and not weapon_extended and weapon_target_w > 0.001
 
 ## POSTURA EN ESPEJO (dueño 24/12: «si me inclino o me desplazo a la izquierda, que el pie que estaba adelante lo cambie por el que estaba atrás, como que lo
 ## espeja, y ahí se puede inclinar bien»). Los clips son de tirador diestro: pie izquierdo adelante y pecho girado a la derecha. Para la izquierda, el cuerpo
 ## ENTERO del mismo clip se refleja en el plano del medio: la caminata, la cadera, el tronco y la cabeza son los de siempre, vistos en un espejo (la inclinación
 ## a la izquierda queda idéntica a la derecha). El cambio son dos pasos: primero un pie y después el otro, cada uno por el aire; caminando, sin levantar de más.
 ## Los brazos y el arma los ubica después el IK de siempre.
+var canteo := 0.0                      ## −1 … 1: el fusil inclinado para mirar por la mira de 45° (1 = la derecha, se inclina a la izquierda)
 var retro := 0.0                       ## m: patada del arma (c90_actor)
 var espejo := 0.0                      ## 0 = tirador diestro (el clip tal cual) … 1 = en espejo (lo anima c90_actor)
 var quieto := 1.0                      ## 1 = parado (los pasos del cambio se levantan) … 0 = caminando
@@ -425,6 +426,7 @@ func _process_attached(sk: Skeleton3D, inv: Transform3D) -> void:
 	var bb := Basis.looking_at(d, up)
 	# en el medio del cambio el arma se cantea un poco (la boca no se mueve, se recoge contra el pecho)
 	bb = bb * Basis(Vector3(0, 0, 1), deg_to_rad(18.0) * mid * (1.0 if s < 0.5 else -1.0))
+	bb = bb * Basis(Vector3(0, 0, 1), PI * 0.25 * smoothstep(0.0, 1.0, absf(canteo)) * signf(canteo))
 	var fwd := 0.17 if weapon_length < 0.72 else 0.13
 	var pocket := sr.lerp(sl, smoothstep(0.0, 1.0, s)) + d * (fwd - 0.12 * mid) + Vector3(0, -0.02 + 0.05 * mid, 0)
 	var wt := Transform3D(bb, pocket - bb * weapon_butt)

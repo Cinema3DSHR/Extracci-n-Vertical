@@ -46,6 +46,7 @@ var xik                                 ## el mismo ik (c90_arm_ik), sin tipo: p
 var xclear                              ## c90_arm_clear: saca del torso los brazos libres (después del IK)
 var _sh := 0.0                          ## 0 = hombro derecho … 1 = izquierdo (animado)
 var _sh_left := false
+var canto := 0.0                         ## apuntando por la mira de 45°: 1 derecha, −1 izquierda (lo pone la partida)
 var _proc := {}                         ## acción procedural en curso (ver _start_proc)
 var _rl := {}                           ## recarga en curso
 var _hits: Array = []                   ## últimos impactos [tiempo, daño] (ráfagas → otra muerte)
@@ -810,6 +811,7 @@ func _update_visual(delta: float) -> void:
 	xik.espejo = _esp
 	xik.quieto = 1.0 - clampf((Vector2(velocity.x, velocity.z).length() - 0.15) / 0.6, 0.0, 1.0)
 	xik.shoulder_l = _sh if (aiming and pose.is_empty()) else 0.0
+	xik.canteo = move_toward(xik.canteo, canto if aiming and pose.is_empty() else 0.0, delta / 0.24)
 	xik.support_slide = move_toward(xik.support_slide, 0.4 if posture == "prone" else 0.0, delta * 2.0)
 	xik.upright = posture != "prone" and state != State.DEAD
 	ik.enabled_arms = w != null and state != State.DEAD and not lab_free

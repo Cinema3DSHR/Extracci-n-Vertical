@@ -26,6 +26,7 @@ const BOTONES := {
 	"jump": ["saltar", 27.0, "TREPAR", "Saltar / trepar", Vector2(0.955, 0.62)],
 	"crouch": ["agachar", 27.0, "AGACHAR", "Agacharse", Vector2(0.955, 0.765)],
 	"prone": ["tender", 27.0, "TENDER", "Cuerpo a tierra", Vector2(0.955, 0.91)],
+	"mira2": ["mira", 25.0, "2.ª MIRA", "Cambiar a la segunda mira (aparece al apuntar)", Vector2(0.945, 0.31)],
 	"shoulder": ["hombro", 24.0, "HOMBRO", "Cambiar de hombro", Vector2(0.873, 0.50)],
 	"grenade": ["granada", 26.0, "GRANADA", "Granada (mantener y soltar)", Vector2(0.885, 0.66)],
 	"grenade2": ["cambiar", 21.0, "CAMBIAR", "Cambiar de granada", Vector2(0.822, 0.685)],
@@ -192,7 +193,7 @@ func _ver_botones() -> void:
 			"pack": v = on and con_mochila
 			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
 			"grenade2": v = on and player != null and _granadas().size() > (1 if buttons.grenade.visible else 0)
-			"ctx", "ctx2", "linterna", "visor", "laser": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
+			"ctx", "ctx2", "linterna", "visor", "laser", "mira2": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
 		var b: TouchButton = buttons[n]
 		if b.visible != v:
 			b.visible = v
@@ -289,7 +290,7 @@ func _button(n: String, down: bool) -> void:
 				boton.emit("prone")
 			else:
 				crouch_toggle = not crouch_toggle
-		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "laser", "linterna", "visor", "ctx", "ctx2": boton.emit(n)
+		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "laser", "linterna", "visor", "mira2", "ctx", "ctx2": boton.emit(n)
 
 ## Las granadas que llevás encima, por tipo.
 func _granadas() -> Array:
