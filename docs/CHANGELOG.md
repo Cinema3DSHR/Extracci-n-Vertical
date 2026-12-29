@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.99.31 IA de los rivales, fase 0: medir antes de tocar (29/12/2026)
+Dueño: «comienza exclusivamente con la FASE 0. Audita el código real… prepara la instrumentación y presenta el diagnóstico. No implementes todavía las fases posteriores». **Los rivales juegan igual que en la 0.99.30.**
+- **MEDIR** (AJUSTES) suma, al final, **LO QUE PIENSAN LOS RIVALES**: 20 s cada uno en lo suyo y 20 s con tres grupos encima tuyo, con lo normal, el p95 y lo peor en milésimas por cuadro, y cuánto es de cada parte. Tarda 5 minutos en vez de 4.
+- **`systems/ai/medidor.gd`:** el reloj. Hereda de las cabezas de siempre y sólo cuenta; en una partida normal no se usa.
+- **Pruebas nuevas:** `tests/medir_ia.tscn` (línea de base en `tests/base/ia_fase0.jsonl`, se compara con `tools/ia/comparar.py`) y `tests/ia_limites.tscn` (ocho cosas que los rivales saben de más o no registran).
+- **Diagnóstico y propuesta por fases:** `docs/IA_DIAGNOSTICO_FASE0.md`.
+- **Verificado en el contenedor:** `run_tests` 24 pruebas, 0 fallas; `test_cliente_liviano` bien; MEDIR entero, con foto de la pantalla final. **Sin probar en el Z2356.** Se actualiza solo.
+
 ## 0.99.30 Ni pisos que parpadean ni huecos blancos (29/12/2026)
 Defectos encontrados al filmar el tráiler con la IA jugando.
 - **Shopping, escalera mecánica:** al bajar, el piso de abajo quedaba negro unos 5 cuadros. La cuenta de qué se ve buscaba la cámara sólo en los ambientes con piso y no en el aire de las dobles alturas (`torre_visibles.gd › armar`).

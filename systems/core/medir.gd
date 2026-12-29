@@ -19,6 +19,7 @@ const LUGARES := [
 	["Oficinas", 16, "oficinas", Vector3(7.5, 0, 7.5), Vector3(16, 0, -5), [Vector3(11, 0, 3), Vector3(14, 0, 2), Vector3(16, 0, -3)], false, false]]
 const EQ := preload("res://systems/ai/equipado.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
+const IA := preload("res://systems/ai/medidor.gd")
 const GUARDA := "user://medir.json"
 const OFICINAS := 8                     ## el lugar donde se mira qué frena
 signal fin
@@ -29,6 +30,7 @@ var juego
 var datos := {}                          ## lugar → [[fps, ms p95, dibujos, triángulos], …] · "f:k" → lo mismo, con la cosa k apagada
 var _t: Label
 var _corta := false
+var ia := []                            ## la cabeza de los rivales: [casi todos lejos, tres grupos encima] (medidor.gd · resumen, y los cuadros por segundo)
 
 func _ready() -> void:
 	layer = 50
@@ -52,9 +54,11 @@ func _medir() -> void:
 	g.player.max_health = 1e6
 	g.player.health = 1e6
 	var quietos := []
+	var estaban := {}
 	for b in g.partida.gente:
 		if b == g.partida.yo:
 			continue
+		estaban[b] = b.pos()
 		if quietos.size() < 3:
 			quietos.append(b.a)
 			b.a.process_mode = Node.PROCESS_MODE_INHERIT
@@ -79,6 +83,10 @@ func _medir() -> void:
 				return
 			datos[i] = datos.get(i, []) + [r]
 	await _que_frena(quietos)
+	if not is_instance_valid(g):
+		return
+	if not _corta:
+		await _cabezas(estaban)
 	if not is_instance_valid(g):
 		return
 	Settings.apply()                                        # vuelve el tope de cuadros elegido
@@ -165,6 +173,41 @@ func _apagar(k: int, quietos: Array) -> Callable:
 				Engine.max_fps = 0
 	return func(): pass
 
+## LO QUE PIENSAN LOS RIVALES (evolución de la IA, fase 0): la partida vuelve a andar, con el reloj puesto en la cabeza de cada uno. Primero cada cual en lo suyo por el edificio
+## y después tres grupos encima tuyo, que es lo más caro. Nadie cae. Va al final: los rivales quedan en cualquier parte.
+func _cabezas(estaban: Dictionary) -> void:
+	var g = juego
+	var p = g.partida
+	for b in estaban:
+		b.a.max_health = 1e5
+		b.a.health = 1e5
+		if not b.afuera:
+			b.a.global_position = estaban[b]
+			b.a.process_mode = Node.PROCESS_MODE_DISABLED
+	IA.poner(p)
+	p.set_process(true)
+	p.set_physics_process(true)
+	for k in 2:
+		_t.text = "LOS RIVALES · %s · no toques la pantalla" % ["CADA UNO EN LO SUYO", "TRES GRUPOS ENCIMA"][k]
+		if k == 1:
+			IA.encima(p)
+		await get_tree().create_timer(asienta * 2.0).timeout
+		if not is_instance_valid(g) or _corta:
+			return
+		IA.R.empezar()
+		var t0 := Time.get_ticks_usec()
+		while Time.get_ticks_usec() - t0 < int(mide * 5e6) and not _corta:
+			await get_tree().process_frame
+			if not is_instance_valid(g):
+				return
+			IA.cuadro(p)
+		var seg := (Time.get_ticks_usec() - t0) / 1e6
+		var r: Dictionary = IA.resumen(seg)
+		r["fps"] = snappedf(r.cuadros / seg, 0.1)
+		ia.append(r)
+	p.set_process(false)
+	p.set_physics_process(false)
+
 ## Deja de dibujar todo lo que cuelga de esos nodos y devuelve cómo volver atrás. Por capa: la partida les prende `visible` en cada cuadro (hasta la 0.99.18 «sin brazos
 ## ni arma» no apagaba nada por eso).
 func _ocultar(nodos: Array) -> Callable:
@@ -238,7 +281,7 @@ func _guardar() -> Dictionary:
 	var f := FileAccess.open(GUARDA, FileAccess.WRITE)
 	if f:
 		var h := Time.get_date_dict_from_system()
-		f.store_string(JSON.stringify({"dia": "%d/%d/%d" % [h.day, h.month, h.year], "tam": "%d×%d" % [Opt.tam_3d().x, Opt.tam_3d().y], "fps": range(LUGARES.size()).map(func(i): return snappedf(prom(i, 0), 0.1))}))
+		f.store_string(JSON.stringify({"dia": "%d/%d/%d" % [h.day, h.month, h.year], "tam": "%d×%d" % [Opt.tam_3d().x, Opt.tam_3d().y], "fps": range(LUGARES.size()).map(func(i): return snappedf(prom(i, 0), 0.1)), "ia": ia}))
 	return antes if antes is Dictionary and (antes.get("fps", []) as Array).size() == LUGARES.size() else {}
 
 func _mostrar() -> void:
@@ -296,6 +339,25 @@ func _mostrar() -> void:
 			u.add_child(K.texto(nom, 22, K.TEXTO, 700 if k == 0 else 500))
 			for x in ["%.1f" % pr.call(0), "%.1f" % (1000.0 / maxf(pr.call(0), 0.1)), str(roundi(pr.call(3) / 1000.0))]:
 				u.add_child(K.texto(x.replace(".", ","), 22, K.TEXTO, 700 if k == 0 else 500))
+		if ia.size() == 2:
+			d.add_child(K.texto("LO QUE PIENSAN LOS RIVALES  ·  milésimas por cuadro", 20, K.FUERTE, 700))
+			var w := GridContainer.new()
+			w.columns = 5
+			w.add_theme_constant_override("h_separation", 26)
+			w.add_theme_constant_override("v_separation", 4)
+			d.add_child(w)
+			for x in ["", "lo normal", "p95", "lo peor", "FPS"]:
+				w.add_child(K.texto(x, 18, K.SUAVE))
+			for k in 2:
+				var q: Dictionary = ia[k]
+				w.add_child(K.texto("%s (%d cerca, %d lejos)" % [["En lo suyo", "Encima"][k], roundi(q.activos), roundi(q.simulados)], 20, K.TEXTO, 600))
+				for x in [q.ms.total.p50, q.ms.total.p95, q.ms.total.max, q.fps]:
+					w.add_child(K.texto(("%.1f" % float(x)).replace(".", ","), 20, K.TEXTO, 600))
+			for k in 2:
+				var l := []
+				for n_ in IA.PARTE:
+					l.append("%s %s" % [n_, ("%.2f" % float(ia[k].ms[n_].media)).replace(".", ",")])
+				d.add_child(K.texto("%s: %s" % [["En lo suyo", "Encima"][k], " · ".join(l)], 15, K.SUAVE))
 	var b := K.boton("VOLVER AL MENÚ", "atras", Vector2(280, 56), "fuerte", 22)
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	b.pressed.connect(func(): fin.emit())

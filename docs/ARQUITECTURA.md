@@ -75,6 +75,7 @@
 | `granadas` (paquete, `systems/fx/`) | Humo (doce copos que tapan la vista, `nube.gdshader`), aturdidora e incendiaria, sin luces del motor. `Grenade` congelada sólo la lanza | `humo`, `bot_tactico` |
 | `dotacion` (paquete, `systems/modes/`) | Reglas de las partidas rápidas: equipo propio sin riesgo, arma de fábrica, topes por vida y la bolsa de jeringas, granadas y balas especiales | `partida`, `c90_game` |
 | `torre_visibles` / `ultimo` (paquete, `systems/torre/`) | Qué cuartos del piso se ven desde la cámara por puertas, vidrios y pasos; `ultimo` lo llama al final del cuadro, con la cámara ya en su lugar | `torre_map._recortar`, `c90_game._update_vision` |
+| `medidor` (paquete, `systems/ai/`) | Reloj de la IA: cuánto tarda cada parte de la cabeza de los rivales. Sólo para medir: sin `poner()` no corre | `medir`, `tests/medir_ia` |
 | `medir` (paquete) | Medición de la torre en el teléfono (AJUSTES › IMAGEN): nueve lugares fijos con los mismos rivales, qué frena, y al lado la vez anterior | `main`, `settings_menu` |
 | `medallas` / `medallas_ui` (paquete) | Medallas por baja de las partidas rápidas: `partida` llama a `medallas.baja()` y emite `medalla`; la fila y la Vitrina del final las dibuja `medallas_ui` con una sola textura y sólo mientras se ven. En la extracción `partida.medallas` es null | `partida`, `hud_partida`, `tools/medallas` |
 | `rastro` (paquete) | Anota qué se estaba haciendo y con cuánta memoria; tras un cierre, el menú muestra lo último y el motivo de Android | `c90_game`, `main` |
