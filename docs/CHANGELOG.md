@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.99.32 IA de los rivales, fase 1: cada uno recuerda lo suyo (29/12/2026)
+Dueño: «implementar una memoria individual para cada rival en el modo EXTRACCIÓN… corregir D1, D2, D6 y D8». Sólo extracción; las partidas rápidas no cambian. Detalle, pruebas y cifras: `docs/IA_FASE1_MEMORIA.md`.
+- **Si te escondés, dejan de saber de vos:** miden el riesgo, te persiguen y se cubren con lo último que vieron, no con lo que hacés de verdad.
+- **Si les pegás, reaccionan** aunque la placa frene la bala y aunque estén saqueando, caminando, investigando o esperando: sienten de qué lado vino (no quién fue) y se cubren o se van, según su personalidad.
+- **Recuerdan hasta ocho cosas** (lo visto, tiros, pasos, golpes, lugares revisados), con una confianza que baja sola. Un paso lejano ya no borra un tiro cercano, y si no encuentran a nadie algunos siguen con la otra pista.
+- **`systems/ai/memoria.gd`** nuevo; cambios en `bot_humano.gd`, `riesgo.gd` y una línea en `incursion.gd`. `tests/memoria_ia.tscn` nueva; `tools/ia/comparar.py` compara también a igual cantidad de rivales cerca.
+- **Verificado en el contenedor:** `memoria_ia` 36 comprobaciones y 0 fallas con tres semillas; `ia_limites`, los cuatro puntos de la fase cerrados; `run_tests`, `saqueo`, `grados`, `incursion` y `test_cliente_liviano` sin fallas; IA p95 con tres grupos encima 2,53 → 2,51 milésimas. **Sin probar en el Z2356.** Se actualiza solo.
+
 ## 0.99.31 IA de los rivales, fase 0: medir antes de tocar (29/12/2026)
 Dueño: «comienza exclusivamente con la FASE 0. Audita el código real… prepara la instrumentación y presenta el diagnóstico. No implementes todavía las fases posteriores». **Los rivales juegan igual que en la 0.99.30.**
 - **MEDIR** (AJUSTES) suma, al final, **LO QUE PIENSAN LOS RIVALES**: 20 s cada uno en lo suyo y 20 s con tres grupos encima tuyo, con lo normal, el p95 y lo peor en milésimas por cuadro, y cuánto es de cada parte. Tarda 5 minutos en vez de 4.

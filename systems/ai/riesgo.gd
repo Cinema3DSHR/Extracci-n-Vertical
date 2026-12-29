@@ -33,18 +33,24 @@ static func aguante(o, lo_se := 1.0) -> float:
 static func mira_a(o, b) -> bool:
 	return o.a.aim_world().dot((b.pos() - o.pos()).normalized()) > 0.55
 
-## De 0 a 1: ganarle a `o` de acá. `b` es quien lo piensa.
+## De 0 a 1: ganarle a `o` de acá. `b` es quien lo piensa. Si no lo tiene a la vista, la cuenta sale de lo que recuerda de él (memoria.gd): dónde estaba, qué llevaba y si
+## lo miraba. De alguien que nunca vio supone que es parecido a uno, a unos ocho metros.
 static func chance(b, o) -> float:
-	var d: float = b.pos().distance_to(o.pos())
+	var lo_ve: bool = b.ve and (b.blanco == null or b.blanco == o)
+	var i: int = -1 if lo_ve else b.mem.de(o.a.get_instance_id())
+	var nota: bool = i >= 0 and b.mem.arma[i] != ""
+	var d: float = b.pos().distance_to(o.pos() if lo_ve else b.mem.lugar[i]) if lo_ve or i >= 0 else 8.0
 	var w = b.a.weapon()
 	var yo := pega(arma_de(b), d) * aguante(b) * (1.0 + 0.10 * float(b.piezas.size()) * 0.5)
 	if w != null and (w.mag == 0 or w.reloading):
 		yo *= 0.45
 	if b.bala == "ap":
 		yo *= 1.15
-	var el := pega(arma_de(o), d) * aguante(o, 0.7 if b.visto_t > 1.4 else 0.0)
-	if not mira_a(o, b):
-		yo *= 1.55                                              # no me vio: el primer tiro es mío
+	var el: float = pega(arma_de(o), d) * aguante(o, 0.7 if b.visto_t > 1.4 else 0.0) if lo_ve \
+		else (pega(b.mem.arma[i], d) * b.mem.aguante[i] if nota else pega(arma_de(b), d) * 1.2)
+	var mira: bool = mira_a(o, b) if lo_ve else not nota or b.mem.me_miraba[i] == 1
+	if not mira:                                               # no me vio: el primer tiro es mío. Si ya no lo veo, eso vale cada vez menos
+		yo *= 1.55 if lo_ve else 1.0 + 0.55 * b.mem.sigue(i, b.m.transcurrido)
 	elif not b.ve:
 		el *= 1.35                                              # me tira y no sé bien de dónde
 	var nos := 1.0

@@ -191,6 +191,7 @@ func armar(jugador) -> void:
 		_escuadra(g, e)
 		for b in g:
 			_crear_cuerpo(b)
+			b.a.damaged.connect(b.recibio)
 			await juego.respiro()
 			if fijo:
 				seed(gente.size())

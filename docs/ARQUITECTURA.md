@@ -59,6 +59,7 @@
 | `salidas`, `salida`, `auto_escape` (paquete) | Seis maneras de irse: helicóptero, tirolesa, persiana, portón, tren y autos con llave | `incursion`, `torre_map` |
 | `incursion`, `sucesos`, `dia` (paquete, `systems/modes/`) | La incursión: contratos, entradas, relevos, riesgo, sucesos, día de la torre, extracción y pago | `partida`, `torre/*` |
 | `bot_humano`, `rivales` (paquete) | Rival de incursión que hereda `bot_tactico`; personalidades, nombres y dificultad que se acomoda | `torre_nav`, `botin` |
+| `memoria` (paquete, `systems/ai/`) | Lo que recuerda cada rival de extracción: ocho recuerdos fijos con lugar, confianza que baja sola, fuente y testigo (`docs/IA_FASE1_MEMORIA.md`) | `bot_humano`, `riesgo` |
 | `escuadra`, `riesgo`, `equipado` (paquete, `systems/ai/`) | Grupos de 1 a 4 con jefe y estilo; cuándo pelear, rodear o irse; qué equipo de la tienda trae cada nivel y cómo mejora con lo que encuentra | `bot_humano`, `incursion`, `tienda` |
 | `agarre_op` (paquete, `systems/actor/`) | Pose ya resuelta de las dos manos en cada pistola o revólver, por cuerpo (`data/agarres_op.json`). La aplica `c90_arm_ik._pistola`; `c90_moves` toma de ahí el marco de cada mano | `c90_arm_ik`, `c90_moves` |
 | `ropa`, `equipo`, `equipado`, `gesto`, `curar` (paquete) | Oliver vestido por piezas: una malla por combinación, colores, cargadores en los bolsillos, guilli, con qué aparece cada rival y curas (`docs/EQUIPO_OLIVER.md`) | `Gear`, `rejilla`, `c90_actor` |

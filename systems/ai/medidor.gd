@@ -18,6 +18,7 @@ class R:
 	static var n := {}                            ## cuántas veces, en total
 	static var cuadros: Array[PackedInt64Array] = []
 	static var activos := 0.0
+	static var con := PackedByteArray()            ## cuántos había cerca en cada cuadro
 	static var simulados := 0.0
 	static var lentas := []                       ## las cinco cuentas de camino que más tardaron: [ms, cuál, metros en planta, metros de altura]
 
@@ -30,6 +31,7 @@ class R:
 		for k in CUENTA:
 			n[k] = 0
 		activos = 0.0
+		con.clear()
 		simulados = 0.0
 		lentas = []
 
@@ -58,14 +60,17 @@ class R:
 static func cuadro(p) -> void:
 	R.cuadros.append(R._us.duplicate())
 	R._us.fill(0)
+	var hay := 0
 	for b in p.gente:
 		if b != p.yo and b.vivo and not (b.get("afuera") == true):
 			if b.activo:
 				R.activos += 1.0
+				hay += 1
 			else:
 				R.simulados += 1.0
 			if b.get("esc") != null and not b.esc is Escuadra:   # el grupo que llegó después
 				_grupo(b.esc)
+	R.con.append(hay)
 
 # ------------------------------------------------------------------------------------------------ ponerlo
 
@@ -134,7 +139,16 @@ static func resumen(seg: float) -> Dictionary:
 				for y in q:
 					x += y
 			l.append(x / 1000.0)
-		r.ms["total" if k == PARTE.size() else PARTE[k]] = curva(l)
+		r.ms["total" if k == PARTE.size() else PARTE[k]] = curva(l.duplicate())
+		if k == PARTE.size():                                          # lo mismo, separado por cuántos había cerca: dos corridas nunca tienen a la misma gente encima
+			r["con"] = {}
+			for h in range(1, 9):
+				var q := PackedFloat64Array()
+				for i in R.con.size():
+					if R.con[i] == h:
+						q.append(l[i])
+				if q.size() >= 60:
+					r.con[str(h)] = curva(q).merged({"n": q.size()})
 	for k in R.n:
 		r.por_s[k] = snappedf(R.n[k] / maxf(seg, 0.01), 0.1)
 	r["lentas"] = R.lentas

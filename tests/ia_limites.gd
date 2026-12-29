@@ -142,14 +142,21 @@ func _ruido_nuevo() -> void:
 		ignora += int(b.plan == antes and b._decide_t == hasta)
 	dice(3, ignora > 0, "después de decidir por un ruido, no vuelve a decidir por otro más grave durante 6 a 12 s", "%d de 40 veces" % ignora)
 
-## Dos cosas que recordar a la vez.
+## Dos cosas que recordar a la vez: tienen que quedar las dos, cada una en su lugar, con su hora, de dónde salió y cuánto la cree.
 func _memoria() -> void:
 	_parar(b, _sitio(5.0))
 	b._decide_t = 1e9
-	b.oir_de(b.pos() + Vector3(10, 0, 0), 60.0, null)
-	var uno: Vector3 = b._oido
-	b.oir_de(b.pos() - Vector3(10, 0, 0), 60.0, null)
-	dice(1, (b._oido as Vector3).distance_to(uno) > 5.0 and not "memoria" in b, "recuerda un solo ruido: el segundo borra el primero, sin hora, fuente ni confianza")
+	var uno: Vector3 = b.pos() + Vector3(10, 0, 0)
+	var dos: Vector3 = b.pos() - Vector3(10, 0, 0)
+	b.oir_de(uno, 60.0, null)
+	b.oir_de(dos, 60.0, null)
+	var hay := [false, false]
+	if "mem" in b:
+		for i in b.mem.CABEN:
+			if b.mem.tipo[i] != 0 and b.mem.fuente[i] == b.mem.OIDO and is_equal_approx(b.mem.hora[i], p.transcurrido) and b.mem.confianza(i, p.transcurrido) > 0.3:
+				for k in 2:
+					hay[k] = hay[k] or b.mem.lugar[i].distance_to([uno, dos][k]) < 2.0
+	dice(1, not (hay[0] and hay[1]), "recuerda un solo ruido: el segundo borra el primero, sin hora, fuente ni confianza")
 
 ## Otro vació un cajón en la otra punta del piso: ¿lo sabe sin haber ido?
 func _mueble() -> void:

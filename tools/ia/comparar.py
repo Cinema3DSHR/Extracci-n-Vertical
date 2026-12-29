@@ -34,6 +34,21 @@ for k in a:
     v = lambda d: [d["ia"]["ms"][p]["media"] for p in partes] + [d["ia"]["por_s"][q] for q in ("rayos_vista", "rutas", "ruidos")]
     x = v(a[k])
     print(f"| {k} | " + " | ".join(f"{p} → {q}" for p, q in zip(x, v(b[k]))) + " |" if b else f"| {k} | " + " | ".join(map(str, x)) + " |")
+# Dos corridas nunca tienen a la misma gente cerca: juntando los cuadros en que había la misma cantidad se ve lo que cuesta cada uno, no cuántos vinieron
+def igual(q):
+    r = {}
+    for d in q.values():
+        for h, c in d.get("ia", {}).get("con", {}).items():
+            r.setdefault(int(h), []).append((c["n"], c["p50"], c["p95"]))
+    return {h: (sum(n for n, _, _ in l), *(round(sum(x[0] * x[j] for x in l) / sum(x[0] for x in l), 3) for j in (1, 2))) for h, l in r.items()}
+x, y = igual(a), igual(b)
+if x:
+    print("\n| rivales con cuerpo | cuadros | IA p50 | IA p95 |\n|---|---|---|---|")
+    for h in sorted(x):
+        if not b:
+            print(f"| {h} | " + " | ".join(map(str, x[h])) + " |")
+        elif h in y:
+            print(f"| {h} | " + " | ".join(f"{p} → {q}" for p, q in zip(x[h], y[h])) + f" ({(y[h][2] / x[h][2] - 1) * 100:+.0f} %) |")
 for n, q in (("ANTES", a), ("DESPUÉS", b)):
     for k in q:
         if q[k].get("perdidas", {}).get("n"):

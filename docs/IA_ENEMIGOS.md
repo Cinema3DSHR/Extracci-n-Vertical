@@ -1,6 +1,6 @@
 # Cómo se comporta la IA de los bots
 
-Al 29/12/2026, versión 0.99.30. Todo lo de acá sale de leer el código; las cifras son las que están escritas en él.
+Al 29/12/2026, versión 0.99.32. Todo lo de acá sale de leer el código; las cifras son las que están escritas en él.
 
 ## 1. ¿Es la misma en extracción y en partidas rápidas?
 
@@ -29,6 +29,8 @@ Un cambio en la puntería o en las ráfagas se nota en los dos. Un cambio en saq
 | Curarse | Sólo si le tocó la especialidad MÉDICO | Sí, con lo que lleva |
 | Medir si le conviene pelear y retirarse | No | Sí |
 | Saquear y cambiarse el equipo | No | Sí |
+| Recordar varios ruidos, tiros y lugares a la vez, cada uno con su duda | No: sólo lo último | Sí |
+| Reaccionar a un tiro aunque no sepa quién fue | Sólo le tiembla el arma si la placa lo frenó | Suelta lo que hacía y se cubre o se va |
 | Si muere | Reaparece, si el modo lo permite | Queda el cuerpo con lo que llevaba; más tarde entra otra gente |
 
 ## 2. Lo que hacen los dos
@@ -153,7 +155,8 @@ Cuando te pierde de vista elige una sola cosa: perseguirte, dar la vuelta, busca
 | `systems/ai/bot_humano.gd` | Cerebro de extracción |
 | `systems/ai/escuadra.gd` | Grupo, puertas, maniobras y retirada |
 | `systems/ai/rivales.gd` | Personalidades, estilos, nombres y aprendizaje |
-| `systems/ai/riesgo.gd` | Cuenta de «¿le gano?» |
+| `systems/ai/riesgo.gd` | Cuenta de «¿le gano?» (con lo que ve o con lo que recuerda, nunca con lo que no puede saber) |
+| `systems/ai/memoria.gd` | Lo que recuerda cada rival de extracción: `docs/IA_FASE1_MEMORIA.md` |
 | `systems/ai/salas.gd` | Cuartos: puertas, esquinas, corte de pastel, emboscadas |
 | `systems/ai/equipado.gd` | Con qué entra cada uno |
 | `systems/ai/nav_mapa.gd` · `systems/torre/torre_nav.gd` | Caminos y coberturas: rápidas · extracción |

@@ -7,6 +7,7 @@ extends "res://systems/ai/bot_tactico.gd"
 ## Explora puerta por puerta (salas.gd): se frena en el umbral, mira las esquinas, entra, revisa lo que hay y sigue con el cuarto de al lado. Si pierde a alguien,
 ## registra los cuartos por donde pudo irse; a veces da la vuelta para aparecer por el otro lado, y en grupo uno aguanta mientras el otro rodea.
 ## Sigue la misma simulación aunque nadie lo mire: lejos del jugador se mueve con cuentas (lejos()); cerca, con el cuerpo de verdad (tick()).
+## Recuerda lo que vio, lo que oyó y lo que le pegaron (memoria.gd): del que ya no ve sólo sabe lo que alcanzó a notar.
 ## Lo maneja systems/modes/incursion.gd. Sin class_name (paquete de código).
 
 const PZ := preload("res://systems/actor/piezas.gd")
@@ -16,6 +17,7 @@ const REJ := preload("res://systems/inventory/rejilla.gd")
 const SALAS := preload("res://systems/ai/salas.gd")
 const RIESGO := preload("res://systems/ai/riesgo.gd")
 const EQ := preload("res://systems/ai/equipado.gd")
+const MEM := preload("res://systems/ai/memoria.gd")
 
 var torre
 var perso := "tactico"
@@ -72,6 +74,13 @@ var _sale_a := Vector3.INF
 var _guardia := false                   ## en este cuarto le toca cuidar
 var _oj_t := 1.0                        ## mirar de reojo una puerta al pasar
 var _oj := Vector3.INF
+var mem := MEM.new()                    ## lo que recuerda, sólo suyo
+var _oyo := {}                          ## quién tira → hasta cuándo es el mismo ruido (una ráfaga se piensa una vez, no treinta)
+var _golpe := false                     ## le pegaron y todavía no reaccionó
+var _golpe_a := Vector3.INF             ## de dónde cree que vino
+var _golpe_t := -99.0
+var _golpe_no := -99.0                  ## hasta cuándo no vuelve a reaccionar: ya está en eso
+var _urge_t := -99.0                    ## hasta cuándo no vuelve a cambiar de idea por algo grave
 
 func piso() -> int:
 	return torre.piso_en(pos())
@@ -116,6 +125,13 @@ func reiniciar() -> void:
 	_sale_t = 0.0
 	_aguarda = 0.0
 	_fija = Vector3.INF
+	mem.olvidar()
+	mem.tenaz = 0.85 + 0.20 * float(q.get("espera", 0.4)) + 0.15 * float(q.get("sigilo", 0.4))
+	_oyo.clear()
+	_golpe = false
+	_golpe_t = -99.0
+	_golpe_no = -99.0
+	_urge_t = -99.0
 	_ojimetro = randfn(0.0, [0.15, 0.11, 0.07, 0.05, 0.04][grado])      # el que recién empieza mide mal: se manda donde no debe o sale corriendo por nada
 
 # ------------------------------------------------------------------------------------------------ ver y oír
@@ -157,6 +173,7 @@ var _ciego_t := 0.0                    ## se está yendo: no se da vuelta a mira
 func _ver(dt: float) -> void:
 	_ciego_t = maxf(_ciego_t - dt, 0.0)
 	if _ciego_t > 0.0 or a.stunned > GRANADAS.CIEGO:
+		mem.perdio()
 		ve = false
 		perdido_t += dt
 		return
@@ -185,6 +202,7 @@ func _ver(dt: float) -> void:
 			mejor = r
 			claro = cand[i][2]
 			break
+	var veia := ve
 	if mejor != null:
 		if mejor != blanco:
 			blanco = mejor
@@ -195,6 +213,9 @@ func _ver(dt: float) -> void:
 		visto_t += dt * lerpf(0.45, 1.0, claro)
 		perdido_t = 0.0
 		ult = blanco.pos()
+		var k := mem.viendo(blanco.a.get_instance_id(), ult, Vector3(blanco.a.velocity.x, 0, blanco.a.velocity.z), RIESGO.mira_a(blanco, self), m.transcurrido)
+		if mem.arma[k] == "":                                       # le echa un vistazo a lo que trae; mientras lo tenga enfrente lo repasa _medir
+			_junar(k)
 		alerta = 7.0
 		if _callado():
 			visto_t = minf(visto_t, reac * 0.9)                        # lo tiene en la mira y no tira: que entre
@@ -206,10 +227,19 @@ func _ver(dt: float) -> void:
 		ve = false
 		visto_t = maxf(visto_t - dt * 1.5, 0.0)
 		perdido_t += dt
-		if perdido_t > 9.0 or (blanco != null and not blanco.vivo):
-			if blanco != null and not blanco.vivo and perdido_t < 9.0:
+		if veia:
+			mem.perdio()
+			if blanco != null and not blanco.vivo:                      # lo estaba mirando cuando cayó. Si no lo veía no tiene cómo saberlo: lo sigue buscando
+				mem.olvida_a(blanco.a.get_instance_id())
 				m.cayo_cerca(self, blanco)
+				blanco = null
+		if perdido_t > 9.0:
 			blanco = null
+
+## Lo que se nota de un vistazo del que tiene enfrente: qué arma lleva y cuánto aguanta.
+func _junar(k: int) -> void:
+	mem.arma[k] = RIESGO.arma_de(blanco)
+	mem.aguante[k] = RIESGO.aguante(blanco, 0.7 if visto_t > 1.4 else 0.0)
 
 ## Está esperando escondido y el otro no lo vio: aguanta el tiro hasta que lo tiene encima, o hasta que alguno de los suyos abre fuego.
 func _callado() -> bool:
@@ -218,33 +248,50 @@ func _callado() -> bool:
 	if not plan.has("vida0"):
 		plan.vida0 = a.health
 		plan.desde = m.transcurrido
-	if pos().distance_to(blanco.pos()) < 4.5 or a.health < float(plan.vida0) - 1.0 or m.transcurrido - float(plan.desde) > 5.0 \
-			or (esc != null and m.transcurrido - esc.fuego_t < 2.0) or (RIESGO.mira_a(blanco, self) and pos().distance_to(blanco.pos()) < 9.0):
+	if pos().distance_to(ult) < 4.5 or a.health < float(plan.vida0) - 1.0 or m.transcurrido - float(plan.desde) > 5.0 \
+			or (esc != null and m.transcurrido - esc.fuego_t < 2.0) or (ve and RIESGO.mira_a(blanco, self) and pos().distance_to(ult) < 9.0):
 		plan.callado = false
 		return false
 	return true
 
 ## Un ruido: `fuerza` = radio en metros. Cada piso de por medio tapa como cinco metros. Lo que decide depende de quién es.
 func oir_de(donde: Vector3, fuerza: float, quien) -> void:
-	if ve or not vivo or afuera:
+	var tiro := fuerza > 28.0
+	if not vivo or afuera or ve and (not tiro or quien == null or quien == blanco.a):      # peleando sólo registra los tiros de otro
+		return
+	var ahora: float = m.transcurrido
+	if tiro and quien != null and ahora < float(_oyo.get(quien.get_instance_id(), -1.0)):
 		return
 	var dh := Vector2(donde.x - pos().x, donde.z - pos().z).length()
+	if dh > fuerza * a.mej.oye():
+		return
 	var dp: int = torre.losas(donde, pos())
 	var ef := dh + dp * 5.0
 	if ef > fuerza * a.mej.oye():
 		return
+	if tiro and quien != null:
+		_oyo[quien.get_instance_id()] = ahora + 0.35
 	var arma = quien.weapon() if quien is Actor and fuerza > 6.0 else null
 	var err := ef * 0.10 + (3.0 if arma != null and quien.calor > 0.02 and PZ.ef(arma, "pz_fogonazo") < 0.5 else 0.0)      # con silenciador o apagallamas cuesta ubicar de dónde vino
-	_oido = donde + Vector3(randf_range(-err, err), 0, randf_range(-err, err))
+	var oye := donde + Vector3(randf_range(-err, err), 0, randf_range(-err, err))
+	var paso: bool = quien is Actor and absf(quien.noise_level - fuerza) < 0.01
+	mem.anotar(MEM.MOVIMIENTO if paso else (MEM.DISPARO if arma != null and (tiro or quien.calor > 0.02) else MEM.RUIDO), oye,
+		clampf(0.95 - 0.55 * ef / maxf(fuerza, 1.0), 0.3, 0.9) * (0.92 + 0.12 * q.sigilo), MEM.OIDO, ahora, pos())
+	if ve:
+		return
+	var i := mem.pista(ahora, pos())                                  # mira hacia lo que más le preocupa, que no siempre es lo último que sonó
+	_oido = mem.lugar[i] if i >= 0 else oye
 	alerta = maxf(alerta, 3.5)
-	var ahora: float = m.transcurrido
-	if ahora < _decide_t or _huye_t > 0.0 or not _viaje.is_empty() or plan.get("t", "") == "bordo":
+	var grave := tiro and ef < 10.0 and ahora > _urge_t               # un tiro al lado no espera a que termine con lo anterior
+	if ahora < _decide_t and not grave or _huye_t > 0.0 or not _viaje.is_empty() or plan.get("t", "") == "bordo":
 		return
 	if not guia and esc.jefe().pos().distance_to(pos()) < 20.0:      # en grupo decide el que manda; los demás, atentos
 		return
+	var apura := ahora < _decide_t                                    # lo cortó algo grave: es para cuidarse, no para salir corriendo hacia el tiroteo
 	_decide_t = ahora + randf_range(6.0, 12.0)
-	var tiro := fuerza > 28.0
-	var w := {"ir": q.caza * (1.0 if dp == 0 else 0.75), "acecha": 0.12 + q.espera * (0.9 if dp == 0 else 0.5), "sale": q.huye * (0.8 if tiro or dp == 0 else 0.35),
+	if grave:
+		_urge_t = ahora + 3.0
+	var w := {"ir": 0.0 if apura else q.caza * (1.0 if dp == 0 else 0.75), "acecha": 0.12 + q.espera * (0.9 if dp == 0 else 0.5), "sale": q.huye * (0.8 if tiro or dp == 0 else 0.35),
 		"sigue": 0.30 + (0.5 if ef > fuerza * 0.7 else 0.0) + (0.6 if dp > 0 else 0.0) + q.codicia * 0.25}
 	if vida() < 0.45:
 		w.ir *= 0.25
@@ -288,7 +335,74 @@ func soplo(donde: Vector3, registra := 0) -> void:
 	plan = {"t": "ver", "pos": p, "hasta": m.transcurrido + 40.0 + absf(donde.y - pos().y) * 2.5}
 	if registra > 0:
 		plan.registra = registra                                  # cuando llega, mira los cuartos de alrededor
+	mem.anotar(MEM.RUIDO, donde, 0.4, MEM.AVISO, m.transcurrido, pos())
 	_oido = donde
+
+## LE PEGARON (a.damaged), aunque la placa lo haya frenado. Siente de qué lado vino, no quién fue ni a qué distancia. Corta lo que hacía con las manos en el acto; lo demás lo
+## decide en su próximo turno, que se adelanta.
+func recibio(info: Dictionary) -> void:
+	if not vivo or afuera or not str(info.get("type", "bullet")) in ["bullet", "fragment", "blast", "knife", "punch", "kick"] or bool(info.get("lethal", false)):
+		return
+	var dir: Vector3 = info.get("dir", Vector3.ZERO)
+	_sintio(-dir)
+	if not ve:
+		_soltar_manos()
+
+func _sintio(rumbo: Vector3) -> void:
+	var ahora: float = m.transcurrido
+	alerta = 7.0
+	if ahora - _golpe_t < 0.4:                                        # la misma ráfaga
+		return
+	_golpe_t = ahora
+	_mide_t = 0.0
+	if not ve and ahora > _golpe_no:
+		_golpe = true
+		_piensa = 0.0
+	rumbo.y = 0.0
+	if rumbo.length() < 0.05:                                         # una explosión, o ni idea
+		_golpe_a = Vector3.INF
+		mem.anotar(MEM.AMENAZA, pos(), 0.5, MEM.GOLPE, ahora, pos())
+		return
+	rumbo = rumbo.normalized().rotated(Vector3.UP, randfn(0.0, 0.16))
+	_golpe_a = pos() + rumbo * 8.0
+	for i in MEM.CABEN:                                              # ¿oyó un tiro de ese lado hace un momento? Entonces es ése
+		if mem.tipo[i] == MEM.DISPARO and ahora - mem.hora[i] < 1.5:
+			var d: Vector3 = mem.lugar[i] - pos()
+			if Vector3(d.x, 0, d.z).normalized().dot(rumbo) > 0.85:
+				_golpe_a = mem.lugar[i]
+				break
+	mem.anotar(MEM.AMENAZA, _golpe_a, 0.75, MEM.GOLPE, ahora, pos(), 0, 0, rumbo)
+	if not ve:
+		_oido = _golpe_a
+
+## Bajo fuego y sin ver a nadie: se cubre de ese lado, o se va. Si está por subirse a algo que lo saca de ahí, sigue. false = no cambia lo que hacía.
+func _bajo_fuego() -> bool:
+	_golpe = false
+	if _huye_t > 0.0:
+		return false
+	if not _viaje.is_empty():
+		if not _viaje.fase in ["ir", "espera"]:
+			return false
+		_viaje = {}
+	if str(plan.get("t", "")) in ["bordo", "salida", "auto"] and pos().distance_to(plan.get("pos", pos())) < 4.0:
+		return false
+	_soltar_manos()
+	_golpe_no = m.transcurrido + 2.5
+	_reac_hecha = true
+	_decide_t = m.transcurrido + randf_range(4.0, 7.0)
+	_urge_t = m.transcurrido + 3.0
+	var de := _golpe_a if _golpe_a != Vector3.INF else (_oido as Vector3 if _oido != null else pos())
+	m.anota("reacciona a un tiro")
+	if _golpe_a == Vector3.INF or randf() < q.huye * 0.55 + (0.35 if vida() < 0.45 else 0.0) + 0.15 * RIESGO.carga(self) - q.caza * 0.15:
+		_irse(de)
+		return true
+	_soltar_mueble()
+	var c: Array = nav.buscar_cobertura(pos(), de)
+	plan = {"t": "acecho", "pos": nav.punto(c[0]) if c[0] >= 0 else pos(), "hasta": m.transcurrido + randf_range(3.0, 5.0) + q.espera * 5.0, "mira": de, "eq": true}
+	_agacha = c[0] < 0 or c[1] == 1
+	_cubre_t = 1.4                                                    # corriendo
+	_ir(plan.pos)
+	return true
 
 func oir(donde: Vector3, fuerza: float) -> void:
 	oir_de(donde, fuerza, null)
@@ -318,6 +432,11 @@ func _pensar(dt: float) -> void:
 		_guardia = esc != null and esc.orden(self) == esc.vivos() - 1 and randf() < float(esc.GUARDIA.get(esc.estilo, 0.0))
 		if ks >= 0 and am[0].mod.ambientes[am[1]][6] in ["Hall", "Hall sur", "Lateral oeste", "Lateral este"]:
 			_vistas[ks] = m.transcurrido                               # el hall lo ve entero al cruzarlo
+	if _golpe:
+		if ve:
+			_golpe = false
+		elif _bajo_fuego():
+			return
 	if _ocup > 0.0:
 		if ve or (_ocup_que != "cura" and alerta > 6.5):
 			_soltar_manos()
@@ -347,6 +466,8 @@ func _pensar(dt: float) -> void:
 		return
 	_asoma = {}
 	a.lean_in = 0.0
+	if m.transcurrido - _golpe_t < 1.2 and _golpe_a != Vector3.INF:        # se da vuelta hacia donde le tiraron
+		_fija = _golpe_a
 	if _huye_t <= 0.0 and (vida() < 0.62 and alerta < 4.0 or a.injuries.bleeding > 0.3 and alerta < 7.0) and _curarse():
 		return
 	if _huye_t > 0.0 and str(plan.get("t", "")) == "sale":
@@ -595,6 +716,7 @@ func _hacer(_dt: float) -> void:
 		"ver", "caza":
 			if cerca or pos().distance_to(d) < (2.0 if plan.t == "ver" else 1.6):      # no era nada… o ya se fue
 				_oido = null
+				mem.revisado(d, m.transcurrido)
 				var rg := int(plan.get("registra", 0))
 				plan = {}
 				if rg > 0 and _registrar(d, rg):
@@ -603,6 +725,8 @@ func _hacer(_dt: float) -> void:
 					return
 				if q.espera > 0.5 and randf() < 0.5:
 					_acechar(d, randf_range(4.0, 9.0))
+					return
+				_otra_pista()
 				return
 		"acecho":
 			if cerca:
@@ -659,6 +783,16 @@ func _hacer(_dt: float) -> void:
 				_oido = torre.boca(torre.plantas + 1, int(m.transcurrido / 4.0) % 2)
 				return
 	_caminar_a(d)
+
+## Ahí no había nadie. ¿Se acuerda de otra cosa que lo tenga intrigado? El que caza se conforma con una pista floja; el prudente, no.
+func _otra_pista() -> void:
+	if not guia or vida() < 0.5 or randf() > 0.20 + q.caza * 0.65:
+		return
+	var i := mem.pista(m.transcurrido, pos(), 0.50 - 0.25 * q.caza)
+	if i >= 0 and absf(mem.lugar[i].y - pos().y) < 4.0 and mem.vacio(mem.lugar[i], m.transcurrido) < 0.4:
+		_oido = mem.lugar[i]
+		plan = {"t": "ver", "pos": mem.lugar[i], "hasta": m.transcurrido + 22.0}
+		m.anota("sigue otra pista")
 
 ## Entrar a un cuarto como una persona: frena antes del umbral y mira lo que se ve; entra y mira las esquinas; recién ahí decide. true = por ahora no camina.
 ## Con cuidado (algo oyó, busca a alguien, o es de los sigilosos) CORTA EL PASTEL: rodea el marco desde afuera, apuntando por el hueco, y va viendo el cuarto por
@@ -1101,6 +1235,8 @@ func _irse(de: Vector3, con := Vector3.INF) -> void:
 func _medir() -> void:
 	_mide_t = m.transcurrido + randf_range(1.0, 1.8)
 	_vida_m = vida()
+	if ve and mem._ene >= 0:
+		_junar(mem._ene)
 	var x: float = RIESGO.chance(self, blanco) + _ojimetro - RIESGO.corte(self)
 	_animo = "huye" if x < -0.12 else ("aguanta" if x < 0.07 else "aprieta")
 
@@ -1120,7 +1256,7 @@ func _peleando(sin_balas: bool) -> void:
 	if m.transcurrido > _mide_t or vida() < _vida_m - 0.16:
 		_medir()
 	if _animo == "huye" and (ve or perdido_t < 2.0):
-		if ve and pos().distance_to(blanco.pos()) < 4.5 and RIESGO.mira_a(blanco, self) and randf() < 0.85:      # lo tiene encima: darse vuelta es peor
+		if ve and pos().distance_to(ult) < 4.5 and RIESGO.mira_a(blanco, self) and randf() < 0.85:      # lo tiene encima: darse vuelta es peor
 			if not plan.has("acorralado"):
 				plan.acorralado = true
 				m.anota("acorralado, pelea")
@@ -1132,7 +1268,7 @@ func _peleando(sin_balas: bool) -> void:
 			esc.retirada(self, ult)
 			return
 	if sin_balas and _cubre_t <= 0.0:
-		var c: Array = nav.buscar_cobertura(pos(), blanco.pos())
+		var c: Array = nav.buscar_cobertura(pos(), ult)
 		if c[0] >= 0:
 			_ir(nav.punto(c[0]))
 			_agacha = c[1] == 1
@@ -1151,6 +1287,7 @@ func _peleando(sin_balas: bool) -> void:
 				plan = {}
 				perdido_t = 9.0                                         # llegó y no hay nadie: lo busca cuarto por cuarto, o lo deja ir
 				blanco = null
+				mem.revisado(p, m.transcurrido)
 				if randf() < 0.30 + q.caza * 0.65 and _animo != "huye" and vida() > 0.35:
 					_registrar(p, 1 + roundi(q.caza * 2.0))
 				return
@@ -1166,7 +1303,8 @@ func _peleando(sin_balas: bool) -> void:
 		if q.sigilo > 0.6:                                          # granada y desaparece
 			_irse(ult)
 			return
-	_huia = Vector3(blanco.a.velocity.x, 0, blanco.a.velocity.z) if blanco.a.velocity.length() > 0.8 else ult - pos()
+	var i := mem.de(blanco.a.get_instance_id())                       # para dónde iba cuando lo vio por última vez
+	_huia = mem.hacia[i] if i >= 0 and mem.hacia[i].length() > 0.8 else ult - pos()
 	var x := {"aprieta": 0.55 + q.caza * 0.45, "aguanta": 0.10 + q.caza * 0.20, "huye": 0.0}[_animo] as float
 	if randf() < x:
 		_perseguir(0.25 + q.sigilo * 0.55)
@@ -1216,6 +1354,11 @@ func apoyar(quien, r := 0.9) -> void:
 	_soltar_manos()
 	blanco = quien
 	ult = quien.pos()
+	var dijo := 0
+	for c in esc.l:
+		if c != self and c.ve and c.blanco == quien:
+			dijo = c.a.get_instance_id()
+	mem.anotar(MEM.ULTIMA_POSICION, ult, 0.7, MEM.AVISO, m.transcurrido, pos(), quien.a.get_instance_id(), dijo)
 	perdido_t = 1.0
 	_reac_hecha = true
 	_perseguir(r)
@@ -1378,6 +1521,8 @@ func tick(dt: float) -> void:
 			_piensa = 0.2
 			_pensar(0.2)
 		return
+	if not ve and blanco != null:                                      # la puntería de la base se recalcula con la velocidad del otro: si no lo ve, queda la que tenía
+		_err_t = maxf(_err_t, dt * 2.0)
 	super.tick(dt)
 	_puertas()
 	_esquina(dt)
@@ -1531,14 +1676,24 @@ func lejos(dt: float) -> void:
 
 ## Lo hirieron en una pelea que nadie vio: casi siempre alguno corta y se va, como pasa entre personas. (La gente no se mata en diez segundos.)
 func herido_lejos(dano: float, por) -> void:
+	var antes = _oido
 	super.herido_lejos(dano * 0.8, por)
-	if not vivo or activo or _huye_t > 0.0:
+	if not vivo:
+		return
+	if not (ve and blanco == por):                                    # sintió de qué lado vino, nada más
+		_oido = antes
+		_sintio(por.pos() - pos())
+	if activo or _huye_t > 0.0:
+		return
+	var de: Vector3 = ult if ve and blanco == por else _golpe_a
+	if _golpe and de == Vector3.INF:
 		return
 	var x: float = RIESGO.corte(self) - RIESGO.chance(self, por) - _ojimetro
 	if randf() < (0.10 + q.huye * 0.20 + clampf(x * 2.2, 0.0, 0.6) + (0.2 if vida() < 0.45 else 0.0)) * (0.6 if m.ritmo != null else 1.0):
 		m.anota("se retira")
-		_irse(por.pos())
-		esc.retirada(self, por.pos())
+		_golpe = false
+		_irse(de)
+		esc.retirada(self, de)
 		blanco = null
 		ve = false
 		_ciego_t = 3.0

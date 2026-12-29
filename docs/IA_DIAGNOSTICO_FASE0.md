@@ -2,7 +2,7 @@
 
 29/12/2026, sobre la 0.99.30. **Ningún rival se comporta distinto después de esta fase**: sólo se agregó el reloj, las pruebas y este documento. Cómo juegan hoy, explicado para leer de corrido: `docs/IA_ENEMIGOS.md`.
 
-Cómo leer las cifras: **[código]** = sale de leerlo · **[contenedor]** = medido en la computadora de la sesión, sirve para comparar versiones entre sí · **[Z2356]** = medido en el teléfono. **Hoy no hay ninguna cifra de IA del Z2356**: la da AJUSTES › MEDIR desde la 0.99.31.
+Cómo leer las cifras: **[código]** = sale de leerlo · **[contenedor]** = medido en la computadora de la sesión, sirve para comparar versiones entre sí · **[Z2356]** = medido en el teléfono. Las del Z2356 llegaron después de escribir el resto y están en §6 bis.
 
 ## Lo principal, en cinco líneas
 1. La base es buena y se queda: grupos con jefe, cuenta del riesgo, retirada, emboscadas, puertas, saqueo y ritmo ya existen. No hace falta reescribir nada.
@@ -92,6 +92,18 @@ Los marcados con ● los comprueba `tests/ia_limites.tscn` (los ocho salen «PEN
 - **Lo que pesa el reloj:** 1,8 millonésimas de segundo por anotación. Sin `poner()` no corre.
 - **Lo que no se midió:** en las rápidas no se cuentan los rayos de vista (sólo las miradas); la escuadra se mide por sus maniobras, no por cada consulta.
 
+## 6 bis. Mediciones de partida [Z2356]
+AJUSTES › MEDIR, versión 0.99.31, imagen a 2400×1080. Milésimas por cuadro.
+
+| Escenario | IA p50 | IA p95 | IA peor | cuadros por segundo |
+|---|---|---|---|---|
+| En lo suyo: 0 cerca, 12 lejos | 1,6 | 5,4 | 10,2 | 60,2 |
+| Encima: 6 cerca, 10 lejos | 12,4 | 21,2 | 28,6 | 15,2 |
+
+- **Encima, por partes (media):** mover los cuerpos 6,48 · decidir 2,00 · simular a los lejanos 1,51 · mirar 1,37 · caminos 1,20 · oír 0,62 · grupo 0,04. En lo suyo: lejanos 1,40, decidir 0,50.
+- **La IA no es lo que baja a 15:** cada cuadro tarda unas 66 milésimas y la IA usa 12,4. Además a 15 cuadros la física corre cuatro veces por cuadro, así que «mover los cuerpos» sale cuatro veces más caro que a 60.
+- **Los mapas, solos:** promedio 50,6 cuadros por segundo (antes 43,3); galería 43,8, oficinas 45,8, estación 60,1; el peor tirón, 35 milésimas.
+
 ## 7. Mejoras necesarias y opcionales
 **Necesarias:** D1 a D8 (dejar de saber de más, recordar, reaccionar al tiro), búsqueda en serio al perder a alguien, y los dos arreglos chicos D9 y D10.
 
@@ -133,4 +145,4 @@ Volver atrás: borrar esos archivos y deshacer el cambio de `medir.gd`. Nada má
 | Instrumentación | Implementada, compilada y probada en el contenedor |
 | Línea de base de rendimiento y de comportamiento | Medida en el contenedor |
 | Pruebas del proyecto | Ver `docs/CHANGELOG.md`, 0.99.31 |
-| **Cifras en el Z2356** | **Pendiente:** AJUSTES › MEDIR (5 minutos, juega solo) y una captura de la pantalla final |
+| **Cifras en el Z2356** | Medidas por el dueño el 29/12/2026 (§6 bis) |
