@@ -30,7 +30,7 @@ varado el Expreso 47. Se hizo **de cero** y reutiliza los interiores, muebles, a
 **Seis salidas** (`systems/torre/salida.gd`, `systems/modes/salidas.gd`). El botón de la puerta, arriba a la derecha, dice cómo está cada una y lleva hasta la que elijas.
 | Salida | Dónde | Qué pide |
 |---|---|---|
-| Helicóptero | Azotea | Llamarlo por radio y aguantar |
+| Helicóptero | Azotea (se dibuja entera, sin recorte por ambientes) | Llamarlo por radio y aguantar |
 | Tren | Estación | Darle paso en la sala de señales; llega a los 24 s y para 25 |
 | Auto | Cocheras | La llave de ese auto: hay de 1 a 3 por partida |
 | Portón | Muelles | Que haya corriente; tarda 10 s, se oye lejos y queda abierto 60 |

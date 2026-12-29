@@ -175,9 +175,13 @@ func _llegar() -> void:
 	piso = destino
 	for a in van:
 		a.global_position.y += dy
+		a.reset_physics_interpolation()                        # es un salto, no un viaje: sin esto se lo dibuja un instante a mitad de camino
 		if a.get("is_player"):
 			torre._focus = a.global_position
 			torre.enfocar(piso, true)
+			var cam := get_viewport().get_camera_3d()      # y la cámara llega en este mismo cuadro: si no, mira desde el piso de antes, con el edificio ya guardado
+			if cam != null:
+				cam.global_position.y += dy
 	_ubicar()
 	estado = "abre"
 	_t = 0.0

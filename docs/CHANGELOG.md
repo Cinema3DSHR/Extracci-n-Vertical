@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.99.28 Azotea: el helicóptero viene solo y el ascensor ya no muestra el edificio desde el vacío (29/12/2026)
+Dueño: «el helicóptero viene con el piso junto… mirás para arriba y el piso se te cae»; «salís apenas del ascensor y mirás y el piso desaparece… se ve todo el edificio cayendo para abajo».
+- **Helicóptero sin la losa.** El modelo se horneó apoyado sobre un pedazo de pista de 18 × 18 m con sus luces, y ese pedazo volaba con él y tapaba el helipuerto al posarse. `helicoptero.gd › _sin_losa` lo saca al armarlo; el archivo del mapa no cambia, así que no hay que volver a bajarlo.
+- **Panza cerrada.** El horneado había sacado las caras de abajo (la losa las tapaba) y sin la losa se veía el cielo a través: se arma con la misma curva del modelo (`_panza`), un dibujo de unos 290 triángulos.
+- **Ascensor.** La subida es un salto de hasta 100 m en un paso y la cámara se enteraba tarde: durante un cuadro (medido: 85 m más abajo) miraba el edificio desde afuera. Ahora llega junto con el jugador (`ascensor.gd › _llegar`, `c90_camera.gd`). Vale para cualquier salto de lugar.
+  Sólo aparecía cuando los cuadros van desfasados de la física (47 por segundo, como en el teléfono); a 30 no se veía.
+- **La azotea se dibuja entera mientras estás en ella** (`torre_map.gd › _recortar`): son 12 piezas al aire libre. **Es una precaución:** que el piso falte al girar **no se pudo reproducir** en el contenedor (más de 2.000 vistas, el viaje real y 40 paseos al azar).
+- Prueba: `--fixed-fps 47 tests/azotea.tscn -- <1|3>`; fotos: `tests/azotea_shots.tscn -- <hoja.png>`.
+- **Se actualiza solo.** **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.27 El arma ya no se da vuelta en el hombro izquierdo; en 3.ª persona, sólo la mira principal (29/12/2026)
 Dueño: «cuando me inclino para la izquierda, él se cambia… todos los aparatos de puntería se invierten… queda fijo ahí»; «en tercera persona siempre se usa el láser… tiene que quedar únicamente la primera mira».
 - **1.ª persona, hombro izquierdo: se reflejan la postura y los brazos, no el arma** (`brazos_1p.gd › _derecha`). Perillas de la mira, ventana, palanca, letras, láser, linterna y placa a 45° quedan en su costado de verdad, también con el cargador en la mano. Reemplaza al

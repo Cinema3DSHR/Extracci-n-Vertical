@@ -29,18 +29,82 @@ var _giro := 0.0
 func base() -> Vector3:
 	return PISTA + Vector3(0, (torre.plantas + 1) * torre.ALTO, 0)
 
+## Se horneó apoyado sobre un pedazo de pista de 18 × 18 m, que hace falta para la luz pero no viaja con él: se sacan las caras grandes a ras del suelo (0.99.28).
+static func _sin_losa(m: Mesh) -> ArrayMesh:
+	var r := ArrayMesh.new()
+	for s in m.get_surface_count():
+		var ar := m.surface_get_arrays(s)
+		var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+		var ix := PackedInt32Array()
+		if ar[Mesh.ARRAY_INDEX] != null:
+			ix = ar[Mesh.ARRAY_INDEX]
+		if ix.is_empty():
+			ix = PackedInt32Array(range(v.size()))
+		var queda := PackedInt32Array()
+		for t in range(0, ix.size(), 3):
+			var a := v[ix[t]]
+			var b := v[ix[t + 1]]
+			var c := v[ix[t + 2]]
+			if maxf(absf(a.y), maxf(absf(b.y), absf(c.y))) < 0.02 and (b - a).cross(c - a).length() > 1.0:
+				continue
+			queda.append_array([ix[t], ix[t + 1], ix[t + 2]])
+		ar[Mesh.ARRAY_INDEX] = queda
+		r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	return r
+
+## La panza: el horneado sacó casi toda (la losa la tapaba) y sin la losa se veía el cielo a través. Es la misma curva de tools/mapas/heli.py, de la mitad para abajo:
+## [z, alto del centro, semiancho, semialto, exponente].
+const SEC := [[3.55, 1.02, 0.1, 0.12, 2.0], [3.35, 1.05, 0.42, 0.34, 2.2], [2.95, 1.12, 0.74, 0.54, 2.4], [2.35, 1.28, 0.98, 0.74, 2.7], [1.7, 1.46, 1.1, 0.92, 3.0], [0.9, 1.52, 1.14, 0.98, 3.4], [-0.4, 1.52, 1.14, 0.98, 3.4], [-1.3, 1.56, 1.06, 0.92, 3.0], [-2.1, 1.7, 0.76, 0.7, 2.6], [-2.9, 1.84, 0.44, 0.44, 2.3], [-4.2, 1.95, 0.27, 0.28, 2.0], [-6.2, 2.06, 0.19, 0.2, 2.0], [-7.4, 2.12, 0.14, 0.16, 2.0]]
+static func _panza() -> MeshInstance3D:
+	var v := PackedVector3Array()
+	var co := PackedColorArray()
+	var ix := PackedInt32Array()
+	const N := 12
+	for i in SEC.size():
+		var q: Array = SEC[i]
+		var g := 0.985 if i < 2 else 1.008                     # la punta conserva sus faros: ahí va por adentro
+		for k in N + 1:
+			var a := PI + PI * lerpf(0.09, 0.91, float(k) / N)
+			var c := cos(a)
+			var n := sin(a)
+			v.append(Vector3(signf(c) * pow(absf(c), 2.0 / q[4]) * q[2] * g, q[1] - pow(absf(n), 2.0 / q[4]) * q[3] * g, q[0]))
+			co.append(Color(0.030, 0.035, 0.038).lerp(Color(0.095, 0.108, 0.112), n * n))
+			if i > 0 and k > 0:
+				var e := i * (N + 1) + k
+				ix.append_array([e - N - 2, e - N - 1, e, e - N - 2, e, e - 1])
+	var ar := []
+	ar.resize(Mesh.ARRAY_MAX)
+	ar[Mesh.ARRAY_VERTEX] = v
+	ar[Mesh.ARRAY_COLOR] = co
+	ar[Mesh.ARRAY_INDEX] = ix
+	var am := ArrayMesh.new()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mi := MeshInstance3D.new()
+	mi.name = "Panza"
+	mi.mesh = am
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
 func _ready() -> void:
 	name = "Helicoptero"
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF     # se mueve en _process
 	var m = MOD.de("heli") if MOD.hay("heli") else null
 	if m != null and not m.orden_z.is_empty():
 		for zid in m.orden_z:
 			var z: Dictionary = m.zonas[zid]
 			var mi := MeshInstance3D.new()
-			mi.mesh = z.malla
+			mi.mesh = _sin_losa(z.malla)
 			mi.material_override = PUERTA.material(z.on if z.on != null else z.on_b)
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			_mats.append([mi.material_override, z])
+		add_child(_panza())
 	else:
 		_caja(Vector3(2.0, 1.7, 5.4), Vector3(0, 1.25, 0.4), Color(0.16, 0.19, 0.2), self)
 		_caja(Vector3(0.4, 0.4, 5.0), Vector3(0, 1.7, -4.6), Color(0.14, 0.17, 0.18), self)

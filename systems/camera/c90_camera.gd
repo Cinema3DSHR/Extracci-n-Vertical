@@ -91,6 +91,8 @@ func _process(delta: float) -> void:
 		return
 	var rd := minf(delta / maxf(Engine.time_scale, 0.05), 0.05)           # tiempo real
 	var base: Vector3 = target.get_global_transform_interpolated().origin
+	if base.distance_squared_to(target.global_position) > 2.25:      # más de 1,5 m en un paso no es caminar: saltó de lugar (ascensor, reaparecer) y se va directo
+		base = target.global_position
 	var a: Vector3 = target.aim_world() if target.has_method("aim_world") else Vector3.FORWARD
 	if a.length() > 0.1:
 		_yaw = lerp_angle(_yaw, atan2(a.x, -a.z), clampf(rd * 12.0, 0.0, 1.0))

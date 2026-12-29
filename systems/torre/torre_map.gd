@@ -965,7 +965,7 @@ func _recortar() -> void:
 	for s: Inst in _montados:
 		var b: int = _bloque[s.piso]
 		var v = ven.get(b)
-		var todo: bool = ven.is_empty() and b == _bloque[piso]
+		var todo: bool = b == _bloque[piso] and (ven.is_empty() or s.mod.id == "azotea")      # la azotea es un solo espacio al aire libre (12 piezas): entera
 		var algo := false
 		for q in s.mallas:
 			var m: MeshInstance3D = q[0]
