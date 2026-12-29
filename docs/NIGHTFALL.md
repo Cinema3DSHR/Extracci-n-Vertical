@@ -154,7 +154,7 @@ Dos o tres pasos lentos de costado y el operador se inclina para ese lado; con u
 `tests/proteccion` · `tests/preparar` (contrato → equipo → avisos → adentro) · `tests/piezas` · `tests/granada` · `tests/asomarse` · `tools/test_mapas.sh nightfall` (la descarga). Fotos: `tests/torre_shots`, `tests/alijo`, `tests/tienda_fotos`, `tests/armeria_shots`.
 
 ## 12. Qué falta
-Medir en el Z2356 (cuadros por segundo, memoria, carga entre pisos) · ajustar precios y botín con partidas reales · que los rivales usen humo y aturdidoras (hoy sólo fragmentación) · segundo edificio unido por
+Medir en el Z2356 (cuadros por segundo, memoria, carga entre pisos) · ajustar precios y botín con partidas reales · segundo edificio unido por
 el pasillo · tráiler · jugar con gente de verdad.
 
 ## 13. Encargos, refugio, equipo prestado e informe
