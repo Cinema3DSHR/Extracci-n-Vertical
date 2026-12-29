@@ -928,11 +928,15 @@ func _puppet_pose(w: Firearm, delta: float) -> Dictionary:
 		var rp := MV.reload_pose(self, w, k, bool(_rl.tactical), bool(_rl.empty), int(_rl.shells))
 		if _zurdo(w):
 			rp = MV.zurda(self, w, rp)
-		if float(rp.get("drop", -1.0)) >= 0.0 and k >= float(rp.drop) and not bool(_rl.dropped):
+		if float(rp.get("drop", -1.0)) >= 0.0 and k >= float(rp.drop) and not bool(_rl.dropped) and not w.has_meta("sin_carg"):
 			_rl.dropped = true
 			_drop_mag(w, rp.xf)
+		if k > 0.38 and k < 0.6 and has_meta("cargadores"):
+			CARG.en_la_mano(self, w)                 # el viejo ya salió: en la mano viene el nuevo, con su tamaño
 		return rp
 	_rl = {}
+	if w.has_meta("carg_antes"):                 # se cortó la recarga: sigue el de antes
+		CARG.corta(w)
 	if w.cycle_left > 0.0 and posture != "prone":
 		var cls := MV.wclass(w)
 		if cls in ["shotgun", "sniper"]:
@@ -1366,6 +1370,7 @@ func equip(slot_name: String) -> void:
 		_sw_in(slot_name)
 		return
 	from.cancel_reload()
+	CARG.corta(from)
 	_rl = {}
 	_start_proc("guardar", (0.3 if from.is_pistol else 0.42) * mej.cambio, {"lock": false, "pose": func(k: float) -> Dictionary: return MV.stow_pose(self, from, k),
 		"done": func(): _sw_in(slot_name)})
@@ -1641,7 +1646,7 @@ func _update_props(pose: Dictionary) -> void:
 	var w := weapon()
 	var lleva: Dictionary = pose.get("r" if bool(pose.get("zurdo", false)) else "l", {})
 	if w:
-		_cargador_oculto(w, bool(pose.get("mag_out", false)))
+		_cargador_oculto(w, bool(pose.get("mag_out", false)) or (w.has_meta("sin_carg") and not (w.reloading and float(_rl.get("k", 0.0)) > 0.5)))
 	var real: Node3D = _props.get("mag_mano")
 	if want == "mag" and w and w.has_meta("mag_box") and not lleva.is_empty():
 		real = _cargador_suelto(w)

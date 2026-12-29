@@ -7,7 +7,7 @@ func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	_dir = a[0]
 	DirAccess.make_dir_recursive_absolute(_dir)
-	var q: PackedStringArray = (a[1] if a.size() > 1 else "ext,ext_arma,ext_lleno,ext_piezas,ext_pistola,ext_vacio,ext_casco,ext_traje,ext_color,ext_tarjeta,rap,rap_arma,rap_piezas,rap_casco,rap_vest,rap_traje,rap_tarjeta").split(",")
+	var q: PackedStringArray = (a[1] if a.size() > 1 else "ext,ext_arma,ext_lleno,ext_cargs,ext_sinc,ext_carg,ext_otra,ext_piezas,ext_pistola,ext_vacio,ext_casco,ext_traje,ext_color,ext_tarjeta,rap,rap_arma,rap_piezas,rap_casco,rap_vest,rap_traje,rap_tarjeta").split(",")
 	preload("res://tests/alijo.gd").perfil()
 	Profile.xp = 9000
 	await _w(40)
@@ -33,7 +33,7 @@ func _ready() -> void:
 func _hacer(p: Control, que: String, _n: String) -> void:
 	var ext := p is StashScreen
 	match que:
-		"arma", "piezas", "lleno", "pistola", "vacio":
+		"arma", "piezas", "lleno", "pistola", "vacio", "cargs", "sinc", "otra":
 			if que == "vacio":                               # un fusil sin nada cargado y pocas balas
 				Profile.equipped.primary = "m4a1"
 				for k in Profile.contents:
@@ -55,7 +55,21 @@ func _hacer(p: Control, que: String, _n: String) -> void:
 				p.find_child("Solapa_piezas", true, false).pressed.emit()
 			if que == "lleno":
 				var t = p.find_child("Tira_mano", true, false)
-				t.tocado.emit(str(t.lista[0][0]), int(t.lista[0][1]))
+				t.tocado.emit(t.lista[0][0])
+			if que == "cargs":                               # los tamaños que hay para esta arma
+				p.find_child("Tira_alijo", true, false).suma.emit()
+			if que == "sinc":                                # el fusil sin cargador y uno del alijo elegido
+				p.find_child("Puesto", true, false).tocado.emit()
+				await _w(2)
+				p.find_child("Sacar", true, false).pressed.emit()
+				await _w(4)
+				var ta = p.find_child("Tira_alijo", true, false)
+				if not ta.lista.is_empty(): ta.tocado.emit(ta.lista[0][0])
+			if que == "otra":                                # una que no se lleva puesta
+				p._banco.elegir("shotgun_1")
+		"carg":                                              # un cargador del alijo elegido
+			for x in p._alijo.cosas:
+				if str(x.e.t) == "carg": p._tocar(x.e, "alijo", 0)
 		"bala":                                              # la ficha más larga: contra chalecos y contra cascos
 			for x in p._alijo.cosas:
 				if str(x.e.id).begins_with("ammo:"): p._tocar(x.e, "alijo", 0)

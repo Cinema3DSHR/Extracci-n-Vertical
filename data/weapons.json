@@ -1595,7 +1595,7 @@
   "class": "smg",
   "hold": "rifle",
   "caliber": "9×19 mm",
-  "mag": 30,
+  "mag": 32,
   "reserve": 90,
   "rpm": 750,
   "auto": true,

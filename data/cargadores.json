@@ -1,146 +1,89 @@
 {
- "_doc": "Qué cargador usa cada arma: el de una no entra en la otra aunque sea del mismo calibre. tipos: clave → [nombre, arma de la que sale la foto]. Las que no están usan el de su clase: p pistola, m tirador, e escopeta (cartuchera).",
+ "_doc": "Qué cargador usa cada arma: el de una no entra en la otra aunque sea del mismo calibre. tipos: clave → [nombre, arma de la que sale la foto]. tam: clave → balas que entran en el común, el ampliado y el tambor (si el arma los admite: data/montajes.json). precio: clase de arma → el común; cada tamaño lo multiplica (veces). Las escopetas de tubo no están: van de a un cartucho (cartuchera, e).",
  "tipos": {
-  "m4": [
-   "M4",
-   "m4a1"
-  ],
-  "g36": [
-   "G36",
-   "g36c"
-  ],
-  "aug": [
-   "AUG",
-   "aug"
-  ],
-  "ak55": [
-   "AK",
-   "ar_2"
-  ],
-  "bull": [
-   "bullpup",
-   "bullpup_3"
-  ],
-  "ak": [
-   "AK-47",
-   "ak47"
-  ],
-  "ar47": [
-   "AR",
-   "ar2_3"
-  ],
-  "scarh": [
-   "SCAR-H",
-   "scarh"
-  ],
-  "ar10": [
-   "AR-10",
-   "m4dmr"
-  ],
-  "ak76": [
-   "AK pesado",
-   "ar_4"
-  ],
-  "galil": [
-   "Galil",
-   "flat_rifle_b"
-  ],
-  "mp5": [
-   "MP5",
-   "mp5_1"
-  ],
-  "uzi": [
-   "de subfusil recto",
-   "smg_1"
-  ],
-  "skor": [
-   "de subfusil curvo",
-   "smg_4"
-  ],
-  "vector": [
-   "Vector",
-   "vector"
-  ],
-  "ump": [
-   "UMP",
-   "smg_2"
-  ],
-  "mac": [
-   "MAC",
-   "flat_smg_c"
-  ],
-  "mp7": [
-   "MP7",
-   "mp7"
-  ],
-  "p90": [
-   "P90",
-   "p90"
-  ],
-  "pdw": [
-   "PDW",
-   "smg_5"
-  ],
-  "1911": [
-   "1911",
-   "m1911"
-  ],
-  "deagle": [
-   "Desert Eagle",
-   "deagle"
-  ],
-  "r": [
-   "de revólver",
-   "revolver_1"
-  ]
+  "m4": ["M4", "m4a1"],
+  "g36": ["G36", "g36c"],
+  "aug": ["AUG", "aug"],
+  "ak55": ["AK", "ar_2"],
+  "bull": ["bullpup", "bullpup_3"],
+  "ak": ["AK-47", "ak47"],
+  "ar47": ["AR", "ar2_3"],
+  "scarh": ["SCAR-H", "scarh"],
+  "ar10": ["AR-10", "m4dmr"],
+  "ak76": ["AK pesado", "ar_4"],
+  "galil": ["Galil", "flat_rifle_b"],
+  "mp5": ["MP5", "mp5_1"],
+  "uzi": ["de subfusil recto", "smg_1"],
+  "skor": ["de subfusil curvo", "smg_4"],
+  "vector": ["Vector", "vector"],
+  "ump": ["UMP", "smg_2"],
+  "mac": ["MAC", "flat_smg_c"],
+  "mp7": ["MP7", "mp7"],
+  "p90": ["P90", "p90"],
+  "pdw": ["PDW", "smg_5"],
+  "1911": ["1911", "m1911"],
+  "deagle": ["Desert Eagle", "deagle"],
+  "r": ["de revólver", "revolver_1"],
+  "p1": ["de pistola 9 mm", "pistol_1"],
+  "p2": ["de pistola 9 mm larga", "pistol_2"],
+  "pc": ["de pistola compacta", "flat_pistol_c"],
+  "p3": ["de pistola .40", "pistol_3"],
+  "p4": ["de pistola .45", "pistol_4"],
+  "pf": ["de pistola plana .45", "flat_pistol_f"],
+  "p5": ["de pistola .380", "pistol_5"],
+  "p6": ["de pistola .357", "pistol_6"],
+  "m1": ["de tirador .308", "sniper_1"],
+  "mr": ["de tirador .308 plano", "flat_sniper_r"],
+  "m2": ["de tirador .300", "sniper_2"],
+  "m4x": ["de tirador .338", "sniper_4"],
+  "m5": ["de antimaterial", "sniper_5"],
+  "mm": ["de antimaterial plano", "flat_sniper_m"],
+  "m3": ["de tirador 7,62", "sniper_3"],
+  "m6": ["de tirador .308 semi", "sniper_6"],
+  "sg": ["de escopeta automática", "flat_shotgun_a"]
  },
- "armas": {
-  "m16": "m4",
-  "m16_1": "m4",
-  "m4a1": "m4",
-  "m4a1_1": "m4",
-  "cqbm4": "m4",
-  "m4supp": "m4",
-  "ar2_4": "m4",
-  "ar2_2": "m4",
-  "scar": "m4",
-  "g36c": "g36",
-  "aug": "aug",
-  "ar_1": "ak55",
-  "ar_3": "ak55",
-  "ar_2": "ak55",
-  "flat_rifle_a": "ak55",
-  "bullpup_1": "bull",
-  "bullpup_2": "bull",
-  "bullpup_3": "bull",
-  "ak47": "ak",
-  "ar_5": "ak",
-  "ar2_3": "ar47",
-  "scarh": "scarh",
-  "m4dmr": "ar10",
-  "ar2_1": "ar10",
-  "ar_4": "ak76",
-  "flat_rifle_b": "galil",
-  "mp5_1": "mp5",
-  "mp5_2": "mp5",
-  "smg_1": "uzi",
-  "smg_3": "uzi",
-  "smg_4": "skor",
-  "flat_smg_f": "skor",
-  "vector": "vector",
-  "smg_2": "ump",
-  "flat_smg_c": "mac",
-  "mp7": "mp7",
-  "p90": "p90",
-  "smg_5": "pdw",
-  "m1911": "1911",
-  "m1911_1": "1911",
-  "m1911t": "1911",
-  "deagle": "deagle",
-  "revolver_1": "r",
-  "revolver_2": "r",
-  "revolver_3": "r",
-  "revolver_4": "r",
-  "revolver_5": "r"
- }
+ "armas": {"m16": "m4", "m16_1": "m4", "m4a1": "m4", "m4a1_1": "m4", "cqbm4": "m4", "m4supp": "m4", "ar2_4": "m4", "ar2_2": "m4", "scar": "m4", "g36c": "g36", "aug": "aug", "ar_1": "ak55", "ar_3": "ak55", "ar_2": "ak55", "flat_rifle_a": "ak55", "bullpup_1": "bull", "bullpup_2": "bull", "bullpup_3": "bull", "ak47": "ak", "ar_5": "ak", "ar2_3": "ar47", "scarh": "scarh", "m4dmr": "ar10", "ar2_1": "ar10", "ar_4": "ak76", "flat_rifle_b": "galil", "mp5_1": "mp5", "mp5_2": "mp5", "smg_1": "uzi", "smg_3": "uzi", "smg_4": "skor", "flat_smg_f": "skor", "vector": "vector", "smg_2": "ump", "flat_smg_c": "mac", "mp7": "mp7", "p90": "p90", "smg_5": "pdw", "m1911": "1911", "m1911_1": "1911", "m1911t": "1911", "deagle": "deagle", "revolver_1": "r", "revolver_2": "r", "revolver_3": "r", "revolver_4": "r", "revolver_5": "r", "pistol_1": "p1", "pistol_2": "p2", "flat_pistol_c": "pc", "pistol_3": "p3", "pistol_4": "p4", "flat_pistol_f": "pf", "pistol_5": "p5", "pistol_6": "p6", "sniper_1": "m1", "flat_sniper_r": "mr", "sniper_2": "m2", "sniper_4": "m4x", "sniper_5": "m5", "flat_sniper_m": "mm", "sniper_3": "m3", "sniper_6": "m6", "flat_shotgun_a": "sg"},
+ "tam": {
+  "m4": [30, 40, 60],
+  "g36": [30, 40, 60],
+  "aug": [30, 42, 60],
+  "ak55": [30, 45, 60],
+  "bull": [30, 40, 60],
+  "ak": [30, 40, 75],
+  "ar47": [30, 40, 60],
+  "scarh": [20, 30, 50],
+  "ar10": [20, 25, 50],
+  "ak76": [20, 30, 50],
+  "galil": [20, 35, 50],
+  "mp5": [30, 40, 60],
+  "uzi": [30, 40, 60],
+  "skor": [32, 42, 60],
+  "vector": [25, 33, 50],
+  "ump": [25, 35, 50],
+  "mac": [30, 40, 60],
+  "mp7": [40, 50, 80],
+  "p90": [50, 50, 50],
+  "pdw": [50, 65, 100],
+  "1911": [8, 10, 16],
+  "deagle": [7, 10, 14],
+  "p1": [15, 20, 30],
+  "p2": [17, 24, 34],
+  "pc": [13, 18, 26],
+  "p3": [14, 20, 28],
+  "p4": [13, 20, 26],
+  "pf": [12, 18, 24],
+  "p5": [10, 15, 20],
+  "p6": [9, 13, 18],
+  "m1": [5, 10, 10],
+  "mr": [5, 10, 10],
+  "m2": [5, 7, 10],
+  "m4x": [5, 8, 10],
+  "m5": [5, 8, 10],
+  "mm": [10, 15, 20],
+  "m3": [10, 20, 20],
+  "m6": [10, 20, 20],
+  "sg": [8, 12, 20]
+ },
+ "precio": {"pistol": 40, "smg": 60, "rifle": 80, "shotgun": 70, "dmr": 110, "sniper": 120},
+ "veces": {"": 1.0, "r": 1.6, "a": 3.0, "t": 8.0}
 }

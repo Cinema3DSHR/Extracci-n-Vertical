@@ -22,6 +22,7 @@ const PZ := preload("res://systems/actor/piezas.gd")
 const FICHA := preload("res://systems/ui/ficha_objeto.gd")
 const BANCO := preload("res://systems/ui/banco_armas.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const FRENA := preload("res://systems/ui/frena_ui.gd")
 const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
 const COLORES := preload("res://systems/ui/colores_ui.gd")
@@ -400,7 +401,7 @@ func _listo() -> void:
 				_filtro = "arma"
 				_ir(q)
 			else:
-				_al_banco(_en_mano()))
+				_al_banco(q.get_slice(":", 1) if ":" in q else _en_mano()))
 	add_child(_avisos)
 func _cerrar_avisos() -> void:
 	if _avisos != null and is_instance_valid(_avisos):
@@ -470,16 +471,22 @@ func _lugar_de(e: Dictionary) -> String:
 
 func _puede(e: Dictionary, a: String, i: int) -> bool:
 	var de := _lugar_de(e)
-	if a == "alijo":
-		return de != "alijo"
 	var id := str(e.id)
+	if a == "alijo":
+		return de != "alijo" or not _bajo(e, i).is_empty()
 	if a.begins_with("slot:"):
 		var k := a.substr(5)
+		if k in ["primary", "secondary"] and str(e.t) in ["carg", "slot"] and CARG.fisico(id):      # un cargador, al arma
+			var w := str(Profile.equipped.get(k, ""))
+			return CARG.va_con(id, w) and CARG.letra(id) in CARG.tamanos(w)
+		if k in ["primary", "secondary"] and id.begins_with("ammo:"):                                # balas sueltas, al que tiene puesto
+			var w := str(Profile.equipped.get(k, ""))
+			return w != "" and id.begins_with("ammo:" + Ammo.caliber_key(w) + "_") and not MC.puesto(w).is_empty() and (int(MC.puesto(w).n) < MC.cabe(["arma", w]) or CARG.bala(str(MC.puesto(w).id)) != id)
 		match str(e.t):
 			"weapon": return Profile.slot_for(id) == k
 			"gear": return str(Gear.def(id).kind) == k
 		return k in ["primary", "secondary"] and id.begins_with("pz_") and str(Profile.equipped.get(k, "")) != "" and PZ.le_va(str(Profile.equipped[k]), id.substr(3))
-	if not str(e.t) in ["supply", "slot"] or not REJ.va_en(a, id):
+	if not str(e.t) in ["supply", "slot", "carg"] or not REJ.va_en(a, id):
 		return false
 	var arr: Array = Profile.contents[a]
 	var an := REJ.ancho(a)
@@ -488,15 +495,43 @@ func _puede(e: Dictionary, a: String, i: int) -> bool:
 		return false
 	var s: int = REJ.tapadas(arr, an, sin)[i]
 	if s >= 0:
-		return str(arr[s].id) == id and int(arr[s].n) < REJ.apila(id)
+		return CARG.recibe(arr[s], id) if CARG.fisico(str(arr[s].id)) else str(arr[s].id) == id and int(arr[s].n) < REJ.apila(id)
 	return REJ._entra(arr, an, i, REJ.tam(id), 0, sin) or REJ._entra(arr, an, i, REJ.tam(id), 1, sin)
+
+## En el alijo: el cargador que está en esa casilla, si le entran esas balas.
+func _bajo(e: Dictionary, i: int) -> Dictionary:
+	if not str(e.id).begins_with("ammo:") and not CARG.fisico(str(e.id)):
+		return {}
+	for q in _alijo.cosas:
+		if str(q.e.t) == "carg" and int(q.y) * REJ.ALIJO_AN + int(q.x) == i and RUI.clave(q.e) != RUI.clave(e) and CARG.recibe(q.e, str(e.id)):
+			return q.e
+	return {}
 
 func _llevar(e: Dictionary, a: String, i: int) -> void:
 	if not _puede(e, a, i):
 		return
 	var ok := false
 	var id := str(e.id)
-	if a == "alijo":
+	var c := CARG.fisico(id)
+	var l: Array = [] if not c else (["alijo", int(e.idx)] if str(e.t) == "carg" else [str(e.kind), int(e.i)])
+	var bajo := _bajo(e, i) if a == "alijo" else {}
+	if not bajo.is_empty():                                     # balas adentro de uno del alijo
+		ok = _balas_en(e, l, MC.lista()[int(bajo.idx)])
+	elif c and a.begins_with("slot:"):
+		ok = MC.llevar(l, "arma", str(Profile.equipped[a.substr(5)]))
+	elif c and a == "alijo":
+		ok = MC.llevar(l, "alijo")
+		if not ok:
+			_decir("El alijo está lleno.")
+	elif c and str(e.t) == "carg":
+		var s: int = REJ.tapadas(Profile.contents[a], REJ.ancho(a))[i]
+		ok = _balas_en(e, l, Profile.contents[a][s]) if s >= 0 else MC.llevar(l, a, "", i)
+	elif id.begins_with("ammo:") and a.begins_with("slot:"):
+		var w := str(Profile.equipped[a.substr(5)])
+		if str(e.t) == "slot":                                  # de la mochila: primero al alijo
+			REJ.sacar(str(e.kind), int(e.i))
+		ok = MC.meter(["arma", w], id.get_slice("_", id.get_slice_count("_") - 1)) > 0
+	elif a == "alijo":
 		match str(e.t):
 			"slot": ok = REJ.sacar(str(e.kind), int(e.i))
 			"worn":
@@ -523,10 +558,45 @@ func _llevar(e: Dictionary, a: String, i: int) -> void:
 		if ok:
 			Profile.save()
 			Profile.changed.emit()
+	if ok and (c or a.begins_with("slot:") or not bajo.is_empty()):
+		MC.listo()
 	if ok:
-		Sfx.play_ui("nf_pieza" if id.begins_with("pz_") and a.begins_with("slot:") else "nf_mochila", -9.0)
+		Sfx.play_ui("nf_pieza" if c or id.begins_with("pz_") and a.begins_with("slot:") else "nf_mochila", -9.0)
 		_sel = {}
 		_marcar()
+
+## Pasa balas a ese cargador: las sueltas del alijo (o de la mochila), o las de otro cargador igual, que queda vacío.
+func _balas_en(e: Dictionary, l: Array, d: Dictionary) -> bool:
+	if not l.is_empty():
+		var de := MC.en(l)
+		var n := CARG.llenar(d, str(de.id), int(de.n))
+		de.n = int(de.n) - n
+		return n > 0
+	var p := CARG.llenar(d, str(e.id), int(e.n))
+	if str(e.t) == "slot":
+		var s = Profile.contents[str(e.kind)][int(e.i)]
+		s.n = int(s.n) - p
+		if int(s.n) <= 0:
+			Profile.contents[str(e.kind)][int(e.i)] = null
+	else:
+		Profile._stash_take(str(e.id), p)
+	return p > 0
+
+## Un cargador más con esas balas: termina uno empezado, llena un vacío de los que llevás o trae uno del alijo. Devuelve lo que hay que avisar ("" = listo).
+func _cargar_uno(c: String) -> String:
+	var w := _arma_de(c)
+	var t := CARG.tipo(c)
+	if not MC.fisica(w):
+		return "" if REJ._pasar(Profile.contents, c, CARG.CARTUCHERA, ["vest", "belt", "bolsa", "pack"]) > 0 else "No queda lugar para otra cartuchera."
+	for l in MC.todos(w, ["vest", "belt", "bolsa", "pack"]):
+		if (int(MC.en(l).n) == 0 or CARG.tipo(str(MC.en(l).id)) == t) and MC.meter(l, t) > 0:
+			return ""
+	var v := MC.todos(w, ["alijo"]).filter(func(l): return int(MC.en(l).n) == 0)
+	if v.is_empty():
+		return "No te quedan cargadores vacíos: vaciá uno o comprá otro."
+	v.sort_custom(func(x, y): return CARG.cabe(str(MC.en(x).id)) > CARG.cabe(str(MC.en(y).id)))
+	MC.meter(v[0], t)
+	return "" if MC.llevar(v[0], "mano") or MC.llevar(v[0], "lejos") else "No queda lugar para otro cargador: quedó cargado en el alijo."
 
 func _doble(e: Dictionary) -> void:
 	if e.is_empty():
@@ -536,25 +606,33 @@ func _doble(e: Dictionary) -> void:
 			var id := str(e.id)
 			var c := CARG.del_perfil(id) if id.begins_with("ammo:") else ""
 			if c != "":                                            # balas de tus armas: van en un cargador
-				if REJ.cargar_uno(_arma_de(c), CARG.tipo(c), ["vest", "belt", "bolsa", "pack"]) > 0:
+				var no := _cargar_uno(c)
+				MC.listo()
+				if no == "":
 					Sfx.play_ui("nf_pieza", -7.0)
-					Profile.save()
-					Profile.changed.emit()
 				else:
-					_decir("No queda lugar para otro cargador.")
+					_decir(no)
 			elif REJ.guardar(id, int(e.n)) > 0:
 				Sfx.play_ui("nf_mochila", -9.0)
 				_sel = {}
 			else:
 				_decir("No entra: no quedan casillas libres juntas donde pueda ir.")
-		"slot", "worn": _llevar(e, "alijo", 0)
+		"carg":                                                      # al chaleco; si no entra, a la mochila
+			var l := ["alijo", int(e.idx)]
+			if MC.llevar(l, "mano") or MC.llevar(l, "lejos"):
+				Sfx.play_ui("nf_mochila", -9.0)
+				_sel = {}
+				MC.listo()
+			else:
+				_decir("No queda lugar en el chaleco, el cinturón ni la mochila.")
+		"slot", "worn": _llevar(e, "alijo", -1)
 		"weapon": _llevar(e, "slot:" + Profile.slot_for(str(e.id)), 0)
 		"gear": _llevar(e, "slot:" + str(Gear.def(str(e.id)).kind), 0)
 		"wslot": _al_banco(str(e.id))
 	_marcar()
 
 func _tocar(e: Dictionary, lug: String, i: int) -> void:
-	if lug.begins_with("slot:") and not (not _sel.is_empty() and str(_sel.t) in ["supply", "gear", "weapon"] and _puede(_sel, lug, i)):
+	if lug.begins_with("slot:") and not (not _sel.is_empty() and str(_sel.t) in ["supply", "gear", "weapon", "carg"] and _puede(_sel, lug, i)):
 		var k := lug.substr(5)
 		if str(e.get("t", "")) == "wslot":                        # el arma: todo lo de ella
 			Sfx.play_ui("ui_click", -16.0)
@@ -618,6 +696,11 @@ func _devolucion() -> void:
 	if cr > 0:
 		Profile.selected.erase("devuelto")
 		Profile.save()
+	if Profile.selected.has("cargs_aviso"):
+		Profile.selected.erase("cargs_aviso")
+		Profile.save()
+		_cartel("Cada cargador ahora es una pieza tuya: están en el alijo, en MUNICIÓN, y tocando el arma." + (" Se te devolvieron %s CR." % Armory._fmt(cr) if cr > 0 else ""), 7.0)
+	elif cr > 0:
 		_cartel("Equipo nuevo: lo que ya no existe se te devolvió en créditos (+%s CR)" % Armory._fmt(cr), 7.0)
 
 # ------------------------------------------------------------------------------------------------ dibujo (se rehace cuando algo cambia)
@@ -642,9 +725,10 @@ func _vestir() -> void:
 	if w == "":
 		w = str(Profile.equipped.get("secondary", ""))
 	var pz: Dictionary = TIENDA.piezas(w) if w != "" else {}
-	if _stage.op and _stage.get_meta("en_mano", "?") != w + str(pz):
-		_stage.set_meta("en_mano", w + str(pz))
-		_stage.hold(w, pz)
+	var sin := w != "" and MC.fisica(w) and MC.puesto(w).is_empty()
+	if _stage.op and _stage.get_meta("en_mano", "?") != w + str(pz) + str(sin):
+		_stage.set_meta("en_mano", w + str(pz) + str(sin))
+		_stage.hold(w, pz, sin)
 	if _stage.op:
 		var q := EQUIPO.de_perfil()
 		if not _probando.is_empty():                             # se la prueba antes de comprarla
@@ -826,6 +910,37 @@ func _comprar_puesto(id: String) -> void:
 			_llevar({"t": "gear", "id": id, "idx": Profile.gear.size() - 1}, "slot:" + str(Gear.def(id).kind), 0)
 			_decir("%s: puesto." % str(Gear.def(id).name)), "", "Queda puesto. Lo que llevabas vuelve al alijo.")
 
+## Lo que se puede hacer con un cargador esté donde esté: ponerlo en el arma, llenarlo con la bala elegida y vaciarlo (las balas vuelven al alijo, el cargador se queda).
+func _de_cargador(l: Array) -> Array:
+	var a := []
+	var c := MC.en(l)
+	var id := str(c.id)
+	for k in ["primary", "secondary"]:
+		var w := str(Profile.equipped.get(k, ""))
+		if CARG.va_con(id, w) and CARG.letra(id) in CARG.tamanos(w):
+			a.append(["PONER EN %s" % str(Firearm.all_stats()[w].name).to_upper().trim_prefix("FUSIL ").trim_prefix("PISTOLA ").left(12), "fusil", func():
+				if MC.llevar(l, "arma", w):
+					Sfx.play_ui("nf_pieza", -7.0)
+					MC.listo(), false, true])
+	var due := ""                                               # la bala elegida es la del arma que lo usa: la que llevás o la primera tuya
+	for w in [str(Profile.equipped.get("primary", "")), str(Profile.equipped.get("secondary", ""))] + Profile.owned:
+		if due == "" and Firearm.all_stats().has(str(w)) and CARG.va_con(id, str(w)):
+			due = str(w)
+	if due != "" and int(c.n) < CARG.cabe(id):
+		var t := CARG.tipo(id) if int(c.n) > 0 else Profile.ammo_type(due)
+		a.append(["LLENAR", "recargar", func():
+			if MC.meter(l, t) > 0:
+				Sfx.play_ui("nf_pieza", -7.0)
+				MC.listo()
+			else:
+				_decir("No te quedan %s sueltas." % PZ.nombre_bala(due, t).to_lower()), false, true])
+	if int(c.n) > 0:
+		a.append(["VACIAR", "municion", func():
+			if MC.vaciar(l) > 0:
+				Sfx.play_ui("nf_pieza", -9.0)
+				MC.listo(), false, true])
+	return a
+
 ## Botones de lo elegido: [texto, icono, qué hace, fuerte, se puede].
 func _acciones() -> Array:
 	var a := []
@@ -855,7 +970,12 @@ func _acciones() -> Array:
 				a.append(["CARGAR UN CARGADOR", "recargar", func(): _doble(e), true, true])
 			elif REJ.clase(e) != "valor":
 				a.append(["LLEVAR", "mochila", func(): _doble(e), true, true])
+		"carg":
+			a.append(["LLEVAR", "recargar", func(): _doble(e), true, true])
+			a.append_array(_de_cargador(["alijo", int(e.idx)]))
 		"slot":
+			if CARG.fisico(id):
+				a.append_array(_de_cargador([str(e.kind), int(e.i)]))
 			if CARG.es(id):
 				var mano: bool = str(e.kind) in CARG.A_MANO
 				a.append(["A LA MOCHILA" if mano else "AL CHALECO", "mochila" if mano else "recargar", func():
@@ -864,7 +984,7 @@ func _acciones() -> Array:
 						Profile.changed.emit()
 					else:
 						_decir("No queda lugar."), not mano, true])
-			a.append(["VACIAR" if CARG.es(id) else "AL ALIJO", "caja", func(): _doble(e), false, true])
+			a.append(["AL ALIJO", "caja", func(): _doble(e), false, true])
 			var t := REJ.tam(id)
 			if t.x != t.y:
 				a.append(["GIRAR", "vista", func():
@@ -879,7 +999,7 @@ func _acciones() -> Array:
 		if c > 0:
 			a.append(["REPARAR · %d" % c, "ajustes", func():
 				COMPRAR.de_reparar(self, p, func(): Sfx.play_ui("nf_placa_pone", -6.0)), false, true])
-	if str(e.t) in ["weapon", "gear", "supply"]:
+	if str(e.t) in ["weapon", "gear", "supply", "carg"]:
 		a.append(["VENDER · %s" % Armory._fmt(TIENDA.vale(e)), "moneda", func():
 			COMPRAR.de_venta(self, e, func(v: int):
 				_sel = {}

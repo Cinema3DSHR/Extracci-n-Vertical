@@ -2,6 +2,7 @@ extends Node
 ## LA EXTRACCIÓN PASO A PASO, tocando los botones de verdad: EXTRACCIÓN → contrato → PREPARAR EQUIPO → tocar el arma, cargar los cargadores → LISTO → avisos → corregir → entrar, y ya en la torre que
 ## RECARGAR use los del chaleco y no los de la mochila. También que una partida de extracción repetida vuelva a pasar por acá.
 ##   godot --headless --path . --fixed-fps 60 tests/preparar.tscn
+const TIENDA := preload("res://systems/inventory/tienda.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
 const AVI := preload("res://systems/ui/avisos_salida.gd")
@@ -86,26 +87,29 @@ func _ready() -> void:
 	ok("vacia" in a and not "vest" in a and "helmet" in a and "cura" in a, "sin preparar nada, avisa que faltan cargadores, casco y curación; el chaleco de entrada está siempre")
 	_st()._tocar(_st()._puestos.primary.e, "slot:primary", 0)      # el arma: adentro están la munición y los cargadores
 	await _w(3)
-	ok(_st()._modo == "armas" and _tira("mano").vacios == 5, "tocar el arma abre su hoja con 5 cargadores vacíos para el chaleco")
-	for i in 4:                                                  # se carga de a uno, tocando un vacío
-		_tira("mano").vacio.emit()
+	ok(_st()._modo == "armas" and _tira("mano").lista.is_empty() and _tira("alijo").lista.size() == 5 and _tira("alijo").lista.all(func(q): return q[2] == 0), "tocar el arma abre su hoja: 5 cargadores vacíos en el alijo")
+	for i in 4:                                                  # de a uno, tocando el +
+		_tira("mano").suma.emit()
 		await _w(2)
 	var c := CARG.cuenta(Profile.contents, "m4a1")
-	ok(c.mano == 4 and c.balas_mano == 120 and int(Profile.ammo["556_std"]) == 140, "tocar un vacío lo llena (%s)" % c)
-	_toca(_st(), "Llenar")
+	ok(c.mano == 4 and c.balas_mano == 120 and int(Profile.ammo["556_std"]) == 140, "el + trae uno del alijo y lo llena (%s)" % c)
+	_tira("mano").suma.emit()
 	await _w(2)
-	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 5, "LLENAR LOS VACÍOS completa los que faltan")
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 5 and _tira("alijo").lista.is_empty() and _tira("mano").mas == "", "y con los cinco afuera, no hay más para traer")
+	Profile.credits += 1000
+	ok(TIENDA.comprar_n("carg:556:m4:std", 2) == 2, "se compran dos más")
+	await _w(2)
 	for i in 2:
-		_tira("lejos").vacio.emit()
+		_tira("lejos").suma.emit()
 		await _w(2)
 	c = CARG.cuenta(Profile.contents, "m4a1")
 	ok(c.lejos == 2, "y dos más en la mochila")
 	var uno: Array = _tira("mano").lista[0]
-	_tira("mano").tocado.emit(str(uno[0]), int(uno[1]))
+	_tira("mano").tocado.emit(uno[0])
 	await _w(2)
 	_toca(_st(), "Vaciar")
 	await _w(2)
-	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 4 and int(Profile.ammo["556_std"]) == 80, "tocar uno lleno y VACIARLO y las balas vuelven al alijo")
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 4 and int(Profile.ammo["556_std"]) == 80 and _tira("mano").lista.size() == 5, "tocar uno lleno y VACIAR: las balas vuelven al alijo y el cargador queda")
 	_toca(_st(), "listo")
 	await _w(3)
 	ok(m.partida == null and _st()._avisos != null and "mochila" in _ids(), "LISTO avisa: hay cargadores en la mochila (%s)" % [_ids()])
@@ -121,7 +125,7 @@ func _ready() -> void:
 		AVI.arreglar(l[0])
 		await _w(2)
 	c = CARG.cuenta(Profile.contents, "m4a1")
-	ok(c.lejos == 0 and c.mano == 6 and AVI.lista().is_empty(), "con los botones queda todo corregido (%s, %s)" % [c, _ids()])
+	ok(c.lejos == 0 and c.mano == 7 and AVI.lista().is_empty(), "con los botones queda todo corregido (%s, %s)" % [c, _ids()])
 	ok(Profile.worn.get("vest") is Dictionary and Profile.worn.get("helmet") is Dictionary, "chaleco y casco puestos desde el aviso")
 	# uno a la mochila a propósito y se entra igual
 	for k in ["belt", "vest"]:
@@ -142,8 +146,10 @@ func _ready() -> void:
 	var w: Firearm = p.weapons.primary
 	ok(w.mag == 30 and w.reserve == c.balas_mano and p.inventory.count("carg:556:m4:std") == c.balas_lejos, "con lo que preparaste: %d a mano, %d en la mochila" % [w.reserve, p.inventory.count("carg:556:m4:std")])
 	m.partida.controller.set_physics_process(false)
-	w.reserve = 0
-	w.reserves.clear()
+	for k in CARG.A_MANO:                                      # tiró todo lo de a mano
+		for i in p.layout[k].size():
+			if p.layout[k][i] is Dictionary and CARG.va_con(str(p.layout[k][i].id), "m4a1"):
+				p.layout[k][i] = null
 	w.mag = 5
 	REJ.acomodar(p)
 	var hud = get_tree().get_first_node_in_group("hud")

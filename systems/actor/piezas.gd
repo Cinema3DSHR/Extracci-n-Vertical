@@ -236,7 +236,7 @@ static func rayo_verde(arma: String, de_fabrica: bool) -> bool:
 static func valor(pz: Dictionary) -> int:
 	var v := 0
 	for l in pz:
-		v += int(ficha(str(pz[l])).get("precio", 0))
+		v += int(ficha(str(pz[l])).get("precio", 0)) if l != "carg" else 0      # el cargador es un objeto aparte, con su precio
 	return v
 
 # ------------------------------------------------------------------------------------------------ lo que cambia
@@ -268,7 +268,7 @@ static func cifras(arma: String, pz: Dictionary, municion := "std") -> Dictionar
 		var f := ficha(str(pz[l]))
 		for k in f:
 			match str(k):
-				"recoil", "spread", "reload", "range", "damage", "speed", "mag": st[k] = float(st.get(k, 1.0)) * float(f[k])
+				"recoil", "spread", "reload", "range", "damage", "speed": st[k] = float(st.get(k, 1.0)) * float(f[k])
 				"ruido": st["noise"] = float(st.get("noise", 40.0)) * float(f[k])
 				"mira": st["pz_mira"] = float(st.get("pz_mira", 1.0)) * float(f[k])
 				"peso": st["pz_peso"] = float(st.get("pz_peso", 1.0)) * float(f[k])
@@ -277,7 +277,8 @@ static func cifras(arma: String, pz: Dictionary, municion := "std") -> Dictionar
 				"suppressed": st["suppressed"] = true
 				"luz": st["pz_luz"] = 1
 	if pz.has("laser"): st["pz_laser"] = 2 if str(ficha(str(pz.laser)).get("rayo", "")) == "verde" else 1
-	st["mag"] = roundi(float(st.mag))
+	var cg: GDScript = load("res://systems/inventory/cargadores.gd")          # (no preload: él ya nos carga a nosotros)
+	st["mag"] = cg.cabe_en(arma, cg.letra_pz(pz))              # los tiros los da el cargador puesto, uno de verdad (data/cargadores.json)
 	return st
 
 ## Carga otro tipo de bala, con sus cifras. La reserva de cada tipo la lleva el arma.

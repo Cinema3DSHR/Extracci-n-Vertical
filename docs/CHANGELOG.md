@@ -1,5 +1,17 @@
 # Registro de cambios
 
+## 0.99.29 Cada cargador es una pieza de verdad, con su bala a la vista (29/12/2026)
+Dueño: «al poner vaciar un cargador ese desaparece, el cargador es una pieza más del arma… quiero poder descargar y quitar el cargador del fusil también… no es un número ficticio, debe ser una pieza más grande… cada arma tiene su cargador y sus tipos»; «¿podés meter las balas reales en los cargadores?».
+- **El cargador existe siempre** (`cargadores.gd`, `mis_cargadores.gd`): vaciarlo devuelve las balas al alijo y **queda vacío donde estaba**. Lleva la cantidad que tenga (40 en uno de 60) y se puede llenar o vaciar entero o de a 5, con la bala que elijas; una sola clase por cargador.
+- **Se le saca y se le pone al fusil**, en PREPARAR EQUIPO y en la torre. Sin cargador, el arma se ve con el hueco vacío (menú, 1.ª y 3.ª persona) y RECARGAR le pone uno. Recargar cambia uno por otro: si entra uno de 30, el fusil pasa a cargar 30 y el de 60 vuelve al bolsillo con lo que le quedaba.
+- **Los tamaños son objetos** (`data/cargadores.json`): común, con tirador (se cambia más rápido), ampliado y tambor, cada uno con lo que entra en esa arma. Se compran por unidad, vienen vacíos y sólo entran en su arma.
+  Salieron la mejora «cargadores reforzados» (sumaba balas sin ninguna pieza) y el resorte. Las escopetas de tubo y los revólveres siguen cargándose de a un cartucho.
+- **La bala de verdad en el dibujo** (`cargador_dib.gd`, `assets/equipo/balas.webp`): parada al costado y asomada arriba, sacada del mismo modelo 3D que se ve en el alijo: 19 calibres × 6 tipos en una lámina (`tools/objetos/iconos.tscn -- - balas`). El vacío no muestra ninguna. A medias dice «41/75».
+- **Todo lo que tocaba cargadores se revisó:** hoja del arma (EN EL ARMA · CHALECO · MOCHILA · ALIJO), ARMERÍA, TIENDA → PIEZAS → CARGAD., alijo (arrastrar un cargador al arma o balas a un cargador), CARGAR SOLO, COMPRAR LO QUE FALTA, avisos de salida, trueque, venta, encargos con equipo prestado, kit de reposición, botín, cuerpos y vuelta de la torre.
+- **Lo que tenías se convierte solo la primera vez:** el tambor o el ampliado que habías comprado pasa a ser el puesto y tres más, los niveles de la mejora vieja se cambian por ampliados o se devuelven en créditos, cada arma recibe sus comunes, y el alijo crece lo que ocupan.
+- Prueba: `tests/llevar.tscn` (parte `_piezas_de_verdad`); fotos: `tests/equipo_shots.tscn -- <carpeta> ext_lleno,ext_cargs,ext_sinc,ext_carg`, `tests/bolsa.tscn -- <carpeta> cargs`.
+- **Se actualiza solo.** **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.28 Azotea: el helicóptero viene solo y el ascensor ya no muestra el edificio desde el vacío (29/12/2026)
 Dueño: «el helicóptero viene con el piso junto… mirás para arriba y el piso se te cae»; «salís apenas del ascensor y mirás y el piso desaparece… se ve todo el edificio cayendo para abajo».
 - **Helicóptero sin la losa.** El modelo se horneó apoyado sobre un pedazo de pista de 18 × 18 m con sus luces, y ese pedazo volaba con él y tapaba el helipuerto al posarse. `helicoptero.gd › _sin_losa` lo saca al armarlo; el archivo del mapa no cambia, así que no hay que volver a bajarlo.

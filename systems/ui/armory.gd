@@ -25,6 +25,8 @@ const MIRA := preload("res://systems/ui/por_la_mira.gd")
 const RIU := preload("res://systems/ui/rieles_ui.gd")
 const RIE := preload("res://systems/actor/rieles.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
+const CUI := preload("res://systems/ui/cargadores_ui.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 var sel := ""
 var _list: VBoxContainer
 var _tabs := {}
@@ -84,7 +86,7 @@ func _poner() -> void:
 ## El arma como se la está viendo: con lo que ya lleva o, si se está probando algo, con el conjunto entero que se está armando.
 func _ver() -> Dictionary:
 	if not _carro.is_empty():
-		return _carro.duplicate()
+		return MC.con_puesto(sel, _carro) if Profile.has_weapon(sel) else _carro.duplicate()
 	return TIENDA.piezas(sel).duplicate() if Profile.has_weapon(sel) else {}
 
 ## Lo que falta para que esas mejoras sean tuyas: [cuánto cuestan, nivel que falta (0 = ninguno)].
@@ -128,7 +130,7 @@ func _cambiar(f: Callable, gratis: bool) -> void:
 			if str(r2.no) == "" and TIENDA.dejar(sel, r2.pz):
 				Sfx.play_ui("nf_pieza", -5.0)
 		var mias: Array = TIENDA.propias(sel)
-		_carro = {} if PZ.puestas(r.pz).all(func(i): return i in mias) else r.pz
+		_carro = {} if PZ.puestas(TIENDA.sin_carg(r.pz)).all(func(i): return i in mias) else TIENDA.sin_carg(r.pz)
 	else:
 		_carro = r.pz
 	_enfocar()
@@ -153,7 +155,7 @@ func _enfocar() -> void:
 	if _lugar == "":
 		_visor.entera()
 	else:
-		_visor.enfocar(_lugar, 2.4 if not RIU.es_riel(_lugar) else 2.0)
+		_visor.enfocar(_lugar, 1.25 if _lugar == "carg" else 2.4 if not RIU.es_riel(_lugar) else 2.0)
 
 func _comprar(asi: bool) -> void:
 	var pz: Dictionary = _carro.duplicate() if asi else {}
@@ -572,6 +574,19 @@ func _refresh_piezas(ver: Dictionary) -> void:
 		_piezas.remove_child(c)
 		c.queue_free()
 	var mia := Profile.has_weapon(sel)
+	if _lugar == "carg" and mia:                               # los cargadores no son piezas del arma: cada uno es un objeto, con su tamaño (cargadores_ui.gd)
+		for q in CUI.tipos(sel):
+			var falta: bool = Progression.level() < int(q.nivel)
+			var tiene: bool = int(q.tengo) > 0
+			_tarjeta("Carg_" + (str(q.tam) if q.tam != "" else "comun"), str(q.id), str(q.nom), str(q.txt), "PUESTO · TENÉS %d" % int(q.tengo) if q.puesto else ("PONER · TENÉS %d" % int(q.tengo) if tiene else ("NIVEL %d" % int(q.nivel) if falta else "%s CR" % _fmt(int(q.precio)))),
+				K.VERDE if tiene else (K.ROJO if falta else K.FUERTE), q.puesto, falta and not tiene, func():
+				if q.puesto or not tiene:                       # el puesto ya está: tocarlo es comprar otro igual
+					if not falta:
+						CUI.comprar_tipo(self, str(q.id), func(_n): _refresh())
+				elif CUI.poner_tipo(sel, str(q.tam)):
+					Sfx.play_ui("nf_pieza", -5.0)
+					_refresh())
+		return
 	var suyas: Array = TIENDA.propias(sel)
 	var riel: bool = RIU.es_riel(_lugar)
 	var va: Array = RIU.hay(sel, ver, _lugar)
@@ -605,12 +620,6 @@ func _refresh_piezas(ver: Dictionary) -> void:
 			t = "PASARLA ACÁ"
 			c = K.AZUL
 		_tarjeta(str(i), "pz_" + str(i), str(f.n), no if no != "" else ("Ahora está %s. Moverla es gratis." % str(RIE.EN[otro]) if otro != "" else str(f.d)), t if no == "" else "ACÁ NO", c if no == "" else K.SUAVE, puesta, no != "", func(): elegir_pieza(str(i)))
-	if _lugar == "carg" and mia:                               # los cargadores propios mejoran de a 20 %, aparte de la pieza
-		var lv := Profile.mag_level(sel)
-		var pr := int(Profile.MAG_PRICE[mini(lv + 1, 3)])
-		_tarjeta("Resorte", "pz_carg_amp", "Reforzados · %d de 3" % lv, "Cada nivel suma un 20 % de tiros a tus cargadores.", "AL MÁXIMO" if lv >= 3 else "COMPRAR · %s CR" % _fmt(pr), K.VERDE if lv >= 3 else K.FUERTE, false, lv >= 3, func():
-			COMPRAR.abrir(self, {"nom": "Cargadores reforzados · paso %d" % (lv + 1), "txt": "Un 20 %% más de tiros en cada cargador de tu %s." % str(Firearm.all_stats()[sel].name), "e": {"t": "supply", "id": "pz_carg_amp", "n": 1},
-				"precio": pr, "verbo": "MEJORAR", "hace": func(_n: int) -> bool: return Profile.buy_mag(sel)}))
 	if mia and ver.has("laser") and str(ver.laser) in va:
 		var verde := PZ.rayo_verde(sel, str(PZ.ficha(str(ver.laser)).get("rayo", "")) == "verde")
 		for c in ["rojo", "verde"]:
@@ -632,7 +641,7 @@ func _tarjeta(nom: String, ic: String, tit: String, txt: String, pie: String, co
 		K.placa(b, r, Color(K.FUERTE, 0.12) if on else Color(K.PIZARRA, 0.92), K.FUERTE if on else K.LINEA, 2.0 if on else 1.0)
 		var f := Rect2(9, 9, r.size.x - 18, 62)
 		if ic != "":
-			RUI.pinta_objeto(b, f, {"t": "supply", "id": ic, "n": 1}, false, false, no)
+			RUI.pinta_objeto(b, f, RUI.muestra(ic), false, false, no)
 		elif nom.begins_with("rayo_"):
 			K.bloque(b, f, Color(0.05, 0.06, 0.08))
 			K.bloque(b, Rect2(f.position.x + 14, f.get_center().y - 1.5, f.size.x - 28, 3), col)

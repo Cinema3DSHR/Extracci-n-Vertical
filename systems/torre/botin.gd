@@ -121,7 +121,7 @@ func llenar(c: Dictionary) -> Array:
 		c.inst.set_meta("premio", true)
 		for p in tabla().premio["bunker" if tarjeta_de(c) == "tarjeta_bunker" else "boveda"]:
 			if p[0] == "PIEZA*":
-				out.append(["pz_" + ["mira_term", "mira_noct", "silenciador", "carg_tambor", "canon_pesado", "silenciador_q", "freno_t"][rng.randi() % 7], 1])
+				out.append(["pz_" + ["mira_term", "mira_noct", "silenciador", "canon_pesado", "silenciador_q", "freno_t"][rng.randi() % 6], 1])
 			else:
 				out.append([p[0], maxi(int(round(p[1] * mult * rng.randf_range(0.8, 1.2))), 1)])
 	var total := 0.0
@@ -161,7 +161,7 @@ func _sumar(out: Array, id: String, n: int, al: float) -> void:
 			id = PZ.id_arma(w, PZ.al_azar(w, suerte(al) * 0.8, rng))
 			n = 1
 		"PIEZA":
-			id = "pz_" + _por_nivel(PZ.ids(), func(i): return int(PZ.ficha(i).tier), suerte(al))
+			id = "pz_" + _por_nivel(PZ.ids().filter(func(i): return str(PZ.ficha(i).s) != "carg"), func(i): return int(PZ.ficha(i).tier), suerte(al))
 			n = 1
 		"EQUIPO":
 			var g := _por_nivel(equipos(), func(i): return int(Gear.def(i).lvl) + (1 if str(Gear.def(i).kind) in ["ingle", "cara", "ojos", "guilli"] else 0), suerte(al))
@@ -176,7 +176,9 @@ func _sumar(out: Array, id: String, n: int, al: float) -> void:
 				var de: Array = armas_por.values().reduce(func(x, y): return x + y, []).filter(func(w): return calibre(w) == cal and CARG.fisico(CARG.id_de(w, tb)))
 				if not de.is_empty():
 					var w: String = de[rng.randi() % de.size()]
-					out.append([CARG.id_de(w, tb), rng.randi_range(0 if rng.randf() < 0.3 else CARG.de_fabrica(w) / 2, CARG.de_fabrica(w))])
+					var tam: Array = CARG.tamanos(w)                      # de vez en cuando, uno grande
+					var cid := CARG.id_de(w, tb, tam[rng.randi() % tam.size()] if rng.randf() < 0.15 + 0.35 * suerte(al) else "")
+					out.append([cid, rng.randi_range(0 if rng.randf() < 0.3 else CARG.cabe(cid) / 2, CARG.cabe(cid))])
 					return
 			id = "ammo_%s_%s" % [cal, tb]
 			if not Inventory.defs().has(id):

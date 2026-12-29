@@ -6,6 +6,7 @@ extends Control
 const K := preload("res://systems/ui/kit_ui.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const CURAN := ["bandage", "medkit", "inj_life", "surgical_kit"]
 
@@ -55,21 +56,44 @@ static func lista() -> Array:
 	for q in armas:
 		var w: String = q[0]
 		var c := CARG.cuenta(lay, w)
-		var cart: bool = CARG.familia(w).ends_with(":e")
-		var u := "cartuchera" if cart else "cargador"
-		var us := "cartucheras" if cart else "cargadores"
+		var fis: bool = MC.fisica(w)
+		var u := "cargador" if fis else "cartuchera"
+		var us := "cargadores" if fis else "cartucheras"
+		var tipos: Array = CARG.ORDEN_TIPO.filter(func(t): return REJ.en_alijo(CARG.id_de(w, t)) > 0)
+		var pu := MC.puesto(w)
+		var alijo: Array = MC.todos(w, ["alijo"])
+		var con: bool = alijo.any(func(l): return int(MC.en(l).n) > 0)      # alguno ya cargado, guardado
+		if pu.is_empty() or int(pu.n) <= 0:
+			var hay: bool = not tipos.is_empty() if not pu.is_empty() else (con or not tipos.is_empty() and not MC.todos(w, ["alijo", "bolsa", "pack"]).is_empty())
+			o.append({"id": "puesto:" + w, "icono": "recargar", "t": "%s %s" % [_nombre(w), "va sin cargador puesto" if pu.is_empty() else "va sin una bala"], "d": "Entrás con el arma que no tira.",
+				"boton": ("PONERLE UNO" if pu.is_empty() else "CARGARLA") if hay else "VER", "ir": "" if hay else "cargadores", "arma": w, "grave": true, "hace": func(): MC.preparar(w, 0, [])})
+		var vacios: Array = MC.todos(w, CARG.A_MANO).filter(func(l): return int(MC.en(l).n) <= 0)
 		if int(c.lejos) > 0:
 			o.append({"id": "mochila:" + w, "icono": "mochila", "t": "%s de %s en la mochila" % [_uno(c.lejos, u, us), _nombre(w)],
 				"d": ("No te queda ninguno a mano: el botón RECARGAR no va a andar." if int(c.mano) == 0 else "No van a estar listos para el cambio rápido: hay que pasarlos antes.") + ("" if hay_lugar else " El chaleco y el cinturón están llenos."),
-				"boton": "AL CHALECO" if hay_lugar else "VER", "ir": "" if hay_lugar else "cargadores", "grave": int(c.mano) == 0,
+				"boton": "AL CHALECO" if hay_lugar else "VER", "ir": "" if hay_lugar else "cargadores", "arma": w, "grave": int(c.mano) == 0,
 				"hace": func(): REJ.todos_a_mano(Profile.contents, func(id): return CARG.va_con(id, w))})
 		elif int(c.mano) == 0:
-			var balas := 0
-			for t in CARG.ORDEN_TIPO:
-				balas += REJ.en_alijo(CARG.id_de(w, t))
-			o.append({"id": "vacia:" + w, "icono": "municion", "t": "%s va sin %s" % [_nombre(w), us], "d": "Y no te quedan balas de ésas en el alijo." if balas <= 0 else ("Entrás sólo con el que tiene puesto." if hay_lugar else "El chaleco y el cinturón están llenos: hacé lugar."),
-				"boton": "COMPRAR BALAS" if balas <= 0 else ("CARGAR %d" % REJ.LLEVA[q[1]] if hay_lugar else "VER"), "ir": "" if balas > 0 and hay_lugar else "cargadores", "grave": q[1] == "primary",
-				"hace": func(): REJ.cargar_varios(w, REJ.LLEVA[q[1]], ["vest", "belt"])})
+			var d := ""
+			var b := ""
+			var hace: bool = (hay_lugar or not vacios.is_empty()) and (con or not tipos.is_empty() and (not fis or not alijo.is_empty() or not vacios.is_empty()))
+			if tipos.is_empty() and not con:
+				d = "Y no te quedan balas de ésas en el alijo."
+				b = "COMPRAR BALAS"
+			elif fis and alijo.is_empty() and vacios.is_empty():
+				d = "No tenés ninguno: sólo entrás con el que tiene puesto."
+				b = "COMPRAR"
+			elif hace:
+				d = "Entrás sólo con el que tiene puesto."
+				b = "CARGAR %d" % REJ.LLEVA[q[1]]
+			else:
+				d = "El chaleco y el cinturón están llenos."
+				b = "VER"
+			o.append({"id": "vacia:" + w, "icono": "municion", "t": "%s va sin %s" % [_nombre(w), us], "d": d, "boton": b, "ir": "" if hace else "cargadores", "arma": w, "grave": q[1] == "primary",
+				"hace": func(): MC.preparar(w, REJ.LLEVA[q[1]], ["vest", "belt"])})
+		elif not vacios.is_empty() and not tipos.is_empty():
+			o.append({"id": "vacios:" + w, "icono": "recargar", "t": "%s de %s en el chaleco" % [_uno(vacios.size(), "cargador vacío", "cargadores vacíos"), _nombre(w)], "d": "Ocupan lugar y no recargan nada.", "boton": "LLENAR", "arma": w,
+				"hace": func(): MC.preparar(w, 0, CARG.A_MANO)})
 	var otros := 0
 	var sueltas := 0
 	for k in lay:
@@ -88,16 +112,21 @@ static func lista() -> Array:
 					if e is Dictionary and CARG.es(str(e.id)) and not armas.any(func(q): return CARG.va_con(str(e.id), q[0])):
 						REJ.sacar(k, i)})
 	if sueltas > 0:
-		o.append({"id": "sueltas", "icono": "municion", "t": "%d balas sueltas en la mochila" % sueltas, "d": "Hay que ponerlas en cargadores para poder recargar.", "boton": "CARGARLAS", "hace": func():
+		o.append({"id": "sueltas", "icono": "municion", "t": "%d balas sueltas en la mochila" % sueltas, "d": "Hay que ponerlas en cargadores para poder recargar. Las que no entren vuelven al alijo.", "boton": "CARGARLAS", "hace": func():
 			for k in lay:
 				for i in lay[k].size():
 					var e = lay[k][i]
 					var c: String = CARG.del_perfil(str(e.id)) if e is Dictionary and str(e.id).begins_with("ammo:") else ""
 					if c != "":
 						lay[k][i] = null
-						var n := REJ.meter(lay, c, int(e.n), ["vest", "belt", "bolsa", "pack"])
-						if n > 0:
-							REJ.al_alijo(str(e.id), n)})
+						REJ.al_alijo(str(e.id), int(e.n))
+						var w: String = armas.filter(func(q): return CARG.va_con(c, q[0]))[0][0]
+						if MC.fisica(w):
+							for l in MC.todos(w, ["arma", "vest", "belt", "bolsa", "pack"]):
+								if int(MC.en(l).n) == 0 or CARG.tipo(str(MC.en(l).id)) == CARG.tipo(c):
+									MC.meter(l, CARG.tipo(c))
+						else:
+							REJ._pasar(lay, c, int(e.n), ["vest", "belt", "bolsa", "pack"])})
 	var cura := 0
 	for k in lay:
 		for e in lay[k]:
@@ -156,7 +185,7 @@ func _armar() -> void:
 		b.name = "arregla"
 		b.pressed.connect(func():
 			if str(a.get("ir", "")) != "":
-				ir.emit(str(a.ir))
+				ir.emit(str(a.ir) + (":" + str(a.arma) if a.has("arma") else ""))
 			else:
 				Sfx.play_ui("nf_mochila", -8.0)
 				arreglar(a))

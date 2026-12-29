@@ -12,6 +12,7 @@ extends RefCounted
 
 const PZ := preload("res://systems/actor/piezas.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const ESP := preload("res://systems/actor/especialidades.gd")
 const KINDS := ["belt", "vest", "bolsa", "pack", "caja"]
@@ -55,7 +56,7 @@ static func apila(id: String) -> int:
 	if id.begins_with("ammo:"):
 		return Carry.AMMO_STACK
 	if CARG.es(id):
-		return CARG.cabe(CARG.fam(id))
+		return CARG.cabe(id)
 	match id:
 		"torniquete", "analgesico": return 2
 		"placa_rep": return 1
@@ -183,7 +184,6 @@ static func al_dia() -> void:
 			Profile.selected[k] = PZ.limpias(a, t)
 			if Profile.selected[k].is_empty():
 				Profile.selected.erase(k)
-	CARG.olvidar()
 	_a_cargadores()
 	for k in KINDS:                                            # lo guardado con el sistema viejo (o tras cambiar de mochila) se reacomoda; lo que no entra vuelve al alijo
 		var v: Array = Profile.contents[k]
@@ -208,10 +208,19 @@ static func al_dia() -> void:
 					e.r = s[1]
 					v[s[0]] = e
 
-## Antes (hasta la 0.99.6) las balas iban sueltas en el chaleco: pasan a cargadores. Los de un arma que ya no llevás se vacían en el alijo, y los que
-## quedaron con más balas de las que entran (sacaste el tambor) se reparten.
+## Los cargadores del perfil al día: los de versiones viejas pasan a los de ahora (systems/inventory/mis_cargadores.gd), los de un arma que ya no tenés van enteros al alijo, y nada tiene más
+## balas de las que le entran. Las balas sueltas no van en el chaleco: al alijo.
 static func _a_cargadores() -> void:
 	var lay: Dictionary = Profile.contents
+	for k in KINDS:
+		for e in lay[k]:
+			if e is Dictionary and CARG.es(str(e.id)) and str(e.id).get_slice(":", 2) in ["f", "s", "p", "m"]:      # hasta la 0.99.11 era uno por clase de arma: pasa a ser el de la tuya
+				var id := str(e.id)
+				for w in [str(Profile.equipped.get("primary", "")), str(Profile.equipped.get("secondary", ""))] + Profile.owned + Firearm.all_stats().keys():
+					if Firearm.all_stats().has(str(w)) and not str(w).begins_with("_") and Ammo.caliber_key(str(w)) == id.get_slice(":", 1) and str(CARG.CLASE.get(str(Firearm.all_stats()[w].get("class", "")), "f")) == id.get_slice(":", 2):
+						e.id = CARG.id_de(str(w), CARG.tipo(id))
+						break
+	MC.al_dia()
 	for k in KINDS:
 		var arr: Array = lay[k]
 		for i in arr.size():
@@ -219,35 +228,24 @@ static func _a_cargadores() -> void:
 				continue
 			var id := str(arr[i].id)
 			var n := int(arr[i].n)
-			if CARG.es(id) and id.get_slice(":", 2) in ["f", "s", "p", "m"]:      # hasta la 0.99.11 era uno por clase de arma: pasa a ser el de la tuya
-				for w in [str(Profile.equipped.get("primary", "")), str(Profile.equipped.get("secondary", ""))] + Profile.owned:
-					if w != "" and Ammo.caliber_key(str(w)) == id.get_slice(":", 1) and str(CARG.CLASE.get(str(Firearm.all_stats()[w].get("class", "")), "f")) == id.get_slice(":", 2):
-						id = CARG.id_de(str(w), CARG.tipo(id))
-						arr[i].id = id
-						break
-			if CARG.fisico(id) and n <= 0:
-				arr[i] = null
-				continue
 			if id.begins_with("ammo:") and k in CARG.A_MANO:
-				var c := CARG.del_perfil(id)
 				arr[i] = null
-				n = meter(lay, c, n, ["vest", "belt", "bolsa", "pack"]) if c != "" else n
-				if n > 0:
-					al_alijo(id, n)
+				al_alijo(id, n)
 			elif CARG.es(id):
 				var tuya: bool = (Profile.owned + Profile.equipped.values()).any(func(w): return str(w) != "" and CARG.va_con(id, str(w)))      # también la prestada
 				if not tuya:
 					arr[i] = null
 					al_alijo(id, n)
 				elif n > apila(id):
+					Profile._stash_add(CARG.bala(id), n - apila(id))
 					arr[i].n = apila(id)
-					n = meter(lay, id, n - apila(id), ["vest", "belt", "bolsa", "pack"])
-					if n > 0:
-						al_alijo(id, n)
 
-## En el alijo no hay cargadores: lo que se guarda y lo que se saca son sus balas.
+## Un cargador se guarda entero, como está; una cartuchera vuelve a ser cartuchos sueltos.
 static func al_alijo(id: String, n: int) -> void:
-	Profile._stash_add(CARG.bala(id) if CARG.es(id) else id, n)
+	if CARG.fisico(id):
+		MC.sumar(id, n)
+	else:
+		Profile._stash_add(CARG.bala(id) if CARG.es(id) else id, n)
 static func en_alijo(id: String) -> int:
 	return Profile._stash_have(CARG.bala(id) if CARG.es(id) else id)
 static func del_alijo_saca(id: String, n: int) -> void:
@@ -308,12 +306,13 @@ static func libres(arr: Array, w: int) -> int:
 	return n
 
 ## Mete `n` unidades: primero completa apilados, después usa lugares libres. Devuelve cuántas quedaron afuera.
+## Los cargadores no se apilan ni se completan solos: cada uno es una pieza (poner_uno).
 static func meter(lay: Dictionary, id: String, n: int, orden: Array) -> int:
 	var lim := apila(id)
 	if lim <= 0:
 		return 0
 	for k in orden:
-		if not va_en(k, id):
+		if not va_en(k, id) or CARG.fisico(id):
 			continue
 		for e in lay.get(k, []):
 			if n > 0 and e is Dictionary and str(e.id) == id and int(e.n) < lim:
@@ -332,6 +331,14 @@ static func meter(lay: Dictionary, id: String, n: int, orden: Array) -> int:
 			arr[s[0]] = {"id": id, "n": q, "r": s[1]}
 			n -= q
 	return n
+
+static func poner_uno(lay: Dictionary, id: String, n: int, orden: Array) -> bool:
+	for k in orden:
+		var s := buscar(lay.get(k, []), k, id) if va_en(k, id) else []
+		if not s.is_empty():
+			lay[k][s[0]] = {"id": id, "n": n, "r": s[1]}
+			return true
+	return false
 
 static func orden_de(id: String) -> Array:
 	var t := "municion" if id.begins_with("ammo:") else str(def(id).get("type", ""))
@@ -385,9 +392,8 @@ static func girar(lay: Dictionary, k: String, i: int) -> bool:
 # ------------------------------------------------------------------------------------------------ durante la partida
 
 ## Lo que lleva el operador manda; esto lo mantiene acomodado: saca lo que se gastó y ubica lo nuevo. Devuelve lo que no entra {id: n}.
-## Los cargadores llevan dos cuentas: los de a mano son la reserva de las armas y sólo están en el chaleco y el cinturón; los de la mochila no se mueven solos.
+## Los cargadores no los toca: cada uno está donde lo pusiste, con lo que tiene (la rejilla manda). Los cartuchos de a mano de escopeta y revólver son la reserva del arma.
 static func acomodar(a) -> Dictionary:
-	CARG.medir(a)
 	var lay: Dictionary = a.layout
 	for k in KINDS:
 		var arr: Array = lay.get(k, [])
@@ -401,15 +407,13 @@ static func acomodar(a) -> Dictionary:
 			var e = arr[i]
 			if e is Dictionary:
 				var id := str(e.id)
-				if CARG.fisico(id) and int(e.n) <= 0:                      # un cargador vacío sigue siendo un cargador
+				if CARG.fisico(id):
 					continue
 				var de := mano if k in CARG.A_MANO and CARG.es(id) and CARG.usa(a, id) else resto
 				var hay := int(de.get(id, 0))
 				var q := mini(mini(int(e.n), hay), apila(id))
 				if q <= 0:
 					arr[i] = null
-					if CARG.fisico(id):
-						arr[i] = {"id": id, "n": 0, "r": 0}
 				else:
 					e.n = q
 					de[id] = hay - q
@@ -444,16 +448,20 @@ static func _ubicar(lay: Dictionary, a, id: String, n: int) -> int:
 static func _lo_demas(a) -> Dictionary:
 	var t := {}
 	for id in a.inventory.items:
-		if CARG.es(str(id)) or str(id).begins_with("ammo:") or str(def(str(id)).get("type", "")) != "llave":
+		if not CARG.fisico(str(id)) and (str(id).begins_with("ammo:") or str(def(str(id)).get("type", "")) != "llave"):
 			t[str(id)] = int(a.inventory.items[id])
 	for g in a.grenades:
 		if int(a.grenades[g]) > 0:
 			t["g_" + str(g)] = int(a.grenades[g])
 	return t
 
-## Todo lo que ocupa lugar, {id: cantidad} (cargadores: «carg:…», sus balas).
+## Todo lo que ocupa lugar, {id: cantidad} (cargadores: «carg:…», sus balas; los vacíos cuentan 0).
 static func llevado(a) -> Dictionary:
 	var t := _lo_demas(a)
+	for k in a.layout:
+		for e in a.layout[k]:
+			if e is Dictionary and CARG.fisico(str(e.id)):
+				t[str(e.id)] = int(t.get(str(e.id), 0)) + int(e.n)
 	var m := CARG.en_armas(a)
 	for id in m:
 		t[id] = int(t.get(id, 0)) + int(m[id])
@@ -510,11 +518,11 @@ static func usadas(a) -> Array:
 # ------------------------------------------------------------------------------------------------ alijo
 
 ## Lo guardado en el alijo, en orden: armas, equipo, piezas, curación, munición y lo que se vende. [{t, id, n, idx?, dur?}]
-const FILTROS := [["TODO", ""], ["ARMAS", "arma"], ["EQUIPO", "equipo"], ["PIEZAS", "pieza"], ["BALAS", "municion"], ["CURACIÓN", "medico"], ["VALIOSO", "valor"]]
+const FILTROS := [["TODO", ""], ["ARMAS", "arma"], ["EQUIPO", "equipo"], ["PIEZAS", "pieza"], ["MUNICIÓN", "municion"], ["CURACIÓN", "medico"], ["VALIOSO", "valor"]]
 static func clase(e: Dictionary) -> String:
 	if str(e.t) == "weapon": return "arma"
 	if str(e.t) == "gear": return "equipo"
-	if str(e.id).begins_with("ammo:"): return "municion"
+	if str(e.id).begins_with("ammo:") or CARG.es(str(e.id)): return "municion"
 	match str(def(str(e.id)).get("type", "")):
 		"arma": return "arma"
 		"pieza": return "pieza"
@@ -528,6 +536,9 @@ static func del_alijo(filtro := "") -> Array:
 			out.append({"t": "weapon", "id": str(id), "n": 1})
 	for i in Profile.gear.size():
 		out.append({"t": "gear", "idx": i, "id": str(Profile.gear[i].id), "dur": float(Profile.gear[i].dur), "col": str(Profile.gear[i].get("col", "")), "n": 1})
+	var cg: Array = MC.lista()
+	for i in cg.size():
+		out.append({"t": "carg", "idx": i, "id": str(cg[i].id), "n": int(cg[i].n)})
 	var pon := func(id: String, n: int):
 		var lim := maxi(apila(id), 1)
 		while n > 0:
@@ -615,36 +626,15 @@ static func llenar() -> void:
 	for q in [["torniquete", 1], ["bandage", 3], ["inj_life", 1]]:                      # lo que corta la sangre, en el cinturón
 		_pasar(lay, q[0], int(q[1]) - _hay(lay, q[0]), ["belt"])
 	if p != "":
-		cargar_varios(p, LLEVA.primary, ["vest"])
+		MC.preparar(p, LLEVA.primary, ["vest"])
 	if s != "":
-		cargar_varios(s, LLEVA.secondary, ["vest", "belt"])
+		MC.preparar(s, LLEVA.secondary, ["vest", "belt"])
 	if p != "":
-		cargar_varios(p, LLEVA.primary, ["belt"])
+		MC.preparar(p, LLEVA.primary, ["belt"])
 	for q in [["torniquete", 1], ["bandage", 3], ["medkit", 1], ["inj_life", 1], ["analgesico", 1], ["surgical_kit", 1], ["inj_adrenaline", 1], ["inj_stamina", 1], ["g_frag", 2], ["g_smoke", 1], ["g_stun", 1], ["g_incendiary", 1], ["placa_rep", 1]]:
 		_pasar(lay, q[0], int(q[1]) - _hay(lay, q[0]), ["belt", "vest", "bolsa", "pack"])
 	Profile.save()
 	Profile.changed.emit()
-
-## Carga un cargador con balas del alijo y lo pone en el primer lugar libre de `donde`. Devuelve cuántas balas tomó (0 = sin balas o sin lugar).
-static func cargar_uno(arma: String, tipo: String, donde: Array) -> int:
-	var id := CARG.id_de(arma, tipo)
-	var n := mini(CARG.cabe(CARG.fam(id)), en_alijo(id))
-	if n <= 0:
-		return 0
-	for k in donde:
-		var arr: Array = Profile.contents[k]
-		var s := buscar(arr, k, id) if va_en(k, id) else []
-		if not s.is_empty():
-			arr[s[0]] = {"id": id, "n": n, "r": 0}
-			del_alijo_saca(id, n)
-			return n
-	return 0
-## Hasta tener `n` a mano: primero la bala elegida para esa arma y, si no alcanza, la que haya.
-static func cargar_varios(arma: String, n: int, donde: Array) -> void:
-	var tipos := [Profile.ammo_type(arma)] + CARG.ORDEN_TIPO
-	for t in tipos:
-		while int(CARG.cuenta(Profile.contents, arma).mano) < n and cargar_uno(arma, str(t), donde) > 0:
-			pass
 
 static func _hay(lay: Dictionary, id: String) -> int:
 	var n := 0
@@ -669,12 +659,14 @@ static func guardar(id: String, n: int, kind := "", casilla := -1) -> int:
 	n = mini(n, en_alijo(id))
 	var p := 0
 	if kind != "" and casilla >= 0:
-		if n <= 0 or not va_en(kind, id):
-			return 0
 		var arr: Array = lay[kind]
 		var w := ancho(kind)
 		var sobre: int = tapadas(arr, w)[casilla]
-		if sobre >= 0:
+		if n > 0 and sobre >= 0 and id.begins_with("ammo:") and CARG.fisico(str(arr[sobre].id)):      # balas soltadas sobre un cargador: adentro
+			p = CARG.llenar(arr[sobre], id, n)
+		elif n <= 0 or not va_en(kind, id):
+			return 0
+		elif sobre >= 0:
 			if str(arr[sobre].id) == id and int(arr[sobre].n) < apila(id):
 				p = mini(n, apila(id) - int(arr[sobre].n))
 				arr[sobre].n = int(arr[sobre].n) + p
@@ -743,7 +735,13 @@ static func _reacomodar(k: String) -> void:
 		Profile.contents[k] = arr
 		viejo.sort_custom(func(x, y): return tam(str(x.id)).x * tam(str(x.id)).y > tam(str(y.id)).x * tam(str(y.id)).y)
 		for e in viejo:
-			var q := meter(Profile.contents, str(e.id), int(e.n), [k])
+			var q := int(e.n)
+			if CARG.fisico(str(e.id)):
+				if poner_uno(Profile.contents, str(e.id), q, [k]):
+					continue
+				al_alijo(str(e.id), q)
+				continue
+			q = meter(Profile.contents, str(e.id), q, [k])
 			if q > 0:
 				al_alijo(str(e.id), q)
 	Profile.save()

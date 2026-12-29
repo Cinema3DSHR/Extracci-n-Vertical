@@ -13,13 +13,17 @@ func _ready() -> void:
 	await _w(30)
 	get_viewport().get_texture().get_image().save_png(out + "/armeria.png")
 	var ids: Array = args.slice(1) if args.size() > 1 else ["m4a1", "ak47"]
-	for id in ids:
+	for q in ids:                                            # «ak47:carg» = con ese lugar elegido
+		var id: String = str(q).get_slice(":", 0)
 		if not Firearm.all_stats().has(id):
 			continue
 		ar._select(id)
 		ar._visor.entera()
+		if ":" in str(q):
+			await _w(3)
+			ar._visor.toco.emit(str(q).get_slice(":", 1))
 		await _w(30)
-		get_viewport().get_texture().get_image().save_png("%s/armeria_%s.png" % [out, id])
+		get_viewport().get_texture().get_image().save_png("%s/armeria_%s.png" % [out, str(q).replace(":", "_")])
 	get_tree().quit()
 func _w(n: int) -> void:
 	for k in n:

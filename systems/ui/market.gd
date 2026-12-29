@@ -16,6 +16,8 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
+const CDIB := preload("res://systems/ui/cargador_dib.gd")
 const FICHA := preload("res://systems/ui/ficha_objeto.gd")
 const DOT := preload("res://systems/modes/dotacion.gd")
 const RAPIDAS := [["kits", "DESTACADO", "chispa"], ["jeringas", "JERINGAS", "jeringa"], ["r_granadas", "GRANADAS", "granada"], ["r_balas", "BALAS", "municion"],
@@ -75,6 +77,9 @@ class Casilla extends Control:
 		draw_colored_polygon(K.contorno(r, K.CORTE, true, r.end.y > size.y - 2.0), Color(0.045, 0.058, 0.076))
 		draw_texture_rect(halo(), Rect2(r.position.x, r.position.y + 2, r.size.x, r.size.y * 0.98), false, Color(c, 0.80 if act else 0.55))
 	func _cosa(id: String, centro: Vector2, cabe: Vector2, a := 1.0, gira := 0.0) -> void:
+		if CARG.es(id):
+			CDIB.pinta(self, Rect2(centro - cabe * 0.5, cabe), id, CARG.cabe(id), a)
+			return
 		var t: Texture2D = RUI.icono(id)
 		if t == null:
 			return
@@ -106,7 +111,10 @@ class Casilla extends Control:
 		var niv: Color = RUI.COL[RUI.nivel_e(q.e)]
 		_fondo(Rect2(0, 0, size.x, size.y - 48), Color(niv, 1.0) if not no else Color(0.3, 0.33, 0.37))
 		var v := RUI.vida(q.e)
-		var t: Texture2D = RUI.icono_e(q.e)
+		var es_carg: bool = CARG.es(str(q.e.id))
+		if es_carg:                                              # los cargadores se dibujan, no tienen foto
+			CDIB.pinta(self, Rect2(size.x * 0.5 - 40, 6, 80, size.y - 62), str(q.e.id), int(q.e.n), 0.72 if no else 1.0)
+		var t: Texture2D = RUI.icono_e(q.e) if not es_carg else null
 		if t:
 			var cabe := Vector2(size.x - 26, size.y - 48 - 18)
 			var k := minf(cabe.x / t.get_width(), cabe.y / t.get_height())
@@ -118,8 +126,8 @@ class Casilla extends Control:
 			draw_rect(Rect2(8, size.y - 56, (size.x - 16) * v, 4), K.VERDE.lerp(K.ROJO, 1.0 - clampf(v * 1.6, 0.0, 1.0)))
 		draw_colored_polygon(K.contorno(Rect2(0, size.y - 48, size.x, 48), K.CORTE, false, true), Color(0.055, 0.07, 0.092))
 		draw_rect(Rect2(0, size.y - 48, size.x, 2), Color(niv, 0.35 if no else 0.95))
-		if int(q.e.get("n", 1)) > 1:
-			K.pinta(self, "×%d" % int(q.e.n), Vector2(size.x - 8, size.y - 58), 16, K.TEXTO, 2, 700)
+		if int(q.e.get("n", 1)) > 1 or es_carg:
+			K.pinta(self, ("×%d" % int(q.e.n)) if not es_carg else CARG.dice(str(q.e.id), int(q.e.n)), Vector2(size.x - 8, size.y - 58), 16, K.TEXTO, 2, 700)
 		K.pinta(self, _corta(str(q.nom), 15, size.x - 14), Vector2(8, size.y - 29), 15, K.SUAVE if no else K.TEXTO, 0, 600, false)
 		if no:
 			K.pinta_icono(self, "candado", Vector2(16, size.y - 14), 15, K.SUAVE)
@@ -349,7 +357,7 @@ func _show(tab: String, sigue := false) -> void:
 func _compra(id: String) -> Dictionary:
 	var pr := TIENDA.precio(id)
 	var off := Progression.deal_off(id.trim_prefix("eq_"))
-	var q := {"k": id, "que": "compra", "id": id, "e": {"t": "supply", "id": id, "n": TIENDA.caja_de(id)}, "nom": RUI.nombre(id), "precio": Armory._fmt(pr), "hay": _tengo(id),
+	var q := {"k": id, "que": "compra", "id": id, "e": RUI.muestra(id, TIENDA.caja_de(id)), "nom": RUI.nombre(id), "precio": Armory._fmt(pr), "hay": _tengo(id),
 		"nivel": TIENDA.nivel_pide(id), "cr": pr}
 	q["cerrado"] = Progression.level() < int(q.nivel)
 	q["col"] = K.FUERTE if Profile.credits >= pr else K.ROJO
@@ -359,6 +367,8 @@ func _compra(id: String) -> Dictionary:
 static func _tengo(id: String) -> int:
 	if id.begins_with("eq_"):
 		return Profile.gear.filter(func(g): return "eq_" + str(g.id) == id).size()
+	if CARG.es(id):
+		return TIENDA.MC.tengo_id(id)
 	return Profile._stash_have(id)
 
 func _lista(tab: String) -> Array:
@@ -385,10 +395,19 @@ func _lista(tab: String) -> Array:
 					if Ammo.data().items.has("%s_%s" % [c, t]):
 						o.append(_compra("ammo:%s_%s" % [c, t]))
 		"piezas":
-			var l := PZ.ids().filter(func(i): return _lugar == "" or str(PZ.ficha(i).s) == _lugar)
+			var l := PZ.ids().filter(func(i): return str(PZ.ficha(i).s) != "carg" and (_lugar == "" or str(PZ.ficha(i).s) == _lugar))
 			l.sort_custom(func(x, y): return [PZ.LUGARES.find(str(PZ.ficha(x).s)), int(PZ.ficha(x).precio)] < [PZ.LUGARES.find(str(PZ.ficha(y).s)), int(PZ.ficha(y).precio)])
 			for i in l:
 				o.append(_compra("pz_" + i))
+			if _lugar in ["", "carg"]:                            # los cargadores de tus armas, cada tamaño; lo que llevás, primero
+				var ya := {}
+				for w in [Profile.equipped.get("primary", ""), Profile.equipped.get("secondary", "")] + Profile.owned:
+					if Firearm.all_stats().has(str(w)):
+						for t in CARG.tamanos(str(w)):
+							var cid: String = CARG.id_de(str(w), "std", t)
+							if not ya.has(cid):
+								ya[cid] = true
+								o.append(_compra(cid))
 		"proteccion", "bolsos":
 			if _parte != "":
 				pass
@@ -427,7 +446,7 @@ func _lista(tab: String) -> Array:
 				if d == "caja" and int(Profile.selected.get("caja", 0)) != int(t.n) - 1:
 					continue
 				var si: bool = TIENDA.puede_trueque(t)
-				o.append({"k": "tr:%d" % i, "que": "trueque", "tr": t, "e": {"t": "supply", "id": "caja_seg" if d == "caja" else d, "n": 1 if d == "caja" else int(t.n)}, "nom": "Caja de seguridad más grande" if d == "caja" else RUI.nombre(d),
+				o.append({"k": "tr:%d" % i, "que": "trueque", "tr": t, "e": {"t": "supply", "id": "caja_seg" if d == "caja" else d, "n": 1 if d == "caja" else (CARG.cabe(d) if CARG.fisico(d) else int(t.n)), "cat": true}, "nom": "Caja de seguridad más grande" if d == "caja" else ("%d × " % int(t.n) if CARG.es(d) else "") + RUI.nombre(d),
 					"precio": "LISTO" if si else "FALTAN COSAS", "col": K.VERDE if si else K.SUAVE, "si": si})
 			o.sort_custom(func(x, y): return int(x.si) > int(y.si))
 		"vender":
@@ -503,6 +522,8 @@ func _detalle() -> void:
 			if id.begins_with("ammo:"):
 				var l := Profile.owned.filter(func(w): return Ammo.item_id(str(w), "std").trim_suffix("_std") == id.substr(5, id.length() - 5 - id.get_slice("_", id.get_slice_count("_") - 1).length() - 1))
 				_pide.add_child(_nota("Para tu " + ", ".join(l.map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 3))))
+			elif CARG.es(id):
+				_pide.add_child(_nota("Va en tu %s. Viene vacío: lo llenás con las balas que quieras tocando el arma en PREPARAR EQUIPO." % ", ".join(Profile.owned.filter(func(w): return Firearm.all_stats().has(str(w)) and CARG.va_con(id, str(w))).map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 4))))
 			elif id.begins_with("pz_"):
 				var l2 := Profile.owned.filter(func(w): return PZ.le_va(str(w), id.substr(3)))
 				_pide.add_child(_nota("Queda en el arma donde la pongas. Va en tu " + ", ".join(l2.map(func(w): return str(Firearm.all_stats()[w].name)).slice(0, 4)) if not l2.is_empty() else "Ninguna de tus armas la admite."))

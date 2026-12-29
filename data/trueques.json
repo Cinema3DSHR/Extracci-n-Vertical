@@ -6,7 +6,7 @@
   {"da": "pz_mira_term", "n": 1, "pide": {"placa_video": 2, "hard_drive": 1, "ram": 4}},
   {"da": "pz_mira_noct", "n": 1, "pide": {"placa_video": 1, "telefono": 2, "battery": 4}},
   {"da": "pz_silenciador", "n": 1, "pide": {"herramienta": 2, "cobre": 3}},
-  {"da": "pz_carg_tambor", "n": 1, "pide": {"screws": 10, "herramienta": 1, "cobre": 2}},
+  {"da": "pz_carg_tambor", "n": 3, "pide": {"screws": 10, "herramienta": 1, "cobre": 2}},
   {"da": "eq_vest_4", "n": 1, "pide": {"placa_rep": 3, "cuadro": 1, "herramienta": 2}},
   {"da": "eq_helmet_3", "n": 1, "pide": {"notebook": 2, "electronics": 5, "reloj": 1}},
   {"da": "eq_pack_4", "n": 1, "pide": {"joyas": 1, "whisky": 2, "cigarros": 4}},

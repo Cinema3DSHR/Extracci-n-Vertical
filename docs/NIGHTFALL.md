@@ -54,8 +54,8 @@ Los rivales no entran todos juntos: algo más de la mitad ya anda adentro, otros
 
 ## 5. Lo que llevás (`systems/inventory/rejilla.gd`, `systems/torre/llevar.gd`)
 * **Se prepara antes de entrar** (0.99.7): contrato → PREPARAR EQUIPO (se toca el arma o la prenda y ahí está todo lo de eso) → LISTO → avisos con botón para corregir → adentro. `stash_screen.gd`, `cargadores_ui.gd`, `avisos_salida.gd`.
-* **Cargadores** (`cargadores.gd`): uno por casilla, de un calibre y una clase de arma, con su tipo de bala; las escopetas llevan cartucheras de 12. **En el chaleco o el cinturón, RECARGAR los usa; en la mochila no**:
-  hay que pasarlos a mano desde MOCHILA. En el alijo hay balas sueltas; al cargarlos salen de ahí y al vaciarlos vuelven. Las balas que se encuentran van a los cargadores que haya a medias.
+* **Cargadores** (`cargadores.gd`, `mis_cargadores.gd`; 0.99.29): cada uno es un objeto de una casilla, `carg:<calibre>:<arma>:<bala>[:a|t|r]` (ampliado, tambor, con tirador), con las balas que tenga; vacío sigue existiendo. El puesto en el arma también es uno: se saca, se vacía y se cambia, y él dice cuántos tiros carga.
+  **En el chaleco o el cinturón, RECARGAR los usa; en la mochila no.** Al llenarlos, las balas salen del alijo (o de las sueltas, en la torre) y al vaciarlos vuelven. Escopetas de tubo y revólveres llevan cartucheras de 12 y cargan de a uno.
 * Rejilla con tamaños reales: fusil 3×2, pistola y piezas más chicas, casco 2×2, maletín 3×2. **Cinturón** 4/5/6 casillas (curación y granadas), **chaleco** 6/8/10/12, **mochila** 16/20/30/36,
   **caja de seguridad** 2×2 (cualquier cosa menos armas y equipo; no se pierde nunca). No se puede salir con todas las armas del edificio: ocupan.
 * Lo del cinturón y el chaleco se usa enseguida; lo de la mochila tarda 1,2 s más. Lo que se saca del alijo se arriesga; lo que se extrae va al alijo, se vende o se cambia (trueque).
@@ -116,7 +116,7 @@ adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo l
   **Quien recorra las piezas de un arma usa `PZ.puestas(pz)`**, que saltea ese campo. Interfaz: `systems/ui/rieles_ui.gd`. Prueba: `tests/rieles`; fotos: `tests/rieles_ui_shots.tscn -- <carpeta> armeria|hoja|mira|juego1|juego3 [arma]`.
 * **Clase NEGRA (nivel 6):** no se vende. `botin.negro()` decide cuándo cae; un rival de los más equipados la lleva cada tanto (`equipado.gd`).
 * **50 piezas y la edición negra** (`data/piezas.json`): 17 miras y 2 segundas miras (abajo); 8 de boca, 3 cañones, 7 de abajo, 4 láseres, 2 linternas,
-  cargador ampliado, tambor, base de tirón y 4 culatas. El lugar en cada una de las 71 armas se midió sobre la malla (`data/montajes.json`) y toman el tono del metal de esa arma. El tambor **reemplaza** al cargador.
+  4 culatas y, como objetos aparte, el cargador ampliado, el tambor y el de tirador. El lugar en cada una de las 71 armas se midió sobre la malla (`data/montajes.json`) y toman el tono del metal de esa arma. El tambor **reemplaza** al cargador.
 * **Miras** (campos en el `_doc` de `piezas.json`; cómo se dibujan, `docs/PRIMERA_PERSONA.md`): sin aumento — mecánicas, mini RMR, tubo, compacta 25 mm, micro solar, reflex abierta, holográfica, panorámica HUD;
   con el aumento en la lente — prismática 4×, variable 1-6×, doble 3× con punto rojo, balística 5× con telémetro, nocturna y térmica; a pantalla completa — la larga, sólo en los nueve de precisión.
 * **Láser** (0.99.3): se compra o se encuentra, uno por tipo de arma — fusil, subfusil, escopeta y pistola —, con el rayo rojo o verde a elección (0.99.4). Los de precisión y los revólveres no llevan. Sale del aparato, no del caño, y no cambia de lado con el hombro. Sin láser, una marca chica que se elige en AJUSTES › CÁMARA.

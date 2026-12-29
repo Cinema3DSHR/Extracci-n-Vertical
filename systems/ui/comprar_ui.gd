@@ -35,7 +35,7 @@ static func abrir(desde: Node, que: Dictionary) -> Control:
 static func de_tienda(desde: Node, id: String, listo := Callable(), nom := "", txt := "") -> void:
 	var caja: int = TIENDA.caja_de(id)
 	var tipo := "gear" if id.begins_with("eq_") else "supply"
-	var e := {"t": tipo, "id": id.trim_prefix("eq_"), "n": 1}
+	var e := {"t": tipo, "id": id.trim_prefix("eq_"), "n": 1} if tipo == "gear" else RUI.muestra(id)
 	if tipo == "gear":
 		e["dur"] = float(Gear.def(e.id).get("dur", 0))
 	var entran: int = TIENDA.entran(id)
@@ -51,7 +51,7 @@ static func de_tienda(desde: Node, id: String, listo := Callable(), nom := "", t
 static func de_venta(desde: Node, e: Dictionary, listo: Callable) -> void:
 	var id := str(e.id)
 	var nom := str(Firearm.all_stats()[id].name) if e.t == "weapon" else (str(Gear.def(id).name) if e.t == "gear" else RUI.nombre(id))
-	abrir(desde, {"nom": "Vender " + nom, "txt": "Con las piezas que lleva puestas." if e.t == "weapon" else ("" if int(e.get("n", 1)) < 2 else "Las %d que tocaste." % int(e.n)), "e": e, "precio": TIENDA.vale(e), "gana": true, "verbo": "VENDER", "ico": "moneda",
+	abrir(desde, {"nom": "Vender " + nom, "txt": "Con las piezas que lleva puestas." if e.t == "weapon" else ("Vacío." if e.t == "carg" and int(e.n) < 1 else ("Con las %d balas que tiene." % int(e.n) if e.t == "carg" else ("" if int(e.get("n", 1)) < 2 else "Las %d que tocaste." % int(e.n)))), "e": e, "precio": TIENDA.vale(e), "gana": true, "verbo": "VENDER", "ico": "moneda",
 		"hace": func(_n: int) -> bool:
 			var v: int = TIENDA.vender(e)
 			listo.call(v)

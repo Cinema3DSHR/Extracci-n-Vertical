@@ -6,6 +6,8 @@ const REJ := preload("res://systems/inventory/rejilla.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const RI := preload("res://systems/actor/rieles.gd")
 const REFUGIO := preload("res://systems/modes/refugio.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const NUEVOS := {"torniquete": 60, "analgesico": 80, "placa_rep": 240, "inj_stamina": 110}
 ## Lo que se cobra solo al extraer; lo demás va al alijo: se vende o se cambia (TRUEQUE).
 const SE_COBRA := ["coins", "cash", "oro_monedas", "oro_lingote"]
@@ -16,7 +18,15 @@ static func caja_de(id: String) -> int:
 ## Precio de hoy: con la oferta del día si la tiene.
 static func precio(id: String) -> int:
 	return int(round(precio_base(id) * (1.0 - Progression.deal_off(id.trim_prefix("eq_")) / 100.0)))
+## Un cargador, según el arma y el tamaño (data/cargadores.json).
+static func precio_carg(id: String) -> int:
+	if not CARG.fisico(id):
+		return 0
+	var w: String = CARG.datos().tipos[id.get_slice(":", 2)][1] if CARG.datos().tipos.has(id.get_slice(":", 2)) else "m4a1"
+	return roundi(float(CARG.datos().precio.get(str(Firearm.all_stats()[w].get("class", "rifle")), 80)) * float(CARG.datos().veces[CARG.letra(id)]) / 5.0) * 5
 static func precio_base(id: String) -> int:
+	if CARG.es(id):
+		return precio_carg(id)
 	if id.begins_with("ammo:"):
 		return int(Ammo.data().items.get(id.substr(5), {}).get("price", 0))
 	if id.begins_with("pz_"):
@@ -30,6 +40,8 @@ static func precio_base(id: String) -> int:
 
 ## Nivel de operador desde el que se vende. Antes de eso, sólo se consigue en la torre.
 static func nivel_pide(id: String) -> int:
+	if CARG.es(id):
+		return {"r": 2, "a": 2, "t": 5}.get(CARG.letra(id), 1)
 	if id.begins_with("pz_"):
 		return [1, 1, 2, 5, 9, 14, 99][clampi(int(PZ.ficha(id.substr(3)).get("tier", 1)), 0, 6)]
 	if id.begins_with("eq_"):
@@ -43,6 +55,8 @@ static func nivel_pide(id: String) -> int:
 ## ¿Hay lugar en el alijo para una más?
 static func entra(id: String) -> bool:
 	var t := REJ.tam(id)
+	if CARG.es(id):
+		return REJ.alijo_libre() >= 1
 	if not id.begins_with("eq_") and not id.begins_with("w_"):
 		var ap := maxi(REJ.apila(id), 1)
 		var hay := Profile._stash_have(id)
@@ -54,7 +68,7 @@ static func entran(id: String) -> int:
 	var t := REJ.tam(id)
 	var a := maxi(t.x * t.y, 1)
 	var libre := REJ.alijo_libre()
-	if id.begins_with("eq_") or id.begins_with("w_"):
+	if id.begins_with("eq_") or id.begins_with("w_") or CARG.es(id):
 		return clampi(libre / a, 0, 99)
 	var ap := maxi(REJ.apila(id), 1)
 	var hay := Profile._stash_have(id)
@@ -69,7 +83,9 @@ static func comprar_n(id: String, n: int) -> int:
 	for _i in n:
 		if id.begins_with("eq_"):
 			Profile.gear.append(Gear.piece(id.substr(3)))
-	if not id.begins_with("eq_"):
+	if CARG.es(id):                                             # vienen vacíos
+		MC.sumar(id, 0, n)
+	elif not id.begins_with("eq_"):
 		Profile._stash_add(id, caja_de(id) * n)
 	_listo()
 	return n
@@ -99,6 +115,8 @@ static func agrandar_caja() -> bool:
 static func vale(e: Dictionary) -> int:
 	var id := str(e.id)
 	match str(e.t):
+		"carg":                                                  # con las balas que tenga
+			return int(precio_carg(id) * 0.4) + (vale({"t": "supply", "id": CARG.bala(id), "n": int(e.n)}) if int(e.n) > 0 else 0)
 		"weapon":                                                # con todas sus piezas, puestas y guardadas: se van con ella
 			var v := 0
 			for i in propias(id):
@@ -121,6 +139,9 @@ static func vender(e: Dictionary) -> int:
 		"weapon":
 			if id == str(Profile.equipped.get("primary")) or id == str(Profile.equipped.get("secondary")) or not Profile.owned.has(id):
 				return -1
+			if MC.fisica(id) and not MC.puesto(id).is_empty():      # el cargador se queda con vos
+				MC.sumar(str(MC.puesto(id).id), int(MC.puesto(id).n))
+			MC.olvidar(id)
 			Profile.owned.erase(id)
 			Profile.selected.erase("pz:" + id)
 			Profile.selected.erase("pzt:" + id)
@@ -128,6 +149,11 @@ static func vender(e: Dictionary) -> int:
 			if int(e.idx) < 0 or int(e.idx) >= Profile.gear.size():
 				return -1
 			Profile.gear.remove_at(int(e.idx))
+		"carg":
+			var l: Array = MC.lista()
+			if int(e.idx) >= l.size() or str(l[int(e.idx)].id) != id or int(l[int(e.idx)].n) != int(e.n):
+				return -1
+			l.remove_at(int(e.idx))
 		_:
 			if Profile._stash_have(id) < int(e.n):
 				return -1
@@ -186,6 +212,13 @@ static func reparar(p) -> bool:
 # CADA ARMA LLEVA LAS SUYAS (dueño 25/12/2026: «cada arma se edita por separado… otra arma no la ocupa»). `selected["pz:"+arma]` = lo que tiene puesto;
 # `selected["pzt:"+arma]` = todas las que son de ella, puestas o guardadas. Una pieza suelta (comprada en la tienda o traída de la torre) se puede poner en cualquier
 # arma que la admita, una sola vez: desde ahí es de esa arma. Sacarla la guarda con el arma; volver a ponérsela no cuesta nada.
+# EL CARGADOR NO ES UNA PIEZA DEL ARMA: es un objeto aparte (systems/inventory/mis_cargadores.gd). `piezas()` agrega el que tenga puesto, para verlo; acá no se guarda, ni se compra como mejora.
+static func sin_carg(pz: Dictionary) -> Dictionary:
+	pz = pz.duplicate()
+	pz.erase("carg")
+	return pz
+static func es_carg(pieza: String) -> bool:
+	return str(PZ.ficha(pieza).get("s", "")) == "carg"
 
 static func piezas(arma: String) -> Dictionary:
 	var g: Dictionary = Profile.selected.get("pz:" + arma, {})
@@ -204,8 +237,9 @@ static func piezas(arma: String) -> Dictionary:
 				Profile._stash_add("pz_" + str(g[l]), 1)
 		_fijar(arma, pz)
 		Profile.save()
-	return pz
+	return MC.con_puesto(arma, pz)
 static func _fijar(arma: String, pz: Dictionary) -> void:
+	pz = sin_carg(pz)
 	if pz.is_empty():
 		Profile.selected.erase("pz:" + arma)
 	else:
@@ -216,12 +250,14 @@ static func _fijar(arma: String, pz: Dictionary) -> void:
 ## Todas las piezas de esa arma (las puestas también).
 static func propias(arma: String) -> Array:
 	var o: Array = (Profile.selected.get("pzt:" + arma, []) as Array).filter(func(i): return not PZ.ficha(str(i)).is_empty() and PZ.le_va(arma, str(i)))
-	for i in PZ.puestas(piezas(arma)):
+	for i in PZ.puestas(sin_carg(piezas(arma))):
 		if not i in o:
 			o.append(i)
 	return o
 ## La pieza queda en esa arma. Falso si ya tenía una igual.
 static func es_de(arma: String, pieza: String) -> bool:
+	if es_carg(pieza):
+		return false
 	var l: Array = Profile.selected.get("pzt:" + arma, [])
 	if pieza in l:
 		return false
@@ -231,6 +267,7 @@ static func es_de(arma: String, pieza: String) -> bool:
 static func perder(arma: String, puestas: Array) -> void:
 	var l: Array = (Profile.selected.get("pzt:" + arma, []) as Array).filter(func(i): return not i in puestas)
 	Profile.selected.erase("pz:" + arma)
+	MC.olvidar(arma)
 	if l.is_empty():
 		Profile.selected.erase("pzt:" + arma)
 	else:
@@ -244,8 +281,8 @@ static func montar(arma: String, pieza: String) -> bool:
 ## Deja el arma con esas piezas, cada una en su riel (systems/actor/rieles.gd). Todas tienen que ser de ella o estar sueltas en el alijo: no cobra nada.
 static func dejar(arma: String, pz: Dictionary) -> bool:
 	REJ.al_dia()
-	pz = PZ.limpias(arma, pz)
-	var antes := piezas(arma)
+	pz = sin_carg(PZ.limpias(arma, pz))
+	var antes := sin_carg(piezas(arma))
 	var mias := propias(arma)
 	var sueltas := PZ.puestas(pz).filter(func(i): return not i in mias)
 	if sueltas.any(func(i): return Profile._stash_have("pz_" + str(i)) < 1):
@@ -261,7 +298,7 @@ static func dejar(arma: String, pz: Dictionary) -> bool:
 	return true
 ## Comprar lo que falte de ese conjunto y dejarlo puesto: no pasa por el alijo. Todo o nada.
 static func comprar_piezas(arma: String, pz: Dictionary) -> bool:
-	pz = PZ.limpias(arma, pz)
+	pz = sin_carg(PZ.limpias(arma, pz))
 	var l := PZ.puestas(pz)
 	var v := 0
 	for i in l:
@@ -292,11 +329,13 @@ const RECOM := {
 	"shotgun": [["mira_rmr"], ["culata_cant"], ["carg_amp"], ["laser_e"]],
 	"dmr": [["mira_prisma", "mira_punto"], ["freno", "apagallamas"], ["bipode", "grip_v"], ["carg_amp"]],
 	"sniper": [["mira_larga", "mira_prisma"], ["bipode"], ["freno"], ["culata_cant"]]}
-## Lo que cuesta ponerle esa pieza a esa arma: nada si ya era de ella o si hay una suelta en el alijo.
+## Lo que cuesta ponerle esa pieza a esa arma: nada si ya era de ella o si hay una suelta en el alijo. Un cargador, lo que vale uno.
 static func cuesta(arma: String, pieza: String) -> int:
+	if es_carg(pieza):
+		return precio(CARG.id_de(arma, "std", str(CARG.PIEZA.find_key(pieza))))
 	return 0 if pieza in propias(arma) or Profile._stash_have("pz_" + pieza) > 0 else precio("pz_" + pieza)
 static func se_puede(arma: String, pieza: String) -> bool:
-	return PZ.le_va(arma, pieza) and (cuesta(arma, pieza) == 0 or Progression.level() >= nivel_pide("pz_" + pieza))
+	return PZ.le_va(arma, pieza) and (cuesta(arma, pieza) == 0 or Progression.level() >= nivel_pide(CARG.id_de(arma, "std", str(CARG.PIEZA.find_key(pieza))) if es_carg(pieza) else "pz_" + pieza))
 static func recomendada(arma: String, plata: int) -> Dictionary:
 	var o := {}
 	for l in RECOM.get(str(Firearm.all_stats()[arma].get("class", "rifle")), []):
@@ -315,10 +354,12 @@ static func precio_asi(arma: String, pz: Dictionary) -> int:
 static func comprar_asi(arma: String, pz: Dictionary) -> bool:
 	if Profile.credits < precio_asi(arma, pz) or not PZ.puestas(pz).all(func(i): return se_puede(arma, str(i))) or not Profile.buy_weapon(arma):
 		return false
+	Profile.credits -= cuesta(arma, str(pz.carg)) if pz.has("carg") else 0
+	MC.estrenar(arma, CARG.letra_pz(pz))
 	return comprar_piezas(arma, pz)                     # una que ya tenía de antes y en esta compra no se eligió queda guardada con el arma
 static func desmontar(arma: String, lugar: String) -> bool:
 	REJ.al_dia()
-	var pz := piezas(arma)
+	var pz := sin_carg(piezas(arma))
 	if not pz.has(lugar):
 		return false
 	es_de(arma, str(pz[lugar]))
@@ -333,7 +374,11 @@ static var _tr := []
 static func trueques() -> Array:
 	if _tr.is_empty():
 		_tr = JSON.parse_string(FileAccess.get_file_as_string("res://data/trueques.json")).lista
-	return _tr
+	return _tr.map(func(t): return t if not es_carg(str(t.da).trim_prefix("pz_")) else t.merged({"da": de_tamano(str(CARG.PIEZA.find_key(str(t.da).substr(3))))}, true))
+## Un cargador de ese tamaño para la primera de tus armas que lo use.
+static func de_tamano(tam: String) -> String:
+	var w := MC.para_mi(tam)
+	return CARG.id_de(w if w != "" else "m4a1", "std", tam)
 static func puede_trueque(t: Dictionary) -> bool:
 	if str(t.da) == "caja" and int(Profile.selected.get("caja", 0)) != int(t.n) - 1:
 		return false
@@ -352,6 +397,8 @@ static func trocar(t: Dictionary) -> bool:
 		REJ.al_dia()
 	elif d.begins_with("eq_"):
 		Profile.gear.append(Gear.piece(d.substr(3)))
+	elif CARG.es(d):
+		MC.sumar(d, 0, int(t.n))
 	else:
 		Profile._stash_add(d, int(t.n))
 	_listo()

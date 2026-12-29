@@ -6,7 +6,8 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: **un solo m
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
 > la 0.94 (torre de costado, rayos X, anatomía, C90, Hacienda) se borró del juego y queda en el historial de Git.
 
-## Estado (0.99.28)
+## Estado (0.99.29)
+**Cada cargador es una pieza de verdad:** se compra por tamaño, se llena con la bala que quieras, se vacía sin perderse y se le saca o se le pone al fusil, en el menú y en la torre (`docs/NIGHTFALL.md` §5).
 **Rieles en las 54 armas largas:** se elige el riel, qué poner y a qué distancia, con reglas de verdad, y una segunda mira que se usa inclinando el fusil o cambiando de hombro (`docs/NIGHTFALL.md` §8).
 
 ### Antes (0.99.23)

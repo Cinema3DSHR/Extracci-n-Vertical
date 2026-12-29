@@ -5,6 +5,7 @@ extends RefCounted
 
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const REFUGIO := preload("res://systems/modes/refugio.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const PARTE := 0.5                         ## lo que te queda
 ## Cada día presta uno distinto; con el taller, los buenos.
 const EQUIPOS := [
@@ -30,10 +31,12 @@ static func activo() -> bool:
 
 static func poner() -> void:
 	sacar()
+	REJ.al_dia()                                 # lo tuyo, al día antes de guardarlo
 	var q := equipo()
 	Profile.begin_batch()
 	Profile.selected["prestado"] = {"equipped": Profile.equipped.duplicate(true), "worn": Profile.worn.duplicate(true), "contents": Profile.contents.duplicate(true),
-		"tipos": [Profile.selected.get(q.arma, null), Profile.selected.get(q.pistola, null)]}
+		"tipos": [Profile.selected.get(q.arma, null), Profile.selected.get(q.pistola, null)],
+		"cargs": MC.lista().duplicate(true), "puestos": [Profile.selected.get("carg:" + q.arma, null), Profile.selected.get("carg:" + q.pistola, null)]}
 	var ammo: Dictionary = Profile.ammo.duplicate(true)
 	var sup: Dictionary = Profile.supplies.duplicate(true)
 	Profile.selected.erase(q.arma)
@@ -43,12 +46,18 @@ static func poner() -> void:
 	for p in q.puesto:
 		Profile.worn[str(Gear.def(p).kind)] = Gear.piece(p)
 	Profile.contents = {}
+	Profile.selected["cargs"] = []
+	for w in [q.arma, q.pistola]:                # con los cargadores que hacen falta, de los comunes
+		MC.estrenar(w)
+		if MC.fisica(w):
+			MC.sumar(MC.CARG.id_de(w, "std"), 0, 5)
 	REJ.al_dia()
 	Profile.supplies = TRAE.duplicate()
 	Profile.ammo = {}
 	for w in [q.arma, q.pistola]:
 		Profile.add_rounds(w, "std", 400)
 	REJ.llenar()
+	Profile.selected["cargs"] = Profile.selected["prestado"].cargs.duplicate(true)      # el alijo es el tuyo: lo que traigas se suma ahí
 	Profile.ammo = ammo                          # el alijo, como estaba
 	Profile.supplies = sup
 	Profile.save()
@@ -69,6 +78,12 @@ static func sacar() -> void:
 			Profile.selected[q[i]] = g.tipos[i]
 		elif q[i] != "":
 			Profile.selected.erase(q[i])
+		if q[i] != "":
+			var pu = g.get("puestos", [null, null])[i]
+			if pu != null:
+				Profile.selected["carg:" + q[i]] = pu
+			else:
+				MC.olvidar(q[i])
 	Profile.selected.erase("prestado")
 	Profile.raid = {}
 	REJ.al_dia()

@@ -12,6 +12,7 @@ const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const ENCARGOS := preload("res://systems/modes/encargos.gd")
 const PRESTADO := preload("res://systems/modes/prestado.gd")
 const PUESTAS := [["helmet", "CABEZA"], ["vest", "CHALECO"], ["cuello", "CUELLO"], ["ingle", "INGLE"], ["pack", "MOCHILA"], ["belt", "CINTURÓN"], ["bolsa", "BOLSA"], ["oidos", "OÍDOS"], ["noche", "NOCHE"]]
@@ -37,7 +38,7 @@ static func en_riesgo() -> int:
 	for s in ["primary", "secondary"]:
 		var w := str(Profile.equipped.get(s, ""))
 		if w != "":
-			v += Profile.weapon_price(w) + PZ.valor(TIENDA.piezas(w))
+			v += Profile.weapon_price(w) + PZ.valor(TIENDA.piezas(w)) + TIENDA.precio_carg(str(MC.puesto(w).get("id", "")))
 	for k in Profile.worn:
 		if Profile.worn[k] is Dictionary and k != "belt":
 			v += int(Gear.def(str(Profile.worn[k].id)).get("price", 0))
@@ -80,7 +81,7 @@ static func que_falta() -> String:
 	for q in _faltan():
 		var c: int = ceili(maxf(q[1], 0.0) / TIENDA.caja_de(q[0])) * TIENDA.caja_de(q[0])
 		if c > 0:
-			o.append("%d %s%s" % [c, "balas " if str(q[0]).begins_with("ammo:") else "", RUI.nombre(str(q[0])).to_lower()])
+			o.append("%d cargador%s de %s" % [c, "es" if c > 1 else "", ", ".join(CARG.armas_de(str(q[0])).slice(0, 1))] if CARG.es(str(q[0])) else "%d %s%s" % [c, "balas " if str(q[0]).begins_with("ammo:") else "", RUI.nombre(str(q[0])).to_lower()])
 	return " · ".join(o)
 static func reponer(de_verdad: bool) -> int:
 	var costo := 0
@@ -103,9 +104,21 @@ static func _faltan() -> Array:
 		var id := "ammo:" + Ammo.item_id(w, Profile.ammo_type(w))
 		if Progression.level() < TIENDA.nivel_pide(id):
 			continue
-		var quiere: int = CARG.cabe(CARG.familia(w)) * int(REJ.LLEVA[s])
-		var c := CARG.cuenta(Profile.contents, w)
-		falta.append([id, quiere - Profile._stash_have(id) - int(c.balas_mano) - int(c.balas_lejos)])
+		var tengo: Array = MC.todos(w).map(func(l): return MC.en(l))
+		var hay := Profile._stash_have(id)
+		for e in tengo:
+			hay += int(e.n)
+		if not MC.fisica(w):
+			falta.append([id, CARG.CARTUCHERA * int(REJ.LLEVA[s]) + MC.cabe(["arma", w]) - hay])
+			continue
+		var caben: Array = tengo.map(func(e): return CARG.cabe(str(e.id)))      # los que va a llevar, llenos: el puesto y los más grandes que tenga
+		caben.sort()
+		caben.reverse()
+		caben = caben.slice(0, 1 + int(REJ.LLEVA[s]))
+		var mas: int = 1 + int(REJ.LLEVA[s]) - caben.size()
+		if mas > 0:
+			falta.append([CARG.id_de(w, "std"), mas])
+		falta.append([id, caben.reduce(func(x, y): return x + y, 0) + mas * CARG.cabe_en(w) - hay])
 	for e in BASICO:
 		falta.append([e[0], int(e[1]) - Profile._stash_have(e[0]) - _cargado([e[0]])])
 	return falta

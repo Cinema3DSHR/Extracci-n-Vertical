@@ -78,7 +78,7 @@ func _ready() -> void:
 	_update_cam()
 
 ## Pone el arma en la mano (id vacío = sin arma, parado con los brazos al costado).
-func hold(weapon_id: String, pz := {}) -> void:
+func hold(weapon_id: String, pz := {}, sin_cargador := false) -> void:
 	if op == null:
 		return
 	for k in op.weapons.keys():
@@ -91,6 +91,8 @@ func hold(weapon_id: String, pz := {}) -> void:
 	var w := op.give_weapon(slot, weapon_id)
 	if not pz.is_empty():
 		preload("res://systems/actor/piezas.gd").poner(w, pz)
+	if sin_cargador:
+		w.set_meta("sin_carg", true)
 	op.equip(slot)
 	op.aim_dir = Vector2(1, 0)
 

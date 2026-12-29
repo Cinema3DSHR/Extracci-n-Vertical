@@ -345,7 +345,7 @@ func _process(delta: float) -> void:
 	sp.apagar(player.spec_cd > 0.0 and not va)
 	var w := player.weapon()
 	(buttons.reload as TouchButton).urgente(w != null and not w.reloading and w.mag <= w.mag_cap() / 4 and w.reserve > 0)
-	_cargs = CARG.a_mano(player, w) if w != null and player.has_meta("cargadores") else []
+	_cargs = CARG.a_mano_de(player, w) if w != null and player.has_meta("cargadores") else []
 	_carg = _cargs.size() if w != null and player.has_meta("cargadores") else -1
 	(buttons.reload as TouchButton).cuenta(str(_carg) if _carg >= 0 else "")
 	(buttons.reload as TouchButton).apagar(_carg == 0)
@@ -442,7 +442,7 @@ func _draw() -> void:
 		else:
 			K.bloque(self, Rect2(cx + 24, y + 8, 140.0 * w.mag / maxf(w.mag_cap(), 1.0), 4), K.FUERTE if bajo else K.TEXTO)
 		for i in mini(_carg, 12):                          # extracción: un cargador, una rayita con lo que le queda
-			var parte := clampf(float(_cargs[i]) / maxf(CARG.cabe(CARG.familia(w.id)), 1.0), 0.12, 1.0) if i < _cargs.size() else 0.0
+			var parte := clampf(float(_cargs[i][0]) / maxf(_cargs[i][1], 1.0), 0.12, 1.0) if i < _cargs.size() else 0.0
 			var r := Rect2(cx + 172 + i * 9, y - 5, 6, 17)
 			K.bloque(self, r.grow(1.0), Color(0, 0, 0, 0.45))
 			K.bloque(self, Rect2(r.position.x, r.end.y - 17 * parte, 6, 17 * parte), Color(K.TEXTO, 0.92))

@@ -16,6 +16,7 @@ const ActorS := preload("res://systems/actor/c90_actor.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const AOP := preload("res://systems/actor/agarre_op.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const LENTE := preload("res://systems/actor/lente.gd")
 const RASTRO := preload("res://systems/core/rastro.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
@@ -301,13 +302,23 @@ static func _toma(d: Dictionary, l: String) -> Array:
 	return [_xf(q.xf), _dedos(q.d)] if q is Dictionary else []
 
 ## Arma lista para 1.ª persona (una vez por arma): las mallas de siempre con el shader propio, la corredera / el bombeo aparte y el cargador suelto.
-func _armar(w: Firearm) -> Dictionary:
+## `tam` = armarla como si tuviera puesto ese otro cargador (se deja lista en la carga: al recargar no se arma nada).
+func _armar(w: Firearm, tam = null) -> Dictionary:
 	var nv := DET.nivel_1p()
-	var clave := "%s|%d" % [PZ.clave(w), nv]
+	var pz: Dictionary = PZ.de(w).duplicate()
+	if tam != null:
+		pz.erase("carg")
+		if tam != "":
+			pz["carg"] = CARG.PIEZA[tam]
+			pz = PZ.limpias(w.id, pz)
+	var clave := "%s|%d" % [w.id if pz.is_empty() else "%s|%s" % [w.id, ",".join(pz.values())], nv]
+	var resto := pz.duplicate()
+	resto.erase("carg")
+	resto["nv"] = nv
 	if _armas.has(clave):
 		return _armas[clave]
 	for k in _armas.keys():                                            # la misma arma con otras piezas u otro detalle: ya no se usa
-		if str(k).get_slice("|", 0) == w.id:
+		if str(k).get_slice("|", 0) == w.id and _armas[k].resto != resto:      # (con otro tamaño de cargador sí se guarda: se cambia al recargar)
 			_armas[k].n.queue_free()
 			_armas[k].carg.queue_free()
 			_armas.erase(k)
@@ -315,7 +326,6 @@ func _armar(w: Firearm) -> Dictionary:
 	ActorS.ajustar_arma(f)
 	var n := Node3D.new()
 	_esp.add_child(n)
-	var pz := PZ.de(w)
 	var pa := PZ.armar(w.id, pz, true)
 	n.add_child(pa.n)
 	for q in pa.n.get_children() + pa.carg.get_children():
@@ -432,6 +442,7 @@ func _armar(w: Firearm) -> Dictionary:
 		"mira2": pa.mira2, "ojo2": clampf(ojo0 - (pa.mira2 as Vector3).z, 0.13, 0.42) if pa.mira2 != null else 0.0,
 		"ret": str(fm.get("ret", "")) if not fm.is_empty() else ("punto" if bool(aj.get("punto", false)) else "")}
 	f.free()
+	r["resto"] = resto
 	_armas[clave] = r
 	return r
 
@@ -454,6 +465,7 @@ func _sin_cargador(on: bool) -> void:
 		(q[0] as MeshInstance3D).set_surface_override_material(q[1], q[3] if on else q[2])
 
 func _tomar_arma(w: Firearm) -> void:
+	var rec: Dictionary = _rec if w != null and w.id == _wid and w.reloading else {}      # a mitad de la recarga cambió el tamaño del cargador: sigue donde iba
 	if not _a.is_empty():
 		_sin_cargador(false)
 		_a.n.visible = false
@@ -479,7 +491,7 @@ func _tomar_arma(w: Firearm) -> void:
 		var dg: Dictionary = (d.get("r", {}).get("d", {}) as Dictionary).duplicate()
 		dg.merge(d.get("r_gatillo", {}), true)
 		_ag.gat = _dedos(dg)
-	_rec = {}
+	_rec = rec
 	_corr = 0.0
 	_corr_t = 9.0
 
@@ -878,7 +890,7 @@ func _trabajo(w: Firearm) -> Dictionary:
 	else:
 		_rec = {}
 	if not suelta:
-		_sin_cargador(false)
+		_sin_cargador(w.has_meta("sin_carg") and not (w.reloading and w.reload_t < float(_rec.total) * 0.5))      # se lo sacaste: se ve sin él
 		if _a.caja != null:
 			_a.carg.visible = false
 	if w.reloading:
@@ -963,7 +975,7 @@ func _recarga(w: Firearm, k: float, res: Dictionary) -> bool:
 				if k <= saca[1] or k >= mete[2]:
 					o.visible = false
 			else:
-				_a.carg.visible = fuera
+				_a.carg.visible = fuera and not (w.has_meta("sin_carg") and k < mete[0])
 				_a.carg.transform = cx * _derecha()
 		elif not gen:
 			_a.carg.visible = false
@@ -1338,6 +1350,12 @@ func calentar(si: bool) -> void:
 		if _lupa:
 			_lupa.apagar()
 		return
+	if jugador != null and is_instance_valid(jugador) and jugador.has_meta("cargadores"):      # las armas con cada tamaño de cargador que lleva
+		for w in CARG.armas(jugador):
+			for k in jugador.layout:
+				for e in jugador.layout[k]:
+					if e is Dictionary and CARG.fisico(str(e.id)) and CARG.va_con(str(e.id), w.id) and CARG.letra(str(e.id)) != CARG.letra_pz(PZ.de(w)):
+						_armar(w, CARG.letra(str(e.id))).n.visible = false
 	_con_lupa()
 	_tibio = MeshInstance3D.new()
 	_tibio.mesh = LENTE.vidrio([], 1.2)

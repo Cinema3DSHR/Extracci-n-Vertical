@@ -10,6 +10,7 @@ const TIENDA := preload("res://systems/inventory/tienda.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const RI := preload("res://systems/actor/rieles.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 
@@ -36,8 +37,17 @@ static func _sumar(a, id: String, n: int) -> void:
 	match tipo(id):
 		"explosivo": a.grenades[str(d.grenade)] = int(a.grenades.get(str(d.grenade), 0)) + n
 		_: a.inventory.add(id, n)
-## Saca `n` unidades. De los cargadores, primero los que están lejos.
+## Saca `n` unidades. De los cargadores, enteros, primero los que están lejos.
 static func _restar(a, id: String, n: int) -> void:
+	if CARG.fisico(id):
+		for k in ["pack", "bolsa", "caja", "belt", "vest"]:
+			var arr: Array = a.layout.get(k, [])
+			for i in arr.size():
+				if n > 0 and arr[i] is Dictionary and str(arr[i].id) == id:
+					n -= maxi(int(arr[i].n), 1)
+					arr[i] = null
+		CARG.asentar(a)
+		return
 	if CARG.es(id) or id.begins_with("ammo:"):
 		var q := mini(n, a.inventory.count(id))
 		if q > 0:
@@ -84,8 +94,21 @@ static func guardar(a, id: String, n: int) -> int:
 	REJ.acomodar(a)
 	return ceili(float(n * por - q) / por)
 
-## Las que descargaste al soltarlas: si las volvés a levantar vienen vacías (las encontradas traen el cargador puesto).
-static var _vacias := {}
+## Con qué cargador quedó cada arma que soltaste ({id del arma: [{} sin cargador | {id, n}, …]}): al volver a levantarla viene igual. Las encontradas traen el suyo, lleno.
+static var _dejadas := {}
+static func _dejo(id: String, e: Dictionary) -> void:
+	_dejadas[id] = _dejadas.get(id, []) + [e]
+static func mira_carg(id: String) -> Dictionary:
+	var e := _trae(id)
+	_dejo(id, e)
+	return e
+static func _trae(id: String) -> Dictionary:
+	var l: Array = _dejadas.get(id, [])
+	if not l.is_empty():
+		return l.pop_back()
+	var wid := id.substr(2).get_slice("+", 0)
+	var c := CARG.id_de(wid, "std", CARG.letra_pz(PZ.de_id(id)))
+	return {"id": c, "n": CARG.cabe(c) if CARG.fisico(c) else CARG.cabe_en(wid)}
 
 ## Un arma con piezas para empuñar en `lugar`; devuelve el id de la que estaba («» si no había).
 static func empunar(a, lugar: String, id: String) -> String:
@@ -94,16 +117,11 @@ static func empunar(a, lugar: String, id: String) -> String:
 	REJ.acomodar(a)
 	var w: Firearm = a.give_weapon(lugar, wid)
 	PZ.poner(w, PZ.de_id(id))
-	w.mag_mult = 1.0
-	w.mag = w.mag_cap()
-	if int(_vacias.get(id, 0)) > 0:
-		_vacias[id] = int(_vacias[id]) - 1
-		w.mag = 0
-		w.set_meta("sin_carg", true)                             # su cargador te lo habías quedado
 	w.reserves.clear()
 	w.reserve = 0
+	con(w, _trae(id))
 	CARG.asentar(a)                                            # los cargadores que ya tenías a mano para ésta
-	if w.reserve <= 0:                                         # carga el tipo de bala que haya
+	if w.mag <= 0 and w.reserve <= 0:                                         # carga el tipo de bala que haya
 		for t in ["ap", "in", "tr", "std", "fl", "hp"]:
 			if int(w.reserves.get(t, 0)) > 0:
 				w.set_ammo(t)
@@ -111,6 +129,27 @@ static func empunar(a, lugar: String, id: String) -> String:
 				break
 	a.equip(lugar)
 	return vieja
+
+## Le pone al arma ese cargador ({id, n}); {} = sin cargador.
+static func con(w: Firearm, e: Dictionary) -> void:
+	w.mag_mult = 1.0
+	if w.has_meta("sin_carg"):
+		w.remove_meta("sin_carg")
+	if e.is_empty():
+		CARG.con_forma(w, "")
+		w.mag = 0
+		if CARG.fisico(CARG.id_de(w.id, "std")):
+			w.set_meta("sin_carg", true)
+		return
+	w.set_ammo(CARG.tipo(str(e.id)))
+	PZ.al_dia(w)
+	if CARG.fisico(str(e.id)):
+		CARG.con_forma(w, CARG.letra(str(e.id)))
+	w.mag = mini(int(e.n), w.mag_cap())
+## Con qué cargador está: {id, n} o {}.
+static func de(w: Firearm) -> Dictionary:
+	CARG.corta(w)
+	return {} if w.has_meta("sin_carg") else {"id": CARG.puesto(w), "n": w.mag}
 
 ## Todos los cargadores que sirvan, de la mochila a mano. Devuelve el texto para el aviso.
 static func todo_a_mano(a) -> String:
@@ -124,11 +163,11 @@ static func soltar(a, lugar: String) -> String:
 	if not a.weapons.has(lugar):
 		return ""
 	var w: Firearm = a.weapons[lugar]
-	var id := PZ.id_arma(w.id, PZ.de(w))
 	REJ.acomodar(a)
-	var carga := [] if w.has_meta("sin_carg") else [CARG.id_de(w.id, w.ammo_type), w.mag]
+	var carga := de(w)
+	var fis: bool = CARG.fisico(CARG.id_de(w.id, "std"))
+	var pz := PZ.de(w)
 	a.weapons.erase(lugar)
-	w.queue_free()
 	if a.current == lugar:
 		a.current = "fists"
 		for s in ["primary", "back", "secondary"]:
@@ -136,16 +175,19 @@ static func soltar(a, lugar: String) -> String:
 				a.equip(s)
 				break
 	CARG.asentar(a)
-	if carga.is_empty() or CARG.fisico(str(carga[0])):
-		if not carga.is_empty():
-			CARG.guardar(a, str(carga[0]), int(carga[1]))
-		_vacias[id] = int(_vacias.get(id, 0)) + 1
-		return id
-	var q := REJ.entran(a, str(carga[0]), int(carga[1]))
-	if q > 0:
-		a.inventory.add(str(carga[0]), q)
-		REJ.acomodar(a)
-	_vacias[id] = int(_vacias.get(id, 0)) + 1
+	if fis:
+		if carga.is_empty() or CARG.guardar(a, str(carga.id), int(carga.n)):      # te lo quedás; si no hay lugar, se va con el arma
+			carga = {}
+			pz = TIENDA.sin_carg(pz)
+	else:
+		var q := REJ.entran(a, str(carga.id), int(carga.n))
+		if q > 0:
+			a.inventory.add(str(carga.id), q)
+			REJ.acomodar(a)
+		carga.n = int(carga.n) - q
+	var id := PZ.id_arma(w.id, pz)
+	w.queue_free()
+	_dejo(id, carga)
 	return id
 
 ## Dónde iría un arma: un lugar libre, o "" si hay que cambiarla.
@@ -189,8 +231,8 @@ static func pieza_de(id: String, dur := -1.0) -> Dictionary:
 		p.dur = dur
 	return p
 
-## Se pone la pieza; devuelve la que tenía (o null; la de entrada no se devuelve: no vale nada) y, en `fuera`, lo que ya no entra {id: n}.
-static func vestir(a, p: Dictionary, fuera: Dictionary) -> Variant:
+## Se pone la pieza; devuelve la que tenía (o null; la de entrada no se devuelve: no vale nada) y, en `fuera`, lo que ya no entra [[id, n], …].
+static func vestir(a, p: Dictionary, fuera: Array) -> Variant:
 	var k := str(Gear.def(str(p.id)).kind)
 	var vieja = Profile.worn.get(k)
 	Profile.worn[k] = p
@@ -201,15 +243,22 @@ static func vestir(a, p: Dictionary, fuera: Dictionary) -> Variant:
 			a.armor.erase(k)
 	var co := "bolsa" if k == "ingle" else k                   # el Morral y el Porte agrandan la bolsa
 	if co in REJ.KINDS:                                        # contenedor nuevo: se reacomoda todo lo suyo
-		var arr := []
-		arr.resize(REJ.casillas(co))
-		a.layout[co] = arr
+		fuera.append_array(_cambia(a, co))
 	var f := REJ.acomodar(a)
 	for id in f:
-		fuera[id] = f[id]
+		fuera.append([str(id), int(f[id])])
 		_restar(a, str(id), int(f[id]))
 	EQUIPO.vestir(a, EQUIPO.de_perfil())
 	return null if vieja is Dictionary and EQUIPO.es_fija(str(vieja.id)) else vieja
+
+## Contenedor nuevo y vacío: los cargadores pasan primero, cada uno entero (lo demás lo acomoda la rejilla). Devuelve los que no entran en ningún lado.
+static func _cambia(a, co: String) -> Array:
+	var van: Array = a.layout.get(co, []).filter(func(e): return e is Dictionary and CARG.fisico(str(e.id)))
+	var arr := []
+	arr.resize(REJ.casillas(co))
+	a.layout[co] = arr
+	van.sort_custom(func(x, y): return int(x.n) > int(y.n))
+	return van.filter(func(e): return not REJ.poner_uno(a.layout, str(e.id), int(e.n), [co, "vest", "belt", "bolsa", "pack"])).map(func(e): return [str(e.id), int(e.n)])
 
 ## ¿Entraría todo si se cambia ese contenedor por otro?
 static func entra_todo_con(a, p: Dictionary) -> bool:
@@ -221,10 +270,8 @@ static func entra_todo_con(a, p: Dictionary) -> bool:
 	var v = Profile.worn.get(k)
 	var lay: Dictionary = a.layout.duplicate(true)
 	Profile.worn[k] = p
-	var arr := []
-	arr.resize(REJ.casillas(co))
-	a.layout[co] = arr
-	var ok := REJ.acomodar(a).is_empty()
+	var ok := _cambia(a, co).is_empty()
+	ok = REJ.acomodar(a).is_empty() and ok
 	if v == null:
 		Profile.worn.erase(k)
 	else:
@@ -237,7 +284,7 @@ static func entra_todo_con(a, p: Dictionary) -> bool:
 
 ## Sale con lo que estaba en los contenedores, en las mismas casillas, y con sus armas y piezas.
 static func desplegar(a) -> void:
-	_vacias.clear()
+	_dejadas.clear()
 	REJ.al_dia()
 	var lay := {}
 	for k in REJ.KINDS:
@@ -254,28 +301,25 @@ static func desplegar(a) -> void:
 		for e in lay[k]:
 			if e is Dictionary and not CARG.es(str(e.id)) and not str(e.id).begins_with("ammo:"):
 				_sumar(a, str(e.id), int(e.n))
-	for s in a.weapons:
-		var w: Firearm = a.weapons[s]
-		w.mag_mult = 1.0 + 0.2 * Profile.mag_level(w.id)
-		w.set_ammo("std")
-		PZ.al_dia(w)
-	CARG.medir(a)
+	for s in a.weapons:                                        # cada una con el cargador que tenía puesto, como estaba
+		con(a.weapons[s], MC.puesto(a.weapons[s].id))
 	CARG.asentar(a)
 	a.set_meta("cargadores", true)                             # el HUD los dibuja y avisa si quedaron en la mochila
 	for s in a.weapons:
 		var w: Firearm = a.weapons[s]
+		if w.mag > 0:
+			continue
 		var lejos := {}
 		for id in a.inventory.items:
-			if CARG.es(str(id)) and CARG.va_con(str(id), w.id):
+			if CARG.es(str(id)) and CARG.va_con(str(id), w.id) and int(a.inventory.items[id]) > 0:
 				lejos[CARG.tipo(str(id))] = true
-		for t in [Profile.ammo_type(w.id), "std", "tr", "hp", "fl", "in", "ap"]:      # con la elegida, si trajo; si no, con la que haya
+		for t in [Profile.ammo_type(w.id), "std", "tr", "hp", "fl", "in", "ap"]:      # vacía: con la elegida, si trajo; si no, con la que haya
 			if int(w.reserves.get(t, 0)) > 0 or (lejos.has(t) and w.reserves.is_empty()):
 				w.set_ammo(t)
 				break
 		PZ.al_dia(w)
-		w.mag = w.mag_cap()
-		if w.reserve <= 0 and lejos.is_empty():                # sin cargadores: dos de cortesía, con bala común
-			a.inventory.items[CARG.id_de(w.id, "std")] = w.mag_cap() * 2
+		if w.reserve <= 0 and lejos.is_empty() and not CARG.ORDEN_TIPO.map(func(q): return CARG.bala(CARG.id_de(w.id, q))).any(func(q): return Profile._stash_have(q) > 0):      # sin una bala en ningún lado (ni en el alijo): el armero te da un cargador
+			con(w, {"id": CARG.id_de(w.id, "std"), "n": CARG.cabe_en(w.id)})
 	for k in PROTE.KINDS:
 		if PROTE.frena(Profile.worn.get(k)):
 			a.armor[k] = Profile.worn[k]
@@ -287,12 +331,16 @@ static func desplegar(a) -> void:
 ## Un arma traída: tuya si no la tenías (con sus piezas); si ya la tenías, se cobra y las piezas que te faltaban quedan para la tuya (las repetidas también se cobran).
 static func _arma_a_casa(id: String, r: Dictionary) -> void:
 	var wid := id.substr(2).get_slice("+", 0)
-	var pz := PZ.de_id(id)
+	var pz := TIENDA.sin_carg(PZ.de_id(id))
+	var c := _trae(id)
 	if not Profile.owned.has(wid):
 		Profile.owned.append(wid)
 		TIENDA._fijar(wid, pz)
+		MC.fijar(wid, c)
 		r.armas.append(str(Firearm.all_stats()[wid].name))
 		return
+	if MC.fisica(wid) and not c.is_empty():                    # su cargador, para la que ya tenías
+		_al_alijo(str(c.id), int(c.n), r)
 	var v := int(Profile.weapon_price(wid) * 0.4)
 	var negra := false
 	for i in PZ.puestas(pz):
@@ -308,6 +356,16 @@ static func _arma_a_casa(id: String, r: Dictionary) -> void:
 	r.vendidas.append(str(Firearm.all_stats()[wid].name))
 
 static func _al_alijo(id: String, n: int, r: Dictionary) -> void:
+	if CARG.fisico(id):
+		if REJ.alijo_libre() >= 1:
+			MC.sumar(id, n)
+			r.alijo.append([id, n, 0])
+			return
+		var vc := TIENDA.vale({"t": "carg", "id": id, "n": n})      # sin lugar: se vende
+		r.cobro += vc
+		r.lleno = true
+		r.botin.append([id, n, vc])
+		return
 	if CARG.es(id):
 		id = CARG.bala(id)
 	var v := TIENDA.vale({"t": "supply", "id": id, "n": n}) if not id.begins_with("eq_") else int(REJ.def(id).get("value", 0)) * n
@@ -338,9 +396,12 @@ static func volver(a, r: Dictionary, iniciales: Array) -> void:
 		var w: Firearm = a.weapons[s]
 		if w.id in iniciales and Profile.owned.has(w.id):
 			TIENDA._fijar(w.id, PZ.de(w))
+			MC.fijar(w.id, de(w))                                      # el cargador vuelve como quedó: con las balas que tenga, o sin él
 			for i in guardadas(w):
 				TIENDA.es_de(w.id, str(i))
 		else:
+			var c := de(w)
+			_dejo(PZ.id_arma(w.id, PZ.de(w)), c)
 			_arma_a_casa(PZ.id_arma(w.id, PZ.de(w)), r)
 	var llevo: Array = a.weapons.values().map(func(w): return w.id)
 	for s in ["primary", "secondary"]:                         # el arma con la que entró y no volvió, se perdió
@@ -387,7 +448,7 @@ static func _descargar(a, r: Dictionary, cuales: Array) -> void:
 		var lay: Array = a.layout.get(k, [])
 		for i in lay.size():
 			var e = lay[i]
-			if not (e is Dictionary) or (CARG.fisico(str(e.id)) and int(e.n) <= 0):      # los vacíos no se llevan a casa: ahí sobran
+			if not (e is Dictionary):
 				continue
 			if tipo(str(e.id)) in ["cargador", "municion", "medico", "explosivo"] and i < (Profile.contents[k] as Array).size():
 				Profile.contents[k][i] = {"id": str(e.id), "n": int(e.n), "r": int(e.get("r", 0))}
@@ -399,7 +460,7 @@ const BASICAS := ["m4a1", "m1911"]
 static func _perder_arma(e: String, r: Dictionary) -> void:
 	if not e in BASICAS:
 		Profile.owned.erase(e)
-	var puestas: Array = PZ.puestas(TIENDA.piezas(e))
+	var puestas: Array = PZ.puestas(TIENDA.sin_carg(TIENDA.piezas(e)))
 	if not e in BASICAS or not puestas.is_empty():
 		r.perdido.append(str(Firearm.all_stats()[e].name))
 	TIENDA.perder(e, puestas)
@@ -445,6 +506,8 @@ static func montar(a, lugar: String, pieza: String) -> String:
 	return "%s: %s%s" % [str(w.stats.get("name", w.id)), PZ.nombre(pieza), ". " + str(r.aviso) if str(r.aviso) != "" else ""]
 static func desmontar(a, lugar: String, l: String) -> String:
 	var w: Firearm = a.weapons.get(lugar)
+	if l == "carg":
+		return ""                                                 # el cargador no es una pieza: incursion.gd › sacar_cargador
 	if w == null or not PZ.de(w).has(l):
 		return ""
 	var antes := PZ.de(w)
@@ -464,11 +527,7 @@ static func _sobran(a, w: Firearm, antes: Dictionary, pz: Dictionary, menos: Str
 		if str(i) != menos and not i in PZ.puestas(pz) and guardar(a, "pz_" + str(i), 1) != 0:
 			_guardar_en(w, str(i))
 static func _con_piezas(a, w: Firearm, pz: Dictionary) -> void:
-	var sobra := PZ.poner(w, pz)
-	CARG.medir(a)
-	if sobra > 0:
-		w.reserve += sobra
-		w.reserves[w.ammo_type] = w.reserve
+	PZ.poner(w, pz)
 	REJ.acomodar(a)
 
 static func valor(a, iniciales: Array) -> int:

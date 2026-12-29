@@ -4,13 +4,19 @@ extends RefCounted
 ## Sin class_name (paquete de código).
 
 const CARG := preload("res://systems/inventory/cargadores.gd")
+const K := preload("res://systems/ui/kit_ui.gd")
 const PUNTA := {"std": Color("b8743a"), "hp": Color("8f979e"), "fl": Color("5fb56a"), "tr": Color("d8452f"), "in": Color("4a86d8"), "ap": Color("23262b")}
 const LATON := Color("d6a64a")
 
 ## De qué está hecho, según la familia: [ancho/alto, curva, alto, color, relieve de las costillas ("largo" | "agujeros" | "placa" | "cruz")].
 static func _forma(cal: String, k: String, cabe: int) -> Array:
+	if k.begins_with("p") and k != "p90":
+		k = "p"
+	elif k.begins_with("m"):
+		k = "m"
 	match k:
 		"p90": return [0.24, 0.0, 0.98, Color(0.46, 0.44, 0.38), "largo"]
+		"sg": return [0.52, 0.06, 0.92, Color(0.30, 0.32, 0.33), "cruz"]
 		"p", "1911", "deagle": return [0.34, 0.0, 0.84, Color(0.40, 0.43, 0.47), "agujeros"] if cabe < 25 else [0.27, 0.0, 0.98, Color(0.40, 0.43, 0.47), "agujeros"]
 		"s": return [0.27, 0.05, 0.98, Color(0.34, 0.37, 0.41), "largo"]
 		"m": return [0.70, 0.0, 0.62, Color(0.36, 0.38, 0.40), "placa"]
@@ -24,18 +30,35 @@ static func pinta(ci: CanvasItem, r: Rect2, id: String, n: int, al := 1.0) -> vo
 	var cal := id.get_slice(":", 1)
 	var k := id.get_slice(":", 2)
 	var t := CARG.tipo(id)
-	var cabe := maxi(CARG.cabe(CARG.fam(id)), 1)
+	var cabe := maxi(CARG.cabe(id), 1)
+	var l := CARG.letra(id)                                    # el tamaño se ve: el ampliado es más largo, el de tirador lleva su aro y el tambor es otra cosa
+	var tambor := l == "t"
 	var lleno := clampf(float(n) / cabe, 0.0, 1.0)
-	var ft := _foto("tambor" if cabe >= 50 and not k in ["p90", "r", "e"] else k)
+	var ft := _foto("tambor" if tambor else k)
+	var b := "%s_%s" % [cal, t]
+	var rb := recorte(b)
+	if n > 0 and k != "e" and rb.size.y > 0.0:                  # la bala que tiene adentro, la de verdad, parada al costado
+		var pro := rb.size.x / rb.size.y
+		var alto := minf(r.size.y * 0.86, r.size.x * 0.27 / pro)
+		var aire := maxf(r.size.y * 0.05, 2.0)
+		var cw := minf(r.size.x - alto * pro - aire, r.size.y * 0.80)
+		var x := r.get_center().x - (alto * pro + aire + cw) * 0.5
+		ci.draw_rect(Rect2(x - aire * 0.5, r.get_center().y - alto * 0.5 - 1.0, alto * pro + aire, alto + 2.0), Color(0.75, 0.82, 0.90, 0.20 * al))      # fondo claro: la punta negra se tiene que ver
+		ci.draw_texture_rect_region(_lam, Rect2(x, r.get_center().y - alto * 0.5, alto * pro, alto), rb, Color(1, 1, 1, al))
+		r = Rect2(x + alto * pro + aire, r.position.y, cw, r.size.y)
+	var rr := r
+	if CARG.fisico(id) and not tambor:
+		rr = Rect2(r.position + r.size * Vector2(0.06, 0.09 if l != "a" else 0.0), r.size * Vector2(0.88, 0.82 if l != "a" else 1.0))
 	if ft != null:
-		_con_foto(ci, r, ft, PUNTA.get(t, LATON), lleno, al)
-		return
-	if k == "e":
-		_cartuchera(ci, r, preload("res://systems/actor/piezas.gd").COLOR_12.get(t, Color.RED), lleno, al)
+		_con_foto(ci, rr, ft, b, lleno, al, 1.24 if l == "a" else 1.0)
+	elif k == "e":
+		_cartuchera(ci, r, b, lleno, al)
 	elif k == "r":
 		_rapido(ci, r, PUNTA.get(t, LATON), n, al)
 	else:
-		_caja(ci, r, _forma(cal, k, cabe), PUNTA.get(t, LATON), lleno, al, cabe >= 50 and k != "p90")
+		_caja(ci, rr, _forma(cal, k, cabe), b, lleno, al, tambor)
+	if l == "r":
+		ci.draw_arc(Vector2(rr.get_center().x, rr.end.y), maxf(r.size.y * 0.075, 2.5), 0.0, PI, 10, Color(K.FUERTE, al), maxf(r.size.y * 0.03, 1.5))
 
 ## El cargador de verdad de esa arma, de costado (tools/objetos/fotos_cargadores.py). null si no hay: las pistolas, los de tirador y la P90 se dibujan.
 static var _fotos := {}
@@ -44,35 +67,40 @@ static func _foto(k: String) -> Texture2D:
 		var q := "res://assets/equipo/cg_%s.webp" % k
 		_fotos[k] = load(q) if ResourceLoader.exists(q) else null
 	return _fotos[k]
-static func _con_foto(ci: CanvasItem, r: Rect2, ft: Texture2D, punta: Color, lleno: float, al: float) -> void:
-	var gb := maxf(r.size.y * 0.105, minf(r.size.y * 0.19, 8.0))              # en la rejilla chica la bala va más grande: la punta es lo que hay que ver
+
+## La lámina con una bala parada de cada calibre y tipo, sacada del modelo 3D (tools/objetos/iconos.gd › paradas), y el recorte de la que se pide.
+static var _lam: Texture2D
+static var _rec := {}
+static func recorte(b: String) -> Rect2:
+	if _rec.is_empty():
+		_lam = load("res://assets/equipo/balas.webp")
+		_rec = JSON.parse_string(FileAccess.get_file_as_string("res://data/balas.json"))
+	var q: Array = _rec.get(b, [0, 0, 0, 0])
+	return Rect2(q[0], q[1], q[2], q[3])
+static func _con_foto(ci: CanvasItem, r: Rect2, ft: Texture2D, b: String, lleno: float, al: float, largo := 1.0) -> void:
+	var gb := r.size.y * 0.11
 	var lb := gb * 3.5
 	var ta := ft.get_size()
-	var e := minf((r.size.y * 0.94 - gb) / ta.y, r.size.x * 0.88 / ta.x)
+	var e := minf((r.size.y * 0.94 - gb) / (ta.y * largo), r.size.x * 0.88 / ta.x)
 	ta *= e
+	ta.y *= largo
 	lb = clampf(lb, ta.x * 0.7, r.size.x * 0.80)
 	var o := Vector2(r.get_center().x - maxf(ta.x, lb) * 0.5, r.get_center().y - (ta.y + gb) * 0.5 + gb)
 	if lleno > 0.0:
-		bala(ci, o + Vector2(0, -gb * 0.42), lb, gb, punta, al)
+		bala(ci, o + Vector2(0, -gb * 0.42), lb, b, al)
 	ci.draw_texture_rect(ft, Rect2(o, ta), false, Color(1, 1, 1, al if lleno > 0.0 else al * 0.62))      # vacío, apagado y sin bala
 
-## Una bala acostada, con la punta del color de su tipo: culote, vaina, hombro y punta.
-static func bala(ci: CanvasItem, o: Vector2, l: float, g: float, punta: Color, al := 1.0) -> void:
-	var y := o.y - g * 0.5
-	ci.draw_rect(Rect2(o.x, y - g * 0.04, l * 0.05, g * 1.08), Color(LATON.darkened(0.25), al))
-	ci.draw_rect(Rect2(o.x + l * 0.075, y, l * 0.475, g), Color(LATON, al))
-	ci.draw_rect(Rect2(o.x + l * 0.075, y + g * 0.16, l * 0.475, g * 0.22), Color(LATON.lightened(0.42), al))
-	var a := o.x + l * 0.55
-	var b := o.x + l * 0.62
-	ci.draw_colored_polygon(PackedVector2Array([Vector2(a, y), Vector2(b, y + g * 0.14), Vector2(b, y + g * 0.86), Vector2(a, y + g)]), Color(LATON.darkened(0.12), al))
-	var p := PackedVector2Array([Vector2(b, y + g * 0.14), Vector2(b + l * 0.17, y + g * 0.17), Vector2(b + l * 0.29, y + g * 0.32), Vector2(o.x + l, y + g * 0.5), Vector2(b + l * 0.29, y + g * 0.68), Vector2(b + l * 0.17, y + g * 0.83), Vector2(b, y + g * 0.86)])
-	ci.draw_colored_polygon(p, Color(punta.lightened(0.10), al))
-	ci.draw_line(Vector2(b + l * 0.03, y + g * 0.32), Vector2(b + l * 0.24, y + g * 0.38), Color(punta.lightened(0.55), al), maxf(g * 0.13, 1.0))
-	if punta.v < 0.25:                                         # la perforante es negra: con un filo claro para que se vea
-		p.append(p[0])
-		ci.draw_polyline(p, Color(0.80, 0.84, 0.90, al), maxf(g * 0.09, 1.0))
+## Esa misma bala, acostada con la punta hacia adelante: la de arriba del cargador. `o` = la mitad del culote.
+static func bala(ci: CanvasItem, o: Vector2, l: float, b: String, al := 1.0) -> void:
+	var rb := recorte(b)
+	if rb.size.y <= 0.0:
+		return
+	var g := l * rb.size.x / rb.size.y
+	ci.draw_set_transform(o + Vector2(l * 0.5, 0), PI * 0.5)
+	ci.draw_texture_rect_region(_lam, Rect2(-g * 0.5, -l * 0.5, g, l), rb, Color(1, 1, 1, al))
+	ci.draw_set_transform(Vector2.ZERO)
 
-static func _caja(ci: CanvasItem, r: Rect2, f: Array, punta: Color, lleno: float, al: float, tambor: bool) -> void:
+static func _caja(ci: CanvasItem, r: Rect2, f: Array, cual: String, lleno: float, al: float, tambor: bool) -> void:
 	var h: float = r.size.y * float(f[2]) * 0.80
 	var w: float = h * float(f[0])
 	var curva: float = h * (0.0 if tambor else float(f[1]))
@@ -91,8 +119,8 @@ static func _caja(ci: CanvasItem, r: Rect2, f: Array, punta: Color, lleno: float
 	# las dos de arriba, asomadas entre los labios
 	if lleno > 0.0:
 		if lleno > 0.08:
-			bala(ci, o + Vector2(w * 0.05, gb * 0.12), w * 0.98, gb * 0.92, punta.darkened(0.25), al)
-		bala(ci, o + Vector2(w * 0.02, -gb * 0.62), w * 1.06, gb, punta, al)
+			bala(ci, o + Vector2(w * 0.05, gb * 0.12), w * 0.98, cual, al)
+		bala(ci, o + Vector2(w * 0.02, -gb * 0.62), w * 1.06, cual, al)
 	# el cuerpo, en tajadas para que doble
 	var N := 9
 	var hc := h * (0.40 if tambor else 1.0)
@@ -174,17 +202,15 @@ static func _caja(ci: CanvasItem, r: Rect2, f: Array, punta: Color, lleno: float
 	ci.draw_colored_polygon(bs, Color(base.darkened(0.45), al))
 	ci.draw_line(bs[0], bs[1], Color(claro.lightened(0.1), al), g * 0.8)
 
-static func _cartuchera(ci: CanvasItem, r: Rect2, c: Color, lleno: float, al: float) -> void:
+static func _cartuchera(ci: CanvasItem, r: Rect2, b: String, lleno: float, al: float) -> void:
 	var n := 5
-	var w := minf(r.size.x * 0.80 / n, r.size.y * 0.17)
-	var h := r.size.y * 0.66
+	var rb := recorte(b)
+	var h := minf(r.size.y * 0.72, r.size.x * 0.88 / n / maxf(rb.size.x / maxf(rb.size.y, 1.0), 0.1))
+	var w := h * rb.size.x / maxf(rb.size.y, 1.0) * 1.06
 	var o := r.get_center() - Vector2(w * n * 0.5, h * 0.5)
 	for i in n:
-		var a := al if float(i) / n < lleno else al * 0.18
-		ci.draw_rect(Rect2(o.x + i * w + w * 0.08, o.y, w * 0.84, h * 0.72), Color(c, a))
-		ci.draw_rect(Rect2(o.x + i * w + w * 0.18, o.y, w * 0.16, h * 0.72), Color(c.lightened(0.35), a))
-		ci.draw_rect(Rect2(o.x + i * w + w * 0.04, o.y + h * 0.72, w * 0.92, h * 0.28), Color(LATON, a))
-	ci.draw_rect(Rect2(o.x - w * 0.2, o.y + h * 0.36, w * (n + 0.4), h * 0.20), Color(0.24, 0.25, 0.21, al))
+		ci.draw_texture_rect_region(_lam, Rect2(o.x + i * w, o.y, w / 1.06, h), rb, Color(1, 1, 1, al if float(i) / n < lleno else al * 0.18))
+	ci.draw_rect(Rect2(o.x - w * 0.2, o.y + h * 0.42, w * (n + 0.4), h * 0.20), Color(0.24, 0.25, 0.21, al))
 
 static func _rapido(ci: CanvasItem, r: Rect2, punta: Color, n: int, al: float) -> void:
 	var c := r.get_center()

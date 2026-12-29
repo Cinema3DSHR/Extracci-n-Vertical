@@ -82,6 +82,10 @@ static func icono_e(e: Dictionary) -> Texture2D:
 		"gear", "worn": return EQUIPO.icono(str(e.id), str(e.get("col", "")))
 	return icono(str(e.id))
 
+## Para mostrarlo en una lista de la tienda: el cargador, con lo que le entra.
+static func muestra(id: String, n := 1) -> Dictionary:
+	return {"t": "supply", "id": id, "n": CARG.cabe(id) if CARG.fisico(id) else n, "cat": true}
+
 static func nombre(id: String) -> String:
 	if id.begins_with("ammo:"):
 		id = "ammo_" + id.substr(5)
@@ -157,8 +161,8 @@ static func pinta_objeto(ci: CanvasItem, r: Rect2, e: Dictionary, girado := fals
 	if v >= 0.0:
 		K.bloque(ci, Rect2(r.position + Vector2(4, r.size.y - 8), Vector2(r.size.x - 8, 3)), Color(0, 0, 0, 0.6))
 		K.bloque(ci, Rect2(r.position + Vector2(4, r.size.y - 8), Vector2((r.size.x - 8) * v, 3)), K.VERDE.lerp(K.ROJO, 1.0 - clampf(v * 1.6, 0.0, 1.0)))
-	if int(e.get("n", 1)) > 1:
-		K.pinta(ci, str(int(e.n)), r.end - Vector2(4, 5), 15, Color(K.FUERTE if es_carg and int(e.n) < CARG.cabe(CARG.fam(str(e.id))) else K.TEXTO, al), 2, 700)
+	if int(e.get("n", 1)) > 1 or CARG.fisico(str(e.id)):
+		K.pinta(ci, CARG.dice(str(e.id), int(e.n)) if CARG.fisico(str(e.id)) else str(int(e.n)), r.end - Vector2(4, 5), 15 if not es_carg or int(e.n) >= CARG.cabe(str(e.id)) else 13, Color(K.FUERTE if es_carg and int(e.n) < CARG.cabe(str(e.id)) else K.TEXTO, al), 2, 700)
 
 func _draw() -> void:
 	var filas := ceili(float(total) / w)

@@ -53,6 +53,8 @@ func _ready() -> void:
 				o.position.y = q[1]
 				n.add_child(o)
 			await foto("pz_" + id, n, [Vector3(1.0, 0.35, 0.55) if str(pd[id].s) in ["mira", "boca", "cano", "culata"] else (Vector3(-0.85, -0.10, -1.0) if str(pd[id].s) == "laser" and id != "laser_v" else Vector3(1.0, 0.25, 0.75)), 0.0], 0.94)
+	if "balas" in a:
+		await paradas()
 	if "municion" in a:
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ammo.json"))
 		for c in d.calibers:
@@ -238,6 +240,38 @@ func cartucho(c: Dictionary, t: String) -> Node3D:
 	torno([Vector2(0, -0.05), Vector2(R * 0.42, -0.05)], "cobre", o)
 	return o
 
+## UNA BALA PARADA de cada calibre y tipo, todas en una lámina (assets/equipo/balas.webp) con el recorte de cada una en data/balas.json: la que muestran los
+## cargadores (dueño 29/12/2026: «meter las balas reales en los cargadores… parada a un costado»).  … iconos.tscn -- - balas
+func paradas() -> void:
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/ammo.json"))
+	var tmp := salida
+	salida = OS.get_user_data_dir()
+	var lam := Image.create(1024, 1024, false, Image.FORMAT_RGBA8)
+	var o := {}
+	var x := 0
+	var y := 0
+	for c in d.calibers:
+		for t in d.types:
+			var n := Node3D.new()
+			n.add_child(cartucho(d.calibers[c], t))
+			(n.get_child(0) as Node3D).rotation.z = -PI * 0.5       # acostada: así el latón agarra la luz de arriba; después se para
+			n.scale = Vector3.ONE * 0.01
+			await foto("bala", n, [Vector3(0.0, 0.35, 1.0), 0.0], 0.99, 128)
+			var im := Image.load_from_file(salida + "/ic_bala.webp")
+			im.convert(Image.FORMAT_RGBA8)
+			im.rotate_90(COUNTERCLOCKWISE)
+			var r := im.get_used_rect()
+			if x + r.size.x > 1024:
+				x = 0
+				y += 130
+			lam.blit_rect(im, r, Vector2i(x, y))
+			o["%s_%s" % [c, t]] = [x, y, r.size.x, r.size.y]
+			x += r.size.x + 2
+	salida = tmp
+	lam.crop(1024, y + 128)
+	lam.save_webp(salida + "/balas.webp", true, 0.92)
+	FileAccess.open("res://data/balas.json", FileAccess.WRITE).store_string(JSON.stringify(o))
+	print("BALAS ", o.size(), " ", lam.get_size())
 func cartuchos(c: String, t: String, d: Dictionary) -> Node3D:
 	var o := Node3D.new()
 	var paso := float(d.d_base) * (1.16 if bool(d.rimmed) else 1.08)

@@ -73,8 +73,8 @@ func _ready() -> void:
 	_yaw = 0.35
 
 ## El arma con esas piezas. Si es otra arma, vuelve a verse entera.
-func mostrar(id: String, pz: Dictionary) -> void:
-	var k := PZ.id_arma(id, pz)
+func mostrar(id: String, pz: Dictionary, sin_cargador := false) -> void:
+	var k := PZ.id_arma(id, pz) + ("+-" if sin_cargador else "")
 	arma = id
 	piezas = pz
 	_medir_regla()
@@ -86,6 +86,9 @@ func mostrar(id: String, pz: Dictionary) -> void:
 		_mod.queue_free()
 	_mod = PZ.copia_de(id, pz)
 	_mod.rotation.y = PI * 0.5
+	if sin_cargador:                                             # se lo sacaste: se ve el brocal vacío
+		for mi: MeshInstance3D in _mod.find_children("*", "MeshInstance3D", true, false):
+			mi.mesh = PZ.recortar(mi.get_meta("malla0", mi.mesh), pz, 0, PZ.G_CARG)
 	_eje.add_child(_mod)
 	var box := AABB()
 	var uno := true

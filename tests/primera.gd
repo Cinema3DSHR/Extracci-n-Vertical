@@ -104,7 +104,10 @@ func _situacion(s: String, id: String, w: Firearm) -> void:
 	g._ads = false
 	p.inp.move = Vector2.ZERO
 	match n[0]:
-		"cadera":
+		"cadera", "sinc":                                # sinc: se le sacó el cargador
+			if n[0] == "sinc":
+				w.set_meta("sin_carg", true)
+				w.mag = 0
 			await _cuadros(6)
 			await _foto(nom)
 		"luz":                                           # la linterna prendida

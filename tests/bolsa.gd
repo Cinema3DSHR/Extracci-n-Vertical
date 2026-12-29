@@ -3,6 +3,7 @@ extends Node
 ##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 tests/bolsa.tscn -- <carpeta> [botin,arma,mochila,mia,fin,caido]
 const GameS := preload("res://systems/core/c90_game.gd")
 const Al := preload("res://tests/alijo.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const LLEVAR := preload("res://systems/torre/llevar.gd")
 var g
 func _ready() -> void:
@@ -56,6 +57,17 @@ func _ready() -> void:
 				for x in m._cont.pack.cosas:
 					if x.e.id == "pz_mira_lpvo":
 						m._tocar(x.e, "pack", 0)
+			"cargs":                                         # los cargadores en la torre: uno a medias elegido y uno vacío
+				h.cerrar_panel()
+				op.layout.vest[0].n = 41
+				op.layout.vest[1].n = 0
+				CARG.asentar(op)
+				h.mochila()
+				await get_tree().process_frame
+				m = _busca(g.hud_layer)
+				for x in m._cont.vest.cosas:
+					if str(x.e.id).begins_with("carg:") and int(x.e.n) == 41:
+						m._tocar(x.e, "vest", 0)
 			"mia":
 				m = _busca(g.hud_layer)
 				m._tocar(m._armas.primary.e, "arma:primary", 0)

@@ -300,15 +300,17 @@ func _acciones() -> Array:
 				elif op.weapons.has(s):
 					a.append(["CAMBIAR POR %s" % str(op.weapons[s].stats.name).to_upper(), "cambiar", func(): _tomar(e, "cambiar"), true, true])
 				for z in PZ.puestas(PZ.de_id(id)):                    # las piezas de un arma ajena, sueltas
-					if str(PZ.ficha(str(z)).s) != "edicion":
+					if not str(PZ.ficha(str(z)).s) in ["edicion", "carg"]:
 						a.append(["SACARLE %s" % PZ.nombre(str(z)).to_upper().left(16), "ajustes", func(): _decir(inc.desarmar(c, int(e.k), str(z))); _marcar(), false, true])
+				if CARG.fisico(CARG.id_de(id.substr(2).get_slice("+", 0), "std")) and not LLEVAR.mira_carg(id).is_empty():
+					a.append(["SACARLE EL CARGADOR", "recargar", func(): _decir(inc.desarmar(c, int(e.k), "carg")); _marcar(), false, true])
 			elif t == "equipo":
 				a.append(["PONERSE" if inc.mejora(c.items[int(e.k)]) else "CAMBIAR", "escudo", func(): _tomar(e, ""), true, true])
 			else:
 				a.append(["TOMAR", "mochila", func(): _tomar(e, ""), true, true])
 				for s in op.weapons:
 					var w3: Firearm = op.weapons[s]
-					if (t == "pieza" and PZ.le_va(w3.id, id.substr(3))) or (t == "cargador" and CARG.fisico(id) and int(e.n) > 0 and CARG.va_con(id, w3.id)):
+					if (t == "pieza" and PZ.le_va(w3.id, id.substr(3))) or (t == "cargador" and CARG.fisico(id) and CARG.va_con(id, w3.id)):
 						a.append(["PONER EN %s" % str(w3.stats.name).to_upper(), "ajustes", func(): _llevar(e, "arma:" + str(s), 0), false, true])
 			if t in ["arma", "equipo"]:
 				a.append(["A LA MOCHILA", "mochila", func(): _tomar(e, "mochila"), false, true])
@@ -320,7 +322,10 @@ func _acciones() -> Array:
 				var n: int = w.reserve if ty == w.ammo_type else int(w.reserves.get(ty, 0))
 				if n > 0 or ty == w.ammo_type:
 					a.append(["%s · %d" % [PZ.nombre_bala(w.id, ty).to_upper(), n], "municion", func():
-						if PZ.cambiar_bala(w, ty):              # las del cargador vuelven a la reserva y se recarga
+						if CARG.fisico(CARG.puesto(w)):
+							if ty != w.ammo_type:
+								_decir(inc.usar_bala(str(e.slot), ty))
+						elif PZ.cambiar_bala(w, ty):            # las del cargador vuelven a la reserva y se recarga
 							REJ.acomodar(op)
 							if op.weapon() == w:
 								op.inp.reload = true
@@ -329,8 +334,10 @@ func _acciones() -> Array:
 				a.append(["SACAR CARGADOR · %d" % w.mag, "recargar", func():
 					_decir(inc.sacar_cargador(str(e.slot)))
 					_marcar(), false, true])
+				if w.mag > 0:
+					a.append(["VACIARLO · SUELTAS", "municion", func(): inc.vaciar_cargador(str(e.slot), "", -1, _marcar), false, true])
 			for l in PZ.de(w):
-				if str(l) in ["edicion", "rieles"]:
+				if str(l) in ["edicion", "rieles", "carg"]:
 					continue
 				a.append(["SACAR %s" % PZ.nombre_lugar(str(l)), "ajustes", func(): inc.pieza_en(str(e.slot), str(l), false, _marcar), false, true])
 			for i in LLEVAR.guardadas(w):
@@ -342,10 +349,12 @@ func _acciones() -> Array:
 					a.append(["A LA MOCHILA", "mochila", func(): _pasar(REJ.a_la_mochila(op.layout, str(e.kind), int(e.i)), "La mochila está llena"), false, true])
 				else:
 					a.append(["AL CHALECO", "recargar", func(): _pasar(REJ.a_mano(op.layout, str(e.kind), int(e.i)), "No queda lugar en el chaleco ni en el cinturón"), true, true])
-			if t == "cargador" and CARG.fisico(id) and int(e.n) > 0:
+			if t == "cargador" and CARG.fisico(id):
 				for s in op.weapons:
 					if CARG.va_con(id, op.weapons[s].id):
 						a.append(["PONER EN %s" % str(op.weapons[s].stats.name).to_upper(), "fusil", func(): _llevar(e, "arma:" + str(s), 0), false, true])
+			if t == "cargador" and CARG.fisico(id) and int(e.n) > 0:
+				a.append(["VACIARLO", "municion", func(): inc.vaciar_cargador("", str(e.kind), int(e.i), _marcar), false, true])
 			if (t == "municion" or (t == "cargador" and CARG.fisico(id) and int(e.n) < REJ.apila(id))) and CARG.por_cargar(op) > 0:
 				a.append(["CARGAR BALAS", "recargar", func(): inc.cargar_balas(_marcar), true, true])
 			if t == "medico":
@@ -398,9 +407,8 @@ func _vestir(e: Dictionary) -> void:
 	var p: Dictionary = LLEVAR.pieza_de(str(e.id))
 	op.inventory.remove(str(e.id), 1)
 	REJ.acomodar(op)
-	var fuera := {}
-	var vieja = LLEVAR.vestir(op, p, fuera)
-	var piso := fuera.keys().map(func(id): return [id, fuera[id]])
+	var piso := []
+	var vieja = LLEVAR.vestir(op, p, piso)
 	if vieja is Dictionary and LLEVAR.guardar(op, LLEVAR.id_equipo(str(vieja.id), float(vieja.dur)), 1) > 0:
 		piso.append(["eq_" + str(vieja.id), 1, float(vieja.dur)])
 	if not piso.is_empty():

@@ -176,7 +176,7 @@ static func reload_work_xf(a, w: Firearm, B: Dictionary) -> Transform3D:
 	# Escopeta: la ventana de carga hacia arriba-izquierda. Cerrojo/DMR: la culata sigue en el hombro y el ojo cerca de la mira.
 	var down := 22.0
 	var roll := -28.0
-	if cls == "shotgun":
+	if cls == "shotgun" and not w.has_meta("mag_box"):
 		down = 15.0
 		roll = -70.0
 	elif cls == "sniper" or cls == "dmr":
@@ -204,7 +204,7 @@ static func reload_pose(a, w: Firearm, k: float, tactical: bool, empty: bool, sh
 	var sup := AOP.marco(xf, w, false)
 	var cls := wclass(w)
 	var res := {"xf": xf, "r": {}, "rw": 1.0, "l": {}, "lw": 1.0, "prop": "", "drop": -1.0, "mag_out": false}
-	if cls == "shotgun":
+	if cls == "shotgun" and not w.has_meta("mag_box"):          # (la automática lleva cargador: se recarga como un fusil)
 		var src: Vector3 = (B.hips as Vector3) - r * 0.15 + f * 0.10 + u * 0.02          # porta-cartuchos del cinturón, lado izquierdo
 		var pt := xf * port(w)
 		var at_src := hand(src, f, -u)

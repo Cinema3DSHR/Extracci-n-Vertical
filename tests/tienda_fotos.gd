@@ -26,7 +26,11 @@ func _ready() -> void:
 				for i in 3: await get_tree().process_frame
 				m._sel = str(m._items[mini(3, m._items.size() - 1)].k)
 				m._show(q)
-			if "+" in u:                                         # «proteccion+cara_5», «balas+556_ap»: con esa cosa elegida
+			if q == "piezas" and u.ends_with("+cargadores"):
+				m._lugar = "carg"
+				m._sel = "carg:762x39:ak:std:t"
+				m._show(q)
+			elif "+" in u:                                         # «proteccion+cara_5», «balas+556_ap»: con esa cosa elegida
 				m._parte = str(Gear.def(u.get_slice("+", 1)).get("kind", "")) if q == "proteccion" else ""
 				m._show(q)
 				for e in m._items:

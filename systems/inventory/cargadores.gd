@@ -1,12 +1,14 @@
 extends RefCounted
 ## CARGADORES de la extracción (dueño 25/12/2026: «que yo cargue los cargadores y lleve 5, 6, 7 cargaditos… en el cinturón o en el chaleco anda con el botón de cargar;
 ## en la mochila no»; «cargadores para 9 milímetros, para 5.56 y para cada tipo de armamento»).
-##   Un cargador ocupa una casilla y es de UN arma (dueño 27/12/2026: «debe haber el de cada arma»): el de la AK no entra en una M4 (data/cargadores.json).
-##   id «carg:<calibre>:<cargador>:<bala>» (carg:556:m4:ap), n = balas que tiene, y puede estar VACÍO (n = 0). Cartuchera de escopeta «e» y revólver «r»: se carga de a uno.
+##   Un cargador es UNA PIEZA (dueño 29/12/2026: «al vaciarlo desaparece… puedo llevar uno de 60 con 40… no es un número ficticio»): ocupa una casilla, es de UN arma —el de la AK no
+##   entra en una M4— y tiene su tamaño (data/cargadores.json › tam). Vaciarlo no lo borra; agrandarlo es comprar otro más grande.
+##   id «carg:<calibre>:<cargador>:<bala>[:<tamaño>]»: carg:556:m4:ap = el común de 30 · …:a ampliado · …:t tambor · …:r con tirador (se cambia más rápido). n = balas que tiene (0 = vacío).
+##   El que está PUESTO se ve en el arma: su tamaño es la pieza «carg» (systems/actor/piezas.gd). Cartuchera de escopeta «e» y revólver «r»: no hay cargador, se carga de a uno.
 ##   CHALECO Y CINTURÓN = A MANO: es la reserva del arma, la que usa RECARGAR. MOCHILA Y CAJA = LEJOS: primero hay que pasarlo.
-##   RECARGAR cambia el cargador puesto por el más lleno que haya a mano: el de antes vuelve al bolsillo con lo que le quedaba y el vacío va a la bolsa.
+##   RECARGAR cambia el puesto por el más lleno que haya a mano, del tamaño que sea: el de antes vuelve al bolsillo con lo que le quedaba y el vacío va a la bolsa.
 ##   Las balas sueltas («ammo:556_ap») van en la bolsa o la mochila y se meten a mano en los cargadores vacíos o a medias (arrastrando, o con CARGAR BALAS).
-## En el alijo no hay cargadores: hay balas. Los cargadores vienen con el arma; se cargan al prepararse (systems/ui/cargadores_ui.gd). Sin class_name (paquete de código).
+## Durante la partida la rejilla (Actor.layout) dice qué cargadores hay. En casa, los del alijo y los puestos los lleva systems/inventory/mis_cargadores.gd. Sin class_name (paquete de código).
 
 const PZ := preload("res://systems/actor/piezas.gd")
 const A_MANO := ["vest", "belt"]
@@ -14,7 +16,8 @@ const CLASE := {"pistol": "p", "smg": "s", "shotgun": "e", "sniper": "m"}
 static var _d := {}
 const CARTUCHERA := 12                      ## cartuchos por casilla: la escopeta se carga de a uno
 const ORDEN_TIPO := ["std", "tr", "hp", "fl", "in", "ap"]
-static var _cap := {}                       ## familia → balas por cargador durante la partida (con las piezas del arma que lleva)
+const PIEZA := {"a": "carg_amp", "t": "carg_tambor", "r": "carg_tiron"}      ## tamaño → la pieza que se ve en el arma
+const LETRAS := ["", "r", "a", "t"]
 
 static func es(id: String) -> bool:
 	return id.begins_with("carg:")
@@ -28,8 +31,25 @@ static func datos() -> Dictionary:
 ## Los que son un objeto (se cambian enteros); en la escopeta y el revólver se cuentan cartuchos.
 static func fisico(id: String) -> bool:
 	return es(id) and not id.get_slice(":", 2) in ["e", "r"]
-static func id_de(arma: String, tipo: String) -> String:
-	return "carg:%s:%s" % [familia(arma), tipo]
+static func id_de(arma: String, tipo: String, tam := "") -> String:
+	return con_letra("carg:%s:%s" % [familia(arma), tipo], tam)
+## El mismo cargador con otro tamaño, o sin decir el tamaño (lo que importa para la reserva del arma: qué bala es).
+static func con_letra(id: String, tam: String) -> String:
+	return base(id) + (":" + tam if tam != "" else "")
+static func base(id: String) -> String:
+	return ":".join(id.split(":").slice(0, 4))
+static func letra(id: String) -> String:
+	return id.get_slice(":", 4) if id.get_slice_count(":") > 4 else ""
+static func con_tipo(id: String, t: String) -> String:
+	return con_letra("carg:%s:%s" % [fam(id), t], letra(id))
+## El tamaño del que tiene puesto, y el cargador puesto entero.
+static func letra_pz(pz: Dictionary) -> String:
+	return str(PIEZA.find_key(str(pz.get("carg", "")))) if pz.has("carg") else ""
+static func puesto(w) -> String:
+	return id_de(w.id, w.ammo_type, letra_pz(PZ.de(w)))
+## Los tamaños que existen para esa arma.
+static func tamanos(arma: String) -> Array:
+	return LETRAS.filter(func(l): return l == "" or PZ.admite(arma, PIEZA[l])) if fisico(id_de(arma, "std")) else []
 static func fam(id: String) -> String:
 	return id.get_slice(":", 1) + ":" + id.get_slice(":", 2)
 static func tipo(id: String) -> String:
@@ -40,24 +60,24 @@ static func bala(id: String) -> String:
 static func va_con(id: String, arma: String) -> bool:
 	return arma != "" and fam(id) == familia(arma)
 
-## Balas por cargador de esa familia: la del arma que lleva (con su cargador ampliado o tambor); si no lleva ninguna, la de fábrica.
-static func cabe(f: String) -> int:
-	if f.ends_with(":e"):
+## Balas que entran en ese cargador. Es del cargador, no del arma que lo lleve.
+static func cabe(id: String) -> int:
+	var k := id.get_slice(":", 2)
+	if k == "e":
 		return CARTUCHERA
-	if _cap.has(f):
-		return _cap[f]
-	for w in [str(Profile.equipped.get("primary", "")), str(Profile.equipped.get("secondary", ""))]:
-		if w != "" and familia(w) == f:
-			return de_arma(w)
-	for w in Profile.owned + Firearm.all_stats().keys():
-		if familia(str(w)) == f:
+	var t: Array = datos().tam.get(k, [])
+	if not t.is_empty():
+		return int(t[{"a": 1, "t": 2}.get(letra(id), 0)])
+	for w in Firearm.all_stats():
+		if not str(w).begins_with("_") and va_con(id, str(w)):
 			return int(Firearm.all_stats()[w].mag)
 	return 30
-static func de_fabrica(arma: String) -> int:
-	return int(Firearm.all_stats()[arma].mag)
-static func de_arma(arma: String) -> int:
-	return roundi(float(PZ.cifras(arma, PZ.limpias(arma, Profile.selected.get("pz:" + arma, {}))).mag) * (1.0 + 0.2 * Profile.mag_level(arma)))
+static func cabe_en(arma: String, tam := "") -> int:
+	return cabe(id_de(arma, "std", tam)) if fisico(id_de(arma, "std")) else int(Firearm.all_stats()[arma].mag)
 
+## Lo que tiene, corto: «30» lleno, «12/30» a medias, «0/60» vacío.
+static func dice(id: String, n: int) -> String:
+	return str(n) if n >= cabe(id) else "%d/%d" % [n, cabe(id)]
 static func nombre(id: String) -> String:
 	var c := str(Ammo.data().calibers.get(id.get_slice(":", 1), {}).get("name", ""))
 	var k := id.get_slice(":", 2)
@@ -65,7 +85,9 @@ static func nombre(id: String) -> String:
 		return "Cartuchera %s" % c
 	if k == "r":
 		return "Tambor rápido %s" % c
-	return "Cargador %s · %s" % [str(datos().tipos[k][0]) if datos().tipos.has(k) else {"p": "de pistola", "m": "de tirador"}.get(k, ""), c]
+	return "%s %s · %d" % [{"": "Cargador", "a": "Cargador ampliado", "t": "Tambor", "r": "Cargador con tirador"}[letra(id)], str(datos().tipos[k][0]) if datos().tipos.has(k) else c, cabe(id)]
+static func calibre(id: String) -> String:
+	return str(Ammo.data().calibers.get(id.get_slice(":", 1), {}).get("name", ""))
 ## Las armas que lo usan, para la ficha.
 static func armas_de(id: String) -> Array:
 	return Firearm.all_stats().keys().filter(func(w): return not str(w).begins_with("_") and va_con(id, str(w))).map(func(w): return str(Firearm.all_stats()[w].name).trim_prefix("Fusil ").trim_prefix("Subfusil ").trim_prefix("Pistola "))
@@ -89,20 +111,14 @@ static func armas(a) -> Array:
 		if a.weapons.has(s) and not a.weapons[s] in o:
 			o.append(a.weapons[s])
 	return o
-## Cuánto entra en cada cargador, con lo que lleva ahora (nunca se achica en plena partida: el que ya tiene 60 sigue siendo de 60).
-static func medir(a) -> void:
-	for w in armas(a):
-		var f := familia(w.id)
-		_cap[f] = maxi(int(_cap.get(f, 0)), w.mag_cap())
-static func olvidar() -> void:
-	_cap.clear()
-
 static func usa(a, id: String) -> bool:
 	return armas(a).any(func(w): return familia(w.id) == fam(id))
-## Lo que hay a mano según las armas: {id de cargador: balas}.
+## Los cartuchos de a mano según las armas (escopeta y revólver): {id: cartuchos}. Los cargadores no están acá: los dice la rejilla.
 static func en_armas(a) -> Dictionary:
 	var t := {}
 	for w in armas(a):
+		if fisico(id_de(w.id, "std")):
+			continue
 		var r: Dictionary = w.reserves.duplicate()
 		r[w.ammo_type] = w.reserve
 		for k in r:
@@ -123,8 +139,10 @@ static func asentar(a) -> void:
 	for k in a.layout:
 		for e in a.layout[k]:
 			if e is Dictionary and (es(str(e.id)) or str(e.id).begins_with("ammo:")):
-				var d := mano if k in A_MANO and usa(a, str(e.id)) else lejos
-				d[str(e.id)] = int(d.get(str(e.id), 0)) + int(e.n)
+				var cerca: bool = k in A_MANO and usa(a, str(e.id))
+				var d := mano if cerca else lejos
+				var id := base(str(e.id)) if cerca else str(e.id)
+				d[id] = int(d.get(id, 0)) + int(e.n)
 	for w in armas(a):
 		w.reserves.clear()
 		for t in ORDEN_TIPO:
@@ -152,16 +170,52 @@ static func a_mano(a, w) -> Array:
 	l.sort()
 	l.reverse()
 	return l
-## ¿Hay uno a mano, con la bala que está usando, más lleno que el puesto?
-static func sirve_recargar(a, w) -> bool:
-	if not fisico(id_de(w.id, w.ammo_type)):
-		return true
-	var id := id_de(w.id, w.ammo_type)
+## Lo mismo con lo que le entra a cada uno, para dibujarlos: [[balas, le entran], …].
+static func a_mano_de(a, w) -> Array:
+	var l := []
 	for k in A_MANO:
 		for e in a.layout.get(k, []):
-			if e is Dictionary and str(e.id) == id and int(e.n) > w.mag:
-				return true
-	return false
+			if e is Dictionary and va_con(str(e.id), w.id) and int(e.n) > 0:
+				l.append([int(e.n), cabe(str(e.id))])
+	l.sort_custom(func(x, y): return x > y)
+	return l
+## El que entraría al recargar: el más lleno que haya a mano con la bala que está usando, si tiene más que el puesto. [lugar, casilla] o [].
+static func proximo(a, w, mas_que := -1) -> Array:
+	var id := id_de(w.id, w.ammo_type)
+	var q := []
+	var n: int = w.mag if mas_que < 0 else mas_que
+	for k in A_MANO:
+		var arr: Array = a.layout.get(k, [])
+		for i in arr.size():
+			if arr[i] is Dictionary and base(str(arr[i].id)) == id and int(arr[i].n) > n:
+				q = [k, i]
+				n = int(arr[i].n)
+	return q
+static func sirve_recargar(a, w) -> bool:
+	return not fisico(id_de(w.id, w.ammo_type)) or not proximo(a, w).is_empty()
+## Le pone al arma la forma de ese tamaño de cargador (y sus cifras). No toca las balas.
+static func con_forma(w, tam: String) -> void:
+	var pz: Dictionary = PZ.de(w).duplicate()
+	if letra_pz(pz) == tam:
+		return
+	pz.erase("carg")
+	if tam != "":
+		pz["carg"] = PIEZA[tam]
+	var n: int = w.mag
+	PZ.poner(w, pz)
+	w.mag = n
+## A mitad de la recarga, con el viejo ya afuera: en la mano viene el nuevo, con su tamaño. Si la recarga se corta, vuelve el de antes (`corta`).
+static func en_la_mano(a, w) -> void:
+	var q := proximo(a, w)
+	if q.is_empty() or w.has_meta("carg_antes"):
+		return
+	w.set_meta("carg_antes", letra_pz(PZ.de(w)))
+	con_forma(w, letra(str(a.layout[q[0]][q[1]].id)))
+static func corta(w) -> void:
+	if w.has_meta("carg_antes"):
+		var l := str(w.get_meta("carg_antes"))
+		w.remove_meta("carg_antes")
+		con_forma(w, l)
 
 ## Terminó de recargar: el arma llenó con la cuenta de siempre y acá se pone como es, un cargador por otro. No se pierde ni aparece ninguna bala.
 static func recargo(a, w) -> void:
@@ -169,31 +223,29 @@ static func recargo(a, w) -> void:
 	if not fisico(id):
 		return
 	var hay := 0
-	var mk := ""
-	var mi := -1
 	for k in A_MANO:
-		var arr: Array = a.layout.get(k, [])
-		for i in arr.size():
-			if arr[i] is Dictionary and str(arr[i].id) == id:
-				hay += int(arr[i].n)
-				if mi < 0 or int(arr[i].n) > int(a.layout[mk][mi].n):
-					mk = k
-					mi = i
-	if mi < 0 or int(a.layout[mk][mi].n) <= 0:
+		for e in a.layout.get(k, []):
+			if e is Dictionary and base(str(e.id)) == id:
+				hay += int(e.n)
+	var q := proximo(a, w, 0)
+	if q.is_empty():
+		corta(w)
 		return
-	var total: int = w.mag + w.reserve
-	var e: Dictionary = a.layout[mk][mi]
-	var pone := mini(int(e.n), w.mag_cap())
-	var viejo := maxi(total - hay, 0) + int(e.n) - pone
-	w.mag = pone
-	if viejo == 0 and w.has_meta("sin_carg"):
-		a.layout[mk][mi] = null
+	var era := str(w.get_meta("carg_antes")) if w.has_meta("carg_antes") else letra_pz(PZ.de(w))
+	if w.has_meta("carg_antes"):
+		w.remove_meta("carg_antes")
+	var e: Dictionary = a.layout[q[0]][q[1]]
+	var viejo := maxi(w.mag + w.reserve - hay, 0)
+	con_forma(w, letra(str(e.id)))
+	w.mag = int(e.n)
+	if w.has_meta("sin_carg"):
+		a.layout[q[0]][q[1]] = null
+		w.remove_meta("sin_carg")
 	else:
+		e.id = con_letra(id, era)
 		e.n = viejo
 		if viejo == 0 and _a_la_bolsa(a, e):
-			a.layout[mk][mi] = null
-	if w.has_meta("sin_carg"):
-		w.remove_meta("sin_carg")
+			a.layout[q[0]][q[1]] = null
 	asentar(a)
 
 static func _a_la_bolsa(a, e: Dictionary) -> bool:
@@ -208,7 +260,7 @@ static func _a_la_bolsa(a, e: Dictionary) -> bool:
 ## Guarda un cargador entero, tal como está. Falso si no hay lugar.
 static func guardar(a, id: String, n: int) -> bool:
 	var REJ = load("res://systems/inventory/rejilla.gd")
-	for k in (["vest", "belt"] if n > 0 and usa(a, id) else []) + ["bolsa", "pack"]:
+	for k in (["vest", "belt"] if n > 0 and usa(a, id) else []) + ["bolsa", "pack", "vest", "belt"]:
 		var s: Array = REJ.buscar(a.layout.get(k, []), k, id)
 		if not s.is_empty():
 			a.layout[k][s[0]] = {"id": id, "n": n, "r": 0}
@@ -218,7 +270,7 @@ static func guardar(a, id: String, n: int) -> bool:
 
 ## ¿Esas balas sueltas (o las de otro cargador igual) entran en ese cargador?
 static func recibe(e: Dictionary, bala_id: String) -> bool:
-	if not es(str(e.id)) or int(e.n) >= cabe(fam(str(e.id))):
+	if not es(str(e.id)) or int(e.n) >= cabe(str(e.id)):
 		return false
 	if es(bala_id):
 		return fam(bala_id) == fam(str(e.id)) and (int(e.n) == 0 or tipo(bala_id) == tipo(str(e.id)))
@@ -229,8 +281,8 @@ static func llenar(e: Dictionary, bala_id: String, n: int) -> int:
 		return 0
 	var t := tipo(bala_id) if es(bala_id) else bala_id.get_slice("_", bala_id.get_slice_count("_") - 1)
 	if int(e.n) == 0:
-		e.id = "carg:%s:%s" % [fam(str(e.id)), t]
-	var q := mini(n, cabe(fam(str(e.id))) - int(e.n))
+		e.id = con_tipo(str(e.id), t)
+	var q := mini(n, cabe(str(e.id)) - int(e.n))
 	e.n = int(e.n) + q
 	return q
 
@@ -264,25 +316,44 @@ static func por_cargar(a) -> int:
 
 ## Pone ese cargador en el arma. Devuelve el que salió ([id, balas]) o [] si no tenía.
 static func poner(a, w, id: String, n: int) -> Array:
-	var sale := [] if w.has_meta("sin_carg") else [id_de(w.id, w.ammo_type), w.mag]
 	w.cancel_reload()
+	corta(w)
+	var sale := [] if w.has_meta("sin_carg") else [puesto(w), w.mag]
 	if tipo(id) != w.ammo_type:
 		w.set_ammo(tipo(id))
 		PZ.al_dia(w)
-	w.mag = mini(n, w.mag_cap())
+	con_forma(w, letra(id))
+	w.mag = mini(n, cabe(id))
 	if w.has_meta("sin_carg"):
 		w.remove_meta("sin_carg")
 	asentar(a)
 	return sale
-## Saca el cargador puesto: queda el arma sin nada.
-static func quitar(a, w) -> Array:
-	if w.has_meta("sin_carg"):
-		return []
-	var sale := [id_de(w.id, w.ammo_type), w.mag]
+## Saca el cargador puesto: queda el arma sin nada (y se ve sin nada).
+static func quitar(_a, w) -> Array:
 	w.cancel_reload()
+	corta(w)
+	if w.has_meta("sin_carg") or not fisico(puesto(w)):
+		return []
+	var sale := [puesto(w), w.mag]
+	con_forma(w, "")
 	w.mag = 0
 	w.set_meta("sin_carg", true)
 	return sale
+## Las balas del cargador (de esa casilla, o del arma si `k` es "") quedan sueltas en la bolsa o la mochila; el cargador no se va a ningún lado. Devuelve cuántas sacó.
+static func vaciar(a, k: String, i: int, w = null) -> int:
+	var REJ = load("res://systems/inventory/rejilla.gd")
+	var id: String = puesto(w) if w != null else str(a.layout[k][i].id)
+	var n: int = w.mag if w != null else int(a.layout[k][i].n)
+	if w != null:
+		w.cancel_reload()
+		corta(w)
+	var q: int = n - REJ.meter(a.layout, bala(id), n, ["bolsa", "pack"])
+	if w != null:
+		w.mag -= q
+	else:
+		a.layout[k][i].n = n - q
+	asentar(a)
+	return q
 
 ## Cargadores (o balas sueltas) para el arma `w` que están lejos: [cuántos cargadores, balas sueltas].
 static func lejos_de(a, w) -> Array:

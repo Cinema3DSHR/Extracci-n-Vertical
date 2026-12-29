@@ -30,8 +30,8 @@
   "laser_p": {"n": "Láser de pistola", "s": "laser", "rayo": "rojo", "cadera": 0.68, "precio": 950, "tier": 1, "d": "Marca dónde va a pegar el tiro. Sin apuntar, los tiros van 32 % más juntos. Rayo rojo o verde: lo elegís vos."},
   "linterna": {"n": "Linterna táctica", "s": "lado", "luz": 1, "precio": 900, "tier": 1, "d": "Alumbra adelante en los cuartos apagados. Encendida, también te ven a vos. Botón LINTERNA.", "ext": [0.066, 0.061]},
   "linterna_p": {"n": "Linterna de pistola", "s": "lado", "luz": 1, "precio": 750, "tier": 1, "d": "Alumbra adelante en los cuartos apagados. Encendida, también te ven a vos. Entra junto con el láser de pistola."},
-  "carg_amp": {"n": "Cargador ampliado", "s": "carg", "mag": 1.5, "reload": 1.08, "peso": 1.03, "precio": 1400, "tier": 2, "d": "La mitad más de tiros por cargador."},
-  "carg_tambor": {"n": "Tambor", "s": "carg", "mag": 2.0, "reload": 1.35, "mira": 0.92, "peso": 1.14, "precio": 3300, "tier": 3, "d": "El doble de tiros, a cuerda. Recarga lenta y arma pesada."},
+  "carg_amp": {"n": "Cargador ampliado", "s": "carg", "mag": 1.5, "reload": 1.08, "peso": 1.03, "precio": 1400, "tier": 2, "d": "Más largo: entran más balas. Tarda apenas más en cambiarse."},
+  "carg_tambor": {"n": "Tambor", "s": "carg", "mag": 2.0, "reload": 1.35, "mira": 0.92, "peso": 1.14, "precio": 3300, "tier": 3, "d": "A cuerda: el que más balas lleva. Pesa y se cambia lento."},
   "culata_cant": {"n": "Cantonera de goma", "s": "culata", "recoil": 0.86, "precio": 700, "tier": 1, "d": "Goma contra el hombro: 14 % menos de patada."},
   "culata_pleg": {"n": "Culata plegable", "s": "culata", "recoil": 0.66, "spread": 0.85, "mira": 0.96, "peso": 1.06, "precio": 1900, "tier": 2, "d": "Para armas sin culata: se apoya en el hombro y deja de saltar."},
   "mira_micro": {"n": "Micro alta", "s": "mira", "eje": 0.042, "v": "tubo", "ret": "punto_v", "atras": 0.022, "z1": 1.3, "z3": 1.4, "mira": 1.12, "spread": 0.98, "precio": 1800, "tier": 2, "d": "Punto verde sobre una torre: la cabeza queda derecha y apuntás más rápido. Admite el aumento 3× atrás.", "ext": [0.015, 0.015]},
@@ -51,7 +51,7 @@
   "grip_bip": {"n": "Empuñadura con patas", "s": "abajo", "recoil": 0.86, "bipode": 0.6, "mira": 0.96, "peso": 1.06, "precio": 3300, "tier": 4, "d": "Vertical con bípode adentro: agachado o tirado y quieto, el arma patea 40 % menos.", "ext": [0.02, 0.02]},
   "culata_amort": {"n": "Cantonera con resortes", "s": "culata", "recoil": 0.74, "mira": 0.97, "peso": 1.03, "precio": 2700, "tier": 3, "d": "Se hunde con cada tiro: 26 % menos de patada."},
   "culata_tubo": {"n": "Culata de tubo", "s": "culata", "recoil": 0.56, "spread": 0.8, "mira": 0.92, "peso": 1.1, "precio": 3400, "tier": 3, "d": "Para armas sin culata: cantonera ancha, casi la mitad de la patada."},
-  "carg_tiron": {"n": "Cargador de tirón", "s": "carg", "reload": 0.84, "precio": 900, "tier": 2, "d": "Aro de cinta en la base: recargás 16 % más rápido, con los mismos tiros."},
+  "carg_tiron": {"n": "Cargador de tirón", "s": "carg", "reload": 0.84, "precio": 900, "tier": 2, "d": "Aro en la base para tirar: se cambia 16 % más rápido, con las mismas balas."},
   "kit_veil": {"n": "Conversión VEIL", "s": "kit", "armas": ["ak47"], "recoil": 0.78, "spread": 0.88, "mira": 1.1, "cadera": 0.82, "calor": 0.8, "range": 1.08, "precio": 12500, "tier": 5, "d": "La AK, de nuevo: guardamanos con riel corrido y empuñadura de una pieza, freno propio, culata de esqueleto y baquelita. El cajón y el cargador curvo son los de siempre."},
   "negra": {"n": "Edición NEGRA", "s": "edicion", "damage": 1.08, "recoil": 0.85, "reload": 0.85, "spread": 0.9, "mag": 1.2, "mira": 1.08, "calor": 0.7, "precio": 24000, "tier": 6, "d": "Clase NEGRA: armada a mano, pieza por pieza. Pega más, patea menos, carga más. No se vende en ningún lado."}
 }

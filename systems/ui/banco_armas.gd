@@ -15,6 +15,7 @@ signal cerrar                        ## volver al operador
 const K := preload("res://systems/ui/kit_ui.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const DOTACION := preload("res://systems/modes/dotacion.gd")
@@ -31,6 +32,7 @@ var rapida := false                  ## abierto desde MI EQUIPO de las partidas 
 var nueva := ""                      ## la que se está armando para comprar
 var lugar := "balas"                 ## «balas» = la primera solapa; si no, el lugar que se está viendo en PIEZAS
 var _ult_lugar := "mira"
+var _que := "balas"                  ## en la primera solapa, a la derecha: «balas» o «cargs» (los tamaños de cargador)
 var _carro := {}                     ## {lugar: pieza} elegidas para la que se va a comprar (y en qué riel va cada una)
 var _dice := ""                      ## lo último que contestaron las reglas de los rieles
 var _pie: VBoxContainer
@@ -120,6 +122,9 @@ func _ready() -> void:
 	_visor.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_visor.carteles = true                                 # tocar una parte del arma es lo mismo que tocar su casilla
 	_visor.toco.connect(func(q: String):
+		if q == "carg" and _carg != null and not _comprando():      # el cargador no es una pieza: está con los cargadores
+			_que = "cargs"
+			q = "balas"
 		lugar = q
 		_prueba = ""
 		_dice = ""
@@ -143,6 +148,11 @@ func _ready() -> void:
 	if not rapida:
 		_carg = CUI.new()
 		_carg.dice.connect(func(t: String): _tit2.text = t)
+		_carg.comprar.connect(func():
+			_que = "cargs"
+			_vista = arma
+			refrescar()
+			(_op.get_parent() as ScrollContainer).set_deferred("scroll_vertical", 0))
 		m.add_child(_carg)
 	_pie = VBoxContainer.new()
 	_pie.add_theme_constant_override("separation", 6)
@@ -231,6 +241,8 @@ func refrescar() -> void:
 			ver = pr.pz
 			_dice = str(pr.no) if str(pr.no) != "" else str(pr.aviso)
 	var lu: Array = RIU.lugares(arma, ver)
+	if not rapida and not compra:
+		lu.erase("carg")
 	if lugar == "balas" and compra or (lugar != "balas" and not lugar in lu):
 		lugar = str(lu[0]) if not lu.is_empty() else "balas"
 	_visor.carteles = lugar != "balas"
@@ -238,7 +250,7 @@ func refrescar() -> void:
 	_mostrar(ver)
 	var st: Dictionary = Firearm.all_stats()[arma]
 	_tit.text = str(st.name).to_upper()
-	_tit2.text = "%s · %s · %s" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", ""))), "%d piezas puestas" % PZ.puestas(pz).size() if PZ.puestas(pz).size() != 1 else "1 pieza puesta"]
+	_tit2.text = "%s · %s · %s" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", ""))), "%d piezas puestas" % PZ.puestas(TIENDA.sin_carg(pz)).size() if PZ.puestas(TIENDA.sin_carg(pz)).size() != 1 else "1 pieza puesta"]
 	var en_balas := lugar == "balas"
 	if lugar != _op_de:                                    # otro lugar: la lista arranca de arriba
 		_op_de = lugar
@@ -279,7 +291,25 @@ func refrescar() -> void:
 	if compra:
 		_tit2.text = "%s · %s · armala antes de comprarla: tocá una pieza y mirá cómo queda" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", "")))]
 		_poner_pie(st)
-	_op.add_child(K.texto("QUÉ BALA USA" if lugar == "balas" else ("RIEL · " + RIU.nombre(lugar) if RIU.es_riel(lugar) else RIU.nombre(lugar)), 22, K.FUERTE, 700))
+	if lugar == "balas" and not compra and not rapida and not CUI.tipos(arma).is_empty():
+		var hq := HBoxContainer.new()
+		hq.add_theme_constant_override("separation", 6)
+		for q in [["balas", "QUÉ BALA USA"], ["cargs", "SUS CARGADORES"]]:
+			var bq := K.boton(q[1], "", Vector2(0, 44), "fuerte" if q[0] == _que else "", 16)
+			bq.name = "Que_" + q[0]
+			bq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bq.pressed.connect(func():
+				_que = q[0]
+				(_op.get_parent() as ScrollContainer).scroll_vertical = 0
+				refrescar())
+			hq.add_child(bq)
+		_op.add_child(hq)
+		if _que == "cargs":
+			_op.add_child(_ayuda("Cada uno es una pieza aparte y sólo entra en su arma. Tocá uno que tengas para ponerlo."))
+			_filas_cargador()
+			return
+	else:
+		_op.add_child(K.texto("QUÉ BALA USA" if lugar == "balas" else ("RIEL · " + RIU.nombre(lugar) if RIU.es_riel(lugar) else RIU.nombre(lugar)), 22, K.FUERTE, 700))
 	if lugar == "balas" and compra:
 		return
 	if lugar == "balas":
@@ -296,7 +326,9 @@ func refrescar() -> void:
 						(_op.get_parent() as ScrollContainer).scroll_vertical = int(maxf(fb.position.y - 60.0, 0.0))).call_deferred()
 		return
 	if lugar == "carg" and not compra:
-		_op.add_child(_fila_resorte())
+		_op.add_child(_ayuda("Entran sólo en su arma. Tocá uno que tengas para ponerlo."))
+		_filas_cargador()
+		return
 	if RIU.es_riel(lugar):
 		_op.add_child(_ayuda(str(RIE.DICE[lugar])))
 	if _dice != "":
@@ -354,6 +386,9 @@ func _fila_correr(pz: Dictionary) -> Control:
 func _puesta(id: String) -> bool:
 	return (id in [DOTACION.arma("primary"), DOTACION.arma("secondary")]) if rapida else (Profile.equipped.get("primary") == id or Profile.equipped.get("secondary") == id)
 
+## Se lo sacaste (en extracción cada cargador es una pieza): el arma se dibuja con el brocal vacío.
+func _sin_cargador() -> bool:
+	return _carg != null and not _comprando() and MC.fisica(arma) and MC.puesto(arma).is_empty()
 func _comprando() -> bool:
 	return arma != "" and arma == nueva and not Profile.owned.has(arma)
 
@@ -410,7 +445,7 @@ var _viendo := {}
 func _mostrar(pz: Dictionary) -> void:
 	_viendo = pz.duplicate()
 	_visor.lugar = lugar if _toco_lugar else ""
-	_visor.mostrar(arma, pz)
+	_visor.mostrar(arma, pz, _sin_cargador())
 	if _prueba != "" or ((RIU.es_riel(lugar) or lugar in pz) and _toco_lugar):                 # se acerca a lo que se está mirando
 		_visor.enfocar(lugar, 2.3 if RIU.es_riel(lugar) else 1.7)
 	else:
@@ -488,7 +523,7 @@ func _fila(ic: String, nom: String, txt: String, marca: String, bt: String, on: 
 	f.custom_minimum_size = Vector2(76, 76)
 	f.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	f.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	f.draw.connect(func(): RUI.pinta_objeto(f, Rect2(Vector2.ZERO, f.size), {"t": "supply", "id": ic, "n": 1}))
+	f.draw.connect(func(): RUI.pinta_objeto(f, Rect2(Vector2.ZERO, f.size), RUI.muestra(ic)))
 	h.add_child(f)
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -611,7 +646,7 @@ func _fila_bala(t: String) -> Control:
 ## Las balas de la extracción y las de las partidas rápidas son dos cuentas aparte.
 func _nota_balas() -> Control:
 	var n := K.texto(("Tocá una para elegirla. Entran %d por vida; la común no se acaba." % maxi(DOTACION.tope(arma, _bala()), int(PZ.cifras(arma, TIENDA.piezas(arma)).mag))) if rapida
-		else "Tocá una para elegirla: con ésa se llenan los cargadores.", 14, K.VERDE, 500)
+		else "Tocá una para elegirla: con ésa se llenan los cargadores. Cada cargador puede llevar una distinta.", 14, K.VERDE, 500)
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return n
 
@@ -635,15 +670,18 @@ func _fila_rayo(pieza: String) -> Control:
 		h.add_child(b)
 	return h
 
-## Los cargadores propios mejoran de a 20 % (tres niveles), aparte de la pieza.
-func _fila_resorte() -> Control:
-	var lv := Profile.mag_level(arma)
-	var al := lv >= 3
-	var pr := int(Profile.MAG_PRICE[mini(lv + 1, 3)])
-	return _fila("pz_carg_amp", "Cargadores reforzados · %d de 3" % lv, "Cada nivel suma un 20 %% de tiros. Hoy entran %d." % roundi(float(PZ.cifras(arma, TIENDA.piezas(arma)).mag) * (1.0 + 0.2 * lv)), "+%d %%" % (lv * 20),
-		"AL MÁXIMO" if al else "MEJORAR · %s CR" % Armory._fmt(pr), false, not al and Profile.credits >= pr, false, Callable(), func():
-			COMPRAR.abrir(self, {"nom": "Cargadores reforzados · paso %d" % (lv + 1), "txt": "Un 20 % más de tiros en cada cargador de tu " + str(Firearm.all_stats()[arma].name) + ".", "e": {"t": "supply", "id": "pz_carg_amp", "n": 1},
-				"precio": pr, "verbo": "MEJORAR", "hace": func(_n: int) -> bool: return Profile.buy_mag(arma)}))
+## Los tamaños de cargador que existen para esta arma: cada uno es un objeto, se compra y se cambia. No es una mejora del arma.
+func _filas_cargador() -> void:
+	for q in CUI.tipos(arma):
+		var falta: bool = Progression.level() < int(q.nivel)
+		var tiene: bool = int(q.tengo) > 0
+		_op.add_child(_fila(str(q.id), str(q.nom), str(q.txt), ("PUESTO · TENÉS %d" % int(q.tengo) if int(q.tengo) > 1 else "PUESTO") if q.puesto else ("TENÉS %d" % int(q.tengo) if tiene else "NO TENÉS"),
+			"SE VENDE DESDE EL NIVEL %d" % int(q.nivel) if falta else "COMPRAR · %s CR" % Armory._fmt(int(q.precio)), q.puesto, not falta and Profile.credits >= int(q.precio), false,
+			func():
+				if not q.puesto and tiene and CUI.poner_tipo(arma, str(q.tam)):
+					Sfx.play_ui("nf_pieza", -6.0)
+				refrescar(),
+			func(): CUI.comprar_tipo(self, str(q.id), func(_n): refrescar())))
 
 func _poner_cifras(pz: Dictionary, ver: Dictionary) -> void:
 	var t := _bala()

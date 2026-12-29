@@ -706,12 +706,11 @@ func _ponerse(c: Dictionary, i: int) -> String:
 	if not LLEVAR.entra_todo_con(p, q):
 		return "Lo que llevás no entra en: %s" % str(Gear.def(str(q.id)).name)
 	c.items.remove_at(i)
-	var fuera := {}
+	var fuera := []
 	var vieja = LLEVAR.vestir(p, q, fuera)
 	if vieja is Dictionary:
 		c.items.append(LLEVAR.suelta(vieja))
-	for id in fuera:
-		c.items.append([id, fuera[id]])
+	c.items.append_array(fuera)
 	ESPACIO.sonar("nf_mochila", p.global_position + Vector3.UP, -6.0, 1.0, 3.0, p)
 	_tomado(c)
 	return "Te pusiste: %s" % str(Gear.def(str(q.id)).name)
@@ -806,8 +805,21 @@ func desarmar(c: Dictionary, i: int, pieza: String) -> String:
 		return ""
 	var id := str(c.items[i][0])
 	var pz: Dictionary = PZ.de_id(id).duplicate()
-	pz.erase(str(PZ.ficha(pieza).s))
 	var ar := id.substr(2).get_slice("+", 0)
+	if pieza == "carg":                                          # su cargador, con las balas que tenga
+		var cg: Dictionary = LLEVAR._trae(id)
+		pz.erase("carg")
+		c.items[i][0] = PZ.id_arma(ar, pz)
+		LLEVAR._dejo(str(c.items[i][0]), {})
+		if cg.is_empty():
+			return "No tiene cargador"
+		c.items.append([str(cg.id), int(cg.n)])
+		if str(c.get("arma", "")) == id:
+			c.arma = "~"
+		_desnudar(c)
+		ESPACIO.sonar("nf_pieza", yo.a.global_position + Vector3.UP, -4.0, 1.0, 4.0, yo.a)
+		return "%s: %d balas" % [CARG.nombre(str(cg.id)), int(cg.n)]
+	pz.erase(str(PZ.ficha(pieza).s))
 	var queda := PZ.limpias(ar, pz)
 	c.items[i][0] = PZ.id_arma(ar, queda)
 	c.items.append(["pz_" + pieza, 1])
@@ -873,6 +885,36 @@ func sacar_cargador(lugar: String) -> String:
 	REJ.acomodar(p)
 	ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -4.0, 1.0, 4.0, p)
 	return "Sacaste el cargador: %d balas" % int(sale[1])
+## Sacarle las balas a un cargador (el de esa casilla, o el puesto si kind es ""): quedan sueltas y el cargador sigue ahí, vacío. Lleva un momento.
+func vaciar_cargador(lugar: String, kind: String, casilla: int, listo: Callable) -> void:
+	var p = yo.a
+	var w = p.weapons.get(lugar) if kind == "" else null
+	if p.busy() or (kind == "" and w == null):
+		return
+	var e = p.layout[kind][casilla] if kind != "" else null
+	var n: int = w.mag if w != null else int(e.n) if e is Dictionary else 0
+	if n <= 0:
+		return
+	ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -6.0, 1.2, 4.0, p)
+	p.loot(clampf(0.6 + n * 0.03, 0.8, 3.0), func():
+		if kind != "" and not is_same(p.layout[kind][casilla], e):      # lo moviste mientras tanto
+			return
+		var q: int = CARG.vaciar(p, kind, casilla, w)
+		REJ.acomodar(p)
+		juego.hud.toast("%d BALAS SUELTAS EN LA BOLSA" % q if q > 0 else "NO HAY LUGAR PARA LAS BALAS")
+		ESPACIO.sonar("nf_pieza", p.global_position + Vector3.UP, -5.0, 1.1, 4.0, p)
+		listo.call(), "")
+## Pasar a otra clase de bala: se pone el cargador más lleno que tenga de ésas a mano, y el de antes ocupa su lugar.
+func usar_bala(lugar: String, tipo: String) -> String:
+	var p = yo.a
+	var w: Firearm = p.weapons.get(lugar)
+	var q := []
+	for k in CARG.A_MANO:
+		var arr: Array = p.layout[k]
+		for i in arr.size():
+			if arr[i] is Dictionary and CARG.base(str(arr[i].id)) == CARG.id_de(w.id, tipo) and int(arr[i].n) > (0 if q.is_empty() else int(p.layout[q[0]][q[1]].n)):
+				q = [k, i]
+	return "" if q.is_empty() else cargador_en(lugar, str(p.layout[q[0]][q[1]].id), int(p.layout[q[0]][q[1]].n), null, q[0], q[1])
 
 ## Lo que vale lo que juntaste (sin contar lo que trajiste para usar).
 func valor_llevado() -> int:
@@ -1061,9 +1103,9 @@ func _dejar_cuerpo(b) -> void:
 	for g in [["g_frag", b.gran], ["g_smoke", b.humo], ["g_stun", b.aturd]]:
 		if int(g[1]) > 0:
 			it.append([g[0], mini(int(g[1]), 2)])
-	var cg: String = CARG.id_de(b.arma, b.bala)                   # sus cargadores, como le quedaron: alguno lleno, alguno a medias
+	var cg: String = CARG.id_de(b.arma, b.bala, CARG.letra_pz(b.piezas))      # sus cargadores, como le quedaron: alguno lleno, alguno a medias
 	if CARG.fisico(cg):
-		var cap: int = CARG.de_fabrica(b.arma)
+		var cap: int = CARG.cabe(cg)
 		for j in _rng.randi_range(1, 3):
 			it.append([cg, cap if j == 0 and _rng.randf() < 0.7 else _rng.randi_range(0, cap)])
 	var k: String = "ammo_%s_%s" % [BOTIN.calibre(b.arma), b.bala]

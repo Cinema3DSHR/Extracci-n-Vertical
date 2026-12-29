@@ -221,6 +221,9 @@ static func broke() -> bool:
 	for key in Profile.ammo:
 		if Ammo.data().items.get(str(key), {}).get("weapons", []).has(wid) and int(Profile.ammo[key]) > 0:
 			return false
+	var MC = load("res://systems/inventory/mis_cargadores.gd")      # y las que están adentro de los cargadores
+	if MC.todos(wid, ["vest", "belt", "bolsa", "pack", "caja", "alijo"]).any(func(l): return int(MC.en(l).n) > 0):
+		return false
 	for k in ["vest", "belt", "pack"]:
 		for s in Profile.contents.get(k, []):
 			if s is Dictionary and str(s.id).begins_with("ammo:") and Ammo.data().items.get(str(s.id).substr(5), {}).get("weapons", []).has(wid):
@@ -240,6 +243,9 @@ static func emergency_kit() -> String:
 	var it := Ammo.item(wid, "std")
 	Profile.add_rounds(wid, "std", int(it.get("box", 30)) * int(e.ammo_boxes))
 	Profile.supplies["bandage"] = int(Profile.supplies.get("bandage", 0)) + int(e.bandages)
+	var MC = load("res://systems/inventory/mis_cargadores.gd")
+	if MC.fisica(wid) and MC.todos(wid).size() < 3:              # balas sin dónde ponerlas no sirven
+		MC.sumar(MC.CARG.id_de(wid, "std"), 0, 3 - MC.todos(wid).size())
 	Profile.kit_t = now
 	Profile.save()
 	Profile.end_batch()
