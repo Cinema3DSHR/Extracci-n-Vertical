@@ -56,8 +56,15 @@ func _hacer(p: Control, que: String, _n: String) -> void:
 			if que == "lleno":
 				var t = p.find_child("Tira_mano", true, false)
 				t.tocado.emit(str(t.lista[0][0]), int(t.lista[0][1]))
-		"casco", "traje", "color", "vest", "tarjeta":
-			var k: String = {"casco": "helmet", "tarjeta": "guilli", "color": "vest"}.get(que, que)
+		"bala":                                              # la ficha más larga: contra chalecos y contra cascos
+			for x in p._alijo.cosas:
+				if str(x.e.id).begins_with("ammo:"): p._tocar(x.e, "alijo", 0)
+		"puesto":                                            # todo el cuerpo ocupado y nada elegido
+			for k in ["guilli_1", "ojos_1", "cuello_2"]:
+				Profile.worn[str(Gear.def(k).kind)] = Gear.piece(k)
+			p._marcar()
+		"casco", "traje", "color", "vest", "tarjeta", "guilli":
+			var k: String = {"casco": "helmet", "tarjeta": "guilli", "color": "vest"}.get(que, que)      # (guilli: después de «puesto», para verlo con SACARSE)
 			if que == "tarjeta" and not ext:
 				p.elegir("g_frag")
 			elif ext:

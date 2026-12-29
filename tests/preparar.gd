@@ -11,6 +11,11 @@ var mal := 0
 func ok(c: bool, t: String) -> void:
 	print(("  bien  " if c else "  FALLA ") + t)
 	mal += 0 if c else 1
+## La partida se carga en otro hilo y tarda según lo ocupada que esté la máquina: se espera por reloj (hasta 90 s), no por cuadros.
+func _cargada(lista: Callable) -> void:
+	var hasta := Time.get_ticks_msec() + 90000
+	while not lista.call() and Time.get_ticks_msec() < hasta:
+		await _w(5)
 func _w(n: int) -> void:
 	for i in n: await get_tree().process_frame
 func _st() -> StashScreen:
@@ -130,10 +135,7 @@ func _ready() -> void:
 	await _w(3)
 	ok(_ids() == ["mochila"], "el aviso de la mochila vuelve a salir")
 	_toca(_st()._avisos, "entrar")
-	for i in 60:
-		await _w(10)
-		if m.partida != null and m.partida.armada and m.partida.player != null:
-			break
+	await _cargada(func(): return m.partida != null and m.partida.armada and m.partida.player != null)
 	await _w(10)
 	ok(m.partida != null and m.partida.modo == "incursion", "ENTRAR IGUAL entra a la torre")
 	var p = m.partida.player

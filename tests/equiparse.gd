@@ -17,6 +17,20 @@ func _carta() -> Node:
 	return null if l.is_empty() else l[0]
 func _w(n := 3) -> void:
 	for i in n: await get_tree().process_frame
+## Un toque de verdad, por la pantalla: si hay algo encima, lo recibe eso.
+func _dedo(c: Control, donde := Vector2(0.5, 0.5)) -> void:
+	var hasta := Time.get_ticks_msec() + 420                    # dos toques seguidos son otra cosa (por reloj: con --fixed-fps el tiempo del juego vuela)
+	while Time.get_ticks_msec() < hasta:
+		await _w(1)
+	for si in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = si
+		e.position = c.get_global_transform_with_canvas() * (c.size * donde)
+		e.global_position = e.position
+		get_viewport().push_input(e, true)
+		await _w(1)
+	await _w(4)
 func _filas(s) -> Array:
 	return (s._lista.find_child("rollo", true, false).get_child(0).get_children() if s._lista else []).filter(func(x): return x is StashScreen.RAP.Renglon)
 func _ready() -> void:
@@ -108,6 +122,35 @@ func _ready() -> void:
 	s._marcar()
 	for i in 3: await get_tree().process_frame
 	_ok(s._lista == null, "la lista no se cierra")
+	# con el dedo, en pantalla ancha y en 16:9: nada tapa los puestos del cuerpo (dueño 28/12/2026: el cartel tapaba el guilli y no se lo podía sacar)
+	for id in ["belt_3", "bolsa_2", "pack_3", "ingle_2"]:       # con todo encima, como el dueño: es cuando menos lugar queda
+		Profile.gear.append(Gear.piece(id))
+		StashScreen.REJ.vestir(Profile.gear.size() - 1)
+	for ancho in [1600, 1280]:
+		get_window().size = Vector2i(ancho, 720)
+		Profile.worn.guilli = Gear.piece("guilli_1")
+		s._sel = {}
+		s._marcar()
+		await _w(6)
+		for con in ["nada elegido", "una bala elegida"]:
+			for k in s._puestos:
+				s._para = ""
+				s._ir("equipo")
+				s._sel = {}
+				if con != "nada elegido":
+					s._sel = s._alijo.cosas.filter(func(x): return str(x.e.id).begins_with("ammo:"))[0].e
+				s._marcar()
+				await _w(4)
+				await _dedo(s._puestos[k])
+				_ok(s._modo == "armas" if k in ["primary", "secondary"] else s._para == k, "%d de ancho, %s: se toca %s y no responde" % [ancho, con, k])
+		s._ir("equipo")
+		await _dedo(s._puestos.guilli)
+		var sale: bool = not _filas(s).is_empty() and _filas(s)[0].d.get("boton", "") == "SACARSE"
+		_ok(sale, "tocar el guilli no ofrece SACARSE")
+		if sale:
+			await _dedo(_filas(s)[0], Vector2(0.86, 0.5))
+		_ok(not Profile.worn.get("guilli") is Dictionary and Profile.gear.any(func(g): return str(g.id) == "guilli_1"), "SACARSE no saca el guilli")
+	s._para = ""
 	s.queue_free()
 	for q in ["helmet", "vest", "ingle"]:
 		var m := Market.new()

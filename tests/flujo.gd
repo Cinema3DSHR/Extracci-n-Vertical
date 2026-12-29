@@ -130,6 +130,7 @@ func _ready() -> void:
 		await _w(20)
 		await _tocar(m.menu._pag.get_node("AlAzar"))
 		await _w(110)
+		await _cargada(func(): return m.partida != null and m.partida.match_over.is_connected(m._fin_partida))      # recién ahí se puede salir
 		ok(m.partida != null and m.partida.partida != null and _aprobada(m._cfg), "AL AZAR desde la portada: %s · %s · %d" % [m._cfg.nombre, m._cfg.modo, m._cfg.n])
 		m.partida.match_over.emit({"result": "menu"})
 		await _w(5)
@@ -708,5 +709,10 @@ func _igual_a(c: Dictionary) -> bool:
 func ok(c: bool, t: String) -> void:
 	print(("  bien  " if c else "  FALLA ") + t)
 	mal += 0 if c else 1
+## La partida se carga en otro hilo y tarda según lo ocupada que esté la máquina: se espera por reloj (hasta 90 s), no por cuadros.
+func _cargada(lista: Callable) -> void:
+	var hasta := Time.get_ticks_msec() + 90000
+	while not lista.call() and Time.get_ticks_msec() < hasta:
+		await _w(5)
 func _w(n: int) -> void:
 	for i in n: await get_tree().process_frame

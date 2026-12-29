@@ -1,5 +1,14 @@
 # Registro de cambios
 
+## 0.99.24 PREPARAR EQUIPO: nada tapa las casillas (28/12/2026)
+Dueño (con foto): «ese cartel no me deja tocar los objetos que están detrás, ponelo arriba. ¿Y dónde se saca el guilli?».
+- **El cartel de qué frena lo que llevás puesto pasó arriba**, al renglón del título. Tapaba NOCHE, GUILLI, INGLE y MOCHILA: la casilla para sacarse el guilli existía, pero no se podía tocar.
+- **Lo que tocás se explica al lado de la mochila**, donde no hay nada para tocar; si no entra, se corre con el dedo y los botones quedan a la vista.
+- **Para sacarse algo:** se toca en el operador y sale SACARSE (o dos toques). La ayuda de la pantalla lo dice.
+- El operador queda parado en el medio de sus casillas.
+- `tests/equiparse.tscn` ahora toca de verdad cada casilla, en 1600 y en 1280 de ancho, y se saca el guilli; con la 0.99.23 falla.
+- **Se actualiza solo.** **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.23 La protección frena balas de verdad (28/12/2026)
 Dueño: «la bala hace daño en el casco y se desvía… si va a la cabeza y pega en el casco te salva, lo mismo el chaleco»; «el sombrero no»; «no pongas escuditos ni nada: si pega en el casco se va a escuchar… mi cuerpo reacciona, la pantalla se ve roja pero no me hace heridas»; «en extracción ellos se van a ir equipando y la IA debe ir buscando lo mejor».
 - **Cada pieza frena ciertas balas y otras no** (`proteccion.gd`): la bala tiene una fuerza (calibre, punta y distancia) y la pieza una clase y una vida. Lo que le queda grande la pasa; lo que es apenas más, una pieza sana lo frena **una vez** y queda rota o en las últimas. Las cifras y los balazos medidos: `docs/NIGHTFALL.md` §6.

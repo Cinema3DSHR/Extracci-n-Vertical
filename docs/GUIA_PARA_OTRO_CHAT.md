@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 28/12/2026, versión 0.99.23)
+# Guía para un chat nuevo (estado al 28/12/2026, versión 0.99.24)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -36,7 +36,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Estilo y Armería (0.99.16):** esquinas cortadas y resplandor salen de `systems/ui/kit_ui.gd` (`caja`, `placa`, `recorte`, `barra`); `operador_portada.gd` (operador de la portada), `visor_arma.gd` (arma sola con sus partes, en Armería y banco), `por_la_mira.gd` (la 1.ª persona real en un polígono), `armory.gd` (tocar una parte → sus piezas → DE FÁBRICA / CON MEJORAS).
 * **Menú:** `systems/ui/menu_principal.gd` (portada y extracción) y `systems/ui/elegir_partida.gd` (PARTIDAS RÁPIDAS: modo → mapa → reglas → jugar, todo desde los datos; `docs/MAPAS_Y_MODOS.md`), piezas comunes en `systems/ui/kit_ui.gd` (letra, colores, íconos), datos en `data/mapas.json`.
 * **Menús de equipo (0.99.22):** se toca lo que se quiere cambiar y ahí está todo lo de eso; no volver a poner solapas ni accesos repetidos. Arma = `banco_armas.gd` (los dos modos) con `cargadores_ui.gd` adentro; prenda = lista + `colores_ui.gd`. **Todo botón que
-  gaste o cobre abre `comprar_ui.gd`** (cantidad, total, confirmar). Pruebas: `tests/equiparse`, `tests/preparar`, `tests/flujo`; fotos: `tests/equipo_shots.tscn`. Miras: `tests/miras_shots.tscn -- <carpeta> [arma] [metros] nada,micro,…` (la primera foto sale negra).
+  gaste o cobre abre `comprar_ui.gd`** (cantidad, total, confirmar). **En PREPARAR EQUIPO nada flota encima de las casillas** (0.99.24): lo elegido va al lado de la mochila y lo que frena, en el renglón del título. Pruebas: `tests/equiparse`, `tests/preparar`, `tests/flujo`; fotos: `tests/equipo_shots.tscn`. Miras: `tests/miras_shots.tscn -- <carpeta> [arma] [metros] nada,micro,…` (la primera foto sale negra).
 * **Protección (0.99.23):** `systems/actor/proteccion.gd` decide todo (`CLASE`, `CALIBRE`, `PUNTA`); la tienda lee la misma cuenta. Lo que frena no hiere. **No poner escudos ni marcas en pantalla cuando algo frena: se oye y se siente** (dueño). Pieza nueva = su clase ahí +
   `gear.json` + `items.json`. Pruebas: `tests/proteccion.tscn` (con el nombre de un arma mide sólo esa) y `tests/grados.tscn`. `docs/NIGHTFALL.md` §6.
 * **Paquetes:** el lanzador de la APK está congelado; los mapas grandes los baja `systems/core/paquetes.gd` desde el menú.

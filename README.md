@@ -6,7 +6,7 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: **un solo m
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
 > la 0.94 (torre de costado, rayos X, anatomía, C90, Hacienda) se borró del juego y queda en el historial de Git.
 
-## Estado (0.99.23)
+## Estado (0.99.24)
 **La protección frena balas de verdad:** casco, careta, cuello, chaleco y cubre ingle, según calibre, punta y distancia; lo que frenan duele pero no hiere, y la bala se desvía (`docs/NIGHTFALL.md` §6). Los rivales se equipan mejor a medida que exploran.
 
 ### Antes (0.99.22)

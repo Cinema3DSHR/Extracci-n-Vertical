@@ -4,7 +4,7 @@ extends Control
 ## Sin solapas (dueño 28/12/2026: «que no tenga que adivinar de abajo y de arriba»): se toca lo que uno quiere cambiar y ahí está todo lo de eso.
 ##   tocar EL ARMA                 su hoja: munición, cargadores y piezas (systems/ui/banco_armas.gd)
 ##   tocar CABEZA, CHALECO, TRAJE… lo que tenés, lo que se compra y los colores de esa prenda (_ver_lista, systems/ui/colores_ui.gd)
-##   el alijo en rejilla y los contenedores (cinturón, chaleco, mochila y caja de seguridad): un toque elige y abajo aparece qué se puede hacer; otro toque en una casilla libre lo lleva ahí;
+##   el alijo en rejilla y los contenedores (cinturón, chaleco, mochila y caja de seguridad): un toque elige y al lado de la mochila aparece qué se puede hacer; otro toque en una casilla libre lo lleva ahí;
 ##   dos toques hacen lo lógico y manteniendo apretado se arrastra. Lo que está en los contenedores sale con el operador; si te bajan, el cinturón y la caja se salvan.
 ## Todo lo que gasta o cobra pasa por la tarjeta de compra (systems/ui/comprar_ui.gd).
 
@@ -22,6 +22,7 @@ const PZ := preload("res://systems/actor/piezas.gd")
 const FICHA := preload("res://systems/ui/ficha_objeto.gd")
 const BANCO := preload("res://systems/ui/banco_armas.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
+const FRENA := preload("res://systems/ui/frena_ui.gd")
 const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
 const COLORES := preload("res://systems/ui/colores_ui.gd")
 const AVISOS := preload("res://systems/ui/avisos_salida.gd")
@@ -48,6 +49,7 @@ var _cont := {}
 var _rot := {}
 var _puestos := {}
 var _ficha: VBoxContainer
+var _tapa: Control                   ## arriba: qué frena lo que llevás puesto
 var _info: Label
 var _credits: Label
 var _chips := {}
@@ -154,6 +156,9 @@ func _ready() -> void:
 			closed.emit())
 	root.add_child(top)
 	_credits = top.get_node("Creditos")
+	_tapa = _armar_tapa()
+	top.add_child(_tapa)
+	top.move_child(_tapa, _credits.get_index())
 	_cuerpo = Control.new()
 	_cuerpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(_cuerpo)
@@ -178,6 +183,25 @@ func _panel(margen := 10) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", K.caja(Color(K.NOCHE, 0.88), 2, K.LINEA, 1, margen, 8))
 	return p
+
+## Lo que llevás puesto contra un fusil común: arriba, en el renglón del título. Abajo tapaba NOCHE, GUILLI, INGLE y MOCHILA y no se podían tocar (dueño 28/12/2026).
+func _armar_tapa() -> Control:
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 10)
+	var t := K.texto("LO QUE LLEVÁS PUESTO,\nCONTRA UN FUSIL COMÚN", 13, K.SUAVE, 600)
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	t.add_theme_constant_override("line_spacing", -2)
+	h.add_child(t)
+	var c := FRENA.nuevo([])
+	c.name = "frena"
+	c.custom_minimum_size.x = 480.0
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(c)
+	var aire := Control.new()
+	aire.custom_minimum_size.x = 14.0
+	h.add_child(aire)
+	return h
 
 func _armar_equipo() -> void:
 	var h := HBoxContainer.new()
@@ -236,6 +260,9 @@ func _armar_equipo() -> void:
 	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(m)
+	m.item_rect_changed.connect(func():                       # el operador, parado en el medio de sus puestos y no de la pantalla
+		_stage.offset_left = m.position.x + m.size.x * 0.5 - _cuerpo.size.x * 0.5
+		_stage.offset_right = _stage.offset_left)
 	var arriba := HBoxContainer.new()
 	arriba.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	arriba.offset_bottom = -104
@@ -271,13 +298,11 @@ func _armar_equipo() -> void:
 	rv.add_theme_constant_override("separation", 8)
 	h.add_child(rv)
 	var rp := _panel()
+	rp.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rv.add_child(rp)
-	var rr := VBoxContainer.new()
-	rr.add_theme_constant_override("separation", 4)
-	rp.add_child(rr)
 	var f1 := HBoxContainer.new()
 	f1.add_theme_constant_override("separation", 14)
-	rr.add_child(f1)
+	rp.add_child(f1)
 	var iz := VBoxContainer.new()
 	iz.custom_minimum_size.x = 6 * CEL
 	iz.add_theme_constant_override("separation", 4)
@@ -285,7 +310,7 @@ func _armar_equipo() -> void:
 	var de := VBoxContainer.new()
 	de.add_theme_constant_override("separation", 4)
 	f1.add_child(de)
-	for q in [["belt", iz], ["vest", iz], ["bolsa", de], ["caja", de], ["pack", rr]]:
+	for q in [["belt", iz], ["vest", iz], ["pack", iz], ["bolsa", de], ["caja", de]]:
 		var t := K.texto("", 14, K.SUAVE, 600)
 		_rot[q[0]] = t
 		q[1].add_child(t)
@@ -294,18 +319,18 @@ func _armar_equipo() -> void:
 		_conectar(g)
 		_cont[q[0]] = g
 		q[1].add_child(g)
-	# --- qué es lo que tocaste y qué se puede hacer: sobre los pies del operador, arriba de las armas; crece para arriba
-	var fp := _panel(12)
-	fp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	fp.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	fp.offset_top = -104
-	fp.offset_bottom = -104
-	m.add_child(fp)
-	m.resized.connect(func():                                 # en pantallas angostas ocupa todo el ancho
-		fp.offset_left = 96.0 if m.size.x > 560.0 else 0.0
-		fp.offset_right = -fp.offset_left)
-	_ficha = FICHA.new(0.0)
-	fp.add_child(_ficha)
+	# --- qué es lo que tocaste y qué se puede hacer: al lado de la mochila, donde no hay nada que tocar. Nunca encima de los puestos del operador.
+	var raya := ColorRect.new()
+	raya.color = K.LINEA
+	raya.custom_minimum_size.y = 1.0
+	de.add_child(raya)
+	_ficha = FICHA.new(6.0 * CEL)
+	_ficha.rollo = true
+	_ficha.cuerpo = false
+	_ficha.nada = "Tocá algo para ver qué es. Dos toques: lo llevás o lo guardás. Manteniendo apretado, lo arrastrás.\nPara sacarte algo, tocalo en tu operador."
+	_ficha.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	de.add_child(_ficha)
+	_cuerpo.resized.connect(func(): _ficha.custom_minimum_size.x = clampf(6.0 * CEL + (_cuerpo.size.x - 1240.0) * 0.14, 6.0 * CEL, 300.0))
 
 ## Abajo, siempre a la vista: a qué se entra, cargar solo, reponer y LISTO.
 func _armar_pie() -> Control:
@@ -406,6 +431,7 @@ func _ir(m: String) -> void:
 	_modo = m
 	hoja = m
 	_hoja_eq.visible = m == "equipo"
+	_tapa.visible = m == "equipo"
 	if m == "armas" and _banco == null:
 		_banco = BANCO.new()
 		_banco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -685,6 +711,9 @@ func _ver_equipo() -> void:
 		_puestos[k].queue_redraw()
 	_stage.girar(196.0 if str(_sel.get("slot", "")) == "pack" or _para == "pack" else 18.0)
 	_ficha.mostrar(_sel, _acciones())
+	var fr = _tapa.get_node("frena")
+	fr._q = FRENA.cuerpo(Profile.worn)
+	fr.queue_redraw()
 	_ver_lista()
 
 ## QUÉ TE PODÉS PONER AHÍ (dueño 27/12/2026: «¿cómo equipo a mi operador con cascos, cubre ingle y demás?»): se toca CABEZA, CHALECO, INGLE… y a la izquierda, arriba del

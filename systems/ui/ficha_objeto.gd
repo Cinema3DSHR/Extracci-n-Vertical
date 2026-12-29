@@ -28,6 +28,9 @@ var _e := {}
 var _a := []
 var nada := "Tocá algo para ver qué es. Dos toques: lo llevás o lo guardás. Manteniendo apretado, lo arrastrás."
 
+var rollo := false                      ## lo que no entra se corre con el dedo; los botones quedan siempre abajo, a la vista
+var cuerpo := true                      ## sin nada elegido, muestra qué frena lo que llevás puesto
+
 func _init(ancho := 384.0) -> void:
 	add_theme_constant_override("separation", 4)
 	custom_minimum_size.x = ancho
@@ -51,35 +54,47 @@ func mostrar(e: Dictionary, acciones: Array) -> void:
 
 func _armar() -> void:
 	for c in get_children():
+		remove_child(c)
 		c.queue_free()
+	var en: VBoxContainer = self
+	if rollo:
+		var sc := SafeScroll.new()
+		sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		add_child(sc)
+		en = VBoxContainer.new()
+		en.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		en.add_theme_constant_override("separation", 4)
+		sc.add_child(en)
 	if _av != "":
-		add_child(_parrafo(_av, K.FUERTE, 18))
+		en.add_child(_parrafo(_av, K.FUERTE, 18))
 	if _e.is_empty():
 		if _av == "":
-			add_child(_parrafo(nada, K.SUAVE, 16))
-			add_child(_parrafo("LO QUE LLEVÁS PUESTO, CONTRA UN FUSIL COMÚN", K.SUAVE, 13))
-			add_child(FRENA.nuevo(FRENA.cuerpo(Profile.worn)))
+			en.add_child(_parrafo(nada, K.SUAVE, 16))
+		if _av == "" and cuerpo:
+			en.add_child(_parrafo("LO QUE LLEVÁS PUESTO, CONTRA UN FUSIL COMÚN", K.SUAVE, 13))
+			en.add_child(FRENA.nuevo(FRENA.cuerpo(Profile.worn)))
 		return
 	var d: Array = _e.txt if _e.has("txt") else datos(_e)
 	var t := K.texto(d[0], 21, K.TEXTO, 700)
 	t.clip_text = true
 	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	add_child(t)
+	en.add_child(t)
 	var nv: int = RUI.nivel_e(_e)
 	if nv > 0:
-		add_child(_parrafo("%s · %s" % [RUI.CLASE[nv], RUI.RAREZA[nv]] if nv == 6 else "NIVEL %s · %s" % [RUI.CLASE[nv], RUI.RAREZA[nv]], RUI.COL[nv].lightened(0.25), 15))
+		en.add_child(_parrafo("%s · %s" % [RUI.CLASE[nv], RUI.RAREZA[nv]] if nv == 6 else "NIVEL %s · %s" % [RUI.CLASE[nv], RUI.RAREZA[nv]], RUI.COL[nv].lightened(0.25), 15))
 	if d[1] != "":
-		add_child(_parrafo(d[1], RUI.COL[RUI.nivel_e(_e)].lightened(0.25), 15))
+		en.add_child(_parrafo(d[1], RUI.COL[RUI.nivel_e(_e)].lightened(0.25), 15))
 	if d[2] != "" and _av == "":
-		add_child(_parrafo(d[2], K.SUAVE, 15))
+		en.add_child(_parrafo(d[2], K.SUAVE, 15))
 	if _av == "":
 		for q in FRENA.de(("eq_" if str(_e.get("t", "")) in ["gear", "worn"] else "") + str(_e.get("id", "")), float(_e.get("dur", -1.0))):
 			if q[0] != "":
-				add_child(_parrafo(q[0], K.SUAVE, 13))
-			add_child(FRENA.nuevo(q[1]))
-	var aire := Control.new()
-	aire.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(aire)
+				en.add_child(_parrafo(q[0], K.SUAVE, 13))
+			en.add_child(FRENA.nuevo(q[1]))
+	if not rollo:
+		var aire := Control.new()
+		aire.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		add_child(aire)
 	var f := HFlowContainer.new()
 	f.add_theme_constant_override("h_separation", 6)
 	f.add_theme_constant_override("v_separation", 6)
