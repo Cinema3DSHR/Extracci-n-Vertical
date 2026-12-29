@@ -46,6 +46,7 @@ var xik                                 ## el mismo ik (c90_arm_ik), sin tipo: p
 var xclear                              ## c90_arm_clear: saca del torso los brazos libres (después del IK)
 var _sh := 0.0                          ## 0 = hombro derecho … 1 = izquierdo (animado)
 var _sh_left := false
+var lado_mira := 0.0                     ## usando la mira de 45°, el hombro que esa mira pide (1 derecho, −1 izquierdo; 0 = libre): inclinarse o andar de costado no lo cambia
 var canto := 0.0                         ## apuntando por la mira de 45°: 1 derecha, −1 izquierda (lo pone la partida)
 var _proc := {}                         ## acción procedural en curso (ver _start_proc)
 var _rl := {}                           ## recarga en curso
@@ -805,7 +806,11 @@ func _update_visual(delta: float) -> void:
 		ik.spine_pitch += ap * (0.5 + 0.2 * absf(ap) / deg_to_rad(80.0)) * _ik_w
 		ik.head_pitch = ap * 0.25 * _ik_w
 	# inclinarse dobla el tronco; a la izquierda, igual que a la derecha pero con el cuerpo en espejo (xik.espejo)
-	var ll := _lean if _lean > 0.0 else _lean * clampf(_esp * 1.6 - 0.6, 0.0, 1.0)      # a la izquierda: primero cambia el pie, después se inclina
+	_ll_fijo = move_toward(_ll_fijo, float(lado_mira > 0.0), delta / 0.2)
+	var ll := _lean if _lean > 0.0 else _lean * maxf(clampf(_esp * 1.6 - 0.6, 0.0, 1.0), _ll_fijo)      # a la izquierda: primero cambia el pie, después se inclina (con la mira de 45° no cambia)
+	_contra = move_toward(_contra, float(lado_mira * _lean < 0.0), delta / 0.25)
+	if _contra > 0.0:                          # para el lado contrario al hombro: la postura ya viene volcada hacia el hombro, hay que vencerla para que se note
+		ll *= lerpf(1.0, CONTRA, _contra)
 	ik.spine_roll = ll * deg_to_rad(LEAN_DEG) + _flinch.z
 	ik.head_roll = ll * deg_to_rad(6.0) - (_sh - _esp) * deg_to_rad(10.0)
 	xik.espejo = _esp
@@ -857,6 +862,8 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 		_hay_lado = false
 	if trabaja:                              # recargando o ciclando: termina con las manos como están
 		pass
+	elif lado_mira != 0.0:                   # dueño 29/12/2026: con la mira de 45° en uso se inclina para cualquier lado sin que se le cambie
+		_izq = lado_mira < 0.0
 	elif shoulder_auto and _lean < -0.35:
 		_izq = true
 	elif shoulder_auto and _lean > 0.35:
@@ -882,6 +889,9 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 		_esp = move_toward(_esp, 1.0 if pies else 0.0, delta / 0.22)
 	else:
 		_esp = move_toward(_esp, 1.0 if pies else 0.0, delta / PIES_T)
+var _ll_fijo := 0.0
+var _contra := 0.0
+const CONTRA := 1.9
 var _lado_mov := false
 var _hay_lado := false                 ## eligió lado caminando (hasta que toque HOMBRO)
 ## Botón HOMBRO: cambia al otro lado y se queda.

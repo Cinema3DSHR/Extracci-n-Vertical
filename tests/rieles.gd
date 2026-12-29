@@ -257,8 +257,49 @@ func _partida() -> void:
 	L.desmontar(p, "primary", "mira")
 	var ahora: int = p.inventory.items.values().reduce(func(x, y): return x + y, 0) + L.guardadas(w).size() + PZ.puestas(PZ.de(w)).size()
 	ok(antes == ahora and not PZ.de(w).has("mira2"), "sacar la mira de arriba suelta también la segunda y no se pierde nada (%d piezas)" % ahora)
+	await _inclinado(g, p)
 	g.queue_free()
 	await get_tree().process_frame
+
+## Dueño 29/12/2026: «si activo la segunda mira… me deja inclinarme pero se cambia». Con la de 45° en uso se inclina para los dos lados sin perderla.
+func _inclinado(g, p) -> void:
+	g.controller.set_physics_process(false)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.queue_free()
+	g.npcs.clear()
+	var ve := func() -> bool: return PZ.con_segunda(PZ.mira_de(p.weapon()), g.camera._lejos)
+	var espera := func() -> void: for k in 75: await get_tree().physics_frame
+	p.global_position = Vector3(37, 0, 15)
+	p.aim_dir = Vector2(-1, 0)
+	for q in [["dd", false], ["di", true]]:
+		p.dar_arma("primary", "m4a1", RI.poner("m4a1", {"mira": "mira_prisma"}, "mira_resp", q[0]).pz)
+		p.equip_now("primary")
+		p.shoulder_left = false
+		g._ads = true
+		await espera.call()
+		if not ve.call(): g._boton("mira2")
+		var mal := []
+		for l in [0.0, -1.0, 1.0, -1.0, 0.0]:
+			g._lean_val = l
+			await espera.call()
+			if not ve.call() or p._sh_left != q[1] or absf(p._lean - l) > 0.01: mal.append([l, ve.call(), p._sh_left, p._lean])
+		ok(mal.is_empty(), "%s: apuntando por la segunda se inclina a los dos lados sin cambiar de mira ni de hombro %s" % [RI.NOMBRE[q[0]], mal])
+		g._boton("mira2")                                            # la principal: vuelve a mandar la inclinación
+		g._lean_val = -1.0
+		await espera.call()
+		ok(not ve.call() and p._sh_left, "%s: con la principal, a la izquierda pasa al hombro izquierdo como siempre" % RI.NOMBRE[q[0]])
+		g._lean_val = -1.0 if q[0] == "dd" else 1.0                   # inclinado para el lado contrario y recién ahí pide la segunda
+		await espera.call()
+		g._boton("mira2")
+		await espera.call()
+		ok(ve.call() and p._sh_left == q[1], "%s: ya inclinado, el botón la trae" % RI.NOMBRE[q[0]])
+		g._lean_val = 0.0
+		g._boton("shoulder")
+		await espera.call()
+		ok(not ve.call() and p._sh_left != q[1], "%s: HOMBRO la suelta y cambia de lado" % RI.NOMBRE[q[0]])
+		g._ads = false
+		await espera.call()
+		ok(p.lado_mira == 0.0, "%s: al soltar queda libre" % RI.NOMBRE[q[0]])
 
 func _pantallas() -> void:
 	for a in ["m4a1", "mp7", "sniper_1", "m1911"]:

@@ -111,6 +111,7 @@ adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo l
 | COSTADO IZQ. · COSTADO DER. | láser o linterna | botones LÁSER y LINTERNA |
 | ABAJO | manopla; delante de la mano, láser o linterna | ídem |
 
+  Con una mira de 45° en uso el hombro queda fijo: te inclinás a los dos lados sin perderla (0.99.26).
   Una sola segunda mira, una cosa por costado, y lo que alumbra siempre delante de la mano y con el haz libre. El lugar viaja en la pieza como `rieles = "lugar.riel.paso,…"` (paso en centímetros, negativo adelante); sin eso, va donde fue siempre.
   **Quien recorra las piezas de un arma usa `PZ.puestas(pz)`**, que saltea ese campo. Interfaz: `systems/ui/rieles_ui.gd`. Prueba: `tests/rieles`; fotos: `tests/rieles_ui_shots.tscn -- <carpeta> armeria|hoja|mira|juego1|juego3 [arma]`.
 * **Clase NEGRA (nivel 6):** no se vende. `botin.negro()` decide cuándo cae; un rival de los más equipados la lleva cada tanto (`equipado.gd`).

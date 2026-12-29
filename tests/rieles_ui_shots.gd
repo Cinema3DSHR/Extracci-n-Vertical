@@ -1,6 +1,6 @@
 extends Node
 ## Fotos de cómo se arman los rieles y cómo se mira por la segunda mira.
-##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 tests/rieles_ui_shots.tscn -- <carpeta> armeria|hoja|mira|juego1|juego3 [arma] [cuántas] [mira]
+##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 tests/rieles_ui_shots.tscn -- <carpeta> armeria|hoja|mira|juego1|juego3|inclina [arma] [cuántas] [mira]
 const PZ := preload("res://systems/actor/piezas.gd")
 const RI := preload("res://systems/actor/rieles.gd")
 const T := preload("res://systems/inventory/tienda.gd")
@@ -26,6 +26,7 @@ func _ready() -> void:
 		"armeria": await _armeria(arma)
 		"hoja": await _hoja(arma)
 		"mira": await _mira(arma)
+		"inclina": await _inclina(arma)
 		"juego1", "juego3": await _juego(arma, int(a[1].right(1)))
 	get_tree().quit()
 func _foto(n: String, cuadros := 40) -> void:
@@ -110,3 +111,53 @@ func _juego(arma: String, vista: int) -> void:
 			g._boton("shoulder")
 		g._boton("ads")
 		await _foto("_", 25)
+
+## Las dos miras de 45° con las tres inclinaciones: lo que ve el jugador en 1.ª persona y cómo se lo ve de frente en 3.ª.
+func _inclina(arma: String) -> void:
+	var opt = preload("res://systems/map/c90_options.gd")
+	opt.load_opts()
+	opt.vista = 1
+	var g = preload("res://systems/core/c90_game.gd").new()
+	g.map_script = preload("res://systems/map/laboratorio_map.gd")
+	g.map_estilo = "laboratorio"
+	add_child(g)
+	await get_tree().create_timer(1.0).timeout
+	g.controller.set_physics_process(false)
+	g.hud.oculto = true
+	g.hud._layout()
+	for e in get_tree().get_nodes_in_group("enemies"):
+		e.queue_free()
+	g.npcs.clear()
+	var p = g.player
+	var cam := Camera3D.new()
+	cam.fov = 42
+	add_child(cam)
+	for q in ["dd", "di"] if _n != 1 else ["sola"]:                      # «sola» = la inclinación de siempre, para comparar
+		p.dar_arma("primary", arma, RI.poner(arma, {"mira": _m}, "mira_resp", q).pz if q != "sola" else {"mira": _m})
+		p.equip_now("primary")
+		for v in [1, 3]:
+			opt.vista = v
+			p.global_position = Vector3(41, 0, 15)
+			p.aim_dir = Vector2(-1, 0)
+			p.pitch = 0.0
+			g._vista()
+			g.camera.current = true
+			g._ads = true
+			for k in 30: await get_tree().process_frame
+			if q != "sola" and not PZ.con_segunda(PZ.mira_de(p.weapon()), g.camera._lejos):
+				g._boton("mira2")
+			for l in [["recto", 0], ["izq", -1], ["der", 1]]:
+				g._lean_val = float(l[1])
+				for k in 60: await get_tree().process_frame
+				print("INCLINA %s vista %d %s: hombro izq=%s 2.ª=%s inclinación %.1f" % [q, v, l[0], p._sh_left, PZ.con_segunda(PZ.mira_de(p.weapon()), g.camera._lejos), p._lean])
+				if v == 3:
+					var f: Vector3 = p.aim_world()
+					var c: Vector3 = p.global_position + Vector3.UP * 1.25
+					cam.global_position = c + f * 2.6 + Vector3.UP * 0.15
+					cam.look_at(c)
+					cam.current = true
+				await _foto("inc_%s_%d_%s" % [q, v, l[0]], 2)
+				g.camera.current = true
+			g._lean_val = 0.0
+			g._ads = false
+			for k in 40: await get_tree().process_frame

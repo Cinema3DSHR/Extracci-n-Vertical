@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.99.26 La segunda mira no se pierde al inclinarte (29/12/2026)
+Dueño: «si activo la segunda mira no me deja inclinarme a la izquierda… me deja pero se cambia. Yo creo que se debería usar como quieras».
+- **Con la mira de 45° en uso te inclinás para los dos lados y seguís mirando por ella.** Antes, inclinarse para el otro lado pasaba el fusil de hombro y volvía a la principal. Ahora manda la mira (`c90_actor.gd › lado_mira`).
+- **Si ya estás inclinado, 2.ª MIRA la trae igual**; HOMBRO la suelta y cambia de lado. Con la mira principal todo sigue como antes.
+- **De frente el cuerpo se asoma de verdad para los dos lados** (`CONTRA`): sin eso, hacia el lado contrario al hombro quedaba casi derecho.
+- Prueba: `tests/rieles.tscn`; fotos: `tests/rieles_ui_shots.tscn -- <carpeta> inclina`.
+- **Se actualiza solo.** **Verificado en el contenedor. Sin probar en el Z2356.**
+
 ## 0.99.25 Rieles: elegís dónde va cada cosa en el arma (29/12/2026)
 Dueño: «primero me hace elegir rieles arriba, abajo y a los costados, y luego qué cosa quiero meter en cada riel… debe ser un sistema lógico»; «debe ser liviana como todas las demás piezas».
 - **Primero el riel, después la pieza, después el lugar.** En ARMERÍA y en la hoja del arma, las 54 armas largas muestran sus rieles: ARRIBA, SOBRE LA MIRA (sólo si la mira lo trae), 45° DERECHA, 45° IZQUIERDA, COSTADO IZQ., COSTADO DER. y ABAJO.

@@ -447,7 +447,9 @@ func _process(dt: float) -> void:
 		_tira_t = 0.45 if hud.hold.fire else maxf(_tira_t - dt, 0.0)
 		camera.apuntar = (_ads or (Opt.fire_mira and _tira_t > 0.0) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and not player.is_dead()
 		player.apunta_mira = camera.aim_k
-		player.canto = PZ.canto(player.weapon()) if camera.apuntar and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos) else 0.0
+		var c45 := PZ.canto(player.weapon())
+		player.lado_mira = c45 if camera.orden_mira == 1 or (camera.apuntar and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos)) else 0.0
+		player.canto = c45 if camera.apuntar and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos) else 0.0
 		SEGUN.mirar(camera, player)
 	if player and is_instance_valid(player):
 		map.set_focus(player.global_position)
@@ -638,6 +640,8 @@ func _toggle_prone() -> void:
 ## HOMBRO: elige el hombro de tiro cuando el tronco está recto (con la inclinación automática, asomarse a la izquierda lo pasa solo al izquierdo).
 func _toggle_shoulder() -> void:
 	if player and is_instance_valid(player):
+		if player.lado_mira != 0.0 and (player.lado_mira < 0.0) == player._izq:      # HOMBRO con la mira de 45° en uso: la suelta y vuelve a la principal
+			camera.orden_mira = 0
 		player.cambiar_hombro()
 
 func _operator_keys() -> void:
