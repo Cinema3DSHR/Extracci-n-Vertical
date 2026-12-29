@@ -111,5 +111,188 @@ func _ready() -> void:
 	PZ.poner(w, RI.poner(m4, {"mira": "mira_holo"}, "mira_resp", "di").pz)
 	ok(PZ.canto(w) == -1.0 and not PZ.con_segunda(PZ.mira_de(w), PZ.elige(w, 5.0, -1, -1.0)) and PZ.con_segunda(PZ.mira_de(w), PZ.elige(w, 5.0, 1, -1.0)), "dos puntos rojos: la segunda, sólo si se la pide")
 	w.free()
+	_encimadas(largas)
+	_livianas()
+	_tienda()
+	await _partida()
+	await _pantallas()
 	print("RIELES %d fallas" % mal)
 	get_tree().quit()
+
+# ------------------------------------------------------------------------------------------------ que nada se encime y que la luz salga del vidrio
+
+var _nubes := {}                         ## modelo → [vértices, caja]
+func _nube(o: Node3D) -> Array:
+	var k: String = o.get_meta("modelo", "")
+	var vs := PackedVector3Array()
+	for mi: MeshInstance3D in ([o] if o is MeshInstance3D else []) + o.find_children("*", "MeshInstance3D", true, false):
+		var x := Transform3D()
+		var q: Node = mi
+		while q != o:
+			x = (q as Node3D).transform * x
+			q = q.get_parent()
+		k += str(mi.mesh.get_rid().get_id())
+		if _nubes.has(k): return _nubes[k]
+		for c in mi.mesh.get_surface_count():
+			vs.append_array(x * (mi.mesh.surface_get_arrays(c)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	var b := AABB(vs[0], Vector3.ZERO)
+	for v in vs: b = b.expand(v)
+	_nubes[k] = [vs, b]
+	return _nubes[k]
+## Cuánto se mete una pieza adentro de la caja de la otra (m).
+func _adentro(a: Node3D, b: Node3D) -> float:
+	var na := _nube(a)
+	var nb := _nube(b)
+	var x := b.transform.affine_inverse() * a.transform
+	if not (nb[1] as AABB).intersects(x * (na[1] as AABB)): return 0.0
+	var peor := 0.0
+	var c: AABB = nb[1]
+	for v in na[0]:
+		var q: Vector3 = x * v
+		if c.has_point(q):
+			var d := minf(minf(minf(q.x - c.position.x, c.end.x - q.x), minf(q.y - c.position.y, c.end.y - q.y)), minf(q.z - c.position.z, c.end.z - q.z))
+			peor = maxf(peor, d)
+	return peor
+## Las piezas de riel pasaron por la retopología de todas (tools/armas): malla rehecha, versiones para lejos y la lámina compartida.
+func _livianas() -> void:
+	const EQ := preload("res://systems/actor/equipo.gd")
+	const DET := preload("res://systems/render/detalle.gd")
+	var lam := []
+	for id in ["tramo", "mont45"]:
+		var o: MeshInstance3D = EQ.objeto(id)
+		var v: Array = DET.de("o_%s/%s" % [id, id], (load("res://assets/piezas/o_%s.glb" % id) as PackedScene).instantiate().find_children("*", "MeshInstance3D", true, false)[0].mesh)
+		var t: int = (o.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
+		ok(v.size() == 1 and v[0].size() >= 4 and t <= 420, "%s: %d triángulos y %d versiones" % [id, t, v[0].size() if v else 0])
+		lam.append((o.material_override as ShaderMaterial).get_shader_parameter("tex_c"))
+		o.free()
+	ok(lam[0] != null and lam[0] == lam[1], "el tramo y la placa usan la misma lámina")
+
+func _de_arriba(o: Node3D) -> bool:
+	var m: MeshInstance3D = o if o is MeshInstance3D else o.find_children("*", "MeshInstance3D", true, false)[0]
+	var t := str(m.mesh.resource_path) + str(o.name)
+	return "mira" in t or "mont45" in t or "riel_sup" in t
+func _encimadas(largas: Array) -> void:
+	var mal2 := []
+	var lejos := []
+	var n := 0
+	for a in largas:
+		var lz: String = PZ.LASER.get(str(Firearm.all_stats()[a]["class"]), "")
+		for c in [["mira_holo", "dd", "der", "aba"], ["mira_prisma", "di", "izq", "der"], ["mira_prisma", "enc", "aba", "izq"]]:
+			var pz: Dictionary = PZ.limpias(a, {"mira": c[0]})
+			for q in [["mira_resp", c[1]], [lz, c[2]], ["linterna", c[3]]]:
+				if q[0] != "" and pz.has("mira"):
+					var r: Dictionary = RI.poner(a, pz, q[0], q[1])
+					if r.no == "": pz = r.pz
+			for esp in [false, true]:
+				var arm: Dictionary = PZ.armar(a, pz, true)
+				if esp:
+					for q in arm.costado: (q[0] as Node3D).transform = q[2]
+				var l: Array = arm.n.get_children().filter(func(o): return o is Node3D and o.name != "Cargador")
+				var apar := []
+				for o in l: apar.append(o)
+				for i in apar.size():
+					for j in apar.size():
+						if i != j and not (_de_arriba(apar[i]) and _de_arriba(apar[j])):      # la mira, su riel, la placa y la chica encajan una en otra: eso se mira en las fotos
+							n += 1
+							var d := _adentro(apar[i], apar[j])
+							if d > 0.0065: mal2.append([a, pz.get("rieles", ""), esp, i, j, snappedf(d * 1000.0, 0.1)])
+				for q in ["laser", "luz"]:
+					var p = arm.get("laser_i") if q == "laser" and esp and arm.get("laser_i") != null else arm.get(q)
+					if p == null or (esp and q == "luz"): continue
+					var d := INF
+					for o in apar:
+						if (o.transform * (_nube(o)[1] as AABB)).grow(0.02).has_point(p):
+							for v in _nube(o)[0]: d = minf(d, (o.transform * v).distance_to(p))
+					if d > 0.013: lejos.append([a, pz.get("rieles", ""), q, esp, snappedf(d * 1000.0, 0.1)])
+				arm.n.free()
+	ok(mal2.is_empty(), "%d pares de piezas: ninguna metida adentro de otra %s (%d)" % [n, mal2.slice(0, 10), mal2.size()])
+	ok(lejos.is_empty(), "el rayo y la luz nacen en su aparato, de los dos lados %s (%d)" % [lejos.slice(0, 8), lejos.size()])
+
+# ------------------------------------------------------------------------------------------------ comprar, mover y guardar
+
+const T := preload("res://systems/inventory/tienda.gd")
+func _tienda() -> void:
+	var a := "ak47"
+	if not Profile.owned.has(a): Profile.owned.append(a)
+	Profile.selected.erase("pz:" + a)
+	Profile.selected["pzt:" + a] = []
+	Profile.xp = 9999999
+	Profile.credits = 50000
+	var pz: Dictionary = RI.poner(a, RI.poner(a, {"mira": "mira_prisma"}, "laser_s", "enc").pz, "linterna", "izq").pz
+	var v := 0
+	for i in PZ.puestas(pz): v += T.cuesta(a, i)
+	ok(T.comprar_piezas(a, pz) and Profile.credits == 50000 - v and T.piezas(a) == pz, "se compra el conjunto entero y queda cada cosa en su riel: %s" % [pz])
+	ok(T.dejar(a, RI.mover(a, T.piezas(a), "lado", -1).pz) and RI.puesto(T.piezas(a)).lado[1] == -1 and Profile.credits == 50000 - v, "correrla no cuesta")
+	ok(not T.dejar(a, RI.poner(a, T.piezas(a), "mira_holo", "arr").pz), "lo que no es del arma no se puede dejar puesto gratis")
+	ok(not "rieles" in str(T.propias(a)) and T.propias(a).size() == 3 and "laser_s" in T.propias(a), "de esta arma: %s" % [T.propias(a)])
+	T.desmontar(a, "mira")
+	ok(not T.piezas(a).has("laser") and "laser_s" in T.propias(a), "sin la mira larga, el láser chico queda guardado con el arma")
+	T.montar(a, "mira_prisma")
+	ok(T.montar(a, "laser_s") and RI.donde(a, T.piezas(a), "laser") == "enc", "y vuelve a su riel")
+	Profile.selected["pz:" + a] = {"mira": "mira_holo", "laser": "laser_v", "lado": "linterna", "rieles": "cualquier.cosa,lado.xx.9,laser.der.999"}
+	var q: Dictionary = T.piezas(a)
+	ok(q.has("lado") and q.has("laser") and RI.donde(a, q, "laser") != RI.donde(a, q, "lado"), "un dato roto se acomoda solo: %s" % [q])
+	Profile.selected.erase("pz:" + a)
+
+func _partida() -> void:
+	var g = preload("res://systems/core/c90_game.gd").new()
+	g.map_script = preload("res://systems/map/laboratorio_map.gd")
+	g.map_estilo = "laboratorio"
+	add_child(g)
+	await get_tree().create_timer(0.6).timeout
+	var p = g.player
+	var L = preload("res://systems/torre/llevar.gd")
+	p.dar_arma("primary", "m4a1", {"mira": "mira_prisma", "mira2": "mira_resp"})
+	p.equip_now("primary")
+	var w = p.weapons.primary
+	p.inventory.items = {"pz_mira_holo": 1, "pz_laser_v": 1, "pz_linterna": 1, "pz_laser_s": 1}
+	var t: String = L.montar(p, "primary", "mira_holo")
+	ok(PZ.de(w).get("mira", "") == "mira_holo" and RI.donde("m4a1", PZ.de(w), "mira2") == "dd" and "mira_prisma" in L.guardadas(w), "en la partida, cambiar la larga por una holográfica pasa la chica a 45° («%s»)" % t)
+	ok(L.montar(p, "primary", "laser_s").begins_with("Hace falta una mira larga"), "el láser chico pide la mira larga")
+	L.montar(p, "primary", "linterna")
+	L.montar(p, "primary", "laser_v")
+	ok(PZ.de(w).has("lado") and PZ.de(w).has("laser") and RI.donde("m4a1", PZ.de(w), "lado") != RI.donde("m4a1", PZ.de(w), "laser"), "láser y linterna, cada uno en su costado")
+	L.montar(p, "primary", "mira_prisma")
+	var antes: int = p.inventory.items.values().reduce(func(x, y): return x + y, 0) + L.guardadas(w).size() + PZ.puestas(PZ.de(w)).size()
+	L.desmontar(p, "primary", "mira")
+	var ahora: int = p.inventory.items.values().reduce(func(x, y): return x + y, 0) + L.guardadas(w).size() + PZ.puestas(PZ.de(w)).size()
+	ok(antes == ahora and not PZ.de(w).has("mira2"), "sacar la mira de arriba suelta también la segunda y no se pierde nada (%d piezas)" % ahora)
+	g.queue_free()
+	await get_tree().process_frame
+
+func _pantallas() -> void:
+	for a in ["m4a1", "mp7", "sniper_1", "m1911"]:
+		if not Firearm.all_stats().has(a): continue
+		if not Profile.owned.has(a): Profile.owned.append(a)
+		Profile.selected["pzt:" + a] = ["mira_prisma", "mira_resp", "linterna", PZ.LASER.get(str(Firearm.all_stats()[a]["class"]), "laser_v")]
+		Profile.selected.erase("pz:" + a)
+		var ar := Armory.new()
+		add_child(ar)
+		ar._select(a)
+		await get_tree().process_frame
+		var l: Array = ar._lugares.get_children().map(func(c): return str(c.name))
+		ok(l.any(func(n): return n == "Lugar_arr") == RI.tiene(a), "%s: ARMERÍA muestra %s" % [a, "los rieles" if RI.tiene(a) else "las partes de siempre"])
+		if a == "m4a1":
+			var t0 := Time.get_ticks_usec()
+			for q in ["arr", "dd", "di", "izq", "der", "aba"]: ar.ver_lugar(q)
+			print("     redibujar un riel: %.1f ms acá" % ((Time.get_ticks_usec() - t0) / 6000.0))
+			ar.ver_lugar("arr")
+			ar.elegir_pieza("mira_prisma")
+			ar.ver_lugar("der")
+			ar.elegir_pieza("linterna")
+			for k in 40: ar.correr(1)
+			ok(RI.donde(a, T.piezas(a), "lado") == "der" and ar._dice.contains("mano"), "ATRÁS hasta el tope dice por qué: «%s»" % ar._dice)
+			for k in 40: ar.correr(-1)
+			ok(ar._dice != "" and RI.puesto(T.piezas(a)).lado[1] < 0, "ADELANTE hasta el tope: «%s»" % ar._dice)
+			ar._correr_a(0)
+			ok(int(RI.puesto(T.piezas(a)).get("lado", ["", 0])[1]) == 0, "tocar la regla la lleva ahí")
+			ar.elegir_pieza("linterna")
+			ok(not T.piezas(a).has("lado"), "tocar la que está puesta la saca")
+			var cr: int = Profile.credits
+			ar.ver_lugar("arr")
+			ar.elegir_pieza("mira_holo")
+			ok(T.piezas(a).mira == "mira_prisma" and ar._ver().mira == "mira_holo" and Profile.credits == cr, "la que no es tuya se prueba sin cobrar")
+			ar.elegir_pieza("mira_holo")
+			ok(ar._carro.is_empty() and ar._ver().mira == "mira_prisma", "y al tocarla de nuevo vuelve la tuya")
+		ar.queue_free()
+		await get_tree().process_frame

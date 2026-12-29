@@ -173,7 +173,7 @@ func _puede(e: Dictionary, a: String, i: int) -> bool:
 		var s := a.substr(5)
 		if t == "pieza" and str(e.t) in ["slot", "loot"]:
 			var w: Firearm = inc.yo.a.weapons.get(s)
-			return w != null and PZ.admite(w.id, id.substr(3))
+			return w != null and PZ.le_va(w.id, id.substr(3))
 		if t == "cargador":
 			var wc: Firearm = inc.yo.a.weapons.get(s)
 			return wc != null and CARG.fisico(id) and CARG.va_con(id, wc.id)
@@ -299,7 +299,7 @@ func _acciones() -> Array:
 					a.append(["TOMAR", "fusil", func(): _tomar(e, ""), true, true])
 				elif op.weapons.has(s):
 					a.append(["CAMBIAR POR %s" % str(op.weapons[s].stats.name).to_upper(), "cambiar", func(): _tomar(e, "cambiar"), true, true])
-				for z in PZ.de_id(id).values():                    # las piezas de un arma ajena, sueltas
+				for z in PZ.puestas(PZ.de_id(id)):                    # las piezas de un arma ajena, sueltas
 					if str(PZ.ficha(str(z)).s) != "edicion":
 						a.append(["SACARLE %s" % PZ.nombre(str(z)).to_upper().left(16), "ajustes", func(): _decir(inc.desarmar(c, int(e.k), str(z))); _marcar(), false, true])
 			elif t == "equipo":
@@ -308,7 +308,7 @@ func _acciones() -> Array:
 				a.append(["TOMAR", "mochila", func(): _tomar(e, ""), true, true])
 				for s in op.weapons:
 					var w3: Firearm = op.weapons[s]
-					if (t == "pieza" and PZ.admite(w3.id, id.substr(3))) or (t == "cargador" and CARG.fisico(id) and int(e.n) > 0 and CARG.va_con(id, w3.id)):
+					if (t == "pieza" and PZ.le_va(w3.id, id.substr(3))) or (t == "cargador" and CARG.fisico(id) and int(e.n) > 0 and CARG.va_con(id, w3.id)):
 						a.append(["PONER EN %s" % str(w3.stats.name).to_upper(), "ajustes", func(): _llevar(e, "arma:" + str(s), 0), false, true])
 			if t in ["arma", "equipo"]:
 				a.append(["A LA MOCHILA", "mochila", func(): _tomar(e, "mochila"), false, true])
@@ -330,7 +330,7 @@ func _acciones() -> Array:
 					_decir(inc.sacar_cargador(str(e.slot)))
 					_marcar(), false, true])
 			for l in PZ.de(w):
-				if str(l) == "edicion":
+				if str(l) in ["edicion", "rieles"]:
 					continue
 				a.append(["SACAR %s" % PZ.nombre_lugar(str(l)), "ajustes", func(): inc.pieza_en(str(e.slot), str(l), false, _marcar), false, true])
 			for i in LLEVAR.guardadas(w):
@@ -353,7 +353,7 @@ func _acciones() -> Array:
 			if t == "pieza":
 				for s in op.weapons:
 					var w2: Firearm = op.weapons[s]
-					if PZ.admite(w2.id, id.substr(3)):
+					if PZ.le_va(w2.id, id.substr(3)):
 						a.append(["PONER EN %s" % str(w2.stats.name).to_upper(), "ajustes", func(): _llevar(e, "arma:" + str(s), 0), true, true])
 			if t == "arma":
 				a.append(["EMPUÑAR", "fusil", func():

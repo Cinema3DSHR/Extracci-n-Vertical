@@ -807,8 +807,13 @@ func desarmar(c: Dictionary, i: int, pieza: String) -> String:
 	var id := str(c.items[i][0])
 	var pz: Dictionary = PZ.de_id(id).duplicate()
 	pz.erase(str(PZ.ficha(pieza).s))
-	c.items[i][0] = PZ.id_arma(id.substr(2).get_slice("+", 0), pz)
+	var ar := id.substr(2).get_slice("+", 0)
+	var queda := PZ.limpias(ar, pz)
+	c.items[i][0] = PZ.id_arma(ar, queda)
 	c.items.append(["pz_" + pieza, 1])
+	for z in PZ.puestas(pz):                                     # la segunda mira, si era la de arriba la que salió
+		if not z in PZ.puestas(queda):
+			c.items.append(["pz_" + str(z), 1])
 	if str(c.get("arma", "")) == id:
 		c.arma = "~"                                             # para que se rehaga la que quedó en el piso
 	_desnudar(c)

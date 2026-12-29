@@ -478,7 +478,7 @@ func _puede(e: Dictionary, a: String, i: int) -> bool:
 		match str(e.t):
 			"weapon": return Profile.slot_for(id) == k
 			"gear": return str(Gear.def(id).kind) == k
-		return k in ["primary", "secondary"] and id.begins_with("pz_") and str(Profile.equipped.get(k, "")) != "" and PZ.admite(str(Profile.equipped[k]), id.substr(3))
+		return k in ["primary", "secondary"] and id.begins_with("pz_") and str(Profile.equipped.get(k, "")) != "" and PZ.le_va(str(Profile.equipped[k]), id.substr(3))
 	if not str(e.t) in ["supply", "slot"] or not REJ.va_en(a, id):
 		return false
 	var arr: Array = Profile.contents[a]
@@ -849,7 +849,7 @@ func _acciones() -> Array:
 			if id.begins_with("pz_"):
 				for k in ["primary", "secondary"]:
 					var w := str(Profile.equipped.get(k, ""))
-					if w != "" and PZ.admite(w, id.substr(3)):
+					if w != "" and PZ.le_va(w, id.substr(3)):
 						a.append(["PONER EN %s" % str(Firearm.all_stats()[w].name).to_upper().left(12), "ajustes", func(): _llevar(e, "slot:" + k, 0), true, true])
 			elif id.begins_with("ammo:") and CARG.del_perfil(id) != "":
 				a.append(["CARGAR UN CARGADOR", "recargar", func(): _doble(e), true, true])

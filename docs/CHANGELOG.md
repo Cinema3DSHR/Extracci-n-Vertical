@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.99.25 Rieles: elegís dónde va cada cosa en el arma (29/12/2026)
+Dueño: «primero me hace elegir rieles arriba, abajo y a los costados, y luego qué cosa quiero meter en cada riel… debe ser un sistema lógico»; «debe ser liviana como todas las demás piezas».
+- **Primero el riel, después la pieza, después el lugar.** En ARMERÍA y en la hoja del arma, las 54 armas largas muestran sus rieles: ARRIBA, SOBRE LA MIRA (sólo si la mira lo trae), 45° DERECHA, 45° IZQUIERDA, COSTADO IZQ., COSTADO DER. y ABAJO.
+  Al tocar uno, el arma gira para mostrarlo; se elige qué poner, y con ADELANTE y ATRÁS se corre de a un centímetro sobre una regla de puntos.
+- **Reglas** (`systems/actor/rieles.gd`): las miras van arriba, encima de otra con aumento o a 45°, nunca abajo ni a los costados. La linterna, abajo o a un costado. Una cosa por riel: si la linterna está de un lado, el láser va del otro o abajo.
+  Lo que alumbra queda siempre por delante de la mano y con el haz libre. Donde algo no va, la tarjeta dice ACÁ NO y por qué.
+- **Dónde hay apoyo se midió sobre la malla de cada arma** (`tools/piezas/rieles.py`), con el guardamanos de fábrica y con el de la conversión VEIL. La linterna abajo entra en 31 de las 54; en las demás no hay lugar delante de la mano.
+- **Segunda mira que se usa de verdad.** Botón 2.ª MIRA al apuntar: con la de 45° a la derecha se inclina el fusil a la izquierda sin soltarlo; con la de 45° a la izquierda se cambia de hombro. En 1.ª y en 3.ª persona, y en POR LA MIRA para verla antes.
+- **Mover y sacar es gratis; se paga sólo lo que no tenés.** Lo que ya tenías puesto sigue donde estaba.
+- **Dos piezas nuevas, con el proceso de todas** (`tools/armas`): el tramo de riel, 256 triángulos, y la placa a 45°, 420 (una mira tiene entre 336 y 1.967). Cinco versiones según la distancia, una sola lámina para las dos, y en los rivales no se dibujan a más de 24 m.
+- Pistolas y revólveres siguen como estaban.
+- **Se actualiza solo.** **Verificado en el contenedor** (`tests/rieles.tscn`: todas las armas, rieles y topes; 8.636 pares de piezas sin encimarse). **Sin probar en el Z2356.**
+
 ## 0.99.24 PREPARAR EQUIPO: nada tapa las casillas (28/12/2026)
 Dueño (con foto): «ese cartel no me deja tocar los objetos que están detrás, ponelo arriba. ¿Y dónde se saca el guilli?».
 - **El cartel de qué frena lo que llevás puesto pasó arriba**, al renglón del título. Tapaba NOCHE, GUILLI, INGLE y MOCHILA: la casilla para sacarse el guilli existía, pero no se podía tocar.

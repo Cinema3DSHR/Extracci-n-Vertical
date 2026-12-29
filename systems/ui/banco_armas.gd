@@ -2,7 +2,8 @@ extends HBoxContainer
 ## LA HOJA DEL ARMA: se toca el arma y acá está TODO lo de ella (dueño 28/12/2026: «me toco en la parte donde está el fusil, puedo elegir la munición, ahí mismo las piezas; no que tenga que
 ## adivinar de abajo y de arriba»). La misma en la extracción (PREPARAR EQUIPO) y en las partidas rápidas (MI EQUIPO). Izquierda: con cuál cambiarla. Dos solapas:
 ##   MUNICIÓN Y CARGADORES  a la derecha las balas (elegir y comprar); abajo del arma, en la extracción, sus cargadores (cargadores_ui.gd)
-##   PIEZAS                 sus lugares (mira, boca, cañón…), qué hay para cada uno y qué cambia. Tocar una pieza la prueba puesta; el botón la compra, la pone o la saca.
+##   PIEZAS                 sus rieles y partes (arriba, abajo, los costados, boca, cañón…), qué va en cada uno y qué cambia. Tocar una pieza la prueba puesta; el botón la compra, la pone o la
+##                          saca. Lo que está en un riel se corre con ADELANTE y ATRÁS (systems/actor/rieles.gd dice hasta dónde y por qué).
 ## Con un arma que todavía no es tuya (`nueva`) se arma ANTES de comprar, como en Black Veil: se tocan las piezas, se ve cómo queda y cuánto suma
 ## todo, y se compra sola o así. Al comprarla queda puesta y el banco sigue abierto.
 ## Sin class_name (paquete de código).
@@ -21,6 +22,8 @@ const VISOR := preload("res://systems/ui/visor_arma.gd")
 const MIRA := preload("res://systems/ui/por_la_mira.gd")
 const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
 const CUI := preload("res://systems/ui/cargadores_ui.gd")
+const RIU := preload("res://systems/ui/rieles_ui.gd")
+const RIE := preload("res://systems/actor/rieles.gd")
 const TIPOS := ["hp", "std", "fl", "tr", "in", "ap"]          ## por nivel
 
 var arma := ""
@@ -28,7 +31,8 @@ var rapida := false                  ## abierto desde MI EQUIPO de las partidas 
 var nueva := ""                      ## la que se está armando para comprar
 var lugar := "balas"                 ## «balas» = la primera solapa; si no, el lugar que se está viendo en PIEZAS
 var _ult_lugar := "mira"
-var _carro := {}                     ## {lugar: pieza} elegidas para la que se va a comprar
+var _carro := {}                     ## {lugar: pieza} elegidas para la que se va a comprar (y en qué riel va cada una)
+var _dice := ""                      ## lo último que contestaron las reglas de los rieles
 var _pie: VBoxContainer
 var _prueba := ""                    ## pieza que se está probando
 var _lista: VBoxContainer
@@ -108,6 +112,7 @@ func _ready() -> void:
 		b.pressed.connect(func():
 			_prueba = ""
 			_toco_lugar = false
+			_dice = ""
 			lugar = "balas" if q[0] == "balas" else _ult_lugar
 			refrescar())
 		_solapas.add_child(b)
@@ -117,8 +122,10 @@ func _ready() -> void:
 	_visor.toco.connect(func(q: String):
 		lugar = q
 		_prueba = ""
+		_dice = ""
 		_toco_lugar = true
 		refrescar())
+	_visor.corre.connect(func(k: int): _correr(func(pz: Dictionary, s: String) -> Dictionary: return RIE.ir(arma, pz, s, k)))
 	m.add_child(_visor)
 	if MIRA.se_puede():
 		var bm := K.boton("POR LA MIRA", "mira", Vector2(170, 52), "", 18)      # con lo que estés probando, sin comprarlo
@@ -185,6 +192,7 @@ func _panel() -> PanelContainer:
 func elegir(id: String) -> void:
 	arma = id
 	_prueba = ""
+	_dice = ""
 	refrescar()
 
 # ------------------------------------------------------------------------------------------------ dibujo
@@ -212,19 +220,25 @@ func refrescar() -> void:
 	_lista.add_child(bo)
 	var compra := _comprando()
 	var pz: Dictionary = _carro if compra else TIENDA.piezas(arma)
+	if lugar != "balas":
+		lugar = RIU.a_lugar(arma, pz, lugar)
 	var ver := pz.duplicate()
 	if _prueba != "":
-		if str(ver.get(lugar, "")) == _prueba:
+		if _prueba in RIU.hay(arma, pz, lugar):
 			_prueba = ""
 		else:
-			ver[lugar] = _prueba
-	ver = PZ.limpias(arma, ver)
+			var pr := RIU.poner(arma, pz, _prueba, lugar)
+			ver = pr.pz
+			_dice = str(pr.no) if str(pr.no) != "" else str(pr.aviso)
+	var lu: Array = RIU.lugares(arma, ver)
+	if lugar == "balas" and compra or (lugar != "balas" and not lugar in lu):
+		lugar = str(lu[0]) if not lu.is_empty() else "balas"
+	_visor.carteles = lugar != "balas"
+	_visor.con_regla = _prueba == ""                                  # mientras se prueba una pieza no hay nada que correr todavía
 	_mostrar(ver)
 	var st: Dictionary = Firearm.all_stats()[arma]
 	_tit.text = str(st.name).to_upper()
-	_tit2.text = "%s · %s · %s" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", ""))), "%d piezas puestas" % pz.size() if pz.size() != 1 else "1 pieza puesta"]
-	if lugar == "balas" and compra or (lugar != "balas" and not lugar in PZ.lugares(arma)):
-		lugar = str(PZ.lugares(arma)[0]) if not PZ.lugares(arma).is_empty() else "balas"
+	_tit2.text = "%s · %s · %s" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", ""))), "%d piezas puestas" % PZ.puestas(pz).size() if PZ.puestas(pz).size() != 1 else "1 pieza puesta"]
 	var en_balas := lugar == "balas"
 	if lugar != _op_de:                                    # otro lugar: la lista arranca de arriba
 		_op_de = lugar
@@ -247,7 +261,6 @@ func refrescar() -> void:
 	_llevar.add_theme_stylebox_override("normal", K.caja(Color(K.PIZARRA, 0.92) if puesta else K.FUERTE, 2, K.LINEA, 1 if puesta else 0))
 	for c in ["font_color", "icon_normal_color", "font_hover_color", "icon_hover_color"]:
 		_llevar.add_theme_color_override(c, K.TEXTO if puesta else K.NOCHE)
-	_visor.carteles = not en_balas
 	_lugares.visible = not en_balas
 	_cifras.visible = not en_balas or rapida
 	if _carg:
@@ -255,14 +268,18 @@ func refrescar() -> void:
 		_carg.arma = arma
 		_carg.refrescar()
 	if not en_balas:
-		for q in PZ.lugares(arma):
+		for q in lu:
+			if not RIU.es_riel(str(q)) and lu.find(q) > 0 and RIU.es_riel(str(lu[lu.find(q) - 1])):      # los rieles por un lado, las partes por el otro
+				var sp := Control.new()
+				sp.custom_minimum_size = Vector2(6, 0)
+				_lugares.add_child(sp)
 			_lugares.add_child(_chip(str(q), pz))
 	if _cifras.visible:
 		_poner_cifras({} if compra else pz, ver)
 	if compra:
 		_tit2.text = "%s · %s · armala antes de comprarla: tocá una pieza y mirá cómo queda" % [str(st.get("caliber", "")).trim_suffix(" postas"), Armory._cls_name(str(st.get("class", "")))]
 		_poner_pie(st)
-	_op.add_child(K.texto("QUÉ BALA USA" if lugar == "balas" else PZ.nombre_lugar(lugar), 22, K.FUERTE, 700))
+	_op.add_child(K.texto("QUÉ BALA USA" if lugar == "balas" else ("RIEL · " + RIU.nombre(lugar) if RIU.es_riel(lugar) else RIU.nombre(lugar)), 22, K.FUERTE, 700))
 	if lugar == "balas" and compra:
 		return
 	if lugar == "balas":
@@ -280,18 +297,59 @@ func refrescar() -> void:
 		return
 	if lugar == "carg" and not compra:
 		_op.add_child(_fila_resorte())
-	if lugar == "laser" and ver.has("laser"):
+	if RIU.es_riel(lugar):
+		_op.add_child(_ayuda(str(RIE.DICE[lugar])))
+	if _dice != "":
+		_op.add_child(_ayuda(_dice, K.FUERTE))
+	if _prueba == "" and RIU.se_corre(arma, pz, lugar) != "":
+		_op.add_child(_fila_correr(pz))
+	if ver.has("laser") and str(ver.laser) in RIU.hay(arma, ver, lugar):
 		_op.add_child(_fila_rayo(str(ver.laser)))
-	var op := PZ.para(arma, lugar)
-	if lugar == "mira2":
-		op = op.filter(func(i): return PZ.traba(pz, i) == "")
-		var ayu := K.texto("Con una mira de aumento va el punto rojo arriba; con un punto rojo, el aumento 3× atrás." if not op.is_empty() else "Primero poné una mira: prismática, tritio o variable para el punto rojo de arriba; punto rojo, holográfica o reflex para el aumento 3×.", 15, K.SUAVE, 500)
-		ayu.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_op.add_child(ayu)
+	var op := RIU.para(arma, lugar)
+	var hay := RIU.hay(arma, pz, lugar)
+	var orden := {"mira": 0, "mira2": 1, "abajo": 0, "laser": 1, "lado": 2}
 	var suyas: Array = TIENDA.propias(arma)
-	op.sort_custom(func(a, b): return [0 if str(pz.get(lugar, "")) == a else 1, 0 if a in suyas or Profile._stash_have("pz_" + a) > 0 else 1, int(PZ.ficha(a).precio)] < [0 if str(pz.get(lugar, "")) == b else 1, 0 if b in suyas or Profile._stash_have("pz_" + b) > 0 else 1, int(PZ.ficha(b).precio)])
+	op.sort_custom(func(a, b): return [0 if a in hay else 1, orden.get(str(PZ.ficha(a).s), 0), 0 if a in suyas or Profile._stash_have("pz_" + a) > 0 else 1, int(PZ.ficha(a).precio)] < [0 if b in hay else 1, orden.get(str(PZ.ficha(b).s), 0), 0 if b in suyas or Profile._stash_have("pz_" + b) > 0 else 1, int(PZ.ficha(b).precio)])
 	for i in op:
-		_op.add_child(_fila_pieza(str(i), str(pz.get(lugar, "")) == i))
+		_op.add_child(_fila_pieza(str(i), str(i) in hay, pz))
+
+func _ayuda(t: String, c := K.SUAVE) -> Label:
+	var a := K.texto(t, 15, c, 500)
+	a.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return a
+
+## Lo que está en el riel, un centímetro más adelante o más atrás. En el tope dice por qué no se puede más.
+func _correr(f: Callable) -> void:
+	var pz: Dictionary = _carro if _comprando() else TIENDA.piezas(arma)
+	var s := RIU.se_corre(arma, pz, lugar)
+	if s == "" or _prueba != "":
+		return
+	var r: Dictionary = f.call(pz, s)
+	_dice = str(r.no)
+	_toco_lugar = true
+	if _dice == "":
+		Sfx.play_ui("nf_pieza", -9.0)
+		if _comprando():
+			_carro = r.pz
+		else:
+			TIENDA.dejar(arma, r.pz)
+	refrescar()
+func _fila_correr(pz: Dictionary) -> Control:
+	var s := RIU.se_corre(arma, pz, lugar)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	for q in [["Adelante", "ADELANTE", -1], ["Atras", "ATRÁS", 1]]:
+		var b := K.boton(q[1], "", Vector2(0, 50), "", 18)
+		b.name = q[0]
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.modulate.a = 1.0 if str(RIE.mover(arma, pz, s, q[2]).no) == "" else 0.45
+		b.pressed.connect(func(): _correr(func(p: Dictionary, x: String) -> Dictionary: return RIE.mover(arma, p, x, q[2])))
+		h.add_child(b)
+	v.add_child(h)
+	v.add_child(K.texto("%s: %s" % [PZ.nombre(str(pz[s])), RIU.esta(pz, s).to_lower()], 15, K.TEXTO, 600))
+	return v
 
 func _puesta(id: String) -> bool:
 	return (id in [DOTACION.arma("primary"), DOTACION.arma("secondary")]) if rapida else (Profile.equipped.get("primary") == id or Profile.equipped.get("secondary") == id)
@@ -333,7 +391,7 @@ func _poner_pie(st: Dictionary) -> void:
 		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 func _comprar(pz: Dictionary) -> void:
 	var id := arma
-	COMPRAR.abrir(self, {"nom": str(Firearm.all_stats()[id].name), "txt": "Sola, sin piezas." if pz.is_empty() else "Con %d piezas puestas." % pz.size(), "e": {"t": "weapon", "id": id, "n": 1},
+	COMPRAR.abrir(self, {"nom": str(Firearm.all_stats()[id].name), "txt": "Sola, sin piezas." if pz.is_empty() else "Con %d piezas puestas." % PZ.puestas(pz).size(), "e": {"t": "weapon", "id": id, "n": 1},
 		"precio": Profile.weapon_price(id) if pz.is_empty() else TIENDA.precio_asi(id, pz), "hace": func(_n: int) -> bool: return _ya_comprada(id, pz)})
 func _ya_comprada(id: String, pz: Dictionary) -> bool:
 	if not TIENDA.comprar_asi(id, pz):
@@ -353,8 +411,8 @@ func _mostrar(pz: Dictionary) -> void:
 	_viendo = pz.duplicate()
 	_visor.lugar = lugar if _toco_lugar else ""
 	_visor.mostrar(arma, pz)
-	if _prueba != "" or (lugar in pz and _toco_lugar):                 # se acerca a lo que se está mirando
-		_visor.enfocar(lugar)
+	if _prueba != "" or ((RIU.es_riel(lugar) or lugar in pz) and _toco_lugar):                 # se acerca a lo que se está mirando
+		_visor.enfocar(lugar, 2.3 if RIU.es_riel(lugar) else 1.7)
 	else:
 		_visor.entera()
 var _vista := ""
@@ -369,8 +427,8 @@ func _chip(q: String, pz: Dictionary) -> Control:
 	var id := ""
 	if q == "balas":
 		id = "ammo:" + Ammo.item_id(arma, _bala())
-	elif pz.has(q):
-		id = "pz_" + str(pz[q])
+	elif not RIU.hay(arma, pz, q).is_empty():
+		id = "pz_" + str(RIU.hay(arma, pz, q)[-1])
 	c.draw.connect(func():
 		var r := Rect2(Vector2.ZERO, c.size)
 		if id != "":
@@ -379,12 +437,13 @@ func _chip(q: String, pz: Dictionary) -> Control:
 			c.draw_rect(r, Color(0.045, 0.058, 0.075, 0.9))
 			c.draw_rect(r.grow(-0.5), Color(0.30, 0.37, 0.44, 0.5), false, 1.0)
 			K.pinta(c, "+", Vector2(r.size.x * 0.5, 56), 30, Color(K.SUAVE, 0.55), 1, 500, false)
-		K.pinta(c, "BALAS" if q == "balas" else {"abajo": "AGARRE", "lado": "LUZ", "carg": "CARGADOR"}.get(q, PZ.nombre_lugar(q)), Vector2(6, 16), 13, K.TEXTO, 0, 600)
+		K.pinta(c, "BALAS" if q == "balas" else RIU.corto(q), Vector2(6, 16), 13 if K.letra(600).get_string_size(RIU.corto(q), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x < r.size.x - 8 else 11, K.TEXTO, 0, 600)
 		if on:
 			c.draw_rect(r.grow(-1.0), K.FUERTE, false, 2.0))
 	_tocable(c, func():
 		lugar = q
 		_prueba = ""
+		_dice = ""
 		_toco_lugar = true
 		refrescar())
 	return c
@@ -458,42 +517,58 @@ func _fila(ic: String, nom: String, txt: String, marca: String, bt: String, on: 
 	return p
 
 ## Cada arma lleva sus piezas: las que ya son de ésta se ponen y se sacan gratis; una suelta del depósito queda en ésta; comprarla es para ésta.
-func _fila_pieza(i: String, puesta: bool) -> Control:
+func _fila_pieza(i: String, puesta: bool, pz: Dictionary) -> Control:
 	var f := PZ.ficha(i)
+	var s := str(f.s)
+	var r := RIU.poner(arma, pz, i, lugar) if not puesta else {"no": ""}
+	var otro := RIU.en_otro(arma, pz, i, lugar)
+	var txt := str(r.no) if str(r.no) != "" else ("Ahora está %s. Moverla es gratis." % str(RIE.EN[otro]) if otro != "" else str(f.d))
 	if _comprando():
 		var pr0: int = TIENDA.cuesta(arma, i)
-		var va: bool = TIENDA.se_puede(arma, i)
+		var va: bool = TIENDA.se_puede(arma, i) and str(r.no) == ""
 		var cambia := func():
 			if puesta:
-				_carro.erase(lugar)
+				var q := RIU.sacar(arma, _carro, s)
+				_carro = q.pz
+				_dice = str(q.aviso)
 			elif va:
-				_carro[lugar] = i
+				_carro = r.pz
+				_dice = str(r.aviso)
 			_toco_lugar = true
 			refrescar()
-		return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else "NIVEL %d" % int(f.tier), "SACAR" if puesta else ("SE VENDE DESDE EL NIVEL %d" % TIENDA.nivel_pide("pz_" + i) if not va
-			else ("PONER · YA LA TENÉS" if pr0 == 0 else "PONER · +%s CR" % Armory._fmt(pr0))), puesta, puesta or va, false, cambia, cambia)
+		return _fila("pz_" + i, str(f.n), txt, "PUESTA" if puesta else "NIVEL %d" % int(f.tier), "SACAR" if puesta else ("ACÁ NO" if str(r.no) != "" else ("SE VENDE DESDE EL NIVEL %d" % TIENDA.nivel_pide("pz_" + i) if not va
+			else ("PASARLA ACÁ" if otro != "" else ("PONER · YA LA TENÉS" if pr0 == 0 else "PONER · +%s CR" % Armory._fmt(pr0))))), puesta, puesta or va, false, cambia, cambia)
 	var suya: bool = i in TIENDA.propias(arma)
 	var hay := Profile._stash_have("pz_" + i)
 	var pr: int = TIENDA.precio("pz_" + i)
 	var niv: int = TIENDA.nivel_pide("pz_" + i)
 	var no: bool = Progression.level() < niv
-	var bt := "SACAR" if puesta else ("PONER" if suya else ("PONER LA SUELTA · QUEDA EN ESTA ARMA" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR · %s CR" % Armory._fmt(pr))))
-	return _fila("pz_" + i, str(f.n), str(f.d), "PUESTA" if puesta else ("DE ESTA ARMA" if suya else ("SUELTAS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier))), bt, puesta or _prueba == i, puesta or suya or hay > 0 or (Profile.credits >= pr and not no), not puesta and (suya or hay > 0),
+	var bt := "SACAR" if puesta else ("ACÁ NO" if str(r.no) != "" else ("PASARLA ACÁ" if otro != "" else ("PONER" if suya else ("PONER LA SUELTA · QUEDA EN ESTA ARMA" if hay > 0 else ("SE VENDE DESDE EL NIVEL %d" % niv if no else "COMPRAR · %s CR" % Armory._fmt(pr))))))
+	return _fila("pz_" + i, str(f.n), txt, "PUESTA" if puesta else ("DE ESTA ARMA" if suya else ("SUELTAS %d" % hay if hay > 0 else "NIVEL %d" % int(f.tier))), bt, puesta or _prueba == i,
+		puesta or (str(r.no) == "" and (suya or hay > 0 or (Profile.credits >= pr and not no))), not puesta and str(r.no) == "" and (suya or hay > 0),
 		func():
-			_prueba = "" if puesta or _prueba == i else i
+			_prueba = "" if puesta or _prueba == i or str(r.no) != "" else i
+			_dice = str(r.no)
 			_toco_lugar = true
 			refrescar(),
 		func():
 			_prueba = ""
+			_toco_lugar = true
 			if puesta:
-				TIENDA.desmontar(arma, lugar)
+				var q := RIU.sacar(arma, TIENDA.piezas(arma), s)
+				_dice = str(q.aviso)
+				TIENDA.dejar(arma, q.pz)
 			elif suya or hay > 0:
-				TIENDA.montar(arma, i)
+				_dice = str(r.aviso)
+				TIENDA.dejar(arma, r.pz)
 			else:
 				COMPRAR.abrir(self, {"nom": str(f.n), "txt": "Queda puesta en tu %s." % str(Firearm.all_stats()[arma].name), "e": {"t": "supply", "id": "pz_" + i, "n": 1}, "precio": pr,
-					"hace": func(_n: int) -> bool: return TIENDA.comprar_para(arma, i)})
+					"hace": func(_n: int) -> bool:
+						_dice = str(r.aviso)
+						return TIENDA.comprar_piezas(arma, r.pz)})
 				return
-			Sfx.play_ui("nf_pieza", -5.0))
+			Sfx.play_ui("nf_pieza", -5.0)
+			refrescar())
 
 func _bala() -> String:
 	return DOTACION.bala(arma, false) if rapida else Profile.ammo_type(arma)

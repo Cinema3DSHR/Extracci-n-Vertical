@@ -4,6 +4,7 @@ extends RefCounted
 
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const RI := preload("res://systems/actor/rieles.gd")
 const REFUGIO := preload("res://systems/modes/refugio.gd")
 const NUEVOS := {"torniquete": 60, "analgesico": 80, "placa_rep": 240, "inj_stamina": 110}
 ## Lo que se cobra solo al extraer; lo demás va al alijo: se vende o se cambia (TRUEQUE).
@@ -190,7 +191,7 @@ static func piezas(arma: String) -> Dictionary:
 	var g: Dictionary = Profile.selected.get("pz:" + arma, {})
 	var pz := PZ.limpias(arma, g)
 	var suyas: Array = Profile.selected.get("pzt:" + arma, [])                  # las guardadas con ella que dejaron de ir en esta arma (0.99.13), también al alijo
-	var fuera := suyas.filter(func(i): return not PZ.ficha(str(i)).is_empty() and not PZ.admite(arma, str(i)) and not str(i).begins_with("laser"))
+	var fuera := suyas.filter(func(i): return not PZ.ficha(str(i)).is_empty() and not PZ.le_va(arma, str(i)) and not str(i).begins_with("laser"))
 	if not fuera.is_empty():
 		for i in fuera:
 			if not i in g.values():
@@ -209,13 +210,13 @@ static func _fijar(arma: String, pz: Dictionary) -> void:
 		Profile.selected.erase("pz:" + arma)
 	else:
 		Profile.selected["pz:" + arma] = pz
-	for l in pz:
-		es_de(arma, str(pz[l]))
+	for i in PZ.puestas(pz):
+		es_de(arma, str(i))
 
 ## Todas las piezas de esa arma (las puestas también).
 static func propias(arma: String) -> Array:
-	var o: Array = (Profile.selected.get("pzt:" + arma, []) as Array).filter(func(i): return not PZ.ficha(str(i)).is_empty() and PZ.admite(arma, str(i)))
-	for i in piezas(arma).values():
+	var o: Array = (Profile.selected.get("pzt:" + arma, []) as Array).filter(func(i): return not PZ.ficha(str(i)).is_empty() and PZ.le_va(arma, str(i)))
+	for i in PZ.puestas(piezas(arma)):
 		if not i in o:
 			o.append(i)
 	return o
@@ -235,34 +236,53 @@ static func perder(arma: String, puestas: Array) -> void:
 	else:
 		Profile.selected["pzt:" + arma] = l
 
-## Pone una pieza: propia del arma (gratis) o suelta del alijo (queda de esta arma). La que estaba se guarda con el arma.
+## Pone una pieza en su lugar natural: propia del arma (gratis) o suelta del alijo (queda de esta arma). La que estaba se guarda con el arma.
 static func montar(arma: String, pieza: String) -> bool:
 	REJ.al_dia()
-	if not PZ.admite(arma, pieza) or PZ.traba(piezas(arma), pieza) != "":
+	var r := RI.natural(arma, piezas(arma), pieza)
+	return str(r.no) == "" and dejar(arma, r.pz)
+## Deja el arma con esas piezas, cada una en su riel (systems/actor/rieles.gd). Todas tienen que ser de ella o estar sueltas en el alijo: no cobra nada.
+static func dejar(arma: String, pz: Dictionary) -> bool:
+	REJ.al_dia()
+	pz = PZ.limpias(arma, pz)
+	var antes := piezas(arma)
+	var mias := propias(arma)
+	var sueltas := PZ.puestas(pz).filter(func(i): return not i in mias)
+	if sueltas.any(func(i): return Profile._stash_have("pz_" + str(i)) < 1):
 		return false
-	var pz := piezas(arma)
-	if not pieza in propias(arma):
-		if Profile._stash_have("pz_" + pieza) < 1:
-			return false
-		Profile._stash_take("pz_" + pieza, 1)
-	for i in pz.values():
+	for i in sueltas:
+		Profile._stash_take("pz_" + str(i), 1)
+	for i in PZ.puestas(antes):
 		es_de(arma, str(i))
-	var l := str(PZ.ficha(pieza).s)
-	pz[l] = pieza
-	if l == "laser":
+	if pz.has("laser") and str(pz.laser) != str(antes.get("laser", "")):
 		Settings.laser = true                           # recién puesto, prendido
-	_fijar(arma, PZ.limpias(arma, pz))                  # si cambió la mira y la segunda ya no va, queda guardada con el arma
+	_fijar(arma, pz)                                    # si cambió la mira y la segunda ya no va, queda guardada con el arma
 	_listo()
 	return true
-## Comprarla para un arma y dejarla puesta: no pasa por el alijo.
-static func comprar_para(arma: String, pieza: String) -> bool:
-	var id := "pz_" + pieza
-	var p := precio(id)
-	if p <= 0 or Profile.credits < p or Progression.level() < nivel_pide(id) or not PZ.admite(arma, pieza) or pieza in propias(arma):
+## Comprar lo que falte de ese conjunto y dejarlo puesto: no pasa por el alijo. Todo o nada.
+static func comprar_piezas(arma: String, pz: Dictionary) -> bool:
+	pz = PZ.limpias(arma, pz)
+	var l := PZ.puestas(pz)
+	var v := 0
+	for i in l:
+		v += cuesta(arma, str(i))
+	if Profile.credits < v or not l.all(func(i): return se_puede(arma, str(i))):
 		return false
-	Profile.credits -= p
+	Profile.credits -= v
+	for i in l:
+		if cuesta(arma, str(i)) > 0:
+			es_de(arma, str(i))
+	return dejar(arma, pz)
+## Comprar una sola para un arma y dejarla puesta.
+static func comprar_para(arma: String, pieza: String) -> bool:
+	if precio("pz_" + pieza) <= 0 or pieza in propias(arma) or Profile.credits < precio("pz_" + pieza) or Progression.level() < nivel_pide("pz_" + pieza):
+		return false
+	var r := RI.natural(arma, piezas(arma), pieza)
+	if str(r.no) != "":
+		return false
+	Profile.credits -= precio("pz_" + pieza)
 	es_de(arma, pieza)
-	return montar(arma, pieza)
+	return dejar(arma, r.pz)
 ## COMPRARLA YA EQUIPADA (dueño 25/12/2026: «revisá cómo hace Black Veil para comprar armas equipadas en el momento»): en el banco se arma antes de pagar y se
 ## compra todo junto. `RECOM` = lo que se propone para cada tipo de arma, lo que más se nota primero y, por lugar, de lo mejor a lo más barato.
 const RECOM := {
@@ -276,7 +296,7 @@ const RECOM := {
 static func cuesta(arma: String, pieza: String) -> int:
 	return 0 if pieza in propias(arma) or Profile._stash_have("pz_" + pieza) > 0 else precio("pz_" + pieza)
 static func se_puede(arma: String, pieza: String) -> bool:
-	return PZ.admite(arma, pieza) and (cuesta(arma, pieza) == 0 or Progression.level() >= nivel_pide("pz_" + pieza))
+	return PZ.le_va(arma, pieza) and (cuesta(arma, pieza) == 0 or Progression.level() >= nivel_pide("pz_" + pieza))
 static func recomendada(arma: String, plata: int) -> Dictionary:
 	var o := {}
 	for l in RECOM.get(str(Firearm.all_stats()[arma].get("class", "rifle")), []):
@@ -288,22 +308,14 @@ static func recomendada(arma: String, plata: int) -> Dictionary:
 	return o
 static func precio_asi(arma: String, pz: Dictionary) -> int:
 	var v := Profile.weapon_price(arma)
-	for l in pz:
-		v += cuesta(arma, str(pz[l]))
+	for i in PZ.puestas(pz):
+		v += cuesta(arma, str(i))
 	return v
 ## Compra el arma con esas piezas puestas. Falso si no alcanza, no hay lugar o alguna no se puede: no se cobra nada.
 static func comprar_asi(arma: String, pz: Dictionary) -> bool:
-	if Profile.credits < precio_asi(arma, pz) or not pz.values().all(func(i): return se_puede(arma, str(i))) or not Profile.buy_weapon(arma):
+	if Profile.credits < precio_asi(arma, pz) or not PZ.puestas(pz).all(func(i): return se_puede(arma, str(i))) or not Profile.buy_weapon(arma):
 		return false
-	for l in pz:
-		if cuesta(arma, str(pz[l])) == 0:
-			montar(arma, str(pz[l]))
-		else:
-			comprar_para(arma, str(pz[l]))
-	for i in piezas(arma).keys():                       # una que ya tenía de antes y en esta compra no se eligió queda guardada con el arma
-		if not pz.has(i):
-			desmontar(arma, i)
-	return true
+	return comprar_piezas(arma, pz)                     # una que ya tenía de antes y en esta compra no se eligió queda guardada con el arma
 static func desmontar(arma: String, lugar: String) -> bool:
 	REJ.al_dia()
 	var pz := piezas(arma)

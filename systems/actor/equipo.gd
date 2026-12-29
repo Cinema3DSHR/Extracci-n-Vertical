@@ -172,7 +172,7 @@ static func objeto(id: String, primera := false) -> MeshInstance3D:
 			var m := ShaderMaterial.new()
 			m.shader = sh
 			for q in ["c", "n"]:
-				m.set_shader_parameter("tex_" + q, load(dir + "o_%s_%s.webp" % [id, q]))
+				m.set_shader_parameter("tex_" + q, load(dir + "o_%s_%s.webp" % ["mont45" if id == "tramo" else id, q]))      # el tramo de riel y la placa a 45° comparten la lámina
 			ms.append(m)
 		_obj[id] = [DET.con(mi.mesh, "o_%s/%s" % [id, mi.name]), ms, mi.mesh, "o_%s/%s" % [id, mi.name], {}]
 		e.free()

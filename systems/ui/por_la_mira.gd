@@ -13,7 +13,7 @@ const LEJOS := [10, 25, 50, 100]
 const OJO := 1.62
 
 class Ojo extends Camera3D:
-	var _lejos := 25.0                      ## lo que el juego mide al empezar a apuntar: decide el aumento de las variables y las dobles
+	var _lejos := 25.0                      ## lo que el juego mide al empezar a apuntar: decide el aumento de las variables y con cuál de las dos miras se apunta (PZ.elige)
 
 var arma := ""
 var piezas := {}
@@ -28,6 +28,8 @@ var _apunta := true
 var _giro := Vector2.ZERO
 var _giro_a := Vector2.ZERO
 var _b_ap: Button
+var _b_2: Button                             ## con dos miras: pasar a la otra
+var _orden := -1
 var _bot := {}
 var _dato: Label
 
@@ -114,6 +116,11 @@ func _ready() -> void:
 		_apunta = not _apunta
 		_b_ap.text = "  BAJAR EL ARMA" if _apunta else "  APUNTAR")
 	h.add_child(_b_ap)
+	if PZ.tiene_dos(w):
+		_b_2 = K.boton("2.ª MIRA", "mira", Vector2(200, 56), "", 20)
+		_b_2.name = "Segunda"
+		_b_2.pressed.connect(_otra)
+		h.add_child(_b_2)
 	poner_a(metros)
 
 func _notification(q: int) -> void:
@@ -129,13 +136,22 @@ func _actor(p: Vector3, eq: int):
 	a.global_position = p
 	return a
 
-func poner_a(m: int) -> void:
+## La otra mira. La de 45° izquierda sólo se usa con el fusil en el hombro izquierdo: cambia de hombro, como en la partida.
+func _otra() -> void:
+	_orden = 0 if PZ.con_segunda(PZ.mira_de(_yo.weapon()), _cam._lejos) else 1
+	_yo.shoulder_left = _orden == 1 and PZ.canto(_yo.weapon()) < 0.0
+	poner_a(metros, true)
+
+func poner_a(m: int, elegida := false) -> void:
+	if not elegida:                                      # otra distancia: vuelve a elegir sola
+		_orden = -1
+		_yo.shoulder_left = false
 	metros = m
 	_el.global_position = Vector3(0, 0.05, -m)
 	_el.reset_physics_interpolation()
 	if _el.get("_yaw") != null:
 		_el._yaw = PI
-	_cam._lejos = float(m)
+	_cam._lejos = PZ.elige(_yo.weapon(), float(m), _orden, -1.0 if _yo.shoulder_left else 1.0)
 	_giro_a = Vector2(0, -atan(0.34 / float(m)))         # al pecho
 	_giro = _giro_a
 	_br.apuntar = 0.0                                    # las dobles eligen con cuál se mira al empezar a apuntar
@@ -143,8 +159,14 @@ func poner_a(m: int) -> void:
 	for q in _bot:
 		_bot[q].add_theme_stylebox_override("normal", K.caja(Color(K.FUERTE, 0.28) if q == m else Color(K.PIZARRA, 0.92), 8, K.FUERTE if q == m else K.LINEA, 1))
 	var f: Dictionary = PZ.mira_de(_yo.weapon())
-	var au: float = PZ.aumento(_yo.weapon(), true, float(m))
-	_dato.text = "%s  ·  %s  ·  rival a %d m" % [str(f.get("n", "Mira de fábrica")), "aumenta %s×" % str(snappedf(au, 0.1)).trim_suffix(".0").replace(".", ",") if au > 1.0 else "sin aumento", m]
+	var au: float = PZ.aumento(_yo.weapon(), true, _cam._lejos)
+	var seg := PZ.con_segunda(f, _cam._lejos)
+	var nom := str(f.get("n", "Mira de fábrica"))
+	if seg and _orden == 1 or seg and PZ.ficha(str(PZ.de(_yo.weapon()).get("mira2", ""))).get("va", "") == "lente":
+		nom = PZ.nombre(str(PZ.de(_yo.weapon()).mira2)) + {0.0: "", 1.0: " a 45°, inclinando el fusil", -1.0: " a 45°, del hombro izquierdo"}[PZ.canto(_yo.weapon())]
+	if _b_2 != null:
+		_b_2.text = "  VOLVER A LA 1.ª" if seg else "  2.ª MIRA"
+	_dato.text = "%s  ·  %s  ·  rival a %d m" % [nom, "aumenta %s×" % str(snappedf(au, 0.1)).trim_suffix(".0").replace(".", ",") if au > 1.0 else "sin aumento", m]
 
 ## La térmica y la nocturna reciben los cuerpos como en la partida (systems/torre/luz_viva.gd).
 func _calor() -> void:

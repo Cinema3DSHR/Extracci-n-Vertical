@@ -29,12 +29,19 @@ static func P():
 
 # ------------------------------------------------------------------------------------------------ lo que viaja con el arma
 
+static var _leidos := {}
+## Sólo para leer: el que lo vaya a cambiar, que lo duplique.
 static func leer(t) -> Dictionary:
+	if _leidos.has(t):
+		return _leidos[t]
 	var r := {}
 	for q in str(t).split(",", false):
 		var a: PackedStringArray = str(q).split(".")
 		if a.size() == 3:
 			r[a[0]] = [a[1], int(a[2])]
+	if _leidos.size() > 400:
+		_leidos.clear()
+	_leidos[t] = r
 	return r
 static func escribir(d: Dictionary) -> String:
 	var l := []
@@ -136,7 +143,7 @@ static func _cero(arma: String, pz: Dictionary, riel: String, l: Array) -> int:
 	return b
 
 ## ¿Entra el aparato en el lugar i? {z, vuela (cuánto asoma por delante de su riel), mano (cuánto retrocede la mano)} o {por: "mano" | "boca" | "riel"}
-static func _entra(arma: String, pz: Dictionary, s: String, riel: String, l: Array, i: int) -> Dictionary:
+static func _entra(arma: String, pz: Dictionary, s: String, riel: String, l: Array, i: int, cero := -1) -> Dictionary:
 	if i < 0 or i >= (l[1] as Array).size() or l[1][i] == null:
 		return {"por": "riel"}
 	var e := _largo(str(pz[s]))
@@ -144,7 +151,7 @@ static func _entra(arma: String, pz: Dictionary, s: String, riel: String, l: Arr
 	var abajo := riel == "aba"
 	var falta := z + float(e[1]) - _mano(arma, pz, abajo)
 	var r := {"z": z, "vuela": 0.0, "mano": 0.0}
-	var fijo: bool = not abajo and i == _cero(arma, pz, riel, l)      # el de siempre va siempre
+	var fijo: bool = not abajo and i == (cero if cero >= 0 else _cero(arma, pz, riel, l))      # el de siempre va siempre
 	if falta > 0.0 and not fijo:
 		if not abajo:
 			return {"por": "mano"}
@@ -208,7 +215,17 @@ static func paso(arma: String, pz: Dictionary, s: String, riel: String, k: int) 
 		"riel": return "Ahí se termina el riel"
 	return ""
 static func pasos(arma: String, pz: Dictionary, s: String, riel: String) -> Array:
-	return range(-60, 61).filter(func(k: int) -> bool: return paso(arma, pz, s, riel, k) == "")
+	if riel == "enc":
+		return [0]
+	if s in ["mira", "mira2"]:
+		var arr := _arriba(arma, pz)
+		var n := int((float(arr[1]) - float(arr[0])) / PASO) + 1
+		return range(-n, n + 1).filter(func(k: int) -> bool: return paso(arma, pz, s, riel, k) == "")
+	var l := _lista(arma, pz, riel, s)
+	if l.is_empty():
+		return []
+	var c := _cero(arma, pz, riel, l)
+	return range((l[1] as Array).size()).filter(func(i: int) -> bool: return l[1][i] != null and not _entra(arma, pz, s, riel, l, i, c).has("por")).map(func(i: int) -> int: return i - c)
 static func _cerca(l: Array, k: int) -> int:
 	var b: int = l[0]
 	for q in l:
@@ -267,7 +284,7 @@ static func poner(arma: String, pz: Dictionary, id: String, riel: String) -> Dic
 	if s == "lado" and riel in ["arr", "enc", "dd", "di"]:
 		return no.call("La linterna va abajo o a un costado: arriba alumbraría la mira")
 	var q := pz.duplicate()
-	var d := puesto(pz)
+	var d := puesto(pz).duplicate()
 	var aviso := ""
 	match s:
 		"mira":
@@ -392,6 +409,25 @@ static func _placa_libre(arma: String, pz: Dictionary, riel: String) -> String:
 	var op := pasos(arma, pz, "mira2", riel)
 	return "" if op.is_empty() else str(_cerca(op, 1 if P().ficha(str(pz.mira)).has("lente") else -1))
 
+## Poner una pieza sin elegir riel (desde el depósito, la mochila o un cuerpo): va a su lugar natural. {pz, aviso, no}
+static func natural(arma: String, pz: Dictionary, id: String) -> Dictionary:
+	var p = P()
+	var f: Dictionary = p.ficha(id)
+	var s := str(f.get("s", ""))
+	if tiene(arma):
+		if s == "mira":
+			return poner(arma, pz, id, "arr")
+		if s == "mira2":
+			return poner(arma, pz, id, "arr" if str(f.va) == "punto" else ("enc" if p.ficha(str(pz.get("mira", ""))).has("lomo") else "dd"))
+		if s == "abajo":
+			return poner(arma, pz, id, "aba")
+		if s == "laser" and not p.admite(arma, id):
+			return poner(arma, pz, id, "enc")
+	var no: String = p.traba(pz, id)
+	if no != "" or not p.admite(arma, id):
+		return {"pz": pz, "aviso": "", "no": no if no != "" else "Esa pieza no va en esta arma"}
+	return {"pz": p.limpias(arma, pz.merged({s: id}, true)), "aviso": "", "no": ""}
+
 ## Un centímetro (o el lugar siguiente) para adelante (−1) o para atrás (+1). {pz, no}
 static func mover(arma: String, pz: Dictionary, s: String, dir: int) -> Dictionary:
 	var riel := donde(arma, pz, s)
@@ -399,12 +435,20 @@ static func mover(arma: String, pz: Dictionary, s: String, dir: int) -> Dictiona
 		return {"pz": pz, "no": "La empuñadura va donde llega tu mano"}
 	if s == "mira2" and str(P().ficha(str(pz.mira2)).va) == "punto":
 		return {"pz": pz, "no": "Va pegado al punto rojo: corré la mira"}
-	var d := puesto(pz)
+	var d := puesto(pz).duplicate()
 	var k := int(d.get(s, ["", 0])[1])
 	var op := pasos(arma, pz, s, riel).filter(func(q: int) -> bool: return q * dir > k * dir)
 	if op.is_empty():
 		return {"pz": pz, "no": paso(arma, pz, s, riel, k + dir)}
-	d[s] = ["" if s == "mira" else riel, _cerca(op, k)]
+	return ir(arma, pz, s, _cerca(op, k))
+## Directo a un paso (el puntito que se tocó en el visor). {pz, no}
+static func ir(arma: String, pz: Dictionary, s: String, k: int) -> Dictionary:
+	var riel := donde(arma, pz, s)
+	var no := paso(arma, pz, s, riel, k)
+	if no != "":
+		return {"pz": pz, "no": no}
+	var d := puesto(pz).duplicate()
+	d[s] = ["" if s == "mira" else riel, k]
 	var q := pz.duplicate()
 	q["rieles"] = escribir(d)
 	if s == "mira" and donde(arma, q, "mira2") in ["dd", "di"] and pasos(arma, q, "mira2", donde(arma, q, "mira2")).is_empty():
@@ -416,6 +460,30 @@ static func por_riel(s: String) -> bool:
 	return s in ["mira", "mira2", "laser", "lado", "abajo"]
 
 # ------------------------------------------------------------------------------------------------ dónde se dibuja
+
+## Dónde está el lugar `k` de ese riel, en el espacio del arma (los carteles y los puntitos del visor). null = no tiene.
+static func punto(arma: String, pz: Dictionary, riel: String, k = null) -> Variant:
+	var m: Dictionary = P().montaje(arma, pz)
+	if not m.has("riel"):
+		return null
+	var arriba := float(m.riel[0]) + (0.0086 if int(m.riel[3]) == 0 else 0.0)
+	var f: Dictionary = P().ficha(str(pz.get("mira", "")))
+	match riel:
+		"arr": return Vector3(0, arriba, float(m.mira_z) + int(k) * PASO if k != null else z_mira(arma, pz))
+		"enc": return Vector3(0, arriba + float(f.lomo[0]), z_mira(arma, pz) + float(f.lomo[1])) if f.has("lomo") else null
+		"dd", "di":
+			var sg := 1.0 if riel == "dd" else -1.0
+			var z := z_placa(arma, pz, int(k)) if k != null else (z_placa(arma, pz, int(puesto(pz).mira2[1])) if donde(arma, pz, "mira2") == riel else z_mira(arma, pz) - float(_largo(str(pz.get("mira", "")))[0]) - PLACA)
+			return Vector3(CARA45.x * sg, arriba + CARA45.y, z)
+	var s := "lado" if donde(arma, pz, "lado") == riel else ("laser" if donde(arma, pz, "laser") == riel else "")
+	var l := _lista(arma, pz, riel, s if s != "" else "laser")
+	if l.is_empty():
+		return null
+	var c := _cero(arma, pz, riel, l)
+	var i := c + (int(k) if k != null else int(puesto(pz).get(s, ["", 0])[1]))
+	if i < 0 or i >= (l[1] as Array).size() or l[1][i] == null:
+		i = c
+	return Vector3(0, float(l[1][i]), _z(l, i)) if riel == "aba" else Vector3(float(l[1][i]), float(l[2]), _z(l, i))
 
 const GIRO := {"der": 0.0, "enc": PI * 0.5, "izq": PI, "aba": -PI * 0.5}      ## para dónde sale cada riel
 ## [giro de la pieza en su modelo, dónde nace la luz o el rayo: afuera, de costado, z]
@@ -448,7 +516,7 @@ static func encima(pz: Dictionary, lomo: Vector3) -> Dictionary:
 static func corre_mano(arma: String, pz: Dictionary) -> float:
 	if pz.has("abajo") or pz.has("kit") or not pz.has("rieles"):
 		return 0.0
-	var d := puesto(pz)
+	var d := puesto(pz).duplicate()
 	for s in LADOS:
 		if d.has(s) and str(d[s][0]) == "aba" and pz.has(s):
 			var l := _lista(arma, pz, "aba", s)

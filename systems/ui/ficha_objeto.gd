@@ -123,7 +123,7 @@ static func datos(e: Dictionary) -> Array:
 		var pz := PZ.de_id(id)
 		var s := PZ.cifras(ar, pz)
 		return [str(Firearm.all_stats()[ar].name) + (" NEGRA" if PZ.es_negra(id) else ""), "%s · %d de daño · %d tiros · patada %.1f°" % [str(s.get("caliber", "")), int(s.damage), int(s.mag), float(s.recoil)],
-			" · ".join(pz.values().map(func(i): return PZ.nombre(i))) if not pz.is_empty() else "Sin piezas: se le ponen en ARMAS."]
+			" · ".join(PZ.puestas(pz).map(func(i): return PZ.nombre(i))) if not pz.is_empty() else "Sin piezas: se le ponen en ARMAS."]
 	if id.begins_with("eq_"):
 		var g := Gear.def(id.substr(3).get_slice("@", 0))
 		if "@" in id:

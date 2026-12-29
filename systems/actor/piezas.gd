@@ -136,6 +136,13 @@ static func admite(arma: String, id: String) -> bool:
 		"edicion": return true
 	return false
 
+## Las piezas puestas, sin los datos del riel.
+static func puestas(pz: Dictionary) -> Array:
+	return RI.solo(pz).values()
+## Le sirve a esa arma, aunque sea sólo en un riel especial: el láser chico, arriba de una mira larga.
+static func le_va(arma: String, id: String) -> bool:
+	return admite(arma, id) or (id == "laser_s" and RI.tiene(arma) and id in RI.catalogo(arma, "enc"))
+
 static func lugares(arma: String) -> Array:
 	return LUGARES.filter(func(l: String) -> bool: return ids().any(func(i: String) -> bool: return str(ficha(i).s) == l and admite(arma, i)))
 static func para(arma: String, lugar: String) -> Array:

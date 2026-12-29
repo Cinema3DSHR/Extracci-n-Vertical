@@ -8,6 +8,7 @@ extends RefCounted
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
+const RI := preload("res://systems/actor/rieles.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
@@ -294,10 +295,10 @@ static func _arma_a_casa(id: String, r: Dictionary) -> void:
 		return
 	var v := int(Profile.weapon_price(wid) * 0.4)
 	var negra := false
-	for l in pz:
-		if not TIENDA.es_de(wid, str(pz[l])):
-			v += int(int(PZ.ficha(str(pz[l])).precio) * 0.4)
-		elif str(pz[l]) == PZ.NEGRA:                            # la que tenías pasa a ser NEGRA
+	for i in PZ.puestas(pz):
+		if not TIENDA.es_de(wid, str(i)):
+			v += int(int(PZ.ficha(str(i)).precio) * 0.4)
+		elif str(i) == PZ.NEGRA:                            # la que tenías pasa a ser NEGRA
 			TIENDA._fijar(wid, TIENDA.piezas(wid).merged({"edicion": PZ.NEGRA}, true))
 			r.armas.append(str(Firearm.all_stats()[wid].name) + " NEGRA")
 			negra = true
@@ -398,7 +399,7 @@ const BASICAS := ["m4a1", "m1911"]
 static func _perder_arma(e: String, r: Dictionary) -> void:
 	if not e in BASICAS:
 		Profile.owned.erase(e)
-	var puestas: Array = TIENDA.piezas(e).values()
+	var puestas: Array = PZ.puestas(TIENDA.piezas(e))
 	if not e in BASICAS or not puestas.is_empty():
 		r.perdido.append(str(Firearm.all_stats()[e].name))
 	TIENDA.perder(e, puestas)
@@ -426,41 +427,42 @@ static func montar(a, lugar: String, pieza: String) -> String:
 	var w: Firearm = a.weapons.get(lugar)
 	var id := "pz_" + pieza
 	var suya: bool = pieza in guardadas(w)
-	if w == null or (not suya and a.inventory.count(id) < 1) or not PZ.admite(w.id, pieza):
+	if w == null or (not suya and a.inventory.count(id) < 1) or not PZ.le_va(w.id, pieza):
 		return "Esa pieza no va en esta arma"
-	var pz := PZ.de(w).duplicate()
-	var l := str(PZ.ficha(pieza).s)
-	if PZ.traba(pz, pieza) != "":
-		return PZ.traba(pz, pieza)
+	var antes := PZ.de(w)
+	var r := RI.natural(w.id, antes, pieza)                       # cada cosa a su riel (systems/actor/rieles.gd); si algo se tuvo que correr, lo dice
+	if str(r.no) != "":
+		return str(r.no)
 	if suya:
 		w.set_meta("guardadas", guardadas(w).filter(func(i): return i != pieza))
 	else:
 		a.inventory.remove(id, 1)
-	if pz.has(l) and str(pz[l]) != pieza:
-		_guardar_en(w, str(pz[l]))
-	pz[l] = pieza
-	_segunda(a, w, pz)
+	var pz: Dictionary = r.pz
+	if antes.has(str(PZ.ficha(pieza).s)):
+		_guardar_en(w, str(antes[str(PZ.ficha(pieza).s)]))
+	_sobran(a, w, antes, pz, str(antes.get(str(PZ.ficha(pieza).s), "")))
 	_con_piezas(a, w, pz)
-	return "%s: %s" % [str(w.stats.get("name", w.id)), PZ.nombre(pieza)]
+	return "%s: %s%s" % [str(w.stats.get("name", w.id)), PZ.nombre(pieza), ". " + str(r.aviso) if str(r.aviso) != "" else ""]
 static func desmontar(a, lugar: String, l: String) -> String:
 	var w: Firearm = a.weapons.get(lugar)
 	if w == null or not PZ.de(w).has(l):
 		return ""
-	var pz := PZ.de(w).duplicate()
-	var id := str(pz[l])
+	var antes := PZ.de(w)
+	var id := str(antes[l])
+	var pz := antes.duplicate()
 	pz.erase(l)
-	_segunda(a, w, pz)
+	pz = PZ.limpias(w.id, pz)
 	var suelta: bool = guardar(a, "pz_" + id, 1) == 0              # suelta en la mochila, para usarla en cualquier otra; si no entra, sigue con el arma
 	if not suelta:
 		_guardar_en(w, id)
+	_sobran(a, w, antes, pz, id)
 	_con_piezas(a, w, pz)
 	return "Sacaste: %s%s" % [PZ.nombre(id), "" if suelta else " (queda con el arma: no hay lugar)"]
-## Cambió la mira y la segunda ya no va con ella: queda suelta en la mochila (o con el arma, si no entra).
-static func _segunda(a, w: Firearm, pz: Dictionary) -> void:
-	if pz.has("mira2") and PZ.traba(pz, str(pz.mira2)) != "":
-		if guardar(a, "pz_" + str(pz.mira2), 1) != 0:
-			_guardar_en(w, str(pz.mira2))
-		pz.erase("mira2")
+## Lo que con ese cambio ya no va (la segunda mira sin la de arriba, el láser chico sin su riel): queda suelto en la mochila o, si no entra, con el arma. `menos` = de la que ya se ocupó otro.
+static func _sobran(a, w: Firearm, antes: Dictionary, pz: Dictionary, menos: String) -> void:
+	for i in PZ.puestas(antes):
+		if str(i) != menos and not i in PZ.puestas(pz) and guardar(a, "pz_" + str(i), 1) != 0:
+			_guardar_en(w, str(i))
 static func _con_piezas(a, w: Firearm, pz: Dictionary) -> void:
 	var sobra := PZ.poner(w, pz)
 	CARG.medir(a)

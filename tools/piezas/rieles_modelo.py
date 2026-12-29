@@ -51,7 +51,7 @@ class Malla:
         bv.append({"buffer": 0, "byteOffset": o, "byteLength": i.size * 2, "target": 34963}); ac.append({"bufferView": 4, "componentType": 5123, "count": int(i.size), "type": "SCALAR"})
         J = json.dumps({"asset": {"version": "2.0", "generator": "rieles_modelo.py"}, "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": nom}], "meshes": [{"name": nom, "primitives": [{"attributes": {"POSITION": 0, "NORMAL": 1, "TEXCOORD_0": 2, "TANGENT": 3}, "indices": 4}]}], "accessors": ac, "bufferViews": bv, "buffers": [{"byteLength": len(D)}]}).encode(); J += b" " * (-len(J) % 4)
         open(R + "/piezas/o_%s.glb" % nom, "wb").write(struct.pack("<4sII", b"glTF", 2, 28 + len(J) + len(D)) + struct.pack("<I4s", len(J), b"JSON") + J + struct.pack("<I4s", len(D), b"BIN\0") + D); print(nom, len(s.i), "triángulos ·", (v[:, :3].min(0) * 1000).round(1), (v[:, :3].max(0) * 1000).round(1))
-        for q, col in (("c", None), ("n", None)):
+        for q, col in (("c", None), ("n", None)) if nom == "mont45" else ():          # una sola lámina para los dos (equipo.gd › objeto)
             im = np.asarray(Image.open(R + "/equipo/o_riel_sup_%s.webp" % q).convert("RGB")).astype(float); y, x = np.mgrid[0:64, 0:H0]; borde = np.minimum(np.minimum(x - (H0 / 2 - 30), H0 / 2 + 30 - x), np.minimum(y - 4, 60 - y)); fr = np.zeros((64, H0, 3)); base = np.percentile(im[:, :, 0], 62) if q == "c" else 0
             if q == "c": fr[:] = (base * (1 + .55 * np.clip(1 - np.abs(borde - 2) / 2.2, 0, 1) - .12 * np.clip((9 - borde) / 9, 0, 1) * (borde > 4)) + np.random.default_rng(3).normal(0, 2.0, (64, H0)))[:, :, None]
             else: fr[:] = (128, 128, np.median(im[:, :, 2]))

@@ -234,7 +234,7 @@ func _izquierda() -> void:
 		var alto := 124.0 if l == "primary" else 92.0
 		var t := DOT.bala(w, false)
 		var hay := DOT.hay(DOT.id_bala(w, t)) if t != "std" else -1
-		var np: int = TIENDA.piezas(w).size()
+		var np: int = PZ.puestas(TIENDA.piezas(w)).size()
 		_celda(Rect2(0, y, IZQ, alto), l, func(c: Control):         # un solo botón: adentro están las balas y las piezas
 			RUI.pinta_objeto(c, Rect2(0, 0, IZQ, alto - 28), {"t": "weapon", "id": w, "n": 1})
 			K.pinta(c, str(Firearm.all_stats()[w].name), Vector2(10, alto - 9), 18, K.TEXTO, 0, 700, false)

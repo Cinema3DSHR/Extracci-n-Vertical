@@ -1,16 +1,18 @@
 # Retopología de las armas, el láser y los accesorios
 
-Rehace con menos triángulos las 71 armas (`assets/lined/weapons_skin`) y los 77 objetos y piezas sueltas (`assets/piezas`, `assets/equipo`: miras, láseres, silenciadores, cargadores, botiquines…)
+Rehace con menos triángulos las 71 armas (`assets/lined/weapons_skin`) y los 79 objetos y piezas sueltas (`assets/piezas`, `assets/equipo`: miras, láseres, silenciadores, cargadores, botiquines…)
 **sin cambiar cómo se ven**: no se hornea nada de nuevo, se usan los mismos puntos y la misma textura.
 
 Hay que repetirlo si entra un arma o un objeto nuevo. Cuatro pasos (`T` = una carpeta temporal; `M` = una carpeta con `npm install meshoptimizer`):
 
 ```
 godot --headless --path . tools/armas/exportar.tscn -- T
-node tools/armas/simplificar.mjs T M 0.35 [mallas…]      # las 148 tardan unos 15 minutos en cuatro procesos: pasarle a cada uno su lista
+node tools/armas/simplificar.mjs T M 0.35 [mallas…]      # las 150 tardan unos 15 minutos en cuatro procesos: pasarle a cada uno su lista
 godot --headless --path . tools/armas/aplicar.tscn -- T
 python3 tools/armas/datos.py
 ```
+
+**Una o dos piezas nuevas:** después del paso 1, dejar en `T/armas.json` sólo sus renglones; tardan segundos y las demás no se tocan (así entraron el tramo de riel y la placa a 45°).
 
 1. **exportar**: cada malla y, por triángulo, de qué parte es: mira de fábrica (1), lo que saca el kit (2), cargador (4), corredera o bombeo (8).
 2. **simplificar**

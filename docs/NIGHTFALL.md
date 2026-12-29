@@ -100,7 +100,19 @@ De lejos rinde más: M4 a 40 m contra el equipo completo, 11 al pecho, 3 a la ca
 adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo lo cierra el kit quirúrgico: sin operar, menos de un minuto; con una venda apretada, unos dos y medio. Cada uno tarda lo suyo, se ve en la mano y se corta si disparás o corrés.
 
 ## 8. Armas, piezas y munición
-* **Segunda mira** (lugar `mira2`): la lupa va detrás de una mira sin aumento (`atras`) y la réflex de respaldo, sobre una con aumento (`lomo`). `PZ.traba` dice por qué una no va.
+* **Rieles** (0.99.25, armas largas; reglas en `systems/actor/rieles.gd`, medidas en `montajes.json › rl`): primero se elige el riel y después qué va.
+
+| Riel | Qué entra | Cómo se usa |
+|---|---|---|
+| ARRIBA | cualquier mira; la lupa detrás de una sin aumento | apuntando |
+| SOBRE LA MIRA (la trae la mira con aumento) | mira chica o láser chico | botón 2.ª MIRA |
+| 45° DERECHA | mira chica en placa | 2.ª MIRA: el fusil se inclina a la izquierda |
+| 45° IZQUIERDA | mira chica en placa | 2.ª MIRA: cambia al hombro izquierdo |
+| COSTADO IZQ. · COSTADO DER. | láser o linterna | botones LÁSER y LINTERNA |
+| ABAJO | manopla; delante de la mano, láser o linterna | ídem |
+
+  Una sola segunda mira, una cosa por costado, y lo que alumbra siempre delante de la mano y con el haz libre. El lugar viaja en la pieza como `rieles = "lugar.riel.paso,…"` (paso en centímetros, negativo adelante); sin eso, va donde fue siempre.
+  **Quien recorra las piezas de un arma usa `PZ.puestas(pz)`**, que saltea ese campo. Interfaz: `systems/ui/rieles_ui.gd`. Prueba: `tests/rieles`; fotos: `tests/rieles_ui_shots.tscn -- <carpeta> armeria|hoja|mira|juego1|juego3 [arma]`.
 * **Clase NEGRA (nivel 6):** no se vende. `botin.negro()` decide cuándo cae; un rival de los más equipados la lleva cada tanto (`equipado.gd`).
 * **50 piezas y la edición negra** (`data/piezas.json`): 17 miras y 2 segundas miras (abajo); 8 de boca, 3 cañones, 7 de abajo, 4 láseres, 2 linternas,
   cargador ampliado, tambor, base de tirón y 4 culatas. El lugar en cada una de las 71 armas se midió sobre la malla (`data/montajes.json`) y toman el tono del metal de esa arma. El tambor **reemplaza** al cargador.
