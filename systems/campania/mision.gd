@@ -21,7 +21,7 @@ const CUERPOS := 15                                  ## mercenarios a la vez, co
 const ACTIVOS := 7                                   ## animados a la vez
 const GUARDADO := "user://campania.json"
 const KIT := {"n": "MISIÓN", "t": "", "arma": "m4a1", "pistola": "pistol_1", "puesto": ["helmet_3", "noche_1", "vest_3", "belt_3", "bolsa_3", "pack_3", "oidos_1", "ojos_1", "cara_1", "cuello_4"]}
-const PZ_FUSIL := {"mira": "mira_prisma", "mira2": "mira_resp", "boca": "silenciador", "laser": "laser_v", "abajo": "grip_v", "culata": "culata_amort"}
+const PZ_FUSIL := {"mira": "mira_term", "mira2": "mira_resp", "boca": "silenciador", "laser": "laser_v", "abajo": "grip_v", "culata": "culata_amort"}
 const PZ_PISTOLA := {"boca": "silenciador_c", "laser": "laser_p", "mira": "mira_rmr"}
 
 var voces

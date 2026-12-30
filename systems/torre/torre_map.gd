@@ -746,6 +746,7 @@ func alumbra(k: int, p: Vector3, d: Vector3, alcance: float) -> void:
 func mirar_con(v: int, lente := false) -> void:
 	if v == vision and lente == _en_lente:
 		return
+	var antes := 0 if _en_lente else vision
 	vision = v
 	_en_lente = lente
 	RenderingServer.global_shader_parameter_set("vista_x", Vector4(v, 1.0 if lente and v > 0 else 0.0, _lentes, 0))
@@ -756,6 +757,8 @@ func mirar_con(v: int, lente := false) -> void:
 			continue
 		((q as MeshInstance3D).material_override as ShaderMaterial).set_shader_parameter("tono", [Vector3.ONE, Vector3(0.3, 1.5, 0.45), Vector3(0.22, 0.26, 0.34)][v])
 	_elegir_dibujo()
+	if v != antes:
+		_tenir_puertas()
 var _lentes := 0
 ## Los lentes que lleva puestos el jugador cambian un poco cómo se ve el lugar.
 func con_lentes(k: int) -> void:
@@ -763,6 +766,9 @@ func con_lentes(k: int) -> void:
 		return
 	_lentes = k
 	RenderingServer.global_shader_parameter_set("vista_x", Vector4(vision, 1.0 if _en_lente and vision > 0 else 0.0, k, 0))
+	_tenir_puertas()
+
+func _tenir_puertas() -> void:
 	for s in insts:
 		if s.nodo != null:
 			for p in s.puertas:
@@ -1065,9 +1071,18 @@ func _poner_luz(s: Inst, a: int, w: float) -> void:
 func _tenir_puerta(p) -> void:
 	var n := Vector3.BACK if str(p.reg.ori) == "h" else Vector3.RIGHT
 	var c: Vector3 = p.reg.p + Vector3.UP
-	var x := Color(0.30, 1.25, 0.42) if vision == 1 else Color(0.20, 0.23, 0.30)
+	var x := Color(0.19, 0.50, 0.23) if vision == 1 else Color(0.20, 0.23, 0.30)
 	var toda := vision > 0 and not _en_lente
-	p.tenir(x if toda else _de_puerta(tinte(c + n * 0.5)), x if toda else _de_puerta(tinte(c - n * 0.5)), n)
+	p.tenir(x if toda else _luz_puerta(c + n * 0.5), x if toda else _luz_puerta(c - n * 0.5), n)
+
+## Con la luz apagada, el tono del ambiente está pensado para que se vea la gente; una hoja blanca con esa claridad parecía iluminada en un cuarto oscuro.
+func _luz_puerta(w: Vector3) -> Color:
+	var a: Array = ambiente(w)
+	if a[1] < 0:
+		return Color.WHITE
+	var c := _de_puerta(tinte_de(a[0], a[1]))
+	var k := lerpf(0.30, 1.0, a[0].luz[a[1]].w)
+	return Color(c.r * k, c.g * k, c.b * k)
 
 ## El tono de un ambiente trae el color de sus paredes; una hoja blanca en un cuarto rojo recibe luz casi blanca: se le saca la mitad del color.
 static func _de_puerta(c: Color) -> Color:

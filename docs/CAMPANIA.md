@@ -39,6 +39,7 @@ La escalera del oeste está cerrada con puertas (`capitulo1.gd › CERRADO`): po
 - **A la cabeza, caen**: el casco de los mercenarios no frena (sí el chaleco).
 - **Heridos**: Oliver cae y Alex lo levanta una vez por punto de control; Alex cae y lo levanta el jugador. Los dos en el piso: se reintenta.
 - **Equipo de la misión** (`KIT`): entra por `prestado.gd`; lo del jugador queda guardado y vuelve al salir. No da ni quita nada.
+- **Mira térmica** en el fusil (`PZ_FUSIL`), con punto rojo encima: de lejos elige la térmica y a menos de 4,5 m el punto rojo; el botón 2.ª MIRA lo cambia.
 - **Láser infrarrojo**: el de Oliver y el de Alex se ven sólo con el visor puesto.
 
 ## Lo que Alex anticipa (`mision.gd › _anticipa`, cinco veces por segundo)

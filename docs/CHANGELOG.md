@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## 0.99.42 Mira térmica en la campaña (30/12/2026)
+Dueño: «estaría faltando que metas la mira térmica, es muy buena esa».
+- **El fusil de la misión lleva la térmica 3×** (la misma `mira_term` de la tienda) con el punto rojo encima. El botón 2.ª MIRA cambia entre las dos.
+- **Con una térmica o una nocturna, el punto rojo entra solo recién a menos de 4,5 m** (antes 11: en los cuartos no se llegaba a usar). Vale en todo el juego (`piezas.gd › CERCA_VE`).
+- **Puertas a oscuras:** se veían blancas, como iluminadas; ahora siguen la luz del cuarto. Con el visor se tiñen de verde.
+- **Con el visor puesto,** los brazos y el arma propia también se ven en verde.
+- **La actualización ya no se pierde.** Dueño: «se bajaron los 20 MB y no hay nada, inclusive desapareció OPERACIONES». Si el teléfono mataba el juego en los primeros 15 s, el lanzador descartaba el código nuevo y volvía al de la APK. Ahora se da por bueno con el menú 2 s a la vista (`main.gd › _dar_por_buena`), y si alguna vez se descarta uno, el menú dice por qué con lo que guardó Android. Reproducido con la APK 511 y los paquetes publicados; qué cerró el juego en su teléfono no se sabe.
+- **Queda en el lanzador (pide APK nueva):** una marca vieja descarta también una actualización recién bajada (`boot.gd › _go`).
+- Fotos: `tests/campania_shots.tscn -- <carpeta> 2` (7 y 8). Verificado en el contenedor; sin medir en el teléfono.
+
 ## 0.99.41 CAMPAÑA: capítulo 1, La estación (30/12/2026)
 Dueño: «te lo voy a dejar libertad creativa… debe haber muchos guardias… que sea difícil pasarlo, pero que se pueda»; «el jugador va a querer hacer algo y el npc anticipa y nos calma». Todo en `docs/CAMPANIA.md`.
 - **Misión guiada y callada** en MERIDIANO, con seis puntos de control: estación, cocheras, tablero de la luz, sala de datos, armería y muelles. Puerta nueva en la portada.

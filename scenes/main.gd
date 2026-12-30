@@ -16,6 +16,7 @@ const EnLineaS := preload("res://systems/net/en_linea.gd")
 const PaquetesS := preload("res://systems/core/paquetes.gd")
 
 func _ready() -> void:
+	_dar_por_buena()
 	preload("res://systems/core/al_dia.gd").poner()        # primero de todo: el catálogo de la actualización, no el de la APK
 	EnLineaS.poner(Online)                       # y la cuenta de la actualización
 	_smooth_motion()
@@ -48,8 +49,33 @@ func _ready() -> void:
 ## no es una falla: con la primera pantalla ya puesta, se da por buena en ese momento. (Un cuelgue no avisa nada de esto: sigue contando como falla.)
 func _notification(q: int) -> void:
 	if ui != null and ui.get_child_count() > 0 and q in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
-		if FileAccess.file_exists("user://content/arranque_pendiente"):
-			DirAccess.remove_absolute("user://content/arranque_pendiente")
+		_sirve()
+
+const PENDIENTE := "user://content/arranque_pendiente"
+static func _sirve() -> void:
+	if FileAccess.file_exists(PENDIENTE):
+		DirAccess.remove_absolute(PENDIENTE)
+
+## Y sin esperar a que se cierre (dueño 30/12/2026: bajó la 0.99.41 y el juego volvió al de la APK, sin OPERACIONES): si el teléfono mata el juego sin avisar en esos 15 s, la marca
+## queda, y la próxima apertura descarta lo que haya, aunque sea una actualización recién bajada. Con la primera pantalla 2 s a la vista, ya sirve.
+func _dar_por_buena() -> void:
+	await get_tree().create_timer(2.0).timeout
+	for i in 3:
+		await get_tree().process_frame
+	if ui != null and ui.get_child_count() > 0:
+		_sirve()
+
+## Si el lanzador descartó una actualización anterior, por qué. Se dice una vez, ya con otra que funciona.
+func _descartada() -> String:
+	const MALO := "user://content/codigo_malo.json"
+	if not FileAccess.file_exists(MALO):
+		return ""
+	var d = JSON.parse_string(FileAccess.get_file_as_string(MALO))
+	DirAccess.remove_absolute(MALO)
+	if not d is Dictionary:
+		return ""
+	var a: String = preload("res://systems/core/rastro.gd").motivo_android(4)
+	return "Una actualización anterior no quedó puesta: %s.%s" % [str(d.get("motivo", "")), "\nEl teléfono dice: " + a if a != "" else ""]
 
 ## Paquetes de mapas que ya no existen (el cargador de la APK monta todo .pck que encuentre y nunca borra): se borran del teléfono para
 ## liberar lugar (C90 ≈ 338 MB, Hacienda ≈ 295 MB, Alfa Full). Si están montados en esta sesión, el espacio se libera al cerrar el juego.
@@ -101,6 +127,9 @@ func show_menu(notice := "", en := "") -> void:
 	var ra: String = preload("res://systems/core/rastro.gd").informe()
 	if ra != "":
 		notas.append(ra)
+	var de := _descartada()
+	if de != "":
+		notas.append(de)
 	menu = MenuS.new()
 	menu.paquetes = paquetes
 	menu.aviso = "\n".join(notas)

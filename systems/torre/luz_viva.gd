@@ -132,8 +132,8 @@ func _uno(k, donde: Vector3, raiz: Node) -> void:
 		if nuevas or absf(g - float(e[3])) > 0.004:
 			e[3] = g
 			_poner(e[0], Vector2(en_lente, g), "por_lente")
-	if vision > 0 and k is Actor and k != juego.player:
-		if nuevas or e[1].r != -vision or (vision == 2 and k.is_dead()):
+	if (vision == 1 and raiz == juego.brazos) or (vision > 0 and k is Actor and (vision == 1 or k != juego.player)):      # por la nocturna, también lo propio
+		if nuevas or e[1].r != -vision or (vision == 2 and k is Actor and k.is_dead()):
 			e[1] = Color(-vision, 0, 0)
 			_poner(e[0], Vector3(-2, 1.05, 0) if vision == 1 else Vector3(-1, 1.0 - frio, 0))
 		return

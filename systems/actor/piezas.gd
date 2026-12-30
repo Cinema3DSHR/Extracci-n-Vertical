@@ -53,6 +53,7 @@ static func vista(pz: Dictionary) -> Dictionary:
 			f.z3 = 1.8
 		_vistas[k] = f
 	return _vistas[k]
+const CERCA_VE := 4.5                      ## con una nocturna o una térmica se quiere mirar por ella: el punto rojo entra solo recién encima
 const CERCA := 11.0                        ## m: más cerca que esto, la variable casi no aumenta y la doble usa su punto rojo
 static var _p := {}
 static var _m := {}
@@ -646,7 +647,7 @@ static func elige(w, lejos: float, orden := -1, hombro := 1.0) -> float:
 		return absf(lejos)
 	var c := float(f.get("canto", 0.0))
 	var sirve := c == 0.0 or c == hombro
-	var segunda := sirve and (orden == 1 or (orden == -1 and absf(lejos) < CERCA and f.has("lente")))
+	var segunda := sirve and (orden == 1 or (orden == -1 and absf(lejos) < (CERCA_VE if f.has("ve") else CERCA) and f.has("lente")))
 	return 0.0 if segunda else -maxf(absf(lejos), 0.01)
 
 ## El zoom se ve adentro de la lente, con el arma a la vista (lente.gd). Pantalla completa, sólo la larga y las de fábrica de los francotiradores.

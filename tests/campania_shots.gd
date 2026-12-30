@@ -76,7 +76,9 @@ func _ready() -> void:
 		p.voces.calla()
 		p.torre.cortar_luz(9999.0)
 		y.a.global_position = p._piso(Vector3(-32.5, 7.2, 4.0))
-		p.alex.a.global_position = p._piso(Vector3(-32.0, 7.2, 1.5))
+		p.alex.a.global_position = p._piso(Vector3(-31.2, 7.2, 4.6))
+		p.alex.ancla = p.alex.pos()
+		p.alex.lleva = p.alex.pos()
 		_mira(Vector3(0, 0, -1))
 		await _q(20)
 		await _foto("5_oscuras")
@@ -89,6 +91,12 @@ func _ready() -> void:
 		p.intocable = true
 		await _q(30)
 		await _foto("6_visor")
+		g._ads = true                                               # la térmica del fusil: el cuerpo brilla a oscuras, adentro de la lente
+		await _q(45, func(): _apuntar(m))
+		await _foto("7_termica")
+		y.a.set_meta("visor", false)
+		await _q(20, func(): _apuntar(m))
+		await _foto("8_termica_sin_visor")
 	PR.sacar()
 	MIS.anotar_en({})
 	print("FOTOS listas")

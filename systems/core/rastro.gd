@@ -72,8 +72,8 @@ static func informe() -> String:
 	var a := motivo_android()
 	return t + ("\nEl teléfono dice: " + a if a != "" else "")
 
-## Android 11 en adelante guarda por qué terminó cada proceso (ActivityManager.getHistoricalProcessExitReasons).
-static func motivo_android() -> String:
+## Android 11 en adelante guarda por qué terminó cada proceso (ActivityManager.getHistoricalProcessExitReasons). `n` = cuántos cierres, del último para atrás.
+static func motivo_android(n := 1) -> String:
 	if not OS.has_feature("android") or not Engine.has_singleton("AndroidRuntime"):
 		return ""
 	var act = Engine.get_singleton("AndroidRuntime").call("getActivity")
@@ -82,14 +82,17 @@ static func motivo_android() -> String:
 	var am = act.call("getSystemService", "activity")
 	if am == null or not am.has_java_method("getHistoricalProcessExitReasons"):
 		return ""
-	var l = am.call("getHistoricalProcessExitReasons", act.call("getPackageName"), 0, 1)
-	if l == null or int(l.call("size")) < 1:
+	var l = am.call("getHistoricalProcessExitReasons", act.call("getPackageName"), 0, n)
+	if l == null:
 		return ""
-	var e = l.call("get", 0)
-	if e == null:
-		return ""
-	var k := int(e.call("getReason"))
-	var n: String = {2: "lo cerró una señal del sistema", 3: "SE QUEDÓ SIN MEMORIA", 4: "error de Java", 5: "ERROR DEL MOTOR O DE LA PLACA", 6: "NO RESPONDÍA (se trabó)", 7: "no pudo arrancar",
-		9: "gastaba demasiados recursos", 10: "lo cerró el usuario", 13: "otro motivo"}.get(k, "motivo %d" % k)
-	var de = e.call("getDescription")
-	return "%s · usaba %d MB%s" % [n, int(float(e.call("getRss")) / 1024.0), " · " + str(de).left(120) if de != null and str(de) != "" else ""]
+	var r := PackedStringArray()
+	for i in int(l.call("size")):
+		var e = l.call("get", i)
+		if e == null:
+			continue
+		var k := int(e.call("getReason"))
+		var q: String = {1: "se cerró solo", 2: "lo cerró una señal del sistema", 3: "SE QUEDÓ SIN MEMORIA", 4: "error de Java", 5: "ERROR DEL MOTOR O DE LA PLACA", 6: "NO RESPONDÍA (se trabó)", 7: "no pudo arrancar",
+			9: "gastaba demasiados recursos", 10: "lo cerró el usuario", 13: "otro motivo"}.get(k, "motivo %d" % k)
+		var de = e.call("getDescription")
+		r.append("%s · usaba %d MB%s" % [q, int(float(e.call("getRss")) / 1024.0), " · " + str(de).left(120 if n == 1 else 50) if de != null and str(de) != "" else ""])
+	return "  ›  ".join(r)
