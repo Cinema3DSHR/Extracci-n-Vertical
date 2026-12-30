@@ -149,3 +149,30 @@ Fuentes: [pausa de proyectos](https://supabase.com/docs/guides/platform/free-pro
 
 **Lo que habría que escribir después**, sobre lo que ya hay: una tabla de rivales con el mismo número y campos que el padrón; reservar con `FOR UPDATE SKIP LOCKED`, número de incursión, vencimiento y testigo; cierre que se pueda repetir; y **un solo ranking** de personas y rivales con una marca de cuál es cuál. Todo por funciones con `auth.uid()`, RLS y `search_path` fijo; nunca la clave de servicio en el juego.
 Sin conexión, el juego sigue con el padrón local. **Ninguna migración nueva se escribió ni se corrió.**
+
+## 8. Entrega
+| Archivo | | Por qué |
+|---|---|---|
+| `systems/ai/padron.gd` | nuevo | identidad, nivel, experiencia, historial y reservas |
+| `systems/modes/director.gd` | reemplaza a `ritmo.gd` | el ritmo ya decidía dos cosas (barrio caliente y a quién mandar); se amplió en vez de sumar un segundo director |
+| `systems/ai/bot_humano.gd` | modificado | actividades, cuentas por turnos y tiroteo lejano con arma, balas y placas |
+| `systems/modes/incursion.gd` | modificado | reserva y cierre del padrón, relevos por el Director, cuerpos prestados sanos |
+| `systems/modes/sucesos.gd` | modificado | la voz corría con tu posición real; ahora con el último lugar donde te notaron |
+| `systems/torre/ascensor.gd`, `torre_map.gd` | modificados | avisan a qué piso llegó el ascensor y con quién |
+| `systems/torre/mundo_map.gd` | comentario | nombraba a `ritmo.gd` |
+| `systems/ui/hud_incursion.gd`, `informe_muerte.gd` | modificados | al morir: nivel del rival y si ya se habían cruzado |
+| `systems/ui/preparar_incursion.gd` | corregido | EQUIPO PRESTADO no abría (defecto anterior) |
+| `tests/director`, `duelo`, `director_mide`, `director_costo` | nuevos | las pruebas y mediciones de la sección 3 |
+| `tests/encargos`, `ia_limites`, `incursion`, `medir_ia` | modificados | leen al Director en lugar del ritmo; `encargos` toca EQUIPO PRESTADO |
+
+| Parte | Estado |
+|---|---|
+| Padrón, identidad, nivel, K/D, historial | Implementado y probado (local) |
+| Actividades encadenadas, cruces, ritmo | Implementado y probado |
+| Combate simulado con consecuencias | Implementado y probado contra duelos con cuerpos; sin granadas ni rodeos |
+| Agenda de los lejanos | Implementado y probado |
+| Plantel que crece durante la incursión | Implementado y probado |
+| Rendimiento en el teléfono | **Pendiente:** falta medir en el Z2356 |
+| FASE 2, pizarrón de escuadra | Pendiente (sección 7) |
+| Migraciones SQL y configuración de Supabase | **Ninguna.** Bloqueado por infraestructura (sección 7) |
+| Reserva entre jugadores y ranking mundial | Pendiente, depende de lo anterior |
