@@ -201,7 +201,8 @@ func _physics_process(delta: float) -> void:
 		_pasos(delta)
 	else:
 		_move_stopped(delta)
-	_seguir_piso(delta)
+	if str(_proc.get("id", "")) != "ventana":                      # trepando, la altura la lleva el salto
+		_seguir_piso(delta)
 	velocity.y = 0.0
 	_update_action(delta)
 	_seguir_tarea()
@@ -2235,20 +2236,42 @@ func vault_window() -> bool:
 		return false
 	var hp: Vector3 = low.position
 	var land := Vector3(hp.x, o.y, hp.z) + fw * 0.75
-	if not _ray(land + Vector3(0, 0.55, 0) - fw * 0.5, land + Vector3(0, 0.55, 0), 1).is_empty():
+	land.y = PASOS.altura(land.x, land.z, o.y + 1.0)               # el piso de verdad del otro lado: el andén visto desde las vías está 1,4 m más arriba
+	var sube := land.y - o.y
+	if sube < 0.3 and not _ray(land + Vector3(0, 0.55, 0) - fw * 0.5, land + Vector3(0, 0.55, 0), 1).is_empty():
+		return false
+	if not _entra_parado(land):
 		return false
 	var a := ap.get_animation("lab_a_vault")
-	var sp := 1.5
+	var sp := 1.5 if sube < 0.9 else 1.2                           # a un piso alto se trepa más despacio
 	var dur := (a.length if a else 1.65) / sp
 	var from := global_position
 	var mask := collision_mask
 	collision_mask = 0
+	_vcae = 0.0
 	_start_proc("ventana", dur, {"anim": "lab_a_vault", "speed": sp, "lock": true, "busy": true,
 		"done": func(): collision_mask = mask})
 	var tw := create_tween()
-	tw.tween_method(func(x: float): global_position = from.lerp(land, MV.smooth(x)), 0.0, 1.0, dur)
+	tw.tween_method(func(x: float):
+		if state == State.DEAD:
+			return
+		var p := from.lerp(land, MV.smooth(x if sube < 0.9 else clampf((x - 0.22) / 0.78, 0.0, 1.0)))
+		p.y = lerpf(from.y, maxf(land.y, from.y), MV.smooth(minf(x / (0.45 if sube < 0.9 else 0.32), 1.0)))      # primero para arriba y después para adelante: nunca por adentro del borde
+		global_position = p, 0.0, 1.0, dur)
 	_yaw = atan2(fw.x, fw.z)
 	return true
+
+## ¿Entra el cuerpo de pie en ese lugar, sin quedar adentro de un piso, una pared o un mueble?
+func _entra_parado(p: Vector3) -> bool:
+	var c := CapsuleShape3D.new()
+	c.radius = 0.2
+	c.height = 1.2
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = c
+	q.transform = Transform3D(Basis(), p + Vector3(0, 0.95, 0))
+	q.collision_mask = 1
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 # ---------------------------------------------------------------- mochila, loot, rescate
 

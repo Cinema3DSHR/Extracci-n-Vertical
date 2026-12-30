@@ -1,5 +1,8 @@
 # Registro de cambios
 
+## Próxima versión (sin publicar)
+- **TREPAR ya no hunde al operador en el piso** (captura del dueño, EXPRESO 47): `c90_actor.gd › vault_window` caía siempre a la altura de salida, y desde las vías (1,4 m más abajo) quedaba adentro del andén. Ahora busca el piso real del otro lado, sube primero y pasa después, y si el cuerpo no entra parado no trepa. Prueba nueva `tests/trepar.tscn`: antes 20 hundidas de 60 en EXPRESO 47.
+
 ## 0.99.39 Avión de carga: atacar y defender en pleno vuelo, dos mundos en el menú y música (30/12/2026)
 Dueño: «quiero separar mis mapas contra los mapas de la torre… un avión de carga súper grande… un grupo ataca, toma punto A, B, C y ahí puede tomar la cabina… se puede jugar como atacante o como defensores… que se vea para abajo, se vea el cielo, se vean nubes, como que estamos volando… poner ruido de un avión, y que las luces rojas titilen… o giren».
 - **Menú:** PARTIDAS RÁPIDAS empieza por dos mundos: OPERACIONES (mapas propios; hoy el avión) y MERIDIANO (los 18 de la torre, como siempre). `elegir_partida.gd`, `opciones_partida.gd › mundos`.
