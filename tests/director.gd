@@ -183,6 +183,7 @@ func _pasa(seg: float) -> void:
 
 func _quienes() -> void:
 	print("QUIÉNES ESTÁN")
+	ok(d.donde_te_notaron(300.0).distance_to(yo.pos()) < 2.0, "de vos se sabe por dónde entraste, como de cualquiera")
 	var l: Array = p.gente.filter(func(b): return b != yo)
 	var ids := {}
 	for b in l:
@@ -202,16 +203,18 @@ func _agenda() -> void:
 	p._lod(1.0)
 	var n0: int = d.despertares
 	var f0 := 0
+	var antes := 0                                                 # lo que se calculaba cuando era en todos los cuadros
 	for i in 600:                                                  # veinte segundos
 		p.transcurrido += 1.0 / 30.0
 		var x: int = d.despertares
 		d.simular(1.0 / 30.0)
 		f0 += int(d.despertares == x)
+		antes += p.gente.reduce(func(t, b): return t + int(b != yo and b.vivo and not b.afuera and not b.activo), 0)
 		if i % 6 == 0:
 			d.al_dia(yo.piso())
 	var v := _vivos().size()
 	var n: int = d.despertares - n0
-	ok(n < v * 600 / 8, "al que nadie ve no se lo calcula en todos los cuadros", "%d veces en 600 cuadros con %d vivos (antes, %d); %d cuadros sin ninguno" % [n, v, v * 600, f0])
+	ok(n < antes / 8, "al que nadie ve no se lo calcula en todos los cuadros", "%d veces en 600 cuadros (antes, %d); quedaron %d vivos; %d cuadros sin ninguno" % [n, antes, v, f0])
 	ok(_vivos().all(func(b): return b.activo or p.transcurrido - b.sim_u < 1.6), "y nadie queda olvidado")
 	var b = _lejano()
 	d._anota(b, p.transcurrido + 0.9)
@@ -228,6 +231,8 @@ func _niveles() -> void:
 	print("DE CUENTAS A CUERPO Y AL REVÉS")
 	var b = _lejano()
 	var id: String = b.id
+	b._armarse(b.arma)                                              # (por si acaba de encontrar otra y todavía no se la puso)
+	b.a.injuries.cerrar_todo()
 	b.a.health = 57.0
 	b.a.weapon().mag = 11
 	b.bolsa = [["cash", 2]]
@@ -328,10 +333,13 @@ func _sin_vos() -> void:
 	print("SIN SABER DÓNDE ESTÁS")
 	var donde := []
 	var casa: Vector3 = yo.pos()
+	var lejos_de: Vector3 = p.torre.boca(9, 0)                      # el último lugar donde te notaron: ni donde estás en una vuelta ni en la otra
 	d._calma = -1.0
 	for q in [casa, p.torre.boca(18, 0)]:
 		yo.a.global_position = q
 		p._rng.seed = 99
+		d._rastro = lejos_de
+		d._rastro_t = p.transcurrido
 		var l := []
 		var va: Dictionary = d.act.duplicate(true)
 		for i in 40:
@@ -350,11 +358,17 @@ func _sin_vos() -> void:
 	d._rastro = Vector3.INF
 	d._rastro_t = -1e9
 	ok(d.donde_te_notaron(150.0) == Vector3.INF, "si nadie te vio ni te oyó, no hay dato para pasar")
-	d.se_oyo(casa)
+	d.se_oyo(casa, 40.0)
 	yo.a.global_position = p.torre.boca(18, 0)
 	ok(d.donde_te_notaron(150.0) == casa, "si te oyeron y te moviste, el dato es de donde estabas")
 	p.transcurrido += 151.0
 	ok(d.donde_te_notaron(150.0) == Vector3.INF, "y se olvida")
+	d._rastro = Vector3.INF
+	for b in _vivos():
+		b.a.global_position = p.torre.boca(26, 0) if not b.activo else b.a.global_position
+	yo.a.global_position = p.torre.boca(9, 0)
+	d.se_oyo(yo.pos(), 12.0)
+	ok(d.donde_te_notaron(150.0) == Vector3.INF, "un ruido chico que no oyó nadie no se sabe")
 	yo.a.global_position = casa
 	d._calma = 100.0
 	ok(d._evita(yo.piso()) and d._evita(yo.piso() + 1) and not d._evita(yo.piso() + 4), "después de una pelea tuya, un rato sin mandar a nadie a tu piso")
@@ -370,6 +384,10 @@ func _duelo(x, y, dist: float, seg := 40.0) -> float:
 		b.ri = 0
 		b.visto_t = 0.0
 		b._lejos_t = randf() * 0.4
+		b._en_raf = 0.0
+		b._parte_de = null
+		b.a.injuries.cerrar_todo()
+		b.a.injuries = Injuries.new()
 		b.a.max_health = 100.0
 		b.a.health = 100.0
 		b.a.weapon().mag = b.a.weapon().mag_cap()
@@ -388,10 +406,12 @@ func _duelo(x, y, dist: float, seg := 40.0) -> float:
 		p.transcurrido += 0.25
 		t += 0.25
 		for b in ([x, y] if randf() < 0.5 else [y, x]):
-			if b.vivo and b.blanco != null and b.blanco.vivo:
+			b.blanco = y if b == x else x
+			if b.vivo and b.blanco.vivo:
 				b.ve = true
 				b.visto_t += 0.25
-				b._huye_t = 9.0                                     # que no se retiren: se mide el tiroteo
+				b._huye_t = 0.0                                     # que no se retiren: se mide el tiroteo
+				b._ciego_t = 0.0
 				if b.a.weapon().reloading:
 					b.a.weapon().tick(0.25)
 				b._tirotea_lejos(0.25)
@@ -422,8 +442,8 @@ func _combate() -> void:
 		b.esc.l = [b]
 	var guarda: bool = d.padron
 	y.a.mej = x.a.mej
-	var casos := [["iguales", "m4a1", 5, 2, "m4a1", 5, 2, 9.0, 0.38, 0.62], ["9 de puntería contra 2", "m4a1", 9, 2, "m4a1", 2, 2, 9.0, 0.68, 1.0], ["fusil contra pistola", "m4a1", 5, 2, "m1911", 5, 2, 9.0, 0.75, 1.0],
-		["con buen chaleco contra sin nada", "m4a1", 5, 4, "m4a1", 5, 0, 9.0, 0.62, 1.0], ["escopeta contra pistola, de cerca", "shotgun_1", 5, 2, "m1911", 5, 2, 3.0, 0.5, 1.0], ["escopeta contra fusil, de lejos", "shotgun_1", 5, 2, "m4a1", 5, 2, 24.0, 0.0, 0.25]]
+	var casos := [["iguales", "m4a1", 5, 2, "m4a1", 5, 2, 9.0, 0.38, 0.62], ["9 de puntería contra 2", "m4a1", 9, 2, "m4a1", 2, 2, 9.0, 0.5, 0.88], ["fusil contra pistola", "m4a1", 5, 2, "m1911", 5, 2, 9.0, 0.62, 1.0],
+		["con buen chaleco contra sin nada", "m4a1", 5, 4, "m4a1", 5, 0, 9.0, 0.62, 1.0], ["escopeta contra fusil, de cerca", "shotgun_1", 5, 2, "m4a1", 5, 2, 4.0, 0.12, 0.8], ["escopeta contra fusil, de lejos", "shotgun_1", 5, 2, "m4a1", 5, 2, 24.0, 0.0, 0.35]]
 	for c in casos:
 		var gana := 0
 		var tt := []

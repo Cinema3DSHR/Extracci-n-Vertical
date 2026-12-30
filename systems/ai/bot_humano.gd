@@ -1672,9 +1672,14 @@ func lejos(dt: float) -> void:
 	var w = a.weapon()
 	if w != null and w.reloading:
 		w.tick(dt)
+	if a.injuries.bleeding > 0.0:                                      # lo que sangra, sangra igual aunque nadie lo mire
+		a.health -= a.injuries.bleeding * dt * a.mej.aguante
+		if a.health <= 0.0:
+			m.baja_lejos(self, _lo_hirio)
+			return
 	if _ocup > 0.0:
 		_manos(dt)
-	elif not ve:
+	elif not ve or _huye_t > 0.0 or _cubre_t > 0.0:                    # el que se escapa o busca con qué taparse camina aunque lo tenga a la vista
 		_camina_lejos(dt)
 	a.velocity = Vector3.ZERO
 	_pienso += dt
@@ -1723,12 +1728,15 @@ func _camina_lejos(dt: float) -> void:
 				m.abre_lejos(self, u)
 		m.paso_lejos(self, Vector2(p.x - p0.x, p.z - p0.z).length(), prisa)
 
-## UN TIROTEO QUE NADIE VE: las mismas ráfagas, el mismo error de puntería, las mismas balas del cargador y la misma recarga que con cuerpo; lo único que cambia es que si pega sale de
-## una cuenta (cuánto se abre el tiro a esa distancia contra el ancho de una persona) y no de un rayo. El daño es el del arma y pasa por las placas del otro (herido_lejos).
+## UN TIROTEO QUE NADIE VE: las mismas ráfagas, el mismo pulso, las mismas balas del cargador y la misma recarga que con cuerpo, y cada bala que pega pasa por la MISMA cuenta de
+## placas y heridas (PROTE.absorbe, Injuries). Lo único que no hay es el rayo: si pega sale de `_da_en`, ajustada a lo que se midió con cuerpos de verdad (tests/duelo.tscn).
+var _lo_hirio = null
+var _en_raf := 0.0
 func _tirotea_lejos(dt: float) -> void:
 	var dir: Vector3 = blanco.pecho() - ojo()
 	a.aim_dir = Vector2(dir.x, -dir.z).normalized()
-	if visto_t < reac or not blanco.vivo:
+	if visto_t < reac or not blanco.vivo or (_huye_t > 0.0 and dir.length() >= 7.0):      # corriendo sólo tira si lo tiene encima (_pelear)
+		_en_raf = 0.0
 		return
 	if not arma_al_dia():
 		_armarse(arma)
@@ -1742,14 +1750,19 @@ func _tirotea_lejos(dt: float) -> void:
 			if not w.start_reload():                                 # se quedó sin nada: se va
 				_irse(blanco.pos())
 			return
-		var raf := randf_range(0.22, 0.55) if dist > 9.0 else randf_range(0.45, 0.9)
-		_lejos_t += raf + randf_range(0.18, 0.55) * pausa_k * clampf(dist / 14.0, 0.5, 1.8)
+		if _en_raf <= 0.0:                                          # empieza a tirar: lo que pegue se sabe cuando termina la ráfaga (si se contara de entrada, el primero en tirar ganaría siempre)
+			_en_raf = randf_range(0.22, 0.55) if dist > 9.0 else randf_range(0.45, 0.9)
+			_lejos_t += _en_raf
+			continue
+		var raf := _en_raf
+		_en_raf = 0.0
+		_lejos_t += randf_range(0.18, 0.55) * pausa_k * clampf(dist / 14.0, 0.5, 1.8)
 		if SHOTS.fuego_amigo == 1 and _compa_en_medio(dir, dist):
 			continue
 		a.protegido = 0.0
 		SONS.disparo(a, w, ojo())
 		var o: Dictionary = SHOTS.de_arma(w)
-		var e := lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0))
+		var e: float = lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0)) * a.injuries.aim_penalty()
 		if blanco.activo or blanco.es_jugador:                       # el otro está a la vista del jugador: bala de verdad
 			var dd := dir.normalized().rotated(Vector3.UP, randfn(0.0, e)) + Vector3.UP * randfn(0.0, e * 0.6)
 			w.mag -= 1
@@ -1758,34 +1771,84 @@ func _tirotea_lejos(dt: float) -> void:
 			return
 		var n := clampi(ceili(raf * minf(float(w.stats.rpm), 1200.0 if bool(w.stats.auto) else 300.0) / 60.0), 1, w.mag)
 		w.mag -= n
-		var ab := e + deg_to_rad(float(w.stats.spread)) * 0.25       # lo que se abre: su pulso y el arma
-		var p := _acierta(0.21 / maxf(ab * dist, 0.01)) * _acierta(0.48 / maxf(ab * 0.6 * dist, 0.01)) * (0.35 if blanco.a_cubierto(pos()) else PEGA)
+		var p := _da_en(w, e, dist) * (0.35 if blanco.a_cubierto(pos()) else 1.0)
+		var r = blanco
 		var dano := 0.0
 		for _i in n:
-			if int(o.pellets) > 1:
-				dano += float(w.stats.damage) * roundf(int(o.pellets) * clampf(p * randf_range(0.6, 1.4), 0.0, 1.0))
-			elif randf() < p:
-				dano += float(w.stats.damage)
-		var al: float = o.range
-		if al > 0.0 and dist > al:
-			dano *= lerpf(1.0, 0.5, clampf((dist - al) / al, 0.0, 1.0))
+			var pp: float = p * (randf_range(0.6, 1.4) if int(o.pellets) > 1 else 1.0)
+			for _j in int(o.pellets):
+				if randf() < pp and r.a.health - dano > 0.0:
+					dano += _bala_lejos(w, o, r, dist, dir.normalized(), dano)
 		if dano > 0.0:
-			m.director.despierta(blanco)
-			blanco.herido_lejos(dano, self)
+			m.director.despierta(r)
+			r.herido_lejos(dano, self)
 
-const PEGA := 0.62                      ## el otro no se queda quieto: se mueve de costado, se agacha, sale y entra
+## QUÉ PARTE DE LOS TIROS DA EN EL OTRO. Medido con cuerpos (30/12/2026): la bala sale del caño y no del ojo, así que con un arma larga pasa a unos 20 cm del centro, por la derecha; de lejos
+## el otro se movió o tapa un mueble. Fusil: 34 % a 4 m, 28 % a 9 m, 19 % a 16 m. Por eso el que tiene mejor pulso gana más por tirar primero que por acertar más.
+const ANCHO := [0.17, 0.14, 0.11]             ## medio cuerpo, entre las dos piernas, la cara
+const CORRIDO := {"pistol": 0.02, "smg": 0.23}
+func _da_en(w, e: float, dist: float) -> float:
+	var corr: float = CORRIDO.get("pistol" if str(w.stats.get("hold", "rifle")) == "pistol" else str(w.stats.get("class", "")), 0.20)
+	var ab := sqrt(0.0025 + pow(dist * 0.65 * e, 2.0) + pow(dist * deg_to_rad(float(w.stats.spread)) * 0.2, 2.0))
+	var an: float = ANCHO[_parte if blanco == _parte_de else 0]
+	var y := (an - corr) / ab
+	return 0.5 * (_acierta((an + corr) / ab) + signf(y) * _acierta(absf(y))) / (1.0 + pow(dist / 16.0, 1.5))
 ## Parte de los tiros que caen a menos de `x` desvíos del centro.
 static func _acierta(x: float) -> float:
 	return sqrt(1.0 - exp(-0.6366 * x * x))
 
-## Lo hirieron en una pelea que nadie vio: casi siempre alguno corta y se va, como pasa entre personas. (La gente no se mata en diez segundos.)
+## Dónde pega, según a dónde apunta (bot_tactico.gd · _adonde): al pecho, a las piernas cuando ve que la placa se lo frena, o a la cara.
+const PEGA := [[["torso", 0.47, "mixamorig_Spine1"], ["pelvis", 0.29, "mixamorig_Hips"], ["leg", 0.13, "mixamorig_RightUpLeg"], ["arm", 0.09, "mixamorig_LeftArm"], ["head", 0.02, "mixamorig_Head"]],
+	[["leg", 0.79, "mixamorig_LeftUpLeg"], ["torso", 0.09, "mixamorig_Spine"], ["pelvis", 0.06, "mixamorig_Hips"], ["foot", 0.03, "mixamorig_LeftFoot"], ["hand", 0.03, "mixamorig_RightHand"]],
+	[["torso", 0.38, "mixamorig_Spine2"], ["head", 0.34, "mixamorig_Head"], ["arm", 0.20, "mixamorig_LeftArm"], ["neck", 0.08, "mixamorig_Neck"]]]
+## Una bala que pegó, contra lo que el otro lleve puesto ahí. Devuelve la vida que saca (`ya`: la que le van sacando las anteriores de la misma ráfaga). Es la cuenta de Actor.take_damage.
+func _bala_lejos(w, o: Dictionary, r, dist: float, dir: Vector3, ya: float) -> float:
+	if r != _parte_de:
+		_parte_de = r
+		_parte = 0
+		a.set_meta("frenadas", 0)
+	elif _parte == 0 and int(a.get_meta("frenadas", 0)) >= se_aviva:
+		_parte = 2 if se_aviva <= 3 and randf() < 0.3 else 1
+	var z: Array = PEGA[_parte][0]
+	var az := randf()
+	for x in PEGA[_parte]:
+		az -= float(x[1])
+		if az <= 0.0:
+			z = x
+			break
+	var g := float(w.stats.damage)
+	var al: float = o.range
+	if al > 0.0 and dist > al:
+		g *= lerpf(1.0, 0.5, clampf((dist - al) / al, 0.0, 1.0))
+	var info := {"type": "bullet", "zone": z[0], "bone": z[2], "dir": dir, "distance": dist, "damage": g, "shooter": a, "pellets": int(o.pellets), "ammo_fx": o.ammo_fx}
+	if o.has("fuerza"):
+		info["fuerza"] = o.fuerza
+	var fw: Vector3 = r.a.aim_world()
+	r.a._yaw = atan2(fw.x, fw.z)                                       # el cuerpo dormido quedó mirando a cualquier lado: qué placa la recibe depende de esto
+	r.a.model.basis = Basis(Vector3.UP, r.a._yaw)
+	var q: float = g * float(Actor.ZONE_MULT.get(z[0], 1.0))
+	r.a.health -= ya                                                    # (lo que frena la placa no mata: la cuenta mira la vida que queda)
+	q -= PROTE.absorbe(r.a, str(z[0]), q, info)
+	r.a.health += ya
+	if int(info.get("freno", -1)) == 2:
+		a.set_meta("frenadas", int(a.get_meta("frenadas", 0)) + 1)
+		r._lejos_t = maxf(r._lejos_t, 0.45 if str(info.get("pieza", "")) in ["helmet", "cara"] else 0.18)      # le duele: corta la ráfaga (dolio)
+	var evita: bool = info.has("armor_block") and randf() < float(info.armor_block) * 0.8
+	return maxf(q * 0.5 + (0.0 if evita else r.a.injuries.process(r.a, info)), 0.0)
+
+## Lo hirieron en una pelea que nadie vio (`dano`: lo que ya pasó por las placas): casi siempre alguno corta y se va, como pasa entre personas. (La gente no se mata en diez segundos.)
 func herido_lejos(dano: float, por) -> void:
-	var antes = _oido
-	super.herido_lejos(dano * 0.8, por)
 	if not vivo:
 		return
-	if not (ve and blanco == por):                                    # sintió de qué lado vino, nada más
-		_oido = antes
+	a.health -= dano
+	_lo_hirio = por
+	alerta = 5.0
+	if a.health <= 0.0:
+		m.baja_lejos(self, por)
+		return
+	if ve and blanco == por:
+		_oido = por.pos()
+	else:                                                              # sintió de qué lado vino, nada más
 		_sintio(por.pos() - pos())
 	if activo or _huye_t > 0.0:
 		return

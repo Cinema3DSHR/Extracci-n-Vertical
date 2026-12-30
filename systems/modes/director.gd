@@ -18,7 +18,7 @@ const CON_PADRON := true                     ## false: gente nueva en cada incur
 const CON_ACTIVIDADES := true                ## false: cada grupo sube de piso al azar cuando termina
 const CON_AGENDA := true                     ## false: todos en todos los cuadros
 
-const CADA := [16.0, 30.0]                   ## s entre un cruce y otro (uno solo por vez en todo el edificio)
+const CADA := [18.0, 34.0]                   ## s entre un cruce y otro (uno solo por vez en todo el edificio)
 const ALCANCE := 62.0                        ## cuánto está dispuesto a caminar alguien (un piso vale 6)
 const CALMA := 110.0                         ## s sin mandar a nadie a tu piso ni a los de al lado después de tu última pelea
 const ESTILO := {"saco": 1.5, "tactico": 1.0, "solo": 0.9, "emboscada": 0.45, "saqueo": 0.35}
@@ -405,6 +405,15 @@ func tic(dt: float) -> void:
 				md = d
 				k = x.k
 				p = x.p
+		var r := donde_te_notaron(RASTRO)                              # a vos, igual que a los demás: el último lugar que alguien pudo saber. Si hace rato que no te cruzás con nadie, tira más
+		if r != Vector3.INF and m.yo.vivo:
+			var kr: int = m.torre.piso_en(r)
+			var d: float = (Vector2(r.x - mejor.pos().x, r.z - mejor.pos().z).length() * 0.5 + absi(kr - k0) * 6.0) * clampf(1.0 + _calma / 120.0, 0.35, 1.0)
+			if d < md and not _evita(kr):
+				md = d
+				k = kr
+				p = r
+				_rastro = Vector3.INF                                     # ya fue alguien a mirar: hasta que te vuelvan a notar, nadie más
 	if k < 0:
 		k = clampi(k0 + m._rng.randi_range(-3, 3), 0, m.torre.plantas)
 		if caliente(k0) or barrio < 0 or absi(barrio + 3 - k0) > 8:
@@ -425,11 +434,18 @@ func tic(dt: float) -> void:
 func _evita(k: int) -> bool:
 	return _calma > 0.0 and m.yo.vivo and absi(k - m.yo.piso()) <= 1
 
-## DÓNDE FUE LA ÚLTIMA VEZ QUE ALGUIEN TE NOTÓ (te vieron, o hiciste un ruido que se oye de lejos). Es lo único tuyo que puede correr de boca en boca, y se olvida: si después te moviste, van
-## a un lugar donde ya no estás.
+## DÓNDE FUE LA ÚLTIMA VEZ QUE ALGUIEN TE NOTÓ: por dónde entraste, dónde te vieron, dónde hiciste un ruido que alguien oyó. Es lo único tuyo que puede correr de boca en boca, y se olvida: si
+## después te moviste, van a un lugar donde ya no estás; si no hacés ruido, no va nadie.
+const RASTRO := 300.0
 var _rastro := Vector3.INF
 var _rastro_t := -1e9
-func se_oyo(p: Vector3) -> void:
+func entraste(p: Vector3) -> void:
+	_rastro = p
+	_rastro_t = m.transcurrido
+## Un tiro o una explosión se oyen en medio edificio; lo demás cuenta sólo si había alguien al alcance.
+func se_oyo(p: Vector3, fuerza: float) -> void:
+	if fuerza < 28.0 and not m.gente.any(func(b): return b != m.yo and b.vivo and not b.afuera and Vector2(b.pos().x - p.x, b.pos().z - p.z).length() + absf(b.pos().y - p.y) / 3.6 * 5.0 < fuerza * 1.3):
+		return
 	_rastro = p
 	_rastro_t = m.transcurrido
 func donde_te_notaron(seg: float) -> Vector3:

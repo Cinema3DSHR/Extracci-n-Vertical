@@ -311,6 +311,7 @@ func _ganas(b) -> void:
 func _repartir() -> void:
 	if torre.has_method("barrio_caliente"):
 		director.barrio = torre.barrio_caliente(_rng)
+	director.entraste(yo.pos())
 	var grupos := {}
 	for b in gente:
 		if b != yo:
@@ -549,8 +550,8 @@ func _ruido(donde: Vector3, fuerza: float, quien) -> void:
 	for o in gente:
 		if o != yo and o.vivo and not o.afuera and o.a != quien and o.eq != eq:
 			o.oir_de(donde, fuerza, quien)
-	if yo != null and yo.a == quien and fuerza >= 14.0:
-		director.se_oyo(donde)
+	if yo != null and yo.a == quien and fuerza >= 6.0:
+		director.se_oyo(donde, fuerza)
 	if yo != null and yo.a != quien:
 		_oye_el_jugador(donde, fuerza, "tiro" if fuerza > 28.0 else ("puerta" if fuerza >= 9.0 and not (quien is Actor and absf(quien.noise_level - fuerza) < 0.01) else "paso"), quien)
 
@@ -1138,7 +1139,8 @@ func _murio(b, info: Dictionary) -> void:
 func baja_lejos(b, por) -> void:
 	b.vivo = false
 	b.muertes += 1
-	por.bajas += 1
+	if por != null:                                               # (se desangró de algo que le hicieron cuando tenía cuerpo)
+		por.bajas += 1
 	_dejar_cuerpo(b)
 	if b.esc != null:
 		b.esc.cayo(b)
