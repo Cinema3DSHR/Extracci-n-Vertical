@@ -4,7 +4,7 @@
 Dueño: «Autorizo comenzar con el Director de Extracción… reutilizá los rivales, simulación, saqueo, cadáveres y actividades existentes… Prioridad: ampliar lo que ya tenemos, no reconstruirlo». Sólo extracción; las partidas rápidas no cambian. Todo el detalle, con las cifras: `docs/DIRECTOR.md`.
 - **Rivales fijos** (`systems/ai/padron.gd`): de 60 a 180 en tu teléfono, con nombre, nivel, experiencia, bajas, muertes, personalidad e historial. El que cae no vuelve en esa incursión, pero sí en otra. Al morir ves quién fue, su nivel y cuántas veces te bajó.
 - **Hacen una cosa atrás de la otra** (`systems/modes/director.gd`, era `ritmo.gd`): saquear, armarse, dar un golpe, patrullar, disputar un lugar, salir. Antes subían a un piso al azar.
-- **Ya no saben dónde estás.** Los cruces van a lugares: donde otro grupo tiene lo suyo, o al último sitio donde alguien te vio, te oyó o vio en el cartel dónde paró tu ascensor (por la escalera no se entera nadie).
+- **Ya no saben dónde estás.** Los cruces van a lugares: donde otro grupo tiene lo suyo, o al último sitio donde alguien te vio, te oyó, encontró un mueble recién abierto o leyó en el cartel dónde paró tu ascensor (por la escalera no se entera nadie).
 - **Las peleas que no ves son en serio:** el arma, las balas del cargador, las placas y las heridas de verdad, bala por bala, ajustadas a duelos hechos con cuerpos. El que sobrevive te lo encontrás herido y con las balas que le quedan.
 - **Los que están lejos se calculan de 1 a 8 veces por segundo** y no en todos los cuadros.
 - **Corregido:** un rival que entraba con la incursión empezada podía llegar con la vida en negativo y caer con el primer rasguño (pasaba desde antes).

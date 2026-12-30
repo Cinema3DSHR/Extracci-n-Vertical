@@ -4,7 +4,7 @@ extends RefCounted
 ##  · PERSONAS: las pide al padrón (systems/ai/padron.gd) y al final le anota lo que hizo cada una. Estar en la lista no es estar jugando: en el edificio hay a lo sumo tantas
 ##    como cuerpos tenga el contrato (9 a 18), y con el cuerpo despierto, las que están cerca del jugador (hasta 7).
 ##  · ACTIVIDADES: cada grupo anda en algo con principio, final y resultado, y lo que sigue sale de cómo le fue. Un tiroteo lo corta; si sobrevive, puede retomarlo.
-##  · CRUCES: manda gente a LUGARES. Nunca le pasa a nadie dónde está otro. De vos sólo corre el último sitio donde alguien te vio o te oyó; dónde estás de verdad se mira nada más
+##  · CRUCES: manda gente a LUGARES. Nunca le pasa a nadie dónde está otro. De vos sólo corre el último sitio donde alguien te vio, te oyó o vio lo que dejaste abierto; dónde estás de verdad se mira nada más
 ##    que para dejarte en paz un rato después de pelear.
 ##  · AGENDA: al que está lejos se lo calcula cuando le toca (cerca de vos, 8 veces por segundo; tranquilo y lejos, una por segundo) y no en todos los cuadros.
 ## Sin class_name (paquete de código). Todo lo demás: docs/DIRECTOR.md.
@@ -463,6 +463,18 @@ func ascensor(asc, van: Array) -> void:
 	var p: Vector3 = asc.to_global(asc.puerta_en(asc.piso))
 	if m.gente.any(func(b): return b != m.yo and b.vivo and not b.afuera and Vector2(b.pos().x - p.x, b.pos().z - p.z).length() < HALL):
 		te_notaron(p)
+## Revisaste un mueble: quedó abierto. El que pase al lado mientras está fresco se da cuenta de que anda alguien, y el dato es el mueble, no vos. Si después de eso ya te vieron en
+## otra parte, no agrega nada.
+const FRESCO := 240.0
+var _abiertos := []                          ## [dónde, cuándo]
+func abriste(p: Vector3) -> void:
+	_abiertos.append([p, m.transcurrido])
+func _ven_abiertos(b) -> void:
+	for h in _abiertos:
+		if absf(b.pos().y - h[0].y) < 2.0 and Vector2(b.pos().x - h[0].x, b.pos().z - h[0].z).length_squared() < 36.0:
+			te_notaron(h[0])
+			_abiertos.clear()
+			return
 func donde_te_notaron(seg: float) -> Vector3:
 	return _rastro if m.transcurrido - _rastro_t < seg else Vector3.INF
 
@@ -545,9 +557,15 @@ func simular(dt: float) -> void:
 func al_dia(piso_mio: int) -> void:
 	_mio = piso_mio
 	_k = 1.0 if _dt < 1.0 / 28.0 else 1.5
+	while not _abiertos.is_empty() and _abiertos[0][1] < maxf(m.transcurrido - FRESCO, _rastro_t):
+		_abiertos.pop_front()
 	for b in m.gente:
-		if b != m.yo and b.vivo and not b.afuera and not b.activo and b.sim_t < m.transcurrido - 1.0:      # nadie se pierde de la agenda
+		if b == m.yo or not b.vivo or b.afuera:
+			continue
+		if not b.activo and b.sim_t < m.transcurrido - 1.0:         # nadie se pierde de la agenda
 			simula(b)
+		if not _abiertos.is_empty():
+			_ven_abiertos(b)
 
 # ------------------------------------------------------------------------------------------------ para las pruebas y los registros
 

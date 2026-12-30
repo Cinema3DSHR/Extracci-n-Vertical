@@ -384,6 +384,22 @@ func _sin_vos() -> void:
 	ok(d.donde_te_notaron(150.0) == Vector3.INF, "si el que viaja es otro, de vos no se sabe nada")
 	d.ascensor(asc, [yo.a])
 	ok(d.donde_te_notaron(150.0).distance_to(asc.to_global(asc.puerta_en(asc.piso))) < 0.1, "si alguien está mirando el cartel, sabe en qué piso paró (no dónde estás)")
+	d._rastro_t = -1e9                                              # y lo que dejás abierto
+	var caja: Vector3 = p.torre.boca(9, 0)
+	for b in _vivos():
+		if not b.activo:
+			b.a.global_position = caja + Vector3(30, 0, 0)
+	d.abriste(caja)
+	d.al_dia(yo.piso())
+	ok(d.donde_te_notaron(150.0) == Vector3.INF, "abriste un mueble y no pasó nadie: no se sabe")
+	otro.a.global_position = caja + Vector3(4, 0, 0)
+	d.al_dia(yo.piso())
+	ok(d.donde_te_notaron(150.0) == caja and d._abiertos.is_empty(), "el que pasa al lado se da cuenta, y el dato es el mueble")
+	d.abriste(caja)
+	d._abiertos[0][1] = p.transcurrido - d.FRESCO - 1.0
+	d._rastro_t = -1e9
+	d.al_dia(yo.piso())
+	ok(d.donde_te_notaron(150.0) == Vector3.INF and d._abiertos.is_empty(), "si ya pasaron cuatro minutos, no dice nada")
 	yo.a.global_position = casa
 	d._calma = 100.0
 	ok(d._evita(yo.piso()) and d._evita(yo.piso() + 1) and not d._evita(yo.piso() + 4), "después de una pelea tuya, un rato sin mandar a nadie a tu piso")

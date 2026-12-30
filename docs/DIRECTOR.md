@@ -60,7 +60,7 @@ Y tres cosas que no eran como un edificio con gente: el que terminaba de revisar
 Es **la misma persona** en los tres niveles: el mismo objeto, con su vida, sus heridas, sus balas, su mochila y su memoria. Pasar de uno a otro no copia nada.
 
 ### El padrón
-- **60 fichas al empezar, hasta 180.** No es un número de rivales en juego: en el edificio hay a lo sumo tantos como cuerpos tenga el contrato, y despiertos, hasta 7. Medido: por una incursión pasan entre 41 y 61 personas distintas,
+- **60 fichas al empezar, hasta 180.** No es un número de rivales en juego: en el edificio hay a lo sumo tantos como cuerpos tenga el contrato, y despiertos, hasta 7. Medido: por una incursión pasan entre 34 y 62 personas distintas,
   así que con 60 fijas se repetirían casi todas de una a la otra. Crece de a una y sólo cuando no hay ninguna parecida a la que hace falta; se estabiliza cerca de las 170 (100 incursiones por cuentas: 12 % repite de una a la siguiente).
 - **Cada ficha:** número que no cambia, nombre y sigla de su gente, personalidad, experiencia y nivel (la misma tabla que vos), bajas, cabezas, muertes, incursiones, extracciones, plata sacada, veces que te bajó y que lo bajaste, y las últimas 6 incursiones.
   Todos arrancan en cero: **ningún historial es inventado**.
@@ -82,6 +82,7 @@ No se saca a un grupo que está entrando a un cuarto, ni al que hace menos de un
 - por dónde entraste;
 - dónde te vieron;
 - dónde hiciste un ruido que alguien oyó (un tiro, medio edificio; un paso, sólo si había gente cerca);
+- un mueble que abriste hace menos de cuatro minutos, si alguien pasó al lado: el dato es el mueble, no vos;
 - en qué piso paró tu ascensor, si justo había alguien en un hall: el cartel se ve en todos los pisos. **Por la escalera no se entera nadie.**
 
 Se olvida a los 5 minutos. Van de a uno y a lo sumo dos; después, nadie más hasta que te vuelvan a notar.

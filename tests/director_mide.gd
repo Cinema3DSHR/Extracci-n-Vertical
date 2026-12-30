@@ -1,7 +1,7 @@
 extends Node
 ## CÓMO ES UNA INCURSIÓN ENTERA vista desde arriba: cuánta gente pasa, cuánto pelean entre ellos, cuánto se cruzan con el jugador y cuánto cuesta simularlos. Sirve para
 ## comparar una versión con otra (corre igual con o sin director). Escribe una línea de JSON.
-##   godot --headless --path . --fixed-fps 20 tests/director_mide.tscn -- <contrato 0-5> <segundos> <quieto|juega> <semilla> <salida.jsonl> [rivales]
+##   godot --headless --path . --fixed-fps 20 tests/director_mide.tscn -- <contrato 0-5> <segundos> <quieto|juega> <semilla> <salida.jsonl> [rivales] [muebles por piso]
 ## quieto: el jugador espera en la entrada. juega: lo lleva la cabeza de un bot, que no cae. Los milisegundos son de la máquina donde corre, NO del teléfono.
 const GameS := preload("res://systems/core/c90_game.gd")
 var g
@@ -57,7 +57,11 @@ func _ready() -> void:
 	while p.transcurrido < seg and fin.is_empty():
 		if juega and p.yo.vivo:
 			p.yo.activo = true
+			if a.size() > 6:
+				p.yo._cupo = mini(p.yo._cupo, int(a[6]))
 			p.yo.tick(1.0 / 20.0)
+			if p.get("director") != null:
+				p.director.act.erase(p.yo.eq)                    # una persona no le cuenta a nadie en qué anda
 			g.player.inp.aim = Vector2.ZERO
 		await get_tree().process_frame
 		n += 1

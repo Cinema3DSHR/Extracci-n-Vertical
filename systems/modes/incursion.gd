@@ -582,6 +582,8 @@ func paso_lejos(b, d: float, prisa: float) -> void:
 		_oye_el_jugador(p, f, "paso", b.a)
 
 func suena_mueble(c: Dictionary, a, b) -> void:
+	if b == yo and not c.t in ["cuerpo", "suelo"]:
+		director.abriste(c.p)
 	var mu: Dictionary = botin.mueble(c.t)
 	var s := str(mu.son)
 	var r := float(mu.get("ruido", 7.5))                          # forzar un cajero o romper una vitrina se oye de lejos
