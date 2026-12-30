@@ -36,6 +36,7 @@ Probado con un arma, un chaleco y una inyección inventados: 3.284 partidas guar
 | Orden | Qué hace |
 |---|---|
 | `servidor.py acreditar NICK 50000 w_ak47=1 eq_vest_4=1 --motivo "Para probar"` | dinero y cosas a una cuenta. Le llega al volver al menú, con un cartel. `XP=51000` suma experiencia (desde cero, nivel 25: todos los contratos abiertos) |
+| `servidor.py nivel NICK 25` | cambia el nivel directo en la ficha, sin regalo. Lo ve al volver a abrir el juego |
 | `servidor.py precio w_ak47 5000 --dias 3` · `precio w_ak47 -` | cambia un precio ya mismo, sin publicar · lo devuelve |
 | `servidor.py evento banco 24` · `evento banco 0` | evento para todos durante 24 horas · lo corta |
 | `servidor.py estado` | cuentas, incursiones, rivales y rechazos |

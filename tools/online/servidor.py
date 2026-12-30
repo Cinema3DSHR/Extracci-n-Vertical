@@ -8,6 +8,7 @@ En la sesión de desarrollo la credencial la agrega el proxy; en una PC va en SU
   python3 tools/online/servidor.py npc                                 suma la gente del mundo que falte (supabase/npc.json)
   python3 tools/online/servidor.py cuentas                             ajustes del registro: invitados, correo sin confirmar, contraseña de 8
   python3 tools/online/servidor.py acreditar QUIEN CR [id=n …] [--motivo "…"]      dinero y cosas para una cuenta (correo, nick o número)
+  python3 tools/online/servidor.py nivel QUIEN N                       pone el nivel de una cuenta directo en su ficha (fuera de una incursión; lo ve al volver a abrir el juego)
   python3 tools/online/servidor.py precio ID CR [--dias N]             cambia un precio ya mismo, sin publicar (0 días = hasta nuevo aviso; «precio ID -» lo saca)
   python3 tools/online/servidor.py evento ID HORAS                     pone un evento para todos durante esas horas (ID de supabase/limites.json; HORAS 0 = cortarlo)
   python3 tools/online/servidor.py conectar REF                        apunta el juego a un proyecto (data/online.json: dirección y clave pública)
@@ -140,6 +141,14 @@ def main():
             i = l.index("--motivo"); mot = l[i + 1]; l = l[:i] + l[i + 2:]
         cosas = {x.rsplit("=", 1)[0]: int(x.rsplit("=", 1)[1]) for x in l[2:]}
         print(correr("select public.acreditar(%s, %d, %s::jsonb, %s) as listo" % (lit(l[0]), int(l[1]), lit(json.dumps(cosas)), lit(mot))))
+    elif a[0] == "nivel":
+        r = json.loads((RAIZ / "data" / "economy.json").read_text())["xp"]
+        n = max(1, min(int(a[2]), int(r["max_level"])))
+        xp = sum(int(r["base"]) + int(r["step"]) * k for k in range(n - 1))
+        print(correr("with q as (select id from public.profiles p where lower(name) = lower(%s) and save <> '{}' and not exists (select 1 from public.incursiones i where i.user_id = p.id and i.cerrada is null)), "
+            "c as (update public.cuentas set xp = %d where user_id in (select id from q)) "
+            "update public.profiles set save = jsonb_set(save, '{xp}', '%d'), save_rev = save_rev + 1, updated_at = now() where id in (select id from q) returning name, public._nivel(%d) nivel, save_rev" % (lit(a[1]), xp, xp, xp))
+            or "no se cambió: no existe esa cuenta o está adentro de una incursión")
     elif a[0] == "precio":
         if a[2] == "-":
             print(correr("delete from public.precios where id = %s returning id" % lit(a[1])))
