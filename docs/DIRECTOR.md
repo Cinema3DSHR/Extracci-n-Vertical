@@ -256,6 +256,7 @@ Sin conexión, el juego sigue con el padrón local. **Ninguna migración nueva s
 | `systems/ui/preparar_incursion.gd` | corregido | EQUIPO PRESTADO no abría (defecto anterior) |
 | `tests/director`, `duelo`, `director_mide`, `director_costo` | nuevos | las pruebas y mediciones de la sección 3 |
 | `tests/encargos`, `ia_limites`, `incursion`, `medir_ia` | modificados | leen al Director en lugar del ritmo; `encargos` toca EQUIPO PRESTADO |
+| `tests/salidas` | corregida | a veces ponía al rival en el andén de enfrente y el tren se iba antes de que llegara (pasaba también en la 0.99.32) |
 
 | Parte | Estado |
 |---|---|

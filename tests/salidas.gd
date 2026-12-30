@@ -39,7 +39,14 @@ func un_rival(e, lejos_m := 9.0):
 	if l.is_empty():
 		l = p.gente.filter(func(q): return q != p.yo and q.vivo and not q.afuera)
 	var b = l[0]
-	b.a.global_position = p.nav.azar_cerca(e.punto + Vector3(0, 0, 0), lejos_m)
+	for _i in 20:                                           # cerca caminando: del andén de enfrente hay que cruzar por el puente y el tren se va antes
+		b.a.global_position = p.nav.azar_cerca(e.punto, lejos_m)
+		var r: PackedVector3Array = p.nav.camino(b.pos(), e.para(b))
+		var largo := 0.0
+		for k in range(1, r.size()):
+			largo += r[k].distance_to(r[k - 1])
+		if largo < lejos_m * 1.1:
+			break
 	b.a.max_health = 1e6
 	b.a.health = 1e6
 	b.meta = 0
