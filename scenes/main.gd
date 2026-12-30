@@ -287,8 +287,6 @@ func _smooth_motion() -> void:
 func _armory() -> void:
 	_free_stage()
 	var a := Armory.new()
-	a.rapida = _de_menu in ["equipo", "elegir"]
-	a.ambas = _de_menu == "portada"
 	ui.add_child(a)
 	a.closed.connect(func():
 		a.queue_free()

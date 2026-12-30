@@ -174,7 +174,7 @@ func _todo() -> void:
 			if Ammo.data().items.has(Ammo.item_id(w, t)):
 				var x := DOTACION.paquete_bala(w, t)
 				var u := float(x[1]) / float(x[0])
-				_pon("rap|" + DOTACION.id_bala(w, t), "rapida", str(Ammo.data().items[Ammo.item_id(w, t)].get("name", t)), u, u * (1.0 - off.get("ammo", 0.0)) * 0.97, 0.0)
+				_pon("rap|" + ("ammo:" + Ammo.item_id(w, t)), "rapida", str(Ammo.data().items[Ammo.item_id(w, t)].get("name", t)), u, u * 0.7 * 0.97, u * DOTACION.DEVUELVE)      # ya no se venden (0.99.35): las que quedaban se devuelven
 	for id in tq:
 		if c.has(id):
 			c[id].pide = tq[id]

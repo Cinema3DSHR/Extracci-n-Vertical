@@ -11,6 +11,9 @@ const PZ := preload("res://systems/actor/piezas.gd")
 const PROTE := preload("res://systems/actor/proteccion.gd")
 const DOT := preload("res://systems/modes/dotacion.gd")
 const TIENDA := preload("res://systems/inventory/tienda.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
+const REJ := preload("res://systems/inventory/rejilla.gd")
 const O := Vector3(0, 200, 0)
 var g
 var p
@@ -29,11 +32,19 @@ func _ready() -> void:
 	for w in ["shotgun_1", "m1911", "m4a1", "scar", "shotgun_2"]:
 		if not w in Profile.owned:
 			Profile.owned.append(w)
-	Profile.selected.erase("rap_eq")
-	DOT.bolsa()[DOT.id_bala("shotgun_1", "fl")] = 500
-	DOT.bolsa()[DOT.id_bala("m1911", "ap")] = 500
-	DOT.elegir_bala("shotgun_1", "fl")
-	DOT.elegir_bala("m1911", "ap")
+	for k in ["vest", "belt"]:
+		for i in Profile.contents.get(k, []).size():
+			Profile.contents[k][i] = null
+	Profile.ammo["12ga_fl"] = 60
+	Profile.ammo["45acp_ap"] = 60
+	MC.meter(["arma", "shotgun_1"], "fl")
+	MC.meter(["arma", "m1911"], "ap")
+	ok(REJ._pasar(Profile.contents, CARG.id_de("shotgun_1", "fl"), 12, CARG.A_MANO) == 12, "una cartuchera de explosivas al chaleco")
+	for i in 3:
+		MC.sumar(CARG.id_de("m1911", "std"), 0)
+		MC.llevar(["alijo", MC.lista().size() - 1], "mano")
+	for l in MC.todos("m1911", CARG.A_MANO):
+		MC.meter(l, "ap")
 	Profile.worn["vest"] = Gear.piece("vest_4")
 	Profile.worn["vest"].dur = 60.0
 	g = GameS.new()
@@ -77,9 +88,11 @@ func _dotacion() -> void:
 	var b: Firearm = p.weapons.secondary
 	ok(a.ammo_type == "fl" and a.stats.has("explota") and int(a.stats.pellets) == 1, "la escopeta entra con la explosiva elegida (no con postas)")
 	ok(b.ammo_type == "ap" and b.stats.has("muro"), "la pistola entra con la perforante elegida")
-	ok(_tot(a) == maxi(DOT.tope("shotgun_1", "fl"), a.mag_cap()) and _tot(b) == DOT.tope("m1911", "ap"), "con su tope por vida (%d explosivas, %d perforantes)" % [_tot(a), _tot(b)])
+	var ta := _tot(a)
+	var tb := _tot(b)
+	ok(int(a.reserves.get("fl", 0)) == 12 and int(a.reserves.get("std", 0)) > 0 and _suma(a) <= DOT.tope("shotgun_1") + 12 and tb == b.mag_cap() * 4, "la escopeta con tu cartuchera y las comunes gratis; la pistola con sus 3 cargadores (%s, %d)" % [a.reserves, tb])
 	ok(str(p.armor.vest.id) == "vest_4" and float(p.armor.vest.dur) == 60.0, "con tu chaleco, con el desgaste que tiene")
-	var antes := str(Profile.ammo)
+	var antes := str(Profile.ammo) + str(Profile.contents)
 	a.mag = 0
 	a.reserve = 1
 	b.reserve = 0
@@ -91,16 +104,20 @@ func _dotacion() -> void:
 	g.volver_jugador()
 	p = g.player
 	a = p.weapons.primary
-	ok(not p.is_dead() and a.ammo_type == "fl" and _tot(a) == maxi(DOT.tope("shotgun_1", "fl"), a.mag_cap()) and _tot(p.weapons.secondary) == DOT.tope("m1911", "ap"), "al volver, el tope entero otra vez")
+	ok(not p.is_dead() and a.ammo_type == "fl" and _tot(a) == ta and _tot(p.weapons.secondary) == tb, "al volver, lo mismo que al entrar")
 	ok(float(p.armor.vest.dur) == 60.0 and float(Profile.worn.vest.dur) == 60.0, "y la protección como al entrar, sin tocar la tuya")
-	ok(str(Profile.ammo) == antes, "del alijo no salió ni una bala")
-	a.reserve = 0
-	var q := _tot(a)
-	ok(DOT.recoger(p) and _tot(a) > q and _tot(a) <= maxi(DOT.tope("shotgun_1", "fl"), a.mag_cap()), "de un caído se junta algo (%d → %d)" % [q, _tot(a)])
-	for i in 8: DOT.recoger(p)
-	ok(not DOT.recoger(p) and _tot(a) == maxi(DOT.tope("shotgun_1", "fl"), a.mag_cap()), "pero nunca más que el tope")
-	DOT.bolsa()[DOT.id_bala("shotgun_1", "fl")] = 0
-	ok(DOT.bala("shotgun_1") == "std" and DOT.bala("shotgun_1", false) == "fl", "sin cartuchos en la bolsa, la explosiva no se regala")
+	ok(str(Profile.ammo) + str(Profile.contents) == antes, "ni del alijo ni de tus cargadores salió una bala")
+	b = p.weapons.secondary
+	for e in p.layout.vest:
+		if e is Dictionary and CARG.va_con(str(e.id), "m1911"):
+			e.n = 0
+	CARG.asentar(p)
+	ok(b.reserve == 0, "gastaste los tres de la pistola")
+	ok(DOT.recoger(p) and b.reserve > 0 and b.reserve < tb, "de un caído se junta algo (%d)" % b.reserve)
+	for i in 12: DOT.recoger(p)
+	ok(not DOT.recoger(p) and _tot(b) == tb, "pero nunca más de lo que entra en tus cargadores (%d)" % _tot(b))
+func _suma(w) -> int:
+	return w.mag + w.reserves.values().reduce(func(x, y): return x + y, 0)
 
 func _cifras() -> void:
 	var esc := Firearm.all_stats().keys().filter(func(i): return Ammo.is_shotgun(i))

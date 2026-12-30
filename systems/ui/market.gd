@@ -20,7 +20,7 @@ const CARG := preload("res://systems/inventory/cargadores.gd")
 const CDIB := preload("res://systems/ui/cargador_dib.gd")
 const FICHA := preload("res://systems/ui/ficha_objeto.gd")
 const DOT := preload("res://systems/modes/dotacion.gd")
-const RAPIDAS := [["kits", "DESTACADO", "chispa"], ["jeringas", "JERINGAS", "jeringa"], ["r_granadas", "GRANADAS", "granada"], ["r_balas", "BALAS", "municion"],
+const RAPIDAS := [["kits", "DESTACADO", "chispa"], ["jeringas", "JERINGAS", "jeringa"], ["r_granadas", "GRANADAS", "granada"], 
 	["proteccion", "PROTECCIÓN", "escudo"], ["piezas", "PIEZAS", "mira"], ["creditos", "CRÉDITOS", "moneda"]]
 const RUBROS := [["ofertas", "OFERTAS", "chispa"], ["balas", "BALAS", "municion"], ["piezas", "PIEZAS", "mira"], ["proteccion", "PROTECCIÓN", "escudo"], ["bolsos", "MOCHILAS", "mochila"],
 	["curacion", "CURACIÓN", "curar"], ["granadas", "GRANADAS", "granada"], ["trueque", "TRUEQUE", "cambiar"], ["vender", "VENDER", "bajar"], ["creditos", "CRÉDITOS", "moneda"]]
@@ -307,7 +307,7 @@ func _show(tab: String, sigue := false) -> void:
 	var ancho := size.x - 40.0 - 176.0 - 336.0 - 24.0
 	var grandes := tab in ["kits", "creditos"]
 	_grid.columns = clampi(int(ancho / (308.0 if grandes else 166.0)), 1 if grandes else 2, 7)
-	_level.text = ("va a la bolsa de las rápidas" if tab in ["kits", "jeringas", "r_granadas", "r_balas"] else ("sirve en los dos modos" if tab in ["proteccion", "piezas"] else ("ofertas nuevas en %s" % Progression.time_left_text()
+	_level.text = ("va a la bolsa de las rápidas" if tab in ["kits", "jeringas", "r_granadas"]  else ("sirve en los dos modos" if tab in ["proteccion", "piezas"] else ("ofertas nuevas en %s" % Progression.time_left_text()
 		if tab == "ofertas" else ("" if tab == "creditos" else "va al alijo")))) + "   ·   NIVEL %d   " % Progression.level()
 	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
 	_filtro.visible = tab in ["piezas", "proteccion", "bolsos"]
@@ -460,7 +460,7 @@ func _lista(tab: String) -> Array:
 				var ids: Array = kt[0].keys()
 				o.append({"k": "kit:" + str(k.id), "que": "bolsa", "cosas": kt[0], "cr": kt[1], "arte": ids, "e": {"t": "supply", "id": str(ids[0]), "n": 1}, "nom": str(k.name), "trae": _trae(kt[0]), "desc": str(k.desc),
 					"precio": Armory._fmt(kt[1]), "antes": Armory._fmt(kt[2]), "col": K.FUERTE if Profile.credits >= int(kt[1]) else K.ROJO, "marca": "−%d %%" % int(k.off), "marca_col": K.VERDE,
-					"color": {"cura": K.VERDE, "asalto": K.ROJO, "cerco": Color(0.75, 0.80, 0.86), "perfora": Color(0.62, 0.42, 0.95), "arsenal": ORO}.get(str(k.id), K.AZUL)})
+					"color": {"cura": K.VERDE, "asalto": K.ROJO, "cerco": Color(0.75, 0.80, 0.86), "arsenal": ORO}.get(str(k.id), K.AZUL)})
 		"jeringas", "r_granadas":
 			for id in (["inj_life"] if tab == "jeringas" else ["g_frag", "g_smoke", "g_stun", "g_incendiary"]):
 				var base: float = float(DOT.reglas().paquetes[id][0][1]) / float(DOT.reglas().paquetes[id][0][0])
@@ -468,14 +468,6 @@ func _lista(tab: String) -> Array:
 					var off := roundi(100.0 * (1.0 - float(p[1]) / (base * float(p[0]))))
 					o.append({"k": "%s:%d" % [id, int(p[0])], "que": "bolsa", "cosas": {id: int(p[0])}, "cr": int(p[1]), "e": {"t": "supply", "id": id, "n": int(p[0])}, "nom": "%d %s" % [int(p[0]), RUI.nombre(id).to_lower()],
 						"precio": Armory._fmt(int(p[1])), "hay": DOT.hay(id), "col": K.FUERTE if Profile.credits >= int(p[1]) else K.ROJO, "marca": "−%d %%" % off if off > 0 else "", "marca_col": K.VERDE})
-		"r_balas":
-			for w in [DOT.arma("primary"), DOT.arma("secondary")]:
-				for t in ["hp", "fl", "tr", "in", "ap"]:
-					if Ammo.data().items.has(Ammo.item_id(w, t)):
-						var id2 := DOT.id_bala(w, t)
-						var p2 := DOT.paquete_bala(w, t)
-						o.append({"k": id2, "que": "bolsa", "cosas": {id2: int(p2[0])}, "cr": int(p2[1]), "arma": w, "e": {"t": "supply", "id": id2, "n": int(p2[0])}, "nom": "%s · %s" % [PZ.nombre_bala(w, t), str(Firearm.all_stats()[w].name)],
-							"precio": Armory._fmt(int(p2[1])), "hay": DOT.hay(id2), "col": K.FUERTE if Profile.credits >= int(p2[1]) else K.ROJO})
 		"creditos":
 			var i := 0
 			for p in Progression.cfg("creditos").packs:
@@ -594,12 +586,9 @@ func _hacer(bien: bool, t: String) -> void:
 	_dirty = true
 
 static func _trae(c: Dictionary) -> String:
-	return preload("res://systems/ui/preparar_rapida.gd")._trae(c)
+	return preload("res://systems/ui/bolsa_ui.gd").trae(c)
 static func _para_que(id: String, w := "") -> String:
-	if id.begins_with("ammo:"):
-		var t := id.substr(5).get_slice("_", id.substr(5).get_slice_count("_") - 1)
-		return "%s. %s Se descuenta sólo lo que tirás; cuando se acaba seguís con la común." % [PZ.bala_dice(w, t), str((Ammo.data().shotgun_types if Ammo.is_shotgun(w) else Ammo.data().types)[t].text)]
-	for g in preload("res://systems/ui/preparar_rapida.gd").GASTA:
+	for g in preload("res://systems/ui/bolsa_ui.gd").GASTA:
 		if g[0] == id:
 			return g[2]
 	return ""

@@ -4,6 +4,7 @@ extends Node
 ##   godot --headless --path . --fixed-fps 60 tests/preparar.tscn
 const TIENDA := preload("res://systems/inventory/tienda.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const CARG := preload("res://systems/inventory/cargadores.gd")
 const AVI := preload("res://systems/ui/avisos_salida.gd")
 const LLEVAR := preload("res://systems/torre/llevar.gd")
@@ -28,8 +29,14 @@ func _toca(de: Node, n: String) -> bool:
 		return false
 	l[0].pressed.emit()
 	return true
-func _tira(donde: String) -> Node:
-	return _st().find_children("Tira_" + donde, "", true, false).filter(func(x): return not x.is_queued_for_deletion())[0]
+func _c() -> Node:
+	return _st()._banco._carg
+func _fila(n: String) -> void:                                   # el botón de esa fila de la derecha
+	_st()._banco._op.find_child(n, true, false).find_child("Boton", true, false).pressed.emit()
+	await _w(2)
+func _si() -> void:
+	load("res://systems/ui/comprar_ui.gd")._abierta.get_ref()._si.pressed.emit()
+	await _w(2)
 func _ids() -> Array:
 	return AVI.lista().map(func(a): return str(a.id).get_slice(":", 0))
 
@@ -89,29 +96,43 @@ func _ready() -> void:
 	ok("vacia" in a and not "vest" in a and "helmet" in a and "cura" in a, "sin preparar nada, avisa que faltan cargadores, casco y curación; el chaleco de entrada está siempre")
 	_st()._tocar(_st()._puestos.primary.e, "slot:primary", 0)      # el arma: adentro están la munición y los cargadores
 	await _w(3)
-	ok(_st()._modo == "armas" and _tira("mano").lista.is_empty() and _tira("alijo").lista.size() == 5 and _tira("alijo").lista.all(func(q): return q[2] == 0), "tocar el arma abre su hoja: 5 cargadores vacíos en el alijo")
-	for i in 4:                                                  # de a uno, tocando el +
-		_tira("mano").suma.emit()
-		await _w(2)
+	ok(_st()._modo == "armas" and _c()._mios().size() == 1 and _st()._banco._op.find_child("Bala_std", true, false) != null, "tocar el arma abre su hoja: el cargador puesto, AGREGAR y las balas")
+	_c().agregar()
+	await _w(2)
+	for i in 4:                                                  # tenía 5 vacíos guardados: PONER EN EL CHALECO
+		await _fila("Tam_std")
 	var c := CARG.cuenta(Profile.contents, "m4a1")
-	ok(c.mano == 4 and c.balas_mano == 120 and int(Profile.ammo["556_std"]) == 140, "el + trae uno del alijo y lo llena (%s)" % c)
-	_tira("mano").suma.emit()
+	ok(MC.todos("m4a1", CARG.A_MANO).size() == 4 and c.balas_mano == 0 and _c().agregando, "de los guardados pasan 4 al chaleco, vacíos y sin salir de ahí")
+	_c().agregar()
 	await _w(2)
-	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 5 and _tira("alijo").lista.is_empty() and _tira("mano").mas == "", "y con los cinco afuera, no hay más para traer")
-	Profile.credits += 1000
-	ok(TIENDA.comprar_n("carg:556:m4:std", 2) == 2, "se compran dos más")
-	await _w(2)
-	for i in 2:
-		_tira("lejos").suma.emit()
-		await _w(2)
+	await _fila("Bala_std")
 	c = CARG.cuenta(Profile.contents, "m4a1")
-	ok(c.lejos == 2, "y dos más en la mochila")
-	var uno: Array = _tira("mano").lista[0]
-	_tira("mano").tocado.emit(uno[0])
+	ok(c.mano == 4 and c.balas_mano == 120 and int(Profile.ammo["556_std"]) == 140, "LLENAR LOS 5 CON estándar: un solo toque (%s)" % c)
+	Profile.credits += 5000
+	_c().tocar(_c()._mios()[1])
+	await _w(2)
+	var cr: int = Profile.credits
+	await _fila("Bala_tr")
+	await _si()
+	ok(CARG.tipo(str(MC.en(_c()._sel).id)) == "tr" and int(MC.en(_c()._sel).n) == 30 and Profile.credits < cr and int(Profile.ammo["556_std"]) == 170, "tocar uno y COMPRAR Y LLENAR trazante: sólo ése, y las que tenía vuelven")
+	await _fila("Bala_std")
+	ok(CARG.tipo(str(MC.en(_c()._sel).id)) == "std" and int(Profile.ammo["556_std"]) == 140, "y se vuelve a la estándar")
+	ok(MC.comprar_y_llevar("carg:556:m4:std", 2), "se compran dos más")
+	for i in 2:
+		_c()._sel = MC.todos("m4a1", CARG.A_MANO)[-1]
+		_c()._a("lejos")
+		await _w(2)
+	_c()._sel = []
+	_c().cambio.emit()
+	await _w(2)
+	await _fila("Bala_std")
+	c = CARG.cuenta(Profile.contents, "m4a1")
+	ok(c.lejos == 2, "y dos quedan en la mochila (%s)" % c)
+	_c().tocar(MC.todos("m4a1", CARG.A_MANO)[0])
 	await _w(2)
 	_toca(_st(), "Vaciar")
 	await _w(2)
-	ok(CARG.cuenta(Profile.contents, "m4a1").mano == 4 and int(Profile.ammo["556_std"]) == 80 and _tira("mano").lista.size() == 5, "tocar uno lleno y VACIAR: las balas vuelven al alijo y el cargador queda")
+	ok(CARG.cuenta(Profile.contents, "m4a1").mano == c.mano - 1 and int(Profile.ammo["556_std"]) == 80 + 30, "tocar uno lleno y VACIAR: las balas vuelven al alijo y el cargador queda (%d)" % int(Profile.ammo["556_std"]))
 	_toca(_st(), "listo")
 	await _w(3)
 	ok(m.partida == null and _st()._avisos != null and "mochila" in _ids(), "LISTO avisa: hay cargadores en la mochila (%s)" % [_ids()])
@@ -127,7 +148,7 @@ func _ready() -> void:
 		AVI.arreglar(l[0])
 		await _w(2)
 	c = CARG.cuenta(Profile.contents, "m4a1")
-	ok(c.lejos == 0 and c.mano == 7 and AVI.lista().is_empty(), "con los botones queda todo corregido (%s, %s)" % [c, _ids()])
+	ok(c.lejos == 0 and c.mano == 6 and AVI.lista().is_empty(), "con los botones queda todo corregido (%s, %s)" % [c, _ids()])
 	ok(Profile.worn.get("vest") is Dictionary and Profile.worn.get("helmet") is Dictionary, "chaleco y casco puestos desde el aviso")
 	# uno a la mochila a propósito y se entra igual
 	for k in ["belt", "vest"]:

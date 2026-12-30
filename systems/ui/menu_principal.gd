@@ -3,7 +3,7 @@ extends Control
 ##  · PORTADA (0.99.16, sobre la imagen que mandó el dueño): la torre de fondo, siempre, y tu operador parado adelante con lo que lleva puesto (operador_portada.gd). A la izquierda
 ##    EXTRACCIÓN, PARTIDAS RÁPIDAS y el cuartel; arriba, quién sos y los avisos; a la derecha el nivel, el encargo y los contratos del día.
 ##  · TORRE (extracción): el contrato y PREPARAR EQUIPO (systems/ui/preparar_incursion.gd → alijo → LISTO).
-##  · EQUIPO (partidas rápidas): con qué se entra (systems/ui/preparar_rapida.gd), sin alijo ni mochila.
+##  · EQUIPO (partidas rápidas): con qué se entra (systems/ui/stash_screen.gd, la misma pantalla de la extracción).
 ##  · ELEGIR (partidas rápidas): modo → mapa → reglas → jugar (systems/ui/elegir_partida.gd); qué se puede y qué está elegido, en systems/ui/opciones_partida.gd.
 ## Datos: data/mapas.json (tools/mapas/catalogo_menu.py), systems/ui/fotos/. Lo que se baja: systems/core/paquetes.gd.
 ## Emite `jugar(cfg)` y `abrir(pantalla)`; scenes/main.gd hace el resto. Sin class_name (paquete de código).
@@ -16,7 +16,7 @@ const PREP := preload("res://systems/ui/preparar_incursion.gd")
 const GUARDADO := "user://menu.cfg"
 const MARGEN := 48.0
 const ANCHO := 400.0
-const PRAP := preload("res://systems/ui/preparar_rapida.gd")
+const PRAP := preload("res://systems/ui/bolsa_ui.gd")
 const ELEGIR := preload("res://systems/ui/elegir_partida.gd")
 const OPCIONES := preload("res://systems/ui/opciones_partida.gd")
 const BotonMapa := preload("res://systems/ui/boton_mapa.gd")
@@ -421,22 +421,20 @@ func equipo() -> void:
 	_fondo.velo = 0
 	_fondo.luz = 1.0
 	if ops.modo == "" or _de == "portada":                     # desde la portada: sólo a prepararse; LISTO lleva a elegir la partida
-		var s := PRAP.new()
+		var s := _preparar()
 		_fondo.pasar([foto("mer_galeria", ops.fotos("mer_galeria")[0])], 0.0)
 		s.destino = {"t": "Con esto entrás a cualquier partida rápida", "boton": "ELEGIR PARTIDA", "icono": "adelante"}
-		s.volver.connect(portada if _de != "elegir" else elegir.bind(-1))
-		s.abrir.connect(func(q): abrir.emit(q))
-		s.jugar.connect(func(): elegir(0))
+		s.closed.connect(portada if _de != "elegir" else elegir.bind(-1))
+		s.listo.connect(func(): elegir(0))
 		p.add_child(s)
 		return
 	var c: Dictionary = ops.cfg()
 	_fondo.pasar([foto(c.mapa, c.fotos[0])], 0.0)
-	var e := PRAP.new()
+	var e := _preparar()
 	var hay := BotonMapa.estado_de(paquetes, c.mapa) == "listo"
 	e.destino = {"t": "%s · %s · %s" % [ops.def(c.modo).corto, c.nombre, ops.gente(c.modo, c.n)], "boton": "JUGAR" if hay else "BAJAR EL MAPA", "icono": "jugar" if hay else "bajar"}
-	e.volver.connect(elegir)
-	e.abrir.connect(func(q): abrir.emit(q))
-	e.jugar.connect(func():
+	e.closed.connect(elegir)
+	e.listo.connect(func():
 		if hay:
 			jugar.emit(c)
 		else:
@@ -444,6 +442,12 @@ func equipo() -> void:
 			if paquetes:
 				paquetes.bajar(c.mapa))
 	p.add_child(e)
+func _preparar() -> StashScreen:
+	var s := StashScreen.new()
+	s.rapida = true
+	s.tienda.connect(func(): abrir.emit("tienda"))
+	s.armeria.connect(func(): abrir.emit("armeria"))
+	return s
 
 # ------------------------------------------------------------------------------------------------ EXTRACCIÓN
 

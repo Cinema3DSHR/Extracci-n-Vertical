@@ -511,7 +511,7 @@ func _move_top(delta: float) -> void:
 	if gait == "run":
 		spd *= mej.corre * mej.a_corre
 	spd *= mej.anda if mej.a_peso > 0.0 else 1.0
-	if is_player and has_meta("cargadores"):                      # en la extracción correr cansa: más, cuanto más cargado
+	if is_player and has_meta("cansa"):                           # en la extracción correr cansa: más, cuanto más cargado
 		spd = _cansa(spd, delta)
 	if posture == "prone":
 		# cuerpo a tierra: se avanza o se retrocede en el eje del arma (de costado casi nada)

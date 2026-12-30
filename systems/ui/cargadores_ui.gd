@@ -1,9 +1,10 @@
 extends VBoxContainer
-## LOS CARGADORES DE UN ARMA, en la hoja del arma (PREPARAR EQUIPO › tocar el arma). Dueño 28 y 29/12/2026: «compro munición y los cargo; uno va en el fusil, el resto en el chaleco…» ·
-## «al vaciarlo desaparece… es una pieza más; puedo llevar uno de 60 con 40; quiero descargar y quitar el del fusil también; descargarlos o cargarlos y así pongo las municiones que más quiero».
-## Cuatro lugares: EN EL ARMA · CHALECO (los que usa RECARGAR) · MOCHILA · ALIJO. Se toca un cargador y abajo está todo lo que se puede hacer con él: a dónde va y cuántas balas lleva. La
-## bala es la elegida a la derecha (systems/ui/banco_armas.gd). Las reglas viven en systems/inventory/{mis_cargadores,cargadores,rejilla}.gd. En la escopeta y el revólver no hay cargador:
-## son cartucheras. Sin class_name (paquete de código).
+## LOS CARGADORES DE UN ARMA, en la hoja del arma (tocar el arma). La misma para la extracción y para las partidas rápidas. Dueño 30/12/2026: «toco en el arma, empiezo a comprar cargadores;
+## compro 3 o 4, listo. Después los lleno con las municiones que quiero, o si toco un cargador me aparece para comprar munición para ese cargador».
+##   ABAJO DEL ARMA  una sola fila: el que tiene puesto, los que llevás y AGREGAR. Se toca uno y se trabaja sobre ése; sin tocar ninguno, sobre todos.
+##   A LA DERECHA    `panel()`: con qué bala llenarlos (si no alcanzan, el mismo botón las compra y los llena) o, con AGREGAR, los tamaños: ponerse uno guardado o comprar.
+## En las rápidas la bala común es gratis: un cargador vacío entra lleno (systems/modes/dotacion.gd). En la extracción se compra todo.
+## Las reglas viven en systems/inventory/{mis_cargadores,cargadores,rejilla}.gd. En la escopeta y el revólver no hay cargador: son cartucheras. Sin class_name (paquete de código).
 
 const K := preload("res://systems/ui/kit_ui.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
@@ -13,25 +14,37 @@ const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const CDIB := preload("res://systems/ui/cargador_dib.gd")
 const PZ := preload("res://systems/actor/piezas.gd")
 const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
-const LUGARES := {"mano": ["vest", "belt"], "lejos": ["bolsa", "pack", "caja"], "alijo": ["alijo"]}
+const DOT := preload("res://systems/modes/dotacion.gd")
+const LEJOS := ["bolsa", "pack", "caja"]
+const TIPOS := ["std", "tr", "hp", "fl", "in", "ap"]
+const DICE_TAM := {"": "El que trae de fábrica.", "r": "Con aro para tirar: se cambia más rápido.", "a": "Más largo: tarda apenas más en cambiarse.", "t": "A cuerda. El que más lleva, pero pesa y se cambia lento."}
 
 signal dice(t: String)
-signal comprar                        ## el «+» del alijo: ver los cargadores que hay para esta arma
+signal cambio                         ## hay que rehacer la hoja (otro elegido, otro panel)
 
 var arma := ""
-var _sel := []                       ## el que se tocó: ["arma", arma] · ["alijo", índice] · [contenedor, casilla]
+var rapida := false
+var agregando := false                ## a la derecha: los cargadores que se pueden agregar, en vez de las balas
+var _sel := []                        ## el que se tocó: ["arma", arma] · [contenedor, casilla]; vacío = todos
 
 func _init() -> void:
-	add_theme_constant_override("separation", 6)
+	add_theme_constant_override("separation", 8)
 
 func _lleva() -> bool:
 	return arma in [str(Profile.equipped.get("primary", "")), str(Profile.equipped.get("secondary", ""))]
-static func donde(l: Array) -> String:
-	if l.is_empty():
-		return ""
-	if str(l[0]) in ["arma", "alijo"]:
-		return str(l[0])
-	return "mano" if str(l[0]) in CARG.A_MANO else "lejos"
+func _u(n: int) -> String:
+	return ("cargador" if MC.fisica(arma) else "cartuchera") + ("" if n == 1 else ("es" if MC.fisica(arma) else "s"))
+## Los que se ven: el puesto, los de a mano y (en la extracción) los de la mochila.
+func _mios() -> Array:
+	return MC.todos(arma, ["arma"] + ((CARG.A_MANO + ([] if rapida else LEJOS)) if _lleva() else []))
+## Sobre cuáles se trabaja: el que se tocó o todos.
+func _cuales() -> Array:
+	return _mios() if _sel.is_empty() else [_sel]
+## Como se ve: en las rápidas, los de bala común entran llenos.
+func _ve(l: Array) -> Dictionary:
+	if str(l[0]) == "arma" and rapida:
+		return DOT.en_el_arma(arma)
+	return DOT.entra(MC.en(l)) if rapida else MC.en(l)
 
 func refrescar() -> void:
 	for c in get_children():
@@ -39,122 +52,106 @@ func refrescar() -> void:
 		c.queue_free()
 	if arma == "":
 		return
-	if not _sel.is_empty():
-		var e := MC.en(_sel)
-		if e.is_empty() and donde(_sel) != "arma" or donde(_sel) == "arma" and _sel[1] != arma or not e.is_empty() and not CARG.va_con(str(e.id), arma):
-			_sel = []
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	add_child(h)
-	var p := Puesto.new()
-	p.arma = arma
-	p.sel = donde(_sel) == "arma"
-	p.name = "Puesto"
-	p.custom_minimum_size = Vector2(142, 158)
-	p.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	p.tocado.connect(func(): tocar(["arma", arma]))
-	h.add_child(p)
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 6)
-	h.add_child(v)
-	if _lleva():
-		v.add_child(_tira("mano"))
-	else:
-		v.add_child(K.texto("Tocá LLEVAR ÉSTA para pasar %s al chaleco." % ("cargadores" if MC.fisica(arma) else "cartuchos"), 16, K.SUAVE, 600))
-	var h2 := HBoxContainer.new()
-	h2.add_theme_constant_override("separation", 14)
-	v.add_child(h2)
-	for d in (["lejos"] if _lleva() else []) + (["alijo"] if MC.fisica(arma) else []):
-		var t := _tira(d)
-		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		h2.add_child(t)
+	if not _sel.is_empty() and not _sel in _mios():
+		_sel = []
+	if not _lleva():
+		agregando = false
+	var t := Tira.new()
+	t.name = "Tira"
+	t.fis = MC.fisica(arma)
+	t.sel = _sel
+	t.todos = _sel.is_empty() and not agregando
+	t.agrega = agregando
+	t.con_mas = _lleva()
+	t.lista = _mios().map(func(l): return [l, str(_ve(l).id), int(_ve(l).n), "arma" if str(l[0]) == "arma" else ("mano" if str(l[0]) in CARG.A_MANO else "lejos")])
+	if MC.puesto(arma).is_empty() and not rapida:
+		t.lista.push_front([[], CARG.id_de(arma, "std"), -1, "arma"])
+	if rapida and _lleva():
+		t.lista += DOT.a_mano(arma).slice(MC.todos(arma, CARG.A_MANO).size()).map(func(e): return [[], str(e.id), int(e.n), "presta"])
+	t.titulo = _titulo(t.lista)
+	t.custom_minimum_size = Vector2(0, 116)
+	t.tocado.connect(tocar)
+	t.suma.connect(agregar)
+	add_child(t)
 	_botones()
 
-func tocar(l: Array) -> void:
-	_sel = [] if _sel == l else l
-	Sfx.play_ui("ui_click", -13.0)
-	refrescar()
+func _titulo(l: Array) -> Array:
+	if not _lleva():
+		return ["Tocá LLEVAR ÉSTA para armarle %s." % _u(2), K.SUAVE]
+	var mano := l.filter(func(q): return q[3] in ["mano", "presta"])
+	var balas := 0
+	for q in l:
+		if q[3] in ["arma", "mano", "presta"]:
+			balas += maxi(int(q[2]), 0)
+	var vacios := mano.filter(func(q): return int(q[2]) <= 0).size()
+	if mano.is_empty():
+		return ["NO LLEVÁS NINGUNO DE REPUESTO", K.ROJO]
+	if mano.all(func(q): return q[3] == "presta") and MC.fisica(arma):
+		return ["NO LLEVÁS %s: TE PRESTAMOS %d EN CADA VIDA" % [_u(2).to_upper(), mano.size()], K.FUERTE]
+	return ["LLEVÁS %d %s · %d BALAS CON EL DEL ARMA" % [mano.size(), _u(mano.size()).to_upper(), balas] + (" · %d VACÍO%s" % [vacios, "" if vacios == 1 else "S"] if vacios > 0 else ""), K.ROJO if vacios > 0 else K.VERDE]
 
-# ------------------------------------------------------------------------------------------------ qué se puede hacer con el elegido
+func tocar(l: Array) -> void:
+	if l.is_empty():
+		return
+	_sel = [] if _sel == l else l
+	agregando = false
+	Sfx.play_ui("ui_click", -13.0)
+	cambio.emit()
+func agregar() -> void:
+	agregando = not agregando
+	_sel = []
+	Sfx.play_ui("ui_click", -13.0)
+	cambio.emit()
+
+# ------------------------------------------------------------------------------------------------ abajo: qué se puede hacer con el elegido
 
 func _botones() -> void:
-	var e := MC.en(_sel)
-	var fis: bool = MC.fisica(arma)
-	var bala := Profile.ammo_type(arma)
-	var nb := PZ.nombre_bala(arma, bala)
-	var hay := REJ.en_alijo(CARG.id_de(arma, bala))
-	var f1 := _fila()
-	var f2 := _fila()
-	if _sel.is_empty():
-		var b := _b(f1, "Llenar", "LLENAR TODO", "recargar", llenar, true, faltan() > 0)
-		b.size_flags_stretch_ratio = 0.8
-		var t := "%s: %d sueltas en el alijo. " % [nb, hay]
-		if hay <= 0:
-			t = "No te quedan %s sueltas: compralas a la derecha. " % nb.to_lower()
-		_txt(f1, t + ("Tocá un cargador para llenarlo, vaciarlo o cambiarlo de lugar." if fis else "Tocá los de adentro o una cartuchera para llenarla o vaciarla."), K.ROJO if hay <= 0 and faltan() > 0 else K.TEXTO)
-		f2.queue_free()
-		return
-	var d := donde(_sel)
-	if e.is_empty():                                          # el arma sin cargador
-		_txt(f1, "El arma no tiene cargador puesto. Tocá uno de los tuyos y apretá PONER EN EL ARMA.", K.FUERTE)
-		f2.queue_free()
-		return
-	if fis:
-		if d == "arma":
-			_b(f1, "Sacar", "SACARLO", "caja", func(): _a("alijo"))
-		else:
-			_b(f1, "Poner", "PONER EN EL ARMA", "fusil", func(): _a("arma"), true)
-	if _lleva() and d != "arma":
-		if d != "mano":
-			_b(f1, "AlChaleco", "AL CHALECO", "recargar", func(): _a("mano"), not fis)
-		if d != "lejos":
-			_b(f1, "ALaMochila", "A LA MOCHILA", "mochila", func(): _a("lejos"))
-	if d in ["mano", "lejos"]:
-		_b(f1, "AlAlijo", "AL ALIJO", "caja", func(): _a("alijo"))
-	var n := int(e.n)
-	var cab: int = MC.cabe(_sel)
-	var paso := 1 if cab <= 12 else 5
-	var otra: bool = n > 0 and CARG.tipo(str(e.id)) != bala
-	_b(f2, "Menos", "−%d" % paso, "", func(): _sacar(paso), false, n > 0)
-	_txt(f2, "%d de %d\n%s" % [n, cab, PZ.nombre_bala(arma, CARG.tipo(str(e.id))) if n > 0 else "vacío"], K.TEXTO, true)
-	_b(f2, "Mas", "+%d" % paso, "", func(): _meter(paso), false, otra or n < cab)
-	var ll := _b(f2, "LlenarUno", ("CAMBIAR A %s" if otra else "LLENAR · %s") % nb.to_upper(), "recargar", func(): _meter(-1), n <= 0 or otra, otra or n < cab)
-	ll.size_flags_stretch_ratio = 2.6
-	_b(f2, "Vaciar", "VACIAR", "caja", func(): _sacar(-1), false, n > 0).size_flags_stretch_ratio = 1.5
-
-func _fila() -> HBoxContainer:
 	var h := HBoxContainer.new()
+	h.name = "Botones"
 	h.add_theme_constant_override("separation", 6)
-	h.custom_minimum_size.y = 44
+	h.custom_minimum_size.y = 46
 	add_child(h)
-	return h
-func _b(h: HBoxContainer, nom: String, t: String, ico: String, f: Callable, fuerte := false, puede := true) -> Button:
-	var b := K.boton(t, ico, Vector2(0, 44), "fuerte" if fuerte and puede else "", 16)
+	if _sel.is_empty():
+		var t := "A la derecha elegís con qué bala llenarlos. Para cambiar uno solo, tocalo."
+		if agregando:
+			t = "A la derecha elegís cuál sumar."
+		elif not _lleva():
+			t = "A la derecha elegís la bala del que tiene puesto."
+		var l := K.texto(t, 16, K.SUAVE, 500)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		h.add_child(l)
+		return
+	var en := str(_sel[0])
+	var n := int(MC.en(_sel).n)
+	var paso := 1 if MC.cabe(_sel) <= 12 else 5
+	if en != "arma" and MC.fisica(arma):
+		_b(h, "Poner", "PONER EN EL ARMA", "fusil", func(): _a("arma"), true)
+	if not rapida and _lleva() and en != "arma":
+		if en in CARG.A_MANO:
+			_b(h, "ALaMochila", "A LA MOCHILA", "mochila", func(): _a("lejos"))
+		else:
+			_b(h, "AlChaleco", "AL CHALECO", "recargar", func(): _a("mano"), true)
+	if en != "arma" or not rapida and MC.fisica(arma):
+		_b(h, "AlAlijo", "GUARDAR" if en != "arma" else "SACARLO", "caja", func(): _a("alijo"))
+	if not rapida and n > 0:
+		_b(h, "Menos", "SACAR %d" % paso, "", func(): _sacar(paso))
+		_b(h, "Vaciar", "VACIAR", "", func(): _sacar(-1))
+	_b(h, "Todos", "TODOS", "", func(): tocar(_sel))
+
+func _b(h: HBoxContainer, nom: String, t: String, ico: String, f: Callable, fuerte := false) -> void:
+	var b := K.boton(t, ico, Vector2(0, 46), "fuerte" if fuerte else "", 16)
 	b.name = nom
 	b.clip_text = true
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.disabled = not puede
+	b.size_flags_stretch_ratio = 1.7 if t.length() > 14 else (1.3 if ico != "" else 0.9)
 	b.pressed.connect(f)
 	h.add_child(b)
-	return b
-func _txt(h: HBoxContainer, t: String, c: Color, medio := false) -> void:
-	var l := K.texto(t, 15, c, 700 if medio else 500)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.size_flags_stretch_ratio = 1.0 if medio else 2.0
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_constant_override("line_spacing", -3)
-	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if medio else HORIZONTAL_ALIGNMENT_LEFT
-	l.custom_minimum_size = Vector2(110, 44)
-	h.add_child(l)
 
-func _hecho(sfx := "nf_pieza") -> void:
-	Sfx.play_ui(sfx, -8.0)
+func _hecho() -> void:
+	Sfx.play_ui("nf_pieza", -8.0)
 	MC.listo()
-	refrescar()
+	cambio.emit()
 
-## Lo lleva a otro lugar. Lo elegido sigue elegido, donde haya ido a parar.
 func _a(a: String) -> void:
 	var l := _sel
 	var id := str(MC.en(l).id)
@@ -173,109 +170,191 @@ func _a(a: String) -> void:
 		Sfx.play_ui("ui_click", -10.0, 0.7)
 		dice.emit({"alijo": "El alijo está lleno.", "mano": "No queda lugar en el chaleco ni en el cinturón.", "lejos": "No queda lugar en la mochila."}.get(a, "Ese cargador no entra en esta arma."))
 		return
-	_sel = ["arma", arma] if a == "arma" else []
+	_sel = []
 	_hecho()
-
 func _sacar(n: int) -> void:
 	if MC.vaciar(_sel, n) > 0:
 		_hecho()
 
-func _meter(n: int) -> void:
-	var t := Profile.ammo_type(arma)
-	if REJ.en_alijo(CARG.id_de(arma, t)) <= 0:
-		_comprar(t)
-		return
-	if MC.meter(_sel, t, n) > 0:
-		_hecho()
+# ------------------------------------------------------------------------------------------------ a la derecha
 
-## Todos los que hay en el arma y a mano, llenos: los empezados con su bala, los vacíos con la elegida.
-func faltan() -> int:
+## `fila` es la de la hoja del arma: (dibujo, nombre, texto, marca, botón, encendida, se puede, fuerte, al tocarla, el botón) → Control.
+func panel(op: VBoxContainer, fila: Callable) -> void:
+	if agregando:
+		_panel_agregar(op, fila)
+	else:
+		_panel_balas(op, fila)
+
+func _cabeza(op: VBoxContainer, t: String, s: String) -> void:
+	op.add_child(K.texto(t, 22, K.FUERTE, 700))
+	var n := K.texto(s, 15, K.VERDE, 500)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	op.add_child(n)
+
+func _panel_balas(op: VBoxContainer, fila: Callable) -> void:
+	var ls := _cuales()
+	var t := "BALA DEL ARMA" if ls.size() < 2 and _sel.is_empty() else ("LLENAR LOS %d CON…" % ls.size() if _sel.is_empty() else ("LLENAR EL DEL ARMA CON…" if str(_sel[0]) == "arma" else "LLENAR %s CON…" % ("ESTE CARGADOR" if MC.fisica(arma) else "ESTA CARTUCHERA")))
+	_cabeza(op, t, "La estándar es gratis y vuelve llena en cada vida. Las otras se pagan una sola vez." if rapida else "Si no te alcanzan, el botón las compra y los llena.")
+	for q in TIPOS:
+		if Ammo.data().items.has(Ammo.item_id(arma, q)):
+			op.add_child(_fila_bala(q, ls, fila))
+
+func _fila_bala(t: String, ls: Array, fila: Callable) -> Control:
+	var d: Dictionary = (Ammo.data().shotgun_types if Ammo.is_shotgun(arma) else Ammo.data().types)[t]
+	var gratis := rapida and t == "std"
+	var c: Dictionary = MC.cuenta(arma, ls, t)
+	var esta: bool = not ls.is_empty() and ls.all(func(l): return CARG.tipo(str(_ve(l).id)) == t and int(_ve(l).n) > 0)
+	var bt := ""
+	var puede := true
+	var fuerte := false
+	var hace := func(): _llenar(ls, t)
+	if ls.is_empty():
+		bt = "SIN CARGADOR"
+		puede = false
+	elif gratis:
+		bt = "GRATIS · PUESTA" if esta else "PONER · GRATIS"
+		puede = not esta
+		fuerte = not esta
+		hace = func(): _comun(ls)
+	elif int(c.faltan) <= 0:
+		bt = "LLENO" if ls.size() == 1 else "TODOS LLENOS"
+		puede = false
+	elif int(c.hay) >= int(c.faltan):
+		bt = "LLENAR · %d de las tuyas" % int(c.faltan)
+		fuerte = true
+	elif bool(c.cerrado) or Profile.credits < int(c.precio):
+		bt = "LLENAR CON LAS %d QUE TENÉS" % int(c.hay) if int(c.hay) > 0 else ("SE VENDE DESDE EL NIVEL %d" % int(c.nivel) if c.cerrado else "%s CR · NO TE ALCANZA" % Armory._fmt(int(c.precio)))
+		puede = int(c.hay) > 0
+	else:
+		bt = "COMPRAR Y LLENAR · %s CR" % Armory._fmt(int(c.precio))
+		fuerte = esta
+		hace = func(): _comprar_y_llenar(ls, t, c)
+	var f: Control = fila.call("ammo:" + Ammo.item_id(arma, t), PZ.nombre_bala(arma, t), "%s. %s" % [PZ.bala_dice(arma, t), str(d.text)], "GRATIS" if gratis else ("TENÉS %d" % int(c.hay) if int(c.hay) > 0 else ""), bt, esta, puede, fuerte, Callable(), hace)
+	f.name = "Bala_" + t
+	return f
+
+func _llenar(ls: Array, t: String) -> void:
 	var n := 0
-	for l in MC.todos(arma, ["arma", "vest", "belt"] if _lleva() else ["arma"]):
-		n += 1 if int(MC.en(l).n) < MC.cabe(l) else 0
-	return n
-func llenar() -> void:
-	var t := Profile.ammo_type(arma)
-	var hechas := 0
-	for l in MC.todos(arma, ["arma", "vest", "belt"] if _lleva() else ["arma"]):
-		var e := MC.en(l)
-		hechas += MC.meter(l, CARG.tipo(str(e.id)) if int(e.n) > 0 else t)
-	if hechas > 0:
+	for l in ls:
+		n += MC.meter(l, t)
+	Profile.select_ammo(arma, t)
+	if n > 0:
 		_hecho()
-	elif REJ.en_alijo(CARG.id_de(arma, t)) <= 0:
-		_comprar(t)
-
-func _comprar(t: String) -> void:
-	var id := "ammo:" + Ammo.item_id(arma, t)
-	var niv: int = COMPRAR.TIENDA.nivel_pide(id)
-	if Progression.level() < niv:
-		dice.emit("Esas balas se venden desde el nivel %d: elegí otras." % niv)
-		return
-	COMPRAR.de_tienda(self, id, Callable(), PZ.nombre_bala(arma, t), "No te quedan de éstas. Van sueltas a tu alijo y con ellas llenás los cargadores.")
-
-# ------------------------------------------------------------------------------------------------ los lugares
-
-func _tira(d: String) -> Control:
-	var c := Tira.new()
-	c.name = "Tira_" + d
-	c.arma = arma
-	c.donde = d
-	c.fis = MC.fisica(arma)
-	c.lista = lista(arma, d)
-	c.mas = _mas(d)
-	c.sel = _sel
-	c.custom_minimum_size = Vector2(0, 76)
-	c.tocado.connect(tocar)
-	c.suma.connect(func(): sumar(d))
-	return c
-
-## Los cargadores de esa arma que hay ahí: [[lugar, id, balas]].
-static func lista(w: String, d: String) -> Array:
-	return MC.todos(w, LUGARES[d]).map(func(l): return [l, str(MC.en(l).id), int(MC.en(l).n)])
-
-func _hay_lugar(d: String) -> bool:
-	return LUGARES[d].any(func(k): return REJ.libres(Profile.contents.get(k, []), REJ.ancho(k)) > 0)
-## El «+» de cada lugar: en el alijo, comprar; en el resto, traer uno del alijo (si hay lugar).
-func _mas(d: String) -> String:
-	if d == "alijo":
-		return "COMPRAR"
-	return "TRAER" if _hay_lugar(d) and (not MC.fisica(arma) or not MC.todos(arma, ["alijo"]).is_empty()) else ""
-
-## Trae el mejor que haya en el alijo y lo llena; en la escopeta y el revólver, una cartuchera con la bala elegida.
-func sumar(d: String) -> void:
-	if d == "alijo":
-		comprar.emit()
-		return
-	var t := Profile.ammo_type(arma)
-	var id: String = CARG.id_de(arma, t)
-	if not MC.fisica(arma):
-		if REJ.en_alijo(id) <= 0:
-			_comprar(t)
-		elif REJ._pasar(Profile.contents, id, CARG.cabe(id), LUGARES[d]) > 0:
+## Rápidas: vuelve a la común. Las que tenía adentro van a tu alijo.
+func _comun(ls: Array) -> void:
+	for i in range(ls.size() - 1, -1, -1):
+		var l: Array = ls[i]
+		if CARG.tipo(str(MC.en(l).id)) != "std":
+			MC.vaciar(l)
+			var e := MC.en(l)
+			if not e.is_empty():
+				MC._dejar(l, {"id": CARG.con_tipo(str(e.id), "std"), "n": 0})
+	Profile.select_ammo(arma, "std")
+	_hecho()
+func _comprar_y_llenar(ls: Array, t: String, c: Dictionary) -> void:
+	var nom := PZ.nombre_bala(arma, t)
+	var sobra: int = int(c.hay) + int(c.cajas) * int(c.caja) - int(c.faltan)
+	COMPRAR.abrir(self, {"nom": "%s para %s" % [nom, "tu arma" if ls.size() == 1 and str(ls[0][0]) == "arma" else (("este " if MC.fisica(arma) else "esta ") + _u(1) if ls.size() == 1 else "los %d" % ls.size())], "e": RUI.muestra("ammo:" + Ammo.item_id(arma, t)),
+		"txt": "%d balas (%d caja%s de %d). Quedan llenos%s." % [int(c.cajas) * int(c.caja), int(c.cajas), "" if int(c.cajas) == 1 else "s", int(c.caja), " y te sobran %d en el alijo" % sobra if sobra > 0 else ""],
+		"precio": int(c.precio), "hace": func(_n: int) -> bool:
+			if not MC.comprar_y_llenar(arma, ls, t):
+				return false
+			Profile.select_ammo(arma, t)
 			_hecho()
+			return true})
+
+func _panel_agregar(op: VBoxContainer, fila: Callable) -> void:
+	var v := K.boton("VOLVER A LAS BALAS", "atras", Vector2(0, 44), "", 16)
+	v.name = "VolverBalas"
+	v.pressed.connect(agregar)
+	op.add_child(v)
+	var lugar := _hay_lugar()
+	if not MC.fisica(arma):
+		_cabeza(op, "AGREGAR CARTUCHERA", "Cada una lleva %d cartuchos." % CARG.CARTUCHERA + (" Las comunes van gratis: sólo sumá de las otras." if rapida else ""))
+		for t in TIPOS:
+			if Ammo.data().items.has(Ammo.item_id(arma, t)) and not (rapida and t == "std"):
+				op.add_child(_fila_cartuchera(t, lugar, fila))
 		return
-	var l := MC.todos(arma, ["alijo"])
-	l.sort_custom(func(x, y): return [int(MC.en(x).n), CARG.cabe(str(MC.en(x).id))] > [int(MC.en(y).n), CARG.cabe(str(MC.en(y).id))])
-	if l.is_empty():
-		return
-	if int(MC.en(l[0]).n) == 0:
-		MC.meter(l[0], t)
-	if LUGARES[d].any(func(k): return MC.llevar(l[0], k)):
+	_cabeza(op, "AGREGAR CARGADOR", "En la partida entran llenos de estándar, gratis." if rapida else "Vienen vacíos: después los llenás con la bala que quieras.")
+	for q in tipos(arma):
+		var g := MC.todos(arma, ["alijo"] + (["bolsa", "pack", "caja"] if rapida else [])).filter(func(l): return CARG.letra(str(MC.en(l).id)) == str(q.tam))
+		var falta: bool = Progression.level() < int(q.nivel)
+		var compra := func(): _comprar_cargador(str(q.id))
+		var bc := "NIVEL %d" % int(q.nivel) if falta else "COMPRAR · %s CR" % Armory._fmt(int(q.precio))
+		var pc: bool = not falta and Profile.credits >= int(q.precio) and lugar != ""
+		var f: Control
+		if g.is_empty():
+			f = fila.call(str(q.id), str(q.nom), str(q.txt), "", bc if lugar != "" else "NO QUEDA LUGAR", false, pc, pc, Callable(), compra)
+		else:
+			f = fila.call(str(q.id), str(q.nom), str(q.txt), "GUARDADOS %d" % g.size(), {"mano": "PONER EN EL CHALECO", "lejos": "CHALECO LLENO · A LA MOCHILA", "": "NO QUEDA LUGAR"}[lugar], false, lugar != "", lugar != "", Callable(), func(): _traer(g))
+			var b := K.boton(bc, "", Vector2(0, 38), "", 15)
+			b.name = "Comprar"
+			b.disabled = not pc
+			b.pressed.connect(compra)
+			f.get_child(0).get_child(1).add_child(b)
+		f.name = "Tam_" + ("std" if str(q.tam) == "" else str(q.tam))
+		op.add_child(f)
+
+func _fila_cartuchera(t: String, lugar: String, fila: Callable) -> Control:
+	var id := "ammo:" + Ammo.item_id(arma, t)
+	var hay := Profile._stash_have(id)
+	var niv: int = COMPRAR.TIENDA.nivel_pide(id)
+	var pr: int = COMPRAR.TIENDA.precio(id)
+	var caja: int = COMPRAR.TIENDA.caja_de(id)
+	var cajas := ceili(maxf(CARG.CARTUCHERA - hay, 0) / caja)
+	var pone := func() -> bool:
+		var c: String = CARG.id_de(arma, t)
+		var n: int = REJ._pasar(Profile.contents, c, CARG.CARTUCHERA, CARG.A_MANO + ([] if rapida else LEJOS))
+		if n > 0:
+			_hecho()
+		return n > 0
+	var falta: bool = cajas > 0 and Progression.level() < niv
+	var bt := "NO QUEDA LUGAR" if lugar == "" else ("NIVEL %d" % niv if falta else ("AGREGAR %d" % CARG.CARTUCHERA if cajas == 0 else "COMPRAR Y AGREGAR · %s CR" % Armory._fmt(pr * cajas)))
+	var hace := func():
+		if cajas == 0:
+			pone.call()
+			return
+		COMPRAR.abrir(self, {"nom": PZ.nombre_bala(arma, t), "txt": "%d caja de %d. Va a una cartuchera y lo que sobre, al alijo." % [cajas, caja], "e": RUI.muestra(id), "precio": pr * cajas, "hace": func(_n: int) -> bool:
+			return MC.comprar_balas(id, cajas) and pone.call()})
+	var f: Control = fila.call(id, PZ.nombre_bala(arma, t), PZ.bala_dice(arma, t), "TENÉS %d" % hay if hay > 0 else "", bt, false, lugar != "" and not falta and Profile.credits >= pr * cajas, cajas == 0, Callable(), hace)
+	f.name = "Bala_" + t
+	return f
+
+## Dónde entra uno más: «mano», «lejos» (sólo en la extracción) o «» si no hay lugar.
+func _hay_lugar() -> String:
+	for q in [["mano", CARG.A_MANO]] + ([] if rapida else [["lejos", ["bolsa", "pack"]]]):
+		if q[1].any(func(k): return REJ.libres(Profile.contents.get(k, []), REJ.ancho(k)) > 0):
+			return q[0]
+	return ""
+## Se lleva uno de los guardados: el más lleno.
+func _traer(g: Array) -> void:
+	g.sort_custom(func(x, y): return int(MC.en(x).n) > int(MC.en(y).n))
+	if MC.llevar(g[0], "mano") or not rapida and MC.llevar(g[0], "lejos"):
 		_hecho()
 	else:
 		dice.emit("No queda lugar.")
+## Compra los que quieras de una vez y van derecho al chaleco; los que no entren, a la mochila o al alijo.
+func _comprar_cargador(id: String) -> void:
+	var entran := 0
+	for k in CARG.A_MANO + ([] if rapida else ["bolsa", "pack"]):
+		entran += REJ.libres(Profile.contents.get(k, []), REJ.ancho(k))
+	COMPRAR.abrir(self, {"nom": CARG.nombre(id), "txt": "Van a tu chaleco%s." % (" y en la partida entran llenos" if rapida else ", vacíos: después elegís la bala"), "e": RUI.muestra(id), "precio": COMPRAR.TIENDA.precio(id), "max": clampi(entran, 1, 10),
+		"hace": func(n: int) -> bool:
+			if not MC.comprar_y_llevar(id, n, not rapida):
+				return false
+			agregando = false
+			_hecho()
+			return true})
 
-## Los tamaños que existen para esa arma, para elegir o comprar: [{tam, id, nom, txt, tengo, puesto, precio, nivel}].
+## Los tamaños que existen para esa arma: [{tam, id, nom, txt, precio, nivel}].
 static func tipos(w: String) -> Array:
 	var o := []
-	var p := MC.puesto(w)
 	for l in CARG.tamanos(w):
 		var id: String = CARG.id_de(w, "std", l)
-		o.append({"tam": l, "id": id, "nom": CARG.nombre(id), "txt": "Entran %d. %s" % [CARG.cabe(id), {"": "El que trae de fábrica.", "r": "Con aro para tirar: se cambia más rápido.", "a": "Más largo: tarda apenas más en cambiarse.",
-			"t": "A cuerda. El que más lleva, pero pesa y se cambia lento."}[l]], "tengo": MC.tengo(w, l), "puesto": not p.is_empty() and CARG.letra(str(p.id)) == l,
-			"precio": COMPRAR.TIENDA.precio(id), "nivel": COMPRAR.TIENDA.nivel_pide(id)})
+		o.append({"tam": l, "id": id, "nom": CARG.nombre(id), "txt": "Entran %d. %s" % [CARG.cabe(id), DICE_TAM[l]], "precio": COMPRAR.TIENDA.precio(id), "nivel": COMPRAR.TIENDA.nivel_pide(id),
+			"tengo": MC.tengo(w, l), "puesto": not MC.puesto(w).is_empty() and CARG.letra(str(MC.puesto(w).id)) == l})
 	return o
-## Le pone al arma uno de ese tamaño, de los que tenés (el más lleno; si está vacío, lo llena con la bala elegida).
+## (ARMERÍA) Le pone al arma uno de ese tamaño, de los que tenés: el más lleno; si está vacío, lo llena con la bala elegida.
 static func poner_tipo(w: String, tam: String) -> bool:
 	var c: Array = MC.todos(w, ["alijo", "bolsa", "pack", "vest", "belt", "caja"]).filter(func(l): return CARG.letra(str(MC.en(l).id)) == tam)
 	if c.is_empty():
@@ -287,97 +366,75 @@ static func poner_tipo(w: String, tam: String) -> bool:
 		MC.meter(["arma", w], Profile.ammo_type(w))
 	MC.listo()
 	return true
-## La tarjeta de compra de un cargador: van vacíos al alijo.
 static func comprar_tipo(desde: Node, id: String, listo := Callable()) -> void:
 	COMPRAR.de_tienda(desde, id, listo, CARG.nombre(id), "Van vacíos a tu alijo: los llenás con las balas que quieras.")
 
-# ------------------------------------------------------------------------------------------------ dibujos
+# ------------------------------------------------------------------------------------------------ dibujo
 
-## El que va puesto en el arma.
-class Puesto extends Control:
-	var arma := ""
-	var sel := false
-	signal tocado
-	var _p := Vector2.ZERO
-	func _draw() -> void:
-		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.FUERTE, 0.16) if sel else Color(K.NOCHE, 0.9), K.FUERTE)
-		if sel:
-			draw_rect(Rect2(Vector2.ONE, size - Vector2(2, 2)), K.FUERTE, false, 2.0)
-		K.pinta(self, "EN EL ARMA", Vector2(size.x * 0.5, 21), 16, K.FUERTE, 1, 800, false)
-		var e := MC.puesto(arma)
-		if e.is_empty():
-			CDIB.pinta(self, Rect2(24, 30, size.x - 48, size.y - 82), CARG.id_de(arma, "std"), 0, 0.25)
-			K.pinta(self, "SIN CARGADOR", Vector2(size.x * 0.5, size.y - 28), 17, K.ROJO, 1, 800, false)
-			K.pinta(self, "poné uno de los tuyos", Vector2(size.x * 0.5, size.y - 10), 13, K.SUAVE, 1, 500, false)
-			return
-		var n := int(e.n)
-		var c: int = MC.cabe(["arma", arma])
-		CDIB.pinta(self, Rect2(22, 28, size.x - 44, size.y - 76), str(e.id), ceili(float(n) / maxi(c, 1) * CARG.cabe(str(e.id))))
-		K.pinta(self, "%d de %d" % [n, c], Vector2(size.x * 0.5, size.y - 27), 19, K.TEXTO if n >= c else (K.FUERTE if n > 0 else K.ROJO), 1, 800, false)
-		K.pinta(self, PZ.nombre_bala(arma, CARG.tipo(str(e.id))) if n > 0 else "vacío", Vector2(size.x * 0.5, size.y - 9), 14, K.SUAVE, 1, 500, false)
-	func _gui_input(ev: InputEvent) -> void:
-		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
-			if ev.pressed:
-				_p = ev.position
-			elif ev.position.distance_to(_p) < 14.0:
-				tocado.emit()
-
-## Los de un lugar, en fila, y al final el «+».
+## La fila: [lugar, id, balas (−1 = sin cargador), «arma» | «mano» | «lejos» | «presta»], y al final AGREGAR.
 class Tira extends Control:
-	var arma := ""
-	var donde := ""
 	var fis := true
 	var lista := []
-	var mas := ""
+	var titulo := ["", Color.WHITE]
 	var sel := []
+	var todos := false
+	var agrega := false
+	var con_mas := true
 	signal tocado(l: Array)
 	signal suma
 	var _p := Vector2.ZERO
-	const AN := 52.0
-	func _paso() -> float:
-		return minf(AN + 4.0, (size.x - AN) / maxf(lista.size() - (0 if mas != "" else 1), 1))
-	func casilla(i: int) -> Rect2:
-		return Rect2(i * _paso(), 19, AN, size.y - 19)
+	const ALTO_T := 24.0
+	const AIRE := 16.0                    ## entre el arma, el chaleco y la mochila
+	func _cuadros() -> Array:
+		var n := lista.size() + (1 if con_mas else 0)
+		var cortes := 1 if con_mas else 0
+		for i in range(1, lista.size()):
+			cortes += 1 if _grupo(i) != _grupo(i - 1) else 0
+		var an := minf((size.x - cortes * AIRE + 6.0) / maxf(n, 1) - 6.0, 84.0)
+		var o := []
+		var x := 0.0
+		for i in n:
+			if i > 0 and (i == lista.size() or _grupo(i) != _grupo(i - 1)):
+				x += AIRE
+			o.append(Rect2(x, ALTO_T, an, size.y - ALTO_T))
+			x += an + 6.0
+		return o
+	func _grupo(i: int) -> String:
+		return "mano" if lista[i][3] == "presta" else str(lista[i][3])
 	func _draw() -> void:
-		var mano := donde == "mano"
-		var balas := 0
-		var llenos := 0
-		for q in lista:
-			balas += int(q[2])
-			llenos += 1 if int(q[2]) > 0 else 0
-		var col := K.VERDE if mano else K.SUAVE
-		K.pinta_icono(self, {"mano": "recargar", "lejos": "mochila"}.get(donde, "caja"), Vector2(9, 8), 16, col)
-		var x := 24.0 + K.pinta(self, {"mano": "CHALECO", "lejos": "MOCHILA"}.get(donde, "ALIJO"), Vector2(24, 14), 15, col, 0, 700, false)
-		var s := "cargador" if fis else "cartuchera"
-		var pl := "cargadores" if fis else "cartucheras"
-		var tx := "%d %s · %d balas" % [lista.size(), s if lista.size() == 1 else pl, balas] if not lista.is_empty() else "ninguno"
-		if llenos < lista.size():
-			tx += " · %d vacío%s" % [lista.size() - llenos, "s" if lista.size() - llenos > 1 else ""]
-		x += 12.0 + K.pinta(self, tx, Vector2(x + 12, 14), 14, K.ROJO if mano and llenos == 0 else K.TEXTO, 0, 700, false)
-		if size.x - x > 170.0 and mano:
-			K.pinta(self, "los que usa RECARGAR", Vector2(size.x, 14), 13, K.SUAVE, 2, 500, false)
+		K.pinta(self, str(titulo[0]), Vector2(0, 16), 16, titulo[1], 0, 700, false)
+		var cs := _cuadros()
 		for i in lista.size():
-			var r := casilla(i)
-			var on: bool = sel == lista[i][0]
+			var r: Rect2 = cs[i]
 			var id := str(lista[i][1])
 			var n := int(lista[i][2])
-			draw_rect(r, Color(0.07, 0.09, 0.115, 1.0).lerp(K.FUERTE, 0.2 if on else 0.0))
-			draw_rect(r.grow(-0.5), K.FUERTE if on else Color(RUI.COL[RUI.nivel(id)].lightened(0.2) if n > 0 else K.LINEA, 0.8), false, 2.0 if on else 1.0)
-			CDIB.pinta(self, Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 15)), id, n)
-			K.pinta(self, CARG.dice(id, n), Vector2(r.get_center().x, r.end.y - 3), 13, K.TEXTO if n >= CARG.cabe(id) else (K.FUERTE if n > 0 else K.SUAVE), 1, 700)
-		if mas != "":
-			var r2 := casilla(lista.size())
-			draw_rect(r2, Color(0.05, 0.065, 0.085, 0.95))
-			draw_rect(r2.grow(-0.5), Color(K.FUERTE, 0.45), false, 1.0)
-			K.pinta(self, "+", Vector2(r2.get_center().x, r2.get_center().y + 6), 28, K.FUERTE, 1, 700)
-			K.pinta(self, mas, Vector2(r2.get_center().x, r2.end.y - 3), 10, K.SUAVE, 1, 600)
+			var g := str(lista[i][3])
+			var on: bool = todos and n >= 0 or not sel.is_empty() and sel == lista[i][0]
+			var solo: bool = not sel.is_empty() and on
+			draw_rect(r, Color(0.07, 0.09, 0.115, 0.94).lerp(K.FUERTE, 0.22 if solo else 0.0))
+			draw_rect(r.grow(-0.5), K.FUERTE if on else Color(K.LINEA, 0.6), false, 2.0 if on else 1.0)
+			var c: int = CARG.cabe(id) if g != "arma" or fis else maxi(n, 1)
+			CDIB.pinta(self, Rect2(r.position + Vector2(4, 17), r.size - Vector2(8, 38)), id, maxi(n, 0), 0.25 if n < 0 else (0.55 if g == "presta" else 1.0))
+			var rot: String = {"arma": "EN EL ARMA", "lejos": "MOCHILA", "presta": "PRESTADO" if fis else "GRATIS"}.get(g, "")
+			if rot != "":
+				K.pinta(self, rot, Vector2(r.get_center().x, r.position.y + 13), 12 if r.size.x > 66 else 9, K.FUERTE if g == "arma" else K.SUAVE, 1, 700, false)
+			if n > 0:                                         # el color de la bala que lleva
+				draw_rect(Rect2(r.position.x + 1, r.end.y - 3, r.size.x - 2, 3), RUI.COL[RUI.nivel(CARG.bala(id))].lightened(0.15))
+			K.pinta(self, "NO TIENE" if n < 0 else ("VACÍO" if n == 0 else (str(n) if n >= c else "%d/%d" % [n, c])), Vector2(r.get_center().x, r.end.y - 7), 16 if n > 0 else 13, K.ROJO if n <= 0 else (K.TEXTO if n >= c else K.FUERTE), 1, 800, false)
+		if con_mas:
+			var r2: Rect2 = cs[-1]
+			draw_rect(r2, Color(K.FUERTE, 0.28 if agrega else 0.10))
+			draw_rect(r2.grow(-0.5), K.FUERTE, false, 2.0 if agrega else 1.0)
+			K.pinta(self, "+", Vector2(r2.get_center().x, r2.get_center().y + 9), 38, K.FUERTE, 1, 700, false)
+			K.pinta(self, "AGREGAR", Vector2(r2.get_center().x, r2.end.y - 7), 14 if r2.size.x > 66 else 10, K.FUERTE, 1, 700, false)
 	func _gui_input(ev: InputEvent) -> void:
 		if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
 			if ev.pressed:
 				_p = ev.position
 			elif ev.position.distance_to(_p) < 14.0:
-				for i in range(lista.size() - (0 if mas != "" else 1), -1, -1):
-					if casilla(i).has_point(ev.position):
+				var cs := _cuadros()
+				for i in cs.size():
+					if (cs[i] as Rect2).grow(3).has_point(ev.position):
 						if i < lista.size():
 							tocado.emit(lista[i][0])
 						else:

@@ -1,6 +1,7 @@
 extends SubViewportContainer
 ## EL ARMA SOLA, para mirarla bien antes de comprarla (dueño 27/12/2026: «sólo el arma, así veo sus piezas, la doy vuelta… al acercar y girar»). Un dedo la gira para cualquier lado, dos la
-## acercan hasta seis veces, doble toque la endereza. Con `carteles`, cada lugar dice qué pieza lleva: tocarlo se acerca (señal `toco`). La usan la ARMERÍA y el banco de piezas.
+## acercan hasta seis veces, doble toque la endereza. Con `partes` se puede tocar una parte del arma para verla (señal `toco`) y, en un riel,
+## sale la regla para correr lo puesto. Nada escrito encima (dueño 30/12/2026: «los cartelitos no me dejan ver cómo está el arma; abajo ya está»). La usan la ARMERÍA y el banco de piezas.
 ## Sin class_name (paquete de código).
 
 signal toco(lugar: String)
@@ -14,7 +15,7 @@ const CERCA_MAX := 6.0
 ## Desde dónde se mira cada riel: [vuelta, altura]
 const DESDE := {"arr": [0.35, 0.30], "enc": [0.35, 0.22], "dd": [PI - 0.35, 0.42], "di": [0.35, 0.42], "izq": [0.18, 0.06], "der": [PI - 0.18, 0.06], "aba": [0.22, -0.34]}
 
-var carteles := false
+var partes := false
 var arma := ""
 var lugar := ""                      ## el que se está mirando (cartel encendido)
 var piezas := {}
@@ -45,7 +46,7 @@ var _regla := []                     ## [paso, ¿se puede?] de lo que está en e
 var _puntos := []                    ## [paso, dónde se dibujó]
 var _aca := 0
 var _capa: Control
-var _cajas := {}                     ## lugar → Rect2 del cartel
+var _toques := {}                    ## lugar → dónde se ve en la pantalla
 
 func _init() -> void:
 	stretch = true
@@ -115,7 +116,7 @@ func mostrar(id: String, pz: Dictionary, sin_cargador := false) -> void:
 ## Los lugares del riel que se está mirando, de a un centímetro: dónde puede ir lo que tiene puesto y dónde no.
 func _medir_regla() -> void:
 	_regla = []
-	var s: String = RUI2.se_corre(arma, piezas, lugar) if carteles and con_regla else ""
+	var s: String = RUI2.se_corre(arma, piezas, lugar) if partes and con_regla else ""
 	if s == "":
 		return
 	_aca = int(RI.puesto(piezas).get(s, ["", 0])[1])
@@ -182,10 +183,10 @@ func _process(dt: float) -> void:
 	_zoom = lerpf(_zoom, _zoom_a, minf(dt * 8.0, 1.0))
 	_eje.rotation = Vector3(_alto, _yaw, 0)
 	var asp := float(_vp.size.x) / maxf(_vp.size.y, 1.0)
-	var ancho := _largo * (1.30 if carteles else 1.12) / _zoom
-	_cam.position = Vector3(0, 0, maxf(ancho / asp, _altura * (1.75 if carteles else 1.2) / _zoom) * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)))
+	var ancho := _largo * 1.12 / _zoom
+	_cam.position = Vector3(0, 0, maxf(ancho / asp, _altura * 1.2 / _zoom) * 0.5 / tan(deg_to_rad(_cam.fov * 0.5)))
 	_eje.position = -(_eje.basis * _foco)
-	if carteles:
+	if partes:
 		_capa.queue_redraw()
 
 func _tocar(ev: InputEvent) -> void:
@@ -216,11 +217,13 @@ func _tocar(ev: InputEvent) -> void:
 					_alto = 0.10
 					entera()
 			elif _movio < 12.0 and not _en_regla(ev.position):
-				for q in _cajas:
-					if (_cajas[q] as Rect2).grow(6).has_point(ev.position):
-						Sfx.play_ui("ui_click", -12.0)
-						toco.emit(str(q))
-						break
+				var cerca := ""
+				for q in _toques:
+					if (_toques[q] as Vector2).distance_to(ev.position) < (_toques[cerca] as Vector2).distance_to(ev.position) if cerca != "" else (_toques[q] as Vector2).distance_to(ev.position) < 46.0:
+						cerca = str(q)
+				if cerca != "":
+					Sfx.play_ui("ui_click", -12.0)
+					toco.emit(cerca)
 	elif ev is InputEventMouseMotion and _toca and _dedos.size() < 2:
 		_movio += ev.relative.length()
 		var k := 0.008 / sqrt(_zoom)
@@ -249,44 +252,14 @@ func acercar(k: float) -> void:
 	_quieta = 0.0
 
 func _dibujar() -> void:
-	_cajas.clear()
-	if not carteles or _mod == null or arma == "":
+	_toques.clear()
+	if not partes or _mod == null or arma == "":
 		return
-	var arr := []
-	var aba := []
 	_dibujar_regla()
 	for q in RUI2.lugares(arma, piezas):
 		var v = punto(str(q))
-		var pu: Array = RUI2.hay(arma, piezas, str(q))
-		if v == null or str(q) == "mira2" or (str(q) in ["dd", "di"] and pu.is_empty() and str(q) != lugar):
-			continue
-		var p := _en_pantalla(v)
-		if not Rect2(Vector2.ZERO, _capa.size).has_point(p):          # de cerca, sólo los lugares que se están viendo
-			continue
-		var e := {"q": str(q), "p": p, "n": " + ".join(pu.map(func(i): return PZ.nombre(str(i)))), "v": "libre" if RUI2.es_riel(str(q)) and str(q) != "arr" else "de fábrica"}
-		if str(q) in ["mira", "boca", "cano", "laser", "lado", "arr", "enc", "dd", "di"]: arr.append(e)
-		else: aba.append(e)
-	for g in [[arr, 20.0], [aba, _capa.size.y - 54.0]]:
-		var l: Array = g[0]
-		l.sort_custom(func(a, b): return a.p.x < b.p.x)
-		var ws := l.map(func(e): return maxf(K.letra(600).get_string_size(e.n if e.n != "" else e.v, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x, 74.0) + 24.0)
-		var xs := []
-		for i in l.size():
-			xs.append(maxf(clampf(l[i].p.x - ws[i] * 0.5, 8.0, _capa.size.x - ws[i] - 8.0), (xs[i - 1] + ws[i - 1] + 8.0) if i > 0 else 8.0))
-		for i in range(l.size() - 1, -1, -1):                      # si no entran, se corren para la izquierda
-			xs[i] = minf(xs[i], (xs[i + 1] - 8.0 if i < l.size() - 1 else _capa.size.x - 8.0) - ws[i])
-		for i in l.size():
-			var e: Dictionary = l[i]
-			var r := Rect2(xs[i], g[1], ws[i], 42)
-			var hay: bool = e.n != ""
-			var c: Color = K.FUERTE if hay else K.SUAVE
-			var de := Vector2(r.get_center().x, r.end.y if g[1] < 100.0 else r.position.y)
-			_capa.draw_line(de, e.p, Color(c, 0.55), 1.0, true)
-			_capa.draw_circle(e.p, 3.5, c)
-			K.placa(_capa, r, K.NOCHE.lerp(K.FUERTE, 0.24) if e.q == lugar else Color(K.NOCHE, 0.86), K.FUERTE if e.q == lugar else Color(c, 0.6), 1.0, 6)
-			K.pinta(_capa, corto(e.q), r.position + Vector2(12, 16), 12, c, 0, 700, false)
-			K.pinta(_capa, e.n if hay else e.v, r.position + Vector2(12, 34), 16, K.TEXTO if hay else K.SUAVE, 0, 600, false)
-			_cajas[e.q] = r
+		if v != null and str(q) != "mira2" and not (str(q) in ["dd", "di"] and RUI2.hay(arma, piezas, str(q)).is_empty() and str(q) != lugar):
+			_toques[str(q)] = _en_pantalla(v)
 
 func _en_pantalla(v: Vector3) -> Vector2:
 	return _cam.unproject_position(_eje.global_transform * (_mod.transform * v))

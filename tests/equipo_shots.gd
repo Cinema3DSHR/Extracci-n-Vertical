@@ -1,22 +1,21 @@
 extends Node
-## FOTOS de los menús de equipo, con los toques de verdad: lo mismo en la extracción (PREPARAR EQUIPO) y en las partidas rápidas (MI EQUIPO).
+## FOTOS de los menús de equipo, con los toques de verdad: lo mismo en la extracción (PREPARAR EQUIPO) y en las partidas rápidas (la misma, con `rapida`).
 ##   xvfb-run -a -s "-screen 0 1600x720x24" godot --path . --rendering-driver opengl3 --resolution 1600x720 tests/equipo_shots.tscn -- <carpeta> [nombre,…]
-const RAP := preload("res://systems/ui/preparar_rapida.gd")
 var _dir := ""
 func _ready() -> void:
 	var a := OS.get_cmdline_user_args()
 	_dir = a[0]
 	DirAccess.make_dir_recursive_absolute(_dir)
-	var q: PackedStringArray = (a[1] if a.size() > 1 else "ext,ext_arma,ext_lleno,ext_cargs,ext_sinc,ext_carg,ext_otra,ext_piezas,ext_pistola,ext_vacio,ext_casco,ext_traje,ext_color,ext_tarjeta,rap,rap_arma,rap_piezas,rap_casco,rap_vest,rap_traje,rap_tarjeta").split(",")
+	var q: PackedStringArray = (a[1] if a.size() > 1 else "ext,ext_arma,ext_lleno,ext_cargs,ext_carg,ext_otra,ext_piezas,ext_pistola,ext_vacio,ext_casco,ext_traje,ext_color,ext_tarjeta,rap,rap_arma,rap_lleno,rap_cargs,rap_piezas,rap_casco,rap_vest,rap_traje,rap_tarjeta").split(",")
 	preload("res://tests/alijo.gd").perfil()
 	Profile.xp = 9000
 	await _w(40)
 	for n in q:
 		StashScreen.hoja = "equipo"
-		RAP._que = "vest"
 		StashScreen._solo = ""
-		var p: Control = StashScreen.new() if n.begins_with("ext") else RAP.new()
-		if p is StashScreen:
+		var p: Control = StashScreen.new()
+		p.rapida = n.begins_with("rap")
+		if not p.rapida:
 			p.contrato = {"nombre": "MERIDIANO", "n": 9}
 		var cv := CanvasLayer.new()
 		add_child(cv)
@@ -31,9 +30,9 @@ func _ready() -> void:
 	print("EQUIPO LISTO")
 	get_tree().quit()
 func _hacer(p: Control, que: String, _n: String) -> void:
-	var ext := p is StashScreen
+	var ext: bool = not p.rapida
 	match que:
-		"arma", "piezas", "lleno", "pistola", "vacio", "cargs", "sinc", "otra":
+		"arma", "piezas", "lleno", "pistola", "vacio", "cargs", "otra":
 			if que == "vacio":                               # un fusil sin nada cargado y pocas balas
 				Profile.equipped.primary = "m4a1"
 				for k in Profile.contents:
@@ -44,27 +43,16 @@ func _hacer(p: Control, que: String, _n: String) -> void:
 				p._marcar()
 				await _w(4)
 			if que == "pistola":
-				if ext: p._tocar(p._puestos.secondary.e, "slot:secondary", 0)
-				else: p.elegir("secondary")
-			elif ext:
-				p._tocar(p._puestos.primary.e, "slot:primary", 0)
+				p._tocar(p._puestos.secondary.e, "slot:secondary", 0)
 			else:
-				p.elegir("primary")
+				p._tocar(p._puestos.primary.e, "slot:primary", 0)
 			await _w(6)
 			if que == "piezas":
 				p.find_child("Solapa_piezas", true, false).pressed.emit()
 			if que == "lleno":
-				var t = p.find_child("Tira_mano", true, false)
-				t.tocado.emit(t.lista[0][0])
+				p._banco._carg.tocar(p._banco._carg._mios()[1])
 			if que == "cargs":                               # los tamaños que hay para esta arma
-				p.find_child("Tira_alijo", true, false).suma.emit()
-			if que == "sinc":                                # el fusil sin cargador y uno del alijo elegido
-				p.find_child("Puesto", true, false).tocado.emit()
-				await _w(2)
-				p.find_child("Sacar", true, false).pressed.emit()
-				await _w(4)
-				var ta = p.find_child("Tira_alijo", true, false)
-				if not ta.lista.is_empty(): ta.tocado.emit(ta.lista[0][0])
+				p._banco._carg.agregar()
 			if que == "otra":                                # una que no se lleva puesta
 				p._banco.elegir("shotgun_1")
 		"carg":                                              # un cargador del alijo elegido
@@ -80,11 +68,10 @@ func _hacer(p: Control, que: String, _n: String) -> void:
 		"casco", "traje", "color", "vest", "tarjeta", "guilli":
 			var k: String = {"casco": "helmet", "tarjeta": "guilli", "color": "vest"}.get(que, que)      # (guilli: después de «puesto», para verlo con SACARSE)
 			if que == "tarjeta" and not ext:
-				p.elegir("g_frag")
-			elif ext:
-				p._tocar(p._puestos[k].e, "slot:" + k, 0)
+				p._para = "g_frag"
+				p._marcar()
 			else:
-				p.elegir(k)
+				p._tocar(p._puestos[k].e, "slot:" + k, 0)
 			if que == "color":
 				await _w(4)
 				p.find_child("tela_oliva", true, false).pressed.emit()
@@ -95,7 +82,7 @@ func _hacer(p: Control, que: String, _n: String) -> void:
 				if ext:
 					load("res://systems/ui/comprar_ui.gd").de_tienda(p, "ammo:" + Ammo.item_id(str(Profile.equipped.primary), "std"))
 				else:
-					p._der.get_child(0).hace.call()
+					p._lista.find_children("*", "Button", true, false)[-1].pressed.emit()
 				await _w(2)
 				var c = get_tree().root.find_child("Tarjeta", true, false)
 				c.find_child("n3", true, false).pressed.emit()

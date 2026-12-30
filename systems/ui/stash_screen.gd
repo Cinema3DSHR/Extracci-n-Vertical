@@ -1,6 +1,7 @@
 class_name StashScreen
 extends Control
-## PREPARAR EQUIPO (extracción). Se abre desde el contrato: se arma el equipo y LISTO entra a la torre (dueño 25/12/2026). LISTO revisa el equipo y avisa lo que falte: avisos_salida.gd.
+## PREPARAR EQUIPO, la misma para los dos modos (dueño 30/12/2026: «que sean iguales, pero uno me manda a extracción y el otro a partida rápida»). `rapida` = para una partida rápida: el botón es
+## JUGAR, no se pierde nada, y en vez de la mochila están las jeringas y granadas de esas partidas (systems/ui/bolsa_ui.gd). En la extracción, LISTO revisa el equipo y avisa lo que falte: avisos_salida.gd.
 ## Sin solapas (dueño 28/12/2026: «que no tenga que adivinar de abajo y de arriba»): se toca lo que uno quiere cambiar y ahí está todo lo de eso.
 ##   tocar EL ARMA                 su hoja: munición, cargadores y piezas (systems/ui/banco_armas.gd)
 ##   tocar CABEZA, CHALECO, TRAJE… lo que tenés, lo que se compra y los colores de esa prenda (_ver_lista, systems/ui/colores_ui.gd)
@@ -28,11 +29,14 @@ const COMPRAR := preload("res://systems/ui/comprar_ui.gd")
 const COLORES := preload("res://systems/ui/colores_ui.gd")
 const AVISOS := preload("res://systems/ui/avisos_salida.gd")
 const PREP := preload("res://systems/ui/preparar_incursion.gd")
-const RAP := preload("res://systems/ui/preparar_rapida.gd")
+const RAP := preload("res://systems/ui/bolsa_ui.gd")
+const DOT := preload("res://systems/modes/dotacion.gd")
 const CEL := 42                       ## lado de las casillas de lo que lleva encima
 const LUGAR := {"helmet": "CABEZA", "cara": "CARA", "ojos": "LENTES", "oidos": "OÍDOS", "noche": "NOCHE", "guilli": "GUILLI", "vest": "CHALECO", "cuello": "CUELLO", "ingle": "INGLE", "belt": "CINTURÓN", "bolsa": "BOLSA", "pack": "MOCHILA",
 	"primary": "PRINCIPAL", "secondary": "SECUNDARIA", "traje": "TRAJE"}
 
+var rapida := false
+var destino := {}                     ## (rápidas) {t: «CONTENEDORES · DUELO», boton, icono}
 var contrato := {}                    ## la partida que se prepara (cfg de scenes/main.gd)
 static var hoja := "equipo"           ## con la que se abre: vuelve a donde estabas después de la tienda
 var _avisos
@@ -47,6 +51,7 @@ var _hoja_eq: Control
 var _banco
 var _alijo
 var _cont := {}
+var _gastos := []
 var _rot := {}
 var _puestos := {}
 var _ficha: VBoxContainer
@@ -139,6 +144,18 @@ class Puesto extends Control:
 			_sobre = false
 			queue_redraw()
 
+## Jeringas y granadas de las rápidas: cuántas quedan. Se toca y sale la compra.
+class Gasto extends BaseButton:
+	var id := ""
+	func _init() -> void:
+		focus_mode = Control.FOCUS_NONE
+		pressed.connect(func(): Sfx.play_ui("ui_click", -13.0))
+	func _draw() -> void:
+		var n: int = DOT.hay(id)
+		RUI.pinta_objeto(self, Rect2(0, 0, size.x, size.y - 22), {"t": "supply", "id": id, "n": 1}, false, false, n == 0)
+		draw_rect(Rect2(0, size.y - 22, size.x, 22), Color(0.03, 0.04, 0.055, 0.95))
+		RUI.K.pinta(self, str(n), Vector2(size.x * 0.5, size.y - 5), 17, RUI.K.ROJO if n == 0 else RUI.K.TEXTO, 1, 800, false)
+
 # ------------------------------------------------------------------------------------------------ armado
 
 func _ready() -> void:
@@ -156,6 +173,13 @@ func _ready() -> void:
 		else:
 			closed.emit())
 	root.add_child(top)
+	if rapida:
+		var s := K.texto("PARTIDA RÁPIDA · no se pierde nada", 17, K.AZUL, 600)
+		s.name = "Que"
+		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.get_child(1).size_flags_horizontal = Control.SIZE_FILL
+		top.add_child(s)
+		top.move_child(s, 2)
 	_credits = top.get_node("Creditos")
 	_tapa = _armar_tapa()
 	top.add_child(_tapa)
@@ -311,7 +335,7 @@ func _armar_equipo() -> void:
 	var de := VBoxContainer.new()
 	de.add_theme_constant_override("separation", 4)
 	f1.add_child(de)
-	for q in [["belt", iz], ["vest", iz], ["pack", iz], ["bolsa", de], ["caja", de]]:
+	for q in [["belt", iz], ["vest", iz]] + ([] if rapida else [["pack", iz], ["bolsa", de], ["caja", de]]):
 		var t := K.texto("", 14, K.SUAVE, 600)
 		_rot[q[0]] = t
 		q[1].add_child(t)
@@ -320,6 +344,23 @@ func _armar_equipo() -> void:
 		_conectar(g)
 		_cont[q[0]] = g
 		q[1].add_child(g)
+	if rapida:                                                  # lo de curarse y las granadas de las rápidas van aparte
+		iz.add_child(K.texto("CURACIÓN Y GRANADAS DE LAS RÁPIDAS", 14, K.SUAVE, 600))
+		var gr := GridContainer.new()
+		gr.columns = 5
+		gr.add_theme_constant_override("h_separation", 4)
+		iz.add_child(gr)
+		for g in RAP.GASTA:
+			var c := Gasto.new()
+			c.id = g[0]
+			c.name = "Gasto_" + g[0]
+			c.custom_minimum_size = Vector2((6.0 * CEL - 16.0) / 5.0, 74)
+			c.pressed.connect(func():
+				_para = c.id
+				_probando = []
+				_marcar())
+			gr.add_child(c)
+			_gastos.append(c)
 	# --- qué es lo que tocaste y qué se puede hacer: al lado de la mochila, donde no hay nada que tocar. Nunca encima de los puestos del operador.
 	var raya := ColorRect.new()
 	raya.color = K.LINEA
@@ -345,12 +386,18 @@ func _armar_pie() -> Control:
 	t.custom_minimum_size = Vector2(300, 52)
 	t.name = "resumen"
 	t.draw.connect(func():
+		if rapida:
+			K.pinta(t, str(destino.get("t", "PARTIDA RÁPIDA")), Vector2(0, 22), 20, K.FUERTE, 0, 800, false)
+			var ap: String = DOT.arma("primary")
+			var nm: int = DOT.a_mano(ap).size()
+			K.pinta(t, "%s · %d %s en cada vida" % [str(Firearm.all_stats()[ap].name) + (" (prestado)" if DOT.prestada("primary") else ""), nm, "cargadores" if MC.fisica(ap) else "cartucheras"], Vector2(0, 45), 16, K.VERDE, 0, 600, false)
+			return
 		var a := "MERIDIANO" if contrato.is_empty() else str(contrato.nombre)
 		var w := K.pinta(t, a, Vector2(0, 22), 21, K.FUERTE, 0, 800, false)
 		if not contrato.is_empty():
 			K.pinta(t, "%d rivales" % int(contrato.n), Vector2(w + 12, 22), 17, K.TEXTO, 0, 600, false)
 		var c := CARG.cuenta(Profile.contents, str(Profile.equipped.get("primary", "")))
-		var x := K.pinta(t, "%d cargadores a mano" % c.mano, Vector2(0, 45), 16, K.ROJO if c.mano == 0 else K.VERDE, 0, 600, false)
+		var x := K.pinta(t, "%d cargador%s a mano" % [c.mano, "" if c.mano == 1 else "es"], Vector2(0, 45), 16, K.ROJO if c.mano == 0 else K.VERDE, 0, 600, false)
 		if c.lejos > 0:
 			x += K.pinta(t, " · %d en la mochila" % c.lejos, Vector2(x, 45), 16, K.FUERTE, 0, 600, false)
 		K.pinta(t, "  ·  arriesgás %s" % PREP.miles(PREP.en_riesgo()), Vector2(x, 45), 16, K.SUAVE, 0, 500, false))
@@ -371,7 +418,8 @@ func _armar_pie() -> Control:
 		Sfx.play_ui("nf_mochila", -6.0)
 		_decir("Listo: cargadores a mano, curación y granadas."))
 	h.add_child(llenar)
-	var l := K.boton("LISTO", "listo", Vector2(210, 52), "fuerte", 26)
+	llenar.visible = not rapida
+	var l := K.boton(str(destino.get("boton", "JUGAR")) if rapida else "LISTO", str(destino.get("icono", "jugar")) if rapida else "listo", Vector2(210, 52), "fuerte", 26)
 	l.name = "listo"
 	l.pressed.connect(_listo)
 	h.add_child(l)
@@ -381,7 +429,7 @@ func _armar_pie() -> Control:
 func _listo() -> void:
 	REJ.al_dia()
 	Profile.save()
-	if AVISOS.lista().is_empty():
+	if rapida or AVISOS.lista().is_empty():
 		Sfx.play_ui("ui_confirm", -6.0)
 		listo.emit()
 		return
@@ -437,6 +485,7 @@ func _ir(m: String) -> void:
 		_banco = BANCO.new()
 		_banco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_banco.arma = _solo
+		_banco.rapida = rapida
 		_banco.cerrar.connect(func(): _ir("equipo"))
 		_banco.otra.connect(func(): armeria.emit())
 		_cuerpo.add_child(_banco)
@@ -712,7 +761,7 @@ func _rehacer() -> void:
 	_credits.text = "%s CR" % Armory._fmt(Profile.credits)
 	_pie.find_child("resumen", true, false).queue_redraw()
 	var rc := PREP.reponer(false)
-	_b_reponer.visible = rc > 0
+	_b_reponer.visible = rc > 0 and not rapida
 	_b_reponer.text = "  COMPRAR LO QUE FALTA · %s" % Armory._fmt(rc)
 	match _modo:
 		"equipo": _ver_equipo()
@@ -730,7 +779,7 @@ func _vestir() -> void:
 		_stage.set_meta("en_mano", w + str(pz) + str(sin))
 		_stage.hold(w, pz, sin)
 	if _stage.op:
-		var q := EQUIPO.de_perfil()
+		var q := DOT.vestido() if rapida else EQUIPO.de_perfil()
 		if not _probando.is_empty():                             # se la prueba antes de comprarla
 			if _probando[0] == "traje":
 				q.traje = _probando[1]
@@ -765,12 +814,19 @@ func _ver_equipo() -> void:
 			claves[RUI.clave(q.e)] = q.e
 	_rot.belt.text = "CINTURÓN · a mano · se salva"
 	_rot.vest.text = "CHALECO · a mano"
-	_rot.bolsa.text = "BOLSA"
-	_rot.pack.text = "MOCHILA · %d libres" % REJ.libres(Profile.contents.pack, REJ.ancho("pack"))
-	_rot.caja.text = "CAJA · se salva"
+	if rapida:
+		_rot.belt.text = "CINTURÓN"
+		_rot.vest.text = "CHALECO · los vacíos entran llenos"
+		for g in _gastos:
+			g.queue_redraw()
+	else:
+		_rot.bolsa.text = "BOLSA"
+		_rot.pack.text = "MOCHILA · %d libres" % REJ.libres(Profile.contents.pack, REJ.ancho("pack"))
+		_rot.caja.text = "CAJA · se salva"
 	for k in _puestos:
 		var p: Puesto = _puestos[k]
 		p.e = {}
+		p.visible = not (rapida and k in DOT.SOLO_PESA)
 		if k in ["primary", "secondary"]:
 			var w := str(Profile.equipped.get(k, ""))
 			if w != "":
@@ -822,7 +878,7 @@ func _ver_lista() -> void:
 	p.add_child(v)
 	var c := HBoxContainer.new()
 	v.add_child(c)
-	var t := K.texto(LUGAR[_para], 24, K.FUERTE, 800)
+	var t := K.texto(RAP.de(_para)[1] if not RAP.de(_para).is_empty() else LUGAR[_para], 24, K.FUERTE, 800)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	c.add_child(t)
 	var x := K.boton("ALIJO", "cerrar", Vector2(112, 40), "", 16)
@@ -850,8 +906,11 @@ func _ver_lista() -> void:
 		l.add_child(r)
 	var dice := func(id: String) -> Array:
 		var m := int(Gear.def(id).get("dur", 0))
-		return ["Aguanta %d" % m if m > 0 else RAP._kg(id), RAP._frena(id) if RAP._frena(id) != "" else ("%d casillas" % int(Gear.def(id).get("slots", 0)) if int(Gear.def(id).get("slots", 0)) > 0 else "")]
+		return ["Aguanta %d" % m if m > 0 else RAP.kg(id), RAP.frena(id) if RAP.frena(id) != "" else ("%d casillas" % int(Gear.def(id).get("slots", 0)) if int(Gear.def(id).get("slots", 0)) > 0 else "")]
 	var k := _para
+	if not RAP.de(k).is_empty():
+		RAP.filas(self, l, k, fila)
+		return
 	var ya = Profile.worn.get(k)
 	var colores := func():
 		l.add_child(COLORES.nuevo(k, ya, func(t: String):

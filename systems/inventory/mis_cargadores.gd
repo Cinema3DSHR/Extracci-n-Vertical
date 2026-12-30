@@ -128,6 +128,50 @@ static func meter(l: Array, tipo: String, cuantas := -1) -> int:
 	_dejar(l, {"id": id, "n": q + (0 if otra else int(e.n))})
 	return q
 
+## Llenar esos lugares con esa bala: cuántas faltan, cuántas hay sueltas y qué cuesta comprar las que no están (por cajas enteras).
+static func cuenta(arma: String, ls: Array, tipo: String) -> Dictionary:
+	var T: GDScript = load("res://systems/inventory/tienda.gd")
+	var id := "ammo:" + Ammo.item_id(arma, tipo)
+	var faltan := 0
+	for l in ls:
+		var e := en(l)
+		if not e.is_empty():
+			faltan += cabe(l) - (int(e.n) if CARG.tipo(str(e.id)) == tipo else 0)
+	var hay := Profile._stash_have(id)
+	var caja: int = T.caja_de(id)
+	var cajas := ceili(maxf(faltan - hay, 0.0) / caja)
+	var niv: int = T.nivel_pide(id)
+	return {"id": id, "faltan": faltan, "hay": hay, "caja": caja, "cajas": cajas, "precio": cajas * int(T.precio(id)), "nivel": niv, "cerrado": Progression.level() < niv}
+## Compra esas cajas sin mirar el lugar del alijo: van derecho a los cargadores y sobra, a lo sumo, una caja empezada.
+static func comprar_balas(id: String, cajas: int) -> bool:
+	var T: GDScript = load("res://systems/inventory/tienda.gd")
+	var cr: int = cajas * int(T.precio(id))
+	if cajas < 1 or cr <= 0 or Profile.credits < cr or Progression.level() < int(T.nivel_pide(id)):
+		return false
+	Profile.credits -= cr
+	Profile._stash_add(id, cajas * int(T.caja_de(id)))
+	return true
+static func comprar_y_llenar(arma: String, ls: Array, tipo: String) -> bool:
+	var c := cuenta(arma, ls, tipo)
+	if not comprar_balas(str(c.id), int(c.cajas)):
+		return false
+	for l in ls:
+		meter(l, tipo)
+	return true
+## Compra cargadores vacíos y los lleva puestos: al chaleco o el cinturón, si no a la mochila; el que no entra queda en el alijo.
+static func comprar_y_llevar(id: String, n: int, mochila := true) -> bool:
+	var T: GDScript = load("res://systems/inventory/tienda.gd")
+	var cr: int = n * int(T.precio(id))
+	if n < 1 or cr <= 0 or Profile.credits < cr or Progression.level() < int(T.nivel_pide(id)):
+		return false
+	Profile.credits -= cr
+	for _i in n:
+		sumar(id, 0)
+		var l := ["alijo", lista().size() - 1]
+		if not llevar(l, "mano") and mochila:
+			llevar(l, "lejos")
+	return true
+
 ## Lo lleva a otro lado: "arma" (cambia por el que tenía), "alijo", o un contenedor (con casilla, o donde entre). Falso si no hay lugar.
 static func llevar(l: Array, a: String, arma := "", casilla := -1) -> bool:
 	var e := en(l).duplicate()

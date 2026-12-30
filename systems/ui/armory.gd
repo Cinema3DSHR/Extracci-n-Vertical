@@ -17,9 +17,6 @@ const PAPER := Color(0.055, 0.07, 0.09)
 const MUTED := Color(0.62, 0.68, 0.75)
 
 var cls := "pistol"
-var rapida := false                    ## abierta desde MI EQUIPO de las partidas rápidas: EQUIPAR la pone ahí y no toca lo que llevás a la extracción
-var ambas := false                     ## abierta desde la portada: EQUIPAR la pone en los dos lados
-const DOT := preload("res://systems/modes/dotacion.gd")
 const VISOR := preload("res://systems/ui/visor_arma.gd")
 const MIRA := preload("res://systems/ui/por_la_mira.gd")
 const RIU := preload("res://systems/ui/rieles_ui.gd")
@@ -73,15 +70,9 @@ func _weapons_of(c: String) -> Array:
 	return out
 
 func _puesta(id: String) -> bool:
-	var l := Profile.slot_for(id)
-	if rapida or (ambas and DOT.arma(l) != id):
-		return DOT.arma(l) == id
-	return Profile.equipped.get(l) == id
+	return Profile.equipped.get(Profile.slot_for(id)) == id
 func _poner() -> void:
-	if not rapida:
-		Profile.equip(sel)
-	if rapida or ambas:
-		DOT.elegir_arma(sel)
+	Profile.equip(sel)
 
 ## El arma como se la está viendo: con lo que ya lleva o, si se está probando algo, con el conjunto entero que se está armando.
 func _ver() -> Dictionary:
@@ -210,7 +201,7 @@ static func _maxes() -> Dictionary:
 func _build_ui() -> void:
 	K.fondo(self, "mer_armeria_portada", 0.34)
 	_visor = VISOR.new()
-	_visor.carteles = true
+	_visor.partes = true
 	_visor.corre.connect(_correr_a)
 	_visor.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_visor.offset_left = 388
@@ -408,19 +399,8 @@ func _build_ui() -> void:
 		_tight(use)
 		_tight(buy)
 		_ammo_cols[ty] = {"foto": ft, "name": nm, "info": info, "use": use, "buy": buy}
-		use.pressed.connect(func():
-			if rapida:
-				DOT.elegir_bala(sel, str(ty))
-			else:
-				Profile.select_ammo(sel, str(ty)))
-		buy.pressed.connect(func():
-			var pq: Array = DOT.paquete_bala(sel, str(ty)) if rapida else []
-			var id := "ammo:" + Ammo.item_id(sel, str(ty))
-			if not rapida:
-				COMPRAR.de_tienda(self, id, Callable(), PZ.nombre_bala(sel, str(ty)))
-				return
-			COMPRAR.abrir(self, {"nom": PZ.nombre_bala(sel, str(ty)), "txt": "Para las partidas rápidas.", "e": {"t": "supply", "id": id, "n": 1}, "precio": int(pq[1]), "max": 99, "por": int(pq[0]), "unidad": "balas",
-				"hace": func(c: int) -> bool: return DOT.comprar({DOT.id_bala(sel, str(ty)): int(pq[0]) * c}, int(pq[1]) * c)}))
+		use.pressed.connect(func(): Profile.select_ammo(sel, str(ty)))
+		buy.pressed.connect(func(): COMPRAR.de_tienda(self, "ammo:" + Ammo.item_id(sel, str(ty)), Callable(), PZ.nombre_bala(sel, str(ty))))
 
 # ------------------------------------------------------------------------------------------------ selección
 
@@ -482,7 +462,7 @@ func _refresh() -> void:
 		["Control", "%.1f°" % float(s2.recoil), 1.0 - float(s2.recoil) / float(m.recoil) * 0.9],
 		["Precisión", "%.1f°" % float(s2.spread), 1.0 - float(s2.spread) / float(m.spread) * 0.9],
 	]
-	var lleva := DOT.arma(Profile.slot_for(sel)) if rapida else str(Profile.equipped.get(Profile.slot_for(sel), ""))
+	var lleva := str(Profile.equipped.get(Profile.slot_for(sel), ""))
 	var e2: Dictionary = Firearm.all_stats().get(lleva, {})
 	if not _carro.is_empty():                         # probando mejoras: contra ella misma como está ahora
 		e2 = _cifras(TIENDA.piezas(sel) if Profile.has_weapon(sel) else {})
@@ -769,14 +749,9 @@ func _refresh_ammo() -> void:
 		var buy := c.buy as Button
 		buy.text = "COMPRAR"
 		buy.disabled = not Profile.can_buy_ammo(sel, t)
-		if rapida:                                    # la bolsa de las partidas rápidas es otra cuenta
-			var pq: Array = DOT.paquete_bala(sel, t)
-			buy.visible = t != "std"
-			buy.disabled = not owned or Profile.credits < int(pq[1])
-			(c.info as Label).text = "no se acaba" if t == "std" else "%s CR · %d balas · tenés %d" % [_fmt(int(pq[1])), int(pq[0]), DOT.hay(DOT.id_bala(sel, t))]
 		buy.tooltip_text = str(m.text)
 		var use := c.use as Button
-		var chosen: bool = (DOT.bala(sel, false) if rapida else Profile.ammo_type(sel)) == t
+		var chosen: bool = Profile.ammo_type(sel) == t
 		use.text = "EN USO" if chosen else "USAR"
-		use.disabled = chosen or not owned or (rapida and t != "std" and DOT.hay(DOT.id_bala(sel, t)) < 1)
+		use.disabled = chosen or not owned
 		(c.name as Label).tooltip_text = str(m.text)

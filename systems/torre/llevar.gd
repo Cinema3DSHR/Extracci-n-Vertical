@@ -304,6 +304,7 @@ static func desplegar(a) -> void:
 	for s in a.weapons:                                        # cada una con el cargador que tenía puesto, como estaba
 		con(a.weapons[s], MC.puesto(a.weapons[s].id))
 	CARG.asentar(a)
+	a.set_meta("cansa", true)                                  # correr cansa, según lo que cargues (sólo en la extracción)
 	a.set_meta("cargadores", true)                             # el HUD los dibuja y avisa si quedaron en la mochila
 	for s in a.weapons:
 		var w: Firearm = a.weapons[s]

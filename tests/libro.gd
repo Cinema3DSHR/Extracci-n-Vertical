@@ -136,9 +136,10 @@ func _paso() -> void:
 			var w := str(_de(Profile.owned))
 			var t := str(_de(DOTACION.ESPECIALES))
 			if Ammo.data().items.has(Ammo.item_id(w, t)):
-				var x := DOTACION.paquete_bala(w, t)
-				if DOTACION.comprar({DOTACION.id_bala(w, t): int(x[0])}, int(x[1])):
-					_pasa("balas rápidas", {"que": w + ":" + t})
+				if r.randf() < 0.1:                                   # las que quedaban de antes de la 0.99.35 se devuelven en créditos
+					DOTACION.bolsa()["ammo:" + Ammo.item_id(w, t)] = 1
+					DOTACION.bolsa()
+					_pasa("devuelve balas rápidas", {"que": w + ":" + t})
 		18:
 			for i in Profile.gear.size():
 				if r.randf() < 0.4 and i < Profile.gear.size():
@@ -161,6 +162,13 @@ func _paso() -> void:
 					else: MC.meter(["alijo", i], str(_de(["std", "ap", "hp"])))
 			Profile.save()
 			_pasa("cargadores")
+			var ta: Array = CARG.tamanos(w)                            # desde la hoja del arma: comprar varios, que van al chaleco, y comprar y llenar
+			if MC.fisica(w) and MC.comprar_y_llevar(CARG.id_de(w, "std", str(_de(ta))), r.randi_range(1, 4)):
+				Profile.save()
+				_pasa("compra al chaleco", {"que": w})
+			if MC.comprar_y_llenar(w, MC.todos(w, ["arma", "vest", "belt"]), str(_de(["std", "tr", "hp", "ap"]))):
+				Profile.save()
+				_pasa("compra y llena", {"que": w})
 		20:
 			var t := str(_de(EQUIPO.telas().telas.keys()))
 			if not EQUIPO.tiene_tela(t) and EQUIPO.comprar_tela(t):

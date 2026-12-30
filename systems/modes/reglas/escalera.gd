@@ -35,10 +35,8 @@ func _dar(b) -> void:
 	a.filo = 2.4 if id == "knife" else 1.0                      # de una puñalada, aun con chaleco
 	if b == m.yo:
 		DOT.anotar(a)
-		var marca: Dictionary = a.get_meta("rap", {})
-		for k in marca.keys():
-			if str(k).begins_with("ammo:"):
-				marca.erase(k)
+		a.remove_meta("cargadores")                               # el arma y sus balas las pone el modo
+		a.layout = {}
 	b.arma = id if id != "knife" else b.arma
 	b.piezas = {}
 	b.bala = "std"
@@ -59,7 +57,7 @@ func _dar(b) -> void:
 	w.set_ammo("std")
 	PZ.al_dia(w)
 	w.mag = w.mag_cap()
-	w.reserve = maxi(DOT.tope(id, "std") - w.mag, 0)
+	w.reserve = maxi(DOT.tope(id) - w.mag, 0)
 	w.reserves = {"std": w.reserve}
 	a.equip_now(lugar)
 

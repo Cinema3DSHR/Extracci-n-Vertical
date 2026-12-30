@@ -246,7 +246,25 @@ static func recargo(a, w) -> void:
 		e.n = viejo
 		if viejo == 0 and _a_la_bolsa(a, e):
 			a.layout[q[0]][q[1]] = null
+	sueltos(a)
 	asentar(a)
+
+## Los cartuchos que ya se tiraron de la escopeta o el revólver salen de sus cartucheras: si no, al asentar volvían a aparecer.
+static func sueltos(a) -> void:
+	var hay := en_armas(a)
+	for k in A_MANO:
+		var arr: Array = a.layout.get(k, [])
+		for i in arr.size():
+			if arr[i] is Dictionary and es(str(arr[i].id)) and not fisico(str(arr[i].id)) and usa(a, str(arr[i].id)):
+				var id := base(str(arr[i].id))
+				var q := mini(int(arr[i].n), int(hay.get(id, 0)))
+				hay[id] = int(hay.get(id, 0)) - q
+				arr[i].n = q
+				if q <= 0:
+					arr[i] = null
+	for id in hay:
+		if int(hay[id]) > 0:
+			load("res://systems/inventory/rejilla.gd").meter(a.layout, str(id), int(hay[id]), A_MANO)
 
 static func _a_la_bolsa(a, e: Dictionary) -> bool:
 	var REJ = load("res://systems/inventory/rejilla.gd")

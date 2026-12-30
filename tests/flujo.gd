@@ -72,16 +72,23 @@ func _ready() -> void:
 	await _paso(3)
 	await _tocar(m.menu._elegir._cuerpo.get_node("MiEquipo"))
 	await _w(5)
-	var pr = m.menu.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://systems/ui/preparar_rapida.gd") and not c.is_queued_for_deletion())[-1]
-	for q in ["primary", "secondary", "helmet", "vest", "ingle", "ojos", "oidos", "cara", "pack", "noche", "belt", "bolsa", "traje", "inj_life", "g_frag", "g_smoke", "g_stun", "g_incendiary"]:
-		pr.elegir(q)
+	var pr = m.menu.find_children("*", "Control", true, false).filter(func(c): return c is StashScreen and not c.is_queued_for_deletion())[-1]
+	ok(pr.rapida, "MI EQUIPO es la misma pantalla que la de la extracción")
+	for q in ["helmet", "vest", "ingle", "ojos", "oidos", "cara", "belt", "bolsa", "inj_life", "g_frag", "g_smoke", "g_stun", "g_incendiary"]:
+		pr._para = q
+		pr._marcar()
 		await _w(1)
-		if q in ["primary", "secondary"]:
-			ok(pr._banco != null and pr._banco.lugar == "balas" and pr._banco._op.get_child_count() > 3, "tocar el arma (%s) abre su hoja en la munición" % q)
-			pr._banco.cerrar.emit()
-			await _w(1)
-	pr._abrir_banco("m4a1")
+		ok(pr._lista != null and pr._lista.get_child_count() > 0, "tocar %s muestra qué ponerse o comprar" % q)
+	Profile.credits = 30000
+	for q in ["primary", "secondary"]:
+		pr._ir("equipo")
+		pr._tocar(pr._puestos[q].e, "slot:" + q, 0)
+		await _w(3)
+		ok(pr._banco != null and pr._banco.lugar == "balas" and pr._banco._op.get_child_count() > 3, "tocar el arma (%s) abre su hoja en la munición" % q)
+	pr._ir("equipo")
+	pr._al_banco("m4a1")
 	await _w(3)
+	await _cargadores_rapidos(pr)
 	pr._banco.find_child("Solapa_piezas", true, false).pressed.emit()
 	await _w(3)
 	ok(pr._banco._lista.get_child_count() > 0 and pr._banco._op.get_child_count() > 1 and pr._banco._lugares.get_child_count() > 3 and pr._banco._visor._mod != null, "el banco se abre lleno (no en negro)")
@@ -93,10 +100,10 @@ func _ready() -> void:
 	T.comprar_para("m4a1", "mira_punto")
 	await _w(2)
 	ok(str(T.piezas("m4a1").get("mira", "")) == "mira_punto", "se le cambia una pieza al arma de las rápidas")
-	pr._atras()
+	pr._ir("equipo")
 	await _w(2)
-	ok(pr._banco == null and m.menu._en == "equipo", "MI EQUIPO: todas las casillas y el banco de armas")
-	pr.volver.emit()
+	ok(pr._modo == "equipo" and m.menu._en == "equipo", "MI EQUIPO: todas las casillas y el banco de armas")
+	pr.closed.emit()
 	await _w(3)
 	ok(m.menu._en == "elegir" and m.menu._elegir.etapa == 3, "y vuelve al resumen de PARTIDAS RÁPIDAS")
 	await _armeria()
@@ -220,8 +227,39 @@ func _carta_si() -> void:
 	if not l.is_empty():
 		l[0]._si.pressed.emit()
 		ok(Profile.credits < cr, "y COMPRAR cobra")
-func _armeria() -> void:
+## Todo desde el arma: comprar cargadores, llenarlos todos y cambiar uno. Lo mismo para la extracción (tests/preparar.gd).
+func _cargadores_rapidos(pr) -> void:
 	var D = load("res://systems/modes/dotacion.gd")
+	var MC = load("res://systems/inventory/mis_cargadores.gd")
+	Profile.equip("m4a1")
+	await _w(2)
+	for l in MC.todos("m4a1", ["vest", "belt"]):
+		MC.llevar(l, "alijo")
+	var c = pr._banco._carg
+	c.agregar()
+	await _w(1)
+	pr._banco._op.find_child("Tam_a", true, false).find_child("Boton", true, false).pressed.emit()
+	await _w(1)
+	var t = load("res://systems/ui/comprar_ui.gd")._abierta.get_ref()
+	t.find_child("n3", true, false).pressed.emit()
+	t._si.pressed.emit()
+	await _w(2)
+	var a: Array = D.a_mano("m4a1")
+	ok(a.size() == 3 and a.all(func(e): return int(e.n) == 40) and MC.todos("m4a1", ["vest", "belt"]).all(func(l): return int(MC.en(l).n) == 0), "comprar 3 ampliados de una vez: van al chaleco y entran llenos gratis")
+	var cr: int = Profile.credits
+	Profile.ammo.erase("556_tr")
+	pr._banco._op.find_child("Bala_tr", true, false).find_child("Boton", true, false).pressed.emit()
+	await _w(1)
+	load("res://systems/ui/comprar_ui.gd")._abierta.get_ref()._si.pressed.emit()
+	await _w(2)
+	ok(D.a_mano("m4a1").all(func(e): return str(e.id).contains(":tr") and int(e.n) == 40) and Profile.credits < cr, "COMPRAR Y LLENAR los deja a todos con trazante (%d CR)" % (cr - Profile.credits))
+	c.tocar(c._mios()[1])
+	await _w(1)
+	cr = Profile.credits
+	pr._banco._op.find_child("Bala_std", true, false).find_child("Boton", true, false).pressed.emit()
+	await _w(1)
+	ok(D.a_mano("m4a1").filter(func(e): return str(e.id).contains(":std")).size() == 1 and Profile.credits == cr and int(Profile.ammo.get("556_tr", 0)) >= 40, "tocar uno y poner la estándar: gratis, sólo ése, y la trazante vuelve al alijo")
+func _armeria() -> void:
 	var T = load("res://systems/inventory/tienda.gd")
 	for q in [["equipo", "ak47", true], ["torre", "mp5_1", false], ["portada", "g36c", true]]:
 		match q[0]:
@@ -233,7 +271,7 @@ func _armeria() -> void:
 		await _w(3)
 		var ar = m.ui.get_child(m.ui.get_child_count() - 1)
 		Profile.credits = 30000
-		var otra: String = str(Profile.equipped.primary) if q[0] == "equipo" else D.arma("primary")
+		var otra: String = str(Profile.equipped.primary)
 		ar._select(q[1])
 		await _w(2)
 		ok(ar._btn_buy.visible and not ar._btn_buy.disabled and ar._btn_armada.visible and ar._btn_armada.disabled and not ar._btn_equip.visible, "sin comprar: DE FÁBRICA prendido, CON MEJORAS espera que elijas algo")
@@ -273,7 +311,7 @@ func _armeria() -> void:
 			ok(Profile.credits == 30000 - Profile.weapon_price(q[1]), "%s: comprar de fábrica cobra el arma" % q[0])
 		ok(Profile.owned.has(q[1]) and T.piezas(q[1]) == pz and ar._carro.is_empty(), "es tuya con %s" % [T.piezas(q[1]).values()])
 		ok(not ar._btn_buy.visible and not ar._btn_armada.visible and ar._btn_equip.visible and not ar._btn_piezas.visible, "y ya no se vende: queda EQUIPAR")
-		ok((D.arma("primary") == q[1]) == (q[0] != "torre") and (str(Profile.equipped.primary) == q[1]) == (q[0] != "equipo"), "puesta donde corresponde (rápidas %s · extracción %s, la otra era %s)" % [D.arma("primary"), Profile.equipped.primary, otra])
+		ok(str(Profile.equipped.primary) == q[1], "y queda puesta para los dos modos (antes, %s)" % otra)
 		ar._set_class("mias")                                          # una tuya: se elige otra mira, se paga sólo la mira
 		ar._select(q[1])
 		ar.ver_lugar("mira")
@@ -548,7 +586,7 @@ func _descarga() -> void:
 	b.error = {}
 	m.menu.equipo()
 	await _w(5)
-	m.menu._pag.get_child(0).jugar.emit()
+	m.menu._pag.get_child(0).listo.emit()
 	await _w(20)
 	ok(m.menu._en == "elegir" and b.actual == "nightfall", "MI EQUIPO › BAJAR EL MAPA: vuelve y lo baja")
 	m.menu.paquetes = de_verdad

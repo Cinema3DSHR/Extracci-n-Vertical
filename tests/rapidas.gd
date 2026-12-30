@@ -6,7 +6,8 @@ const GameS := preload("res://systems/core/c90_game.gd")
 const LabMap := preload("res://systems/map/laboratorio_map.gd")
 const DOT := preload("res://systems/modes/dotacion.gd")
 const GRAN := preload("res://systems/fx/granadas.gd")
-const PRAP := preload("res://systems/ui/preparar_rapida.gd")
+const MC := preload("res://systems/inventory/mis_cargadores.gd")
+const CARG := preload("res://systems/inventory/cargadores.gd")
 const REJ := preload("res://systems/inventory/rejilla.gd")
 const O := Vector3(0, 200, 0)
 var g
@@ -24,7 +25,6 @@ func _ready() -> void:
 	seed(7)
 	preload("res://tests/alijo.gd").perfil()
 	Profile.selected.erase("rap")
-	Profile.selected.erase("rap_eq")
 	_perfil()
 	g = GameS.new()
 	g.map_script = LabMap
@@ -79,11 +79,10 @@ func _dormido() -> void:
 func _perfil() -> void:
 	Profile.owned = []
 	Profile.equipped = {"primary": "", "secondary": ""}
-	ok(DOT.arma("primary") == "m4a1" and DOT.arma("secondary") == "m1911" and DOT.armas("primary") == ["m4a1"], "sin ninguna arma propia, el M4A1 y la M1911 de fábrica están igual")
+	ok(DOT.arma("primary") == "m4a1" and DOT.arma("secondary") == "m1911", "sin ninguna arma propia, el M4A1 y la M1911 de fábrica están igual")
 	Profile.owned = ["ak47", "m1911"]
 	Profile.equipped = {"primary": "ak47", "secondary": "m1911"}
 	ok(DOT.arma("primary") == "ak47", "con armas de la extracción, entra con la tuya")
-	DOT.elegir_arma("ak47")
 	Profile.owned.erase("ak47")
 	Profile.equipped.primary = ""
 	ok(DOT.arma("primary") == "m4a1", "la perdiste en la extracción: acá tampoco está")
@@ -97,21 +96,36 @@ func _perfil() -> void:
 	ok(int(k[1]) < int(k[2]) and DOT.comprar(k[0], k[1]) and DOT.hay("g_stun") == 14, "un kit sale menos que suelto (%d en vez de %d)" % [k[1], k[2]])
 	Profile.credits = 10
 	ok(not DOT.comprar({"inj_life": 20}, 500) and DOT.hay("inj_life") == 130, "sin créditos no se compra")
+	var cr: int = Profile.credits
 	DOT.bolsa()["ammo:762x39_ap"] = 50
-	DOT.elegir_bala("ak47", "ap")
+	ok(not DOT.bolsa().has("ammo:762x39_ap") and Profile.credits > cr and Profile.credits - cr < int(DOT.paquete_bala("ak47", "ap")[1]), "las balas de la bolsa vieja vuelven en créditos (%d)" % (Profile.credits - cr))
+	# los cargadores: los mismos de la extracción
+	for q in ["vest", "belt", "pack", "bolsa", "caja"]:
+		for i in Profile.contents.get(q, []).size():
+			Profile.contents[q][i] = null
+	Profile.selected.erase("pz:ak47")
+	MC.vaciar(["arma", "ak47"])
+	ok(DOT.a_mano("ak47").size() == 2 and DOT.a_mano("ak47").all(func(e): return int(e.n) == 30 and CARG.tipo(str(e.id)) == "std"), "sin cargadores encima te prestan dos llenos de la común")
+	Profile.ammo["762x39_ap"] = 45
+	for i in 3:
+		MC.sumar(CARG.id_de("ak47", "std"), 0)
+		ok(MC.llevar(["alijo", MC.lista().size() - 1], "mano"), "un cargador al chaleco")
+	var ls: Array = MC.todos("ak47", CARG.A_MANO)
+	MC.meter(ls[0], "ap")
+	MC.meter(ls[1], "ap")
 	Profile.worn["vest"] = Gear.piece("vest_3")
 	Profile.worn["vest"].dur = float(Gear.def("vest_3").dur) * 0.5
 	Profile.worn.erase("helmet")
 	Profile.gear.append(Gear.piece("helmet_1"))
-	DOT.elegir_pieza("helmet", Profile.gear.back())
+	Profile.worn["helmet"] = Gear.piece("helmet_1")
 	Profile.supplies["inj_life"] = 4
 
 func _entrada() -> void:
 	var w: Firearm = p.weapons.primary
 	var m := float(Gear.def("vest_3").dur)
-	ok(w.id == "ak47" and w.ammo_type == "ap" and w.mag + w.reserve == 50 and int(w.reserves.get("std", 0)) > 0, "entra con el AK y sus 50 perforantes; lo que falta, con la común")
+	ok(w.id == "ak47" and w.ammo_type == "std" and w.mag == w.mag_cap() and int(w.reserves.get("ap", 0)) == 45 and int(w.reserves.get("std", 0)) == 30, "tres cargadores: 30 y 15 perforantes como los llenaste y el vacío lleno de la común (%s)" % w.reserves)
 	ok(is_equal_approx(float(p.armor.vest.dur), m * 0.5), "el chaleco entra a la mitad (%.0f de %.0f)" % [float(p.armor.vest.dur), m])
-	ok(str(p.armor.helmet.id) == "helmet_1", "el casco elegido, aunque esté en el alijo")
+	ok(str(p.armor.helmet.id) == "helmet_1", "y el casco")
 	ok(p.inventory.count("inj_life") == 3 and int(p.grenades.frag) == 2 and int(p.grenades.smoke) == 1, "tres jeringas y sus granadas por vida (%s)" % p.grenades)
 	ok(p.get_node_or_null("mochila") == null and str(DOT.vestido().get("pack", "")) == "", "sin mochila")
 
@@ -123,8 +137,9 @@ func _gasta() -> void:
 	p.inventory.remove("inj_life", 1)
 	p.grenades.frag -= 1
 	p.weapons.primary.mag -= 10
+	var cont := str(Profile.contents)
 	DOT.anotar(p)
-	ok(DOT.hay("inj_life") == j0 - 1 and DOT.hay("g_frag") == 25 and DOT.hay("ammo:762x39_ap") == 40, "se descuenta sólo lo usado: 1 jeringa, 1 granada, 10 balas (%d, %d, %d)" % [DOT.hay("inj_life"), DOT.hay("g_frag"), DOT.hay("ammo:762x39_ap")])
+	ok(DOT.hay("inj_life") == j0 - 1 and DOT.hay("g_frag") == 25 and str(Profile.contents) == cont, "se descuenta sólo lo usado: 1 jeringa y 1 granada; los cargadores no se tocan (%d, %d)" % [DOT.hay("inj_life"), DOT.hay("g_frag")])
 	DOT.anotar(p)
 	ok(DOT.hay("inj_life") == j0 - 1, "y una sola vez")
 	ok(Profile._stash_have("inj_life") == alijo, "las jeringas de la extracción no se tocan (%d)" % alijo)
@@ -139,12 +154,11 @@ func _muere() -> void:
 	var m := float(Gear.def("vest_3").dur)
 	ok(is_equal_approx(float(p.armor.vest.dur), m * 0.5) and float(p.armor.helmet.dur) > 1.0, "al volver, el chaleco otra vez a la mitad y el casco como lo tenías")
 	ok(is_equal_approx(float(Profile.worn.vest.dur), m * 0.5) and Profile.gear.any(func(q): return str(q.id) == "helmet_1"), "y en la extracción siguen igual que antes")
-	ok(p.inventory.count("inj_life") == 3 and int(p.grenades.frag) == 2 and p.weapons.primary.mag + p.weapons.primary.reserve == 40, "con lo que te queda en la bolsa")
+	ok(p.inventory.count("inj_life") == 3 and int(p.grenades.frag) == 2 and p.weapons.primary.mag == p.weapons.primary.mag_cap() and int(p.weapons.primary.reserves.get("ap", 0)) == 45 and int(p.weapons.primary.reserves.get("std", 0)) == 30, "con lo que te queda en la bolsa y los mismos cargadores, llenos otra vez")
 	DOT.bolsa()["inj_life"] = 0
 	DOT.bolsa()["g_frag"] = 0
-	DOT.bolsa()["ammo:762x39_ap"] = 0
 	DOT.cargar(p)
-	ok(p.inventory.count("inj_life") == 0 and int(p.grenades.frag) == 0 and p.weapons.primary.ammo_type == "std" and p.weapons.primary.reserve > 0, "con la bolsa vacía: sin jeringas ni granadas, pero con bala común")
+	ok(p.inventory.count("inj_life") == 0 and int(p.grenades.frag) == 0 and p.weapons.primary.reserve == 30 and int(p.weapons.primary.reserves.get("ap", 0)) == 45, "con la bolsa vacía: sin jeringas ni granadas, pero con tus cargadores")
 	DOT.cargar(p, false)
 	ok(p.inventory.count("inj_life") == 3 and not p.has_meta("rap"), "en práctica es gratis")
 	await _f(2)

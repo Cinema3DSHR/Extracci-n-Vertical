@@ -76,19 +76,20 @@ o el del teléfono) desanda un paso sin perder nada. Desde REGLAS ya se puede ju
 ### Con qué se entra (0.99.7, `systems/modes/dotacion.gd`)
 | | EXTRACCIÓN (la torre) | PARTIDAS RÁPIDAS (los demás modos) |
 |---|---|---|
-| Dónde se prepara | contrato → PREPARAR EQUIPO → LISTO → avisos | MI EQUIPO, sin alijo ni mochila |
+| Dónde se prepara | contrato → PREPARAR EQUIPO → LISTO → avisos | la misma pantalla, desde MI EQUIPO → JUGAR (0.99.35) |
 | Armas, piezas y protección | los tuyos, y si no salís se pierden | los mismos, nunca se pierden ni se gastan; el M4A1 y la M1911 de fábrica están siempre |
 | Chaleco o casco gastado | se sigue gastando | entra como está y vuelve a eso en cada vida |
-| Bala común | en cargadores que cargás antes de salir | no se acaba; tope por vida |
-| Balas especiales, granadas y jeringas | las del alijo | las de la bolsa de las rápidas, aparte del alijo |
-| Al morir | terminó la incursión | volvés con todo repuesto de la bolsa |
-| Reponer | revisando muebles y cuerpos | pasando por encima de un caído: 25 % del tope de balas, una vez por cuerpo |
+| Bala común | se compra y va en los cargadores | gratis: el cargador vacío o a medias entra lleno |
+| Balas especiales | se compran y se gastan | se compran una vez, van en el cargador y vuelven en cada vida |
+| Cargadores | los del chaleco y el cinturón | los mismos, en cada vida; si no llevás ninguno, 2 prestados |
+| Granadas y jeringas | las del alijo | las de la bolsa de las rápidas, aparte del alijo |
+| Al morir | terminó la incursión | volvés con los mismos cargadores, llenos |
+| Reponer | revisando muebles y cuerpos | pasando por encima de un caído: 25 % de lo que entra en tus cargadores, una vez por cuerpo |
 
 **La bolsa** (`Profile.selected.rap`, `data/economy.json` › `rapidas`): de bienvenida, 100 jeringas, 20 granadas, 10 de humo, 10 aturdidoras y 5 incendiarias. Por vida entran 3 jeringas, 2 granadas y 1 de
 cada otra. Sólo se descuenta lo usado. PRÁCTICA no gasta nada. La jeringa devuelve 50 de vida en un segundo.
 
-Topes de munición común: fusil y subfusil 120, tirador 60, precisión 30, escopeta 40, pistola 48. La especial, menos: flor e incendiaria 75 %, perforante 50 %; en escopeta, balón y dardos 60 %,
-aliento de dragón 50 %, balón perforante 40 %, explosiva 20 %.
+Escopetas de tubo y revólveres: tus cartucheras y, hasta el tope (escopeta 40, pistola 48), comunes gratis. En ESCALERA el arma y las balas las pone el modo. La especialidad CARGA suma cargadores.
 
 ### Medallas (0.99.8, `systems/modes/medallas.gd`)
 Sólo en las partidas rápidas; en la extracción no hay (regla del dueño: es más realista). Si una baja vale por varias cosas sale la de más galones; en el resumen se cuentan todas.

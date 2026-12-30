@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.99.35 Una sola preparación para los dos modos y cargadores fáciles de llenar (30/12/2026)
+Dueño: «el llenado de munición en los cargadores es muy torpe… hacé que los dos sean lo mismo, pero uno me manda a extracción y el otro a partida rápida… en partida rápida la estándar es gratis… quitale los cartelitos que tienen arriba del arma».
+- **La misma pantalla** (`stash_screen.gd`) para EXTRACCIÓN (LISTO) y PARTIDAS RÁPIDAS (JUGAR), con las mismas armas, protección y cargadores. Se borró `preparar_rapida.gd`; lo suyo que seguía sirviendo está en `bolsa_ui.gd`.
+- **Cargadores, todo en la hoja del arma:** una fila con el del arma, los que llevás y AGREGAR. AGREGAR → ponerse uno guardado o comprar varios de una vez, que van derecho al chaleco. A la derecha, con qué bala llenarlos: si faltan, el botón dice COMPRAR Y LLENAR con el precio. Sin tocar ninguno llena todos; tocando uno, sólo ése.
+- **Rápidas:** nada de lo que llevás se gasta ni se pierde. La estándar es gratis. Las otras se pagan una vez, van en el cargador y vuelven en cada vida. Llevás 2 cargadores → 2 en cada vida; 6 → 6. Sin ninguno, 2 prestados.
+- **Extracción:** toda bala se compra, también la estándar.
+- **Sin cartelitos encima del arma,** ni acá ni en la ARMERÍA. Tocar una parte del arma sigue abriendo sus piezas.
+- **Se dejaron de vender** las balas sueltas para rápidas y el KIT PERFORANTE. Las que quedaban en la bolsa vuelven en créditos (65 %).
+- **Corregido:** en las armas que cargan de a un cartucho, un cartucho ya tirado podía volver a aparecer al recargar la otra arma.
+- **Verificado en el contenedor:** `run_tests` 24 pruebas y 0 fallas; `rapidas`, `municion`, `preparar`, `flujo`, `equiparse`, `llevar`, `encargos`, `habilidades`, `curar`, `piezas`, `modos`, `catalogo`, `libro` (contra una base local) y `test_cliente_liviano` sin fallas. **Sin probar en el Z2356.** Se actualiza solo.
+
 ## 0.99.34 Registrarse, invitado o sin conexión; ranking mundial y todo controlado por el servidor (30/12/2026)
 Dueño: «correo y contraseña nomás, y el nick… que deje lista su base para cuando agreguemos nuevo equipo… es únicamente cargarlo, agregar el precio… si hay dos empatados, el que tiene prioridad es el humano… agregar algunos eventos en pantalla… no damos premio». Detalle: `docs/SERVIDOR.md`.
 - **Al abrir el juego se elige cómo jugar:** REGISTRARSE (correo, contraseña y nick), JUGAR COMO INVITADO (sólo el nick; el correo se le pone después y se queda con todo) o SIN CONEXIÓN (lo que ya había en ese teléfono, aparte). Con cuenta se empieza de cero.

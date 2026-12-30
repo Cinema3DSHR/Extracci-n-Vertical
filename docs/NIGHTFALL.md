@@ -57,6 +57,7 @@ Los rivales no entran todos juntos: algo más de la mitad ya anda adentro, otros
 ## 5. Lo que llevás (`systems/inventory/rejilla.gd`, `systems/torre/llevar.gd`)
 * **Se prepara antes de entrar** (0.99.7): contrato → PREPARAR EQUIPO (se toca el arma o la prenda y ahí está todo lo de eso) → LISTO → avisos con botón para corregir → adentro. `stash_screen.gd`, `cargadores_ui.gd`, `avisos_salida.gd`.
 * **Cargadores** (`cargadores.gd`, `mis_cargadores.gd`; 0.99.29): cada uno es un objeto de una casilla, `carg:<calibre>:<arma>:<bala>[:a|t|r]` (ampliado, tambor, con tirador), con las balas que tenga; vacío sigue existiendo. El puesto en el arma también es uno: se saca, se vacía y se cambia, y él dice cuántos tiros carga.
+  **Todo se hace en la hoja del arma** (0.99.35): AGREGAR (ponerse uno guardado o comprar varios, que van derecho al chaleco) → a la derecha, con qué bala llenarlos; si faltan balas, el mismo botón las compra y los llena. Sin tocar ninguno, a todos; tocando uno, a ése.
   **En el chaleco o el cinturón, RECARGAR los usa; en la mochila no.** Al llenarlos, las balas salen del alijo (o de las sueltas, en la torre) y al vaciarlos vuelven. Escopetas de tubo y revólveres llevan cartucheras de 12 y cargan de a uno.
 * Rejilla con tamaños reales: fusil 3×2, pistola y piezas más chicas, casco 2×2, maletín 3×2. **Cinturón** 4/5/6 casillas (curación y granadas), **chaleco** 6/8/10/12, **mochila** 16/20/30/36,
   **caja de seguridad** 2×2 (cualquier cosa menos armas y equipo; no se pierde nunca). No se puede salir con todas las armas del edificio: ocupan.

@@ -11,7 +11,7 @@ signal azar
 signal volver
 
 const K := preload("res://systems/ui/kit_ui.gd")
-const PRAP := preload("res://systems/ui/preparar_rapida.gd")
+const PRAP := preload("res://systems/ui/bolsa_ui.gd")
 const BotonMapa := preload("res://systems/ui/boton_mapa.gd")
 const PASOS := ["MODO", "MAPA", "REGLAS", "JUGAR"]
 const AYUDA := ["elegí qué jugar", "elegí dónde", "a tu gusto", "todo listo"]
