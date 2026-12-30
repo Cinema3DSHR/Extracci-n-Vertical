@@ -172,9 +172,9 @@ func _mueble() -> void:
 	dice(3, b._elegir_mueble(k) != x, "sabe qué muebles vaciaron otros sin haberlos mirado", "%s a %.0f m" % [x.t, b.pos().distance_to(x.p)])
 	x.hecho = false
 
-## El ritmo manda un grupo hacia vos: ¿con cuánto error?
+## El director manda un grupo a alguna parte: ¿tiene algo que ver con dónde estás vos?
 func _ritmo() -> void:
-	var r = preload("res://systems/modes/ritmo.gd").new(p)
+	var r = p.director
 	var l := []
 	b.meta = 999999
 	b.q.caza = 1.0
@@ -187,10 +187,10 @@ func _ritmo() -> void:
 		r._t = 0.0
 		r._calma = -300.0
 		r.tic(0.01)
-		if b._oido != null:
-			l.append((b._oido as Vector3).distance_to(p.yo.pos()))
+		if b._oido != null and r.act.has(b.eq):
+			l.append((r.act[b.eq].p as Vector3).distance_to(p.yo.pos()))
 	l.sort()
 	if l.is_empty():
-		print("SIN DATO   fase 6 · el ritmo no mandó a nadie")
+		print("SIN DATO   fase 6 · el director no mandó a nadie")
 		return
-	dice(6, l[l.size() / 2] < 8.0, "el director de ritmo le pasa tu lugar real con un error chico", "la mitad de las veces, a menos de %.1f m; la peor, %.1f m (%d avisos)" % [l[l.size() / 2], l[-1], l.size()])
+	dice(6, l[l.size() / 2] < 8.0, "el director le pasa tu lugar real con un error chico", "la mitad de las veces, a menos de %.1f m; la peor, %.1f m (%d avisos)" % [l[l.size() / 2], l[-1], l.size()])

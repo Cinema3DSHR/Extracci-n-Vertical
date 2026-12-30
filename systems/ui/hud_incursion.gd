@@ -464,7 +464,7 @@ func _termino(r: Dictionary) -> void:
 			iz.add_child(K.texto("Quedó adentro: " + ", ".join(r.perdido), 18, K.ROJO, 500))
 	else:
 		if not (r.get("informe", {}) as Dictionary).is_empty():
-			iz.add_child(INFORME.new(r, s.x - 560, str(PERSO.get(r.perso, {}).get("n", ""))))
+			iz.add_child(INFORME.new(r, s.x - 560, str(PERSO.get(r.perso, {}).get("n", "")) + (" · NIVEL %d" % int(r.rival.nivel) if r.has("rival") else "")))
 		elif str(r.por) != "":
 			iz.add_child(K.texto("Te bajó %s con %s" % [r.por, str(Firearm.all_stats().get(r.arma, {}).get("name", "las manos"))], 22, K.TEXTO, 600))
 			iz.add_child(K.texto("Juega así: %s. Si te gana seguido vas a cruzarte menos con los de su clase." % str(PERSO.get(r.perso, {}).get("n", "TÁCTICO")).to_lower(), 18, K.SUAVE, 500))

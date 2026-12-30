@@ -94,7 +94,7 @@ func nombre_piso(w: Vector3) -> String:
 func etiqueta(s: Inst, k: int) -> String:
 	return s.nom.capitalize() if s.tipo == "sector" or str(s.mod.id).ends_with("_b") else "Piso %d" % (k - SUBSUELOS)
 
-## Primer piso de la franja donde esta vez hay más gente (systems/modes/ritmo.gd).
+## Primer piso de la franja donde esta vez hay más gente (systems/modes/director.gd).
 func barrio_caliente(rng: RandomNumberGenerator) -> int:
 	return rng.randi_range(6, 20)
 

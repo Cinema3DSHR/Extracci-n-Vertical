@@ -25,7 +25,8 @@ const CARG := preload("res://systems/inventory/cargadores.gd")
 const RUI := preload("res://systems/ui/rejilla_ui.gd")
 const DIA := preload("res://systems/modes/dia.gd")
 const SUCESOS := preload("res://systems/modes/sucesos.gd")
-const RITMO := preload("res://systems/modes/ritmo.gd")
+const DIRECTOR := preload("res://systems/modes/director.gd")
+const PAD := preload("res://systems/ai/padron.gd")
 const ENCARGOS := preload("res://systems/modes/encargos.gd")
 const PRESTADO := preload("res://systems/modes/prestado.gd")
 const REFUGIO := preload("res://systems/modes/refugio.gd")
@@ -36,7 +37,7 @@ const ULTIMO_S := 80.0                         ## s antes del final en que viene
 var torre
 var botin
 var heli
-var ritmo                                      ## systems/modes/ritmo.gd: que la gente se cruce en un edificio de treinta niveles
+var director                                   ## systems/modes/director.gd: quién entra, a qué se dedica cada grupo, dónde se cruzan y cuándo se calcula al que nadie ve
 var salidas                                    ## systems/modes/salidas.gd: las otras maneras de irse (los autos del estacionamiento)
 var mano
 var contrato: Array = []                       ## [nivel, plantas, bots, minutos, multiplicador, nombre]
@@ -135,6 +136,7 @@ func armar(jugador) -> void:
 	if fijo:
 		_rng.seed = 77
 		seed(77)
+	director = DIRECTOR.new(self)
 	yo = HUMANO.new()
 	yo.a = jugador
 	yo.m = self
@@ -204,37 +206,74 @@ func armar(jugador) -> void:
 			HUMANO.prometer(self, torre, s)
 			SALAS.cuartos(s)
 		await juego.respiro()
+	director.mirar_edificio()
 	_repartir()
 
-## Quiénes son: estilo del grupo, personalidad, nombre, arma y equipo de cada uno. Sirve para los que empiezan y para los que llegan después.
+func _dureza() -> int:
+	return clampi(nivel + RIV.ajuste() / 2 + PLAN.grado(contrato), 1, 10)      # `nivel` sale de tu promedio de bajas (datos.gd)
+
+func _alto() -> float:
+	return PLAN.grado(contrato) / float(PLAN.CONTRATOS.size() - 1)
+
+func _grado_nuevo() -> int:
+	return _deben.pop_back() if not _deben.is_empty() else EQ.al_azar(_alto(), RIV.temple(), _rng)
+
+## Qué gente hace falta para un grupo nuevo, según cómo te viene yendo. El director busca en el padrón a los que más se parecen.
+func _quieren(e: Dictionary) -> Array:
+	var gr := _grado_nuevo()
+	var r := []
+	for k in e.gente.size():
+		var g: int = EQ.del_grupo(gr, k, _rng)
+		r.append({"perso": e.gente[k], "sirven": RIV.ESTILOS[e.estilo].p if RIV.ESTILOS.has(e.estilo) else [], "bolsillo": float(g),
+			"mano": float(clampi(DATOS.reparte(_dureza(), _rng) + int(EQ.G[g].destreza), 1, 10))})
+	return r
+
+## Quiénes son: estilo del grupo y, de cada uno, lo que dice su ficha (padron.gd); el arma y el equipo salen de ahí. Sirve para los que empiezan y para los que llegan después.
 func _escuadra(g: Array, e: Dictionary) -> void:
 	var esc = ESC.new(self, e.estilo)
 	esc.l = g
-	var niv := clampi(nivel + RIV.ajuste() / 2 + PLAN.grado(contrato), 1, 10)      # `nivel` sale de tu promedio de bajas (datos.gd)
-	var nom: Array = RIV.nombres(g.size(), _rng)
-	if juego != null and juego.has_meta("medir"):               # los nombres no se repiten de una partida a otra: que no cambien lo demás
-		_rng.seed = _eq_max * 7
-		seed(_eq_max * 7)
-	var sig := RIV.sigla(_rng) if g.size() > 1 and _rng.randf() < 0.7 else ""
-	var c: float = PLAN.grado(contrato) / float(PLAN.CONTRATOS.size() - 1)
-	var gr: int = _deben.pop_back() if not _deben.is_empty() else EQ.al_azar(c, RIV.temple(), _rng)
+	if director.padron and not e.has("ids"):
+		e.pide = _quieren(e)
+		e.ids = []
+		for k in g.size():
+			e.ids.append(director.toma(e.pide[k], str(e.ids[0]) if k > 0 else ""))
+	var c := _alto()
+	var nom := []
+	var sig := ""
+	var gr := 0
+	if not director.padron or e.ids.has(""):                    # AJUSTES › MEDIR, o el padrón entero está jugando: gente sin ficha
+		nom = RIV.nombres(g.size(), _rng)
+		if juego != null and juego.has_meta("medir"):            # los nombres no se repiten de una partida a otra: que no cambien lo demás
+			_rng.seed = _eq_max * 7
+			seed(_eq_max * 7)
+		sig = RIV.sigla(_rng) if g.size() > 1 and _rng.randf() < 0.7 else ""
+		gr = _grado_nuevo()
 	for k in g.size():
 		var b = g[k]
 		b.esc = esc
 		b.eq = _eq_max
-		b.perso = e.gente[k]
-		b.q = RIV.rasgos(b.perso, _rng)
-		b.nombre = nom[k] if sig == "" else ("%s·%s" % [sig, nom[k]]).left(20)
-		b.grado = EQ.del_grupo(gr, k, _rng)
+		b.id = str(e.ids[k]) if director.padron else ""
+		var f := PAD.ficha(b.id) if b.id != "" else {}
+		if f.is_empty():
+			b.perso = e.gente[k]
+			b.q = RIV.rasgos(b.perso, _rng)
+			b.nombre = nom[k] if sig == "" else ("%s·%s" % [sig, nom[k]]).left(20)
+			b.grado = EQ.del_grupo(gr, k, _rng)
+		else:
+			b.perso = str(f.p)
+			b.q = PAD.rasgos(b.id)
+			b.nombre = PAD.nombre(b.id)
+			b.grado = clampi(roundi(float(f.g)), EQ.NUEVO, EQ.CHETADO)
 		if b.grado == EQ.NUEVO:                                    # quiere armarse, se asusta fácil y hace ruido
 			b.q.codicia = minf(b.q.codicia + 0.2, 1.0)
 			b.q.huye = minf(b.q.huye + 0.15, 1.0)
 			b.q.sigilo *= 0.6
-		var suyo := clampi(DATOS.reparte(niv, _rng) + int(EQ.G[b.grado].destreza), 1, 10)
+		var suyo := clampi(DATOS.reparte(_dureza(), _rng) + int(EQ.G[b.grado].destreza) if f.is_empty() else roundi(float(f.h) + _rng.randf_range(-0.8, 0.8)), 1, 10)      # su mano, y cómo anda hoy
 		b.destreza(suyo)
-		DATOS.formar(b, suyo, _rng)
+		DATOS.formar(b, suyo, _rng if f.is_empty() else PAD.azar(b.id))
 		b.contra_jugador *= clampf(2.0 - RIV.temple(), 0.8, 1.5) * (1.0 + 0.09 * (g.size() - 1))      # un grupo entero contra uno: cada uno apunta un poco peor
 		EQ.vestir(b, c, _rng)
+		b.set_meta("entro_con", EQ.valor(b))
 		b.bolsa = []
 		b.bajas = 0
 		b.extrajo = false
@@ -271,8 +310,7 @@ func _ganas(b) -> void:
 ## otra punta y el resto va llegando. Más tarde, si quedan pocos, entra gente nueva (_relevos): la torre nunca queda vacía.
 func _repartir() -> void:
 	if torre.has_method("barrio_caliente"):
-		ritmo = RITMO.new(self)
-		ritmo.barrio = torre.barrio_caliente(_rng)
+		director.barrio = torre.barrio_caliente(_rng)
 	var grupos := {}
 	for b in gente:
 		if b != yo:
@@ -293,8 +331,8 @@ func _repartir() -> void:
 			var mejor := Vector3.ZERO
 			var mv := -1e9
 			for _j in 14:
-				var p: Vector3 = l[0]._lugar_en(torre.piso_al_azar(_rng) if ritmo == null else ritmo.piso(_rng), false)
-				var v := 60.0 if ritmo == null else 34.0
+				var p: Vector3 = l[0]._lugar_en(torre.piso_al_azar(_rng) if director.barrio < 0 else director.piso(_rng), false)
+				var v := 60.0 if director.barrio < 0 else 34.0
 				for o in lugar_de:
 					v = minf(v, Vector2(p.x - o.x, p.z - o.z).length() + absf(p.y - o.y) * 4.0)
 				if v > mv:
@@ -305,6 +343,7 @@ func _repartir() -> void:
 			for b in l:
 				b.entro = -_rng.randf_range(30.0, 110.0)
 				_poner(b, mejor if b == l[0] else nav.al_lado(mejor, 2.0))
+				director.entra(b)
 				_ya_reviso(b, k)
 		else:
 			var t := _rng.randf_range(5.0, 16.0)
@@ -334,17 +373,31 @@ func _ya_reviso(b, k: int) -> void:
 		b._guardar_de(c)
 	b.activo = va
 
-## Si quedan pocos, entra otro grupo (con otros nombres y otra manera de jugar) por el estacionamiento. Usa los cuerpos de los que ya no están.
+## Si quedan pocos, entra otro grupo: gente del padrón que en esta incursión todavía no jugó, por la otra punta. Usa los cuerpos de los que ya no están: nunca hay más cuerpos que al
+## principio. El director los va llamando de a uno por segundo; cuando el grupo está completo y pasó un rato desde el anterior, entra.
 var _relevo_t := 45.0
 var _por_vestir := []
+var _por_armar := []
+## El que encontró un arma, una pieza o balas mejores lejos de todos: se la pone en la mano el próximo segundo libre.
+func por_armar(b) -> void:
+	if not b in _por_armar:
+		_por_armar.append(b)
+
 func _relevos() -> void:
-	if not _por_vestir.is_empty():                              # se los viste de a uno por segundo, mientras todavía están afuera
+	if not _por_vestir.is_empty():                              # de a uno por segundo, mientras todavía están afuera: el cuerpo entero otra vez (era de alguien que cayó), y se lo viste
 		var v = _por_vestir.pop_front()
+		v.a.revivir(v.pos())
+		v.a.protegido = 0.0
+		_afuera(v)
 		_ponerle(v, _tela_de(v))
+		por_armar(v)
+	elif not _por_armar.is_empty():
+		var v = _por_armar.pop_front()
+		if not v.activo and (v.vivo or v.entra_t > 0.0) and not v.arma_al_dia():
+			v._armarse(v.arma)
 	_relevo_t -= 1.0
-	if _relevo_t > 0.0 or tiempo < dura * 0.22:
+	if tiempo < dura * 0.22:
 		return
-	_relevo_t = _rng.randf_range(18.0, 40.0)
 	var n := 0
 	var libres := []
 	for b in gente:
@@ -354,21 +407,25 @@ func _relevos() -> void:
 			n += 1
 		elif b.a.process_mode == Node.PROCESS_MODE_DISABLED and not b.a.visible and transcurrido - float(b.get_meta("fin_t", 0.0)) > 20.0:
 			libres.append(b)
-	var falta := gente.size() - 1 - n
-	if falta <= 0 or libres.is_empty():
+	director.llamar(not libres.is_empty())
+	if _relevo_t > 0.0:
 		return
+	var e: Dictionary = director.proximo(libres.size())
+	if e.is_empty():
+		return
+	_relevo_t = _rng.randf_range(18.0, 40.0)
 	libres.shuffle()
-	var e := RIV.escuadra(mini(libres.size(), falta + 1), torre.plantas, _rng)
 	var g := libres.slice(0, e.gente.size())
 	for b in g:                                                 # deja su grupo de antes
 		b.esc.l = b.esc.l.filter(func(o): return o != b)
 	_eq_max += 1
+	director.altas.append([roundi(transcurrido), _eq_max, g.size(), n])
 	_escuadra(g, e)
 	for b in g:
 		b.a.team = b.eq
 		_juntos(b)
 		_afuera(b)
-		b.entra_t = transcurrido + g.size() + 1.0
+		b.entra_t = transcurrido + g.size() * 2.0 + 1.0
 		_por_vestir.append(b)
 
 ## Los del mismo grupo se atraviesan (nadie le tapa la puerta al otro); con los demás, chocan.
@@ -436,6 +493,7 @@ func _entrar(b) -> void:
 	_poner(b, mejor)
 	b.entra_t = 0.0
 	b.entro = transcurrido
+	director.entra(b)
 
 ## Un piso de la mitad de abajo donde no hay nadie (ni el jugador, ni en los de al lado): llegó por la escalera de incendio o por el edificio vecino.
 func _otra_entrada(b) -> Vector3:
@@ -491,6 +549,8 @@ func _ruido(donde: Vector3, fuerza: float, quien) -> void:
 	for o in gente:
 		if o != yo and o.vivo and not o.afuera and o.a != quien and o.eq != eq:
 			o.oir_de(donde, fuerza, quien)
+	if yo != null and yo.a == quien and fuerza >= 14.0:
+		director.se_oyo(donde)
 	if yo != null and yo.a != quien:
 		_oye_el_jugador(donde, fuerza, "tiro" if fuerza > 28.0 else ("puerta" if fuerza >= 9.0 and not (quien is Actor and absf(quien.noise_level - fuerza) < 0.01) else "paso"), quien)
 
@@ -1042,6 +1102,7 @@ func _extraer(b) -> void:
 		_fin_inc("extraido")
 		return
 	aviso.emit("%s SE EXTRAJO CON $ %s" % [b.nombre.to_upper(), _miles(b.valor())], Color(0.75, 0.8, 0.85))
+	director.salio(b)
 	_afuera(b)
 
 static func _miles(n: int) -> String:
@@ -1070,6 +1131,7 @@ func _murio(b, info: Dictionary) -> void:
 		if por == yo:
 			encargos.bajo(yo.a.weapon().id if yo.a.weapon() != null else "", cabeza, b.pos().distance_to(yo.pos()))
 	DATOS.cayo(yo, b, por, info)
+	director.cayo(b, por, cabeza)
 	baja.emit(por, b, cabeza)
 	b.set_meta("cuerpo_t", 45.0)
 
@@ -1080,6 +1142,7 @@ func baja_lejos(b, por) -> void:
 	_dejar_cuerpo(b)
 	if b.esc != null:
 		b.esc.cayo(b)
+	director.cayo(b, por, false)
 	b.activo = false
 	b.a.visible = false
 	b.a.process_mode = Node.PROCESS_MODE_DISABLED
@@ -1140,6 +1203,7 @@ func murio_jugador(info: Dictionary) -> void:
 	informe = INFORME.armar(golpes, yo.a, info, por, transcurrido)
 	if por != null:
 		por.bajas += 1
+	director.cayo(yo, por, str(info.get("zone", "")) == "head")
 	baja.emit(por, yo, str(info.get("zone", "")) == "head")
 	get_tree().create_timer(3.2, true, false, true).timeout.connect(func(): _fin_inc("muerto", por))
 
@@ -1158,8 +1222,7 @@ func _process(dt: float) -> void:
 		if b.afuera:
 			if b.entra_t > 0.0 and not b.extrajo and transcurrido > b.entra_t and tiempo > 150.0:
 				_entrar(b)
-		elif b.vivo and not b.activo:
-			b.lejos(dt)
+	director.simular(dt)
 	_lod(dt)
 	_subir(dt)
 	encargos.tic(dt)
@@ -1171,8 +1234,7 @@ func _process(dt: float) -> void:
 	if sucesos == null:
 		sucesos = SUCESOS.new(self, dia, _rng.randi())
 	sucesos.tic(dt)
-	if ritmo != null:
-		ritmo.tic(dt)
+	director.tic(dt)
 	if tiempo <= 0.0 and yo.vivo:
 		yo.vivo = false
 		_fin_inc("perdido")
@@ -1197,6 +1259,8 @@ func _dormir(b) -> void:
 	b.activo = false
 	b.a.visible = false
 	b.a.process_mode = Node.PROCESS_MODE_DISABLED
+	director.saltos += 1
+	director.simula(b, false)
 
 func _lod(dt: float) -> void:
 	_lod_t -= dt
@@ -1205,6 +1269,7 @@ func _lod(dt: float) -> void:
 	_lod_t = 0.2
 	var pj: Vector3 = yo.a.global_position
 	var mio: int = torre.piso_en(pj)
+	director.al_dia(mio)
 	var l := []
 	for b in gente:
 		if b == yo or not b.vivo or b.afuera:
@@ -1231,6 +1296,7 @@ func _lod(dt: float) -> void:
 			b.activo = true
 			b.a.process_mode = Node.PROCESS_MODE_INHERIT
 			b.a.global_position.y = torre.altura(b.pos().x, b.pos().z, b.pos().y) + 0.02
+			director.saltos += 1
 			b.desperto()
 		elif not on and b.activo:
 			_dormir(b)
@@ -1254,6 +1320,9 @@ func _fin_inc(res: String, por = null) -> void:
 		"botin": [], "valor": 0, "armas": [], "vendidas": [], "salvado": [], "perdido": [], "alijo": [], "cobro": 0, "lleno": false, "extraidos": extraidos,
 		"xp": 0, "cr": 0, "niveles": [], "contratos": [], "encargos": [], "informe": informe, "prestado": 0.0,
 		"trae": {}, "trae_valor": 0, "como": salidas.cual() if salidas != null else "heli", "grado": PLAN.grado(contrato)}
+	director.cerrar()
+	if por != null and por.id != "":
+		r["rival"] = PAD.ficha(por.id).merged({"nivel": PAD.nivel(por.id), "kdr": PAD.kdr(por.id)})
 	if sin_premio:
 		termino.emit(r)
 		return

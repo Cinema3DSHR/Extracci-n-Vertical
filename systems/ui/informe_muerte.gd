@@ -53,6 +53,11 @@ func _draw() -> void:
 		q.append("Le quedaba %d %% de vida" % int(o.le_quedaba) if int(o.le_quedaba) > 0 else "Vos también lo bajaste")
 	if float(o.seg) > 0.0:
 		q.append("La pelea duró %s s" % str(o.seg).replace(".", ","))
+	var ri: Dictionary = r.get("rival", {})                         # los rivales son siempre los mismos (systems/ai/padron.gd): si ya se cruzaron, se dice
+	if int(ri.get("te", 0)) > 1:
+		q.append("Ya te bajó %d veces" % int(ri.te))
+	if int(ri.get("lo", 0)) > 0:
+		q.append("Vos lo habías bajado %d" % int(ri.lo) if int(ri.lo) > 1 else "Vos ya lo habías bajado")
 	K.pinta(self, "   ·   ".join(q), Vector2(22, 138), 18, K.SUAVE, 0, 500, false)
 	# ---- los golpes, en orden, y cómo quedó cada placa
 	var y := 172.0

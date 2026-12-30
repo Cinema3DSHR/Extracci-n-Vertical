@@ -11,6 +11,7 @@ extends RefCounted
 const ESPACIO := preload("res://systems/audio/espacio.gd")
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const VOZ := [2500.0, 6000.0, 12000.0]        ## valor encima (× el contrato) en que sube el riesgo
+const SE_OLVIDA := 150.0                      ## s que dura el dato de dónde te vieron o te oyeron por última vez
 const CADA := [48.0, 34.0, 24.0]              ## s entre soplos en cada escalón
 
 var m                                         ## incursion.gd
@@ -71,8 +72,8 @@ func _pasa(q: String) -> void:
 func _piso_lejos(minimo: int) -> int:
 	var yo: int = m.torre.piso_en(m.yo.pos())
 	var l := range(1, m.torre.plantas + 1).filter(func(k): return absi(k - yo) >= minimo and absi(k - yo) <= 9)
-	if m.ritmo != null and rng.randf() < 0.6:                       # donde hay más gente también cae más plata
-		var cal := l.filter(func(k): return k >= m.ritmo.barrio and k <= m.ritmo.barrio + 6)
+	if m.director.barrio >= 0 and rng.randf() < 0.6:                # donde hay más gente también cae más plata
+		var cal := l.filter(func(k): return m.director.caliente(k))
 		l = cal if not cal.is_empty() else l
 	return l[rng.randi() % l.size()] if not l.is_empty() else clampi(yo + 1, 1, m.torre.plantas)
 
@@ -172,18 +173,18 @@ func _la_voz(dt: float) -> void:
 		_soplo = 3.0
 		return
 	_soplo = CADA[riesgo - 1] * rng.randf_range(0.8, 1.3)
-	var a = m.yo.a
-	if m.torre.claridad(m.yo.pos()) < 0.4 and a.posture != "stand" and a.velocity.length() < 1.6 and a.calor < 0.1:
-		return                                                    # escondido y quieto: nadie sabe dónde estás
+	var d: Vector3 = m.director.donde_te_notaron(SE_OLVIDA)
+	if d == Vector3.INF:
+		return                                                    # hace rato que nadie te ve ni te oye: no saben por dónde andás
 	var l := []
 	for b in m.gente:
-		if b != m.yo and b.vivo and not b.afuera and absi(b.piso() - m.yo.piso()) <= 1 + riesgo:
-			l.append([b.pos().distance_to(m.yo.pos()) * (1.6 - b.q.caza), b])
+		if b != m.yo and b.vivo and not b.afuera and absi(b.piso() - m.torre.piso_en(d)) <= 1 + riesgo:
+			l.append([b.pos().distance_to(d) * (1.6 - b.q.caza), b])
 	l.sort_custom(func(x, y): return x[0] < y[0])
 	for i in mini(l.size(), 2 if riesgo == 3 else 1):
 		var b = l[i][1]
 		if rng.randf() < 0.25 + b.q.caza * 0.6 + riesgo * 0.08:
-			b.soplo(m.yo.pos() + Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6)))
+			b.soplo(d + Vector3(rng.randf_range(-6, 6), 0, rng.randf_range(-6, 6)))
 
 # ------------------------------------------------------------------------------------------------ tensión
 

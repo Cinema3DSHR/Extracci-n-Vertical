@@ -95,8 +95,7 @@ func _ready() -> void:
 	if ext:
 		r["hicieron"] = p.cuenta
 		r["perdidas"] = _resumir()
-		if p.ritmo != null:
-			r["ritmo"] = [p.ritmo.idas, p.ritmo.idas_a_vos]
+		r["director"] = p.director.resumen()
 	var f := FileAccess.open(a[5], FileAccess.READ_WRITE) if FileAccess.file_exists(a[5]) else FileAccess.open(a[5], FileAccess.WRITE)
 	f.seek_end()
 	f.store_line(JSON.stringify(r))

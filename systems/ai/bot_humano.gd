@@ -20,6 +20,10 @@ const EQ := preload("res://systems/ai/equipado.gd")
 const MEM := preload("res://systems/ai/memoria.gd")
 
 var torre
+var id := ""                            ## su número en el padrón (padron.gd); "" = sin ficha
+var sim_t := -1.0                       ## cuándo le toca, mientras nadie lo ve (agenda de director.gd)
+var sim_u := 0.0                        ## hasta cuándo está calculado
+var _pienso := 0.0                      ## s desde la última vez que pensó
 var perso := "tactico"
 var q := {}                             ## rasgos 0 … 1
 var esc = null                          ## su grupo (escuadra.gd); el que va solo es un grupo de uno
@@ -210,7 +214,7 @@ func _ver(dt: float) -> void:
 			_reac_hecha = false
 			m.descubrio(self, mejor)
 		ve = true
-		visto_t += dt * lerpf(0.45, 1.0, claro)
+		visto_t += (dt if veia else minf(dt, 0.35)) * lerpf(0.45, 1.0, claro)      # el que está lejos piensa más espaciado: que no arranque ya apuntado
 		perdido_t = 0.0
 		ult = blanco.pos()
 		var k := mem.viendo(blanco.a.get_instance_id(), ult, Vector3(blanco.a.velocity.x, 0, blanco.a.velocity.z), RIESGO.mira_a(blanco, self), m.transcurrido)
@@ -223,6 +227,7 @@ func _ver(dt: float) -> void:
 			m.avisar(self, blanco)
 			if esc != null and visto_t > reac:
 				esc.fuego_t = m.transcurrido
+				m.director.pelea(self, blanco)
 	else:
 		ve = false
 		visto_t = maxf(visto_t - dt * 1.5, 0.0)
@@ -312,6 +317,8 @@ func oir_de(donde: Vector3, fuerza: float, quien) -> void:
 	for k in w:
 		x -= w[k]
 		if x <= 0.0:
+			if k != "sigue" and not activo:
+				m.director.despierta(self)
 			match k:
 				"ir":
 					_soltar_manos()
@@ -423,7 +430,7 @@ func _pensar(dt: float) -> void:
 	if piso() != _piso_v:
 		_piso_v = piso()
 		_hechos = 0
-		_cupo = roundi(randf_range(4.0, 7.0) + q.codicia * 13.0)            # cuánto revisa en un piso antes de cambiar
+		_cupo = m.director.cupo(self, roundi(randf_range(4.0, 7.0) + q.codicia * 13.0))      # cuánto revisa en un piso antes de cambiar
 	var am: Array = torre.ambiente(pos())
 	var ks: int = SALAS.clave(am[0], am[1]) if am[1] >= 0 else -1
 	if ks != _en_sala:
@@ -529,6 +536,7 @@ func _que_hago() -> Dictionary:
 		return {"t": "acecho", "pos": m.escondite_azotea(self), "hasta": m.transcurrido + randf_range(18.0, 40.0), "mira": torre.boca(arriba, randi() % 2)}
 	var sale: float = m.salidas.tarda(self, viaje) if m.salidas != null else viaje      # por la salida que le queda más a mano
 	if (tengo >= meta and not recien) or falta < sale * 1.3 + 15.0 or (lleno and tengo > meta * 0.5 and not recien) or (vida() < 0.4 and meds <= 0 and valor() > 300):
+		m.director.se_va(self)
 		var au = m.salidas.auto_de(self) if m.salidas != null and k < arriba - 6 else null      # tiene la llave de un auto y está más cerca del estacionamiento que de la azotea
 		if au != null:
 			return {"t": "auto", "auto": au, "pos": m.salidas.al_lado(au)}
@@ -567,6 +575,9 @@ func _que_hago() -> Dictionary:
 			return plan
 		var e: Dictionary = SALAS.emboscada(torre, pos(), de)
 		return {"t": "acecho", "pos": e.get("pos", _rincon(pos())), "hasta": m.transcurrido + randf_range(10.0, 30.0), "mira": e.get("mira", de)}
+	var otra: Dictionary = m.director.sigue(self, k) if k < torre.plantas else {}
+	if not otra.is_empty():
+		return otra
 	var sube := 1
 	if randf() < 0.35 + (0.4 if perso == "corredor" else 0.0):
 		sube = randi_range(1, 3)
@@ -956,8 +967,13 @@ func _manos(dt: float) -> void:
 func desperto() -> void:
 	if _ocup > 0.0:
 		_gesto()
-	if a.weapons.has("primary") and ((a.weapons.primary as Firearm).id != arma or PZ.de(a.weapons.primary) != piezas):
+	if not arma_al_dia():
 		_armarse(arma)
+
+## ¿El arma que tiene el cuerpo es la que lleva? La cambia incursion.gd, de a uno por segundo, o él mismo si justo tiene que usarla.
+func arma_al_dia() -> bool:
+	var w = a.weapons.get("primary")
+	return w != null and w.id == arma and w.ammo_type == bala and PZ.de(w) == piezas
 
 func _revisar(c: Dictionary) -> void:
 	var mu: Dictionary = m.botin.mueble(c.t)
@@ -1002,6 +1018,8 @@ func _guardar_de(c: Dictionary) -> void:
 				m.anota("cambia a un arma mejor")
 				if activo:
 					_armarse(arma)
+				else:
+					m.por_armar(self)
 			continue
 		if t == "medico":
 			if meds < 4:
@@ -1062,6 +1080,8 @@ func _guardar_de(c: Dictionary) -> void:
 			m.anota("carga balas mejores")
 			if activo:
 				_armarse(arma)
+			else:
+				m.por_armar(self)
 			continue
 		if m.botin.valor_de(id) < 20 or t == "municion":
 			continue
@@ -1070,6 +1090,8 @@ func _guardar_de(c: Dictionary) -> void:
 			l.erase(it)
 			if activo:
 				_armarse(arma)
+			else:
+				m.por_armar(self)
 			continue
 		if ocupados() + _casillas(id, int(it[1])) <= lugares:
 			l.erase(it)
@@ -1645,34 +1667,116 @@ func _esquina(dt: float) -> void:
 
 # ------------------------------------------------------------------------------------------------ simulado
 
+## Lo que hizo en estos `dt` segundos. Lo llama la agenda del director cuando le toca (de ocho veces por segundo a una), no en todos los cuadros.
 func lejos(dt: float) -> void:
+	var w = a.weapon()
+	if w != null and w.reloading:
+		w.tick(dt)
 	if _ocup > 0.0:
 		_manos(dt)
-		_piensa -= dt
-		if _piensa <= 0.0 and hay_turno(2):
-			_piensa = randf_range(0.3, 0.42)
-			_pensar(0.35)
+	elif not ve:
+		_camina_lejos(dt)
+	a.velocity = Vector3.ZERO
+	_pienso += dt
+	_piensa -= dt
+	if _piensa <= 0.0 and vivo and not afuera:
+		_piensa = randf_range(0.3, 0.42)
+		dt = _pienso
+		_pienso = 0.0
+		_pensar(dt)
+	if ve and blanco != null and vivo and not afuera:
+		_tirotea_lejos(dt)
+
+## Avanza por su camino de a pasos de un cuarto de segundo: aunque se lo calcule una vez por segundo, no se saltea una puerta ni deja de sonar una pisada.
+func _camina_lejos(dt: float) -> void:
+	var prisa := _prisa()
+	var v: float = 2.75 * (1.0 if alerta <= 0.0 else 0.8) * a.lastre * (0.62 if prisa < 0.7 and _huye_t <= 0.0 else 1.0)      # el sigiloso tarda más también cuando no se lo ve
+	while dt > 0.0 and ri < ruta.size():
+		var p0: Vector3 = a.global_position
+		var p := p0
+		var falta := v * minf(dt, 0.25)
+		dt -= 0.25
+		while falta > 0.0 and ri < ruta.size():
+			var d := ruta[ri] - p
+			var l := Vector2(d.x, d.z).length()                       # en planta: al pie de una escalera el punto y el escalón no tienen la misma altura
+			if l <= falta:
+				p = ruta[ri]
+				ri += 1
+				falta -= l
+			else:
+				p += d / l * falta
+				falta = 0.0
+			if l > 0.05:
+				a.aim_dir = Vector2(d.x, -d.z) / l
+		p.y = PASOS.altura(p.x, p.z, p.y)
+		a.global_position = p
+		var u = torre.puerta_cerrada(p, 0.75)
+		if u != null:
+			var cruza: bool = torre.cruza_puerta(p0, p, u)
+			if u.has("llave") and not tiene(str(u.llave)):
+				if cruza:                                              # aunque nadie lo mire, sin la tarjeta la blindada no se pasa (0.99.4)
+					a.global_position = p0
+					_sin_tarjeta()
+					return
+			elif cruza or m.transcurrido > _puerta_t:
+				_puerta_t = m.transcurrido + 0.8
+				m.abre_lejos(self, u)
+		m.paso_lejos(self, Vector2(p.x - p0.x, p.z - p0.z).length(), prisa)
+
+## UN TIROTEO QUE NADIE VE: las mismas ráfagas, el mismo error de puntería, las mismas balas del cargador y la misma recarga que con cuerpo; lo único que cambia es que si pega sale de
+## una cuenta (cuánto se abre el tiro a esa distancia contra el ancho de una persona) y no de un rayo. El daño es el del arma y pasa por las placas del otro (herido_lejos).
+func _tirotea_lejos(dt: float) -> void:
+	var dir: Vector3 = blanco.pecho() - ojo()
+	a.aim_dir = Vector2(dir.x, -dir.z).normalized()
+	if visto_t < reac or not blanco.vivo:
 		return
-	var p0: Vector3 = a.global_position
-	super.lejos(dt)
-	var d := Vector2(a.global_position.x - p0.x, a.global_position.z - p0.z).length()
-	if d <= 0.0:
+	if not arma_al_dia():
+		_armarse(arma)
+	var w = a.weapon()
+	if w == null or w.reloading:
 		return
-	if _prisa() < 0.7 and _huye_t <= 0.0:                        # el sigiloso tarda más también cuando no se lo ve
-		a.global_position = p0.lerp(a.global_position, 0.62)
-		d *= 0.62
-	var v = torre.puerta_cerrada(pos(), 0.75)
-	if v != null:
-		var cruza: bool = torre.cruza_puerta(p0, pos(), v)
-		if v.has("llave") and not tiene(str(v.llave)):
-			if cruza:                                                 # aunque nadie lo mire, sin la tarjeta la blindada no se pasa (0.99.4)
-				a.global_position = p0
-				_sin_tarjeta()
-				return
-		elif cruza or m.transcurrido > _puerta_t:
-			_puerta_t = m.transcurrido + 0.8
-			m.abre_lejos(self, v)
-	m.paso_lejos(self, d, _prisa())
+	var dist := dir.length()
+	_lejos_t -= dt
+	while _lejos_t <= 0.0 and blanco != null and blanco.vivo and vivo:
+		if w.mag <= 0:
+			if not w.start_reload():                                 # se quedó sin nada: se va
+				_irse(blanco.pos())
+			return
+		var raf := randf_range(0.22, 0.55) if dist > 9.0 else randf_range(0.45, 0.9)
+		_lejos_t += raf + randf_range(0.18, 0.55) * pausa_k * clampf(dist / 14.0, 0.5, 1.8)
+		if SHOTS.fuego_amigo == 1 and _compa_en_medio(dir, dist):
+			continue
+		a.protegido = 0.0
+		SONS.disparo(a, w, ojo())
+		var o: Dictionary = SHOTS.de_arma(w)
+		var e := lerpf(err0, err1, clampf(visto_t / 1.8, 0.0, 1.0))
+		if blanco.activo or blanco.es_jugador:                       # el otro está a la vista del jugador: bala de verdad
+			var dd := dir.normalized().rotated(Vector3.UP, randfn(0.0, e)) + Vector3.UP * randfn(0.0, e * 0.6)
+			w.mag -= 1
+			for _i in int(o.pellets):
+				SHOTS.fire(a.get_tree(), ojo(), dd if int(o.pellets) == 1 else dd.rotated(Vector3.UP, deg_to_rad(randfn(0.0, float(w.stats.spread) * 0.5))) + Vector3.UP * randfn(0.0, 0.02), float(w.stats.damage), a, a.hitbox_rids(), o)
+			return
+		var n := clampi(ceili(raf * minf(float(w.stats.rpm), 1200.0 if bool(w.stats.auto) else 300.0) / 60.0), 1, w.mag)
+		w.mag -= n
+		var ab := e + deg_to_rad(float(w.stats.spread)) * 0.25       # lo que se abre: su pulso y el arma
+		var p := _acierta(0.21 / maxf(ab * dist, 0.01)) * _acierta(0.48 / maxf(ab * 0.6 * dist, 0.01)) * (0.35 if blanco.a_cubierto(pos()) else PEGA)
+		var dano := 0.0
+		for _i in n:
+			if int(o.pellets) > 1:
+				dano += float(w.stats.damage) * roundf(int(o.pellets) * clampf(p * randf_range(0.6, 1.4), 0.0, 1.0))
+			elif randf() < p:
+				dano += float(w.stats.damage)
+		var al: float = o.range
+		if al > 0.0 and dist > al:
+			dano *= lerpf(1.0, 0.5, clampf((dist - al) / al, 0.0, 1.0))
+		if dano > 0.0:
+			m.director.despierta(blanco)
+			blanco.herido_lejos(dano, self)
+
+const PEGA := 0.62                      ## el otro no se queda quieto: se mueve de costado, se agacha, sale y entra
+## Parte de los tiros que caen a menos de `x` desvíos del centro.
+static func _acierta(x: float) -> float:
+	return sqrt(1.0 - exp(-0.6366 * x * x))
 
 ## Lo hirieron en una pelea que nadie vio: casi siempre alguno corta y se va, como pasa entre personas. (La gente no se mata en diez segundos.)
 func herido_lejos(dano: float, por) -> void:
@@ -1689,7 +1793,7 @@ func herido_lejos(dano: float, por) -> void:
 	if _golpe and de == Vector3.INF:
 		return
 	var x: float = RIESGO.corte(self) - RIESGO.chance(self, por) - _ojimetro
-	if randf() < (0.10 + q.huye * 0.20 + clampf(x * 2.2, 0.0, 0.6) + (0.2 if vida() < 0.45 else 0.0)) * (0.6 if m.ritmo != null else 1.0):
+	if randf() < (0.10 + q.huye * 0.20 + clampf(x * 2.2, 0.0, 0.6) + (0.2 if vida() < 0.45 else 0.0)) * (0.6 if m.director.barrio >= 0 else 1.0):
 		m.anota("se retira")
 		_golpe = false
 		_irse(de)
