@@ -30,7 +30,7 @@ func armar(mapa, v: Dictionary) -> void:
 		var malla := CylinderMesh.new()                               # un disco: 64 lados y nada más
 		malla.top_radius = r
 		malla.bottom_radius = r
-		malla.height = 0.0
+		malla.height = 0.01                                          # con 0 Godot no puede calcular las normales y avisa
 		malla.radial_segments = 48
 		malla.rings = 0
 		malla.cap_bottom = false

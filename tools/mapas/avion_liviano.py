@@ -12,9 +12,12 @@ ID = "avion"; D = os.path.join(L.BASE, ID)
 def leer(src):
     if os.path.isdir(src): return {os.path.basename(f): open(f, "rb").read() for f in glob.glob(src + "/*")}
     t = tarfile.open(src); return {os.path.basename(q.name): t.extractfile(q).read() for q in t.getmembers() if q.isfile()}
+def aclarar(a, g=0.82):
+    """Un toque de luz para jugar en el teléfono al sol: levanta las sombras y deja las luces como están."""
+    x = a / 255.0; m = x.max(2, keepdims=True) * 0.6 + x.mean(2, keepdims=True) * 0.4 + 1e-4; return (np.clip(x * m ** (g - 1.0), 0, 1) * 255).astype(np.float32)
 def main():
     a = sys.argv[1:]; ppm = float(a[a.index("--ppm") + 1]) if "--ppm" in a else 50.0; F = leer(a[0]); M = json.load(open(D + "/mapa.json")); T, U, Zt, IMG, IX = [], [], [], {}, {}
-    img = lambda n: np.asarray(Image.open(io.BytesIO(F[n])).convert("RGB"), np.float32)
+    img = lambda n: aclarar(np.asarray(Image.open(io.BytesIO(F[n])).convert("RGB"), np.float32))
     for n in sorted(F):
         if not n.endswith(".json.gz"): continue
         d = json.loads(gzip.decompress(F[n])); z = n[:-8]
