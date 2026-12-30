@@ -514,7 +514,7 @@ func _rapidas() -> void:
 		var c: Dictionary = o.al_azar()
 		bien = bien and _aprobada(c) and c.modo != "practica" and m.paquetes.estado(c.mapa) in ["listo", "nuevo"] and o.modo == "duelo"
 		salen[c.modo] = int(salen.get(c.modo, 0)) + 1
-	ok(bien and o.cfg() == otro.cfg() and salen.size() == l.size() - 1, "AL AZAR 300 veces: todo aprobado y bajado, sin tocar lo guardado %s" % salen)
+	ok(bien and o.cfg() == otro.cfg() and salen.has("toma") and salen.size() == l.filter(func(q): return q != "practica").size() + 1, "AL AZAR 300 veces: todo aprobado y bajado, sin tocar lo guardado %s" % salen)
 	await _descarga()
 	await _sin_foto()
 	await _sin_datos()

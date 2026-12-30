@@ -1,9 +1,14 @@
 # Registro de cambios
 
-## 0.99.39 (EN CURSO, sin publicar) Avión de carga y música en los menús
-- **Avión** (`tools/mapas/avion.py`, id `avion`): bodega de 46 × 18 m, rampa inclinada (7,4°) y cabina. A · carga, B · central, C · acceso a cabina. Validador: 0 fallas. **Todavía no está horneado ni en el juego**: el dueño lo revisa en 3D (`tools/mapas/visor3d/`). Versión 2: rampa del ancho del piso, casco cortado en diagonal hacia la cola, pistones y compuerta plegada; luz blanca y colores vivos (pedido: «no quiero colores opacos ni nieblas raras ni texturas amarillentas»); las nubes van hacia atrás.
-- **Música de los menús** (`systems/ui/musica.gd`, elegida por el dueño entre dos): entra y sale con fundido, se calla en la partida y obedece el volumen de ambiente. ElevenLabs.
-- **Ambiente del avión**: motores, viento y crujidos (`assets/sonidos/avion_*.ogg`), listos para el mapa. Gasto en `docs/audio/elevenlabs_ledger.jsonl`.
+## 0.99.39 Avión de carga: atacar y defender en pleno vuelo, dos mundos en el menú y música (30/12/2026)
+Dueño: «quiero separar mis mapas contra los mapas de la torre… un avión de carga súper grande… un grupo ataca, toma punto A, B, C y ahí puede tomar la cabina… se puede jugar como atacante o como defensores… que se vea para abajo, se vea el cielo, se vean nubes, como que estamos volando… poner ruido de un avión, y que las luces rojas titilen… o giren».
+- **Menú:** PARTIDAS RÁPIDAS empieza por dos mundos: OPERACIONES (mapas propios; hoy el avión) y MERIDIANO (los 18 de la torre, como siempre). `elegir_partida.gd`, `opciones_partida.gd › mundos`.
+- **Mapa AVIÓN DE CARGA:** bodega de 46 × 18 m, rampa abierta y cabina. Horneado en 54 zonas a 150 px/m con 8 rebotes y pasado a **un solo atlas a 50 px/m**: 3.499 triángulos, unos 10 MB en la placa (ETC2). Se baja aparte (paquete `mapa_avion`, desde su tarjeta).
+- **Modo TOMA** (`reglas/toma.gd`): sectores en orden, refuerzos para el que ataca, reaparición por sectores; se elige bando, de 2 a 8 por equipo. Reglas completas en `docs/MAPAS_Y_MODOS.md`.
+- **En vuelo** (`systems/map/vuelo.gd`): mar de nubes que corre hacia la cola, motores, viento de la rampa y crujidos. Las luces rojas barren el casco mezclando dos fotos del horneado, sin luces del motor.
+- **Música de los menús** (`systems/ui/musica.gd`, elegida por el dueño entre dos): entra y sale con fundido, se calla en la partida y obedece el volumen de ambiente.
+- **Tono oscuro, a propósito de esta versión:** el horneado (tanda 42) salió muy oscuro y se aclaró al armar el atlas (`avion_liviano.py`); en el piso quedan partes planas, sin detalle. El dueño pidió probarlo así. Hay otro horneado más claro en camino (tanda 44).
+- **Verificado en el contenedor:** `run_tests` (24), `flujo`, `toma` (17), `modos`, `rapidas`, `anuncio`, `preparar`, `catalogo`, `test_cliente_liviano` y la descarga del paquete. Sin medir en el teléfono.
 
 ## 0.99.38 Especialidades con foto, curarse de verdad y moverse mientras te inyectás (30/12/2026)
 Dueño: «según la especialidad que yo use, agregale una imagen… no lo dejes así como en letras vacías… todo bien lindito… La animación de curarse es horrible: agarra el botiquín y lo tiene enfrente… él gira la venda en el brazo…» y «fijate que me permita moverme mientras me estoy inyectando… si me muevo, me corta la inyección».
