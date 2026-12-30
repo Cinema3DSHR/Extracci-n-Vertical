@@ -163,6 +163,8 @@ func _todo_aprobado() -> void:
 		j[q] = JSON.parse_string(FileAccess.get_file_as_string(OPC.carpeta + q + ".json"))
 	for id in j.fichas.mapas:
 		var suyos: Dictionary = j.fichas.mapas[id].modos
+		if not suyos.has("practica"):                          # hecho para un solo modo (el avión): queda como está
+			continue
 		var todas: Array = suyos.practica.opciones
 		for k in j.modos.orden:
 			var q: Dictionary = j.modos.modos[k]

@@ -78,7 +78,17 @@ func _ready() -> void:
 
 ## Todos los modos en la primera etapa, los mapas del primero y del que menos mapas tiene, las reglas de cada modo, dos resúmenes (uno recomendado y uno tocado) y un mapa que falta bajar.
 func _rapidas(m: Node) -> void:
-	m.menu.elegir(0)
+	m.menu.elegir(-1)                                             # los dos mundos y el camino corto del avión
+	await _w(40)
+	await _snap("2_mundos")
+	m.menu._elegir.elegir_mundo("operaciones")
+	await _w(40)
+	await _snap("2_operaciones")
+	m.menu._elegir.elegir_mapa("avion") if m.menu._elegir.has_method("elegir_mapa") else m.menu._elegir.ir(2)
+	await _w(40)
+	await _snap("2_operaciones_reglas")
+	m.menu._elegir.ir(-1)
+	m.menu._elegir.elegir_mundo("meridiano")
 	await _w(40)
 	await _snap("r1_modo")
 	var e = m.menu._elegir

@@ -626,6 +626,8 @@ class Modo extends Tarjeta:
 		var y := 14.0 if alta else 9.0
 		K.pinta_icono(self, ic, Vector2(38, y + 18), 36, K.FUERTE)
 		var l: Array = yo.ops.lista_mapas(m)
+		if l.is_empty():                                  # se está yendo de la pantalla: el otro mundo no tiene este modo
+			return
 		var t := "%d mapas" % l.size() if l.size() > 1 else str(yo.ops.mapa(l[0]).nombre)
 		var w := 0.0
 		if alta:
@@ -790,7 +792,7 @@ class Mapa extends Tarjeta:
 		var l := []
 		if d.size() > 1 and d[0] > 0.0 and d[1] > 0.0:
 			l.append("%d × %d m" % [roundi(d[0]), roundi(d[1])])
-			if d.size() > 2 and d[2] > 0.0:
+			if d.size() > 2 and d[2] >= 3.0:                    # de una sola planta no se dice
 				l.append("%d m de alto" % roundi(d[2]))
 		elif int(m.get("ambientes", 0)) > 0:
 			l.append("%d ambientes" % int(m.ambientes))

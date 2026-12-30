@@ -653,6 +653,18 @@
     "franco": {"estado": "NO", "partidas": 0, "opciones": [], "nota": "No tiene líneas largas."},
     "practica": {"estado": "APROBADA", "partidas": 0, "opciones": [{"tam": "", "variante": "", "n": [1, 2, 3, 4, 5, 6]}], "nota": ""}
    }
+  },
+  "avion": {
+   "ficha": "EV_OP_001",
+   "tema": "Avión de carga en vuelo",
+   "tipos": ["A", "D"],
+   "medidas": [63, 16, 1],
+   "jugadores": {"min": 4, "rec": 10, "max": 16},
+   "distancias": {"corta": 0.58, "larga": 0.07, "media": 0.36},
+   "rasgos": ["Un frente que avanza de la rampa a la cabina", "Tres carriles entre la carga: el del medio y los dos costados", "Cajones altos en la rampa: nadie te tira al volver"],
+   "modos": {
+    "toma": {"estado": "APROBADA", "partidas": 21, "opciones": [{"tam": "", "variante": "", "n": [2, 3, 4, 5, 6, 7, 8]}], "nota": ""}
+   }
   }
  }
 }
