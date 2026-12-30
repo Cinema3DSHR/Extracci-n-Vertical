@@ -46,8 +46,12 @@ func _init(incursion) -> void:
 	inc = "%d-%06d" % [int(Time.get_unix_time_from_system()), randi() % 1000000]
 	padron = CON_PADRON and not (m.juego != null and m.juego.has_meta("medir"))
 	if padron:
-		PAD.abrir()
-		PAD.sembrar(m._rng)
+		if m.mundo.is_empty():
+			PAD.de_aca()
+			PAD.abrir()
+			PAD.sembrar(m._rng)
+		else:
+			PAD.del_mundo(m.mundo.get("rivales", []))
 
 # ------------------------------------------------------------------------------------------------ personas
 
@@ -116,6 +120,16 @@ func cerrar() -> void:
 		PAD.abrir()
 		return
 	PAD.cerrar(inc, hizo)
+
+## Lo que hizo cada rival del mundo, como lo espera el servidor (centésimas, sin decimales).
+func parte() -> Dictionary:
+	var o := {}
+	for id in hizo:
+		if str(id).begins_with("W"):
+			var q: Dictionary = hizo[id]
+			o[str(id).substr(1)] = {"res": q.res, "bajas": int(q.bajas), "cabezas": int(q.cabezas), "valor": int(q.valor), "mano_c": roundi(float(q.mano) * 100.0), "bolsillo_c": roundi(float(q.bolsillo) * 100.0),
+				"te_bajo": int(q.te_bajo), "lo_bajaste": int(q.lo_bajaste), "por": str(q.por)}
+	return o
 
 # ---- los que van llegando
 

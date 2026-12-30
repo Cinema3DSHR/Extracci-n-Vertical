@@ -11,14 +11,17 @@ var _cfg := {}                    ## la partida que se está jugando (para OTRA 
 const MenuS := preload("res://systems/ui/menu_principal.gd")
 const CargandoS := preload("res://systems/ui/cargando.gd")
 const PrestadoS := preload("res://systems/modes/prestado.gd")
+const EnLineaS := preload("res://systems/net/en_linea.gd")
 const PaquetesS := preload("res://systems/core/paquetes.gd")
 
 func _ready() -> void:
 	preload("res://systems/core/al_dia.gd").poner()        # primero de todo: el catálogo de la actualización, no el de la APK
+	EnLineaS.poner(Online)                       # y la cuenta de la actualización
 	_smooth_motion()
 	_borrar_paquetes_viejos()
 	PrestadoS.sacar()                            # si se cerró en medio de una partida con equipo prestado, lo tuyo vuelve (y no se perdió nada)
 	Profile.recover_raid()                       # ¿quedó una partida abierta de la vez anterior? (se perdió lo que se llevaba)
+	Online.retomar()
 	ui = CanvasLayer.new()
 	ui.layer = 10
 	add_child(ui)
@@ -77,7 +80,6 @@ func show_menu(notice := "", en := "") -> void:
 		notas.append(kit)
 	if not Profile.recovered.is_empty():
 		notas.append("La partida anterior se interrumpió (el juego se cerró o se cortó): se perdió lo que llevabas, como si hubieras abandonado.")
-		Online.report_interrupted(Profile.recovered)
 		Profile.recovered = {}
 	var ra: String = preload("res://systems/core/rastro.gd").informe()
 	if ra != "":
@@ -126,6 +128,8 @@ func _hoja_de(q: String) -> void:
 func _conectar_cuenta() -> void:
 	if Online.available() and not Online.signed:
 		await Online.restore()
+	else:
+		await Online.entrada()
 
 func _account() -> void:
 	_free_stage()
@@ -156,11 +160,20 @@ func start_partida(cfg := {}) -> void:
 	await get_tree().process_frame                              # que la foto llegue a la pantalla antes de armar el mapa
 	await get_tree().process_frame
 	await carga.calentar()
+	var mundo := {}
+	if str(cfg.get("modo", "")) == "incursion" and not cfg.has("medir"):       # con cuenta, la extracción la abre el servidor
+		mundo = await Online.abrir_incursion(int(cfg.get("contrato", 0)), bool(cfg.get("prestado", false)))
+		if mundo.has("error"):
+			carga.queue_free()
+			show_menu(str(mundo.error), "torre")
+			return
 	if bool(cfg.get("prestado", false)):
 		PrestadoS.poner()
 	partida = load("res://systems/core/c90_game.gd").new()
 	if cfg.has("medir"):
 		partida.set_meta("medir", true)
+	if not mundo.is_empty():
+		partida.set_meta("mundo", mundo)
 	if cfg.is_empty() or str(cfg.mapa) == "laboratorio":
 		partida.map_script = load("res://systems/map/laboratorio_map.gd")
 		partida.map_estilo = "laboratorio"
@@ -199,6 +212,11 @@ func _fin_partida(r: Dictionary) -> void:
 	Engine.time_scale = 1.0
 	Sfx.stop_ambient()
 	var torre := str(_cfg.get("modo", "")) == "incursion"
+	if Online.en_incursion():                                  # salió por el menú con la incursión empezada
+		Profile.recover_raid()
+		PrestadoS.sacar()
+		Online.retomar()
+		Profile.recovered = {}
 	if str(r.get("result", "")) == "otra" and not torre:
 		start_partida(_cfg)
 		return

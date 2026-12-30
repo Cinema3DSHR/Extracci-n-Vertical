@@ -10,6 +10,7 @@ const CARG := preload("res://systems/inventory/cargadores.gd")
 const MC := preload("res://systems/inventory/mis_cargadores.gd")
 const NUEVOS := {"torniquete": 60, "analgesico": 80, "placa_rep": 240, "inj_stamina": 110}
 ## Lo que se cobra solo al extraer; lo demás va al alijo: se vende o se cambia (TRUEQUE).
+static var precios := {}               ## los que cambió el servidor (en_linea.gd › poner_precios)
 const SE_COBRA := ["coins", "cash", "oro_monedas", "oro_lingote"]
 
 ## Cartuchos de una caja y precio de compra de una unidad (0 = no se vende en la tienda).
@@ -25,6 +26,8 @@ static func precio_carg(id: String) -> int:
 	var w: String = CARG.datos().tipos[id.get_slice(":", 2)][1] if CARG.datos().tipos.has(id.get_slice(":", 2)) else "m4a1"
 	return roundi(float(CARG.datos().precio.get(str(Firearm.all_stats()[w].get("class", "rifle")), 80)) * float(CARG.datos().veces[CARG.letra(id)]) / 5.0) * 5
 static func precio_base(id: String) -> int:
+	if precios.has(id):
+		return int(precios[id])
 	if CARG.es(id):
 		return precio_carg(id)
 	if id.begins_with("ammo:"):

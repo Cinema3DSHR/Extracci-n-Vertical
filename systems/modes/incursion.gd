@@ -57,6 +57,8 @@ var encargos                                   ## systems/modes/encargos.gd: lo 
 var golpes: Array = []                         ## los últimos golpes que recibiste (systems/modes/informe.gd)
 var informe := {}
 var _en_mano := ""
+var mundo := {}                             ## con cuenta: lo que mandó el servidor {id, gente, rivales, botin, evento} (systems/net/en_linea.gd)
+var pedidos := 0                            ## cuántos le entregaste al comprador del día
 var _eq_max := 10
 
 func preparar(j) -> void:
@@ -77,7 +79,12 @@ func preparar(j) -> void:
 	nav = torre.nav
 	botin = BOTIN.new(torre, torre.semilla * 31 + 7, mult)
 	dia = DIA.hoy()
+	if j.has_meta("mundo"):
+		mundo = j.get_meta("mundo")
+		dia = DIA.con_evento(dia, mundo.get("evento"))
 	botin.dia = dia
+	if not mundo.is_empty():
+		botin.repartir(mundo.get("botin", []))
 	botin.esconder_tarjetas()
 	encargos = ENCARGOS.new(self)
 	if not j.has_meta("medir"):
@@ -166,7 +173,7 @@ func armar(jugador) -> void:
 	mano.torre = torre
 	torre.add_child(mano)
 	_medir_interes()
-	var n := int(contrato[2])
+	var n := int(mundo.get("gente", contrato[2]))
 	if por_equipo > 0 and sin_premio:
 		n = por_equipo
 	_tela0 = _rng.randi() % 100
@@ -1357,6 +1364,7 @@ func _fin_inc(res: String, por = null) -> void:
 		r.valor = r.botin.reduce(func(t, x): return t + int(x[2]), 0) + r.alijo.reduce(func(t, x): return t + int(x[2]), 0)
 		r.encargos = encargos.cerrar(r)                             # primero los encargos; lo que sobra, al comprador del día
 		var pe := DIA.entregar(r.botin + r.alijo)                     # el comprador del día paga de más
+		pedidos = int(pe[0])
 		r.pedido = pe
 		if int(pe[0]) > 0:
 			Profile.credits += int(pe[1])
@@ -1380,7 +1388,15 @@ func _fin_inc(res: String, por = null) -> void:
 		r.niveles = r.niveles + Progression.add_xp(xe)
 		Profile.save()
 	r.contratos = inf.contracts
+	var veces := float(mundo.evento.get("xp", 1.0)) if mundo.get("evento") is Dictionary else 1.0
+	if veces > 1.0:                                              # el evento: sólo sobre lo que hiciste adentro, no sobre los contratos
+		var de_aca := int((int(inf.xp) - r.contratos.reduce(func(t, q): return t + int(q.xp), 0)) * (veces - 1.0))
+		r.xp += de_aca
+		r.niveles = r.niveles + Progression.add_xp(de_aca)
+		Profile.save()
 	r.cr = Profile.credits - antes
+	if not mundo.is_empty():
+		Online.cerrar({"res": "extraido" if res == "extraido" else "muerto", "bajas": yo.bajas, "valor": int(r.valor), "secs": int(transcurrido), "pedido": pedidos, "gente": director.parte()})
 	termino.emit(r)
 
 ## Con equipo prestado: todo lo que juntaste se vende en el acto y el armero se queda con su parte.

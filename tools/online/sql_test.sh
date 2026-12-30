@@ -12,5 +12,8 @@ for pass in 1 2; do
 		psql -v ON_ERROR_STOP=1 -q -d $DB -f "$f"
 	done
 done
+for pass in 1 2; do python3 tools/online/servidor.py sql | psql -v ON_ERROR_STOP=1 -q -d $DB; done                # catálogo, reglas, eventos y rivales
 psql -v ON_ERROR_STOP=1 -d $DB -f tools/online/sql_test.sql 2>&1 | tee /tmp/sql_test.out
-grep -q "SQL_TEST OK" /tmp/sql_test.out
+psql -v ON_ERROR_STOP=1 -q -d $DB -f tools/online/mundo_test.sql 2>&1 | tee -a /tmp/sql_test.out
+if [ -n "${LIBRO:-}" ]; then psql -q -d $DB -v archivo="$LIBRO" -f tools/online/libro_test.sql 2>&1 | tee -a /tmp/sql_test.out; grep -q "LIBRO OK" /tmp/sql_test.out; fi      # lo que jugó tests/libro.tscn
+grep -q "SQL_TEST OK" /tmp/sql_test.out && grep -q "MUNDO_TEST OK" /tmp/sql_test.out

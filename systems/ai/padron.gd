@@ -5,7 +5,8 @@ extends RefCounted
 ##  · MANO (h, 1 a 10): qué tan bien juega. No es el nivel: sube o baja con cada pelea según contra quién (como el ajedrez; lo que gana uno lo pierde el otro).
 ##  · BOLSILLO (g, 0 a 4): con qué equipo puede entrar (equipado.gd). Extraerse lo sube, perder el equipo lo baja, y con el tiempo vuelve a lo suyo.
 ##  · Los historiales salen sólo de incursiones jugadas: todos arrancan en cero.
-##  · Es LOCAL (user://padron.json) y no tiene nada que ver con el ranking mundial, que va a tener el suyo. Reglas y estados: docs/DIRECTOR.md.
+##  · SIN CONEXIÓN es LOCAL (user://padron.json). Con cuenta, los rivales son los del mundo: el servidor presta unos cuantos por incursión (`del_mundo`) y ésos no pasan por el
+##    disco: lo que hicieron se lo lleva el cierre (systems/net/en_linea.gd). Reglas y estados: docs/DIRECTOR.md y docs/SERVIDOR.md.
 ## Lo usan systems/modes/director.gd e incursion.gd. Sin class_name (paquete de código).
 
 const RIV := preload("res://systems/ai/rivales.gd")
@@ -71,6 +72,24 @@ static func de_prueba(q := {}) -> void:
 	_d = q if not q.is_empty() else {"v": 1, "sig": 1, "gente": {}, "cierres": [], "n": 0, "prueba": true}
 	_est.clear()
 	_toca = false
+
+## Los que prestó el servidor para esta incursión: [[id, nombre, sigla, personalidad, mano, bolsillo, bolsillo de siempre, semilla, xp, bajas, cabezas, muertes, incursiones,
+## extracciones, botín, te bajó, lo bajaste, puntos], …]
+static func del_mundo(l: Array) -> void:
+	var g := {}
+	for x in l:
+		if x is Array and x.size() >= 17 and RIV.PERSO.has(str(x[3])):
+			g["W%d" % int(x[0])] = {"n": str(x[1]), "s": str(x[2]), "p": str(x[3]), "h": float(x[4]), "g": float(x[5]), "g0": float(x[6]), "z": int(x[7]), "x": int(x[8]), "b": int(x[9]), "c": int(x[10]),
+				"m": int(x[11]), "i": int(x[12]), "e": int(x[13]), "t": int(x[14]), "te": int(x[15]), "lo": int(x[16]), "u": -9, "r": []}
+	de_prueba({"v": 1, "sig": 1, "gente": g, "cierres": [], "n": 0, "prueba": true, "mundo": true})
+static func es_mundo() -> bool:
+	return _d.has("mundo")
+## Otra vez los de este teléfono.
+static func de_aca() -> void:
+	if _d.has("mundo"):
+		_d = {}
+		_est.clear()
+		_toca = false
 
 # ------------------------------------------------------------------------------------------------ las fichas
 
@@ -169,7 +188,7 @@ static func reservar(q: Dictionary, rng: RandomNumberGenerator) -> String:
 			mv = v
 			mejor = id
 			real = x
-	if (mejor == "" or real > LEJOS) and d.gente.size() < TOPE:
+	if (mejor == "" or (real > LEJOS and not d.has("mundo"))) and d.gente.size() < TOPE:
 		mejor = _nuevo(q.perso, float(q.mano), float(q.bolsillo) + rng.randfn(0.0, 0.2), str(con.get("s", "")) if rng.randf() < 0.7 else "", RIV.nombres(1, rng)[0], rng)
 	if mejor != "":
 		pasar(mejor, RESERVADO)

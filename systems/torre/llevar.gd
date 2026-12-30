@@ -425,6 +425,17 @@ static func caer(a, r: Dictionary) -> void:
 			if e is Dictionary:
 				r.salvado.append([str(e.id), int(e.n)])
 	_descargar(a, r, ["belt", "caja"])
+	_pierde(r)
+
+## Se fue en el medio con la cuenta: lo mismo que caer, sin nada que salvar (lo de los bolsillos ya había salido al entrar).
+static func abandonar() -> void:
+	Profile.begin_batch()
+	_pierde({"perdido": []})
+	Profile.save()
+	Profile.end_batch()
+	Profile.changed.emit()
+
+static func _pierde(r: Dictionary) -> void:
 	for s in ["primary", "secondary"]:
 		var e := str(Profile.equipped.get(s, ""))
 		if e != "":

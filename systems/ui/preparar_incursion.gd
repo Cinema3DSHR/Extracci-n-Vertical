@@ -372,15 +372,6 @@ static func panel(menu, v: VBoxContainer) -> void:
 	hoy.pedido = DIA.texto_pedido()
 	hoy.custom_minimum_size = Vector2(400, 100)
 	v.add_child(hoy)
-	if Online.signed:
-		_pedir_dia(hoy)
-
-static func _pedir_dia(hoy: Hoy) -> void:
-	await DIA.pedir()
-	if is_instance_valid(hoy):
-		hoy.d = DIA.hoy()
-		hoy.pedido = DIA.texto_pedido()
-		hoy.queue_redraw()
 
 ## Cómo amaneció la torre y qué está comprando alguien hoy (systems/modes/dia.gd).
 class Hoy extends Control:

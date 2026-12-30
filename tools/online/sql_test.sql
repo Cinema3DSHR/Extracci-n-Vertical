@@ -36,18 +36,11 @@ begin
 	perform public.ensure_profile('Beta');
 	perform pg_temp.fails($q$select public.set_name('Alfa Uno')$q$, 'nombre en uso');
 
-	-- un mismo parte (uid) se cuenta una sola vez; los distintos, no
-	perform pg_temp.as_user(u1);
-	r := public.submit_result('torre', 'extraido', 3, 4500, 300, 1, 'uid-1');
-	r2 := public.submit_result('torre', 'extraido', 3, 4500, 300, 1, 'uid-1');
-	assert r.matches = 1 and r2.matches = 1 and r.points = r2.points, 'el parte repetido se contó dos veces';
-	perform pg_temp.fails($q$select public.submit_result('torre', 'extraido', 3, 4500, 300, 1, 'uid-2')$q$, 'demasiado seguido');
-	perform pg_temp.fails($q$select public.submit_result('torre', 'ganado', 0, 0, 100, 1, 'uid-3')$q$, 'resultado inválido');
-
-	-- verosimilitud: 60 bajas y 150000 de botín en 20 s se recortan (botín ≤ 3000, bajas ≤ 4)
-	perform pg_temp.as_user(u2);
-	r := public.submit_result('torre', 'extraido', 60, 150000, 20, 1, 'uid-v');
-	assert r.kills = 4 and r.best_loot = 3000, 'el parte inverosímil debía recortarse: bajas ' || r.kills || ' botín ' || r.best_loot;
+	-- el resultado de una partida ya no lo manda el jugador: sale de cerrar_incursion (mundo_test.sql)
+	perform pg_temp.fails($q$select public.submit_result('torre', 'extraido', 3, 4500, 300, 1, 'uid-1')$q$, 'permission denied');
+	reset role;
+	insert into public.rankings (user_id, points) values (u1, 50), (u2, 20);
+	set local role authenticated;
 	perform pg_temp.as_user(u1);
 	-- ranking, sin y con suspensión
 	assert (select count(*) from public.top_players(10, 1)) = 2, 'el ranking debía tener 2';
@@ -57,7 +50,7 @@ begin
 	perform pg_temp.as_user(u2);
 	assert (select count(*) from public.top_players(10, 1)) = 1, 'un suspendido no debe aparecer en el ranking';
 	perform pg_temp.as_user(u1);
-	perform pg_temp.fails($q$select public.submit_result('torre', 'muerto', 0, 0, 100, 1, 'uid-b')$q$, 'cuenta suspendida');
+	perform pg_temp.fails($q$select public.put_save(1, '{}')$q$, 'cuenta suspendida');
 	perform pg_temp.as_user(u2);
 	assert public.is_banned(u1) and not public.is_banned(u2), 'is_banned';
 
@@ -86,11 +79,14 @@ begin
 	assert n = 0, 'quedaron datos del usuario borrado: ' || n;
 	assert (select count(*) from public.profiles where id = u2) = 1, 'no debía tocar a otros usuarios';
 
-	-- el día en Nightfall: sin fila para hoy no devuelve nada; con fila, los datos con la fecha; el jugador no puede leer ni escribir la tabla
+	-- el día: sin fila sale de la fecha; con fila, la fila; siempre con el pedido y lo que paga; el jugador no toca la tabla
 	delete from public.nightfall_dias;
-	assert public.nightfall_dia() is null, 'sin fila debía ser nulo';
-	insert into public.nightfall_dias (dia, datos) values ((now() at time zone 'utc')::date, '{"id":"oro","valijas":5}');
 	perform pg_temp.as_user(u2);
+	set local role authenticated;
+	assert public.nightfall_dia() ? 'id' and jsonb_array_length(public.nightfall_dia() -> 'pedido') = 4, 'el día de la fecha';
+	reset role;
+	insert into public.nightfall_dias (dia, datos) values ((now() at time zone 'utc')::date, '{"id":"oro","valijas":5}');
+	set local role authenticated;
 	assert public.nightfall_dia()->>'id' = 'oro' and public.nightfall_dia()->>'dia' = to_char((now() at time zone 'utc')::date, 'YYYY-MM-DD'), 'el día no llegó';
 	perform pg_temp.fails($q$select * from public.nightfall_dias$q$, 'permission denied');
 	reset role;

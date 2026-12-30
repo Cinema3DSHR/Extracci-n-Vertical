@@ -70,18 +70,29 @@ static func _del_servidor(s: Dictionary, base: Dictionary) -> Dictionary:
 			if s.peso[k] is float or s.peso[k] is int:
 				r.peso[str(k)] = clampf(float(s.peso[k]), 0.2, 4.0)
 	var p = s.get("pedido")
-	if p is Array and p.size() == 3 and Inventory.defs().has(str(p[0])) and (p[1] is float or p[1] is int) and (p[2] is float or p[2] is int):
+	if p is Array and p.size() >= 3 and Inventory.defs().has(str(p[0])) and (p[1] is float or p[1] is int) and (p[2] is float or p[2] is int):
 		r.pedido = [str(p[0]), clampi(int(p[1]), 1, 10), clampf(float(p[2]), 1.1, 3.0)]
 	return r
 
-## Pide el día al servidor (una vez por día; si no contesta, vale el de la fecha).
-static func pedir() -> void:
-	if not Online.signed or _guardado().get("servidor") != null:
-		return
-	var r: Dictionary = await Online.api.call_fn("nightfall_dia")
-	if r.ok and r.data is Dictionary and str(r.data.get("dia", fecha())) == fecha():
-		_guardado().servidor = r.data
+## El día que mandó el servidor (systems/net/en_linea.gd lo pide al entrar). Sin conexión, el de la fecha.
+static func del_mundo(d) -> void:
+	if d is Dictionary and str(d.get("dia", "")) == fecha() and (_guardado().get("servidor") == null or _guardado().servidor != d):
+		_guardado().servidor = d
 		_guardar()
+
+## El evento de una incursión, encima de lo que ya pasa ese día (los mismos límites).
+static func con_evento(r: Dictionary, e) -> Dictionary:
+	if not e is Dictionary:
+		return r
+	var o := r.duplicate(true)
+	var x := _del_servidor(e, {"pedido": r.pedido})
+	for k in x:
+		if k == "peso":
+			for p in x.peso:
+				o.peso[p] = maxf(float(o.peso.get(p, 1.0)), float(x.peso[p]))
+		elif not k in ["n", "t", "pedido"]:
+			o[k] = x[k]
+	return o
 
 # ------------------------------------------------------------------------------------------------ el pedido
 

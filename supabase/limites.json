@@ -1,0 +1,22 @@
+{
+	"_doc": "Lo que el servidor deja pasar y lo que reparte. Lo sube tools/online/servidor.py junto con el catálogo; se puede cambiar sin publicar una versión. Qué es cada cosa: docs/SERVIDOR.md.",
+	"limites": {
+		"estricto": true,
+		"rapida_cr": 25000, "rapida_cr_s": 4.5, "rapida_dia": 45000,
+		"rapida_xp": 40000, "rapida_xp_s": 9.0,
+		"botin_base": 45000, "botin_muerto": 0.5,
+		"botin_baja": 6000,
+		"gente_min": 7, "gente_max": 18, "prestamo": 45,
+		"evento": 0.35, "por_hora": 20
+	},
+	"botin": {"5": [1.0, 5.0], "6": [0.10, 0.9]},
+	"eventos": [
+		{"id": "doble", "nombre": "DOBLE EXPERIENCIA", "texto": "Todo lo que hagas adentro enseña el doble.", "datos": {"xp": 2.0}, "peso": 1.0},
+		{"id": "negro", "nombre": "CARGAMENTO NEGRO", "texto": "Entró mercadería que no figura en ningún papel. Está bien guardada.", "datos": {"botin": 2.5}, "peso": 0.8},
+		{"id": "lluvia", "nombre": "LLUVIA DE VALIJAS", "texto": "Alguien está vaciando las oficinas por la ventana.", "datos": {"valijas": 5}, "peso": 1.0},
+		{"id": "oscuridad", "nombre": "TODO A OSCURAS", "texto": "Se cayó la línea. Llevá linterna o visión nocturna.", "datos": {"oscuro": 0.5, "cortes": 2, "mult": 1.25}, "peso": 0.7},
+		{"id": "caceria", "nombre": "CACERÍA", "texto": "Se sabe lo que lleva cada uno. Los que caen traen más.", "datos": {"voz": 0.5, "bolsas": 1.7}, "peso": 0.9},
+		{"id": "arsenal", "nombre": "ARSENAL ABIERTO", "texto": "Armas, piezas y balas buenas en cualquier piso.", "datos": {"peso": {"ARMA": 2.6, "PIEZA": 2.6, "MUNP": 2.2, "EQUIPO": 1.8}}, "peso": 0.9},
+		{"id": "banco", "nombre": "EL BANCO MUDA EL ORO", "texto": "Esta noche hay oro fuera de la bóveda.", "datos": {"peso": {"oro_monedas": 3.0, "oro_lingote": 3.0, "cash": 1.8}}, "peso": 0.7}
+	]
+}

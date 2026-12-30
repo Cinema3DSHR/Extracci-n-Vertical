@@ -15,6 +15,7 @@ var sueltos: Array = []            ## cuerpos y cosas en el piso: mismas claves 
 var municion: Array = []           ## calibres que sirven (los de las armas en juego): "556", "9x19"…
 var tarjetas := {}                 ## id → mueble donde se escondió
 var armas_por := {}
+var lista = null                   ## con cuenta: lo mejor que hay hoy en el edificio lo dice el servidor [[id, cuántos], …] y nada más llega a ese nivel. null = sale al azar
 var dia := {"peso": {}, "mult": 1.0}  ## qué abunda hoy (systems/modes/dia.gd)
 
 static func tabla() -> Dictionary:
@@ -81,6 +82,28 @@ static func llave_de(s) -> String:
 			return str(v.llave)
 	return ""
 
+## Pone en su lugar lo que mandó el servidor: cajas fuertes, de armas y militares, bóvedas y joyas, también las que piden tarjeta.
+func repartir(l: Array) -> void:
+	lista = l
+	var donde := []
+	for s in torre.insts:
+		for c in s.botines:
+			if NEGRO_EN.has(c.t):
+				donde.append(c)
+	for x in l:
+		if donde.is_empty() or not x is Array or not (Inventory.defs().has(str(x[0])) or str(x[0]) == "pz_" + PZ.NEGRA):
+			continue
+		var c = donde[rng.randi() % donde.size()]
+		donde.erase(c)
+		llenar(c)
+		var id := str(x[0])
+		if id == "pz_" + PZ.NEGRA:                              # no es una pieza suelta: es un arma entera
+			var w := arma(1.0)
+			c.items.push_front([PZ.id_arma(w, PZ.limpias(w, {}).merged({"edicion": PZ.NEGRA}, true)), 1])
+			continue
+		var g := id.substr(3)
+		c.items.push_front([id, 1, roundf(float(Gear.def(g).get("dur", 0)) * rng.randf_range(0.7, 1.0)), EQUIPO.color_al_azar(rng)] if id.begins_with("eq_") else [id, 1])
+
 const ESCONDITES := ["escritorio", "comoda", "caja_fuerte", "archivador", "ropero", "casillero", "valija", "biblioteca", "computadora"]
 func _esconder(id: String, sirve: Callable) -> void:
 	var l := []
@@ -121,7 +144,8 @@ func llenar(c: Dictionary) -> Array:
 		c.inst.set_meta("premio", true)
 		for p in tabla().premio["bunker" if tarjeta_de(c) == "tarjeta_bunker" else "boveda"]:
 			if p[0] == "PIEZA*":
-				out.append(["pz_" + ["mira_term", "mira_noct", "silenciador", "canon_pesado", "silenciador_q", "freno_t"][rng.randi() % 6], 1])
+				var buenas := ["mira_term", "mira_noct", "silenciador", "canon_pesado", "silenciador_q", "freno_t"].filter(func(i): return lista == null or int(PZ.ficha(i).tier) < DE_LISTA)
+				out.append(["pz_" + buenas[rng.randi() % buenas.size()], 1])
 			else:
 				out.append([p[0], maxi(int(round(p[1] * mult * rng.randf_range(0.8, 1.2))), 1)])
 	var total := 0.0
@@ -142,7 +166,7 @@ func llenar(c: Dictionary) -> Array:
 				var e: Array = m.l[j]
 				_sumar(out, str(e[0]), rng.randi_range(int(e[2]), int(e[3])), al)
 				break
-	if rng.randf() < float(NEGRO_EN.get(c.t, 0.0)) * mult + (0.14 if c.inst.get_meta("premio", false) and not c.inst.has_meta("negro") else 0.0):
+	if lista == null and rng.randf() < float(NEGRO_EN.get(c.t, 0.0)) * mult + (0.14 if c.inst.get_meta("premio", false) and not c.inst.has_meta("negro") else 0.0):
 		out.push_front(negro(al))
 	if c.inst.has_meta("premio"):
 		c.inst.set_meta("negro", true)                           # la chance grande es una sola por sala cerrada
@@ -158,7 +182,13 @@ func _sumar(out: Array, id: String, n: int, al: float) -> void:
 		"": return
 		"ARMA", "PISTOLA":
 			var w: String = arma(al) if id == "ARMA" else str(armas_por.pistol[rng.randi() % armas_por.pistol.size()])
-			id = PZ.id_arma(w, PZ.al_azar(w, suerte(al) * 0.8, rng))
+			var pz: Dictionary = PZ.al_azar(w, suerte(al) * 0.8, rng)
+			if lista != null:
+				for l in pz.keys():
+					if int(PZ.ficha(str(pz[l])).get("tier", 1)) >= DE_LISTA:
+						pz.erase(l)
+				pz = PZ.limpias(w, pz)
+			id = PZ.id_arma(w, pz)
 			n = 1
 		"PIEZA":
 			id = "pz_" + _por_nivel(PZ.ids().filter(func(i): return str(PZ.ficha(i).s) != "carg"), func(i): return int(PZ.ficha(i).tier), suerte(al))
@@ -196,7 +226,10 @@ static func equipos() -> Array:
 		_equipos = Gear.data().keys().filter(func(i): return not Gear.def(i).has("viejo") and not EQUIPO.es_fija(i))
 	return _equipos
 ## Cada nivel de más es bastante más raro; la suerte achica la diferencia.
+const DE_LISTA := 5                 ## desde qué nivel decide el servidor
 func _peso(k: float, nv: int, s: float) -> float:
+	if lista != null and nv >= DE_LISTA:
+		return 0.0
 	return pow(k, nv - 1.0) if nv < 6 else 0.010 * (0.2 + s)       # clase NEGRA: casi nunca
 ## Clase NEGRA (nivel VI): un arma cualquiera armada a mano, equipo OBSIDIANA o una de las dos piezas de colección.
 func negro(al: float) -> Array:
