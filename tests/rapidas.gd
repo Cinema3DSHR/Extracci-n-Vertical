@@ -144,6 +144,54 @@ func _gasta() -> void:
 	ok(DOT.hay("inj_life") == j0 - 1, "y una sola vez")
 	ok(Profile._stash_have("inj_life") == alijo, "las jeringas de la extracción no se tocan (%d)" % alijo)
 
+## Dueño 30/12/2026: «si gasto las 90 que compré, listo, se terminaron: ahí el juego automáticamente me da las estándar».
+func _tirar_todas(w: Firearm, tope := 2000) -> Dictionary:
+	var o := {}
+	while tope > 0:
+		DOT.seguir(p)
+		if w.mag == 0 and w.reserve > 0:
+			var q := mini(w.mag_cap(), w.reserve)
+			w.mag += q
+			w.reserve -= q
+			CARG.recargo(p, w)
+		if w.mag <= 0:
+			break
+		w.mag -= 1
+		o[w.ammo_type] = int(o.get(w.ammo_type, 0)) + 1
+		tope -= 1
+	return o
+func _se_acaban() -> void:
+	var w: Firearm = p.weapons.primary
+	for l in MC.todos("ak47", ["arma"] + CARG.A_MANO):         # todo con perforante: un tambor de 75 y 3 × 30, y 250 sueltas en la mochila
+		MC.vaciar(l)
+	Profile.ammo["762x39_ap"] = 165
+	for l in MC.todos("ak47", ["arma"] + CARG.A_MANO):
+		MC.meter(l, "ap")
+	Profile.worn["pack"] = Gear.piece("pack_1")
+	REJ.al_dia()
+	for i in Profile.contents.pack.size():
+		Profile.contents.pack[i] = null
+	Profile.ammo["762x39_ap"] = 250
+	ok(REJ._pasar(Profile.contents, "ammo:762x39_ap", 250, ["pack"]) == 250 and DOT.tengo("ammo:762x39_ap") == 415, "165 perforantes en los cargadores y 250 en la mochila")
+	DOT.cargar(p)
+	var o := _tirar_todas(w, 50)
+	DOT.anotar(p)
+	ok(o == {"ap": 50} and DOT.tengo("ammo:762x39_ap") == 365 and DOT.repuesto("ammo:762x39_ap") == 200, "tirás 50 y te quedan 365: salen de la mochila (%s, %d)" % [o, DOT.tengo("ammo:762x39_ap")])
+	DOT.cargar(p)
+	ok(w.mag == 75 and int(w.reserves.get("ap", 0)) == 90, "otra vida: los cuatro cargadores llenos de las que quedan")
+	o = _tirar_todas(w)
+	DOT.anotar(p)
+	ok(int(o.get("ap", 0)) == 365 and int(o.get("std", 0)) >= 90 and DOT.tengo("ammo:762x39_ap") == 0, "sin morir: se tiran las 365 de corrido y después sigue solo con la estándar (%s)" % o)
+	DOT.cargar(p)
+	ok(w.ammo_type == "std" and w.mag == 75 and int(w.reserves.get("std", 0)) == 90 and int(w.reserves.get("ap", 0)) == 0, "y en la vida siguiente, los cuatro cargadores con estándar gratis (%s)" % w.reserves)
+	Profile.worn.erase("pack")
+	REJ.al_dia()
+	Profile.ammo["762x39_ap"] = 45                            # como antes, para lo que sigue
+	var ls: Array = MC.todos("ak47", CARG.A_MANO)
+	MC.meter(ls[0], "ap")
+	MC.meter(ls[1], "ap")
+	DOT.cargar(p)
+
 func _muere() -> void:
 	p.armor.vest.dur = 1.0
 	p.armor.helmet.dur = 0.0
@@ -154,7 +202,8 @@ func _muere() -> void:
 	var m := float(Gear.def("vest_3").dur)
 	ok(is_equal_approx(float(p.armor.vest.dur), m * 0.5) and float(p.armor.helmet.dur) > 1.0, "al volver, el chaleco otra vez a la mitad y el casco como lo tenías")
 	ok(is_equal_approx(float(Profile.worn.vest.dur), m * 0.5) and Profile.gear.any(func(q): return str(q.id) == "helmet_1"), "y en la extracción siguen igual que antes")
-	ok(p.inventory.count("inj_life") == 3 and int(p.grenades.frag) == 2 and p.weapons.primary.mag == p.weapons.primary.mag_cap() and int(p.weapons.primary.reserves.get("ap", 0)) == 45 and int(p.weapons.primary.reserves.get("std", 0)) == 30, "con lo que te queda en la bolsa y los mismos cargadores, llenos otra vez")
+	ok(p.inventory.count("inj_life") == 3 and int(p.grenades.frag) == 2 and p.weapons.primary.mag == p.weapons.primary.mag_cap() and int(p.weapons.primary.reserves.get("ap", 0)) == 45 and int(p.weapons.primary.reserves.get("std", 0)) == 30, "con lo que te queda en la bolsa y los mismos cargadores (no tiraste ninguna perforante)")
+	_se_acaban()
 	DOT.bolsa()["inj_life"] = 0
 	DOT.bolsa()["g_frag"] = 0
 	DOT.cargar(p)

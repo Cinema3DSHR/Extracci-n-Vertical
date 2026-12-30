@@ -2,7 +2,8 @@ extends RefCounted
 ## CON QUÉ SE ENTRA A LAS PARTIDAS RÁPIDAS (todo lo que no es extracción). Dueño 30/12/2026: «hacé que los dos sean lo mismo, pero uno me manda a extracción y el otro a partida rápida».
 ##   * ARMAS, PROTECCIÓN Y CARGADORES: los mismos que llevás a la extracción, de la misma pantalla (systems/ui/stash_screen.gd). Acá nada de eso se pierde ni se gasta: cada vida arranca con lo
 ##     que llevás puesto, igual que al principio. Dos cargadores → dos; seis → seis. Si no te queda ningún arma, el M4A1 y la M1911 de fábrica están siempre.
-##   * BALAS: la común es gratis (un cargador vacío o a medias de ésa entra lleno). Las especiales son las que compraste y metiste en el cargador: entran las que tenga y vuelven en cada vida.
+##   * BALAS: la común es gratis (un cargador vacío o a medias de ésa entra lleno). Las especiales son de pago y se gastan de verdad: tiro que hacés, tiro que ya no tenés (dueño 30/12/2026:
+##     «si gasto las 90 que compré, listo, se terminaron: el juego automáticamente me da las estándar»). Para que duren, sueltas en la MOCHILA: los cargadores se llenan solos de ahí.
 ##   * LO QUE SE GASTA: jeringas y granadas salen de una BOLSA propia (`selected.rap`), separada del alijo. Cada jugador arranca con 100 jeringas. Sólo se descuenta lo que usaste.
 ##   * Pasando por encima de un caído se recupera la cuarta parte de lo que entra en tus cargadores. En PRÁCTICA y en el recorrido libre no se gasta nada.
 ## En EXTRACCIÓN es al revés: se lleva lo del alijo, se gasta y se pierde (systems/torre/llevar.gd). Sin class_name (paquete de código).
@@ -167,6 +168,97 @@ static func _cargadores(a) -> void:
 	a.layout = {"vest": l + [null, null, null, null]}
 	CARG.asentar(a)
 	a.set_meta("cargadores", true)
+	var m := _especiales(a)
+	for k in ["pagas", "regalo"]:
+		if a.has_meta(k):
+			a.remove_meta(k)
+	if a.has_meta("rap"):
+		a.set_meta("pagas", m)
+	if not m.is_empty():
+		a.set_meta("regalo", true)                               # cuando se terminen, los cargadores vuelven con la común: una vez por vida
+
+## Las balas especiales que tiene encima ahora: {«ammo:…»: cuántas}.
+static func _especiales(a) -> Dictionary:
+	CARG.sueltos(a)
+	var o := {}
+	var pon := func(id: String, n: int) -> void:
+		if n > 0 and CARG.tipo(id) != "std":
+			o[CARG.bala(id)] = int(o.get(CARG.bala(id), 0)) + n
+	for e in a.layout.get("vest", []):
+		if e is Dictionary:
+			pon.call(str(e.id), int(e.n))
+	for w in CARG.armas(a):
+		pon.call(CARG.id_de(w.id, w.ammo_type), w.mag)
+	return o
+## Las sueltas de esa bala que llevás en la mochila.
+static func repuesto(bala: String) -> int:
+	return (Profile.contents.get("pack", []) as Array).reduce(func(n, e): return n + (int(e.n) if e is Dictionary and str(e.id) == bala else 0), 0)
+static func _lugares(bala: String) -> Array:
+	var o := []
+	for s in ["primary", "secondary"]:
+		for l in MC.todos(arma(s), ["arma"] + CARG.A_MANO):
+			if CARG.bala(str(MC.en(l).id)) == bala and int(MC.en(l).n) > 0 and not l in o:
+				o.append(l)
+	return o
+## Todas las que te quedan para las rápidas: mochila y cargadores.
+static func tengo(bala: String) -> int:
+	return _lugares(bala).reduce(func(n, l): return n + int(MC.en(l).n), repuesto(bala))
+## Se tiraron `n`: primero salen de la mochila, después de los cargadores, del último al primero.
+static func _se_tiraron(bala: String, n: int) -> void:
+	var arr: Array = Profile.contents.get("pack", [])
+	for i in range(arr.size() - 1, -1, -1):
+		if n > 0 and arr[i] is Dictionary and str(arr[i].id) == bala:
+			var q := mini(n, int(arr[i].n))
+			n -= q
+			arr[i].n = int(arr[i].n) - q
+			if int(arr[i].n) <= 0:
+				arr[i] = null
+	var ls := _lugares(bala)
+	ls.reverse()
+	for l in ls:
+		var e := MC.en(l).duplicate()
+		var q := mini(n, int(e.n))
+		if q <= 0:
+			break
+		n -= q
+		e.n = int(e.n) - q
+		if int(e.n) <= 0:                                       # vacío vuelve a ser uno común; la cartuchera sin cartuchos no es nada
+			e = {} if str(l[0]) != "arma" and not CARG.fisico(str(e.id)) else {"id": CARG.con_tipo(str(e.id), "std"), "n": 0}
+		MC._dejar(l, e)
+static func _anotar_balas(a) -> bool:
+	if not a.has_meta("pagas") or not a.has_meta("cargadores"):
+		return false
+	var m: Dictionary = a.get_meta("pagas")
+	var q := _especiales(a)
+	var algo := false
+	for id in m:
+		var us := int(m[id]) - int(q.get(id, 0))
+		if us > 0:
+			_se_tiraron(str(id), us)
+			gasto[id] = int(gasto.get(id, 0)) + us
+			m[id] = int(q.get(id, 0))
+			algo = true
+	return algo
+## Le llena a esa arma los cargadores vacíos con `n` balas de ese tipo (n < 0: todos). Devuelve cuántas entraron.
+static func _llenar(a, w: Firearm, t: String, n: int) -> int:
+	var id: String = CARG.id_de(w.id, t)
+	var va := 0
+	if not CARG.fisico(id):
+		va = CARG.CARTUCHERA * 2 if n < 0 else mini(n, CARG.CARTUCHERA * 2)
+		w.reserves[t] = int(w.reserves.get(t, 0)) + va
+		if t == w.ammo_type:
+			w.reserve = int(w.reserves[t])
+		CARG.sueltos(a)
+	else:
+		for e in a.layout.get("vest", []):
+			if e is Dictionary and CARG.va_con(str(e.id), w.id) and int(e.n) <= 0:
+				var q: int = CARG.cabe(str(e.id)) if n < 0 else mini(CARG.cabe(str(e.id)), n - va)
+				if q > 0:
+					e.id = CARG.con_tipo(str(e.id), t)
+					e.n = q
+					va += q
+	CARG.asentar(a)
+	return va
 
 static var gasto := {}                       ## lo que se usó en esta partida (la tabla del final)
 ## Descuenta de la bolsa lo que se usó desde la última vez: al morir, al terminar, al salir o si el teléfono manda el juego atrás.
@@ -186,7 +278,7 @@ static func anotar(a) -> void:
 			gasto[id] = int(gasto.get(id, 0)) + us
 			m[id] = int(q.get(id, 0))
 			algo = true
-	if algo:
+	if _anotar_balas(a) or algo:
 		Profile.save()
 ## Cuántas te quedan en total de algo, contando lo que ya usaste en esta vida.
 static func quedan(a, id: String) -> int:
@@ -195,19 +287,38 @@ static func quedan(a, id: String) -> int:
 	var en_mano: int = a.inventory.count(id) if not id.begins_with("g_") else int(a.grenades.get(id.substr(2), 0))
 	return hay(id) - maxi(int(a.get_meta("rap").get(id, 0)) - en_mano, 0)
 
-## Se acabaron ésas y te quedan de otras a mano: sigue con las otras sin que tengas que hacer nada.
+## Se acabaron ésas: los cargadores se llenan de las que lleves en la mochila; si no hay más, sigue con las otras que tengas a mano y, sin ninguna, con la común, gratis.
 static func seguir(a) -> void:
 	var w: Firearm = a.weapon()
-	if w == null or w.mag > 0 or w.reserve > 0 or w.reloading:
+	if w == null or w.mag > 0 or w.reserve > 0 or w.reloading or not a.has_meta("cargadores"):
 		return
-	for t in CARG.ORDEN_TIPO:
-		if t != w.ammo_type and int(w.reserves.get(t, 0)) > 0:
-			var n := PZ.nombre_bala(w.id, w.ammo_type)
-			PZ.bala(w, t)
-			a.get_tree().call_group("hud", "toast", ("SIN %s: SEGUÍS CON %s" % [n, PZ.nombre_bala(w.id, t)]).to_upper())
-			return
+	var antes := w.ammo_type
+	if a.has_meta("pagas") and antes != "std":
+		_anotar_balas(a)                                        # (se guarda al morir o al terminar: escribir en plena partida se siente)
+		var id: String = CARG.bala(CARG.id_de(w.id, antes))
+		var m: Dictionary = a.get_meta("pagas")
+		var hay := tengo(id) - int(m.get(id, 0))
+		if hay > 0:
+			var q := _llenar(a, w, antes, hay)
+			if q > 0:
+				m[id] = int(m.get(id, 0)) + q
+				a.get_tree().call_group("hud", "toast", ("%s: TE QUEDAN %d" % [PZ.nombre_bala(w.id, antes), hay]).to_upper())
+				return
+	var otras := func() -> String:
+		for t in CARG.ORDEN_TIPO:
+			if t != w.ammo_type and int(w.reserves.get(t, 0)) > 0:
+				return t
+		return ""
+	var t: String = otras.call()
+	if t == "" and a.has_meta("regalo"):
+		a.remove_meta("regalo")
+		_llenar(a, w, "std", -1)
+		t = "" if antes == "std" else otras.call()
+	if t != "":
+		PZ.bala(w, t)
+		a.get_tree().call_group("hud", "toast", ("SIN %s: SEGUÍS CON %s" % [PZ.nombre_bala(w.id, antes), PZ.nombre_bala(w.id, t)]).to_upper())
 
-## Lo que se junta de un caído: la cuarta parte de lo que entra en tus cargadores, adentro de los que están empezados o vacíos. ¿Entró algo?
+## Lo que se junta de un caído: la cuarta parte de lo que entra en tus cargadores, de la común, adentro de los que están empezados o vacíos. ¿Entró algo?
 static func recoger(a) -> bool:
 	var algo := false
 	var ya := []
@@ -229,13 +340,18 @@ static func recoger(a) -> bool:
 		var mios: Array = a.layout.get("vest", []).filter(func(e): return e is Dictionary and CARG.va_con(str(e.id), w.id))
 		var da := ceili(maxi(mios.size(), 1) * CARG.cabe(CARG.id_de(w.id, "std")) * 0.25) if fis else ceili(tope(w.id) * 0.25)
 		if not fis:                                               # cartuchos sueltos: la reserva del arma dice cuántos quedan
-			var n := mini(da, maxi(tope(w.id), w.mag_cap()) - w.mag - w.reserve)
+			w.reserves[w.ammo_type] = w.reserve
+			var n := mini(da, maxi(tope(w.id), w.mag_cap()) - w.mag - int(w.reserves.values().reduce(func(x, y): return x + y, 0)))
 			if n > 0:
-				w.reserve += n
-				w.reserves[w.ammo_type] = w.reserve
+				w.reserves["std"] = int(w.reserves.get("std", 0)) + n
+				w.reserve = int(w.reserves[w.ammo_type])
 				algo = true
 			continue
 		for e in mios:
+			if CARG.tipo(str(e.id)) != "std":
+				if int(e.n) > 0:
+					continue
+				e.id = CARG.con_tipo(str(e.id), "std")
 			var q := mini(da, CARG.cabe(str(e.id)) - int(e.n))
 			if q > 0:
 				e.n = int(e.n) + q

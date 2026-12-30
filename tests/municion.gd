@@ -93,9 +93,6 @@ func _dotacion() -> void:
 	ok(int(a.reserves.get("fl", 0)) == 12 and int(a.reserves.get("std", 0)) > 0 and _suma(a) <= DOT.tope("shotgun_1") + 12 and tb == b.mag_cap() * 4, "la escopeta con tu cartuchera y las comunes gratis; la pistola con sus 3 cargadores (%s, %d)" % [a.reserves, tb])
 	ok(str(p.armor.vest.id) == "vest_4" and float(p.armor.vest.dur) == 60.0, "con tu chaleco, con el desgaste que tiene")
 	var antes := str(Profile.ammo) + str(Profile.contents)
-	a.mag = 0
-	a.reserve = 1
-	b.reserve = 0
 	p.armor.vest.dur = 0.0
 	var quien: Actor = g.partida.gente[1].a
 	p.protegido = 0.0
@@ -113,9 +110,11 @@ func _dotacion() -> void:
 			e.n = 0
 	CARG.asentar(p)
 	ok(b.reserve == 0, "gastaste los tres de la pistola")
-	ok(DOT.recoger(p) and b.reserve > 0 and b.reserve < tb, "de un caído se junta algo (%d)" % b.reserve)
+	ok(DOT.recoger(p) and int(b.reserves.get("std", 0)) > 0 and b.reserve == 0, "de un caído se junta algo, siempre de la común (%s)" % b.reserves)
 	for i in 12: DOT.recoger(p)
-	ok(not DOT.recoger(p) and _tot(b) == tb, "pero nunca más de lo que entra en tus cargadores (%d)" % _tot(b))
+	ok(not DOT.recoger(p) and int(b.reserves.get("std", 0)) == b.mag_cap() * 3, "pero nunca más de lo que entra en tus cargadores (%s)" % b.reserves)
+	DOT.anotar(p)
+	ok(DOT.tengo("ammo:45acp_ap") == b.mag_cap(), "y las perforantes tiradas se descuentan: queda el del arma (%d)" % DOT.tengo("ammo:45acp_ap"))
 func _suma(w) -> int:
 	return w.mag + w.reserves.values().reduce(func(x, y): return x + y, 0)
 

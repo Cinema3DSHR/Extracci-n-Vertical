@@ -169,6 +169,13 @@ func _paso() -> void:
 			if MC.comprar_y_llenar(w, MC.todos(w, ["arma", "vest", "belt"]), str(_de(["std", "tr", "hp", "ap"]))):
 				Profile.save()
 				_pasa("compra y llena", {"que": w})
+			for s in ["primary", "secondary"]:                         # una rápida: las especiales se gastan
+				for t in ["tr", "hp", "ap"]:
+					var b := "ammo:" + Ammo.item_id(DOTACION.arma(s), t)
+					if DOTACION.tengo(b) > 0:
+						DOTACION._se_tiraron(b, r.randi_range(1, DOTACION.tengo(b)))
+						Profile.save()
+						_pasa("tira en rápidas", {"que": b})
 		20:
 			var t := str(_de(EQUIPO.telas().telas.keys()))
 			if not EQUIPO.tiene_tela(t) and EQUIPO.comprar_tela(t):

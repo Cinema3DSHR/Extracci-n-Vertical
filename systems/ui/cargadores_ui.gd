@@ -3,7 +3,7 @@ extends VBoxContainer
 ## compro 3 o 4, listo. Después los lleno con las municiones que quiero, o si toco un cargador me aparece para comprar munición para ese cargador».
 ##   ABAJO DEL ARMA  una sola fila: el que tiene puesto, los que llevás y AGREGAR. Se toca uno y se trabaja sobre ése; sin tocar ninguno, sobre todos.
 ##   A LA DERECHA    `panel()`: con qué bala llenarlos (si no alcanzan, el mismo botón las compra y los llena) o, con AGREGAR, los tamaños: ponerse uno guardado o comprar.
-## En las rápidas la bala común es gratis: un cargador vacío entra lleno (systems/modes/dotacion.gd). En la extracción se compra todo.
+## En las rápidas la bala común es gratis (un cargador vacío entra lleno) y las otras se gastan: para que duren se llevan sueltas en la mochila, con el botón REPUESTO (systems/modes/dotacion.gd). En la extracción se compra todo.
 ## Las reglas viven en systems/inventory/{mis_cargadores,cargadores,rejilla}.gd. En la escopeta y el revólver no hay cargador: son cartucheras. Sin class_name (paquete de código).
 
 const K := preload("res://systems/ui/kit_ui.gd")
@@ -194,7 +194,7 @@ func _cabeza(op: VBoxContainer, t: String, s: String) -> void:
 func _panel_balas(op: VBoxContainer, fila: Callable) -> void:
 	var ls := _cuales()
 	var t := "BALA DEL ARMA" if ls.size() < 2 and _sel.is_empty() else ("LLENAR LOS %d CON…" % ls.size() if _sel.is_empty() else ("LLENAR EL DEL ARMA CON…" if str(_sel[0]) == "arma" else "LLENAR %s CON…" % ("ESTE CARGADOR" if MC.fisica(arma) else "ESTA CARTUCHERA")))
-	_cabeza(op, t, "La estándar es gratis y vuelve llena en cada vida. Las otras se pagan una sola vez." if rapida else "Si no te alcanzan, el botón las compra y los llena.")
+	_cabeza(op, t, "La estándar es gratis. Las otras se gastan al tirarlas; cuando se terminan, seguís con la estándar." if rapida else "Si no te alcanzan, el botón las compra y los llena.")
 	for q in TIPOS:
 		if Ammo.data().items.has(Ammo.item_id(arma, q)):
 			op.add_child(_fila_bala(q, ls, fila))
@@ -231,7 +231,32 @@ func _fila_bala(t: String, ls: Array, fila: Callable) -> Control:
 		hace = func(): _comprar_y_llenar(ls, t, c)
 	var f: Control = fila.call("ammo:" + Ammo.item_id(arma, t), PZ.nombre_bala(arma, t), "%s. %s" % [PZ.bala_dice(arma, t), str(d.text)], "GRATIS" if gratis else ("TENÉS %d" % int(c.hay) if int(c.hay) > 0 else ""), bt, esta, puede, fuerte, Callable(), hace)
 	f.name = "Bala_" + t
+	if rapida and t != "std" and _lleva():
+		var id := str(c.id)
+		var lleva: int = DOT.repuesto(id)
+		var sin: bool = REJ.casillas("pack") <= 0
+		var b := K.boton("REPUESTO: PONETE UNA MOCHILA" if sin else ("+ REPUESTO A LA MOCHILA" + (" · LLEVÁS %d" % lleva if lleva > 0 else "")), "", Vector2(0, 38), "", 15)
+		b.name = "Repuesto"
+		b.disabled = sin or REJ.libres(Profile.contents.pack, REJ.ancho("pack")) < 1 or (int(c.hay) <= 0 and (bool(c.cerrado) or Profile.credits < COMPRAR.TIENDA.precio(id)))
+		b.pressed.connect(func(): _repuesto(t, c))
+		f.get_child(0).get_child(1).add_child(b)
 	return f
+
+## Balas sueltas a la mochila: primero las que ya tenés en el alijo; si no hay, se compran las cajas que quieras.
+func _repuesto(t: String, c: Dictionary) -> void:
+	var id := str(c.id)
+	if int(c.hay) > 0:
+		if REJ._pasar(Profile.contents, id, int(c.hay), ["pack"]) > 0:
+			_hecho()
+		return
+	var entran: int = REJ.libres(Profile.contents.pack, REJ.ancho("pack")) * REJ.apila(id) / int(c.caja)
+	COMPRAR.abrir(self, {"nom": "%s de repuesto" % PZ.nombre_bala(arma, t), "e": RUI.muestra(id), "txt": "Van a tu mochila. En la partida los cargadores se llenan solos de ahí hasta que se terminen.",
+		"precio": COMPRAR.TIENDA.precio(id), "max": clampi(entran, 1, 99), "por": int(c.caja), "unidad": "balas", "hace": func(n: int) -> bool:
+			if not MC.comprar_balas(id, n):
+				return false
+			REJ._pasar(Profile.contents, id, n * int(c.caja), ["pack"])
+			_hecho()
+			return true})
 
 func _llenar(ls: Array, t: String) -> void:
 	var n := 0

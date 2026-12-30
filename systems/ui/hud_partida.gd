@@ -340,7 +340,7 @@ func _termino(r: Dictionary) -> void:
 		der.add_child(l)
 	var g: Dictionary = r.get("gasto", {})
 	if not g.is_empty():                                       # lo que se usó y cuánto queda en la bolsa
-		var gl := K.texto("GASTASTE  " + " · ".join(g.keys().map(func(id): return "%d %s (te quedan %d)" % [int(g[id]), _de_bolsa(str(id)), DOT.hay(str(id))])), 16, K.SUAVE, 500)
+		var gl := K.texto("GASTASTE  " + " · ".join(g.keys().map(func(id): return "%d %s (te quedan %d)" % [int(g[id]), _de_bolsa(str(id)), DOT.tengo(str(id)) if str(id).begins_with("ammo:") else DOT.hay(str(id))])), 16, K.SUAVE, 500)
 		gl.custom_minimum_size = Vector2(360, 0)
 		gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		der.add_child(gl)

@@ -174,7 +174,7 @@ func _ready() -> void:
 			closed.emit())
 	root.add_child(top)
 	if rapida:
-		var s := K.texto("PARTIDA RÁPIDA · no se pierde nada", 17, K.AZUL, 600)
+		var s := K.texto("PARTIDA RÁPIDA · el equipo no se pierde", 17, K.AZUL, 600)
 		s.name = "Que"
 		s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.get_child(1).size_flags_horizontal = Control.SIZE_FILL
@@ -335,7 +335,7 @@ func _armar_equipo() -> void:
 	var de := VBoxContainer.new()
 	de.add_theme_constant_override("separation", 4)
 	f1.add_child(de)
-	for q in [["belt", iz], ["vest", iz]] + ([] if rapida else [["pack", iz], ["bolsa", de], ["caja", de]]):
+	for q in [["belt", iz], ["vest", iz], ["pack", iz]] + ([] if rapida else [["bolsa", de], ["caja", de]]):
 		var t := K.texto("", 14, K.SUAVE, 600)
 		_rot[q[0]] = t
 		q[1].add_child(t)
@@ -345,16 +345,16 @@ func _armar_equipo() -> void:
 		_cont[q[0]] = g
 		q[1].add_child(g)
 	if rapida:                                                  # lo de curarse y las granadas de las rápidas van aparte
-		iz.add_child(K.texto("CURACIÓN Y GRANADAS DE LAS RÁPIDAS", 14, K.SUAVE, 600))
+		de.add_child(K.texto("CURACIÓN Y GRANADAS DE RÁPIDAS", 14, K.SUAVE, 600))
 		var gr := GridContainer.new()
 		gr.columns = 5
 		gr.add_theme_constant_override("h_separation", 4)
-		iz.add_child(gr)
+		de.add_child(gr)
 		for g in RAP.GASTA:
 			var c := Gasto.new()
 			c.id = g[0]
 			c.name = "Gasto_" + g[0]
-			c.custom_minimum_size = Vector2((6.0 * CEL - 16.0) / 5.0, 74)
+			c.custom_minimum_size = Vector2(56, 74)
 			c.pressed.connect(func():
 				_para = c.id
 				_probando = []
@@ -817,6 +817,7 @@ func _ver_equipo() -> void:
 	if rapida:
 		_rot.belt.text = "CINTURÓN"
 		_rot.vest.text = "CHALECO · los vacíos entran llenos"
+		_rot.pack.text = "MOCHILA · balas de repuesto" if REJ.casillas("pack") > 0 else ""
 		for g in _gastos:
 			g.queue_redraw()
 	else:
@@ -826,7 +827,7 @@ func _ver_equipo() -> void:
 	for k in _puestos:
 		var p: Puesto = _puestos[k]
 		p.e = {}
-		p.visible = not (rapida and k in DOT.SOLO_PESA)
+		p.visible = not (rapida and k == "noche")
 		if k in ["primary", "secondary"]:
 			var w := str(Profile.equipped.get(k, ""))
 			if w != "":

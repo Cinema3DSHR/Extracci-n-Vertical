@@ -80,7 +80,7 @@ o el del teléfono) desanda un paso sin perder nada. Desde REGLAS ya se puede ju
 | Armas, piezas y protección | los tuyos, y si no salís se pierden | los mismos, nunca se pierden ni se gastan; el M4A1 y la M1911 de fábrica están siempre |
 | Chaleco o casco gastado | se sigue gastando | entra como está y vuelve a eso en cada vida |
 | Bala común | se compra y va en los cargadores | gratis: el cargador vacío o a medias entra lleno |
-| Balas especiales | se compran y se gastan | se compran una vez, van en el cargador y vuelven en cada vida |
+| Balas especiales | se compran y se gastan | se compran y se gastan al tirarlas; las de repuesto van en la mochila y los cargadores se llenan solos de ahí. Al terminarse, sigue solo con la común (0.99.36) |
 | Cargadores | los del chaleco y el cinturón | los mismos, en cada vida; si no llevás ninguno, 2 prestados |
 | Granadas y jeringas | las del alijo | las de la bolsa de las rápidas, aparte del alijo |
 | Al morir | terminó la incursión | volvés con los mismos cargadores, llenos |

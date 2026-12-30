@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.99.36 Partidas rápidas: las balas de pago se gastan (30/12/2026)
+Dueño: «esas municiones son de pago. Si quiero que me dure toda la partida, tengo que llevar 500 o 1000 en la mochila. Pero si gasto las 90 perforantes que compré, listo, se terminaron: el juego automáticamente me da las estándar».
+- **Tiro que hacés con una bala especial, tiro que ya no tenés.** Antes volvían gratis en cada vida. La estándar sigue siendo gratis.
+- **Mochila en las rápidas:** en cada bala especial, el botón REPUESTO lleva las que tengas guardadas o compra las cajas que quieras. En la partida los cargadores se llenan solos de ahí.
+- **Cuando se terminan,** los cargadores vuelven con estándar, sin tocar nada, y así quedan en las vidas siguientes.
+- Lo que se junta de un caído es siempre estándar. En PRÁCTICA no se gasta nada. Al terminar, la tabla dice cuántas gastaste y cuántas quedan.
+- **Verificado en el contenedor:** `run_tests`, `rapidas`, `municion`, `preparar`, `flujo`, `equiparse`, `llevar`, `modos`, `habilidades`, `curar`, `libro` (base local) y `test_cliente_liviano` sin fallas. **Sin probar en el Z2356.** Se actualiza solo.
+
 ## 0.99.35 Una sola preparación para los dos modos y cargadores fáciles de llenar (30/12/2026)
 Dueño: «el llenado de munición en los cargadores es muy torpe… hacé que los dos sean lo mismo, pero uno me manda a extracción y el otro a partida rápida… en partida rápida la estándar es gratis… quitale los cartelitos que tienen arriba del arma».
 - **La misma pantalla** (`stash_screen.gd`) para EXTRACCIÓN (LISTO) y PARTIDAS RÁPIDAS (JUGAR), con las mismas armas, protección y cargadores. Se borró `preparar_rapida.gd`; lo suyo que seguía sirviendo está en `bolsa_ui.gd`.
