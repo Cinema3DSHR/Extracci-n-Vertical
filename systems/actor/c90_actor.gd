@@ -1152,7 +1152,7 @@ func _update_laser(w: Firearm, on: bool) -> void:
 		if is_player:                                         # por la lente de una mira se ve el retículo, no el rayo
 			laser.layers = LENTE.CAPA
 			laser_dot.layers = LENTE.CAPA
-	var show := on and w != null and w.stats.has("pz_laser") and Settings.laser and state != State.DEAD and is_player
+	var show := on and w != null and w.stats.has("pz_laser") and Settings.laser and state != State.DEAD and (laser_ir_ve if laser_ir else is_player)
 	_punto_w = w if on and not show and is_player and state != State.DEAD else null
 	_laser_w = w if show else null
 	if show and is_player and PZ.rayo_verde(w.id, int(w.stats.pz_laser) == 2) != _laser_verde:
@@ -1178,6 +1178,8 @@ func _modelo_sin_interp(on: bool) -> void:
 ## Se vuelve a dibujar el láser cuando el esqueleto ya ubicó el arma en ESTE cuadro (el IK la mueve después de _process): sin esto el haz
 ## salía de donde estaba el arma el cuadro anterior y, al girar o caminar, quedaba separado del cañón.
 var _laser_w: Firearm = null
+var laser_ir := false                    ## campaña: el láser es infrarrojo, sólo lo ve quien tiene el visor puesto (laser_ir_ve lo pone la misión)
+var laser_ir_ve := false
 var _laser_verde := false
 var _laser_hook := false
 var _punto_w: Firearm = null

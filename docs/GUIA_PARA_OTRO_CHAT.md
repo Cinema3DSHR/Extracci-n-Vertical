@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.39)
+# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.41)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -56,6 +56,8 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **29 scripts congelados** en la APK (`python3 tools/closure.py --list`): no editarlos ni borrarlos; `--sig` tiene que seguir igual o hay que
   reinstalar. Los scripts nuevos van sin `class_name`.
 
+- **CAMPAÑA (0.99.41):** misión guiada con Alex, capítulo 1 jugable; cómo está hecha y cómo sumar capítulos: `docs/CAMPANIA.md`.
+
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
 2. **Probar de verdad:** `tools/run_tests.sh` (24 pruebas, 0 fallas y sin `SCRIPT ERROR`), `tools/test_cliente_liviano.sh`, `tests/flujo.tscn` (menú → partida → resultado), `tests/alcance.tscn` (los tiros pegan de lejos; con `--fixed-fps 60`), `tests/puertas.tscn -- 120 <semilla>` (nadie ni ninguna bala cruza una hoja cerrada; `--fixed-fps 30`), `tests/pasos.tscn` y una partida sola con `tests/partida_prueba.tscn`. Para mirar: `tests/menu_shots.tscn`, `tests/hud_shots.tscn`, `tests/mapa_shots.tscn` con `xvfb-run`. Tirones: `tests/pico.tscn` mide qué tarda la primera vez.
@@ -89,6 +91,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * No hacer cambios que no pidió; si algo es dudoso, proponer. Las ideas van a `docs/PENDIENTES.md`.
 
 ## 5. Qué falta
+- **Campaña:** probar el capítulo 1 en el teléfono; escena de la mesa; capítulos 2 a 4; los de Bruno y Dante (`docs/CAMPANIA.md`).
 1. **Medir en el Z2356** las miras con aumento (0.99.2: segunda cámara mientras se apunta), NIGHTFALL (0.99), la 1.ª persona (0.96) y los seis mapas (memoria, cuadros por segundo, zonas en baja al girar), la bajada desde el menú y el peso nuevo del arma.
 2. Multijugador real: sólo hay diseño (`docs/MULTIJUGADOR.md`); hoy son bots.
 3. Poses que todavía marca el auditor (`tests/anim_audit.tscn`): patada a la puerta (7,5 cm), golpe con la pistola (6,5 cm), recarga de pistola (5 cm).

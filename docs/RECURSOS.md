@@ -197,3 +197,8 @@ Originales: los 6 GLB de Tripo3D + rig Mixamo (historial, commit `af6443c`, `ass
 Caretas Perfil, Yunque y Cúpula, Collarín, Gola, Gola Muralla y Faldón: modelos de Operación Nexus (rama `claude/nexus-1-infiltration-mission-gpzymj`), del mismo dueño y a su pedido («vamos a hacer lo mismo»); sólo se leyó ese repositorio. Las versiones OBSIDIANA son un color. Íconos propios. Costo: 0.
 - **Música de los menús y ambiente del avión** (`assets/sonidos/musica_menu.ogg`, `avion_*.ogg`): generados con ElevenLabs (30/12/2026); textos en `tools/sfx/avion_y_musica.py`, lazos en `tools/sfx/avion_lazos.py`.
 - **Cielo del avión** (`assets/mapas/avion/h/cielo.webp`): HDRI «Kloofendal 48d Partly Cloudy (Pure Sky)» de Poly Haven, CC0. Las nubes de abajo (`nubes.webp`) son propias (`tools/mapas/avion_cielo.py`).
+
+## Voces de la campaña (30/12/2026)
+- **`assets/voces/*.ogg` (300 frases):** ElevenLabs, voces de biblioteca, 5.176 créditos autorizados por el dueño. Guion en `tools/campania/guion.py`; tomas originales en `tools/campania/crudas/`; cada gasto en `docs/audio/elevenlabs_ledger.jsonl`.
+- **`camp_enjambre.ogg`, `camp_pulso.ogg`:** propios, sintetizados por código. Costo 0.
+- **`fotos/campania_portada.webp`, `fotos/nightfall_estacion.webp`:** capturas del juego.

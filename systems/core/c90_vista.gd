@@ -20,7 +20,7 @@ func _process(dt: float) -> void:
 		return
 	var v := _por_la_mira(p)
 	var lente := v > 0
-	if v == 0 and juego.modo == "incursion" and p.get_meta("visor", false) and not p.is_dead() and EQUIPO.lleva(p, "noche"):      # la del casco, bajada: toda la pantalla
+	if v == 0 and juego.edificio() and p.get_meta("visor", false) and not p.is_dead() and EQUIPO.lleva(p, "noche"):      # la del casco, bajada: toda la pantalla
 		v = 1
 	_mirar(v, lente and juego.brazos != null and juego.brazos.activo and juego.brazos.con_lente())
 	if juego.torre == null:

@@ -121,8 +121,9 @@ func portada() -> void:
 	lo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_pon(p, lo, Vector2(MARGEN + 10, 12))
 	var y := 140.0
-	for q in [["EXTRACCIÓN", "Entrás con lo tuyo, juntás y buscás por dónde\nsalir. Lo que perdés, lo perdés de verdad.", "mochila", "nightfall", K.FUERTE, torre, ANCHO, 122.0],
-			["PARTIDAS RÁPIDAS", "Modo, mapa y reglas a tu gusto.\nTus armas no se pierden.", "duelo", "mer_galeria", K.AZUL, func(): elegir(-1), ANCHO - 104.0, 104.0]]:
+	for q in [["EXTRACCIÓN", "Entrás con lo tuyo, juntás y buscás por dónde\nsalir. Lo que perdés, lo perdés de verdad.", "mochila", "nightfall", K.FUERTE, torre, ANCHO, 106.0],
+			["CAMPAÑA", "Entrá callado al banco con Alex, que te guía.\nCapítulo 1: la estación.", "gente", "campania", Color(0.62, 0.86, 0.72), campania, ANCHO, 92.0],
+			["PARTIDAS RÁPIDAS", "Modo, mapa y reglas a tu gusto.\nTus armas no se pierden.", "duelo", "mer_galeria", K.AZUL, func(): elegir(-1), ANCHO - 104.0, 92.0]]:
 		var d0 := Puerta.new()
 		d0.name = "Puerta%d" % int(y)
 		d0.tit = q[0]
@@ -130,33 +131,33 @@ func portada() -> void:
 		d0.icono = q[2]
 		d0.col = q[4]
 		d0.principal = q[4] == K.FUERTE
-		d0.foto = foto(q[3], "entrada" if q[3] == "nightfall" else ops.fotos(q[3])[0])
+		d0.foto = foto(q[3], "entrada" if q[3] == "nightfall" else ("portada" if q[3] == "campania" else ops.fotos(q[3])[0]))
 		d0.size = Vector2(q[6], q[7])
 		d0.pressed.connect(q[5])
 		_pon(p, d0, Vector2(MARGEN, y))
-		y += q[7] + 10.0
-	var b := _alto("AL AZAR", "cambiar", Vector2(96, 104), 38, 17)              # al lado de su puerta: un toque y a jugar
+		y += q[7] + 8.0
+	var b := _alto("AL AZAR", "cambiar", Vector2(96, 92), 36, 17)              # al lado de su puerta: un toque y a jugar
 	b.name = "AlAzar"
 	b.pressed.connect(al_azar)
-	_pon(p, b, Vector2(MARGEN + ANCHO - 96, y - 114.0))
+	_pon(p, b, Vector2(MARGEN + ANCHO - 96, y - 100.0))
 	for f in [[["ENCARGOS", "contrato", "encargos"], ["REFUGIO", "cuartel", "refugio"]], [["ARMERÍA", "fusil", "armeria"], ["TIENDA", "tienda", "tienda"]]]:
 		for i in 2:
 			var q: Array = f[i]
-			b = K.boton(q[0], q[1], Vector2(ANCHO * 0.5 - 5, 62), "", 23)
+			b = K.boton(q[0], q[1], Vector2(ANCHO * 0.5 - 5, 54), "", 22)
 			b.name = str(q[2]).capitalize()
 			b.pressed.connect(func(): abrir.emit(q[2]))
 			_pon(p, b, Vector2(MARGEN + i * (ANCHO * 0.5 + 5), y))
 			if (q[2] == "refugio" and _refugio_listo()) or (q[2] == "encargos" and _encargo_listo()):             # hay algo para hacer ahí: un punto
 				_pon(b, Punto.new(), Vector2(ANCHO * 0.5 - 22, 8))
-		y += 70.0
+		y += 61.0
 	# EQUIPO DE RÁPIDAS: con qué se entra a las partidas rápidas (lo tuyo y lo que compres), a mano desde acá
 	var me := ELEGIR.MiEquipo.new()
 	me.name = "MiEquipo"
-	me.size = Vector2(ANCHO, 62)
+	me.size = Vector2(ANCHO, 56)
 	me.titulo = "MI EQUIPO PARA RÁPIDAS"
 	me.pressed.connect(equipo)
 	_pon(p, me, Vector2(MARGEN, y))
-	y += 72.0
+	y += 64.0
 	var x := MARGEN
 	for q in [["RANKING", "trofeo", "ranking"], ["CUENTA", "usuario", "cuenta"], ["AJUSTES", "ajustes", "ajustes"], ["SALIR", "salir", "salir"]]:
 		b = _alto(q[0], q[1], Vector2((ANCHO - 30.0) * 0.25, 66), 28, 14)
@@ -463,6 +464,52 @@ func _preparar() -> StashScreen:
 func _torre() -> String:
 	return _mapas.orden.filter(func(i): return _mapas.mapas[i].has("torre"))[0]
 
+## LA CAMPAÑA: de qué va, dónde quedaste y entrar. El equipo lo pone la misión.
+func campania() -> void:
+	var p := _hoja("campania")
+	_fondo.velo = 1
+	_fondo.luz = 1.0
+	_fondo.pasar([foto("campania", "portada")], 0.0)
+	var b := K.boton("", "atras", Vector2(54, 48))
+	b.pressed.connect(portada)
+	_pon(p, b, Vector2(MARGEN, 24))
+	_pon(p, K.texto("CAMPAÑA", 30, K.FUERTE, 800), Vector2(MARGEN + 72, 28))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	v.anchor_top = 1.0
+	v.anchor_bottom = 1.0
+	v.offset_left = MARGEN
+	v.offset_right = MARGEN + 640
+	v.offset_bottom = -40
+	v.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	p.add_child(v)
+	v.add_child(K.texto("CAPÍTULO 1", 22, K.SUAVE, 700))
+	v.add_child(K.texto("LA ESTACIÓN", 58, K.TEXTO, 800))
+	var t := K.texto("Alguien va a vender una lista: testigos protegidos y los nombres de los nuestros. Sos Oliver. Entrás con Alex por la estación mientras Bruno y Dante caen sobre la azotea. Escuchalo: sabe cuándo esperar y cuándo tirar. Si hacés ruido, vienen todos.", 19, K.TEXTO, 500)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = 620
+	v.add_child(t)
+	var g: Dictionary = load("res://systems/campania/mision.gd").leer()
+	var paso := int(g.get("paso", 0))
+	var cfg := {"mapa": "nightfall", "modo": "campania", "n": 0, "tam": "", "variante": "", "mundo": true, "nombre": "LA ESTACIÓN", "modo_n": "CAMPAÑA · CAPÍTULO 1", "capitulo": "c1", "fotos": ["estacion"]}
+	var f := HBoxContainer.new()
+	f.add_theme_constant_override("separation", 12)
+	v.add_child(f)
+	var j := BotonMapa.new()
+	j.paquetes = paquetes
+	j.id = "nightfall"
+	j.custom_minimum_size.x = 380
+	j.texto = "EMPEZAR" if paso == 0 else "SEGUIR DONDE QUEDÉ"
+	j.icono = "jugar"
+	j.listo.connect(func(): jugar.emit(cfg))
+	f.add_child(j)
+	if paso > 0:
+		var d := K.boton("DESDE CERO", "cambiar", Vector2(220, 60), "", 20)
+		d.pressed.connect(func():
+			load("res://systems/campania/mision.gd").anotar_en(g.merged({"paso": 0}, true))
+			campania())
+		f.add_child(d)
+
 ## El edificio, el contrato y PREPARAR EQUIPO.
 func torre() -> void:
 	var p := _hoja("torre")
@@ -528,7 +575,7 @@ func cfg_actual() -> Dictionary:
 func _notification(q: int) -> void:
 	if q == NOTIFICATION_WM_GO_BACK_REQUEST and is_visible_in_tree() and not load("res://systems/ui/comprar_ui.gd").abierta():
 		match _en:
-			"torre": portada()
+			"torre", "campania": portada()
 			"equipo":
 				if _de != "elegir" and (_de == "portada" or ops.modo == ""): portada()
 				else: elegir()

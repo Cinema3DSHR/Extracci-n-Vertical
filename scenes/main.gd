@@ -225,7 +225,25 @@ func start_partida(cfg := {}) -> void:
 			show_menu(str(mundo.error), "torre")
 			return
 		carga.evento(mundo.get("evento"))
-	if bool(cfg.get("prestado", false)):
+	if str(cfg.get("modo", "")) == "campania":                 # la misión entra con su equipo; lo tuyo queda guardado hasta que salgas
+		var mis = load("res://systems/campania/mision.gd")
+		if int(mis.leer().get("paso", 0)) == 0:
+			var ci = load("res://systems/campania/cine_avion.gd").new()
+			add_child(ci)
+			await ci.lista
+			carga.queue_free()
+			ci.empezar()
+			await ci.fin
+			ci.queue_free()
+			carga = CargandoS.new()
+			carga.cfg = cfg
+			add_child(carga)
+			await get_tree().process_frame
+			await get_tree().process_frame
+		PrestadoS.fijo = mis.KIT
+		PrestadoS.poner()
+		PrestadoS.fijo = {}
+	elif bool(cfg.get("prestado", false)):
 		PrestadoS.poner()
 	partida = load("res://systems/core/c90_game.gd").new()
 	if cfg.has("medir"):
@@ -235,6 +253,11 @@ func start_partida(cfg := {}) -> void:
 	if cfg.is_empty() or str(cfg.mapa) == "laboratorio":
 		partida.map_script = load("res://systems/map/laboratorio_map.gd")
 		partida.map_estilo = "laboratorio"
+	elif str(cfg.modo) == "campania":
+		partida.map_script = load("res://systems/campania/mapa_mision.gd")
+		partida.map_estilo = "mapa"
+		partida.map_id = "nightfall"
+		partida.map_variante = "29:%d:4:%s" % [int(cfg.get("semilla", 7)), str(cfg.get("capitulo", "c1"))]
 	elif str(cfg.mapa) == "nightfall":
 		partida.map_script = load("res://systems/torre/%s.gd" % ("mundo_map" if bool(cfg.get("mundo", false)) else "torre_map"))
 		partida.map_estilo = "mapa"
@@ -270,6 +293,8 @@ func _fin_partida(r: Dictionary) -> void:
 	Engine.time_scale = 1.0
 	Sfx.stop_ambient()
 	var torre := str(_cfg.get("modo", "")) == "incursion"
+	if str(_cfg.get("modo", "")) == "campania":
+		PrestadoS.sacar()
 	if Online.en_incursion():                                  # salió por el menú con la incursión empezada
 		Profile.recover_raid()
 		PrestadoS.sacar()

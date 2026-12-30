@@ -19,6 +19,15 @@ const CONSEJOS := [
 	"CURAR aparece cuando estás herido. Hacelo a cubierto: te deja quieto un momento.",
 	"En el mapa chico ves a los rivales que alguno de tu equipo está viendo.",
 ]
+const CALLADO := [
+	"Si son dos, apuntale a uno y esperá: Alex se queda con el otro y tira cuando tirás vos.",
+	"Alex te avisa cuándo esperar y cuándo tirar. Si le hacés caso, no se entera nadie.",
+	"Un cuerpo a la vista delata tanto como un tiro.",
+	"Agachado y en lo oscuro tardan mucho más en verte. El círculo sobre su cabeza dice cuánto sospechan.",
+	"El láser del equipo es infrarrojo: sólo se ve con el visor puesto.",
+	"El que te descubre primero grita. Si cae antes de terminar, los demás no se enteran.",
+	"Antes de abrir una puerta, esperá a que el otro la cubra.",
+]
 var cfg := {}
 var _c: Control
 var _barra: ColorRect
@@ -49,11 +58,11 @@ func _ready() -> void:
 	v.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	v.add_theme_constant_override("separation", 4)
 	_c.add_child(v)
-	v.add_child(K.texto(str(md.get("n", "RECORRIDO LIBRE")), 24, K.FUERTE, 700))
+	v.add_child(K.texto(str(md.get("n", cfg.get("modo_n", "RECORRIDO LIBRE"))), 24, K.FUERTE, 700))
 	v.add_child(K.texto(str(cfg.get("nombre", "")), 76, K.TEXTO, 800))
 	if cfg.has("resumen"):                                 # lo elegido: cuántos, a cuánto y cuánto dura
 		v.add_child(K.texto(str(cfg.resumen), 21, K.FUERTE, 600))
-	for t in [str(md.get("desc", "")), CONSEJOS.pick_random()]:
+	for t in [str(md.get("desc", "")), (CALLADO if cfg.get("modo", "") == "campania" else CONSEJOS).pick_random()]:
 		var l := K.texto(t, 20, K.TEXTO if t == md.get("desc", "") else K.SUAVE, 500)
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 640

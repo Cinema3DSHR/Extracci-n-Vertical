@@ -54,6 +54,7 @@ add_pack brazos "Paquete brazos" "brazos y manos de la 1.ª persona" assets/braz
 add_pack sonidos "Paquete sonidos" "disparos, impactos, recargas y pisadas (ElevenLabs)" assets/sonidos
 add_pack equipo "Paquete equipo" "cascos, mochilas y telas camufladas" assets/equipo
 add_pack piezas "Paquete piezas" "miras y láser de las armas" assets/piezas
+add_pack voces "Paquete voces" "voces de la campaña" assets/voces
 COMPRIMIR=
 add_pack codigo "Paquete código" "código y datos del juego (actualizaciones sin reinstalar)" systems scenes data
 jq -n --argjson apk "$N" --argjson min "$MIN" --arg sig "$SIG" --argjson packs "$packs" --arg notes "$(git log -1 --pretty=%s | head -c 200)" \

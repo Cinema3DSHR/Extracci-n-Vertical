@@ -127,3 +127,6 @@
 * `Progression.record(r)` se llama UNA vez por partida dentro del guardado del resultado (`Game._on_extracted/_on_player_died/_end_quick`, abandono): reparte XP, contratos y premios en un solo guardado.
 * `Game.mode`: `"extraccion"` (con riesgo, `Profile.begin_raid/deploy`) o `"rapida"` (equipo prestado, no toca el depósito). `ResultScreen` muestra el resumen y JUGAR OTRA; `Market` es la TIENDA con pestañas.
 * Números fijos: armas repetidas 25 %, venta 40 % (armas/equipo) y 50 % (consumibles/munición), equipo por nivel 1/3/6/10.
+
+## Campaña (0.99.41)
+`systems/campania/` extiende la extracción sin duplicarla: `mision.gd` (de `incursion.gd`), `mapa_mision.gd` (de `mundo_map.gd`), `mercenario.gd` y `companero.gd` (de `bot_humano.gd`), `hud_mision.gd` (de `hud_incursion.gd`). `c90_game.edificio()` es verdadero en la extracción y en la campaña. Detalle: `docs/CAMPANIA.md`.

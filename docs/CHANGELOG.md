@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.99.41 CAMPAÑA: capítulo 1, La estación (30/12/2026)
+Dueño: «te lo voy a dejar libertad creativa… debe haber muchos guardias… que sea difícil pasarlo, pero que se pueda»; «el jugador va a querer hacer algo y el npc anticipa y nos calma». Todo en `docs/CAMPANIA.md`.
+- **Misión guiada y callada** en MERIDIANO, con seis puntos de control: estación, cocheras, tablero de la luz, sala de datos, armería y muelles. Puerta nueva en la portada.
+- **Alex** va con vos: se cubre, hace el relevo en las puertas, se adelanta a lo que estás por hacer («No. Espera», «Ahora»), y si son dos elige al otro y tira cuando tirás vos. Se levantan uno al otro.
+- **Mercenarios por tramos** (15 cuerpos, 7 animados): sospechan de a poco, charlan, investigan, encuentran cuerpos y extrañan al que no contesta. Si uno termina de gritar, vienen refuerzos.
+- **Apertura en el avión:** Bruno y Dante caminan a la rampa y saltan. Se saltea tocando.
+- **Láser infrarrojo** que se ve sólo con el visor, botín en los cuerpos, tren que tapa el tiro y zumbido de tensión.
+- **300 frases** (ElevenLabs, 5.176 créditos) en un paquete propio, «voces» (unos 7 MB).
+- Se entra con equipo de la misión; lo del jugador queda guardado y vuelve igual.
+- **Verificado en el contenedor:** ver la lista en `docs/CAMPANIA.md › Probar`. Sin medir en el teléfono.
+
 ## 0.99.40 Avión con luz nueva y TREPAR arreglado (30/12/2026)
 - **Avión:** segundo horneado (tanda 44: relleno 0,25, exposición 1,6, 86 zonas a 100 px/m, 8 rebotes). Se ven las chapas del piso, el techo y los cajones; mismo atlas único y mismos 3.499 triángulos. Fotos del menú nuevas. Verificado: las nubes corren hacia la cola.
 - **TREPAR ya no hunde al operador en el piso** (captura del dueño, EXPRESO 47): `c90_actor.gd › vault_window` caía siempre a la altura de salida, y desde las vías (1,4 m más abajo) quedaba adentro del andén. Ahora busca el piso real del otro lado, sube primero y pasa después, y si el cuerpo no entra parado no trepa. Prueba nueva `tests/trepar.tscn`: antes 20 hundidas de 60 en EXPRESO 47.

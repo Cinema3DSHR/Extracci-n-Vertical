@@ -133,7 +133,7 @@ func _armar() -> void:
 	map.radius = Opt.radio
 	await respiro()
 	if modo != "":
-		partida = (load("res://systems/modes/incursion.gd") if modo == "incursion" else PartidaS).new()
+		partida = (load("res://systems/campania/mision.gd") if modo == "campania" else load("res://systems/modes/incursion.gd") if modo == "incursion" else PartidaS).new()
 		partida.name = "Partida"
 		partida.modo = modo
 		partida.por_equipo = modo_n
@@ -143,7 +143,7 @@ func _armar() -> void:
 	await respiro()
 	_spawn_player()
 	await respiro()
-	Injuries.real = modo == "incursion"
+	Injuries.real = edificio()
 	if modo == "":
 		for n in map.npcs:
 			_spawn_npc(n)
@@ -178,7 +178,7 @@ func _armar() -> void:
 	var se = preload("res://systems/ui/sentidos_hud.gd").new()    # detector, ruidos en las rápidas y trampas a la vista
 	se.juego = self
 	hud_layer.add_child(se)
-	if partida and modo != "incursion":
+	if partida and not edificio():
 		partida.ruido.connect(se.oido)
 	mirar = preload("res://systems/core/c90_mirar.gd").new()
 	add_child(mirar)
@@ -210,7 +210,7 @@ func _armar() -> void:
 		for a in npcs:
 			vestir(a)
 			await respiro()
-		hud_p = (load("res://systems/ui/hud_incursion.gd") if modo == "incursion" else preload("res://systems/ui/hud_partida.gd")).new()
+		hud_p = (load("res://systems/campania/hud_mision.gd") if modo == "campania" else load("res://systems/ui/hud_incursion.gd") if modo == "incursion" else preload("res://systems/ui/hud_partida.gd")).new()
 		hud_p.juego = self
 		hud_p.p = partida
 		hud_layer.add_child(hud_p)
@@ -270,10 +270,13 @@ func proteger(a) -> void:
 	else:
 		DOTACION.proteger_otro(a)
 func rapida() -> bool:
-	return modo != "incursion"
+	return not edificio()
+## La extracción y la campaña: el edificio con sus pisos, el botín y el equipo que se lleva encima.
+func edificio() -> bool:
+	return modo in ["incursion", "campania"]
 ## ¿Se descuenta de la bolsa lo que se use? En práctica y recorriendo el laboratorio, no.
 func gasta() -> bool:
-	return not modo in ["", "practica", "incursion"]
+	return not modo in ["", "practica", "incursion", "campania"]
 func _notification(q: int) -> void:
 	if q in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST]:       # el teléfono puede cerrar el juego estando atrás
 		DOTACION.anotar(player)
@@ -325,7 +328,7 @@ func _spawn_player() -> void:
 			wid = DOTACION.DE_FABRICA[slot]
 		var w: Firearm = player.give_weapon(slot, wid)
 		PZ.poner(w, TIENDA.piezas(wid))                 # las piezas que le pusiste en el banco de armas
-	player.with_pack = modo in ["", "incursion"]        # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
+	player.with_pack = modo == "" or edificio()        # mochila a la espalda (acción MOCHILA: bajarla, revisar, cerrar, colgarla)
 	player.equip("primary")
 	if _mej == null:                                    # tus habilidades y tu especialidad (la misma toda la partida, aunque vuelvas a entrar)
 		_mej = ESP.efecto({}, "radar", 1) if medir else ESP.del_jugador()
@@ -680,7 +683,7 @@ func _update_ctx() -> void:
 	hud.marcar("mira2", dos and PZ.con_segunda(PZ.mira_de(player.weapon()), camera._lejos))
 	hud.contexto("linterna", "linterna" if torre != null and player.weapon() != null and player.weapon().stats.has("pz_luz") else "", "LINTERNA")
 	hud.marcar("linterna", player.linterna)
-	var nv: bool = modo == "incursion" and preload("res://systems/actor/equipo.gd").lleva(player, "noche")      # la visión nocturna del casco: sólo sirve en la extracción
+	var nv: bool = edificio() and preload("res://systems/actor/equipo.gd").lleva(player, "noche")      # la visión nocturna del casco: sólo sirve en la extracción
 	hud.contexto("visor", "vista" if nv else "", "VISOR")
 	hud.marcar("visor", nv and player.get_meta("visor", false))
 	hud.marcar("prone", player.prone_in)
