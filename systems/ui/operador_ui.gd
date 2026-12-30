@@ -98,6 +98,38 @@ func _parrafo(t: String, n: int, c: Color, peso := 500) -> Label:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_constant_override("line_spacing", -1)
 	return l
+## La foto de cada especialidad y de cada habilidad (tests/operador_fotos.tscn → tools/ui/fotos_operador.sh).
+static func foto(id: String) -> Texture2D:
+	var p := "res://systems/ui/fotos/op_%s.webp" % id
+	return load(p) if ResourceLoader.exists(p) else null
+
+## La foto grande de la ficha, con el nombre encima.
+class Grande extends Control:
+	var t: Texture2D
+	var nombre := ""
+	var abajo := ""
+	var col := Color.WHITE
+	func _init() -> void:
+		clip_contents = true
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		K.pinta_foto(self, t, r, K.NOCHE, 0.0, 0.0)
+		draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.35), Vector2(size.x, size.y * 0.35), size, Vector2(0, size.y)]), PackedColorArray([Color(K.NOCHE, 0), Color(K.NOCHE, 0), Color(K.NOCHE, 0.94), Color(K.NOCHE, 0.94)]))
+		draw_rect(Rect2(0, size.y - 3, size.x, 3), col)
+		var tam := 32
+		while K.letra(800).get_string_size(nombre, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > size.x - 24 and tam > 18:
+			tam -= 1
+		K.pinta(self, nombre, Vector2(12, size.y - 34), tam, K.TEXTO, 0, 800)
+		K.pinta(self, abajo, Vector2(12, size.y - 13), 16, col, 0, 700)
+func _grande(v: Control, id: String, nombre: String, abajo: String, col: Color, alto: float) -> void:
+	var g := Grande.new()
+	g.t = foto(id)
+	g.nombre = nombre
+	g.abajo = abajo
+	g.col = col
+	g.custom_minimum_size.y = alto
+	v.add_child(g)
+
 func _relleno(v: Control) -> void:
 	var c := Control.new()
 	c.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -121,6 +153,7 @@ func _habilidades() -> void:
 		for j in r.l.size():
 			var b := Nodo.new()
 			b.id = r.l[j]
+			b.foto = foto("h_" + b.id)
 			b.name = "H_" + b.id
 			b.col = COL[r.id]
 			b.act = b.id == _sel
@@ -135,10 +168,8 @@ func _habilidades() -> void:
 	var q: Dictionary = HAB.H[_sel]
 	var n := HAB.paso(_sel)
 	var c: Color = COL[HAB.RAMAS.filter(func(r): return _sel in r.l)[0].id]
-	v.add_child(_parrafo(q.n, 30, K.TEXTO, 800))
-	v.add_child(K.texto("PASO %d DE %d" % [n, HAB.TOPE], 17, c, 700))
+	_grande(v, "h_" + _sel, q.n, "PASO %d DE %d" % [n, HAB.TOPE], c, 168)
 	v.add_child(_parrafo(q.t, 19, Color(K.TEXTO, 0.88)))
-	v.add_child(HSeparator.new())
 	v.add_child(K.texto("AHORA   " + (HAB.dice(_sel, n) if n > 0 else "como todos"), 19, K.TEXTO, 600))
 	if n < HAB.TOPE:
 		v.add_child(K.texto("EL QUE SIGUE   " + HAB.dice(_sel, n + 1), 19, K.VERDE, 700))
@@ -175,6 +206,7 @@ class Nodo extends BaseButton:
 	var col := Color.WHITE
 	var act := false
 	var ultimo := false
+	var foto: Texture2D
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
 		pressed.connect(func(): Sfx.play_ui("ui_click", -12.0))
@@ -186,21 +218,24 @@ class Nodo extends BaseButton:
 		var c := col if abierta else Color(K.SUAVE, 0.55)
 		if not ultimo:
 			draw_rect(Rect2(30, size.y, 3, 14), Color(col, 0.9 if n >= HAB.ABRE else 0.25))
-		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.97) if act else Color(K.NOCHE, 0.84), c if act else Color(K.LINEA, 0.25))
+		draw_rect(Rect2(Vector2.ZERO, size), K.NOCHE)
+		K.pinta_foto(self, foto, Rect2(size.x * 0.28, 0, size.x * 0.72, size.y), K.NOCHE, 1.0, 0.05, 1.0 if abierta else 0.35)
+		draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.45), Vector2(size.x, size.y * 0.45), size, Vector2(0, size.y)]), PackedColorArray([Color(K.NOCHE, 0), Color(K.NOCHE, 0), Color(K.NOCHE, 0.85), Color(K.NOCHE, 0.85)]))
+		K.marco(self, Rect2(Vector2.ZERO, size), c if act else Color(K.LINEA, 0.25), 2.0 if act else 1.0)
 		draw_rect(Rect2(0, 0, 5, size.y), Color(c, 1.0 if n > 0 else 0.35))
-		var cy := size.y * 0.5
-		K.pinta_icono(self, q.ic if abierta else "candado", Vector2(32, cy - 10), 34, c)
-		var tam := 19
-		while K.letra(800).get_string_size(q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > size.x - 100 and tam > 13:
+		var tam := 18
+		while K.letra(800).get_string_size(q.n, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x > size.x - 62 and tam > 13:
 			tam -= 1
-		K.pinta(self, q.n, Vector2(60, cy - 14), tam, K.TEXTO if abierta else K.SUAVE, 0, 800, false)
-		K.pinta(self, HAB.dice(id, n) if n > 0 else ("Sin mejorar" if abierta else "Con la de arriba en %d" % HAB.ABRE), Vector2(60, cy + 7), 15, c if n > 0 else K.SUAVE, 0, 600, false)
-		K.pinta(self, str(n), Vector2(size.x - 14, cy - 8), 26, c if n > 0 else Color(K.SUAVE, 0.5), 2, 800, false)
+		K.pinta(self, q.n, Vector2(16, 26), tam, K.TEXTO if abierta else K.SUAVE, 0, 800)
+		if not abierta:
+			K.pinta_icono(self, "candado", Vector2(size.x - 26, size.y * 0.5), 28, K.TEXTO)
+		K.pinta(self, HAB.dice(id, n) if n > 0 else ("Sin mejorar" if abierta else "Con la de arriba en %d" % HAB.ABRE), Vector2(16, size.y - 26), 15, c if n > 0 else K.TEXTO, 0, 600)
+		K.pinta(self, str(n), Vector2(size.x - 14, 28), 26, c if n > 0 else Color(K.TEXTO, 0.6), 2, 800)
 		var w := (size.x - 28.0 - 9 * 4.0) / 10.0
 		for i in HAB.TOPE:
 			draw_rect(Rect2(14 + i * (w + 4.0), size.y - 16, w, 6), c if i < n else Color(K.TEXTO, 0.13))
 		if HAB.falta(id) == "":                              # se puede subir ya
-			draw_circle(Vector2(size.x - 10, 10), 5.0, K.FUERTE)
+			draw_circle(Vector2(size.x - 38, 20), 5.0, K.FUERTE)
 
 # ------------------------------------------------------------------------------------------------ especialidades
 
@@ -212,6 +247,7 @@ func _especialidades() -> void:
 	for i in ESP.ORDEN.size():
 		var b := Placa.new()
 		b.id = ESP.ORDEN[i]
+		b.foto = foto(b.id)
 		b.name = "E_" + b.id
 		b.act = b.id == _ver
 		b.position = Vector2(48.0 + (i % 2) * (an + 14.0), ARRIBA + (i / 2) * (alto + 14.0))
@@ -224,8 +260,7 @@ func _especialidades() -> void:
 	var n := ESP.nivel(_ver)
 	var x := ESP.xp(_ver)
 	var v := _panel(_ancho() - 48.0 - der, ARRIBA, der, al)
-	v.add_child(K.texto(d.n, 36, d.col, 800))
-	v.add_child(K.texto("NIVEL %d DE %d   ·   %s" % [n, ESP.TOPE, "al máximo" if n >= ESP.TOPE else "%d / %d XP de %s" % [x, int(ESP.UMBRAL[n]), str(d.n).to_lower()]], 17, K.TEXTO, 700))
+	_grande(v, _ver, d.n, "NIVEL %d DE %d   ·   %s" % [n, ESP.TOPE, "al máximo" if n >= ESP.TOPE else "%d / %d XP de %s" % [x, int(ESP.UMBRAL[n]), str(d.n).to_lower()]], d.col, 138)
 	var ba := Barra.new()
 	ba.k = 1.0 if n >= ESP.TOPE else float(x - int(ESP.UMBRAL[n - 1])) / float(int(ESP.UMBRAL[n]) - int(ESP.UMBRAL[n - 1]))
 	ba.col = d.col
@@ -261,6 +296,7 @@ class Barra extends Control:
 class Placa extends BaseButton:
 	var id := ""
 	var act := false
+	var foto: Texture2D
 	func _init() -> void:
 		focus_mode = Control.FOCUS_NONE
 		pressed.connect(func(): Sfx.play_ui("ui_click", -12.0))
@@ -269,17 +305,21 @@ class Placa extends BaseButton:
 		var c: Color = d.col
 		var n := ESP.nivel(id)
 		var es: bool = ESP.elegida() == id
-		K.placa(self, Rect2(Vector2.ZERO, size), Color(K.PIZARRA, 0.97) if act else Color(K.NOCHE, 0.84), c if act else Color(K.LINEA, 0.25))
+		draw_rect(Rect2(Vector2.ZERO, size), K.NOCHE)
+		K.pinta_foto(self, foto, Rect2(size.x * 0.34, 0, size.x * 0.66, size.y), K.NOCHE, 1.0, 0.0)
+		draw_polygon(PackedVector2Array([Vector2(0, size.y * 0.6), Vector2(size.x, size.y * 0.6), size, Vector2(0, size.y)]), PackedColorArray([Color(K.NOCHE, 0), Color(K.NOCHE, 0), Color(K.NOCHE, 0.8), Color(K.NOCHE, 0.8)]))
+		K.marco(self, Rect2(Vector2.ZERO, size), c if act else Color(K.LINEA, 0.25), 2.0 if act else 1.0)
 		draw_rect(Rect2(0, 0, 6, size.y), c if es else Color(c, 0.35))
 		var cy := size.y * 0.5
-		K.pinta_icono(self, d.ic, Vector2(50, cy - 6), 46, c)
-		K.pinta(self, d.n, Vector2(92, cy - 6), 26, K.TEXTO, 0, 800, false)
-		K.pinta(self, "Nivel %d" % n, Vector2(92, cy + 17), 17, c, 0, 700, false)
+		K.pinta_icono(self, d.ic, Vector2(34, cy - 10), 32, c)
+		K.pinta(self, d.n, Vector2(60, cy - 6), 26, K.TEXTO, 0, 800)
+		K.pinta(self, "Nivel %d" % n, Vector2(60, cy + 17), 17, c, 0, 700)
 		if es:
-			K.pinta(self, "LA LLEVÁS", Vector2(size.x - 16, 26), 14, K.VERDE, 2, 800, false)
-		var w := (size.x - 108.0 - 9 * 4.0) / 10.0
+			draw_rect(Rect2(size.x - 86, 8, 78, 22), Color(K.NOCHE, 0.85))
+			K.pinta(self, "LA LLEVÁS", Vector2(size.x - 16, 24), 14, K.VERDE, 2, 800)
+		var w := (size.x - 36.0 - 9 * 4.0) / 10.0
 		for i in ESP.TOPE:
-			draw_rect(Rect2(92 + i * (w + 4.0), size.y - 18, w, 6), c if i < n else Color(K.TEXTO, 0.13))
+			draw_rect(Rect2(20 + i * (w + 4.0), size.y - 18, w, 6), c if i < n else Color(K.TEXTO, 0.13))
 
 # ------------------------------------------------------------------------------------------------ datos
 

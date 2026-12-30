@@ -539,7 +539,7 @@ func _move_top(delta: float) -> void:
 	if stunned > 0.0:
 		spd *= 0.4
 	if str(_proc.get("id", "")) == "curar":
-		spd = minf(spd, 0.8)                                     # poniéndose algo de pie: se camina despacio
+		spd = minf(spd, float(_proc.get("paso", 0.8)))           # la venda frena; la inyección y las pastillas, no (curar.gd)
 	if injuries.renguea():
 		spd = minf(spd, 0.9)
 	spd *= lastre * peso_arma() * lerpf(1.0, mej.paso_mira, apunta_mira) * (1.0 - 0.18 * supresion)
@@ -1297,8 +1297,12 @@ func busy() -> bool:
 
 ## Durante una acción procedural (sacar/guardar, puerta, ventana, mochila) no se dispara ni se recarga; arrastrando sí (a una mano).
 func _handle_weapon_input(delta: float) -> void:
-	if str(_proc.get("id", "")) == "curar" and float(_proc.t) > 0.35 and (inp.fire or _stick(inp.move).length() > 0.86):
-		CURA.cortar(self)                                        # el gatillo o salir corriendo cortan la curación
+	if str(_proc.get("id", "")) == "curar" and float(_proc.t) > 0.35:
+		var emp := _stick(inp.move).length()
+		if emp < 0.3:
+			_proc["solto"] = true
+		if inp.fire or (not _proc.get("anda", false) and _proc.get("solto", false) and emp > 0.86):
+			CURA.cortar(self)                                    # el gatillo; o, en lo largo (de rodillas), soltar el joystick y empujarlo para salir
 	if (not _proc.is_empty() and str(_proc.id) != "retomar") or _back > 0.001:
 		inp.fire = false
 		inp.reload = false

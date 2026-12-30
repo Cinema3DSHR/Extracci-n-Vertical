@@ -134,6 +134,45 @@ func _ready() -> void:
 	a.inp.fire = true
 	await _espera(0.1)
 	ok(a._proc.is_empty() and a.inventory.count("inj_life") == 4, "el gatillo corta la curación")
+	# moverse mientras te curás (dueño 30/12/2026: «si me muevo, me corta la inyección»): lo rápido no se corta; lo largo, sólo si soltás el joystick y lo empujás
+	a.inp.fire = false
+	g.controller.set_physics_process(false)
+	for ojos in [true, false]:
+		for q in [["inj_life", "", 2.0], ["bandage", "brazo_i", 1.0], ["bandage", "pierna_i", 0.0]]:
+			a.inp.move = Vector2.ZERO
+			await _espera(0.8)
+			while a.busy(): await get_tree().physics_frame             # que termine de sacar el fusil
+			a.injuries.bleeds.clear()
+			a.health = 60.0
+			if q[1] != "":
+				a.injuries.sangrar(a, q[1], Injuries.LEVE, "mixamorig_LeftForeArm", a.global_position + Vector3.UP, Vector3.BACK)
+			if a.brazos != null:
+				a.brazos.activo = ojos
+			if a.inventory.count(q[0]) < 2:
+				a.inventory.add(q[0], 3)
+			var n0: int = a.inventory.count(q[0])
+			CURA.usar(a, q[0])
+			var vel := 0.0
+			var tt := 0.0
+			while not a._proc.is_empty() and tt < 6.0:
+				a.inp.move = Vector2(0, 1) if int(tt / 0.8) % 2 == 0 else Vector2(0, -1)
+				await get_tree().physics_frame
+				tt += 1.0 / 60.0
+				vel = maxf(vel, Vector2(a.velocity.x, a.velocity.z).length())
+			ok(a.inventory.count(q[0]) == n0 - 1 and vel >= q[2], "%s %s en %s: el joystick a fondo no la corta (llegó a %.1f m/s)" % [q[0], q[1], "1.ª" if ojos else "3.ª", vel])
+	a.brazos.activo = true
+	a.health = 40.0
+	a.inp.move = Vector2(0, 1)
+	await _espera(0.3)
+	CURA.usar(a, "medkit")
+	await _espera(1.2)
+	ok(not a._proc.is_empty(), "el botiquín no se corta por tener el joystick empujado de antes")
+	a.inp.move = Vector2.ZERO
+	await _espera(0.2)
+	a.inp.move = Vector2(0, 1)
+	await _espera(0.2)
+	ok(a._proc.is_empty(), "pero sí si lo soltás y volvés a empujar")
+	a.inp.move = Vector2.ZERO
 	# una inyección que no existe en el juego: sólo datos, sin una línea de código (docs/SERVIDOR.md §2)
 	Inventory.defs()["inj_prueba"] = {"name": "Inyección de prueba", "type": "medico", "value": 70, "precio": 150, "como": "inj_life", "da": {"vida": 30, "corre": 10, "dolor": 40}, "t": "Para probar."}
 	var TI = load("res://systems/inventory/tienda.gd")
@@ -152,25 +191,40 @@ func _ready() -> void:
 	print("CURAR %d fallas" % mal)
 	get_tree().quit()
 
+## Fotos: `-- <carpeta> [cosa:momentos:lugar,…] [ancho]`, p. ej. «bandage:0.2/0.5/0.8:brazo_i». Lugares: brazo_i brazo_d pierna_i pierna_d torso.
 func _fotos(g, ar: Array) -> void:
-	a.injuries.sangrar(a, "pierna_i", Injuries.FUERTE, "mixamorig_LeftLeg", a.global_position + Vector3.UP * 0.4, Vector3.BACK)
-	a.injuries.sangrar(a, "torso", Injuries.LEVE, "mixamorig_Spine1", a.global_position + Vector3.UP * 1.2, Vector3.BACK)
 	a.injuries.arm = 0.7
 	a.armor.vest["df"] = 30.0
 	a.armor.vest["dt"] = 100.0
 	a.max_health = 200.0
-	a.health = 90.0
 	a.with_pack = true
-	for q in (ar[1] if ar.size() > 1 else "torniquete:0.5,bandage:0.4,bandage:0.7,inj_life:0.5,analgesico:0.5,medkit:0.5,surgical_kit:0.4,placa_rep:0.6").split(","):
+	if ar.size() > 2:
+		g.hud.oculto = true
+		g.hud._layout()
+	if ar.size() > 3:                                             # la misma cura vista en 3.ª persona, caminando
+		load("res://systems/map/c90_options.gd").vista = 3
+		a.brazos.activo = false
+		g.controller.set_physics_process(false)
+	for q in (ar[1] if ar.size() > 1 else "torniquete:0.5:brazo_i,bandage:0.5:brazo_i,bandage:0.5:pierna_i,bandage:0.5:torso,inj_life:0.5,analgesico:0.5,medkit:0.2:torso,surgical_kit:0.5:brazo_d,placa_rep:0.6").split(","):
+		var x: PackedStringArray = q.split(":")
 		a._proc = {}
-		await _espera(0.5)
-		if q == "nada":
-			pass
-		else:
-			CURA.usar(a, q.get_slice(":", 0))
-			await _espera(0.05)
-			while not a._proc.is_empty() and float(a._proc.t) / float(a._proc.dur) < float(q.get_slice(":", 1)): await get_tree().physics_frame
-		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png("%s/cura_%s.png" % [ar[0], q.replace(":", "_")])
+		a.injuries.bleeds.clear()
+		a.health = 90.0
+		if x.size() > 2:
+			a.injuries.sangrar(a, x[2], Injuries.FUERTE, "mixamorig_Spine1", a.global_position + Vector3.UP * 1.2, Vector3.BACK)
+		await _espera(0.6)
+		CURA.usar(a, x[0])
+		var n := 0
+		for k in x[1].split("/"):
+			while not a._proc.is_empty() and float(a._proc.t) / float(a._proc.dur) < float(k):
+				if ar.size() > 3:
+					a.inp.move = Vector2(0, 1)
+				await get_tree().physics_frame
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			if ar.size() > 2:
+				im.resize(int(ar[2]), int(float(ar[2]) * im.get_height() / im.get_width()), Image.INTERPOLATE_LANCZOS)
+			im.save_png("%s/%s_%s_%02d.png" % [ar[0], x[0], x[2] if x.size() > 2 else "", n])
+			n += 1
 	print("CURAR LISTO")
 	get_tree().quit()

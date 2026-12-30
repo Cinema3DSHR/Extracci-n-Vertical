@@ -44,7 +44,7 @@ static func siempre(id: String, n: int) -> String:
 		"trampero": return "Hasta %d %s a la vez. Ves las ajenas a menos de %d m." % [trampas(n), "trampa" if trampas(n) == 1 else "trampas", roundi(v(n, 8, 14))]
 		"escucha": return "Oís %d %% más lejos y sabés de dónde, aun sin auriculares%s." % [_pc(v(n, 0.10, 0.35)), "; desde el nivel 4, a cuántos metros" if n < 4 else " y a cuántos metros"]
 		"veloz": return "Corriendo a fondo aguantás %d %% más, recuperás el aire %d %% antes y vas %d %% más rápido." % [_pc(v(n, 0.35, 0.90)), _pc(v(n, 0.20, 0.50)), _pc(v(n, 0.02, 0.05))]
-		"carga": return "%d casillas más en el equipo y %d %% más de balas en las rápidas, pero vas %d %% más lento." % [casillas(n), _pc(v(n, 0.20, 0.50)), _pc(v(n, 0.08, 0.04))]
+		"carga": return "%s más en el equipo y %d %% más de balas en las rápidas, pero vas %d %% más lento." % ["1 casilla" if casillas(n) == 1 else "%d casillas" % casillas(n), _pc(v(n, 0.20, 0.50)), _pc(v(n, 0.08, 0.04))]
 		"medico": return "Te curás en %d %% menos de tiempo." % _pc(v(n, 0.15, 0.40))
 		"tirador": return "Los tiros salen %d %% más juntos." % _pc(v(n, 0.05, 0.12))
 		"fantasma": return "Tus pasos suenan %d %% menos." % _pc(v(n, 0.10, 0.25))

@@ -9,8 +9,9 @@ extends RefCounted
 ##   analgésico 1,3 s   60 s sin renguear y con el pulso firme (la fractura sigue ahí)
 ##   cuello: sólo quirúrgico; la venda lo frena un rato · estamina 90 s sin cansarse
 ##   inyección de vida +50 · adrenalina 15 s corriendo más · placa de repuesto: la peor placa del chaleco queda nueva
-## Lo que está en el cinturón o el chaleco se saca enseguida; lo de la mochila tarda 1,2 s más. Lo rápido se hace de pie, caminando despacio; lo largo, de rodillas.
-## Se corta con el gatillo, corriendo o tocando CURAR otra vez. Sin class_name.
+## Lo que está en el cinturón o el chaleco se saca enseguida; lo de la mochila tarda 1,2 s más. La inyección y las pastillas no frenan: se camina y se corre.
+## La venda y el torniquete, caminando (la pierna, despacio); lo largo, de rodillas. Se corta con el gatillo o tocando CURAR otra vez; lo largo, además, si soltás el
+## joystick y lo empujás a fondo para salir. Sin class_name.
 
 const EQUIPO := preload("res://systems/actor/equipo.gd")
 const GESTO := preload("res://systems/actor/gesto.gd")
@@ -19,6 +20,8 @@ const DOTACION := preload("res://systems/modes/dotacion.gd")
 const ESPACIO := preload("res://systems/audio/espacio.gd")
 const T := {"torniquete": 1.7, "bandage": 2.4, "medkit": 5.5, "surgical_kit": 8.0, "analgesico": 1.3, "inj_life": 1.6, "inj_adrenaline": 1.6, "inj_stamina": 1.6, "placa_rep": 4.2}
 const DE_PIE := ["torniquete", "bandage", "analgesico", "inj_life", "inj_adrenaline", "inj_stamina"]
+const SUELTO := ["analgesico", "inj_life", "inj_adrenaline", "inj_stamina"]      ## no frenan nada: se camina y se corre (dueño 30/12/2026)
+const PASO_VENDA := 2.0                                     ## m/s con la venda o el torniquete en el brazo o el torso
 const SON := {"torniquete": "nf_torniquete", "analgesico": "nf_pastillas", "inj_life": "nf_inyeccion", "inj_adrenaline": "nf_inyeccion", "inj_stamina": "nf_inyeccion", "placa_rep": "nf_placa_pone"}
 const NOMBRE := {"torniquete": "TORNIQUETE", "bandage": "VENDA", "medkit": "BOTIQUÍN", "surgical_kit": "OPERAR", "analgesico": "ANALGÉSICO", "inj_life": "INYECCIÓN", "inj_adrenaline": "ADRENALINA", "inj_stamina": "ESTAMINA", "placa_rep": "PLACA"}
 const MOCHILA_S := 1.2
@@ -131,7 +134,8 @@ static func usar(a, id: String) -> bool:
 		return false
 	var ojos: bool = a.is_player and a.brazos != null and a.brazos.activo
 	var co: String = EQUIPO.como(id)
-	var parado: bool = ojos and co in DE_PIE
+	var parado_: bool = co in DE_PIE
+	var parado: bool = ojos and parado_
 	var s: float = float(Inventory.def(id).get("s", T.get(co, 1.6))) * float(a.get_meta("cura_k", 1.0)) * a.mej.cura          # la enfermería del refugio (systems/modes/refugio.gd)
 	var busca := MOCHILA_S if en_mochila(a, id) else 0.0
 	var dur := s + busca
@@ -154,13 +158,22 @@ static func usar(a, id: String) -> bool:
 	if not g.is_empty():
 		var w = a.weapon()
 		var guarda: bool = g.dos or bool(g.guarda)
-		o.merge({"anim": "crouch_aim" if g.agachado else "", "lock": g.agachado, "busy": guarda, "stow_first": guarda}, true)
+		var quieto: bool = g.agachado and not co in SUELTO                # con la inyección se sigue andando, también agachado
+		o.merge({"anim": "crouch_aim" if quieto else "", "lock": quieto, "busy": guarda, "stow_first": guarda}, true)
 		if not guarda and w != null:
 			o.pose = func(k: float): return MV.una_mano_pose(a, w, k, a._zurdo(w))
 	a._start_proc("curar", dur, o)
 	a._proc["gesto"] = g
 	a._proc["busy"] = not g.is_empty() and (bool(g.dos) or bool(g.guarda))          # el fusil, a la espalda
 	a._proc["que"] = id
+	a._proc["lugar"] = lugar
+	a._proc["paso"] = PASO_VENDA if parado_ else 0.8
+	if co in SUELTO:
+		a._proc["paso"] = 99.0
+	elif lugar.begins_with("pierna"):
+		a._proc["paso"] = 0.8
+	a._proc["anda"] = co in DE_PIE                                   # lo rápido no se corta por caminar ni correr
+	a._proc["solto"] = false
 	a._proc["k0"] = k0
 	if not parado and not ojos and g.is_empty():
 		a._objeto_mano(id)

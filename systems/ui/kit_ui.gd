@@ -135,6 +135,16 @@ static func pinta_icono(c: CanvasItem, n: String, centro: Vector2, lado: float, 
 	if t:
 		c.draw_texture_rect(t, Rect2(centro - Vector2(lado, lado) * 0.5, Vector2(lado, lado)), false, col)
 
+## La foto llena `r` (recortada, sin estirar) y se funde en `c` hacia el lado del texto: `a` y `b` son cuánto tapa en el borde izquierdo y en el derecho.
+static func pinta_foto(ci: CanvasItem, t: Texture2D, r: Rect2, c: Color, a: float, b: float, luz := 1.0) -> void:
+	if t == null:
+		return
+	var ts := t.get_size()
+	var e := maxf(r.size.x / ts.x, r.size.y / ts.y)
+	var de := r.size / e
+	ci.draw_texture_rect_region(t, r, Rect2((ts - de) * Vector2(0.5, 0.25), de), Color(luz, luz, luz))
+	ci.draw_polygon(PackedVector2Array([r.position, r.position + Vector2(r.size.x, 0), r.end, r.position + Vector2(0, r.size.y)]), PackedColorArray([Color(c, a), Color(c, b), Color(c, b), Color(c, a)]))
+
 ## Botón de la interfaz: icono + texto. estilo: "" línea fina · "fuerte" ámbar lleno · "plano" sin borde.
 static func boton(t: String, ic := "", tam := Vector2(240, 48), estilo := "", letra_t := 19) -> Button:
 	var b := Button.new()

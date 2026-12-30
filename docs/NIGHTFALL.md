@@ -102,7 +102,9 @@ De lejos rinde más: M4 a 40 m contra el equipo completo, 11 al pecho, 3 a la ca
 ## 7. Curarse (`systems/actor/curar.gd`)
 **Frenan la pérdida y dejan la vida donde está:** venda (todos los sangrados menos el cuello) y torniquete (el peor de un brazo o una pierna; ese miembro no vuelve a sangrar hasta operarlo).
 **Suben la vida:** inyección de vida, botiquín (100 puntos: sangrados y vida) y kit quirúrgico (también huesos y cuello). Aparte: analgésico (60 s sin renguear),
-adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo lo cierra el kit quirúrgico: sin operar, menos de un minuto; con una venda apretada, unos dos y medio. Cada uno tarda lo suyo, se ve en la mano y se corta si disparás o corrés.
+adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo lo cierra el kit quirúrgico: sin operar, menos de un minuto; con una venda apretada, unos dos y medio. Cada uno tarda lo suyo.
+**Moverse** (0.99.38): inyección y pastillas no frenan; con venda o torniquete se camina (la pierna, a 0,8 m/s; el resto, a 2); botiquín, kit quirúrgico y placa son de rodillas y se cortan soltando y empujando el joystick. El gatillo corta todo.
+**En 1.ª persona** se ve la herida que se cura (`systems/actor/cura_1p.gd`): brazo, pecho o pierna, cada una con sus movimientos.
 
 ## 8. Armas, piezas y munición
 * **Rieles** (0.99.25, armas largas; reglas en `systems/actor/rieles.gd`, medidas en `montajes.json › rl`): primero se elige el riel y después qué va.
@@ -171,6 +173,6 @@ el pasillo · tráiler · jugar con gente de verdad.
 * **Informe**: `informe.gd › anotar` escucha `damaged` del jugador; `armar` elige un solo consejo.
 
 ## Habilidades, especialidades y promedio (0.99.17)
-* **0.99.37:** correr a fondo es el joystick pasado del borde (`touch_stick.gd › pasado` → `c90_actor._cansa`); VELOZ no tiene botón. El RADAR se dibuja en el mapa chico (`sentidos_hud.gd › radar`). **Nunca preguntar `actor.visible` para saber si alguien está:** lo apaga la cámara con los que no ves. Prueba `tests/habilidades.tscn`; fotos `tests/especial_shots.tscn`.
+* **0.99.37:** correr a fondo es el joystick pasado del borde (`touch_stick.gd › pasado` → `c90_actor._cansa`); VELOZ no tiene botón. El RADAR se dibuja en el mapa chico (`sentidos_hud.gd › radar`). **Nunca preguntar `actor.visible` para saber si alguien está:** lo apaga la cámara con los que no ves. Prueba `tests/habilidades.tscn`; fotos `tests/especial_shots.tscn`. La foto de cada una (0.99.38): `systems/ui/fotos/op_*.webp`.
 Lo que mejora el operador (`docs/CHANGELOG.md` 0.99.17) vale acá y en las partidas rápidas. En la extracción la especialidad MÉDICO cierra hemorragias pero no sube la vida, y CARGA da más experiencia por salir con la mochila llena. El nivel de los
 rivales sale del promedio de bajas en extracción; el de las rápidas no lo toca.
