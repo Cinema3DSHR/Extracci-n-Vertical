@@ -172,7 +172,7 @@ begin
 	perform pg_temp.as_user(w);
 	perform pg_temp.fails(format('set local role authenticated; select public.acreditar(%L, 5)', 'Uno'), 'permission denied');
 	reset role;
-	t := public.acreditar('dos@example.com', 50000, '{"w_ak47": 1, "eq_vest_4": 1, "medkit": 5, "ammo:762x39_ap": 90, "pz_mira_holo": 1, "carg:762x39:ak": 2}', 'Para probar');
+	t := public.acreditar('dos@example.com', 50000, '{"w_ak47": 1, "eq_vest_4": 1, "medkit": 5, "ammo:762x39_ap": 90, "pz_mira_holo": 1, "carg:762x39:ak": 2, "XP": 51000}', 'Para probar');
 	perform pg_temp.fails($q$select public.acreditar('dos@example.com', 5, '{"inventado": 1}')$q$, 'no están en el catálogo');
 	perform pg_temp.fails($q$select public.acreditar('nadie', 5)$q$, 'no hay ninguna cuenta');
 	perform pg_temp.as_user(v);

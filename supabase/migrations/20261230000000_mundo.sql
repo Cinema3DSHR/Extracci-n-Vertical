@@ -670,6 +670,7 @@ begin
 	for r in select * from public.regalos where user_id = v_uid and cobrado is null order by id for update loop
 		s := jsonb_set(s, '{credits}', to_jsonb(public._num(s -> 'credits') + r.cr));
 		for q in select key id, public._num(value)::int n from jsonb_each(r.cosas) loop
+			if q.id = 'XP' then s := jsonb_set(s, '{xp}', to_jsonb(greatest(public._num(s -> 'xp') + q.n, 0))); continue; end if;      -- experiencia: sube el nivel, sin el premio en plata de cada nivel
 			select * into cat from public.catalogo where id = q.id;
 			if not found or q.n <= 0 then continue; end if;
 			if cat.tipo = 'arma' then
@@ -688,7 +689,7 @@ begin
 		dado := dado || jsonb_build_object('cr', r.cr, 'cosas', r.cosas, 'motivo', r.motivo);
 	end loop;
 	update public.profiles set save = s, save_rev = save_rev + 1, updated_at = now() where id = v_uid returning * into p;
-	update public.cuentas set cr = public._num(s -> 'credits'), libro = public._libro(s) where user_id = v_uid;
+	update public.cuentas set cr = public._num(s -> 'credits'), xp = public._num(s -> 'xp'), libro = public._libro(s) where user_id = v_uid;
 	return jsonb_build_object('ok', true, 'rev', p.save_rev, 'save', s, 'dado', dado);
 end $$;
 
@@ -699,7 +700,7 @@ begin
 	select p.id, p.name, p.player_no into u from public.profiles p join auth.users a on a.id = p.id
 		where lower(a.email) = lower(btrim(p_quien)) or lower(p.name) = lower(btrim(p_quien)) or p.player_no::text = btrim(p_quien) limit 1;
 	if not found then raise exception 'no hay ninguna cuenta «%»', p_quien; end if;
-	select string_agg(k, ', ') into mal from jsonb_object_keys(coalesce(p_cosas, '{}')) k where not exists (select 1 from public.catalogo c where c.id = k);
+	select string_agg(k, ', ') into mal from jsonb_object_keys(coalesce(p_cosas, '{}')) k where k <> 'XP' and not exists (select 1 from public.catalogo c where c.id = k);
 	if mal is not null then raise exception 'no están en el catálogo: %', mal; end if;
 	insert into public.regalos (user_id, cr, cosas, motivo) values (u.id, p_cr, coalesce(p_cosas, '{}'), p_motivo);
 	return format('%s (n.º %s): %s CR y %s cosas. Lo recibe la próxima vez que abra el menú.', u.name, u.player_no, p_cr, (select count(*) from jsonb_object_keys(coalesce(p_cosas, '{}'))));
