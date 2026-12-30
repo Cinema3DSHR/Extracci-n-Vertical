@@ -16,6 +16,7 @@ const Opt := preload("res://systems/map/c90_options.gd")
 const HUMO := preload("res://systems/fx/humo.gd")
 const GRANADAS := preload("res://systems/fx/granadas.gd")
 const IKS := preload("res://systems/actor/c90_arm_ik.gd")
+const CUBIERTA := preload("res://systems/actor/cubierta.gd")
 const SEGUN := preload("res://systems/actor/segun_distancia.gd")
 const CLEAR := preload("res://systems/actor/c90_arm_clear.gd")
 const SET := preload("res://systems/actor/c90_anim_set.gd")
@@ -158,6 +159,7 @@ func _fisica_golpes(delta: float) -> void:
 
 ## Los demás, según cuánto se los ve (segun_distancia.gd); el jugador, los muñecos del menú y los de laboratorio, siempre enteros.
 var _segun
+var cub = null                          ## a cubierto contra una pared (cubierta.gd): sólo el jugador, en 3.ª persona
 func _process(delta: float) -> void:
 	if is_player or lab_free or menu_pose or lab_anim != "" or skel == null or ap == null:
 		super(delta)
@@ -465,22 +467,28 @@ func aim_pitch() -> float:
 
 # ---------------------------------------------------------------- movimiento en el plano del piso
 
-## AIRE (extracción): a fondo se corre unos 18 s liviano y 9 cargado; sin aire se trota hasta recuperar un tercio. La inyección de estamina lo quita por un rato.
+## PIQUE (0.99.37, dueño: «si yo lo estiro más, él corre rápido… y se cansa y ahí empieza a correr normal»): el joystick pasado del borde. Dura unos 8 s liviano y 4,5
+## cargado; sin aire se sigue corriendo normal, y con un tercio recuperado se puede de nuevo. Correr normal no cansa. La inyección de estamina: 90 s sin gastar aire.
+const PIQUE := 1.25
+var estira := false                       ## el joystick está pasado del borde (player_controller.gd)
 var aire := 1.0
 var estamina_t := 0.0
 var _sin_aire := false
 ## Cuánto lo frena lo que lleva puesto (1 = nada).
 func _lento() -> float:
 	return 1.0 - (1.0 - float(get_meta("paso", 1.0))) * mej.peso * mej.a_peso
-func _cansa(spd: float, delta: float) -> float:
+func _cansa(spd: float, delta: float, de_frente: bool) -> float:
 	estamina_t = maxf(estamina_t - delta, 0.0)
-	if gait == "run" and spd > 0.1 and posture == "stand" and estamina_t <= 0.0 and mej.a_corre <= 1.0:
-		aire = maxf(aire - delta / (lerpf(18.0, 9.0, clampf((1.0 - _lento()) / 0.25, 0.0, 1.0)) * mej.aire), 0.0)
-		_sin_aire = _sin_aire or aire <= 0.0
-	else:
-		aire = minf(aire + delta / (9.0 if gait == "idle" else 14.0), 1.0)
+	mej.pique = estira and gait == "run" and spd > 0.1 and posture == "stand" and not _sin_aire and apunta_mira < 0.3 and de_frente and not injuries.renguea()
+	if mej.pique:
+		if estamina_t <= 0.0:
+			aire = maxf(aire - delta / (lerpf(8.0, 4.5, clampf((1.0 - _lento()) / 0.25, 0.0, 1.0)) * mej.aire), 0.0)
+		_sin_aire = aire <= 0.0
+		ESP.pico(self, delta)
+		return spd * PIQUE
+	aire = minf(aire + delta * mej.repone / (8.0 if gait == "idle" else 12.0), 1.0)
 	_sin_aire = _sin_aire and aire < 0.34 and estamina_t <= 0.0
-	return minf(spd, Opt.vel * 1.25) if _sin_aire and gait == "run" else spd
+	return spd
 
 func _move_top(delta: float) -> void:
 	var mv_w := _stick(inp.move)
@@ -511,8 +519,8 @@ func _move_top(delta: float) -> void:
 	if gait == "run":
 		spd *= mej.corre * mej.a_corre
 	spd *= mej.anda if mej.a_peso > 0.0 else 1.0
-	if is_player and has_meta("cansa"):                           # en la extracción correr cansa: más, cuanto más cargado
-		spd = _cansa(spd, delta)
+	if is_player:
+		spd = _cansa(spd, delta, dir.dot(aim_world()) > 0.3)
 	if posture == "prone":
 		# cuerpo a tierra: se avanza o se retrocede en el eje del arma (de costado casi nada)
 		var fk := dir.dot(aim_world())
@@ -646,6 +654,8 @@ func _sector() -> int:
 const SUF := ["f", "fr", "r", "br", "b", "bl", "l", "fl"]
 
 func _loco_anim() -> Array:
+	if cub != null and cub.on:
+		return cub.clip()
 	var v := Vector3(velocity.x, 0.0, velocity.z)
 	var aspeed := v.length()
 	var w := weapon()
@@ -720,6 +730,15 @@ func _update_visual(delta: float) -> void:
 	if model == null:
 		return
 	var proc_anim := str(_proc.get("anim", ""))
+	if is_player:
+		if cub == null:
+			cub = CUBIERTA.new(self)
+		if brazos != null and brazos.activo or state == State.DEAD:      # con los ojos del operador no hay cuerpo que apoyar
+			cub.soltar()
+			cub.k = 0.0
+		else:
+			cub.tic(delta)
+	var ck: float = cub.k if cub != null else 0.0
 	if _action_anim == "" and proc_anim == "" and state in [State.GROUND, State.AIR]:
 		var la := _loco_anim()
 		if lab_anim != "":
@@ -730,6 +749,8 @@ func _update_visual(delta: float) -> void:
 	var w := weapon()
 	if w == null and velocity.length() > 0.5 and _drag == null:
 		look = Vector3(velocity.x, 0, velocity.z).normalized()
+	if cub != null and cub.on:
+		look = cub.frente()
 	var target_yaw := atan2(look.x, look.z)
 	_yaw = lerp_angle(_yaw, target_yaw, clampf(delta * 14.0, 0.0, 1.0))
 	var can_lean := state == State.GROUND and posture != "prone" and _proc.is_empty() and _drag == null
@@ -744,6 +765,8 @@ func _update_visual(delta: float) -> void:
 		model.basis = Basis(Vector3.UP, _yaw + _yaw_off)    # el cuerpo y los pies no se mueven: sólo se inclina el TRONCO (ik.spine_roll)
 		var want_pos := -aim_world() * _push          # (sin corrimiento lateral al inclinarse: sólo el tronco)
 		want_pos = Vector3(want_pos.x, 0.0, want_pos.z)
+		if ck > 0.0:
+			want_pos = want_pos.lerp(cub.corre(), ck)
 		model.position = model.position.lerp(want_pos, clampf(delta * 14.0, 0.0, 1.0))
 	_flinch = _flinch * exp(-delta * 7.0)
 	# ---- pose procedural (títere): recarga, sacar/guardar, bombeo/cerrojo, puerta, mochila, tarea con las manos, arrastre
@@ -755,13 +778,15 @@ func _update_visual(delta: float) -> void:
 		and pose.is_empty() and SET.weapon_mode(_anim) == "apunta"
 	# al_hombro (c90_anim_set.ARMA): el IK sostiene el fusil en el hombro mientras el clip baja o sube el cuerpo (sin disparar)
 	var shoulder_hold := w != null and not lab_free and not menu_pose and state != State.DEAD and pose.is_empty() \
-		and SET.weapon_mode(proc_anim if proc_anim != "" else _anim) == "al_hombro"
+		and (ck > 0.35 or SET.weapon_mode(proc_anim if proc_anim != "" else _anim) == "al_hombro")
+	if ck > 0.35:
+		aiming = false
 	_ik_w = move_toward(_ik_w, 1.0 if (aiming or shoulder_hold or not pose.is_empty()) else 0.0, delta * 6.0)
 	apunta_ok = aiming and _ik_w > 0.6
 	_update_laser(w, aiming and _ik_w > 0.6)
 	if state == State.DEAD:
 		_ik_w = 0.0
-	_update_shoulder(delta, w, aiming)
+	_update_shoulder(delta, w, aiming or ck > 0.35)
 	_modelo_sin_interp(is_player and state != State.DEAD)
 	_agarre(w, delta)
 	var mb := model.global_basis.orthonormalized()
@@ -782,6 +807,8 @@ func _update_visual(delta: float) -> void:
 		ik.weapon_aim_dir = Vector3.ZERO
 	elif w and _ik_w > 0.001:
 		var fd := fire_dir()
+		if ck > 0.0:
+			fd = fd.slerp(cub.baja(), MV.smooth(ck)).normalized()
 		if _flinch.length_squared() > 1e-5:
 			fd = fd.rotated(Vector3.UP, _flinch.z * 0.6).rotated(fd.cross(Vector3.UP).normalized(), -_flinch.x * 0.5)
 		ik.weapon_target = _weapon_target(w)
@@ -802,7 +829,7 @@ func _update_visual(delta: float) -> void:
 	ik.spine_pitch += retro * 0.9 * _ik_w
 	ik.head_pitch = 0.0
 	if _ik_w > 0.001 and not xik.puppet:          # apuntar arriba / abajo: el tronco acompaña (la cabeza un poco menos), como en el Actor base
-		var ap := clampf(aim_pitch(), deg_to_rad(-70), deg_to_rad(80))
+		var ap := clampf(aim_pitch(), deg_to_rad(-70), deg_to_rad(80)) * (1.0 - ck)
 		ik.spine_pitch += ap * (0.5 + 0.2 * absf(ap) / deg_to_rad(80.0)) * _ik_w
 		ik.head_pitch = ap * 0.25 * _ik_w
 	# inclinarse dobla el tronco; a la izquierda, igual que a la derecha pero con el cuerpo en espejo (xik.espejo)
@@ -864,6 +891,8 @@ func _update_shoulder(delta: float, w: Firearm, aiming: bool) -> void:
 		pass
 	elif lado_mira != 0.0:                   # dueño 29/12/2026: con la mira de 45° en uso se inclina para cualquier lado sin que se le cambie
 		_izq = lado_mira < 0.0
+	elif cub != null and cub.lado != 0.0:    # contra una pared: el fusil en el hombro de afuera
+		_izq = cub.lado < 0.0
 	elif shoulder_auto and _lean < -0.35:
 		_izq = true
 	elif shoulder_auto and _lean > 0.35:

@@ -233,13 +233,13 @@ func _especialidades() -> void:
 	v.add_child(ba)
 	v.add_child(K.texto("SIEMPRE", 15, K.SUAVE, 700))
 	v.add_child(_parrafo(ESP.siempre(_ver, n), 19, K.TEXTO))
-	v.add_child(K.texto("CON EL BOTÓN «%s»   ·   cada %d s" % [d.ley, roundi(ESP.v(n, d.cd[0], d.cd[1]))], 15, K.SUAVE, 700))
+	v.add_child(K.texto("CON EL JOYSTICK" if str(d.ley) == "" else "CON EL BOTÓN «%s»   ·   cada %d s" % [d.ley, roundi(ESP.v(n, d.cd[0], d.cd[1]))], 15, K.SUAVE, 700))
 	v.add_child(_parrafo(ESP.boton(_ver, n), 19, K.TEXTO))
 	v.add_child(K.texto("SUBE CON", 15, K.SUAVE, 700))
 	v.add_child(_parrafo(d.sube, 19, K.VERDE))
 	if n < ESP.TOPE:
 		v.add_child(K.texto("EN NIVEL 10", 15, K.SUAVE, 700))
-		v.add_child(_parrafo(ESP.boton(_ver, ESP.TOPE), 16, Color(K.TEXTO, 0.7)))
+		v.add_child(_parrafo(ESP.siempre(_ver, ESP.TOPE) if str(d.ley) == "" else ESP.boton(_ver, ESP.TOPE), 16, Color(K.TEXTO, 0.7)))
 	_relleno(v)
 	var es: bool = ESP.elegida() == _ver
 	var b := K.boton("ES LA QUE LLEVÁS" if es else "LLEVAR ESTA", "listo" if es else str(d.ic), Vector2(0, 54), "" if es else "fuerte", 21)

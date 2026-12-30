@@ -35,7 +35,7 @@ Probado con un arma, un chaleco y una inyección inventados: 3.284 partidas guar
 
 | Orden | Qué hace |
 |---|---|
-| `servidor.py acreditar NICK 50000 w_ak47=1 eq_vest_4=1 --motivo "Para probar"` | dinero y cosas a una cuenta. Le llega al volver al menú, con un cartel. `XP=51000` suma experiencia (desde cero, nivel 25: todos los contratos abiertos) |
+| `servidor.py acreditar NICK 50000 w_ak47=1 eq_vest_4=1 --motivo "Para probar"` | dinero y cosas a una cuenta. Le llega al volver al menú, en la tarjeta de la portada. `XP=51000` suma experiencia (desde cero, nivel 25: todos los contratos abiertos) |
 | `servidor.py nivel NICK 25` | cambia el nivel directo en la ficha, sin regalo. Lo ve al volver a abrir el juego |
 | `servidor.py precio w_ak47 5000 --dias 3` · `precio w_ak47 -` | cambia un precio ya mismo, sin publicar · lo devuelve |
 | `servidor.py evento banco 24` · `evento banco 0` | evento para todos durante 24 horas · lo corta |
@@ -69,6 +69,8 @@ Los números están en `supabase/limites.json`. Se cambian ahí, se corre el pas
 
 Siete, en `supabase/limites.json`: DOBLE EXPERIENCIA, CARGAMENTO NEGRO, LLUVIA DE VALIJAS, TODO A OSCURAS, CACERÍA, ARSENAL ABIERTO y EL BANCO MUDA EL ORO. Uno de cada tres edificios, más o menos, tiene uno al azar: se ve en la pantalla de carga («ESTA VEZ»). Si se
 programa uno para todos, sale además en la portada con lo que le queda. Un evento nuevo es una fila más con datos que el juego ya entiende (`systems/modes/dia.gd › con_evento`).
+
+**El lugar del día** sale solo de la fecha (`_dia()`, reglas `dias.lugares` y `dias.donde`). Para elegirlo a mano: una fila en `nightfall_dias` con `{"lugar": ["negro", "t04_e"]}`. Al abrir la incursión, lo prometido de nivel 5 para arriba va en `botin` marcado con «L».
 
 ## 7. Seguridad
 

@@ -9,7 +9,7 @@
 		"gente_min": 7, "gente_max": 18, "prestamo": 45,
 		"evento": 0.35, "por_hora": 20
 	},
-	"botin": {"5": [1.0, 5.0], "6": [0.10, 0.9]},
+	"botin": {"5": [0.5, 3.0], "6": [0.05, 0.5]},
 	"eventos": [
 		{"id": "doble", "nombre": "DOBLE EXPERIENCIA", "texto": "Todo lo que hagas adentro enseña el doble.", "datos": {"xp": 2.0}, "peso": 1.0},
 		{"id": "negro", "nombre": "CARGAMENTO NEGRO", "texto": "Entró mercadería que no figura en ningún papel. Está bien guardada.", "datos": {"botin": 2.5}, "peso": 0.8},

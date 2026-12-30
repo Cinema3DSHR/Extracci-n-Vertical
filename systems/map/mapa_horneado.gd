@@ -82,7 +82,7 @@ func _cuerpo(cuerpos: Dictionary, capa: int, sup: String) -> StaticBody3D:
 	if not cuerpos.has(k):
 		var sb := StaticBody3D.new()
 		sb.name = "Col_" + k
-		sb.collision_layer = capa
+		sb.collision_layer = capa | (128 if capa == 2 else 0)      # 128: también frena a la cámara (rejas, barandas, vidrios)
 		sb.collision_mask = 0
 		sb.set_meta("surface", sup)
 		add_child(sb)

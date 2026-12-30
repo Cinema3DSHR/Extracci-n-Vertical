@@ -14,6 +14,7 @@ signal abrir(que: String)
 const K := preload("res://systems/ui/kit_ui.gd")
 const PREP := preload("res://systems/ui/preparar_incursion.gd")
 const GUARDADO := "user://menu.cfg"
+const ANUNCIO := preload("res://systems/ui/anuncio.gd")
 const MARGEN := 48.0
 const ANCHO := 400.0
 const PRAP := preload("res://systems/ui/bolsa_ui.gd")
@@ -182,7 +183,7 @@ func portada() -> void:
 	b.name = "Avisos"
 	b.pressed.connect(func(): _ver_avisos(p, av))
 	h.add_child(b)
-	if not av.is_empty():
+	if av.any(func(q): return q[1] != "anuncio"):
 		_pon(b, Punto.new(), Vector2(38, 7))
 	b = K.boton("", "ajustes", Vector2(56, 56))
 	b.pressed.connect(func(): abrir.emit("ajustes"))
@@ -233,6 +234,7 @@ func portada() -> void:
 	cr.offset_top = -17
 	cr.offset_left = 330
 	p.add_child(cr)
+	ANUNCIO.al_entrar(self)
 
 ## Botón con el icono arriba y el nombre abajo.
 func _alto(t: String, ic: String, tam: Vector2, lado: float, letra: int) -> Button:
@@ -257,6 +259,9 @@ static func _encargo_listo() -> bool:
 ## Lo que hay para hacer ahora mismo, de verdad: [texto, pantalla que lo resuelve]. Sin nada que avisar, la campana no lleva punto.
 func avisos() -> Array:
 	var l := []
+	var lu: Dictionary = ANUNCIO.DIA.hoy().get("lugar", {})
+	if not lu.is_empty():
+		l.append(["Hoy: %s en %s" % [str(lu.n).to_lower(), str(lu.donde).capitalize()], "anuncio"])
 	var r := preload("res://systems/modes/refugio.gd")
 	if r.hay_diario():
 		l.append(["El refugio juntó algo para vos", "refugio"])
@@ -295,7 +300,11 @@ func _ver_avisos(p: Control, l: Array) -> void:
 		x.add_child(K.texto("Todo al día.", 18, K.SUAVE, 500))
 	for q in l:
 		var b := K.boton(q[0], "adelante", Vector2(340, 48), "", 17)
-		b.pressed.connect(func(): abrir.emit(q[1]))
+		b.pressed.connect(func():
+			if q[1] == "anuncio":
+				ANUNCIO.mostrar(self)
+			else:
+				abrir.emit(q[1]))
 		x.add_child(b)
 
 static func _refugio_listo() -> bool:

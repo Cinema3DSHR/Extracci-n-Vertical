@@ -401,6 +401,10 @@ func _aprobada(c: Dictionary) -> bool:
 
 func _rapidas() -> void:
 	var o = m.menu.ops
+	var an = m.menu.get_node_or_null("Anuncio")                 # la tarjeta del día tapa la portada hasta que se cierra
+	if an != null:
+		an.cerrar()
+		await _w(20)
 	await _tocar(_de(m.menu._pag, func(b): return b.get("tit") == "PARTIDAS RÁPIDAS")[0])
 	var e = m.menu._elegir
 	ok(m.menu._en == "elegir" and e.etapa == 0, "PARTIDAS RÁPIDAS empieza por el MODO")

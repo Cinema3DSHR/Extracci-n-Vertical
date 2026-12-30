@@ -65,7 +65,11 @@ begin
 	assert (public.abrir_incursion(0, 0) ->> 'por') = 'conflicto', 'sin lo último subido no se abre';
 	select save_rev into rev from public.profiles where id = u;
 	assert (public.abrir_incursion(rev, 3) ->> 'por') = 'nivel', 'un contrato que no se ganó';
+	assert jsonb_array_length(public._dia() -> 'lugar') = 2 and public._regla('dias') -> 'donde' ? (public._dia() -> 'lugar' ->> 1), 'el lugar del día';
+	insert into public.nightfall_dias (dia, datos) values ((now() at time zone 'utc')::date, '{"id": "oro", "lugar": ["negro", "t04_e"]}') on conflict (dia) do update set datos = excluded.datos;
 	r := public.abrir_incursion(rev, 0);
+	assert (select count(*) from jsonb_array_elements(r -> 'botin') bb where bb ->> 2 = 'L' and (bb ->> 0) in ('eq_helmet_8', 'eq_vest_6', 'eq_cuello_3', 'eq_cara_7', 'eq_pack_8', 'pz_negra')) = 1, 'lo prometido va marcado: ' || (r -> 'botin')::text;
+	delete from public.nightfall_dias;
 	inc := (r ->> 'id')::uuid; n := jsonb_array_length(r -> 'rivales');
 	assert (r ->> 'ok')::boolean and n = 45 and (r ->> 'gente')::int between 7 and 18, 'abre: ' || (r - 'rivales')::text;
 	assert (select count(*) from public.npc where incursion = inc and estado = 'EN_INCURSION') = 45, 'los rivales quedan reservados';

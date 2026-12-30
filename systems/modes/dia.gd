@@ -21,6 +21,32 @@ const DIAS := [
 const PEDIDOS := [["cuadro", 1, 2.2], ["reloj", 3, 2.0], ["joyas", 1, 2.0], ["documentos", 3, 2.2], ["hard_drive", 2, 2.2], ["oro_lingote", 1, 1.6], ["muestra", 1, 2.4], ["servidor_nucleo", 1, 2.0],
 	["maletin", 1, 1.5], ["camara", 2, 2.5], ["notebook", 2, 2.2], ["billetera", 1, 2.0], ["placa_video", 1, 2.2], ["whisky", 3, 3.0], ["prototipo", 1, 1.5]]
 
+## EL LUGAR DEL DÍA (dueño 30/12/2026: «hoy equipo negro… en el casino, por ejemplo, o planta tanto»): qué clase de equipo hay HOY y en qué parte del edificio. Es cierto
+## siempre: está escondido en los muebles de ese lugar (botin.gd › destacar). `de`: lo que puede ser, y eso con cuenta lo pone el servidor (nivel 5 para arriba); sin `de`, lo arma el juego.
+const LUGARES := [
+	{"id": "negro", "n": "EQUIPO NEGRO", "t": "Hay una pieza de clase NEGRA escondida en un mueble.", "nv": 6, "k": 1, "de": ["eq_helmet_8", "eq_vest_6", "eq_cuello_3", "eq_cara_7", "eq_pack_8", "pz_negra"]},
+	{"id": "nivel4", "n": "EQUIPO NIVEL 4", "t": "Cuatro piezas de protección nivel 4, repartidas en los muebles.", "nv": 4, "k": 4},
+	{"id": "armas", "n": "FUSILES ARMADOS", "t": "Tres fusiles con piezas de las buenas.", "nv": 4, "k": 3},
+	{"id": "piezas", "n": "PIEZAS NIVEL 5", "t": "Dos piezas de arma nivel 5 en algún cajón.", "nv": 5, "k": 2, "de": ["pz_mira_term", "pz_silenciador_q", "pz_kit_veil"]},
+	{"id": "balas", "n": "MUNICIÓN PERFORANTE", "t": "Cinco lotes de balas perforantes, de las que atraviesan placas.", "nv": 4, "k": 5}]
+const DONDE := ["t04_e", "t25_o", "banco", "t15_e", "t25_e", "t24_o", "subte", "electronica", "laboratorio", "cine", "super", "galeria_o", "t02_o", "t07_o", "t10_o", "t12_o", "t14_o", "t17_o", "t18_e", "t21_e"]
+static var _sect := {}
+
+## {id, n, t, nv, k, de, en: sector, donde: "CASINO", piso: "PISO 4"}
+static func _lugar(id: String, en: String) -> Dictionary:
+	var r := {}
+	for q in LUGARES:
+		if q.id == id:
+			r = q.duplicate(true)
+	if r.is_empty() or not en in DONDE:
+		return {}
+	if _sect.is_empty():
+		for s in JSON.parse_string(FileAccess.get_file_as_string("res://data/mundo.json")).sectores:
+			_sect[str(s.id)] = [str(s.nombre).get_slice(" · ", 0), int(s.nivel)]
+	var nv: int = _sect[en][1]
+	r.merge({"en": en, "donde": _sect[en][0], "piso": "PISO %d" % nv if nv > 0 else ("PLANTA BAJA" if nv == 0 else "SUBSUELO %d" % -nv)})
+	return r
+
 static var _d := {}
 
 static func fecha() -> String:
@@ -45,6 +71,7 @@ static func hoy() -> Dictionary:
 	var h := absi(hash("nightfall " + fecha()))
 	var r: Dictionary = DIAS[h % DIAS.size()].duplicate(true)
 	r.pedido = PEDIDOS[(h / 97) % PEDIDOS.size()].duplicate()
+	r.lugar = _lugar(LUGARES[(h / 11) % LUGARES.size()].id, DONDE[(h / 1013) % DONDE.size()])
 	var s = g.get("servidor")
 	if s is Dictionary:
 		r = _del_servidor(s, r)
@@ -58,6 +85,9 @@ static func _del_servidor(s: Dictionary, base: Dictionary) -> Dictionary:
 		if q.id == str(s.get("id", "")):
 			r = q.duplicate(true)
 			r.pedido = base.pedido
+			r.lugar = base.get("lugar", {})
+	if s.get("lugar") is Array and s.lugar.size() == 2 and not _lugar(str(s.lugar[0]), str(s.lugar[1])).is_empty():
+		r.lugar = _lugar(str(s.lugar[0]), str(s.lugar[1]))
 	for k in ["n", "t"]:
 		if s.get(k) is String and str(s[k]).strip_edges() != "":
 			r[k] = str(s[k]).left(28 if k == "n" else 110)
@@ -90,7 +120,7 @@ static func con_evento(r: Dictionary, e) -> Dictionary:
 		if k == "peso":
 			for p in x.peso:
 				o.peso[p] = maxf(float(o.peso.get(p, 1.0)), float(x.peso[p]))
-		elif not k in ["n", "t", "pedido"]:
+		elif not k in ["n", "t", "pedido", "lugar"]:
 			o[k] = x[k]
 	return o
 

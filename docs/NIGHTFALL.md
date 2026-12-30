@@ -53,6 +53,8 @@ Los rivales no entran todos juntos: algo más de la mitad ya anda adentro, otros
 * **Sucesos** (`systems/modes/sucesos.gd`), nunca dos partidas iguales: valijas con dinero que todos ven caer, alarmas, ascensor fuera de servicio, cortes de luz, teléfonos.
 * **La voz se corre:** tres marcas al lado del dinero. Cuanto más vale lo que llevás, más seguido alguien sabe por dónde andás. A oscuras, agachado y en silencio, te pierden.
 * **El día de la torre y el pedido del día** (`systems/modes/dia.gd`): diez días distintos y quince pedidos. Los puede mandar el servidor; sin red salen de la fecha (`docs/ONLINE.md`).
+* **El lugar del día** (`dia.gd › LUGARES`, `DONDE`; `botin.gd › destacar`): qué clase de equipo hay hoy y en qué parte. Lo dice la tarjeta al entrar (`systems/ui/anuncio.gd`). Un lugar nuevo = su id en `DONDE` y su foto en `anuncio.gd › FOTO`; después, `tests/catalogo.tscn -- escribir` y subir el catálogo. Prueba: `tests/anuncio.tscn`.
+* **Lo premium está en los rivales** (0.99.37), no en los cajones: en los muebles comunes la suerte vale un tercio y no sale nada de nivel 5 para arriba. Lo bueno, en caídos, cajas de armas, fuertes, militares, bóvedas y el lugar del día.
 
 ## 5. Lo que llevás (`systems/inventory/rejilla.gd`, `systems/torre/llevar.gd`)
 * **Se prepara antes de entrar** (0.99.7): contrato → PREPARAR EQUIPO (se toca el arma o la prenda y ahí está todo lo de eso) → LISTO → avisos con botón para corregir → adentro. `stash_screen.gd`, `cargadores_ui.gd`, `avisos_salida.gd`.
@@ -141,6 +143,7 @@ adrenalina, estamina y placa de repuesto. **El cuello** sangra siempre y sólo l
 
 ## 9. Se asoma solo (`systems/core/c90_game.gd`)
 Dos o tres pasos lentos de costado y el operador se inclina para ese lado; con una esquina al lado, con uno alcanza. No lo hace al avanzar ni corriendo. Se puede inclinar a mano como siempre.
+**A cubierto** (3.ª persona, `systems/actor/cubierta.gd`): contra una pared, agachado o quieto de pie, le da la espalda y camina de costado con el arma baja; ahí sólo se inclina en una esquina. Fotos: `tests/cubierta_shots.tscn`.
 
 ## 10. Cómo se hace o se cambia un módulo
 1. `cd tools/mapas && python3 torre.py [módulo…]` → `assets/mapas/nf_<módulo>/mapa.json`. Los muebles salen de `muebles.py`, `kit.py` y `modelos.json`.
@@ -168,5 +171,6 @@ el pasillo · tráiler · jugar con gente de verdad.
 * **Informe**: `informe.gd › anotar` escucha `damaged` del jugador; `armar` elige un solo consejo.
 
 ## Habilidades, especialidades y promedio (0.99.17)
+* **0.99.37:** correr a fondo es el joystick pasado del borde (`touch_stick.gd › pasado` → `c90_actor._cansa`); VELOZ no tiene botón. El RADAR se dibuja en el mapa chico (`sentidos_hud.gd › radar`). **Nunca preguntar `actor.visible` para saber si alguien está:** lo apaga la cámara con los que no ves. Prueba `tests/habilidades.tscn`; fotos `tests/especial_shots.tscn`.
 Lo que mejora el operador (`docs/CHANGELOG.md` 0.99.17) vale acá y en las partidas rápidas. En la extracción la especialidad MÉDICO cierra hemorragias pero no sube la vida, y CARGA da más experiencia por salir con la mochila llena. El nivel de los
 rivales sale del promedio de bajas en extracción; el de las rápidas no lo toca.

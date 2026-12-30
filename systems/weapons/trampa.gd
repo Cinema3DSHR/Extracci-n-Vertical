@@ -1,6 +1,6 @@
 extends Node3D
 ## TRAMPA CON CABLE (especialidad TRAMPERO, jugador y rivales): una carga chica en el piso con un cable que cruza el paso. Salta con el que lo cruza caminando o
-## corriendo; agachado o despacito se lo pasa por arriba sin tocarlo. Los del mismo grupo saben dónde está. Una lucecita la delata: verde la tuya, roja la ajena.
+## corriendo; agachado se lo pasa por arriba sin tocarlo. En una puerta se acomoda sola, cruzada en el paso. Los del mismo grupo saben dónde está. Una lucecita la delata: verde la tuya, roja la ajena.
 ## No usa cuerpos ni áreas: mira diez veces por segundo quién anda cerca. Sin class_name (paquete de código).
 
 const EQUIPO := preload("res://systems/actor/equipo.gd")
@@ -32,7 +32,11 @@ static func poner(a) -> String:
 	var pecho: Vector3 = a.global_position + Vector3(0, 0.8, 0)
 	var sp: PhysicsDirectSpaceState3D = a.get_world_3d().direct_space_state
 	var p := pecho + fw * 0.75
-	if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(pecho, p + fw * 0.15, 1 | 16)).is_empty():
+	var u := _puerta(a, fw)
+	if not u.is_empty():
+		p = Vector3(u[0].x, pecho.y, u[0].z)
+		fw = u[1]
+	elif not sp.intersect_ray(PhysicsRayQueryParameters3D.create(pecho, p + fw * 0.15, 1 | 16)).is_empty():
 		return "No hay lugar para la trampa"
 	var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -1.5, 0), 1 | 16))
 	if h.is_empty() or (h.normal as Vector3).y < 0.8:
@@ -50,6 +54,27 @@ static func poner(a) -> String:
 		v.queue_free()
 	a.mej.trampas.append(t)
 	return ""
+
+## La puerta que tiene adelante (a menos de 2 m): [dónde va la trampa, para dónde mira]. Queda 40 cm de este lado del marco y centrada; [] = ninguna.
+static func _puerta(a, fw: Vector3) -> Array:
+	var m = a.get_tree().get_first_node_in_group("mapa")
+	if m == null or not m.has_method("inst_en"):
+		return []
+	var mejor := []
+	var cerca := 2.0
+	for s in m.planta(m.piso_en(a.global_position)):
+		for v in s.vivas:
+			var d: Vector3 = v.p - a.global_position
+			if absf(d.y) > 1.2:
+				continue
+			d.y = 0.0
+			if d.length() < cerca and (d.length() < 0.6 or d.normalized().dot(fw) > 0.6):
+				cerca = d.length()
+				var n := Vector3.BACK if str(v.ori) == "h" else Vector3.RIGHT      # la que cruza la hoja
+				if n.dot(d) < 0.0:
+					n = -n
+				mejor = [v.p - n * 0.4, n]
+	return mejor
 
 func _enter_tree() -> void:
 	puestas.append(self)
@@ -123,19 +148,19 @@ func _process(dt: float) -> void:
 		return
 	_t = 0.1
 	for a in get_tree().get_nodes_in_group("actors"):
-		if a == de or not is_instance_valid(a) or a.is_dead() or not a.visible or (equipo != 0 and a.team == equipo):
+		if a == de or not is_instance_valid(a) or a.is_dead() or (equipo != 0 and a.team == equipo):
 			continue
 		var d: Vector3 = a.global_position - global_position
 		if absf(d.y) > 0.9 or d.length_squared() > 9.0:
 			continue
 		if not a.is_player and not _pasan.has(a):                 # un rival a veces la ve a tiempo: más, cuanto más sabe
-			_pasan[a] = randf() < 0.10 + 0.05 * (a.mej.n if a.mej.esp in ["trampero", "radar", "escucha"] else a.mej.n * 0.5)
+			_pasan[a] = randf() < 0.05 + 0.03 * (a.mej.n if a.mej.esp in ["trampero", "radar", "escucha"] else a.mej.n * 0.4)
 		if _pasan.get(a, false):
 			continue
 		var x := d.dot(global_basis.x)
 		if x < -_izq - 0.15 or x > _der + 0.15 or absf(d.dot(global_basis.z)) > FONDO:
 			continue
-		if a.crouching or a.gait == "sneak" or not ESP.se_mueve(a, 0.9):
+		if a.crouching or not ESP.se_mueve(a, 0.3):
 			continue
 		explota()
 		return

@@ -524,6 +524,9 @@ begin
 	d := coalesce(d, jsonb_build_object('id', r -> 'ids' ->> (k % jsonb_array_length(r -> 'ids'))));
 	x := coalesce(d -> 'pedido', r -> 'pedidos' -> (k / 97 % jsonb_array_length(r -> 'pedidos')));
 	select max(rinde) into v from public.catalogo where id = x ->> 0;                       -- [qué, cuántos, veces que paga, cuánto de más por uno]
+	if r ? 'lugares' and not d ? 'lugar' then                                              -- el lugar del día: [qué clase de equipo, en qué sector]
+		d := d || jsonb_build_object('lugar', jsonb_build_array(r -> 'lugares' -> (k / 11 % jsonb_array_length(r -> 'lugares')) -> 0, r -> 'donde' -> (k / 1013 % jsonb_array_length(r -> 'donde'))));
+	end if;
 	return d || jsonb_build_object('dia', to_char(f, 'YYYY-MM-DD'), 'pedido', jsonb_build_array(x -> 0, x -> 1, x -> 2, round(coalesce(v, 0) * least(greatest((x ->> 2)::numeric, 1.1), 3) / 10) * 10 + 10));
 end $$;
 create or replace function public.nightfall_dia() returns jsonb language sql stable security definer set search_path = public, pg_temp as $$ select public._dia(); $$;
@@ -566,6 +569,13 @@ begin
 	for r in select key::int nv, value v from jsonb_each(public._regla('botin')) loop
 		k := floor(((r.v ->> 0)::numeric + ((r.v ->> 1)::numeric - (r.v ->> 0)::numeric) * p_contrato / 5.0) * v_veces + random())::int;
 		for q in select id from public.catalogo where cae and activo and usd is null and rareza = r.nv order by random() limit k loop bot := bot || jsonb_build_array(jsonb_build_array(q.id, 1)); end loop;
+	end loop;
+
+	-- lo prometido en el lugar del día (de nivel 5 para arriba): marcado con «L» para que el juego lo ponga ahí
+	for q in select x.v -> 1 as cuantos, x.v -> 2 as de from jsonb_array_elements(public._regla('dias') -> 'lugares') x(v) where x.v -> 0 = public._dia() -> 'lugar' -> 0 loop
+		for r in select e.id from jsonb_array_elements_text(q.de) e(id) join public.catalogo ca on ca.id = e.id and ca.activo order by random() limit (q.cuantos #>> '{}')::int loop
+			bot := bot || jsonb_build_array(jsonb_build_array(r.id, 1, 'L'));
+		end loop;
 	end loop;
 
 	insert into public.incursiones (user_id, contrato, gente, botin, debe, prestado, evento, vence)

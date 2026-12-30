@@ -93,6 +93,7 @@ func _ready() -> void:
 	touch_mode = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() or OS.has_feature("web_android")
 	left_stick = TouchStick.new()
 	left_stick.key = "stick_l"
+	left_stick.doble = true
 	add_child(left_stick)
 	right_stick = TouchStick.new()
 	right_stick.key = "stick_r"
@@ -192,6 +193,7 @@ func _ver_botones() -> void:
 			"heal": v = on and player != null and (player._pick_medical() != "" or (not Injuries.real and player.inventory.count("inj_life") > 0))
 			"pack": v = on and con_mochila
 			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
+			"spec": v = v and (player == null or player.mej.esp != "veloz")      # el VELOZ no tiene botón: es el joystick
 			"grenade2": v = on and player != null and _granadas().size() > (1 if buttons.grenade.visible else 0)
 			"ctx", "ctx2", "linterna", "visor", "laser", "mira2": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
 		var b: TouchButton = buttons[n]
@@ -339,6 +341,7 @@ func _process(delta: float) -> void:
 	var sp: TouchButton = buttons.spec
 	var de: Dictionary = ESP.DEFS.get(player.mej.esp, ESP.DEFS.radar)
 	var va: bool = player.mej.prendida()                 # prendida: ámbar, con lo que le queda; después, apagado, con lo que falta
+	left_stick.aire = -1.0 if player._sin_aire else player.aire
 	sp.poner(de.ic, de.ley)
 	marcar("spec", va)
 	sp.cuenta(str(int(ceil(player.mej.activa))) if va else (str(int(ceil(player.spec_cd))) if player.spec_cd > 0.0 else ""))
@@ -423,7 +426,7 @@ func _draw() -> void:
 	K.pinta_icono(self, "curar", Vector2(cx - 92, y - 11), 20, Color(cv, 0.9))
 	K.bloque(self, Rect2(cx - 164, y + 8, 140, 4), Color(0, 0, 0, 0.55))
 	K.bloque(self, Rect2(cx - 164 + 140 * (1.0 - v), y + 8, 140 * v, 4), cv)
-	if player.has_meta("cansa") and (player.aire < 0.99 or player.estamina_t > 0.0):      # el aire: una línea fina debajo de la vida, sólo cuando corriste
+	if player.aire < 0.99 or player.estamina_t > 0.0:      # el aire: una línea fina debajo de la vida, sólo cuando te estiraste a fondo
 		var ai: float = player.aire if player.estamina_t <= 0.0 else player.estamina_t / 90.0
 		K.bloque(self, Rect2(cx - 164, y + 15, 140, 3), Color(0, 0, 0, 0.5))
 		K.bloque(self, Rect2(cx - 164 + 140 * (1.0 - ai), y + 15, 140 * ai, 3), K.AZUL if player.estamina_t > 0.0 else (K.ROJO if player._sin_aire else K.SUAVE))

@@ -8,12 +8,12 @@ PORT=$((20000 + RANDOM % 20000))
 cd "$(dirname "$0")/.."
 T=$(mktemp -d); mkdir -p "$T/srv" "$T/home"
 cp scenes/main.gd "$T/main.bak"; cp boot/local_version.json "$T/lv.bak"
-trap 'cp "$T/main.bak" scenes/main.gd; cp "$T/lv.bak" boot/local_version.json; kill $SRV 2>/dev/null' EXIT
+trap 'cp "$T/main.bak" scenes/main.gd; cp "$T/lv.bak" boot/local_version.json; kill $SRV 2>/dev/null; rm -rf "$T"' EXIT
 echo '{"apk": 5}' > boot/local_version.json
-cp data/gear.json "$T/gear.bak"; trap 'cp "$T/main.bak" scenes/main.gd; cp "$T/lv.bak" boot/local_version.json; cp "$T/gear.bak" data/gear.json; kill $SRV 2>/dev/null' EXIT
+cp data/gear.json "$T/gear.bak"; trap 'cp "$T/main.bak" scenes/main.gd; cp "$T/lv.bak" boot/local_version.json; cp "$T/gear.bak" data/gear.json; kill $SRV 2>/dev/null; rm -rf "$T"' EXIT
 python3 -c "
 import json; g = json.load(open('data/gear.json')); g.pop('vest_2'); [v.pop('malla', 0) for v in g.values() if isinstance(v, dict)]; json.dump(g, open('data/gear.json', 'w'))"
-O=systems/render/oliver.gdshader; cp $O "$T/ropa.bak"; trap 'cp "$T/main.bak" scenes/main.gd; cp "$T/lv.bak" boot/local_version.json; cp "$T/gear.bak" data/gear.json; cp "$T/ropa.bak" systems/render/oliver.gdshader; kill $SRV 2>/dev/null' EXIT
+O=systems/render/oliver.gdshader; cp $O "$T/ropa.bak"; trap 'cp "$T/main.bak" scenes/main.gd; cp "$T/lv.bak" boot/local_version.json; cp "$T/gear.bak" data/gear.json; cp "$T/ropa.bak" systems/render/oliver.gdshader; kill $SRV 2>/dev/null; rm -rf "$T"' EXIT
 sed -i 's/uniform int pal\[36\];/uniform int pal[34];/' $O; cmp -s $O "$T/ropa.bak" && { echo "FALLA: oliver.gdshader ya no dice pal[36]; poner acá la diferencia nueva"; exit 1; }      # la APK instalada trae el dibujo de ropa de antes
 godot --headless --path . --export-pack "Android" "$T/base.pck" >/dev/null 2>&1
 cp "$T/gear.bak" data/gear.json; cp "$T/ropa.bak" $O

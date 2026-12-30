@@ -222,7 +222,7 @@ func _reglas(lim: Dictionary) -> Dictionary:
 	return {"limites": l, "botin": lim.botin, "xp": x, "encargos": enc, "contratos": PLAN.MERIDIANO.map(func(q): return [q[0], q[2], q[3], q[4], q[5]]),
 		"diario": REFUGIO.DIARIO.map(func(q): return ceili(_vale(q))),
 		"basicas": LLEVAR.BASICAS.map(func(w): return "w_" + w) + EQUIPO.FIJAS.values().map(func(i): return "eq_" + str(i)) + ["eq_pack_1"],
-		"dias": {"ids": DIA.DIAS.map(func(q): return q.id), "pedidos": DIA.PEDIDOS},
+		"dias": {"ids": DIA.DIAS.map(func(q): return q.id), "pedidos": DIA.PEDIDOS, "lugares": DIA.LUGARES.map(func(q): return [q.id, q.k, q.get("de", [])]), "donde": DIA.DONDE},
 		"inicio": {"cr": Profile.START_CREDITS, "xp": 0, "save": EN_LINEA.perfil_nuevo()}}
 
 # ------------------------------------------------------------------------------------------------ que las cuentas cierren

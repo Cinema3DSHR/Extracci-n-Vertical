@@ -644,27 +644,7 @@ class Plano extends Control:
 		var o := size * Vector2(0.5, 0.62)
 		C.bloque(self, Rect2(Vector2.ZERO, size), Color(C.NOCHE, 0.66))
 		draw_set_transform_matrix(Transform2D(-yaw, Vector2(k, k), 0.0, o) * Transform2D(0.0, Vector2(-c.x, -c.z)))
-		var cerca := Rect2(c.x - M * 1.3, c.z - M * 1.3, M * 2.6, M * 2.6)
-		for s in t.planta(t.piso_en(c)):
-			if s.lejos(c) > M * 1.5:
-				continue
-			for i in s.mod.ambientes.size():
-				var a: Array = s.mod.ambientes[i]
-				if s.alto > 1 and absf(s.xf.origin.y + a[4] - c.y) > 1.6:      # el otro piso de una doble altura
-					continue
-				var e0: Vector3 = s.xf * Vector3(a[0], 0, a[1])
-				var e1: Vector3 = s.xf * Vector3(a[2], 0, a[3])
-				var r := Rect2(minf(e0.x, e1.x), minf(e0.z, e1.z), a[2] - a[0], a[3] - a[1])
-				var esc: bool = str(a[6]).begins_with("Escalera") or str(a[6]).begins_with("Ascensor")
-				if not cerca.intersects(r):
-					continue
-				C.bloque(self, r, Color(1.0, 0.66, 0.2, 0.55) if esc else Color(0.55, 0.64, 0.74, lerpf(0.14, 0.46, s.luz[i].w)))
-				C.marco(self, r, Color(0.93, 0.95, 0.97, 0.55), 0.14)
-			for v in s.vivas:
-				var e := Vector2(0.55, 0.15) if str(v.ori) == "h" else Vector2(0.15, 0.55)
-				var q := Vector2(v.p.x, v.p.z)
-				if cerca.has_point(q):
-					C.bloque(self, Rect2(q - e, e * 2.0), C.ROJO if v.has("llave") and not v.abierta else (C.NOCHE if v.abierta else C.TEXTO))
+		SENTIDOS.cuartos(self, t, c, M)
 		for q in h.p.botin.sueltos:
 			if q.k == t.piso_en(c) and not (q.items is Array and q.items.is_empty()):
 				C.disco(self, Vector2(q.p.x, q.p.z), 0.4, C.FUERTE)
@@ -674,3 +654,4 @@ class Plano extends Control:
 		draw_set_transform_matrix(Transform2D())
 		C.figura(self, "_flecha", Rect2(o - Vector2(8, 8), Vector2(16, 16)), C.FUERTE)
 		C.marco(self, Rect2(Vector2.ZERO, size), C.LINEA)
+		SENTIDOS.radar(self, yo.a, o, yaw, k)

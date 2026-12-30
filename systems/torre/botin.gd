@@ -91,18 +91,72 @@ func repartir(l: Array) -> void:
 			if NEGRO_EN.has(c.t):
 				donde.append(c)
 	for x in l:
+		if x is Array and x.size() > 2 and str(x[2]) == "L":      # lo del lugar del día va allá
+			_deldia.append(str(x[0]))
+			continue
 		if donde.is_empty() or not x is Array or not (Inventory.defs().has(str(x[0])) or str(x[0]) == "pz_" + PZ.NEGRA):
 			continue
 		var c = donde[rng.randi() % donde.size()]
 		donde.erase(c)
-		llenar(c)
-		var id := str(x[0])
-		if id == "pz_" + PZ.NEGRA:                              # no es una pieza suelta: es un arma entera
-			var w := arma(1.0)
-			c.items.push_front([PZ.id_arma(w, PZ.limpias(w, {}).merged({"edicion": PZ.NEGRA}, true)), 1])
+		_meter(c, str(x[0]))
+
+func _meter(c: Dictionary, id: String) -> void:
+	llenar(c)
+	if id == "pz_" + PZ.NEGRA:                              # no es una pieza suelta: es un arma entera
+		var w := arma(1.0)
+		c.items.push_front([PZ.id_arma(w, PZ.limpias(w, {}).merged({"edicion": PZ.NEGRA}, true)), 1])
+		return
+	var g := id.substr(3)
+	c.items.push_front([id, 1, roundf(float(Gear.def(g).get("dur", 0)) * rng.randf_range(0.7, 1.0)), EQUIPO.color_al_azar(rng)] if id.begins_with("eq_") else [id, 1])
+
+## EL LUGAR DEL DÍA (systems/modes/dia.gd › LUGARES): lo prometido, en muebles distintos de ese sector y nunca detrás de una tarjeta.
+var _deldia: Array = []            ## lo que mandó el servidor para ese lugar
+var del_lugar: Array = []          ## los muebles elegidos (los mira la prueba)
+func destacar(l: Dictionary) -> void:
+	var s = torre._por.get(str(l.get("en", ""))) if torre.get("_por") != null else null
+	if s == null:
+		return
+	var donde: Array = s.botines.filter(func(c): return (c.t in LLENOS or c.t in ESCONDITES) and not en_llave(c))
+	if donde.size() < int(l.k) * 2:                                 # un lugar con pocos cajones: en cualquier mueble
+		donde = s.botines.filter(func(c): return not c.t in ["tacho", "expendedora", "horno"] and not en_llave(c))
+	var van: Array = _deldia
+	if l.has("de") and lista == null:                              # sin cuenta: lo elige el juego
+		van = []
+		for i in int(l.k):
+			van.append(l.de[rng.randi() % l.de.size()])
+	elif not l.has("de"):
+		van = range(int(l.k)).map(func(_i): return "")
+	for id in van:
+		if donde.is_empty():
+			return
+		var c = donde[rng.randi() % donde.size()]
+		donde.erase(c)
+		del_lugar.append(c)
+		if str(id) != "":
+			_meter(c, str(id))
 			continue
-		var g := id.substr(3)
-		c.items.push_front([id, 1, roundf(float(Gear.def(g).get("dur", 0)) * rng.randf_range(0.7, 1.0)), EQUIPO.color_al_azar(rng)] if id.begins_with("eq_") else [id, 1])
+		llenar(c)
+		match str(l.id):
+			"nivel4":
+				var g: Array = equipos().filter(func(i): return int(Gear.def(i).lvl) == 4 and str(Gear.def(i).kind) in ["helmet", "vest", "cuello", "cara", "ingle"])
+				_meter(c, "eq_" + str(g[rng.randi() % g.size()]))
+			"armas":
+				var w := ""
+				var va := {}
+				for _k in 14:                                       # la mejor armada de varias
+					var o := arma(1.0)
+					var pz: Dictionary = PZ.al_azar(o, 0.8, rng)
+					for z in pz.keys():
+						if int(PZ.ficha(str(pz[z])).get("tier", 1)) >= DE_LISTA:
+							pz.erase(z)
+					pz = PZ.limpias(o, pz)
+					if w == "" or pz.size() > va.size():
+						w = o
+						va = pz
+				c.items.push_front([PZ.id_arma(w, va), 1])
+			"balas":
+				var k := "ammo_%s_ap" % municion[rng.randi() % municion.size()] if not municion.is_empty() else ""
+				c.items.push_front([k if Inventory.defs().has(k) else "ammo_556_ap", 2])
 
 const ESCONDITES := ["escritorio", "comoda", "caja_fuerte", "archivador", "ropero", "casillero", "valija", "biblioteca", "computadora"]
 func _esconder(id: String, sirve: Callable) -> void:
@@ -157,6 +211,7 @@ func llenar(c: Dictionary) -> Array:
 	if out.is_empty() and rng.randf() > float(c.inst.mod.d.get("lleno", 1.0)) and not c.t in LLENOS and not c.inst.has_meta("premio"):      # la torre amueblada tiene el doble de cajones, no el doble de botín
 		c.items = []
 		return c.items
+	_comun = not NEGRO_EN.has(c.t)
 	var n := rng.randi_range(int(m.r[0]), int(m.r[1])) + (1 if rng.randf() < (mult * float(dia.mult) - 1.0) * 0.3 + (float(dia.mult) - 1.0) else 0)
 	for _i in n:
 		var x := rng.randf() * total
@@ -166,6 +221,7 @@ func llenar(c: Dictionary) -> Array:
 				var e: Array = m.l[j]
 				_sumar(out, str(e[0]), rng.randi_range(int(e[2]), int(e[3])), al)
 				break
+	_comun = false
 	if lista == null and rng.randf() < float(NEGRO_EN.get(c.t, 0.0)) * mult + (0.14 if c.inst.get_meta("premio", false) and not c.inst.has_meta("negro") else 0.0):
 		out.push_front(negro(al))
 	if c.inst.has_meta("premio"):
@@ -174,8 +230,11 @@ func llenar(c: Dictionary) -> Array:
 	return out
 
 ## De 0 a 1: qué tan bueno puede ser lo que aparece acá (piso alto y contrato difícil).
+## En un cajón cualquiera, bastante menos (dueño 30/12/2026: «en vez de meter mucho equipo premium, hay que regular eso»): lo bueno lo llevan los rivales, está en las
+## cajas de armas, fuertes y bóvedas, y en el lugar del día.
+var _comun := false
 func suerte(al: float) -> float:
-	return clampf(al * 0.45 + (mult - 1.0) * 0.36, 0.0, 1.0)
+	return clampf(al * 0.45 + (mult - 1.0) * 0.36, 0.0, 1.0) * (0.35 if _comun else 1.0)
 
 func _sumar(out: Array, id: String, n: int, al: float) -> void:
 	match id:
@@ -228,8 +287,10 @@ static func equipos() -> Array:
 ## Cada nivel de más es bastante más raro; la suerte achica la diferencia.
 const DE_LISTA := 5                 ## desde qué nivel decide el servidor
 func _peso(k: float, nv: int, s: float) -> float:
-	if lista != null and nv >= DE_LISTA:
+	if (lista != null or _comun) and nv >= DE_LISTA:
 		return 0.0
+	if _comun and nv == 4:
+		return pow(k, 3.0) * 0.4
 	return pow(k, nv - 1.0) if nv < 6 else 0.010 * (0.2 + s)       # clase NEGRA: casi nunca
 ## Clase NEGRA (nivel VI): un arma cualquiera armada a mano, equipo OBSIDIANA o una de las dos piezas de colección.
 func negro(al: float) -> Array:

@@ -10781,12 +10781,12 @@
 		],
 		"botin": {
 			"5": [
-				1.0,
-				5.0
+				0.5,
+				3.0
 			],
 			"6": [
-				0.1,
-				0.9
+				0.05,
+				0.5
 			]
 		},
 		"contratos": [
@@ -10840,6 +10840,28 @@
 			504
 		],
 		"dias": {
+			"donde": [
+				"t04_e",
+				"t25_o",
+				"banco",
+				"t15_e",
+				"t25_e",
+				"t24_o",
+				"subte",
+				"electronica",
+				"laboratorio",
+				"cine",
+				"super",
+				"galeria_o",
+				"t02_o",
+				"t07_o",
+				"t10_o",
+				"t12_o",
+				"t14_o",
+				"t17_o",
+				"t18_e",
+				"t21_e"
+			],
 			"ids": [
 				"cobro",
 				"mudanza",
@@ -10851,6 +10873,44 @@
 				"datos",
 				"clinica",
 				"buscados"
+			],
+			"lugares": [
+				[
+					"negro",
+					1,
+					[
+						"eq_helmet_8",
+						"eq_vest_6",
+						"eq_cuello_3",
+						"eq_cara_7",
+						"eq_pack_8",
+						"pz_negra"
+					]
+				],
+				[
+					"nivel4",
+					4,
+					[]
+				],
+				[
+					"armas",
+					3,
+					[]
+				],
+				[
+					"piezas",
+					2,
+					[
+						"pz_mira_term",
+						"pz_silenciador_q",
+						"pz_kit_veil"
+					]
+				],
+				[
+					"balas",
+					5,
+					[]
+				]
 			],
 			"pedidos": [
 				[
@@ -11233,5 +11293,5 @@
 			"step": 150.0
 		}
 	},
-	"version": "4e4223635a70"
+	"version": "505fcdb434de"
 }

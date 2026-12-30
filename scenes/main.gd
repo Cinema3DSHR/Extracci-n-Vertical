@@ -143,33 +143,41 @@ func _conectar_cuenta() -> void:
 	else:
 		await Online.entrada()
 
-## Lo que dice el servidor (un regalo, que no aceptó algo, un logro): arriba, unos segundos, en cualquier pantalla.
+## Lo que dice el servidor (que no aceptó algo, un logro): un cartelito abajo, de a uno, que se va solo en 3 segundos o apenas se lo toca (dueño 30/12/2026: el de arriba
+## «tardó como un minuto… es molesto porque justo estaba preparando el equipo»). Los regalos van en la tarjeta de la portada (systems/ui/anuncio.gd).
 var _cart: CanvasLayer
 func _cartel(t: String) -> void:
+	if t.begins_with("RECIBISTE"):                             # un regalo: en la tarjeta de la portada, que se cierra cuando uno quiere
+		preload("res://systems/ui/anuncio.gd").regalos.append(t)
+		_novedades()
+		return
 	const K := preload("res://systems/ui/kit_ui.gd")
 	if _cart == null:
 		_cart = CanvasLayer.new()
 		_cart.layer = 70
 		add_child(_cart)
 		var v := VBoxContainer.new()
-		v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 		v.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		v.offset_top = 14
+		v.grow_vertical = Control.GROW_DIRECTION_BEGIN
+		v.offset_bottom = -10
 		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_cart.add_child(v)
 	var c := PanelContainer.new()
-	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: c.queue_free())
 	c.add_theme_stylebox_override("panel", K.caja_viva(Color(K.NOCHE, 0.95), K.FUERTE, 10))
 	var l := K.texto(t, 19, K.TEXTO, 600)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	c.add_child(l)
+	for x in _cart.get_child(0).get_children():
+		x.queue_free()
 	_cart.get_child(0).add_child(c)
 	var w := c.create_tween()
-	w.tween_interval(3.5 + t.length() * 0.04)
+	w.tween_interval(3.0)
 	w.tween_property(c, "modulate:a", 0.0, 0.5)
 	w.tween_callback(c.queue_free)
 func _novedades() -> void:
-	if menu != null and is_instance_valid(menu) and menu._en == "portada":
+	if menu != null and is_instance_valid(menu) and menu._en == "portada" and menu.get_index() == ui.get_child_count() - 1:      # con la tienda o el equipo adelante, no
 		menu.portada.call_deferred()
 
 func _account(primera := false) -> void:

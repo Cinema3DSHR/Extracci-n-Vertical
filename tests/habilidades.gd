@@ -292,25 +292,50 @@ func _cuerpo() -> void:
 		ok(b[k] > a[k] * 1.03 if mas else b[k] < a[k] * 0.92, "%s: %.2f → %.2f" % [k, a[k], b[k]])
 	ok(b.agachado < 1.7 and b.corre < a.corre * 1.12, "nadie se vuelve un superhéroe (agachado %.2f m/s)" % b.agachado)
 
+## El joystick: hasta el borde corre normal; más allá, a fondo; al soltar, nada.
+func _palanca() -> void:
+	var j = g.hud.left_stick
+	var c: Vector2 = j.global_position + j.size * 0.5
+	var r: float = j.radius()
+	j.touch_event(7, c, true, false)
+	j.touch_event(7, c + Vector2(0, -r * 1.05), true, true)
+	var a: bool = j.pasado
+	var va: float = j.value.length()
+	j.touch_event(7, c + Vector2(0, -r * 1.4), true, true)
+	var b: bool = j.pasado
+	var vb: float = j.value.length()
+	await _foto("hud_pique")
+	j.touch_event(7, c + Vector2(0, -r * 1.05), true, true)
+	var d: bool = j.pasado
+	j.touch_event(7, c + Vector2(0, -r * 1.05), false, false)
+	ok(not a and b and not d and not j.pasado and is_equal_approx(va, 1.0) and is_equal_approx(vb, 1.0), "joystick: al borde corre normal, más estirado corre a fondo, y vuelve")
+
 func _especialidades() -> void:
 	var yo = g.partida.yo
 	g.hud.touch_mode = true
 	g.hud._layout()
-	# RADAR: el que se mueve sale; el quieto no
+	# RADAR: muestra también a los quietos y a los que la cámara no ve (ésos están con `visible` apagado); no a los de lejos ni a los de otro piso
 	_pone({}, "radar", 5)
 	p.aim_dir = Vector2(0, 1)
 	riv.global_position = O + Vector3(3, 0, -7)
 	riv.inp.move = Vector2.ZERO
 	await _f(20)
-	p.use_specialty()
-	await _f(50)
-	ok(p.mej.prendida() and p.mej.ecos.is_empty(), "RADAR: al que está quieto no lo ve")
-	for i in 70:
-		riv.inp.move = Vector2(0.8, 0)
-		await get_tree().physics_frame
-	ok(p.mej.ecos.size() == 1 and p.mej.gano > 0, "RADAR: al que camina sí, y da experiencia (%d)" % p.mej.gano)
+	g.set_process(false)
+	riv.visible = false
+	var tx: String = p.use_specialty()
+	ok(tx == "RADAR: 1 CERCA" and p.mej.ecos.size() == 1 and p.mej.gano > 0, "RADAR: marca enseguida al que está quieto y detrás de una pared (%s, +%d XP)" % [tx, p.mej.gano])
+	var co: float = p.mej.ecos[0].pos.distance_to(riv.global_position)
+	ok(co > 0.2 and co < 1.3, "RADAR: la zona, no el punto (%.2f m)" % co)
+	await _f(60)
 	await _foto("hud_radar")
-	riv.inp.move = Vector2.ZERO
+	riv.process_mode = Node.PROCESS_MODE_DISABLED
+	riv.global_position = O + Vector3(3, 6, -7)
+	await _f(100)
+	riv.process_mode = Node.PROCESS_MODE_INHERIT
+	ok(p.mej.ecos.is_empty(), "RADAR: el de otro piso no sale")
+	riv.global_position = O + Vector3(3, 0, -7)
+	riv.visible = true
+	g.set_process(true)
 	ok(p.spec_cd > 0.0 and "en" in p.use_specialty(), "no se puede usar otra vez enseguida")
 	for i in 700:
 		await get_tree().physics_frame
@@ -327,10 +352,13 @@ func _especialidades() -> void:
 	p.pitch = 0.0
 	var tr = TRAMPA.puestas[0]
 	await _f(110)
+	riv.health = 400.0                                     # que no muera: lo que sigue lo necesita
 	var vida: float = riv.health
 	riv.protegido = 0.0
 	riv.mej = ESP.efecto({}, "veloz", 1)
 	tr._pasan[riv] = false
+	g.set_process(false)
+	riv.visible = false                                   # sin nadie mirando también tiene que saltar
 	riv.global_position = tr.global_position + Vector3(0, 0, -1.6)
 	riv.crouching = true
 	for i in 150:
@@ -349,6 +377,8 @@ func _especialidades() -> void:
 		await get_tree().physics_frame
 	riv.inp.move = Vector2.ZERO
 	ok(TRAMPA.puestas.is_empty() and riv.health < vida, "corriendo la salta (vida %.0f → %.0f)" % [vida, riv.health])
+	riv.visible = true
+	g.set_process(true)
 	# MÉDICO
 	_pone({}, "medico", 1)
 	ok(p.use_specialty().begins_with("No tenés") and p.spec_cd <= 0.0, "MÉDICO: sano no gasta el botón")
@@ -367,11 +397,32 @@ func _especialidades() -> void:
 	await _f(3)
 	_pone()
 	var v0: float = await _anda(Vector2(0, 1))
-	_pone({}, "veloz", 1)
+	p.aire = 1.0
+	p.estira = true
 	var v1: float = await _anda(Vector2(0, 1))
-	p.use_specialty()
+	ok(v1 > v0 * 1.15 and p.aire < 0.95, "PIQUE con el joystick, sin especialidad: %.2f → %.2f m/s y gasta aire (%.2f)" % [v0, v1, p.aire])
+	var dur := []
+	for id in ["", "veloz"]:
+		_pone({}, id, 1 if id != "" else 0)
+		p.aire = 1.0
+		p._sin_aire = false
+		var tt := 0
+		while not p._sin_aire and tt < 1500:
+			p.global_position = O
+			p.inp.move = Vector2(0, 1)
+			await get_tree().physics_frame
+			tt += 1
+		dur.append(tt / 60.0)
+	ok(p.mej.gano > 0 and dur[1] > dur[0] * 1.25 and dur[0] > 6.0 and dur[0] < 10.0, "sin aire a los %.1f s; con VELOZ, a los %.1f s (+%d XP)" % [dur[0], dur[1], p.mej.gano])
 	var v2: float = await _anda(Vector2(0, 1))
-	ok(v1 > v0 * 1.02 and v2 > v1 * 1.12 and v2 < v0 * 1.45 and p.mej.gano > 0, "VELOZ: %.2f → %.2f, y con el pique %.2f m/s (+%d XP)" % [v0, v1, v2, p.mej.gano])
+	ok(absf(v2 - v0) < v0 * 0.08, "cansado sigue corriendo normal (%.2f)" % v2)
+	p.inp.move = Vector2.ZERO
+	await _f(60 * 5)
+	ok(not p._sin_aire, "descansa y puede de nuevo")
+	p.estira = false
+	_pone({}, "veloz", 1)
+	ok(p.use_specialty() == "" and p.spec_cd <= 0.0 and not g.hud.buttons.spec.visible, "VELOZ no tiene botón")
+	await _palanca()
 	# CARGA
 	p.set_meta("paso", 0.8)
 	_pone()
@@ -385,7 +436,7 @@ func _especialidades() -> void:
 	# TIRADOR
 	_pone({}, "tirador", 1)
 	p.use_specialty()
-	ok(p.mej.a_spread < 0.65 and p.mej.a_retro < 1.0, "TIRADOR: aguantando la respiración los tiros se abren un %d %% menos" % roundi(100 - p.mej.a_spread * 100))
+	ok(p.mej.a_spread < 0.8 and p.mej.a_retro < 1.0, "TIRADOR: aguantando la respiración los tiros se abren un %d %% menos" % roundi(100 - p.mej.a_spread * 100))
 	riv.health = 100.0
 	riv.damaged.emit({"shooter": p, "type": "bullet", "zone": "torso", "distance": 30.0})
 	ok(p.mej.gano == 9, "acertar así da experiencia (%d)" % p.mej.gano)

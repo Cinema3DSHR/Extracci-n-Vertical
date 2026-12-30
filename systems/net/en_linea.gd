@@ -422,6 +422,7 @@ func abrir_incursion(contrato: int, prestado: bool) -> Dictionary:
 			return {"error": friendly_error(r)}
 		var d: Dictionary = r.data
 		if d.get("ok", false):
+			load("res://systems/modes/dia.gd").del_mundo(d.get("dia"))      # el día con el que se armó esta partida
 			q.inc = {"id": str(d.id), "prestado": prestado, "t": int(Time.get_unix_time_from_system())}
 			_anota()
 			return d

@@ -1,5 +1,5 @@
 extends Control
-## LO QUE TE DICEN LOS SENTIDOS Y EL APARATO: el detector de movimiento (especialidad RADAR), de dónde vino un ruido en las partidas rápidas (con auriculares o con la
+## LO QUE TE DICEN LOS SENTIDOS Y EL APARATO: el RADAR en el mapa chico, de dónde vino un ruido en las partidas rápidas (con auriculares o con la
 ## especialidad ESCUCHA; en la extracción lo dibuja hud_incursion.gd) y las trampas ajenas que sabés ver (RADAR y TRAMPERO). Sin class_name (paquete de código).
 
 const K := preload("res://systems/ui/kit_ui.gd")
@@ -31,7 +31,7 @@ func _process(dt: float) -> void:
 		r[3] -= dt
 	_ruidos = _ruidos.filter(func(r): return r[3] > 0.0)
 	var a = juego.player
-	var hay: bool = a != null and is_instance_valid(a) and not a.is_dead() and juego.hud.visible and (not _ruidos.is_empty() or a.mej.esp == "radar" and a.mej.prendida() \
+	var hay: bool = a != null and is_instance_valid(a) and not a.is_dead() and juego.hud.visible and (not _ruidos.is_empty() \
 		or a.mej.esp in ["radar", "trampero"] and TRAMPA.puestas.size() > a.mej.trampas.size())
 	if hay or _hubo:
 		queue_redraw()
@@ -54,8 +54,6 @@ func _draw() -> void:
 	for r in _ruidos:
 		arco(self, Vector2(size.x, size.y) * 0.5, size.y * 0.30, r[0] - a.global_position, ad, ESP.fino(a, EQUIPO.oye),
 			{"tiro": K.ROJO}.get(r[2], K.TEXTO), clampf(r[3], 0.0, 1.0) * clampf(0.35 + r[1], 0.0, 1.0))
-	if a.mej.esp == "radar" and a.mej.prendida():
-		_radar(a, ad)
 
 ## Un arco del lado de donde vino. fino: 0 más o menos · 1 el lugar · 2 además a cuántos metros (systems/actor/especialidades.gd › fino).
 static func arco(c: Control, o: Vector2, rad: float, d: Vector3, ad: Vector2, fino: int, col: Color, al: float, corrido := 0.0, aparte := 0.0) -> float:
@@ -66,24 +64,46 @@ static func arco(c: Control, o: Vector2, rad: float, d: Vector3, ad: Vector2, fi
 		K.pinta(c, "%d m" % roundi(d.length()), o + Vector2.from_angle(ang) * (rad + 20.0 + aparte) + Vector2(0, 5), 14, Color(col, al), 1, 700)
 	return ang
 
-const R := 74.0
-func _radar(a, ad: Vector2) -> void:
-	var o := Vector2(size.x * 0.345, size.y * 0.76)
+## RADAR: en el mapa chico (hud_partida › Mapita, hud_incursion › Plano), una mancha roja por cada uno que haya cerca. Es la zona, no el punto. El que cae fuera del
+## recuadro queda en el borde, del lado que es. `o` centro en el mapa, `yaw` giro, `k` píxeles por metro.
+static func radar(c: Control, a, o: Vector2, yaw: float, k: float) -> void:
+	if a.mej.esp != "radar" or not a.mej.prendida():
+		return
 	var col: Color = ESP.DEFS.radar.col
 	var al := ESP.alcance(a.mej.n)
-	K.disco(self, o, R, Color(K.NOCHE, 0.72))
-	K.aro(self, o, R, Color(col, 0.85))
-	K.aro(self, o, R * 0.5, Color(col, 0.28))
-	var k: float = 1.0 - a.mej.pulso / 0.7                 # el barrido que sale del centro
-	K.aro(self, o, maxf(R * k, 3.0), Color(col, 0.5 * (1.0 - k)))
-	K.figura(self, "_punta", Rect2(o - Vector2(6, 7), Vector2(12, 12)), K.TEXTO)
+	var u: float = 1.0 - a.mej.pulso / ESP.PULSO                 # el barrido que sale del centro
+	c.draw_arc(o, al * k, 0.0, TAU, 40, Color(col, 0.45), 1.5)
+	c.draw_arc(o, maxf(al * k * u, 3.0), 0.0, TAU, 40, Color(col, 0.7 * (1.0 - u)), 2.5)
 	for e in a.mej.ecos:
 		var d: Vector3 = e.pos - a.global_position
-		var ang := Vector2(d.x, -d.z).angle_to(ad) - PI * 0.5
-		var q := o + Vector2.from_angle(ang) * minf(Vector2(d.x, d.z).length() / al, 1.0) * (R - 8.0)
+		var q := (o + Vector2(d.x, d.z).rotated(-yaw) * k).clamp(Vector2.ONE * 9.0, c.size - Vector2(9, 28))
 		var f := clampf(e.t, 0.0, 1.0)
-		if absf(d.y) > 1.6:
-			K.figura(self, "_punta", Rect2(q - Vector2(6, 6 if d.y > 0.0 else -6), Vector2(12, 12 if d.y > 0.0 else -12)), Color(K.ROJO, f))
-		else:
-			K.disco(self, q, 5.0, Color(K.ROJO, f))
-	K.pinta(self, "%d m" % roundi(al), o + Vector2(0, R + 16), 14, Color(col, 0.9), 1, 700)
+		K.disco(c, q, 2.0 * k, Color(K.ROJO, 0.38 * f))
+		K.disco(c, q, 4.5, Color(K.ROJO, f))
+	K.bloque(c, Rect2(0, c.size.y - 20, c.size.x, 20), Color(K.NOCHE, 0.8))
+	K.pinta(c, "NADIE CERCA" if a.mej.ecos.is_empty() else "%d CERCA" % a.mej.ecos.size(), Vector2(c.size.x * 0.5, c.size.y - 5), 15, col if a.mej.ecos.is_empty() else K.ROJO, 1, 700)
+	K.marco(c, Rect2(Vector2.ZERO, c.size), col)
+
+## Los cuartos y las puertas del piso de `p` (torre_map o arena_map), en metros del mundo: el que llama ya puso la transformación. M = metros a cada lado.
+static func cuartos(c: Control, t, p: Vector3, M: float) -> void:
+	var cerca := Rect2(p.x - M * 1.3, p.z - M * 1.3, M * 2.6, M * 2.6)
+	for s in t.planta(t.piso_en(p)):
+		if s.lejos(p) > M * 1.5:
+			continue
+		for i in s.mod.ambientes.size():
+			var a: Array = s.mod.ambientes[i]
+			if s.alto > 1 and absf(s.xf.origin.y + a[4] - p.y) > 1.6:      # el otro piso de una doble altura
+				continue
+			var e0: Vector3 = s.xf * Vector3(a[0], 0, a[1])
+			var e1: Vector3 = s.xf * Vector3(a[2], 0, a[3])
+			var r := Rect2(minf(e0.x, e1.x), minf(e0.z, e1.z), a[2] - a[0], a[3] - a[1])
+			if not cerca.intersects(r):
+				continue
+			var esc: bool = str(a[6]).begins_with("Escalera") or str(a[6]).begins_with("Ascensor")
+			K.bloque(c, r, Color(1.0, 0.66, 0.2, 0.55) if esc else Color(0.55, 0.64, 0.74, lerpf(0.14, 0.46, s.luz[i].w)))
+			K.marco(c, r, Color(0.93, 0.95, 0.97, 0.55), 0.14)
+		for v in s.vivas:
+			var e := Vector2(0.55, 0.15) if str(v.ori) == "h" else Vector2(0.15, 0.55)
+			var q := Vector2(v.p.x, v.p.z)
+			if cerca.has_point(q):
+				K.bloque(c, Rect2(q - e, e * 2.0), K.ROJO if v.has("llave") and not v.abierta else (K.NOCHE if v.abierta else K.TEXTO))

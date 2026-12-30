@@ -49,9 +49,11 @@ func _physics_process(_delta: float) -> void:
 	var inp := actor.inp
 	var mv := Vector2.ZERO
 	var aim := Vector2.ZERO
+	actor.estira = false
 	# --- táctil
 	if hud.touch_mode:
 		mv = Vector2(hud.left_stick.value.x, -hud.left_stick.value.y)
+		actor.estira = hud.left_stick.pasado
 		# vector crudo del joystick: la zona muerta, la curva y la sensibilidad las aplica el Actor (Settings)
 		# sólo mientras el dedo está apoyado: al soltar, el joystick conserva su dibujo pero la mira NO se mueve más
 		if hud.right_stick.active:
@@ -62,6 +64,7 @@ func _physics_process(_delta: float) -> void:
 		var tilt := 0.6
 		if Input.is_action_pressed("sprint"):
 			tilt = 1.0
+			actor.estira = true
 		elif Input.is_action_pressed("sneak"):
 			tilt = 0.25
 		mv.x = kx * tilt

@@ -370,7 +370,7 @@ static func panel(menu, v: VBoxContainer) -> void:
 	var hoy := Hoy.new()
 	hoy.d = DIA.hoy()
 	hoy.pedido = DIA.texto_pedido()
-	hoy.custom_minimum_size = Vector2(400, 100)
+	hoy.custom_minimum_size = Vector2(400, 128)
 	v.add_child(hoy)
 
 ## Cómo amaneció la torre y qué está comprando alguien hoy (systems/modes/dia.gd).
@@ -391,6 +391,11 @@ class Hoy extends Control:
 			draw_texture_rect(i, Rect2(Vector2(34, 77) - t * 0.5, t), false)
 		K.pinta(self, "PEDIDO DEL DÍA", Vector2(64, 71), 13, K.SUAVE, 0, 600, false)
 		K.pinta(self, pedido, Vector2(64, 90), 15, K.VERDE, 0, 600, false)
+		var lu: Dictionary = d.get("lugar", {})                      # el lugar del día
+		if not lu.is_empty():
+			draw_line(Vector2(14, 102), Vector2(size.x - 12, 102), K.LINEA, 1.0)
+			K.pinta_icono(self, "mira", Vector2(24, 115), 15, K.FUERTE)
+			K.pinta(self, "%s: %s, %s" % [lu.n, lu.donde, lu.piso], Vector2(38, 120), 15, K.FUERTE, 0, 700, false)
 
 ## Un contrato: nombre, pisos, rivales, minutos y cuánto multiplica el botín.
 class Fila extends BaseButton:

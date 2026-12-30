@@ -179,13 +179,14 @@ var _amax := 1.0
 
 ## Lo que cualquiera que conoce el edificio sabe de cada piso. Sale de los muebles, nunca de lo que alguien ya abrió. Lo hace la pantalla de carga.
 func mirar_edificio() -> void:
+	var hoy = m.torre._por.get(str(m.dia.get("lugar", {}).get("en", ""))) if m.torre.get("_por") != null else null      # el lugar del día lo sabe todo el mundo: tira un poco más
 	for k in m.torre._pisos.size():
 		var p := {"v": 0.0, "armas": 0.0, "gordo": [], "hay": []}
 		for s in m.torre.planta(k):
 			for c in s.botines:
 				if m.botin.en_llave(c):
 					continue
-				p.v += m.interes(c.t)
+				p.v += m.interes(c.t) * (1.6 if s == hoy else 1.0)
 				p.armas += float(EQ.DONDE.get(c.t, 0.0))
 				p.hay.append(c)
 				if c.t in GORDO:

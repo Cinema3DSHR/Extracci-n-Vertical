@@ -150,6 +150,8 @@ func _armar() -> void:
 	camera = CamS.new()
 	camera.target = player
 	camera.interior = torre != null
+	camera.mapa = map
+	map.add_to_group("mapa")
 	espacio_s.oyente = player
 	ShotsS.baked = map.baked
 	add_child(camera)
@@ -422,12 +424,7 @@ func _dormir_lejanos(dt: float) -> void:
 			continue
 		var lejos: bool = a.global_position.distance_to(pp) > NPC_DESPIERTA_M + (4.0 if a.process_mode == Node.PROCESS_MODE_DISABLED else 0.0)
 		a.process_mode = Node.PROCESS_MODE_DISABLED if lejos else Node.PROCESS_MODE_INHERIT
-	camera.excluye.clear()
-	# Las puertas nunca se duermen: dormida, la hoja quedaba sin choque (se veía cerrada y pasaban las balas, la vista y la gente) y no giraba aunque la abrieran.
-	for dr in map.get("doors") if map.get("doors") != null else []:
-		if is_instance_valid(dr):
-			if dr.is_open() and dr.leaf != null and (dr as Node3D).global_position.distance_to(pp) < 3.5:
-				camera.excluye.append(dr.leaf.get_rid())       # la hoja abierta no empuja la cámara
+	# (Las puertas nunca se duermen: dormida, la hoja quedaba sin choque y no giraba aunque la abrieran.)
 
 ## 1.ª o 3.ª persona según Opt.vista (botón VISTA, tecla T o ajustes). Muerto, se mira el cuerpo desde afuera.
 func _vista() -> void:
@@ -611,7 +608,7 @@ func _asomarse_solo(dt: float) -> float:
 			_asoma_s = 0.0
 		_asoma_d += lat * dt
 		_asoma_t = 2.8
-		if absf(_asoma_d) > (ASOMA_ESQUINA_M if _esquina(f, der * signf(lat)) else ASOMA_M):
+		if absf(_asoma_d) > (ASOMA_ESQUINA_M if _esquina(f, der * signf(lat)) else (99.0 if player.cub != null and player.cub.en else ASOMA_M)):      # pegado a la pared, sólo en la esquina
 			_asoma_s = signf(_asoma_d)
 	else:
 		_asoma_t -= dt

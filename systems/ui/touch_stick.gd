@@ -16,6 +16,10 @@ var _touch := -1
 var _center := Vector2.ZERO
 var _knob := Vector2.ZERO
 var _rest := Vector2.ZERO
+var doble := false                     ## con anillo de afuera: pasarse del borde es correr a fondo (sólo el de caminar)
+var pasado := false
+var aire := 1.0                        ## lo que le queda para correr a fondo (lo pone el HUD); -1 = sin aire
+const AFUERA := 1.5
 var key := ""                          ## nombre en la disposición personalizada (stick_l / stick_r)
 var rest_frac := Vector2(0.5, 0.62)    ## posición de reposo del dibujo dentro de la zona (fracción)
 
@@ -51,6 +55,7 @@ func touch_event(index: int, pos: Vector2, pressed: bool, is_drag: bool) -> bool
 	elif not pressed:
 		_touch = -1
 		active = false
+		pasado = false
 		if not persist:
 			value = Vector2.ZERO
 		_knob = Vector2.ZERO
@@ -61,12 +66,14 @@ func touch_event(index: int, pos: Vector2, pressed: bool, is_drag: bool) -> bool
 func _update(local: Vector2) -> void:
 	var d := local - _center
 	var r := radius()
-	if d.length() > r:
+	var tope := r * (AFUERA if doble else 1.0)
+	if d.length() > tope:
 		# el centro acompaña al dedo si se pasa del borde (no hay que volver para corregir)
-		_center = local - d.normalized() * r
+		_center = local - d.normalized() * tope
 		d = local - _center
+	pasado = doble and d.length() > r * (1.12 if pasado else 1.25)
 	_knob = d
-	value = d / r
+	value = (d / r).limit_length(1.0)
 	queue_redraw()
 
 func _draw() -> void:
@@ -76,6 +83,10 @@ func _draw() -> void:
 	const K := preload("res://systems/ui/kit_ui.gd")
 	K.disco(self, c, r, Color(0.035, 0.047, 0.062, 0.34))
 	K.aro(self, c, r, Color(tint, 0.8 if active else 0.5), 0.45)
+	if doble and active and value.length() > 0.85:                 # el anillo de afuera: hasta acá se estira para correr a fondo
+		var ca := K.ROJO if aire < 0.0 else (K.FUERTE if pasado else tint)
+		K.aro(self, c, r * AFUERA, Color(ca, 0.85 if pasado else 0.35), 0.45)
+		K.pinta_icono(self, "rayo", c + value.normalized() * r * AFUERA, 20.0, Color(ca, 1.0 if pasado else 0.6))
 	for i in 4:                                                   # cuatro marcas: para dónde y, cerca del borde, correr
 		var u := Vector2.from_angle(i * PI * 0.5)
 		K.bloque(self, Rect2(c + u * (r - 6.0) - Vector2.ONE - u.abs() * 2.0, Vector2(2, 2) + u.abs() * 4.0), Color(tint, 0.7))

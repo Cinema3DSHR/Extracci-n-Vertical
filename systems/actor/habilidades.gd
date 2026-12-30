@@ -30,7 +30,7 @@ const H := {
 	"manos": {"n": "MANOS RÁPIDAS", "ic": "usar", "t": "Revisar un mueble y curarte lleva menos.", "u": [2.5, "%s %% menos tiempo"]},
 	"paso_mira": {"n": "PASO APUNTANDO", "ic": "vista", "t": "Caminás más rápido sin bajar la mira.", "u": [3.5, "%s %% más rápido"]},
 	"agachado": {"n": "AGACHADO RÁPIDO", "ic": "agachar", "t": "Avanzás más rápido agachado.", "u": [5.0, "%s %% más rápido"]},
-	"fondo": {"n": "FONDO FÍSICO", "ic": "rayo", "t": "Corrés más tiempo antes de quedarte sin aire. En las rápidas, corrés un poco más.", "u": [5.0, "%s %% más de aire"]},
+	"fondo": {"n": "FONDO FÍSICO", "ic": "rayo", "t": "El pique (el joystick estirado del todo) te dura más. Además corrés un poquito más rápido.", "u": [5.0, "%s %% más de aire"]},
 	"carga": {"n": "ESPALDA FUERTE", "ic": "mochila", "t": "El peso de lo que llevás te frena menos.", "u": [4.0, "%s %% menos freno"]},
 	"oido": {"n": "OÍDO FINO", "ic": "oido", "t": "Oís pasos y puertas desde más lejos y más claro.", "u": [3.0, "%s %% más lejos"]},
 	"sigilo": {"n": "PASO SIGILOSO", "ic": "persona", "t": "Tus pasos suenan menos y se oyen de más cerca.", "u": [4.0, "%s %% menos ruido"]},
@@ -133,7 +133,9 @@ class Efecto extends RefCounted:
 	var cura := 1.0                  ## tiempo de curarse
 	var paso_mira := 0.58
 	var agachado := 1.0              ## m/s
-	var aire := 1.0
+	var aire := 1.0                  ## cuánto dura el pique
+	var repone := 1.0                ## qué tan rápido vuelve el aire
+	var pique := false               ## está corriendo a fondo ahora (c90_actor._cansa)
 	var corre := 1.0                 ## velocidad a fondo
 	var anda := 1.0                  ## velocidad siempre
 	var peso := 1.0                  ## cuánto pesa lo que pesa
@@ -196,7 +198,7 @@ class Efecto extends RefCounted:
 		ecos = []
 	## Lo que se oye de sus pasos.
 	func ruido() -> float:
-		return ruido_k * a_ruido
+		return ruido_k * a_ruido * (1.3 if pique else 1.0)
 	## Hasta dónde oye.
 	func oye() -> float:
 		return alcance_oido * a_oido

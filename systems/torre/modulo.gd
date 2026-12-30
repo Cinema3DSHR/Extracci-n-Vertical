@@ -93,15 +93,36 @@ func _leer_choques() -> void:
 		choques.append([16, "concrete", b3, Transform3D(Basis(Vector3.BACK, ang) if en_x else Basis(Vector3.RIGHT, -ang), pos)])
 
 ## Un nodo con todos los choques del módulo (formas compartidas: colocarlo en otro piso casi no cuesta).
+var _cajas_cam := []                      ## las formas ya hechas, compartidas entre los pisos que usan el mismo módulo
+static var _cam = null                    ## módulo → cajas de lo que se ve y no tiene choque (sillas, plantas, montantes): sólo para la cámara (tests/camara_cajas.gd)
 func cuerpos() -> Node3D:
 	var n := Node3D.new()
+	if _cam == null:
+		_cam = JSON.parse_string(FileAccess.get_file_as_string("res://data/camara_cajas.json")) if FileAccess.file_exists("res://data/camara_cajas.json") else {}
+	if _cam.has(id):
+		var sc := StaticBody3D.new()
+		sc.name = "SoloCamara"
+		sc.collision_layer = 128
+		sc.collision_mask = 0
+		n.add_child(sc)
+		if _cajas_cam.is_empty():
+			for c in _cam[id]:
+				var b := BoxShape3D.new()
+				var a0 := Vector3(c[0], c[1], c[2]) * 0.01
+				var a1 := Vector3(c[3], c[4], c[5]) * 0.01
+				b.size = (a1 - a0).max(Vector3.ONE * 0.04)
+				_cajas_cam.append([b, Transform3D(Basis.IDENTITY, (a0 + a1) * 0.5)])
+		for c in _cajas_cam:
+			var o := sc.create_shape_owner(sc)
+			sc.shape_owner_set_transform(o, c[1])
+			sc.shape_owner_add_shape(o, c[0])
 	var por := {}
 	for q in choques:
 		var k := "%d_%s" % [q[0], q[1]]
 		if not por.has(k):
 			var sb := StaticBody3D.new()
 			sb.name = "Col_" + k
-			sb.collision_layer = q[0]
+			sb.collision_layer = q[0] | (128 if q[0] == 2 else 0)      # rejas, barandas y vidrios: frenan a la gente y (128) a la cámara
 			sb.collision_mask = 0
 			sb.set_meta("surface", q[1])
 			if q[0] == 16:

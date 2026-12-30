@@ -16,6 +16,10 @@ Auditoría de poses (brazo dentro del torso, arma atravesando el cuerpo): `docs/
 | pistola_quieto | `pistol_idle` | clip+IK | apunta | 0.0 | Parado con la pistola a dos manos. | Espera con arma corta. | c90_actor._loco_anim |
 | sin_arma_quieto | `idle` | clip | espalda | 0.0 | Parado sin arma. | Puños. | c90_actor._loco_anim |
 | cuchillo_quieto | `knife_idle` | clip | espalda | 0.0 | Guardia con cuchillo. | Cuchillo en mano. | c90_actor._loco_anim |
+| a_cubierto_izquierda | `sneak_l` | clip+IK | apunta | 0.98 | De espaldas a la pared, camina de costado con el arma baja. | Pegado a una pared, de pie (sólo el jugador, en 3.ª persona). | cubierta.clip |
+| a_cubierto_derecha | `sneak_r` | clip+IK | apunta | 0.98 | De espaldas a la pared, camina de costado con el arma baja. | Pegado a una pared, de pie (sólo el jugador, en 3.ª persona). | cubierta.clip |
+| a_cubierto_agachado_izquierda | `lab_crouched_sneak_l` | clip+IK | apunta | 1.07 | Lo mismo, agachado. | Pegado a una pared o a un mueble alto, agachado. | cubierta.clip |
+| a_cubierto_agachado_derecha | `lab_crouched_sneak_r` | clip+IK | apunta | 1.07 | Lo mismo, agachado. | Pegado a una pared o a un mueble alto, agachado. | cubierta.clip |
 | tactico_lento_adelante | `lab_rifle_crouch_1` | clip+IK | apunta | 0.59 | Paso táctico lento: un pie por vez, rodillas flexionadas, apuntando. | Joystick poco inclinado (marcha SIGILO): avanzar hacia una puerta o esquina sin perder la puntería. | c90_actor._loco_anim (gait sneak, sector adelante) |
 | tactico_lento_derecha | `lab_rifle_crouch_2` | clip+IK | apunta | 0.29 | Paso lateral derecho: abre la pierna y junta («paso grande, paso chico»). | Cortar el pastel hacia la derecha (ir abriendo el ángulo de una puerta paso a paso). | c90_actor._loco_anim (sneak, sector derecha) |
 | tactico_lento_izquierda | `lab_rifle_crouch_2_izq` | clip+IK | apunta | 0.29 | Espejo del anterior hacia la izquierda. | Cortar el pastel hacia la izquierda. | c90_actor._loco_anim (sneak, sector izquierda) |

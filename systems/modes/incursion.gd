@@ -86,6 +86,8 @@ func preparar(j) -> void:
 	if not mundo.is_empty():
 		botin.repartir(mundo.get("botin", []))
 	botin.esconder_tarjetas()
+	if not j.has_meta("medir"):
+		botin.destacar(dia.get("lugar", {}))
 	encargos = ENCARGOS.new(self)
 	if not j.has_meta("medir"):
 		encargos.esconder(botin)
@@ -370,7 +372,7 @@ func _ya_reviso(b, k: int) -> void:
 	for z in ([k, k - 1, k - 2] if k > 1 else [k, 0] if k > 0 else [0]):
 		for s in torre.planta(z):
 			for c in s.botines:
-				if not c.hecho and not botin.en_llave(c) and not c.t in BOTIN.LLENOS:      # lo gordo queda para jugarlo
+				if not c.hecho and not botin.en_llave(c) and not c.t in BOTIN.LLENOS and not c in botin.del_lugar:      # lo gordo y lo del lugar del día quedan para jugarlo
 					l.append([interes(c.t) * (0.4 + b.q.codicia) + _rng.randf() * 9.0 - (4.0 if z != k else 0.0), c])
 	l.sort_custom(func(x, y): return x[0] > y[0])
 	var va: bool = b.activo

@@ -384,6 +384,8 @@ class Mapita extends Control:
 		var o := size * Vector2(0.5, 0.62)
 		K2.bloque(self, Rect2(Vector2.ZERO, size), Color(K2.NOCHE, 0.62))
 		draw_set_transform_matrix(Transform2D(-yaw, Vector2(k, k), 0.0, o) * Transform2D(0.0, Vector2(-c.x, -c.z)))
+		if h.juego.map.has_method("planta"):                # un pedazo de MERIDIANO: los mismos cuartos y puertas que en la extracción
+			preload("res://systems/ui/sentidos_hud.gd").cuartos(self, h.juego.map, c, M)
 		for a in h.juego.map.d.pisos:
 			if a.get("invis", false) or absf(float(a.y) - c.y) > 1.6:
 				continue
@@ -417,6 +419,7 @@ class Mapita extends Control:
 		draw_set_transform_matrix(Transform2D())
 		K2.figura(self, "_flecha", Rect2(o - Vector2(8, 8), Vector2(16, 16)), K2.FUERTE)
 		K2.marco(self, Rect2(Vector2.ZERO, size), K2.LINEA)
+		preload("res://systems/ui/sentidos_hud.gd").radar(self, yo.a, o, yaw, k)
 
 ## Rival en el mapa chico: lo ve un compañero, lo tenés a la vista vos (sin pared de por medio) o acaba de tirar. Nunca a través de las paredes.
 func visto(b) -> bool:

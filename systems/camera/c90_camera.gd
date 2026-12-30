@@ -6,7 +6,9 @@ extends Camera3D
 ##  * APUNTAR (botón APUNTAR o botón derecho del mouse): la cámara se acerca al hombro y cierra el campo visual (más con mira telescópica).
 ##  * INCLINARSE: la cámara se asoma con la cabeza y rota un poco. PASO LATERAL despacio: la vista se corre hacia ese lado para ver más allá
 ##    del marco o de la esquina (el láser sigue marcando dónde pega).
-##  * Nunca atraviesa paredes: choca como una bolita de 14 cm, se anticipa a lo que viene, se acerca enseguida y se aleja despacio. En la torre va más cerca.
+##  * Baja, a la altura de la cabeza, con el operador a un costado de la pantalla (dueño 30/12/2026, con un video de referencia).
+##  * NUNCA entra en una pared, un mueble, una puerta ni el techo: viaja como una bolita de 17 cm desde la cabeza (que siempre está en lugar libre) hasta el hombro
+##    y de ahí para atrás, con la patada del arma y las sacudidas adentro de la cuenta. Se acerca enseguida y se aleja despacio. Prueba: tests/camara3p.
 ## Todo sale de la posición INTERPOLADA del operador (la que se dibuja) y se suaviza en tiempo real.
 ## Sin class_name (se carga con preload): viaja en el paquete de código.
 
@@ -15,12 +17,15 @@ var target: Actor
 var _shake := 0.0                         ## sacudida que queda (explosiones: TimeFx.shake)
 var _shake_t := 0.0
 var interior := false                     ## edificio de ambientes chicos (torre): la cámara va más cerca
-var excluye: Array[RID] = []              ## hojas de puerta abiertas: no la empujan
+var mapa = null                           ## para saber la altura del techo (la torre no tiene choque de cielorraso)
+var pivote := Vector3.ZERO                ## el hombro: de ahí sale la cámara para atrás
 var pegada := false                       ## quedó tan cerca que el cuerpo taparía la vista: el juego lo esconde
-const RADIO := 0.14                       ## la cámara choca como una bolita, no como un punto: no entra en las esquinas
+const RADIO := 0.17                       ## la cámara choca como una bolita, no como un punto: no entra en las esquinas
 const ADELANTO := 0.15                    ## s: mira a dónde va a estar y se empieza a acercar antes de que la pared la obligue
-const INT_DIST := 1.45
-const INT_CORRE := 1.65
+const INT_DIST := 1.80
+const INT_CORRE := 1.95
+const INT_LADO := 0.80
+const TECHO := 0.45                       ## m libres hasta el cielorraso (las lámparas y los caños cuelgan)
 const INT_APUNTA := 0.82
 var primera := false                      ## 1.ª persona (lo pone c90_game según Opt.vista)
 var en_ojos := false                      ## este cuadro se dibujó desde los ojos (vivo, en 1.ª persona)
@@ -37,8 +42,7 @@ var _yaw := 0.0                           ## rumbo actual (0 = mira al norte, �
 var _lado := 1.0                          ## +1 hombro derecho … −1 izquierdo (suavizado)
 var _costado := 0.0                       ## paso lateral: −1 izquierda … +1 derecha, suavizado
 var _hom_k := 1.0                         ## cuánto del corrimiento al hombro entra sin meterse en una pared
-const MARGEN := 0.24                      ## m libres entre la cámara y una pared de costado (más que la esquina del plano cercano)
-const SUBE := 0.30                        ## m que sube la vista cuando no entra el hombro: se mira por encima del casco
+const SUBE := 0.22                        ## m que sube la vista cuando no entra el hombro: se mira por encima del casco
 var _eye := 1.62                          ## altura de los ojos suavizada (de pie / agachado / tendido)
 var _pitch := 0.0                         ## apuntado vertical suavizado (rad)
 var _tp_d := 2.4                          ## distancia actual (se acorta si hay una pared detrás)
@@ -115,19 +119,28 @@ func _process(delta: float) -> void:
 	var k := aim_k * aim_k * (3.0 - 2.0 * aim_k)
 	# hombro: del lado del fusil (c90_actor._sh: 0 = derecho … 1 = izquierdo, ya animado)
 	var sh := float(target.get("_sh")) if target.get("_sh") != null else 0.0
-	_lado = lerpf(_lado, lerpf(1.0, -1.0, sh), clampf(rd * 8.0, 0.0, 1.0))
+	var cub = target.get("cub")
+	var al: float = cub.lado if cub != null and cub.lado != 0.0 else lerpf(1.0, -1.0, sh)      # contra una pared, siempre del lado de afuera
+	_lado = lerpf(_lado, al, clampf(rd * (5.0 if cub != null and cub.lado != 0.0 else 8.0), 0.0, 1.0))
 	var ln := float(target.get("_lean")) if target.get("_lean") != null else 0.0      # inclinación (−1 izq … +1 der)
-	var hombro := lerpf(Opt.lado_3p, AIM_LADO, k) * _lado
+	var hombro := lerpf(INT_LADO if interior else Opt.lado_3p, AIM_LADO, k) * _lado
 	var lado := r * (ln * LEAN_CAM + _paso_lateral(r, rd, hombro, base) * COSTADO)
-	var pivot := _pivote_libre(base + Vector3.UP * (_eye * 0.95), r * hombro + lado, rd)
+	var centro := base + Vector3.UP * (_eye * 0.95)
+	var techo := _techo(centro) - TECHO
+	_mirar_cabeza(centro)
+	var pivot := _pivote_libre(centro, r * hombro + lado, rd, techo)
+	pivote = pivot
 	var lejos: float = Opt.dist_3p
 	if interior:
 		var vq: Vector3 = target.velocity
 		lejos = minf(lejos, lerpf(INT_DIST, INT_CORRE, clampf((Vector2(vq.x, vq.z).length() - 2.0) / 2.5, 0.0, 1.0)))
 	var dist := lerpf(lejos, INT_APUNTA if interior else AIM_DIST, k)
-	var want_pos := pivot - dv * dist + Vector3.UP * lerpf(0.35, 0.12, k)     # orbita detrás: baja al mirar arriba, sube al mirar abajo
+	var want_pos := pivot - dv * dist + Vector3.UP * lerpf(0.10 if interior else 0.35, 0.12, k)     # orbita detrás: baja al mirar arriba, sube al mirar abajo
 	var total := pivot.distance_to(want_pos)
 	var d := _bolita(pivot, want_pos)
+	if want_pos.y > pivot.y + 0.01:                                      # mirando para abajo la cámara sube: hasta el cielorraso
+		techo = minf(techo, _techo(want_pos, centro.y) - TECHO)
+		d = minf(d, total * clampf((techo - pivot.y) / (want_pos.y - pivot.y), 0.0, 1.0))
 	if d >= total - 0.01:
 		d = _sin_ventana(base, pivot, want_pos, total)
 	var va: Vector3 = target.velocity * ADELANTO
@@ -137,9 +150,8 @@ func _process(delta: float) -> void:
 		if d2 < _tp_d:
 			d = minf(d, lerpf(_tp_d, maxf(d2, 0.35), clampf(rd * 9.0, 0.0, 1.0)))
 	_tp_d = minf(d, lerpf(_tp_d, d, clampf(rd * 3.0, 0.0, 1.0)))       # se acerca enseguida (pared), se aleja despacio
-	pegada = _tp_d < (0.62 if pegada else 0.52) and vivo
 	var pos := pivot + (want_pos - pivot).normalized() * _tp_d
-	var look := pivot + dv * 9.0 + Vector3.DOWN * lerpf(0.9, 0.3, k)
+	var look := pivot + dv * 9.0 + Vector3.DOWN * lerpf(0.7 if interior else 0.9, 0.3, k)
 	var off := Vector3.ZERO
 	if _shake > 0.001:
 		_shake_t += rd * 40.0
@@ -159,8 +171,28 @@ func _process(delta: float) -> void:
 		bas = bas.rotated((look - pos).normalized(), _gol.x * 0.7 + _cul.y)
 	if absf(ln) > 0.001:
 		bas = bas.rotated((look - pos).normalized(), ln * deg_to_rad(LEAN_ROLL))       # la cabeza rota un poco hacia el lado
-	global_transform = Transform3D(bas, pos + off)
-	_ajustar_cerca(pos + off)
+	var fin := pos + off
+	var paso := fin.distance_to(pivot)                                   # la patada y las sacudidas también se cortan contra lo que haya
+	if paso > 0.001:
+		fin = pivot + (fin - pivot) * (minf(_bolita(pivot, fin), paso) / paso)
+	fin.y = minf(fin.y, maxf(techo, pivot.y))
+	pegada = vivo and Vector2(fin.x - base.x, fin.z - base.z).length() < (0.60 if pegada else 0.50)      # con el hombro de por medio el cuerpo no tapa nada: se deja
+	global_transform = Transform3D(bas, fin)
+	_ajustar_cerca(fin, techo)
+
+## La cabeza está adentro de una planta o una silla sin choque: por ese cuadro esas cosas no cuentan (si no, la cámara no tendría a dónde ir).
+const CHICA := 0.05
+var _metida := false
+var _q_cab: PhysicsShapeQueryParameters3D
+func _mirar_cabeza(p: Vector3) -> void:
+	if _q_cab == null:
+		_q_cab = PhysicsShapeQueryParameters3D.new()
+		var e := SphereShape3D.new()
+		e.radius = CHICA
+		_q_cab.shape = e
+		_q_cab.collision_mask = 128
+	_q_cab.transform = Transform3D(Basis.IDENTITY, p)
+	_metida = not get_world_3d().direct_space_state.intersect_shape(_q_cab, 1).is_empty()
 
 ## Hasta dónde llega una bolita del tamaño de la cámara yendo de `de` a `a` (m).
 var _q_bola: PhysicsShapeQueryParameters3D
@@ -172,16 +204,28 @@ func _bolita(de: Vector3, a: Vector3) -> float:
 		var e := SphereShape3D.new()
 		e.radius = RADIO
 		_q_bola.shape = e
-		_q_bola.collision_mask = 1 | 16
-	_q_bola.exclude = excluye
+		_q_bola.collision_mask = 1 | 16 | 128
+	_q_bola.collision_mask = 1 | 16 | (0 if _metida else 128)
 	_q_bola.transform = Transform3D(Basis.IDENTITY, de)
-	_q_bola.motion = a - de
-	var r := esp.cast_motion(_q_bola)
-	if r.size() == 2 and r[0] > 0.0:
-		return maxf(l * r[0], 0.35)
-	var q := PhysicsRayQueryParameters3D.create(de, a, 1 | 16, excluye)         # arranca tocando algo: con el rayo de siempre
-	var hit := esp.intersect_ray(q)
-	return l if hit.is_empty() else maxf((hit.position as Vector3).distance_to(de) - 0.25, 0.35)
+	for z in [RADIO, RADIO * 0.45, CHICA]:                                        # pegada a algo, una bolita más chica todavía pasa sin meterse
+		_q_bola.shape.radius = z
+		_q_bola.motion = Vector3.ZERO
+		if not esp.intersect_shape(_q_bola, 1).is_empty():                        # OJO: un barrido que arranca tocando contesta «libre»: hay que mirar antes
+			continue
+		_q_bola.motion = a - de
+		var r := esp.cast_motion(_q_bola)
+		return l * r[0] if r.size() == 2 else 0.0
+	return 0.0
+
+## Altura del cielorraso en ese lugar (sin techo: muy arriba).
+func _techo(p: Vector3, y := NAN) -> float:
+	if mapa == null or not mapa.has_method("ambiente"):
+		return 1e6
+	var a: Array = mapa.ambiente(Vector3(p.x, p.y if is_nan(y) else y, p.z))
+	if a[0] == null or a[1] < 0:
+		return 1e6
+	var q: Array = a[0].mod.ambientes[a[1]]
+	return 1e6 if q[7] else a[0].xf.origin.y + q[4] + q[5]
 
 ## 1.ª PERSONA. Los ojos van en el eje del cuerpo (la cápsula mide 0,32 m de radio: nunca quedan adentro de una pared) y la vista sigue al apuntado sin
 ## demora. Al inclinarse, la cabeza sale de costado sólo hasta donde haya lugar. El campo visual del mundo se cierra al apuntar; el del arma no cambia.
@@ -286,32 +330,31 @@ func _fov_1p() -> float:
 ## imagen la atravesaba: sólo en ese caso baja a 0,12.
 const CERCA_LIBRE := 0.25
 const CERCA_PARED := 0.12
+const CERCA_3P := 0.07                    ## con la bolita de 17 cm, ninguna esquina de la imagen llega a la pared
 var _q_pared: PhysicsShapeQueryParameters3D
-func _ajustar_cerca(p: Vector3) -> void:
+func _ajustar_cerca(p: Vector3, techo := 1e6) -> void:
 	if _q_pared == null:
 		_q_pared = PhysicsShapeQueryParameters3D.new()
 		var e := SphereShape3D.new()
 		e.radius = 0.5
 		_q_pared.shape = e
-		_q_pared.collision_mask = 1 | 2 | 8 | 16
+		_q_pared.collision_mask = 1 | 2 | 8 | 16 | 128
 		if target is CollisionObject3D:
 			_q_pared.exclude = [(target as CollisionObject3D).get_rid()]
 	_q_pared.transform = Transform3D(Basis.IDENTITY, p)
-	near = CERCA_LIBRE if get_world_3d().direct_space_state.intersect_shape(_q_pared, 1).is_empty() else CERCA_PARED
+	near = (CERCA_LIBRE if en_ojos else CERCA_PARED) if p.y < techo - 0.3 and get_world_3d().direct_space_state.intersect_shape(_q_pared, 1).is_empty() else (CERCA_PARED if en_ojos else CERCA_3P)
 
 ## Hombro: si hay una pared pegada de ese lado, el pivote se arrima al cuerpo. Sin esto quedaba ADENTRO de la pared (el rayo de la cámara, que nace ahí,
 ## no la veía) y se miraba al otro lado del muro. Se acerca enseguida y se abre despacio.
-func _pivote_libre(centro: Vector3, corr: Vector3, rd: float) -> Vector3:
+func _pivote_libre(centro: Vector3, corr: Vector3, rd: float, techo: float) -> Vector3:
 	var l := corr.length()
 	var k := 1.0
 	if l > 0.02:
-		var n := corr / l
-		var q := PhysicsRayQueryParameters3D.create(centro, centro + n * (l + MARGEN), 1 | 16)
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		if not hit.is_empty():
-			k = clampf(((hit.position as Vector3).distance_to(centro) - MARGEN) / l, 0.0, 1.0)
+		k = _bolita(centro, centro + corr) / l
 	_hom_k = minf(k, lerpf(_hom_k, k, clampf(rd * 4.0, 0.0, 1.0)))
-	return centro + corr * _hom_k + Vector3.UP * SUBE * (1.0 - _hom_k)
+	var p := centro + corr * _hom_k
+	var s := minf(SUBE * (1.0 - _hom_k), techo - p.y)
+	return p + Vector3.UP * _bolita(p, p + Vector3.UP * s) if s > 0.01 else p
 
 ## La cámara no sale por una VENTANA a espaldas del operador (quedaba afuera, mirando por el marco). Ventana = el rayo del medio pasa, pero abajo hay
 ## antepecho y arriba dintel a la misma distancia. Una puerta (sin antepecho) o una cobertura baja (sin nada arriba) no la acercan.

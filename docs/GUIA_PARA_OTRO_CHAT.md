@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.34)
+# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.37)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -47,6 +47,8 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
   gaste o cobre abre `comprar_ui.gd`** (cantidad, total, confirmar). **En PREPARAR EQUIPO nada flota encima de las casillas** (0.99.24): lo elegido va al lado de la mochila y lo que frena, en el renglón del título. Pruebas: `tests/equiparse`, `tests/preparar`, `tests/flujo`; fotos: `tests/equipo_shots.tscn`. Miras: `tests/miras_shots.tscn -- <carpeta> [arma] [metros] nada,micro,…` (la primera foto sale negra).
 * **Protección (0.99.23):** `systems/actor/proteccion.gd` decide todo (`CLASE`, `CALIBRE`, `PUNTA`); la tienda lee la misma cuenta. Lo que frena no hiere. **No poner escudos ni marcas en pantalla cuando algo frena: se oye y se siente** (dueño). Pieza nueva = su clase ahí +
   `gear.json` + `items.json`. Pruebas: `tests/proteccion.tscn` (con el nombre de un arma mide sólo esa) y `tests/grados.tscn`. `docs/NIGHTFALL.md` §6.
+* **Avisos (0.99.37):** nada de carteles arriba ni que tarden. Lo que hay que contar va en la tarjeta de la portada (`systems/ui/anuncio.gd`), con X, una vez por día; nunca mientras se prepara el equipo. **La cámara nunca entra en nada:** después de tocarla o de cambiar un mapa, `tests/camara3p.tscn` y `tools/mapas/camara_cajas.sh`.
+* **Correr a fondo y especialidades (0.99.37):** el joystick pasado del borde corre a fondo y cansa; no hay botón. RADAR y TRAMPA fallaban por preguntar `visible` del rival (lo apaga la cámara): ninguna regla del juego puede depender de eso. `tests/en_linea.tscn` se corre SIN `--fixed-fps` (si no, los tiempos de red vencen enseguida).
 * **Paquetes:** el lanzador de la APK está congelado; los mapas grandes los baja `systems/core/paquetes.gd` desde el menú.
 * **29 scripts congelados** en la APK (`python3 tools/closure.py --list`): no editarlos ni borrarlos; `--sig` tiene que seguir igual o hay que
   reinstalar. Los scripts nuevos van sin `class_name`.
