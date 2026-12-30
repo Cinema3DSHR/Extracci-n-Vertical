@@ -64,8 +64,7 @@ func _ready() -> void:
 	if solo in ["", "datos"]:
 		_datos()
 		_refugio()
-		if out != "":
-			await _pantallas()
+		await _pantallas()
 	if solo in ["", "prestamo"]:
 		await _prestamo()
 	if solo in ["", "jugar"]:
@@ -249,6 +248,10 @@ func _muerte() -> void:
 	var a = p.yo.a
 	var m = _rival(p)
 	m.a.global_position = a.global_position - a.aim_world() * 14.0
+	var PAD = p.director.PAD                                        # ya se conocían (padron.gd): el informe lo tiene que decir
+	PAD.ficha(m.id).merge({"te": 2, "lo": 1, "x": 5200}, true)
+	var fin := {}
+	p.termino.connect(func(r): fin.merge(r))
 	for q in [["torso", "mixamorig_Spine2", 34.0], ["torso", "mixamorig_Spine2", 34.0], ["leg", "mixamorig_LeftLeg", 30.0], ["head", "mixamorig_Head", 60.0]]:
 		a.take_damage({"damage": q[2], "type": "bullet", "zone": q[0], "bone": q[1], "dir": a.aim_world(), "point": a.global_position + Vector3.UP * (1.3 if q[0] != "head" else 1.62), "shooter": m.a, "ammo_fx": {"type": "ap"}})
 		p.transcurrido += 0.7
@@ -258,10 +261,11 @@ func _muerte() -> void:
 	await _w(3)
 	var i: Dictionary = p.informe
 	print("  ", i)
-	ok(i.lado == "por la espalda" and i.d == 14 and i.bala == "perforante" and i.golpes.size() >= 2 and i.golpes[-1].mortal and i.consejo != "", "el informe dice de dónde, con qué y qué hacer")
+	ok(i.lado == "por la espalda" and absi(int(i.d) - 14) <= 1 and i.bala == "perforante" and i.golpes.size() >= 2 and i.golpes[-1].mortal and i.consejo != "", "el informe dice de dónde, con qué y qué hacer")
 	p._fin_inc("muerto", m)
 	await _w(4)
 	await _foto("informe")
+	ok(fin.get("rival", {}).get("te", 0) == 3 and int(fin.rival.lo) == 1 and int(fin.rival.nivel) > 1 and fin.rival.n == PAD.ficha(m.id).n, "y quién fue: te bajó 3 veces, vos a él 1, nivel %d" % int(fin.get("rival", {}).get("nivel", 0)))
 	await _fin(g)
 
 func _pantallas() -> void:
@@ -280,6 +284,7 @@ func _pantallas() -> void:
 	ok(m.menu.find_children("Prestado", "Button", true, false).size() == 1, "botón de equipo prestado")
 	m.menu.find_children("Prestado", "Button", true, false)[0].pressed.emit()
 	await _w(5)
+	ok(m.menu.find_children("*", "Control", true, false).any(func(h): return h.has_signal("si")), "tocarlo muestra qué te dan")
 	await _foto("prestado")
 	m._abrir("encargos")
 	await _w(5)

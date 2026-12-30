@@ -157,7 +157,7 @@ static func prestado(menu, v: VBoxContainer, grande) -> void:
 	var b := K.boton("SIN ARRIESGAR LO TUYO: EQUIPO PRESTADO", "escudo", Vector2(400, 44), "", 17)
 	b.name = "Prestado"
 	b.pressed.connect(func():
-		if BM.estado_de(menu.paquetes, grande.cual()) != "listo":      # sin el mapa no hay a dónde ir: baja lo que falte
+		if BM.estado_de(menu.paquetes, grande.id) != "listo":      # sin el mapa no hay a dónde ir: baja lo que falte
 			grande.apretar()
 			return
 		var h := Hoja.new()

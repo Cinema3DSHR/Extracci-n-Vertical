@@ -8,6 +8,7 @@ Dueño: «Autorizo comenzar con el Director de Extracción… reutilizá los riv
 - **Las peleas que no ves son en serio:** el arma, las balas del cargador, las placas y las heridas de verdad, bala por bala, ajustadas a duelos hechos con cuerpos. El que sobrevive te lo encontrás herido y con las balas que le quedan.
 - **Los que están lejos se calculan de 1 a 8 veces por segundo** y no en todos los cuadros.
 - **Corregido:** un rival que entraba con la incursión empezada podía llegar con la vida en negativo y caer con el primer rasguño (pasaba desde antes).
+- **Corregido:** el botón SIN ARRIESGAR LO TUYO: EQUIPO PRESTADO no hacía nada al tocarlo (llamaba a algo que se sacó con el mapa liviano). `tests/encargos.tscn` ahora lo toca siempre.
 - **Pruebas nuevas:** `tests/director.tscn`, `tests/duelo.tscn`, `tests/director_mide.tscn`, `tests/director_costo.tscn`.
 @@VERIF@@
 
