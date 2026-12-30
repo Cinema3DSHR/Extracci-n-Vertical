@@ -207,7 +207,7 @@ Arriba de `systems/modes/director.gd`; cada una por separado:
 | `CON_ACTIVIDADES` | cada grupo sube de piso al azar cuando termina, como antes |
 | `CON_AGENDA` | los lejanos se calculan en todos los cuadros, como antes |
 
-**Volver atrás del todo:** la versión anterior es la etiqueta de git `respaldo-antes-del-director` (commit `195223c`, la publicada v546): `git revert` de los commits del Director y publicar. `user://padron.json` sobra y no molesta: la versión vieja no lo lee. No hay nada que deshacer en el servidor.
+**Volver atrás del todo:** la versión anterior es el commit `195223c`, que sigue en `main` y en la publicación v546: `git revert` de los commits del Director y publicar. `user://padron.json` sobra y no molesta: la versión vieja no lo lee. No hay nada que deshacer en el servidor.
 
 ## 6. Limitaciones
 - **Te cruzás con la mitad de gente que antes**, sobre todo si jugás callado: ya no saben dónde estás. Si se siente vacío, se corrige con más gente o cruces más seguidos (`CADA`, `RASTRO` y `_van` en `director.gd`), no volviendo a pasarles tu lugar.
