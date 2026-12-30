@@ -7,6 +7,10 @@ const SECTORES := ["subte", "cochera_o", "cochera_e", "deposito_super", "tecnica
 const CON_LLAVE := ["tarjeta_bunker"]
 const N := Vector3.INF                  ## «mira para donde va»
 const ABIERTAS := [Vector3(45, 7.2, 13.5)]
+## La escalera del oeste, cerrada con chapa abajo y arriba: por ahí se salteaba la estación entera. [lugar, la chapa corre a lo largo de z, ancho, alto]
+const CERRADO := [[Vector3(-28.1, 0, 34.38), false, 1.9, 2.55], [Vector3(-28.1, 7.2, 34.38), false, 1.9, 2.55]]
+## Y los pasos de un sector a otro que por eso dejan de contar para los caminos.
+const SIN_PASO := [Vector3(-28.1, 7.2, 34.5)]
 
 ## Los pasos, en orden: qué hay que hacer, dónde, y con qué gente (tramo).
 const PASOS := [
@@ -61,4 +65,4 @@ const GENTE := {
 		{"id": "escalera", "g": [[[Vector3(53, 7.2, 34), Vector3(46, 7.2, 30)]], [[Vector3(48, 7.2, 30.5), N], [Vector3(38, 7.2, 31), N]]]}]}
 
 ## De dónde vienen los refuerzos, según dónde esté la pelea (el más lejano que no esté a la vista).
-const REFUERZOS := [Vector3(38, 0, 26), Vector3(-39, 0, 34.5), Vector3(26, 7.2, 38), Vector3(-26, 7.2, 36), Vector3(-6.5, 7.2, 6.5), Vector3(-55, 7.2, 10), Vector3(56, 7.2, 17), Vector3(12, 7.2, -9), Vector3(56, 7.2, 1), Vector3(33, 7.2, 30)]
+const REFUERZOS := [Vector3(38, 0, 26), Vector3(-39, 0, 34.5), Vector3(26, 7.2, 38), Vector3(-26, 7.2, 30), Vector3(-6.5, 7.2, 6.5), Vector3(-55, 7.2, 10), Vector3(56, 7.2, 17), Vector3(12, 7.2, -9), Vector3(56, 7.2, 1), Vector3(33, 7.2, 30)]

@@ -7,6 +7,7 @@ extends "res://systems/ai/bot_humano.gd"
 const LEJOS_M := 27.0                    ## más allá, en calma, no distingue a nadie
 var est := "afuera"                      ## calma · duda (va a mirar) · alarma
 var sos := 0.0
+var _t_duda := 0.0                        ## s desde que algo le llamó la atención
 var ronda: Array = []                    ## [punto, hacia dónde mira] …
 var ri_r := 0
 var pareja = null
@@ -87,6 +88,9 @@ func _mirar(dt: float) -> void:
 					_ojo_a = r.pos()
 	if not ve_algo:
 		sos = maxf(sos - dt * (0.10 if est == "calma" else 0.03), 0.0)
+	_t_duda = _t_duda + dt if est == "duda" else 0.0
+	if est == "duda" and _t_duda < 1.8 and r != null and r.pos().distance_to(pos()) > 4.0:
+		sos = minf(sos, 0.97)                                            # recién se dio vuelta: un momento para que el otro se esconda o lo baje
 	if sos >= 1.0:
 		descubre(m.yo)
 	elif sos >= 0.42 and est == "calma":

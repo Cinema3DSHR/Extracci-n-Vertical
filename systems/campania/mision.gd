@@ -181,7 +181,7 @@ func armar(jugador) -> void:
 		await juego.respiro()
 	paso = clampi(paso, -1, pasos.size() - 1)
 	botin.soltar(_piso(CAP.PASOS[4].p), [["tarjeta_boveda", 1]])
-	_poner(alex, _piso(nav.al_lado(_lugar_punto(), 1.6)))
+	_poner(alex, _junto(_lugar_punto()))
 
 func _vestir_de(b, nom: String, eq: int, arma: String, pz: Dictionary, bala: String, ropa: Array, tela: String) -> void:
 	b.m = self
@@ -237,6 +237,17 @@ func cargar_arma(b) -> void:
 
 func _piso(p: Vector3) -> Vector3:
 	return nav.punto(maxi(nav.cerca(p), 0))
+
+## Al lado de `p` pero no encima (Alex, al empezar y al volver a un punto de control).
+func _junto(p: Vector3) -> Vector3:
+	var mejor := _piso(p)
+	for i in 24:
+		var w := _piso(nav.al_lado(p, 1.9))
+		if absf(w.y - p.y) < 0.4 and w.distance_to(p) > mejor.distance_to(p):
+			mejor = w
+			if w.distance_to(p) > 1.2:
+				break
+	return mejor
 
 func _lugar_punto() -> Vector3:
 	return _piso(CAP.PUNTOS[clampi(paso, 0, CAP.PUNTOS.size() - 1)].p)
@@ -665,7 +676,7 @@ func reintentar() -> void:
 	alex.a.laser_ir = true
 	if not alex.arma_al_dia():
 		alex._armarse(alex.arma)
-	_poner(alex, _piso(nav.al_lado(yo.pos(), 1.6)))
+	_poner(alex, _junto(yo.pos()))
 	_ponerse_en(paso)
 
 # ------------------------------------------------------------------------------------------------ los pasos
@@ -966,7 +977,7 @@ func _hay_cerca(r: float) -> bool:
 func _testigos(b, mudo: bool) -> Array:
 	var r := []
 	for o in _mercs:
-		if o == b or not o.vivo or o.afuera or o == alex.tiro and alex.listo_para_tirar() and false:
+		if o == b or not o.vivo or o.afuera:
 			continue
 		var d: float = o.pos().distance_to(b.pos())
 		if absf(o.pos().y - b.pos().y) > 2.0:

@@ -29,8 +29,10 @@ Enganches fuera de la carpeta: `c90_game.gd` (`edificio()`), `main.gd` (`start_p
 
 Cada paso es un punto de control (`user://campania.json`). Al volver, el tramo está como la primera vez y el equipo como al llegar, con al menos medio cargador.
 
+La escalera del oeste está cerrada con puertas (`capitulo1.gd › CERRADO`): por ahí se salteaba la estación en 22 s.
+
 ## Reglas
-- **Sospecha** (`sos`, 0 a 1): luz, distancia, postura y movimiento (`se_nota`). A 0,42 pregunta y va a mirar; a 1 grita. **Los demás se enteran cuando termina de gritar** (1,15 s): el que lo baja antes sigue callado.
+- **Sospecha** (`sos`, 0 a 1): luz, distancia, postura y movimiento (`se_nota`). A 0,42 pregunta y va a mirar; a 1 grita. **Los demás se enteran cuando termina de gritar** (1,15 s): el que lo baja antes sigue callado. Desde que algo le llama la atención pasan al menos 1,8 s antes del grito, salvo a menos de 4 m.
 - **Nadie sabe dónde está el jugador**: buscan donde alguien lo vio u oyó.
 - **Refuerzos**: tres por vez, a los 14 s de la alarma y cada 26 s, hasta tres tandas. Si nadie lo ve, a los 26–40 s desisten.
 - **Gente por tramos**: 15 cuerpos que se reusan, 7 animados a la vez. Nadie aparece a la vista ni a menos de 9 m.
@@ -53,7 +55,12 @@ Cada paso es un punto de control (`user://campania.json`). Al volver, el tramo e
 Copiar `capitulo1.gd`, sumarlo a `mapa_mision.gd › CAPITULOS`, escribir sus `_paso_*` y sus frases en `tools/campania/guion.py`, y grabar con `tools/campania/grabar.py --tope N` (gasta créditos: pedir autorización).
 
 ## Probar
-`godot --headless --path . --fixed-fps 60 tests/campania.tscn -- <recorrido | callado | menu | juega> [segundos] [semilla]`. Fotos: `campania_shots`, `cine_shots`, `campania_menu`.
+`godot --headless --path . --fixed-fps 60 tests/campania.tscn -- <modo> [segundos] [semilla] [desde qué paso] [hasta qué paso]`. Modos: `recorrido` (plano, heridos, botín, reintento), `callado` (Alex frena, elige y tira a la vez), `anda` (la misión entera caminando, sin gente), `sigilo` (un jugador paciente), `juega` (uno a lo bruto) y `menu` (del menú a la misión y volver). Fotos: `campania_shots`, `cine_shots`, `campania_menu`.
 
 ## Falta
 Escena de la mesa (voces grabadas), capítulos 2 a 4 y los de Bruno y Dante. **Sin medir en el teléfono.**
+
+## Medido en el contenedor (jugadores simulados, 30/12/2026)
+- Caminando sin gente, la misión entera lleva unos 280 s y Alex nunca queda a más de 26 m.
+- Paciente: la estación se pasa sin alarma; todos los tramos se pudieron pasar, casi siempre con una alarma (cocheras, sala de datos y armería). El simulado siempre acierta a la cabeza: una persona va a tener más trabajo.
+- A lo bruto: en 150 s no pasa de la estación y cae una o dos veces.

@@ -1,6 +1,6 @@
 extends Node
 ## Prueba la CAMPAÑA sola: arma el capítulo, mira que los puestos y los objetivos se puedan pisar y que se llegue de uno al otro, y después lleva al jugador de punto a punto.
-##   godot --headless --path . --fixed-fps 60 tests/campania.tscn -- [recorrido|juega] [segundos] [semilla]
+##   godot --headless --path . --fixed-fps 60 tests/campania.tscn -- [recorrido|callado|anda|juega|sigilo|menu] [segundos] [semilla] [desde qué paso]
 ## Termina con «CAMPANIA n fallas».
 const GameS := preload("res://systems/core/c90_game.gd")
 const PR := preload("res://systems/modes/prestado.gd")
@@ -20,7 +20,7 @@ func _ready() -> void:
 		await _menu()
 		return
 	seed(int(a[2]) if a.size() > 2 else 5)
-	MIS.anotar_en({})
+	MIS.anotar_en({"paso": int(a[3]), "cap": 1} if a.size() > 3 else {})
 	PR.fijo = MIS.KIT
 	PR.poner()
 	var t0 := Time.get_ticks_msec()
@@ -37,12 +37,16 @@ func _ready() -> void:
 	print("armada en %d ms · %d cuerpos" % [Time.get_ticks_msec() - t0, g.npcs.size()])
 	g.controller.set_physics_process(false)
 	p.voces.subtitulo.connect(func(q, t, _s): print("%6.1f  %-10s %s" % [p.transcurrido, q, t]))
-	p.baja.connect(func(q, v, _c): print("%6.1f  — %s bajó a %s" % [p.transcurrido, q.nombre if q else "?", v.nombre]))
+	p.baja.connect(func(q, v, _c): print("%6.1f  — %s bajó a %s" % [p.transcurrido, q.nombre if q else "? (%d sangrados)" % v.a.injuries.bleeds.size(), v.nombre]))
 	_plano()
 	if modo == "recorrido":
 		await _recorrido()
 	elif modo == "callado":
 		await _callado()
+	elif modo == "anda":
+		await _anda(float(a[1]) if a.size() > 1 else 170.0, int(a[4]) if a.size() > 4 else 99)
+	elif modo == "sigilo":
+		await _sigilo(float(a[1]) if a.size() > 1 else 200.0, int(a[4]) if a.size() > 4 else 99)
 	elif modo == "juega":
 		await _juega(float(a[1]) if a.size() > 1 else 200.0)
 	PR.sacar()
@@ -172,9 +176,9 @@ func _juega(seg: float) -> void:
 			h.queue_free()
 	await _fr(40)
 	var y = p.yo
-	y.destreza(9)
-	y.a.max_health = 300.0
-	y.a.health = 300.0
+	y.destreza(7)                                                    # la vida, la de siempre: cuántas veces cae dice cuán difícil es entrando a lo bruto
+	var caidas := [0]
+	p.cayo_oliver.connect(func(): caidas[0] += 1)
 	var t := 0.0
 	var ult := 0.0
 	p.cayo_oliver.connect(func(): print("%6.1f  *** cayó en el paso %d" % [p.transcurrido, p.paso]); get_tree().create_timer(1.0).timeout.connect(p.reintentar))
@@ -182,11 +186,23 @@ func _juega(seg: float) -> void:
 		await get_tree().physics_frame
 		t += 1.0 / 60.0
 		if y.vivo and p.estado_oliver == "":
-			if y.plan.is_empty() or t - ult > 8.0:
-				ult = t
-				if not p.en_alarma():
-					y._ir(p._piso(p.pasos[p.paso].p))
-			y.tick(1.0 / 60.0)
+			if y.ve or y.perdido_t < 2.5:
+				y.tick(1.0 / 60.0)
+				ult = -99.0
+			else:
+				if t - ult > 8.0:
+					ult = t
+					y._ir(p._piso(MIS.CAP.PUNTOS[1].p if p.paso == 0 else p.pasos[p.paso].p))
+				y._pensar(1.0 / 60.0) if int(t * 60.0) % 10 == 0 else null
+				y.a.inp.fire = false
+				y.a.inp.move = Vector2.ZERO
+				y._atajo_t = 9.0
+				y._andar(1.0 / 60.0, y.a.inp)
+				if y.a.inp.move.length() > 0.1:
+					y.a.inp.aim = y.a.inp.move.normalized()
+					y.a.aim_dir = y.a.inp.aim
+				y._puertas()
+			_al_mando()
 			if p.paso == 2 and not p.usables.is_empty() and y.pos().distance_to(p.usables[0].p) < 2.0:
 				p.usables[0].fn.call()
 			if p.paso == 4 and y.pos().distance_to(p.pasos[4].p) < 2.5:
@@ -194,6 +210,131 @@ func _juega(seg: float) -> void:
 		if int(t * 60.0) % 900 == 0:
 			print("%6.1f  paso %d en %s · vida %d · alarma %.0f · %d en pie, %d activos · Alex %.1f m%s" % [p.transcurrido, p.paso, y.pos().round(), y.a.health, p._busca,
 				p._mercs.filter(func(b): return b.vivo and not b.afuera).size(), p._mercs.filter(func(b): return b.activo).size(), p.alex.pos().distance_to(y.pos()), " (caído)" if p.alex.caido else ""])
+	print("    llegó al paso %d%s en %.0f s; cayó %d veces" % [p.paso, " y terminó" if p.fin else "", t, caidas[0]])
+
+## ¿Se puede sin que se entere nadie? Un jugador paciente: agachado, se queda quieto si ve a uno, y tira sólo si nadie más lo ve caer o si Alex ya tiene al otro.
+func _sigilo(seg: float, hasta := 99) -> void:
+	for h in g.get_children():
+		if h.get_script() != null and str(h.get_script().resource_path).ends_with("c90_camrot.gd"):
+			h.queue_free()
+	await _fr(40)
+	var y = p.yo
+	var t := 0.0
+	var ult := -99.0
+	var alarmas := 0
+	var antes := false
+	var caidas := [0]
+	var bajas := 0
+	var espera := 0.0
+	var apunta := 0.0
+	var paso := -1
+	p.cayo_oliver.connect(func(): caidas[0] += 1; get_tree().create_timer(1.0).timeout.connect(p.reintentar))
+	while t < seg and not p.fin and p.paso < hasta:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		if p.paso != paso:
+			paso = p.paso
+			print("%6.1f  *** paso %d" % [t, paso])
+			ult = -99.0
+		if p.en_alarma() and not antes:
+			alarmas += 1
+			print("%6.1f  !!! alarma en %s" % [t, y.pos().round()])
+		antes = p.en_alarma()
+		if not y.vivo or p.estado_oliver != "":
+			continue
+		_al_mando()
+		y.a.inp.fire = false
+		y.a.inp.move = Vector2.ZERO
+		y.a.inp.crouch = true
+		var b = null
+		for o in p._mercs:
+			if o.vivo and not o.afuera and o != p.alex.tiro and o.pos().distance_to(y.pos()) < 22.0 and p.torre.linea(y.ojo(), o.pecho()) and (b == null or o.sos > b.sos + 0.1 or o.pos().distance_to(y.pos()) < b.pos().distance_to(y.pos())):
+				b = o
+		if b != null and (espera < 25.0 or p.en_alarma()):
+			_apuntar(b)
+			espera += 1.0 / 60.0
+			apunta += 1.0 / 60.0
+			var te: Array = p._testigos(b, true)
+			if apunta > 0.7 and (p.en_alarma() or te.is_empty() or te.size() == 1 and te[0] == p.alex.tiro and p.alex.listo_para_tirar()):
+				apunta = 0.0
+				espera = 0.0
+				bajas += 1
+				_bajar(b)
+			continue
+		apunta = 0.0
+		if b == null:
+			espera = maxf(espera - 1.0 / 60.0, 0.0)
+		if t - ult > 8.0:
+			ult = t
+			y._ir(p._piso(MIS.CAP.PUNTOS[1].p if p.paso == 0 else p.pasos[p.paso].p))
+		y._atajo_t = 9.0
+		y._andar(1.0 / 60.0, y.a.inp)
+		if y.a.inp.move.length() > 0.1:
+			y.a.inp.aim = y.a.inp.move.normalized()
+			y.a.aim_dir = y.a.inp.aim
+		y._puertas()
+		if p.paso == 2 and not p.usables.is_empty() and y.pos().distance_to(p.usables[0].p) < 2.0:
+			p.usables[0].fn.call()
+		if p.paso == 4 and y.pos().distance_to(p.pasos[4].p) < 2.5 and y.a.inventory.count("tarjeta_boveda") == 0:
+			y.a.inventory.add("tarjeta_boveda", 1)
+	print("    paciente: paso %d%s en %.0f s · %d bajas · %d alarmas · cayó %d veces" % [p.paso, " y terminó" if p.fin else "", t, bajas, alarmas, caidas[0]])
+	ok(p.fin or p.paso >= hasta, "con paciencia se pasa")
+
+## La misión entera caminando de verdad (puertas, escaleras, Alex detrás), sin nadie que moleste: tiene que terminar sola.
+func _anda(seg: float, hasta := 99) -> void:
+	await _fr(40)
+	var y = p.yo
+	for h in g.get_children():
+		if h.get_script() != null and str(h.get_script().resource_path).ends_with("c90_camrot.gd"):
+			h.queue_free()
+	var t := 0.0
+	var ult := -99.0
+	var lejos := 0.0
+	var paso := -1
+	var sin_andar := 0.0
+	var antes: Vector3 = y.pos()
+	ok(p.alex.pos().distance_to(y.pos()) > 0.8, "Alex arranca al lado, no encima (%.1f m)" % p.alex.pos().distance_to(y.pos()))
+	while t < seg and not p.fin and p.paso < hasta:
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		if int(t * 60.0) % 30 == 0:
+			for b in p._mercs:
+				if not b.afuera: p._afuera(b)
+			sin_andar = 0.0 if y.pos().distance_to(antes) > 0.4 else sin_andar + 0.5
+			antes = y.pos()
+			lejos = maxf(lejos, p.alex.pos().distance_to(y.pos()))
+			if sin_andar >= 12.0 and fmod(sin_andar, 12.0) == 0.0:
+				var ch := []
+				for i in y.a.get_slide_collision_count():
+					var c = y.a.get_slide_collision(i)
+					ch.append("%s n%s en %s" % [c.get_collider().get_path().get_concatenated_names().right(60) if c.get_collider() is Node else "?", c.get_normal().snapped(Vector3.ONE * 0.1), c.get_position().snapped(Vector3.ONE * 0.1)])
+				print("%6.1f  quieto %d s en %s, paso %d, ruta %d/%d → %s · mueve %s vel %s · Alex %s · %s" % [t, sin_andar, y.pos(), p.paso, y.ri, y.ruta.size(), y.ruta[mini(y.ri, y.ruta.size() - 1)] if not y.ruta.is_empty() else Vector3.INF, y.a.inp.move, y.a.velocity, p.alex.pos(), ch])
+		if p.paso != paso:
+			paso = p.paso
+			print("%6.1f  *** paso %d en %s · Alex a %.1f m en %s" % [t, paso, y.pos().round(), p.alex.pos().distance_to(y.pos()), p.alex.pos().round()])
+			ult = -99.0
+		if t - ult > 8.0:
+			ult = t
+			y._ir(p._piso(MIS.CAP.PUNTOS[1].p if p.paso == 0 else p.pasos[p.paso].p))     # la estación termina arriba de la escalera
+		y.a.inp.move = Vector2.ZERO
+		y._atajo_t = 9.0                                            # por donde va la red, sin cortar camino
+		y._andar(1.0 / 60.0, y.a.inp)
+		if y.a.inp.move.length() > 0.1:
+			y.a.inp.aim = y.a.inp.move.normalized()
+			y.a.aim_dir = y.a.inp.aim
+		_al_mando()
+		y._puertas()
+		if p.paso == 2 and not p.usables.is_empty() and y.pos().distance_to(p.usables[0].p) < 2.0:
+			p.usables[0].fn.call()
+		if p.paso == 4 and y.pos().distance_to(p.pasos[4].p) < 2.5 and y.a.inventory.count("tarjeta_boveda") == 0:
+			y.a.inventory.add("tarjeta_boveda", 1)
+	ok(p.fin or p.paso >= hasta, "la misión termina caminando (%.0f s, paso %d, en %s)" % [t, p.paso, y.pos()])
+	ok(lejos < 30.0, "Alex no se queda atrás (a lo sumo %.0f m)" % lejos)
+
+## El que piensa da el movimiento en coordenadas del mundo, y el jugador lo recibe relativo a la cámara: sin esto camina para cualquier lado.
+func _al_mando() -> void:
+	p.yo.a.cam_yaw = 0.0
+	p.yo.a.vista_persona = false
 
 func _apuntar(b) -> void:
 	var d: Vector3 = b.ojo() - p.yo.ojo()
