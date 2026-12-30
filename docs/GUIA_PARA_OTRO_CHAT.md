@@ -1,11 +1,11 @@
-# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.38)
+# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.39)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
 viejo lo nombra, es historia. La versión larga de esta guía está en el historial de Git (commit `af89e04`).
 
 ## 1. Qué es el juego hoy
-Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Un solo mapa prerenderizado en Blender, MERIDIANO (extracción y 18 partidas rápidas adentro), y quince modos más contra
+Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Dos mundos prerenderizados en Blender: MERIDIANO (extracción y 18 partidas rápidas adentro) y OPERACIONES (mapas propios; hoy el avión, modo TOMA), y quince modos más contra
 bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o con una marca chica), sin cámara lenta ni anatomía. Teléfono del dueño: ZTE Blade V60 (Z2356, Mali-G57).
 
 * **Motor de la partida:** `systems/core/c90_game.gd` (el prefijo `c90_` es histórico) + `systems/modes/partida.gd` (modos) + `systems/ai/bot_tactico.gd`.
@@ -50,6 +50,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Avisos (0.99.37):** nada de carteles arriba ni que tarden. Lo que hay que contar va en la tarjeta de la portada (`systems/ui/anuncio.gd`), con X, una vez por día; nunca mientras se prepara el equipo. **La cámara nunca entra en nada:** después de tocarla o de cambiar un mapa, `tests/camara3p.tscn` y `tools/mapas/camara_cajas.sh`.
 * **Correr a fondo y especialidades (0.99.37):** el joystick pasado del borde corre a fondo y cansa; no hay botón. RADAR y TRAMPA fallaban por preguntar `visible` del rival (lo apaga la cámara): ninguna regla del juego puede depender de eso. `tests/en_linea.tscn` se corre SIN `--fixed-fps` (si no, los tiempos de red vencen enseguida).
 * **Curarse (0.99.38):** moverse nunca corta lo rápido (`curar.gd › SUELTO` no frena; venda y torniquete, `PASO_VENDA`); lo largo se corta soltando y empujando el joystick. Las manos en 1.ª persona, en `systems/actor/cura_1p.gd`; fotos con `tests/curar.tscn -- <carpeta> <cosa>:<momentos>:<lugar>`.
+* **El avión (0.99.39):** `tools/mapas/avion.py` (plano) → `avion_reparto.py` (54 zonas, una por máquina) → horneado → `avion_liviano.py` (un solo atlas) → `avion_cielo.py` → `juego_rapidas.py avion`. En el juego, `systems/map/vuelo.gd` (nubes y sonido) y las balizas de `mapa_horneado.gd`. Paquete `mapa_avion`. Para sumar otra operación: grupo `operaciones` en `catalogo_menu.py`.
 * **Nada de opciones sólo con letras (0.99.38):** especialidades y habilidades llevan foto (`systems/ui/fotos/op_*.webp`); si se agrega una, sacarle la suya (`tests/operador_fotos.tscn` → `tools/ui/fotos_operador.sh`; `tests/operador_ui_shots.tscn` avisa si falta).
 * **Paquetes:** el lanzador de la APK está congelado; los mapas grandes los baja `systems/core/paquetes.gd` desde el menú.
 * **29 scripts congelados** en la APK (`python3 tools/closure.py --list`): no editarlos ni borrarlos; `--sig` tiene que seguir igual o hay que
