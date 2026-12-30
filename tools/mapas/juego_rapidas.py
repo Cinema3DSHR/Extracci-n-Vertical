@@ -15,7 +15,7 @@ def sacar(src, dst):
     print("%-34s %5d → %4d KB" % (os.path.relpath(dst, RAIZ), len(b) // 1024, os.path.getsize(dst) // 1024))
 
 
-ids = sys.argv[1:] or ["contenedores", "represa", "petrolera", "tren", "barco", "hospital", "laboratorio"]
+ids = sys.argv[1:] or ["contenedores", "represa", "petrolera", "tren", "barco", "hospital", "laboratorio", "avion"]
 for i in ids:
     if i == "laboratorio": sacar(f"{RAIZ}/data/maps/laboratorio.json", f"{RAIZ}/data/maps/laboratorio_juego.json"); continue
     for f in sorted(glob.glob(f"{M}/{i}/mapa*.json")):

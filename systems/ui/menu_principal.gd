@@ -122,7 +122,7 @@ func portada() -> void:
 	_pon(p, lo, Vector2(MARGEN + 10, 12))
 	var y := 140.0
 	for q in [["EXTRACCIÓN", "Entrás con lo tuyo, juntás y buscás por dónde\nsalir. Lo que perdés, lo perdés de verdad.", "mochila", "nightfall", K.FUERTE, torre, ANCHO, 122.0],
-			["PARTIDAS RÁPIDAS", "Modo, mapa y reglas a tu gusto.\nTus armas no se pierden.", "duelo", "mer_galeria", K.AZUL, func(): elegir(0), ANCHO - 104.0, 104.0]]:
+			["PARTIDAS RÁPIDAS", "Modo, mapa y reglas a tu gusto.\nTus armas no se pierden.", "duelo", "mer_galeria", K.AZUL, func(): elegir(-1), ANCHO - 104.0, 104.0]]:
 		var d0 := Puerta.new()
 		d0.name = "Puerta%d" % int(y)
 		d0.tit = q[0]
@@ -409,10 +409,10 @@ func al_azar() -> void:
 	else:
 		jugar.emit(c)
 
-## Modo → mapa → reglas → jugar. `etapa` = -1 deja la que estaba.
-func elegir(etapa := -1) -> void:
+## ¿La torre o una operación? (-1) → modo → mapa → reglas → jugar. Sin decir cuál, la que estaba.
+func elegir(etapa := -9) -> void:
 	var p := _hoja("elegir")
-	if etapa >= 0:
+	if etapa >= -1:
 		ELEGIR.etapa = etapa
 	_elegir = ELEGIR.new()
 	_elegir.menu = self
@@ -433,8 +433,8 @@ func equipo() -> void:
 		var s := _preparar()
 		_fondo.pasar([foto("mer_galeria", ops.fotos("mer_galeria")[0])], 0.0)
 		s.destino = {"t": "Con esto entrás a cualquier partida rápida", "boton": "ELEGIR PARTIDA", "icono": "adelante"}
-		s.closed.connect(portada if _de != "elegir" else elegir.bind(-1))
-		s.listo.connect(func(): elegir(0))
+		s.closed.connect(portada if _de != "elegir" else elegir)
+		s.listo.connect(func(): elegir(-1))
 		p.add_child(s)
 		return
 	var c: Dictionary = ops.cfg()

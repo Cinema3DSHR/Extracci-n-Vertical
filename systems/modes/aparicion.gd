@@ -290,7 +290,8 @@ func pensar(b, n: int, ya := true) -> void:
 		for _k in (sitios.size() if ya else DE_A):
 			if c.j >= sitios.size():
 				break
-			c.l.append([_liviano(sitios[c.j], c.x), sitios[c.j]])
+			if m.regla == null or m.regla.vale_lugar(b.eq, sitios[c.j].p):
+				c.l.append([_liviano(sitios[c.j], c.x), sitios[c.j]])
 			c.j += 1
 		if c.j < sitios.size():
 			return

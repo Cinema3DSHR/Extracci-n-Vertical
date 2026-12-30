@@ -90,13 +90,17 @@ func _draw() -> void:
 		if p.equipos():
 			K.pinta(self, str(int(p.puntos[1])), Vector2(cx - 86, 35), 28, K.AZUL, 1, 700)
 			K.pinta(self, str(int(p.puntos[2])), Vector2(cx + 86, 35), 28, K.ROJO, 1, 700)
+			var ro: Array = p.regla.rotulos() if p.regla != null else []
+			if not ro.is_empty():
+				K.pinta(self, ro[0], Vector2(cx - 140, 31), 14, K.AZUL, 2, 600)
+				K.pinta(self, ro[1], Vector2(cx + 140, 31), 14, K.ROJO, 0, 600)
 		else:
 			var t: Array = p.tabla()
 			K.pinta(self, str(p.valor(p.yo)), Vector2(cx - 86, 35), 28, K.FUERTE, 1, 700)
 			var otro = t[0] if t[0] != p.yo else t[1]
 			K.pinta(self, str(p.valor(otro)), Vector2(cx + 86, 35), 28, K.ROJO, 1, 700)
 	# ---- zonas
-	var zs: Array = p.zonas if p.modo in ["conquista", "vagones"] else p.zonas_vivas()
+	var zs: Array = p.zonas if p.modo in ["conquista", "vagones", "toma"] else p.zonas_vivas()
 	var vivas: Array = p.zonas_vivas()
 	for i in zs.size():
 		var z: Dictionary = zs[i]

@@ -482,9 +482,10 @@ for x, zs in ((-21.6, (-6.5, -4.0, -1.0, 5.0)), (-14.3, (-7.2, 4.6, 7.2)), (-9.0
 for x in (24.6, 27.2, 29.6): M.aparicion(*[(x, z, 0) for z in (-3.4, 3.4)])
 M.extra = {"centro": "B", "rutas_min": 2, "jugadores": [6, 16], "cielo": {"hdri": "kloofendal_48d_partly_cloudy_puresky", "fuerza": 1.15, "azimut": 250}, "sin_cielo": True, "relleno": 0.07, "luz_k": 1.0, "rebotes": 8, "look": "AgX - Punchy", "apagada": True, "apaga": ["baliza_roja"],
            "sol": {"az": 292, "alt": 24, "e": 3.2, "color": [1.0, 0.97, 0.92]}, "tema": "Carguero en vuelo", "luz_personaje": {"sol": [1.02, 0.98, 0.92], "sombra": [0.48, 0.50, 0.55]},
-           "lema": "Un carguero gigante con la rampa abierta al cielo. Se toma sector por sector.", "sonido": "amb_avion", "expo": 0.35, "balizas": BALIZAS, "grupo": "operaciones"}
+           "lema": "Un carguero gigante con la rampa abierta al cielo. Se toma sector por sector.", "sonido": "amb_avion", "vuelo": {"vel": 26.0, "y": -70.0, "motores": [[4.0, 5.0, -15.0], [4.0, 5.0, 15.0]], "viento": [-32.0, 1.0, 0.0]}, "expo": 0.35, "balizas": BALIZAS, "grupo": "operaciones"}
 M.foto("portada", [-31.2, 1.6, 0.6], [0, 1.9, 0], 17); M.foto("bodega", [-21.8, 1.75, -1.2], [2, 1.8, 0.5], 18); M.foto("centro", [-3.4, 1.75, 5.6], [8, 1.4, -3], 18); M.foto("cabina", [9.2, 1.75, 1.2], [23, 1.9, 0], 20); M.foto("afuera", [-19.6, 1.75, 0.2], [-33, 1.0, -1.0], 17); M.foto("tripulacion", [24.2, 1.72, 4.6], [31.5, 1.2, -1.5], 17)
 if __name__ == "__main__":
+    M.zonas_fijas = [{"id": "z00", "rect": [-33.4, -10.0, 32.4, 10.0], "y0": -2.4, "y1": 9.4, "y": 0.0, "ppm": 75, "n": "Avión"}]          # en el juego, un solo atlas; el horneado se reparte en 54 (avion_reparto.py)
     M.guardar(); d = os.path.join(RAIZ, "assets", "mapas", "avion"); json.dump(L, open(os.path.join(d, "liviano.json"), "w"), separators=(",", ":"))
     from collections import Counter
     c = Counter(); [c.update({f["n"]: len(f["p"]) - 2}) for f in L]; print("mínima:", sum(c.values()), "triángulos ·", dict(c.most_common(12)))

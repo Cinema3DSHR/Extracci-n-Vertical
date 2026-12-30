@@ -17,7 +17,7 @@ const MED := preload("res://systems/modes/medallas.gd")
 const APARICION := preload("res://systems/modes/aparicion.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 ## Los modos con clase propia (systems/modes/reglas/): lo demás sigue acá adentro.
-const REGLAS := {"baja": "chapas", "cuartel": "cuartel", "armas": "escalera", "rondas": "rondas", "duelo1": "rondas", "duelo2": "rondas"}
+const REGLAS := {"baja": "chapas", "cuartel": "cuartel", "armas": "escalera", "rondas": "rondas", "duelo1": "rondas", "duelo2": "rondas", "toma": "toma"}
 ## ARMAS PERMITIDAS: {regla: [clases, lo que llevan los bots, la que se te presta si no tenés ninguna]}
 const PERMITIDAS := {"pistolas": [["pistol"], ["m1911", "pistol_2", "pistol_4", "deagle", "revolver_1", "flat_pistol_f"], "m1911"],
 	"escopetas": [["shotgun"], ["shotgun_1", "shotgun_2", "shotgun_3", "shotgun_4", "flat_shotgun_p"], "shotgun_2"],

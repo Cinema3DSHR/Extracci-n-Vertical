@@ -44,8 +44,14 @@ var _foto_i := 0
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if etapa >= 0 and ops.modo != "":
+		ops.grupo = ops.grupo_de(str(ops.c().mapa))
 	_hecho = 3 if ops.modo != "" else 0            # si ya se jugó algo, los pasos vienen hechos con eso: se puede ir directo a cualquiera
 	etapa = mini(etapa, _hecho)
+	if ops.mundos().size() < 2:
+		etapa = maxi(etapa, 0)
+	elif etapa == 0 and ops.lista_modos().size() == 1:
+		etapa = mini(1, _hecho)
 	_armar()
 	get_viewport().size_changed.connect(_armar)
 
@@ -60,8 +66,10 @@ func _armar() -> void:
 	ir(etapa)
 
 func atras() -> void:
-	if etapa == 0:
+	if etapa < 0 or (etapa == 0 and ops.mundos().size() < 2):
 		volver.emit()
+	elif etapa == 1 and ops.lista_modos().size() == 1:      # con un solo modo no hay nada que elegir en ese paso
+		ir(-1)
 	else:
 		ir(etapa - 1)
 
@@ -80,11 +88,16 @@ func ir(e: int) -> void:
 	add_child(_cuerpo)
 	_poner_foto()
 	match e:
+		-1: _los_mundos()
 		0: _los_modos()
 		1: _los_mapas()
 		2: _las_reglas()
 		3: _confirmar()
-	_azar.visible = e == 0
+	_azar.visible = e <= 0
+	for p in _pasos:                                    # los pasos empiezan cuando ya se sabe en qué mundo
+		p.visible = e >= 0
+	if e < 0:
+		_hecho = maxi(_hecho, 0)
 	_ver_pasos()
 	if lado != 0.0:                                     # entra corrido desde el lado al que se va
 		var t := _cuerpo.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -105,8 +118,8 @@ func _poner_foto() -> void:
 		menu._fondo.pasar([t], 0.0)
 	else:
 		menu._fondo.liso(color_de(id))
-	menu._fondo.velo = [2, 2, 0, 1][etapa]
-	menu._fondo.luz = [0.16, 0.16, 0.6, 1.0][etapa]
+	menu._fondo.velo = [2, 2, 0, 1][maxi(etapa, 0)]
+	menu._fondo.luz = [0.16, 0.16, 0.6, 1.0][maxi(etapa, 0)]
 
 func _pon(n: Control, p: Vector2, en: Control = null) -> Control:
 	n.position = p
@@ -204,6 +217,32 @@ func _elegido(i: int) -> String:
 		1: return str(ops.mapa(str(ops.c().get("mapa", ""))).get("nombre", ""))
 		2: return ops.gente(ops.modo, ops.c().n)
 	return AYUDA[3] if BotonMapa.estado_de(paquetes, str(ops.c().get("mapa", ""))) == "listo" else "falta bajar el mapa"
+
+# ------------------------------------------------------------------------------------------------ 0 · ¿LA TORRE O UNA OPERACIÓN?
+
+func _los_mundos() -> void:
+	var l: Array = ops.mundos()
+	var w := (_tam.x - MARGEN * 2.0 - (l.size() - 1) * HUECO) / l.size()
+	var alto := minf(_tam.y - ARRIBA - ABAJO, 640.0)
+	for i in l.size():
+		var b := Mundo.new()
+		b.yo = self
+		b.q = l[i]
+		b.id = "nightfall" if l[i].id == "meridiano" else str(l[i].mapas[0])
+		b.size = Vector2(w, alto)
+		b.pressed.connect(func(): elegir_mundo(l[i].id))
+		_pon(b, Vector2(MARGEN + i * (w + HUECO), ARRIBA))
+		_sin_foto.append(b)
+
+func elegir_mundo(g: String) -> void:
+	ops.grupo = g
+	var ms: Array = ops.lista_modos()
+	if not ops.modo in ms:                               # lo último jugado era del otro lado: acá se empieza de cero
+		_hecho = 0
+	if ms.size() == 1:
+		elegir_modo(ms[0])
+	else:
+		ir(0)
 
 # ------------------------------------------------------------------------------------------------ 1 · MODO
 
@@ -599,6 +638,33 @@ class Modo extends Tarjeta:
 		yo.parrafo(self, str(d.get("desc", "")), Vector2(20, y + 54), size.x - 34, 3, Color(K.TEXTO, 0.86))
 		borde(act)
 
+## Uno de los dos mundos: la foto entera, el nombre grande, de qué se trata y cuánto hay.
+class Mundo extends Tarjeta:
+	var q := {}
+	var id := ""
+	var tapa: Texture2D:
+		set(v):
+			tapa = v
+			queue_redraw()
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		K.placa(self, r, K.PIZARRA)
+		if tapa:
+			var fs := tapa.get_size()
+			var v := size * minf(fs.x / size.x, fs.y / size.y)
+			K.recorte(self, tapa, K.contorno(r, K.CORTE), r, Rect2((fs - v) * 0.5, v), Color.WHITE if is_pressed() or is_hovered() else Color(0.9, 0.9, 0.9))
+		else:
+			K.pinta_icono(self, "mapa", size * Vector2(0.5, 0.38), 150.0, Color(K.TEXTO, 0.12))
+		if Mapa._somb == null:
+			Mapa._sombra()
+		draw_texture_rect(Mapa._somb, Rect2(0, size.y - 230, size.x, 230), false)
+		K.barra(self, size.y, K.FUERTE, 5.0)
+		yo.linea(self, str(q.n), Vector2(28, size.y - 104), size.x - 56, 54, K.TEXTO, 800, 32, true)
+		yo.parrafo(self, str(q.desc), Vector2(30, size.y - 72), size.x - 60, 2, Color(K.TEXTO, 0.92))
+		var n: Array = [q.mapas.size(), q.modos.size()]
+		K.pinta(self, "%d %s   ·   %s" % [n[0], "MAPAS" if n[0] != 1 else "MAPA", "%d MODOS" % n[1] if n[1] != 1 else "MODO %s" % str(yo.ops.def(q.modos[0]).corto)], Vector2(30, size.y - 16), 18, K.FUERTE, 0, 700, true)
+		borde(false)
+
 ## Un mapa aprobado para ese modo: foto, nombre, si está bajado, cuántos entran, medidas, a qué distancia se pelea y qué tiene.
 class Mapa extends Tarjeta:
 	var id := ""
@@ -630,14 +696,16 @@ class Mapa extends Tarjeta:
 		if yo.paquetes:
 			yo.paquetes.cambio.connect(_cambio)
 		if _somb == null:
-			var g := Gradient.new()
-			g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-			g.colors = PackedColorArray([Color(K.NOCHE, 0.0), Color(K.NOCHE, 0.72), Color(K.NOCHE, 0.95)])
-			_somb = GradientTexture2D.new()
-			_somb.gradient = g
-			_somb.width = 4
-			_somb.height = 64
-			_somb.fill_to = Vector2(0, 1)
+			_sombra()
+	static func _sombra() -> void:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		g.colors = PackedColorArray([Color(K.NOCHE, 0.0), Color(K.NOCHE, 0.72), Color(K.NOCHE, 0.95)])
+		_somb = GradientTexture2D.new()
+		_somb.gradient = g
+		_somb.width = 4
+		_somb.height = 64
+		_somb.fill_to = Vector2(0, 1)
 	func _cambio(q: String) -> void:
 		if q == BotonMapa.PaqS.de(id):
 			if tapa == null:                                  # quizás la foto vino con el mapa que se acaba de bajar

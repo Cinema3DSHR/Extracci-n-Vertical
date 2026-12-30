@@ -14,6 +14,7 @@ static var _ult_azar := ["", ""]             ## para no repetir el último sorte
 var modos := {}
 var fichas := {}
 var mapas := {}
+var grupo := ""                              ## qué mapas se están mirando: "meridiano" (la torre), "operaciones" (hechos para un modo) o "" = todos
 var modo := ""                               ## el modo elegido
 var por_modo := {}                           ## {modo: {mapa, tam, variante, n, reglas: {clave: valor}}}
 
@@ -77,7 +78,28 @@ func opciones(m: String, id: String) -> Array:
 	return r
 
 func lista_mapas(m: String) -> Array:
-	return _lista(mapas.get("orden")).filter(func(id): return not opciones(m, str(id)).is_empty())
+	return _lista(mapas.get("orden")).filter(func(id): return (grupo == "" or grupo_de(str(id)) == grupo) and not opciones(m, str(id)).is_empty())
+
+## Los dos mundos de las partidas rápidas (dueño 30/12/2026: «quiero separar mis mapas contra los mapas de la torre»).
+func grupo_de(id: String) -> String:
+	return str(mapa(id).get("grupo", "meridiano"))
+
+## [{id, n, desc, foto: mapa, mapas: [ids], modos: [ids]}] de los que tienen algo para jugar.
+func mundos() -> Array:
+	var antes := grupo
+	var r := []
+	for q in [["operaciones", "OPERACIONES", "Mapas únicos, hechos para una sola misión. Se atacan o se defienden sector por sector."], ["meridiano", "MERIDIANO", "Combates cerrados adentro de la torre, con todos los modos de juego."]]:
+		grupo = q[0]
+		var ms := lista_modos()
+		var ids := []
+		for m in ms:
+			for id in lista_mapas(m):
+				if not id in ids:
+					ids.append(id)
+		if not ids.is_empty():
+			r.append({"id": q[0], "n": q[1], "desc": q[2], "mapas": ids, "modos": ms})
+	grupo = antes
+	return r
 
 func lista_modos() -> Array:
 	return _lista(modos.get("orden")).filter(func(m): return not def(m).is_empty() and not lista_mapas(m).is_empty())
@@ -314,11 +336,14 @@ func cfg() -> Dictionary:
 
 ## AL AZAR: un modo cualquiera (menos la práctica) y un mapa aprobado que ya esté bajado, con lo recomendado y distinto del último sorteo. No cambia lo guardado. {} = no hay.
 func al_azar() -> Dictionary:
+	var g := grupo
+	grupo = ""                                       # de los dos mundos
 	var hay := []
 	for m in lista_modos().filter(func(q): return gente_fija(q) == ""):
 		var l := lista_mapas(m).filter(func(id): return PaqS.esta(id))
 		if not l.is_empty():
 			hay.append([m, l])
+	grupo = g
 	if hay.is_empty():
 		return {}
 	if hay.size() > 1:
@@ -341,6 +366,7 @@ func al_azar() -> Dictionary:
 
 ## Lee lo último elegido. Un guardado de antes de la 0.99.9 (sección [jugar]: un solo modo con su mapa) se toma como lo último de ese modo.
 func cargar() -> void:
+	grupo = ""
 	var f := ConfigFile.new()
 	f.load(GUARDADO)
 	modo = str(f.get_value("rapidas", "modo", ""))
@@ -359,6 +385,8 @@ func cargar() -> void:
 			por_modo[m] = ajustar(m, por_modo[m])
 	if not por_modo.has(modo):
 		modo = ""
+	if modo != "":
+		grupo = grupo_de(str(c().mapa))
 
 func guardar() -> void:
 	var f := ConfigFile.new()

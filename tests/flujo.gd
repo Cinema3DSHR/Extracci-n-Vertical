@@ -407,7 +407,14 @@ func _rapidas() -> void:
 		await _w(20)
 	await _tocar(_de(m.menu._pag, func(b): return b.get("tit") == "PARTIDAS RÁPIDAS")[0])
 	var e = m.menu._elegir
-	ok(m.menu._en == "elegir" and e.etapa == 0, "PARTIDAS RÁPIDAS empieza por el MODO")
+	var mu: Array = _de(e._cuerpo, func(b): return b.get("q") is Dictionary and b.q.has("mapas"))
+	ok(m.menu._en == "elegir" and e.etapa == -1 and mu.map(func(b): return b.q.id) == ["operaciones", "meridiano"], "PARTIDAS RÁPIDAS empieza por OPERACIONES o MERIDIANO")
+	await _tocar(mu[0])
+	ok(e.etapa == 1 and o.modo == "toma" and o.lista_mapas("toma") == ["avion"], "OPERACIONES → el avión, modo TOMA")
+	await _tocar(e.get_node("Atras"))
+	ok(e.etapa == -1, "ATRÁS → otra vez los dos mundos")
+	await _tocar(_de(e._cuerpo, func(b): return b.get("q") is Dictionary and b.q.has("mapas"))[1])
+	ok(e.etapa == 0 and not "toma" in o.lista_modos(), "MERIDIANO → sus modos")
 	var l: Array = o.lista_modos()
 	var vistos: Array = _de(e._cuerpo, func(b): return b.get("m") != null).map(func(b): return b.m)
 	vistos.sort()
@@ -495,7 +502,9 @@ func _rapidas() -> void:
 		await _tocar(e.get_node("Atras"))
 		ok(m.menu._en == "elegir" and e.etapa == i and _igual_a(puesto), "ATRÁS de la pantalla → %s, sin perder lo elegido" % e.PASOS[i])
 	await _tocar(e.get_node("Atras"))
-	ok(m.menu._en == "portada", "ATRÁS desde el modo → portada")
+	ok(e.etapa == -1, "ATRÁS desde el modo → los dos mundos")
+	await _tocar(e.get_node("Atras"))
+	ok(m.menu._en == "portada", "ATRÁS desde ahí → portada")
 	# al azar: siempre aprobado y bajado
 	var salen := {}
 	var bien := true

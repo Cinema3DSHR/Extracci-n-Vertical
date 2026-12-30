@@ -40,7 +40,7 @@ UMBRALES = {
     "franco_rutas": 3,          # combate de francotiradores: caminos para rodear al que tiene la línea
     "lineas_35": 0.10,          # combate de francotiradores: parte de las líneas de tiro que pasan de 35 m
 }
-EQUIPOS = ["duelo", "baja", "conquista", "colina", "cuartel", "vagones", "bomba", "rondas", "maletin", "duelo1", "duelo2", "franco"]
+EQUIPOS = ["duelo", "baja", "conquista", "colina", "cuartel", "vagones", "bomba", "rondas", "maletin", "duelo1", "duelo2", "franco", "toma"]
 SOLOS = ["todos", "armas", "caza"]
 RONDAS = ["bomba", "rondas", "duelo1", "duelo2"]
 VUELVEN = [m for m in EQUIPOS + SOLOS if m not in RONDAS]
@@ -104,7 +104,7 @@ def medir(carpeta, mapas):
             t = [r for r in leer(f) if r["clave"] == "|".join(k)][-1]
             for modo in EQUIPOS + SOLOS:
                 if modo not in M or no_va(modo, m, t): continue
-                desde = 2 if t["m2"] < 600 else 4
+                desde = 2 if t["m2"] < 600 else (3 if modo == "toma" else 4)
                 ns = [n for n in CUPO.get(modo, list(range(desde, tope + 1))) if n <= tope]
                 godot("tests/medir_partidas.tscn", *k, modo, ",".join(map(str, ns)), "700", f"{carpeta}/partidas.jsonl", "cuentas", ",".join(str(i + 1) for i in range(UMBRALES["partidas"])))
                 print("medido", *k, modo, ns, flush=True)
@@ -149,6 +149,7 @@ def resumir(v):
 def no_va(modo, m, t):
     """Lo que el terreno ya descarta, sin jugar nada."""
     U = UMBRALES; d = mapa_json(m, t.get("var", "")) if m in MAPAS else {}; j = d.get("tamanos", {}).get(t.get("tam", ""), {}).get("juego") or d.get("juego", {})
+    if m in MAPAS and modo not in MAPAS[m].get("modos", [modo]): return "este mapa es para otra cosa"
     solo = modos()["modos"].get(modo, {}).get("solo")
     if solo and m not in solo: return "sólo se juega en " + ", ".join(solo)
     if len(t["rutas"]) < U["rutas"] and not FILA(m): return "hay un solo camino entre las bases"      # en fila: por adentro y por arriba, lo cuenta validar.py
@@ -243,9 +244,9 @@ def escribir():
         T = [(t, v, tope, D["terreno"].get(f"{clave(m)}|{t or '-'}|{v or '-'}")) for t, v, tope in tamanos(m)]
         if T[0][3] is None: continue
         g = max((x[3] for x in T if x[3]), key=lambda x: x["m2"]); medio = [x[3] for x in T if x[3]][len(VARIANTES.get(m, [""])) // 2 if m in VARIANTES else 0]
-        mds = {k: decidir(m, k, D) for k in M["orden"] if k != "practica" and not (M["modos"][k].get("solo") and m not in M["modos"][k]["solo"])}
+        mds = {k: decidir(m, k, D) for k in M["orden"] if k != "practica" and not (M["modos"][k].get("solo") and m not in M["modos"][k]["solo"]) and k in fijo.get("modos", [k])}
         # práctica: sin reloj, sin puntos y contra rivales tranquilos: no compite, así que alcanza con que el terreno esté medido
-        mds["practica"] = {"estado": "APROBADA", "partidas": 0, "opciones": [{"tam": t, "variante": v, "n": list(range(1, tope + 1))} for t, v, tope, x in T if x], "nota": ""}
+        if "modos" not in fijo: mds["practica"] = {"estado": "APROBADA", "partidas": 0, "opciones": [{"tam": t, "variante": v, "n": list(range(1, tope + 1))} for t, v, tope, x in T if x], "nota": ""}
         tot = [n * 2 for k, q in mds.items() if k != "practica" for o in q["opciones"] for n in o["n"]] or [int(x) for x in mapa_json(m, VARIANTES.get(m, [""])[0]).get("jugadores", [4, 12])]
         grande = [n * 2 for k in ("duelo", "vagones") for o in mds.get(k, {"opciones": []})["opciones"] if o["tam"] == "" for n in o["n"]] or tot
         F["mapas"][m] = dict({a: b for a, b in fijo.items() if a in ("ficha", "tema", "tipos", "rasgos")}, medidas=[round(x) for x in g["medidas"]], jugadores={"min": min(tot), "rec": min(max(grande), 10), "max": max(tot)}, distancias=medio["distancias"], modos=mds)

@@ -26,8 +26,11 @@ def main():
         p = np.array(c["p"], float); t = np.array([[p[0], p[k], p[k + 1]] for k in range(1, len(p) - 1)]); t = t[np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) > 1e-8]
         if len(t): TR.append(t); ID_.append("casco" if c["n"] in ("piso", "mamparo", "techo", "rampa") else c["n"]); HO.append(c["ho"]); DE.append(c["de"])
     nor = np.array([np.cross(t[0, 1] - t[0, 0], t[0, 2] - t[0, 0]) for t in TR]); nor /= np.linalg.norm(nor, axis=1)[:, None]; cen = np.array([t.mean((0, 1)) for t in TR]); ar = np.array([np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2 for t in TR])
-    Zs = [next(z for z in M["zonas"] if z["id"] == q) for q in IX]; dst = D + "/h"; os.makedirs(dst, exist_ok=True); print("horneado: %d triángulos · mínima: %d" % (len(T), sum(len(t) for t in TR)), flush=True)
+    # lo horneado viene repartido en 54 zonas (una por máquina); al juego va en los sectores de mapa.json, un atlas por sector
+    Zs = M["zonas"]; IX = {z["id"]: dict(ambiente=z["n"], rect=z["rect"], y0=z["y0"], y1=z["y1"], y=z.get("y", z["y0"]), esc=False, movil=False) for z in Zs}; dst = D + "/h"; os.makedirs(dst, exist_ok=True); FIJO = {n: open(f"{dst}/{n}", "rb").read() for n in os.listdir(dst) if n.startswith(("cielo.", "nubes."))}      # (los hace avion_cielo.py; hornear() vacía la carpeta)
+    print("horneado: %d triángulos · mínima: %d" % (len(T), sum(len(t) for t in TR)), flush=True)
     L.hornear(ID, TR, [None] * len(TR), [None] * len(TR), ID_, HO, np.array(DE), nor, cen, ar, Zs, M["ambientes"], IX, T, U, Zt, IMG, L.Rayos(T), ppm, None, dst=dst)
+    for n, b in FIJO.items(): open(f"{dst}/{n}", "wb").write(b)
     for z in IX:                                                         # _x (balizas apagadas) → _r (proporción)
         fx = f"{dst}/{z}_x.webp"
         if not os.path.exists(fx): continue

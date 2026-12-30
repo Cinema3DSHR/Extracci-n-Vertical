@@ -66,6 +66,10 @@ func build() -> void:
 	await respiro()
 	_build_water()
 	_build_flare()
+	if d.has("vuelo"):
+		var vu: Node3D = load("res://systems/map/vuelo.gd").new()
+		add_child(vu)
+		vu.armar(self, d.vuelo)
 	if d.has("nieve"):
 		_build_snow()
 	_cargar_vista(dir_de(id_mapa) + "h/ve%s%s.bin" % [variante, "_" + tam if tam != "" else ""])
@@ -201,6 +205,20 @@ void fragment() {
 	ALBEDO = texture(atlas, UV).rgb * g * g * 4.0 * tono;
 }"""
 
+## Lo horneado tiene las balizas rojas prendidas; `sin_rojo` dice cuánto queda de cada punto cuando se apagan. El juego mezcla las dos: la luz roja barre el casco de punta
+## a punta, un lado y después el otro, como una baliza que gira. No es una luz del motor: son dos lecturas de textura.
+const BALIZAS := """shader_type spatial;
+render_mode unshaded;
+uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sin_rojo : filter_linear_mipmap, repeat_disable;
+uniform vec3 tono = vec3(1.0);
+varying float fase;
+void vertex() { fase = VERTEX.x * 0.10 + (VERTEX.z > 0.0 ? 1.57 : 0.0); }
+void fragment() {
+	float k = 0.5 + 0.5 * sin(TIME * 3.4 - fase);
+	ALBEDO = texture(atlas, UV).rgb * mix(texture(sin_rojo, UV).rgb, vec3(1.0), 0.12 + 0.88 * k * k) * tono;
+}"""
+
 func _cargar_piezas() -> void:
 	var dirh := dir_de(id_mapa) + "h/"
 	if not FileAccess.file_exists(dirh + "indice.json"):
@@ -253,8 +271,15 @@ func _crear_pieza(dirh: String, id: String) -> void:
 		arr[Mesh.ARRAY_VERTEX] = m[0]
 		arr[Mesh.ARRAY_TEX_UV] = m[1]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-		var mat := _mat_proto.duplicate() as StandardMaterial3D
-		mat.albedo_texture = q.baja
+		var mat: Material
+		if ResourceLoader.exists(dirh + id + "_r.webp"):              # con balizas rojas que giran
+			mat = ShaderMaterial.new()
+			mat.shader = _shader(BALIZAS)
+			mat.set_shader_parameter("atlas", q.baja)
+			mat.set_shader_parameter("sin_rojo", load(dirh + id + "_r.webp"))
+		else:
+			mat = _mat_proto.duplicate() as StandardMaterial3D
+			mat.albedo_texture = q.baja
 		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
 		q.mats.append(mat)
 	var k := 2

@@ -223,6 +223,7 @@ func _armar() -> void:
 func _sonido_ambiente() -> void:
 	var s := str(map.d.get("sonido", "interior")) if modo != "" or map_id != "" else "interior"
 	match s:
+		"amb_avion": pass                                         # motores y viento: systems/map/vuelo.gd
 		"agua": Sfx.ambient("amb_agua", -24.0)
 		"mar": Sfx.ambient("amb_mar", -22.0)
 		"tren": Sfx.ambient("amb_tren", -17.0)
