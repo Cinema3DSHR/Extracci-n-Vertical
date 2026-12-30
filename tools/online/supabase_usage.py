@@ -5,9 +5,9 @@ Uso:  SUPABASE_ACCESS_TOKEN=... python3 tools/online/supabase_usage.py [project_
 Muestra: tamaño de la base y de las tablas, usuarios y filas, partidas de las últimas 24 h y 7 días, y el consumo de las llamadas
 de los últimos días si el plan guarda registros. Los mensajes de Realtime NO salen de acá: se ven en Supabase → Usage → Realtime Messages.
 """
-import json, os, subprocess, sys
+import json, os, pathlib, subprocess, sys
 
-REF = sys.argv[1] if len(sys.argv) > 1 else "dultoruyzkitfbyucoyi"
+REF = sys.argv[1] if len(sys.argv) > 1 else json.loads((pathlib.Path(__file__).resolve().parents[2] / "data" / "online.json").read_text())["url"].split("//")[1].split(".")[0]
 TOKEN = os.environ.get("SUPABASE_ACCESS_TOKEN", "")
 
 def api(method, path, body=None):

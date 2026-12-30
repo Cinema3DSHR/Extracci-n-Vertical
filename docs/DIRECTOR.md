@@ -14,6 +14,19 @@ recordar, pelear, revisar y escaparse siguen siendo cosa de cada rival (`bot_hum
 | `systems/modes/incursion.gd` | arma y presta los cuerpos; le avisa al Director quién entra, cae y sale |
 | `systems/modes/sucesos.gd` | la voz que corre de boca en boca usa el último lugar donde te notaron, no dónde estás |
 
+## 0. En pocas palabras (0.99.34)
+
+**Antes de entrar.** Con cuenta o de invitado, el servidor elige cuánta gente hay (de 7 a 18, según el contrato y cómo venís jugando) y presta 45 personas de las 1.000 del mundo, más o menos de tu nivel. SIN CONEXIÓN, salen de la lista de tu teléfono.
+
+**Adentro.** El Director arma los grupos con esas personas y le da a cada uno algo para hacer: saquear, armarse, dar un golpe a una caja fuerte, patrullar, disputar un lugar, salir. Cuando terminan, les da otra cosa. Cada tanto manda a **un** grupo a un lugar
+donde pasó algo, así se cruzan entre ellos y con vos. Si mueren o se van, llama a otros de los prestados.
+
+**Lo que no hace.** No sabe dónde estás ni se lo dice a nadie: usa lo que alguien vio u oyó. No apunta, no dispara ni decide por ninguno. No inventa objetos: lo que lleva un rival lo sacó de un mueble o de otro caído. No resucita a nadie en la misma incursión.
+
+**Al terminar.** Anota qué hizo cada uno (bajas, si salió, qué sacó, si te bajó o lo bajaste) y lo devuelve al servidor: su nivel, su puntería y sus puntos cambian **para todos los jugadores**. Si se corta la red, el resultado sale cuando vuelve; si no vuelve nunca, el préstamo vence solo.
+
+Lo del servidor (límites, puntos, empates): `docs/SERVIDOR.md` §5.
+
 ## 1. Diagnóstico: cómo era en la 0.99.32
 
 1. **Cómo se crean.** `incursion.gd › armar`: todos los del contrato (9 a 18) durante la carga, con cuerpo, arma y equipo. Nunca se crea un cuerpo con la partida empezada.
@@ -68,7 +81,7 @@ Es **la misma persona** en los tres niveles: el mismo objeto, con su vida, sus h
 - **Estados:** DISPONIBLE → RESERVADO → EN_INCURSION → NO_DISPONIBLE → DISPONIBLE (y RETIRADO, reservado para la etapa en línea). El que cayó o se fue **no vuelve en la misma incursión**; al cerrarla vuelve a estar para la próxima. **No hay muerte permanente.**
 - **Cerrar una incursión se puede repetir** sin que cuente dos veces, y otro resultado con el mismo número se rechaza. Los estados no se guardan: si el juego se cierra de golpe, nadie queda tomado y esa incursión no cuenta.
 - **El archivo** (47 KB) se escribe al lado y se cambia al final; el anterior queda de respaldo.
-- **Es local.** No está mezclado con el ranking del servidor.
+- **Es el de SIN CONEXIÓN.** Con cuenta, las mismas fichas vienen del servidor (`padron.gd › del_mundo`) y no se escriben en el teléfono.
 
 ### Actividades
 `saqueo` · `armarse` (va a donde hay armas) · `golpe` (caja fuerte, cajero, joyería) · `patrulla` · `disputa` (va a un lugar donde otro grupo tiene lo suyo) · `salir`. Cada una tiene lugar, límite de tiempo y resultado («logrado», «en vano», «con bajas»,
@@ -216,31 +229,16 @@ Arriba de `systems/modes/director.gd`; cada una por separado:
 - El ajuste de los tiros se midió con fusil, subfusil, escopeta y pistola, de 4 a 16 m, uno contra uno. Más lejos o con otras armas es la misma cuenta, sin medir.
 - **La mejor puntería pesa poco entre rivales.** Con cuerpos, uno de 9 le gana a uno de 2 sólo la mitad de las veces: la bala sale del caño y no del ojo, y con un arma larga pasa unos 20 cm al costado de donde apuntan. Es de antes y afecta también cuando te tiran a vos.
   Corregirlo los haría más peligrosos, así que **no se tocó**: lo decide el dueño.
-- El padrón es de cada teléfono. Borrar los datos del juego lo borra.
+- SIN CONEXIÓN, el padrón es de cada teléfono y borrar los datos del juego lo borra. Con cuenta o de invitado es el del servidor.
+- Los rivales sólo suman puntos cuando un jugador los tuvo en su incursión: sin gente jugando, el ranking no se mueve.
 
 ## 7. Lo que sigue
 ### FASE 2 · pizarrón de escuadra (autorizada después de validar la FASE 1 en el teléfono; NO hecha)
 Corrige D3: hoy un compañero se entera de todo al instante. Falta: avisos con demora, con incertidumbre, con quién lo dijo y con límite de distancia; nada de telepatía.
 **Cómo encaja:** va adentro de `escuadra.gd` y `memoria.gd`, entre los compañeros. El Director no interviene: le habla sólo al que manda (`sigue`, `soplo`) y el que manda se lo pasa a los suyos por el pizarrón. Dos lugares a revisar cuando se haga: `esc.jefe()` en `_actividad` (el cambio de actividad tendría que llegarles con demora)
 y `esc.retirada` en `herido_lejos`. El pizarrón tiene que andar igual con `tick` y con `lejos`.
-### Supabase: reservas y ranking mundial (NO hecho; lo que ya hay: `docs/ONLINE.md`)
-Auditado sin cambiar nada (30/12/2026).
-
-**Lo que ya existe y sirve:** proyecto propio, sesión anónima, tablas `profiles`, `rankings` y `matches` con RLS, `submit_result` y `top_players`, las migraciones en `supabase/migrations/` (falta aplicar `20261225…nightfall_dia`) y su prueba (`tools/online/sql_test.sh`).
-
-**Lo que lo frena:** el proyecto está **pausado y hoy no se puede reactivar gratis**. El plan gratis permite 2 proyectos activos, contados en todas las organizaciones donde la persona es dueña o administradora, y los dos lugares los usa BLACK VEIL, que no se toca.
-Los pausados no cuentan y se pueden restaurar durante un tiempo: la guía actual dice hasta 1 año y un aviso de 2024 decía 90 días; como se creó el 2/12/2026, entra en los dos. Además, un proyecto gratis se pausa solo tras una semana sin uso.
-Fuentes: [pausa de proyectos](https://supabase.com/docs/guides/platform/free-project-pausing), [cómo se cobra](https://supabase.com/docs/guides/platform/billing-on-supabase), [precios](https://supabase.com/pricing).
-
-| Opción | Qué implica |
-|---|---|
-| Plan Pro en la organización | Desde 25 dólares por mes, y cada proyecto activo suma su máquina (unos 10; vienen 10 de crédito). **Los proyectos de BLACK VEIL de esa organización pasarían también a pagos:** no se tocan sus datos, pero sí la cuenta |
-| Otra organización paga sólo para este juego | Unos 25 dólares por mes, sin que BLACK VEIL se entere. Hay que mover el proyecto pausado o crear uno nuevo con las mismas migraciones |
-| Una cuenta de Supabase distinta para este juego | Gratis, con sus propios 2 lugares. Proyecto nuevo: se corren las migraciones y cambia la dirección en `data/online.json` |
-| Seguir sin servidor | Gratis. El padrón queda en cada teléfono y no hay ranking mundial |
-
-**Lo que habría que escribir después**, sobre lo que ya hay: una tabla de rivales con el mismo número y campos que el padrón; reservar con `FOR UPDATE SKIP LOCKED`, número de incursión, vencimiento y testigo; cierre que se pueda repetir; y **un solo ranking** de personas y rivales con una marca de cuál es cuál. Todo por funciones con `auth.uid()`, RLS y `search_path` fijo; nunca la clave de servicio en el juego.
-Sin conexión, el juego sigue con el padrón local. **Ninguna migración nueva se escribió ni se corrió.**
+### Supabase: reservas y ranking mundial
+**Hecho en la 0.99.34**, en un proyecto propio y gratuito, sin tocar los de BLACK VEIL: `docs/SERVIDOR.md`.
 
 ## 8. Entrega
 | Archivo | | Por qué |

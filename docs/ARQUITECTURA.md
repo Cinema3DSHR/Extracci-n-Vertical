@@ -117,7 +117,7 @@
 | Armas largas | `actor.gd` (`weapons`: primary/back/secondary), `inventory.gd` (`_long_slot`) | Mano + un costado de la mochila cada una; la pistola va aparte y una pistola de repuesto sí cabe en la mochila. | `Carry` |
 | Curación | `actor/injuries.gd` (`wounds/plan/apply_plan`), `actor.gd` (`use_medical/heal_wound/quick_heal/charge`) | Puntos de gravedad por consumible, de lo más grave a lo más leve; se interrumpe sin perder lo gastado (`charge`). | — |
 | Pantallas | `ui/stash_screen.gd` (depósito y equipo), `ui/market.gd`, `ui/operator_stage.gd`, `ui/weapon_icons.gd`, `ui/safe_scroll.gd` | Arrastrar y soltar entre depósito, puestos y contenedores; listas con desplazamiento táctil que no aprietan botones. | `Profile`, `Carry`, `AnatomyBody` |
-| En línea | `net/online.gd`, `net/phoenix_socket.gd`, `supabase/migrations/*.sql`, `data/online.json` | Perfil/ranking por REST y tiempo real por cuadrantes (Supabase). Ver `docs/ONLINE.md`. | `Game`, `NoiseBus`, `Sfx` |
+| En línea | `net/en_linea.gd` (amplía al `net/online.gd` congelado), `ui/account_screen.gd`, `ui/ranking_screen.gd`, `supabase/`, `tools/online/`, `data/online.json` | Cuentas, plata y equipo controlados por el servidor, incursiones, rivales de todos, ranking y eventos: `docs/SERVIDOR.md`. Tiempo real entre jugadores (`net/phoenix_socket.gd`): preparado, sin activar, `docs/ONLINE.md` |
 
 ## Progresión, economía y tienda (0.37)
 * `Progression` (`systems/core/progression.gd`, estático) + `data/economy.json`: nivel por XP, destreza, nivel de los rivales, contratos diarios, ofertas del día, paquetes, kit de reposición, y catálogo premium. El estado vive en `Profile` (`xp`, `history`, `contracts`, `kit_t`, `premium`) y viaja a la nube con el resto.

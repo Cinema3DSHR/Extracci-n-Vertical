@@ -43,6 +43,13 @@ func _ready() -> void:
 		return
 	show_menu()
 
+## El lanzador espera 15 s para dar por buena una actualización; si el juego se cierra antes, la descarta. Salir a buscar el correo o cerrarlo a propósito
+## no es una falla: con la primera pantalla ya puesta, se da por buena en ese momento. (Un cuelgue no avisa nada de esto: sigue contando como falla.)
+func _notification(q: int) -> void:
+	if ui != null and ui.get_child_count() > 0 and q in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_EXIT_TREE]:
+		if FileAccess.file_exists("user://content/arranque_pendiente"):
+			DirAccess.remove_absolute("user://content/arranque_pendiente")
+
 ## Paquetes de mapas que ya no existen (el cargador de la APK monta todo .pck que encuentre y nunca borra): se borran del teléfono para
 ## liberar lugar (C90 ≈ 338 MB, Hacienda ≈ 295 MB, Alfa Full). Si están montados en esta sesión, el espacio se libera al cerrar el juego.
 const PAQUETES_VIEJOS := ["c90_prerender", "hacienda_prerender", "mapa_alfa_full", "alfa_full_prerender"]

@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.33)
+# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.34)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -21,7 +21,9 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Evolución de la IA (0.99.32):** va por fases y cada una la aprueba el dueño. Hechas la 0 (medir y diagnosticar: `docs/IA_DIAGNOSTICO_FASE0.md`) y la 1 (memoria de cada rival: `docs/IA_FASE1_MEMORIA.md`). Pruebas: `tests/memoria_ia.tscn -- <semilla>`, `tests/ia_limites.tscn`, `tests/medir_ia.tscn` y `tools/ia/comparar.py`.
 * **Director de la extracción (0.99.33):** `systems/modes/director.gd` (actividades, cruces, peleas lejanas, agenda) y `systems/ai/padron.gd` (los rivales fijos). Todo, con cómo apagarlo y volver atrás: `docs/DIRECTOR.md`. Pruebas: `tests/director.tscn` (aceptación),
   `tests/duelo.tscn` (con cuerpos contra cuentas), `tests/director_mide.tscn` (una incursión entera) y `tests/director_costo.tscn` (cuánto cuesta cada uno). **No cambiar las cuentas de `_da_en` sin volver a correr los duelos.**
-* **Falta, y sólo con orden del dueño:** la fase 2 (pizarrón de escuadra) y todo lo de Supabase (reservas y ranking mundial): `docs/DIRECTOR.md` §7.
+* **Servidor (0.99.34):** `docs/SERVIDOR.md`: cuentas, libro de plata y equipo, incursiones, rivales de todos, ranking y eventos. Del lado del juego, `systems/net/en_linea.gd`. **Todo lo que se compra, se vende o aparece sale de `data/*.json`: después de tocar un precio o agregar algo,
+  `tests/catalogo.tscn -- escribir` y `tools/online/servidor.py catalogo` ANTES de publicar**, o el servidor le rechaza la compra a la gente. Si se cambia cómo se gana plata o equipo, correr `tests/libro.tscn` contra la base local. Las órdenes del dueño (acreditar, precio, evento) son de `servidor.py`.
+* **Falta, y sólo con orden del dueño:** la fase 2 (pizarrón de escuadra): `docs/DIRECTOR.md` §7.
 * **Tráiler (0.99.30):** `tests/trailer.tscn` graba a la IA jugando y `tools/trailer/` lo monta (README ahí). Los videos no van al repositorio.
 * **Qué se dibuja en los mapas rápidos (0.99.9):** `systems/map/ver_celdas.gd` consulta `h/ve*.bin` (`tools/mapas/ver_rapidas.py`). Si se mueve o agrega una pieza hay que rehacerlo: orden completo en `docs/MAPAS_Y_MODOS.md`. Pruebas: `tests/visibles_rapidas.tscn` y `tests/apariciones.tscn`.
 * **Rivales de la torre (0.99.9):** `systems/ai/bot_humano.gd` (qué hace) + `escuadra.gd` (en grupo) + `riesgo.gd` (si le conviene) + `equipado.gd` (qué trae). Pruebas: `tests/escuadras.tscn -- <semilla>` y `tests/grados.tscn`.

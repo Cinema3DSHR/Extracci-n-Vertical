@@ -19,12 +19,16 @@ Con cuenta se empieza de cero, igual que todos. Lo de SIN CONEXIÓN no se mezcla
 ## 2. Agregar un arma, un chaleco, una inyección, una pieza…
 
 1. **Cargarlo en los datos del juego con su precio**, como siempre: armas en `data/weapons.json`, equipo en `data/gear.json` + `data/items.json`, consumibles en `data/items.json`, piezas en `data/piezas.json`, balas en `data/ammo.json`.
+   Una **inyección** (o cualquier cosa que cure) es una sola línea en `data/items.json`, sin código:
+   `"inj_furia": {"name": "Inyección FURIA", "type": "medico", "value": 70, "precio": 150, "nivel": 5, "como": "inj_life", "da": {"vida": 30, "corre": 10}, "t": "Para qué sirve"}`
+   · `como`: a cuál se parece (gesto, sonido, modelo y dibujo) mientras no tenga los suyos · `da`: `vida` puntos, `sangre` 1 = corta los sangrados, `corre`, `aire` y `dolor` en segundos.
+   Para que además aparezca en los muebles se suma a la lista del mueble en `data/torre.json`.
 2. `godot --headless --path . tests/catalogo.tscn -- escribir`: arma solo la lista de todo lo que existe (`supabase/catalogo.json`), con lo que cuesta, lo que rinde, desde qué nivel, qué trae y si puede aparecer en el edificio. También avisa si alguna
    vuelta de comprar, cambiar y vender deja ganancia.
 3. `python3 tools/online/servidor.py catalogo`: lo sube. **Antes de publicar la versión**, así nadie compra algo que el servidor no conoce.
 4. Publicar.
 
-No hay que tocar ninguna función del servidor. Lo que se saca del juego deja de venderse y de aparecer; el que lo tiene, lo conserva.
+Probado con un arma, un chaleco y una inyección inventados: 3.284 partidas guardadas por jugadores simulados que los compran y los venden, ninguna rechazada. No hay que tocar ninguna función del servidor. Lo que se saca del juego deja de venderse y de aparecer; el que lo tiene, lo conserva.
 **Con dinero real:** la fila lleva `usd`. Una cosa así no entra por ningún otro lado: el servidor la rechaza (`sin_compra`) si no vino por `acreditar`. La compra verificada con Google Play **no está hecha**.
 
 ## 3. Lo que hace el dueño (se lo pide a Claude)

@@ -6,7 +6,8 @@ Shooter táctico de extracción en 1.ª y 3.ª persona para Android: **un solo m
 > **Chat nuevo: empezá por `docs/GUIA_PARA_OTRO_CHAT.md`.** La historia completa está en `docs/CHANGELOG.md`; lo que describía este archivo antes de
 > la 0.94 (torre de costado, rayos X, anatomía, C90, Hacienda) se borró del juego y queda en el historial de Git.
 
-## Estado (0.99.33)
+## Estado (0.99.34)
+**Tres maneras de jugar y un servidor propio:** registrarse, invitado o sin conexión; plata, compras, equipo, rivales, botín, eventos y ranking mundial los controla el servidor (`docs/SERVIDOR.md`).
 **Los rivales de extracción son siempre los mismos y viven su propia incursión:** entre 60 y 180 fijos con nivel, bajas e historial, que saquean, se arman, se cruzan y pelean entre ellos aunque nadie los vea (`docs/DIRECTOR.md`).
 **Los rivales de extracción recuerdan:** cada uno guarda lo que vio, oyó y le pegaron, con una duda que crece sola; del que no ven ya no saben nada, y a un tiro reaccionan siempre (`docs/IA_FASE1_MEMORIA.md`).
 **Cada cargador es una pieza de verdad:** se compra por tamaño, se llena con la bala que quieras, se vacía sin perderse y se le saca o se le pone al fusil, en el menú y en la torre (`docs/NIGHTFALL.md` §5).

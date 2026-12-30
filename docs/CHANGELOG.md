@@ -1,5 +1,18 @@
 # Registro de cambios
 
+## 0.99.34 Registrarse, invitado o sin conexión; ranking mundial y todo controlado por el servidor (30/12/2026)
+Dueño: «correo y contraseña nomás, y el nick… que deje lista su base para cuando agreguemos nuevo equipo… es únicamente cargarlo, agregar el precio… si hay dos empatados, el que tiene prioridad es el humano… agregar algunos eventos en pantalla… no damos premio». Detalle: `docs/SERVIDOR.md`.
+- **Al abrir el juego se elige cómo jugar:** REGISTRARSE (correo, contraseña y nick), JUGAR COMO INVITADO (sólo el nick; el correo se le pone después y se queda con todo) o SIN CONEXIÓN (lo que ya había en ese teléfono, aparte). Con cuenta se empieza de cero.
+- **La plata, las compras, las balas y el equipo los cuenta el servidor.** Lo que no se compró, no se trajo de una incursión abierta por él o no se ganó, no queda.
+- **La extracción la abre el servidor:** manda los rivales (45 prestados de 1.000 que son los mismos para todos), cuántos entran según cómo jugás (7 a 18), lo mejor que hay en el edificio y, a veces, un evento. Si se corta la red, el resultado sale cuando vuelve.
+- **RANKING mundial:** jugadores y rivales en la misma tabla. Con los mismos puntos va primero la persona, en cualquier puesto.
+- **Eventos:** siete. Se ven al cargar («ESTA VEZ») y, si es uno para todos, en la portada con lo que le queda.
+- **Carteles** arriba de cualquier pantalla: lo que te acreditaron, un logro, algo que el servidor no aceptó.
+- **Agregar cosas:** un arma, un chaleco o una pieza se carga con su precio y el servidor la toma sola. Una inyección nueva es una línea de datos: precio, a cuál se parece y qué hace.
+- **Corregido:** en MI CUENTA el nombre no se leía (letra clara sobre blanco).
+- **No cambia** cómo se juegan las partidas rápidas. El cartel de rivales queda como estaba y no hay contador de conectados.
+- **Pruebas nuevas:** `en_linea` y `en_linea_juego` (en vivo), `libro`, `catalogo`, `botin_tope`, `entrada_shots`. Se borró `online_live`, que probaba lo anterior.
+
 ## 0.99.33 El Director: los rivales son siempre los mismos y viven su propia incursión (30/12/2026)
 Dueño: «Autorizo comenzar con el Director de Extracción… reutilizá los rivales, simulación, saqueo, cadáveres y actividades existentes… Prioridad: ampliar lo que ya tenemos, no reconstruirlo». Sólo extracción; las partidas rápidas no cambian. Todo el detalle, con las cifras: `docs/DIRECTOR.md`.
 - **Rivales fijos** (`systems/ai/padron.gd`): de 60 a 180 en tu teléfono, con nombre, nivel, experiencia, bajas, muertes, personalidad e historial. El que cae no vuelve en esa incursión, pero sí en otra. Al morir ves quién fue, su nivel y cuántas veces te bajó.
