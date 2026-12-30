@@ -232,6 +232,8 @@ func _marca_chica(cam: Camera3D, m: Dictionary) -> void:
 
 ## Marca de un objetivo: donde está, o pegada al borde de la pantalla si queda fuera de cuadro.
 func _marca(cam: Camera3D, w: Vector3, letra: String, col: Color, z := {}, icono := "") -> void:
+	if absf(cam.to_local(w).z) < 0.01:                         # justo a la altura de los ojos y de costado: no se puede proyectar
+		return
 	var s := size
 	var atras := cam.is_position_behind(w)
 	var q := cam.unproject_position(w)
