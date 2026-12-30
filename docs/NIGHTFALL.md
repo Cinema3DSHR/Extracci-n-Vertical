@@ -42,9 +42,11 @@ Los rivales no entran todos juntos: algo más de la mitad ya anda adentro, otros
   entra a los cuartos sin cortar el pastel). Siempre hay un nuevo, que se va armando con lo que encuentra. Los contratos altos traen más veteranos. `PESO`, `G` y `ROL` son las tablas para balancear.
 * **Pelean con esquina:** se agachan, asoman el cuerpo, tiran y se esconden; se retiran, escuchan un momento y siguen; el fantasma tira una granada y desaparece.
 * **Emboscador en la azotea:** a lo sumo uno por incursión y sólo desde los contratos de 8 plantas.
-* **Los que no ves se simulan** (caminan, revisan, pelean y se extraen sin costo de dibujo). Al acercarte ya están donde tenían que estar, con lo que juntaron.
+* **Los que no ves se simulan** (caminan, revisan, pelean y se extraen sin costo de dibujo, y se calculan de 1 a 8 veces por segundo según lo cerca que estén). Al acercarte ya están donde tenían que estar, con lo que juntaron, sus heridas y las balas que les quedan.
+* **Son siempre los mismos** (`systems/ai/padron.gd`): entre 60 y 180 rivales fijos en tu teléfono, con nombre, nivel, experiencia, bajas, muertes e historial. El que cae no vuelve en esa incursión, pero sí en otra. Al morir ves quién fue, su nivel y cuántas veces te bajó.
+* **El Director** (`systems/modes/director.gd`, `docs/DIRECTOR.md`) reparte grupos, actividades y cruces sin usar dónde estás.
 * **Dificultad que se acomoda:** si una clase de rival te mata seguido, aparece menos y con menos filo; si extraés, vuelve de a poco. Nunca se te avisa.
-* **Nombres:** miles de apodos armados con 14 estilos; los que ya salieron quedan anotados (`user://rivales.json`) y no vuelven.
+* **Nombres:** apodos armados con 14 estilos; cada uno queda para siempre en la ficha de su dueño y no se repite.
 
 ## 4. Botín y tentación
 * 32 clases de mueble revisables (`data/torre.json`), con su tiempo, su sonido y sus probabilidades según la altura. Los pisos altos y los contratos grandes traen mejores cosas.

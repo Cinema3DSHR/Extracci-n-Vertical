@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 29/12/2026, versión 0.99.32)
+# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.33)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -19,6 +19,9 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Nada se fabrica ni se lee en plena partida (0.99.20):** un modelo, material o sombreador nuevo se carga y se dibuja una vez en `ui/cargando.gd`; si no, tirón. Se mira con `tests/tirones.tscn` (sola). `docs/RENDIMIENTO.md`.
 * **Qué se dibuja de la torre (0.99.9):** `systems/torre/torre_visibles.gd` (cuartos que se alcanzan por los vanos) + `torre_map._recortar`; `por_puertas = false` lo apaga. `systems/core/medir.gd` compara en el teléfono. Pruebas: `tests/visibles_torre.tscn -- <piso> <vistas> <semilla>` y `tests/visibles_gente.tscn`; en las escaleras, `tests/escaleras_vista.tscn -- mer_galeria`.
 * **Evolución de la IA (0.99.32):** va por fases y cada una la aprueba el dueño. Hechas la 0 (medir y diagnosticar: `docs/IA_DIAGNOSTICO_FASE0.md`) y la 1 (memoria de cada rival: `docs/IA_FASE1_MEMORIA.md`). Pruebas: `tests/memoria_ia.tscn -- <semilla>`, `tests/ia_limites.tscn`, `tests/medir_ia.tscn` y `tools/ia/comparar.py`.
+* **Director de la extracción (0.99.33):** `systems/modes/director.gd` (actividades, cruces, peleas lejanas, agenda) y `systems/ai/padron.gd` (los rivales fijos). Todo, con cómo apagarlo y volver atrás: `docs/DIRECTOR.md`. Pruebas: `tests/director.tscn` (aceptación),
+  `tests/duelo.tscn` (con cuerpos contra cuentas), `tests/director_mide.tscn` (una incursión entera) y `tests/director_costo.tscn` (cuánto cuesta cada uno). **No cambiar las cuentas de `_da_en` sin volver a correr los duelos.**
+* **Falta, y sólo con orden del dueño:** la fase 2 (pizarrón de escuadra) y todo lo de Supabase (reservas y ranking mundial): `docs/DIRECTOR.md` §7.
 * **Tráiler (0.99.30):** `tests/trailer.tscn` graba a la IA jugando y `tools/trailer/` lo monta (README ahí). Los videos no van al repositorio.
 * **Qué se dibuja en los mapas rápidos (0.99.9):** `systems/map/ver_celdas.gd` consulta `h/ve*.bin` (`tools/mapas/ver_rapidas.py`). Si se mueve o agrega una pieza hay que rehacerlo: orden completo en `docs/MAPAS_Y_MODOS.md`. Pruebas: `tests/visibles_rapidas.tscn` y `tests/apariciones.tscn`.
 * **Rivales de la torre (0.99.9):** `systems/ai/bot_humano.gd` (qué hace) + `escuadra.gd` (en grupo) + `riesgo.gd` (si le conviene) + `equipado.gd` (qué trae). Pruebas: `tests/escuadras.tscn -- <semilla>` y `tests/grados.tscn`.

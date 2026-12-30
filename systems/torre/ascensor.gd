@@ -183,6 +183,8 @@ func _llegar() -> void:
 			if cam != null:
 				cam.global_position.y += dy
 	_ubicar()
+	if not van.is_empty():
+		torre.ascensor_llego.emit(self, van)
 	estado = "abre"
 	_t = 0.0
 	ESPACIO.sonar("nf_asc_campana", torre.to_global(puerta_en(piso) + Vector3.UP * 2.0), 0.0, 1.0, 14.0)

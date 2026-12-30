@@ -94,6 +94,7 @@ func preparar(j) -> void:
 	torre.cambio_piso.connect(_cambio_piso)
 	torre.abrio_llave.connect(_abrio_llave)
 	torre.corte.connect(func(on: bool): aviso.emit("SE CORTÓ LA LUZ" if on else "VOLVIÓ LA LUZ", Color(1.0, 0.75, 0.35)))
+	torre.ascensor_llego.connect(func(asc, van): director.ascensor(asc, van))
 	torre.sin_ascensor.connect(func(): aviso.emit("EL ASCENSOR NO ANDA: POR LA ESCALERA", Color(1.0, 0.75, 0.35)))
 	if float(dia.oscuro) > 0.0:
 		torre.a_media_luz(float(dia.oscuro), _rng)
@@ -311,7 +312,7 @@ func _ganas(b) -> void:
 func _repartir() -> void:
 	if torre.has_method("barrio_caliente"):
 		director.barrio = torre.barrio_caliente(_rng)
-	director.entraste(yo.pos())
+	director.te_notaron(yo.pos())
 	var grupos := {}
 	for b in gente:
 		if b != yo:

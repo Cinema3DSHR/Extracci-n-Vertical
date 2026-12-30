@@ -11,6 +11,7 @@ extends "res://systems/map/c90_map.gd"
 signal abrio_llave(llave: String, quien)
 signal cambio_piso(k: int)
 signal sin_ascensor                        ## quisiste usarlo y no anda
+signal ascensor_llego(asc, van: Array)     ## llegó a un piso con esos adentro
 signal cambio_luz(inst, amb: int, on: bool, quien)
 signal suelto_nuevo(nodo: Node3D)        ## apareció algo en el piso: hay que darle el estilo de dibujo
 

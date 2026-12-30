@@ -1,6 +1,6 @@
 # Cómo se comporta la IA de los bots
 
-Al 29/12/2026, versión 0.99.32. Todo lo de acá sale de leer el código; las cifras son las que están escritas en él.
+Al 30/12/2026, versión 0.99.33. Todo lo de acá sale de leer el código; las cifras son las que están escritas en él.
 
 ## 1. ¿Es la misma en extracción y en partidas rápidas?
 
@@ -135,7 +135,8 @@ Cada segundo y pico calcula su chance: arma y distancia, protección, vida, bala
 Cuando te pierde de vista elige una sola cosa: perseguirte, dar la vuelta, buscarte cuarto por cuarto, esperarte escondido o irse.
 
 ### Que la partida no se apague
-* Cada 16 a 30 segundos, `ritmo.gd` elige a lo sumo un grupo y lo manda a mirar cerca de otro, con unos metros de error. **Puede ser hacia vos**, pero nunca más de un grupo a la vez, y después de una pelea tuya hay de 80 a 150 segundos de calma.
+* Cada 22 a 42 segundos, el Director (`director.gd`, `docs/DIRECTOR.md`) elige a lo sumo un grupo libre y lo manda a un **lugar**: donde otro grupo fue a hacer lo suyo, a la franja con más gente, o al último sitio donde alguien te vio, te oyó o vio parar tu ascensor. **Nunca a donde estás.** Después de una pelea tuya hay unos 110 segundos sin mandar a nadie a tu piso ni a los de al lado.
+* Cada grupo tiene una **actividad** (saquear, armarse, dar un golpe, patrullar, disputar un lugar, salir) y al terminarla empieza otra. Antes subían a un piso al azar.
 * Si quedan pocos rivales, entra gente nueva.
 * Si una clase de rival te viene matando, aparece menos; si perdés seguido, todos aflojan; si extraés, vuelven a apretar.
 
@@ -161,5 +162,5 @@ Cuando te pierde de vista elige una sola cosa: perseguirte, dar la vuelta, busca
 | `systems/ai/equipado.gd` | Con qué entra cada uno |
 | `systems/ai/nav_mapa.gd` · `systems/torre/torre_nav.gd` | Caminos y coberturas: rápidas · extracción |
 | `systems/modes/partida.gd` · `systems/modes/reglas/` | Órdenes de los modos rápidos |
-| `systems/modes/incursion.gd` · `systems/modes/ritmo.gd` | Entradas, relevos y cruces en extracción |
+| `systems/modes/incursion.gd` · `systems/modes/director.gd` · `systems/ai/padron.gd` | En extracción: cuerpos y bajas · actividades, cruces, peleas lejanas y agenda · los rivales fijos |
 | `systems/modes/datos.gd` · `systems/actor/especialidades.gd` | Nivel según tu promedio · especialidades |

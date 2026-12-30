@@ -4,7 +4,10 @@
 * **Barco (EL AUSTRAL) y PLATAFORMA TIFÓN con 12 bots:** el dueño los sintió pesados. Medir en el teléfono dibujos, triángulos y memoria por zona y comparar con LAB-02.
 * **Familia M4:** se probó rehacerle la textura (28/12): libre de la textura sólo bajaría un 2 %; sus 6 a 10 mil triángulos son detalle modelado. De lejos usa versiones de 1.500 o menos.
 * **NIGHTFALL en el Z2356:** cuadros por segundo, memoria, cambio de piso, volumen de pasos y ambientes, tamaño de los botones del inventario.
-* **Servidor:** el proyecto de Supabase del juego está pausado y el plan gratis permite dos activos (están los dos de Black Veil). Decide el dueño: pausar uno o pasar de plan. Mientras tanto el día sale de la fecha.
+* **Servidor:** el proyecto de Supabase del juego está pausado y el plan gratis permite dos activos por cuenta (están los dos de Black Veil, que **no se tocan**: orden del 30/12/2026). Decide el dueño cómo se paga o dónde va; opciones en `docs/DIRECTOR.md` §7. Mientras tanto el día sale de la fecha y el padrón de rivales es de cada teléfono.
+* **Director (0.99.33) en el Z2356:** AJUSTES › MEDIR y una incursión larga: cuadros por segundo, si los cruces quedan bien repartidos y si el informe de muerte se entiende.
+* **La bala de los rivales sale unos 20 cm al costado de donde apuntan** (el caño no está en el ojo): por eso la puntería pesa poco. Corregirlo los hace más peligrosos: lo decide el dueño.
+* **Fase 2 de la IA, pizarrón de escuadra:** autorizada para después de validar la fase 1 en el teléfono. Cómo encaja con el Director: `docs/DIRECTOR.md` §7.
 * Rivales con humo y aturdidoras; segundo edificio unido por el pasillo; caminar por la cornisa (el dueño dijo que no importa si no está).
 * Tráiler de una incursión · jugar en línea.
 * **Moto G3 y otros de esa época:** probar en uno de verdad (en la nube se probó en teléfonos virtuales con Android 6 y 7).

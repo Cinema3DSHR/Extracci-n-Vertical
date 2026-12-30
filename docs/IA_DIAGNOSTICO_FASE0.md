@@ -51,7 +51,7 @@ Los marcados con ● los comprueba `tests/ia_limites.tscn` (los ocho salen «PEN
 - **D1 ●** La cuenta del riesgo usa el lugar, la mirada y el arma reales del que ya no ven, hasta 9 s (`bot_humano._medir` → `riesgo.chance`). En la prueba, la chance pasa de 0,16 a 0,36 sólo porque el otro se dio vuelta sin que nadie lo viera.
 - **D2 ●** Saben para dónde corre el que perdieron de vista: leen su velocidad 0,7 s después (`_peleando`, `_huia`). También se cubren del lugar real y no del recordado (`buscar_cobertura(pos(), blanco.pos())`, en las dos cabezas).
 - **D3 ●** El compañero recibe el lugar exacto, en el acto y como si lo hubiera visto él (`escuadra.contacto` → `apoyar`; en las rápidas, `partida.avisar`).
-- **D4 ●** El ritmo manda grupos a tu lugar real con ±5 m: la mitad de las veces, a unos 4 m de vos. `sucesos.gd` hace lo mismo con ±6 m cuando cargás mucho. Es lo que tu orden prohíbe al Director.
+- **D4 ●** El ritmo manda grupos a tu lugar real con ±5 m: la mitad de las veces, a unos 4 m de vos. `sucesos.gd` hace lo mismo con ±6 m cuando cargás mucho. Es lo que tu orden prohíbe al Director. **Cerrado en la 0.99.33** (`docs/DIRECTOR.md`).
 - **D5 ●** Saben qué muebles vaciaron otros sin haber ido (`_elegir_mueble`, `c.hecho`).
 
 **Recuerdan y reaccionan de menos**

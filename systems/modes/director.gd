@@ -4,7 +4,8 @@ extends RefCounted
 ##  · PERSONAS: las pide al padrón (systems/ai/padron.gd) y al final le anota lo que hizo cada una. Estar en la lista no es estar jugando: en el edificio hay a lo sumo tantas
 ##    como cuerpos tenga el contrato (9 a 18), y con el cuerpo despierto, las que están cerca del jugador (hasta 7).
 ##  · ACTIVIDADES: cada grupo anda en algo con principio, final y resultado, y lo que sigue sale de cómo le fue. Un tiroteo lo corta; si sobrevive, puede retomarlo.
-##  · CRUCES: manda gente a LUGARES. Nunca le pasa a nadie dónde está otro, y de vos no usa el lugar para mandar a nadie: sólo para dejarte en paz un rato después de pelear.
+##  · CRUCES: manda gente a LUGARES. Nunca le pasa a nadie dónde está otro. De vos sólo corre el último sitio donde alguien te vio o te oyó; dónde estás de verdad se mira nada más
+##    que para dejarte en paz un rato después de pelear.
 ##  · AGENDA: al que está lejos se lo calcula cuando le toca (cerca de vos, 8 veces por segundo; tranquilo y lejos, una por segundo) y no en todos los cuadros.
 ## Sin class_name (paquete de código). Todo lo demás: docs/DIRECTOR.md.
 
@@ -18,8 +19,9 @@ const CON_PADRON := true                     ## false: gente nueva en cada incur
 const CON_ACTIVIDADES := true                ## false: cada grupo sube de piso al azar cuando termina
 const CON_AGENDA := true                     ## false: todos en todos los cuadros
 
-const CADA := [18.0, 34.0]                   ## s entre un cruce y otro (uno solo por vez en todo el edificio)
+const CADA := [22.0, 42.0]                   ## s entre un cruce y otro (uno solo por vez en todo el edificio)
 const ALCANCE := 62.0                        ## cuánto está dispuesto a caminar alguien (un piso vale 6)
+const DEJA := 60.0                           ## s que un grupo lleva en lo suyo antes de que valga la pena que lo deje para ir a mirar otra cosa
 const CALMA := 110.0                         ## s sin mandar a nadie a tu piso ni a los de al lado después de tu última pelea
 const ESTILO := {"saco": 1.5, "tactico": 1.0, "solo": 0.9, "emboscada": 0.45, "saqueo": 0.35}
 const PATRULLA := {"saco": 1.6, "tactico": 1.1, "solo": 0.8, "emboscada": 0.5, "saqueo": 0.3}
@@ -339,8 +341,7 @@ func pelea(b, quien) -> void:
 	if quien == m.yo or b == m.yo:
 		_calma = maxf(_calma, CALMA)
 		if quien == m.yo:
-			_rastro = quien.pos()
-			_rastro_t = m.transcurrido
+			te_notaron(quien.pos())
 	if b.activo or quien.activo or quien == m.yo:                  # hay un cuerpo de por medio: se resuelve con balas
 		c.sim = false
 	for e in [b.eq, quien.eq]:
@@ -383,7 +384,7 @@ func tic(dt: float) -> void:
 	var mv := 0.12
 	for e in grupos:
 		var j = grupos[e]
-		if _va.has(e) or not libre(j):
+		if _va.has(e) or not libre(j) or m.transcurrido - float(act.get(e, {}).get("desde", -1e9)) < DEJA:
 			continue
 		var v: float = float(ESTILO.get(j.esc.estilo, 1.0)) * (0.35 + j.q.caza) * m._rng.randf()
 		if v > mv:
@@ -395,6 +396,7 @@ func tic(dt: float) -> void:
 	var k := -1
 	var p := Vector3.INF
 	var md := ALCANCE
+	var vos := false
 	if m._rng.randf() < 0.75:                                       # donde otro grupo fue a hacer lo suyo
 		for e in grupos:
 			var x: Dictionary = act.get(e, {})
@@ -406,14 +408,14 @@ func tic(dt: float) -> void:
 				k = x.k
 				p = x.p
 		var r := donde_te_notaron(RASTRO)                              # a vos, igual que a los demás: el último lugar que alguien pudo saber. Si hace rato que no te cruzás con nadie, tira más
-		if r != Vector3.INF and m.yo.vivo:
+		if r != Vector3.INF and m.yo.vivo and _van < 2 and m.transcurrido > _rastro_v:
 			var kr: int = m.torre.piso_en(r)
 			var d: float = (Vector2(r.x - mejor.pos().x, r.z - mejor.pos().z).length() * 0.5 + absi(kr - k0) * 6.0) * clampf(1.0 + _calma / 120.0, 0.35, 1.0)
 			if d < md and not _evita(kr):
 				md = d
 				k = kr
 				p = r
-				_rastro = Vector3.INF                                     # ya fue alguien a mirar: hasta que te vuelvan a notar, nadie más
+				vos = true
 	if k < 0:
 		k = clampi(k0 + m._rng.randi_range(-3, 3), 0, m.torre.plantas)
 		if caliente(k0) or barrio < 0 or absi(barrio + 3 - k0) > 8:
@@ -423,6 +425,9 @@ func tic(dt: float) -> void:
 		if _evita(k):
 			return
 		md = absi(k - k0) * 6.0 + 20.0
+	if vos:                                                        # de a uno, y a lo sumo dos: hasta que te vuelvan a notar, nadie más
+		_van += 1
+		_rastro_v = m.transcurrido + 45.0
 	idas += 1
 	_va[mejor.eq] = m.transcurrido + 70.0 + md
 	_terminar(mejor.eq, "lo dejó")
@@ -437,23 +442,33 @@ func _evita(k: int) -> bool:
 ## DÓNDE FUE LA ÚLTIMA VEZ QUE ALGUIEN TE NOTÓ: por dónde entraste, dónde te vieron, dónde hiciste un ruido que alguien oyó. Es lo único tuyo que puede correr de boca en boca, y se olvida: si
 ## después te moviste, van a un lugar donde ya no estás; si no hacés ruido, no va nadie.
 const RASTRO := 300.0
+const HALL := 11.0                           ## m desde la puerta del ascensor hasta donde se lee el cartel
 var _rastro := Vector3.INF
 var _rastro_t := -1e9
-func entraste(p: Vector3) -> void:
+var _rastro_v := 0.0                         ## hasta cuándo hay alguien yendo
+var _van := 0                                ## cuántos fueron ya
+func te_notaron(p: Vector3) -> void:
 	_rastro = p
 	_rastro_t = m.transcurrido
+	_van = 0
 ## Un tiro o una explosión se oyen en medio edificio; lo demás cuenta sólo si había alguien al alcance.
 func se_oyo(p: Vector3, fuerza: float) -> void:
 	if fuerza < 28.0 and not m.gente.any(func(b): return b != m.yo and b.vivo and not b.afuera and Vector2(b.pos().x - p.x, b.pos().z - p.z).length() + absf(b.pos().y - p.y) / 3.6 * 5.0 < fuerza * 1.3):
 		return
-	_rastro = p
-	_rastro_t = m.transcurrido
+	te_notaron(p)
+## Viajaste en el ascensor. El número del piso se ve arriba de la puerta en todos los halls: si justo hay alguien esperando o pasando por uno, sabe dónde paró. Por la escalera no se entera nadie.
+func ascensor(asc, van: Array) -> void:
+	if m.yo == null or not m.yo.a in van:
+		return
+	var p: Vector3 = asc.to_global(asc.puerta_en(asc.piso))
+	if m.gente.any(func(b): return b != m.yo and b.vivo and not b.afuera and Vector2(b.pos().x - p.x, b.pos().z - p.z).length() < HALL):
+		te_notaron(p)
 func donde_te_notaron(seg: float) -> Vector3:
 	return _rastro if m.transcurrido - _rastro_t < seg else Vector3.INF
 
-## ¿Está para ir a mirar? Sano, sin pelea, sin apuro por irse ni las manos en otra cosa importante.
+## ¿Está para ir a mirar? Sano, sin pelea, sin apuro por irse ni las manos en otra cosa importante. Al grupo que está entrando a un cuarto no se lo saca por la mitad.
 func libre(b) -> bool:
-	return not b.ve and b._huye_t <= 0.0 and b.vida() > 0.6 and b._viaje.is_empty() and not str(b.plan.get("t", "")) in ["bordo", "sale", "salida", "auto", "caza", "ver"] and b.valor() < b.meta
+	return b.esc.asalto.is_empty() and not b.ve and b._huye_t <= 0.0 and b.vida() > 0.6 and b._viaje.is_empty() and not str(b.plan.get("t", "")) in ["bordo", "sale", "salida", "auto", "caza", "ver"] and b.valor() < b.meta
 
 # ------------------------------------------------------------------------------------------------ la agenda de los que nadie ve
 

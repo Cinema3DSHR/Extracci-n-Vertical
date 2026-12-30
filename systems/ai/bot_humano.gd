@@ -1856,7 +1856,7 @@ func herido_lejos(dano: float, por) -> void:
 	if _golpe and de == Vector3.INF:
 		return
 	var x: float = RIESGO.corte(self) - RIESGO.chance(self, por) - _ojimetro
-	if randf() < (0.10 + q.huye * 0.20 + clampf(x * 2.2, 0.0, 0.6) + (0.2 if vida() < 0.45 else 0.0)) * (0.6 if m.director.barrio >= 0 else 1.0):
+	if randf() < (0.10 + q.huye * 0.20 + clampf(x * 2.2, 0.0, 0.6) + (0.2 if vida() < 0.45 else 0.0)):
 		m.anota("se retira")
 		_golpe = false
 		_irse(de)

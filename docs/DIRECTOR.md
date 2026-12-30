@@ -75,8 +75,17 @@ Es **la misma persona** en los tres niveles: el mismo objeto, con su vida, sus h
 «no había nadie», «lo dejó», «no pudo»…). La que sigue sale de cómo es el que manda, de lo que le falta y de cómo le fue. Una pelea la corta; si salen enteros, a veces la retoman. Lo que ya abrieron otros **no lo saben**: por eso muchas terminan «en vano».
 
 ### Cruces y ritmo
-Cada 16 a 30 s, a lo sumo **un** grupo libre se va a un **lugar**: donde otro tiene lo suyo, o a la franja caliente. No se le dice quién hay ni dónde. Llega por las escaleras y las puertas de siempre; si no hay nadie, no hay nadie.
-**Tu posición no se usa para mandar a nadie.** Sólo para lo contrario: después de una pelea tuya, 110 s sin mandar gente a tu piso ni a los de al lado. Los sucesos sólo corren la voz sobre el último lugar donde alguien te vio o donde hiciste un ruido fuerte.
+Cada 22 a 42 s, a lo sumo **un** grupo libre se va a un **lugar**: donde otro grupo fue a hacer lo suyo, a la franja caliente, o al último sitio donde alguien te notó. No se le dice quién hay ni dónde. Llega por las escaleras y las puertas de siempre; si no hay nadie, no hay nadie.
+No se saca a un grupo que está entrando a un cuarto, ni al que hace menos de un minuto que empezó lo suyo.
+
+**Tu posición no se usa para mandar a nadie.** Lo único tuyo que se sabe es lo que alguien pudo ver u oír:
+- por dónde entraste;
+- dónde te vieron;
+- dónde hiciste un ruido que alguien oyó (un tiro, medio edificio; un paso, sólo si había gente cerca);
+- en qué piso paró tu ascensor, si justo había alguien en un hall: el cartel se ve en todos los pisos. **Por la escalera no se entera nadie.**
+
+Se olvida a los 5 minutos. Van de a uno y a lo sumo dos; después, nadie más hasta que te vuelvan a notar.
+Tu piso de verdad se mira para lo contrario: después de una pelea tuya, 110 s sin mandar gente ahí ni a los de al lado. Los sucesos corren la voz con el mismo dato, y a los 150 s se les olvida.
 
 ### Combate SIMULADO
 Las mismas ráfagas, el mismo pulso, las balas del cargador, la recarga y **la misma cuenta de placas y heridas** que con cuerpo (`PROTE.absorbe`, `Injuries`), bala por bala. Lo único que no hay es el rayo: si pega sale de una cuenta (`_da_en`) **ajustada a tiros medidos con cuerpos**.
@@ -122,7 +131,21 @@ Arriba de `systems/modes/director.gd`; cada una por separado:
 Corrige D3: hoy un compañero se entera de todo al instante. Falta: avisos con demora, con incertidumbre, con quién lo dijo y con límite de distancia; nada de telepatía.
 **Cómo encaja:** va adentro de `escuadra.gd` y `memoria.gd`, entre los compañeros. El Director no interviene: le habla sólo al que manda (`sigue`, `soplo`) y el que manda se lo pasa a los suyos por el pizarrón. Dos lugares a revisar cuando se haga: `esc.jefe()` en `_actividad` (el cambio de actividad tendría que llegarles con demora)
 y `esc.retirada` en `herido_lejos`. El pizarrón tiene que andar igual con `tick` y con `lejos`.
-### Supabase: reservas y ranking mundial (NO hecho; ver `docs/ONLINE.md`)
-Auditado sin cambiar nada (30/12/2026). Las migraciones propias están en `supabase/migrations/`; `20261225…nightfall_dia` no está aplicada. **El proyecto de EXTRACCIÓN VERTICAL está pausado y hoy no se puede reactivar gratis:** el plan gratuito admite 2 proyectos activos y los dos lugares los usa BLACK VEIL, que no se toca.
-Hace falta una decisión del dueño antes de seguir. Lo que faltaría escribir, sobre lo que ya hay: tabla de rivales con el mismo número y campos que el padrón, reserva con `FOR UPDATE SKIP LOCKED`, número de incursión, vencimiento y testigo, cierre repetible, y un solo ranking con una marca de persona o IA.
-El juego tiene que seguir andando sin conexión con el padrón local.
+### Supabase: reservas y ranking mundial (NO hecho; lo que ya hay: `docs/ONLINE.md`)
+Auditado sin cambiar nada (30/12/2026).
+
+**Lo que ya existe y sirve:** proyecto propio, sesión anónima, tablas `profiles`, `rankings` y `matches` con RLS, `submit_result` y `top_players`, las migraciones en `supabase/migrations/` (falta aplicar `20261225…nightfall_dia`) y su prueba (`tools/online/sql_test.sh`).
+
+**Lo que lo frena:** el proyecto está **pausado y hoy no se puede reactivar gratis**. El plan gratis permite 2 proyectos activos, contados en todas las organizaciones donde la persona es dueña o administradora, y los dos lugares los usa BLACK VEIL, que no se toca.
+Los pausados no cuentan y se pueden restaurar durante un tiempo: la guía actual dice hasta 1 año y un aviso de 2024 decía 90 días; como se creó el 2/12/2026, entra en los dos. Además, un proyecto gratis se pausa solo tras una semana sin uso.
+Fuentes: [pausa de proyectos](https://supabase.com/docs/guides/platform/free-project-pausing), [cómo se cobra](https://supabase.com/docs/guides/platform/billing-on-supabase), [precios](https://supabase.com/pricing).
+
+| Opción | Qué implica |
+|---|---|
+| Plan Pro en la organización | Desde 25 dólares por mes, y cada proyecto activo suma su máquina (unos 10; vienen 10 de crédito). **Los proyectos de BLACK VEIL de esa organización pasarían también a pagos:** no se tocan sus datos, pero sí la cuenta |
+| Otra organización paga sólo para este juego | Unos 25 dólares por mes, sin que BLACK VEIL se entere. Hay que mover el proyecto pausado o crear uno nuevo con las mismas migraciones |
+| Una cuenta de Supabase distinta para este juego | Gratis, con sus propios 2 lugares. Proyecto nuevo: se corren las migraciones y cambia la dirección en `data/online.json` |
+| Seguir sin servidor | Gratis. El padrón queda en cada teléfono y no hay ranking mundial |
+
+**Lo que habría que escribir después**, sobre lo que ya hay: una tabla de rivales con el mismo número y campos que el padrón; reservar con `FOR UPDATE SKIP LOCKED`, número de incursión, vencimiento y testigo; cierre que se pueda repetir; y **un solo ranking** de personas y rivales con una marca de cuál es cuál. Todo por funciones con `auth.uid()`, RLS y `search_path` fijo; nunca la clave de servicio en el juego.
+Sin conexión, el juego sigue con el padrón local. **Ninguna migración nueva se escribió ni se corrió.**
