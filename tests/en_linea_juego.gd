@@ -71,7 +71,8 @@ func _ready() -> void:
 	p.termino.connect(func(r): fin.merge(r))
 	p._fin_inc("muerto" if que == "muerto" else "extraido")
 	var pa: Dictionary = Online.q.cierre.parte if Online.q.get("cierre") is Dictionary else {}
-	ok(not pa.is_empty() and pa.gente.size() >= p.gente.size() - 1, "parte con %d rivales: %s" % [pa.get("gente", {}).size(), pa.get("gente", {}).values().map(func(h): return h.res).reduce(func(t, r): return t.merged({r: int(t.get(r, 0)) + 1}, true), {})])
+	var faltan: Array = p.gente.filter(func(b): return b != p.yo and b.afuera and b.entra_t > 0.0 and not b.extrajo).map(func(b): return str(b.id).substr(1))        # grupos que llegan después: si no entraron, no van en el parte
+	ok(not pa.is_empty() and p.gente.all(func(b): return b == p.yo or pa.gente.has(str(b.id).substr(1)) != (str(b.id).substr(1) in faltan)), "parte con %d rivales (%d todavía no habían entrado): %s" % [pa.get("gente", {}).size(), faltan.size(), pa.get("gente", {}).values().map(func(h): return h.res).reduce(func(t, r): return t.merged({r: int(t.get(r, 0)) + 1}, true), {})])
 	var cr := Profile.credits
 	var xp := Profile.xp
 	ok(await Online._subir() and Online.ultimo.get("ok", false) and Profile.credits == cr and Profile.xp == xp, "las cuentas cierran: %d CR, %d XP, %s puntos %s" % [cr, xp, str(Online.ultimo.get("puntos")), str(Online.ultimo).left(160)])

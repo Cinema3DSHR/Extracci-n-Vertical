@@ -10,6 +10,7 @@ Dueño: «correo y contraseña nomás, y el nick… que deje lista su base para 
 - **Carteles** arriba de cualquier pantalla: lo que te acreditaron, un logro, algo que el servidor no aceptó.
 - **Agregar cosas:** un arma, un chaleco o una pieza se carga con su precio y el servidor la toma sola. Una inyección nueva es una línea de datos: precio, a cuál se parece y qué hace.
 - **Corregido:** en MI CUENTA el nombre no se leía (letra clara sobre blanco).
+- **Corregido:** si se cerraba el juego antes de los 15 segundos de haber bajado una actualización, el lanzador la descartaba. Ahora salir a propósito (o ir a buscar el correo) no cuenta como falla.
 - **No cambia** cómo se juegan las partidas rápidas. El cartel de rivales queda como estaba y no hay contador de conectados.
 - **Pruebas nuevas:** `en_linea` y `en_linea_juego` (en vivo), `libro`, `catalogo`, `botin_tope`, `entrada_shots`. Se borró `online_live`, que probaba lo anterior.
 
