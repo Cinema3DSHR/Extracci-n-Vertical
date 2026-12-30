@@ -25,6 +25,7 @@ begin
 	perform pg_temp.as_user(v); perform public.ensure_profile('Dos');
 	perform pg_temp.as_user(w); perform public.ensure_profile('Invitado');
 	perform pg_temp.as_user(u); perform public.ensure_profile('Uno');
+	assert public.nick('dos') = 'nombre en uso' and public.nick((select nombre from public.npc where char_length(nombre) between 3 and 20 and nombre ~ '^[A-Za-z0-9 ]+$' limit 1)) = 'nombre en uso', 'ni el de otro ni el de un rival';
 	select valor -> 'libro' into s0 from public.reglas where clave = 'inicio';
 	assert (select libro from public.cuentas where user_id = u) = s0 and s0 ? 'w_m4a1', 'la cuenta nueva arranca con el libro de fábrica';
 	s0 := '{"credits": 6000, "xp": 0, "owned": ["m1911", "m4a1"], "equipped": {"primary": "m4a1", "secondary": "m1911"}, "ammo": {"556_std": 180, "45acp_std": 96}, "stash_cap": 130, "gear": [],

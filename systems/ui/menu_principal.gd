@@ -197,6 +197,22 @@ func portada() -> void:
 	d.add_theme_constant_override("separation", 14)
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.add_child(d)
+	var ev = Online.mundo.get("evento") if Online.signed else null
+	if ev is Dictionary:                                        # hay un evento para todos: qué es y cuánto le queda
+		var ce := PanelContainer.new()
+		ce.name = "Evento"
+		ce.add_theme_stylebox_override("panel", K.caja_viva(Color(K.NOCHE, 0.92), K.FUERTE, 10))
+		var ve := VBoxContainer.new()
+		ve.add_theme_constant_override("separation", 0)
+		ce.add_child(ve)
+		var q := maxf(Time.get_unix_time_from_datetime_string(str(ev.get("hasta", "")).left(19)) - Time.get_unix_time_from_system(), 0.0) / 3600.0
+		ve.add_child(K.texto("EVENTO · quedan %s" % ("%d días" % int(q / 24.0) if q > 48.0 else ("%d h" % int(q) if q >= 2.0 else "%d min" % int(q * 60.0))), 15, K.SUAVE, 600))
+		ve.add_child(K.texto(str(ev.get("n", "")), 25, K.FUERTE, 800))
+		var te := K.texto(str(ev.get("t", "")), 16, K.TEXTO, 500)
+		te.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		te.custom_minimum_size.x = 340
+		ve.add_child(te)
+		d.add_child(ce)
 	d.add_child(_jugador())
 	var se := PREP.Encargo.new()
 	se.custom_minimum_size = Vector2(372, 132)
@@ -251,6 +267,10 @@ func avisos() -> Array:
 		l.append(["Tenés un encargo listo para entregar", "encargos"])
 	if str(Profile.equipped.get("primary", "")) == "":
 		l.append(["No llevás arma principal", "armeria"])
+	if Online.en_linea() and Online.caida:
+		l.append(["Se venció tu sesión: volvé a entrar", "cuenta"])
+	elif Online.invitado() and Progression.level() >= 3:
+		l.append(["Ponele un correo a tu cuenta para no perderla", "cuenta"])
 	return l
 
 func _ver_avisos(p: Control, l: Array) -> void:
@@ -683,7 +703,7 @@ class Yo extends BaseButton:
 		if t and t.get_width() > 8:
 			k.recorte(self, t, k.contorno(r.grow(-1), 7.0), r.grow(-1), op.cara())
 		var i := Progression.level_info(Profile.xp)
-		var n: String = Online.player_name if Online.player_name != "" else "Operador"
+		var n: String = Online.player_name if Online.player_name != "" else ("Sin conexión" if Online.modo() == "local" else "Operador")
 		var m := 21
 		while k.letra(700).get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, m).x > 120.0 and m > 13:
 			m -= 1

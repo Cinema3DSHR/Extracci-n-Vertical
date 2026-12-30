@@ -65,6 +65,27 @@ func _ready() -> void:
 	_barra.offset_top = -4
 	_c.add_child(_barra)
 
+## Con cuenta: qué está pasando esta vez en el edificio (lo decide el servidor al abrir la incursión).
+func evento(e) -> void:
+	if not e is Dictionary:
+		return
+	var c := PanelContainer.new()
+	c.add_theme_stylebox_override("panel", K.caja_viva(Color(K.NOCHE, 0.92), K.FUERTE, 12))
+	c.anchor_left = 1.0
+	c.anchor_right = 1.0
+	c.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	c.offset_right = -56
+	c.offset_top = 48
+	_c.add_child(c)
+	var v := VBoxContainer.new()
+	c.add_child(v)
+	v.add_child(K.texto("ESTA VEZ", 16, K.SUAVE, 600))
+	v.add_child(K.texto(str(e.get("n", "")), 34, K.FUERTE, 800))
+	var t := K.texto(str(e.get("t", "")), 19, K.TEXTO, 500)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = 400
+	v.add_child(t)
+
 func _process(dt: float) -> void:
 	_t += dt
 	_barra.anchor_right = maxf(_barra.anchor_right, 1.0 - exp(-_t * 1.0))

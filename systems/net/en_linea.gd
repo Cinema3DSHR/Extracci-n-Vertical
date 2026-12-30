@@ -128,9 +128,22 @@ func jugar_local() -> void:
 
 # ------------------------------------------------------------------------------------------------ entrar y salir
 
+## "" si ese nick se puede usar; si no, por qué. Antes de crear nada.
+func _nick(n: String) -> String:
+	if n.strip_edges().length() < 3:
+		return "El nick tiene que tener entre 3 y 20 letras."
+	api.token = ""
+	var r: Dictionary = await api.call_fn("nick", {"p_name": n})
+	if not r.ok or str(r.data) != "":
+		return friendly_error({"code": 400, "data": {"message": str(r.data)}} if r.ok else r)
+	return ""
+
 func invitado_nuevo(nick: String) -> String:
 	if not available():
 		return "El modo en línea no está configurado."
+	var mal: String = await _nick(nick)
+	if mal != "":
+		return mal
 	var r: Dictionary = await api.sign_in_anonymous()
 	if not r.ok or not (r.data is Dictionary) or not (r.data as Dictionary).has("access_token"):
 		return friendly_error(r)
@@ -160,14 +173,10 @@ func poner_correo(mail: String, password: String) -> String:
 	return ""
 
 func sign_up(mail: String, password: String, username: String) -> String:
-	if username.strip_edges().length() < 3:
-		return "El nick tiene que tener entre 3 y 20 letras."
 	if password.length() < 8:
 		return "La contraseña es muy corta (mínimo 8 caracteres)."
-	var e: String = await super.sign_up(mail, password, username)
-	if e == "" and player_name != username.strip_edges():
-		aviso.emit("Ese nick ya lo tenía alguien: quedaste como %s. Lo cambiás en CUENTA." % player_name)
-	return e
+	var mal: String = await _nick(username)
+	return mal if mal != "" else await super.sign_up(mail, password, username)
 
 func _finish_sign_in() -> bool:
 	var r: Dictionary = await api.request(HTTPClient.METHOD_GET, "/rest/v1/profiles?select=name,player_no", null)
@@ -375,6 +384,7 @@ func _sube() -> bool:
 			if cierre != null:
 				ultimo = d
 				q.erase("cierre")
+				_logros({"result": str(cierre.parte.get("res", "")), "kills": int(d.get("bajas", 0)), "loot": int(d.get("valor", 0)), "secs": int(cierre.parte.get("secs", 0))})
 				q.sucio = true                    # por si desde entonces cambió algo
 				novedades.emit()
 			_anota()
@@ -450,6 +460,10 @@ func retomar() -> void:
 		load("res://systems/torre/llevar.gd").abandonar()      # irse en el medio no salva el equipo
 	_colgada(str(q.inc.id), "abandono" if adentro else "anulada")
 	_push_t = 0.1
+
+func _logros(r: Dictionary) -> void:
+	for k in await unlock_achievements(Achievements.evaluate(r)):
+		aviso.emit("LOGRO: " + Achievements.name_of(str(k)).to_upper())
 
 # lo que mandaba la versión anterior: ahora lo cuenta el cierre de la incursión
 func report_interrupted(_r: Dictionary) -> void:

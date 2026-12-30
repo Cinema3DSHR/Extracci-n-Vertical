@@ -608,6 +608,44 @@ end $$;
 drop trigger if exists cuenta_nueva on public.profiles;
 create trigger cuenta_nueva after insert on public.profiles for each row execute function public._cuenta_nueva();
 
+-- El nick: '' = se puede usar; si no, por qué. Se pregunta ANTES de crear la cuenta. Con ñ y acentos; los nombres de los rivales también están tomados.
+do $$ declare q text; begin
+	for q in select conname from pg_constraint where conrelid = 'public.profiles'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%name%' loop execute format('alter table public.profiles drop constraint %I', q); end loop;
+end $$;
+alter table public.profiles add constraint profiles_name_check check (char_length(name) between 3 and 20);
+create or replace function public.nick(p_name text) returns text language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare v text := btrim(coalesce(p_name, ''));
+begin
+	if char_length(v) not between 3 and 20 or v !~ '^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ_ .-]+$' or v ~ '  ' then return 'nombre inválido'; end if;
+	if not public.name_is_clean(translate(v, 'ÁÉÍÓÚÜÑáéíóúüñ', 'AEIOUUNaeiouun')) then return 'nombre no permitido'; end if;
+	if exists (select 1 from public.profiles where lower(name) = lower(v) and id is distinct from auth.uid()) or exists (select 1 from public.npc where lower(nombre) = lower(v)) then return 'nombre en uso'; end if;
+	return '';
+end $$;
+create or replace function public.ensure_profile(p_name text) returns public.profiles language plpgsql security definer set search_path = public, pg_temp as $$
+declare r public.profiles; mal text;
+begin
+	if auth.uid() is null then raise exception 'sin sesión'; end if;
+	select * into r from public.profiles where id = auth.uid();
+	if found then return r; end if;
+	mal := public.nick(p_name);
+	if mal <> '' then raise exception '%', mal; end if;
+	insert into public.profiles (id, name) values (auth.uid(), btrim(p_name)) returning * into r;
+	return r;
+exception when unique_violation then raise exception 'nombre en uso';
+end $$;
+create or replace function public.set_name(p_name text) returns public.profiles language plpgsql security definer set search_path = public, pg_temp as $$
+declare r public.profiles; mal text := public.nick(p_name);
+begin
+	if auth.uid() is null then raise exception 'sin sesión'; end if;
+	if mal <> '' then raise exception '%', mal; end if;
+	update public.profiles set name = btrim(p_name), updated_at = now() where id = auth.uid() returning * into r;
+	return r;
+exception when unique_violation then raise exception 'nombre en uso';
+end $$;
+revoke all on function public.nick(text), public.ensure_profile(text), public.set_name(text) from public, anon, authenticated;
+grant execute on function public.nick(text) to anon, authenticated;
+grant execute on function public.ensure_profile(text), public.set_name(text) to authenticated;
+
 -- La partida y el nombre se escriben sólo por las funciones.
 drop policy if exists profiles_update_own on public.profiles;
 revoke insert, update, delete on public.profiles from anon, authenticated;

@@ -31,6 +31,7 @@ begin
 	assert p.player_no >= 10001, 'ID de jugador';
 	perform pg_temp.fails($q$select public.set_name('Mierda')$q$, 'nombre no permitido');
 	perform pg_temp.fails($q$select public.set_name('ab')$q$, 'nombre inválido');
+	assert public.nick('Ñandú 7') = '' and public.nick('alfa') = '' and public.nick('mi<b>') = 'nombre inválido' and public.nick('PÚTA') = 'nombre no permitido', 'nicks';
 	assert (public.set_name('Alfa Uno')).name = 'Alfa Uno';
 	perform pg_temp.as_user(u2);
 	perform public.ensure_profile('Beta');

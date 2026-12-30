@@ -11,6 +11,7 @@ En la sesión de desarrollo la credencial la agrega el proxy; en una PC va en SU
   python3 tools/online/servidor.py precio ID CR [--dias N]             cambia un precio ya mismo, sin publicar (0 días = hasta nuevo aviso; «precio ID -» lo saca)
   python3 tools/online/servidor.py evento ID HORAS                     pone un evento para todos durante esas horas (ID de supabase/limites.json; HORAS 0 = cortarlo)
   python3 tools/online/servidor.py conectar REF                        apunta el juego a un proyecto (data/online.json: dirección y clave pública)
+  python3 tools/online/servidor.py limpiar                             borra las cuentas de prueba (Prueba######) y, si no queda ninguna otra, pone a los rivales de cero
   python3 tools/online/servidor.py sql                                 imprime el SQL del catálogo y los rivales (para la base local de prueba)
 """
 import json, os, pathlib, subprocess, sys, tempfile
@@ -149,6 +150,10 @@ def main():
     elif a[0] == "evento":
         h = float(a[2])
         print(correr("update public.eventos set desde = %s, hasta = %s where id = %s returning id, nombre, desde, hasta" % ((("now()", "now() + interval '%s hours'" % h) if h > 0 else ("null", "null")) + (lit(a[1]),))))
+    elif a[0] == "limpiar":
+        print(correr("delete from auth.users where id in (select id from public.profiles where name ~ '^Prueba[0-9]{6}$') or (email ~ '^prueba[0-9]{6}@extraccionvertical\\.com$') returning 1 as cuenta"))
+        print(correr("update public.npc set xp = 0, bajas = 0, cabezas = 0, muertes = 0, incursiones = 0, extracciones = 0, botin = 0, puntos = 0, ultimas = '[]', estado = 'DISPONIBLE', incursion = null, vence = null, jugo_at = null, "
+            "bolsillo = bolsillo0 where not exists (select 1 from public.profiles) and (incursiones > 0 or estado <> 'DISPONIBLE') returning id"))
     elif a[0] == "estado":
         for t, q in [("cuentas", "select count(*) total, count(*) filter (where not is_anonymous) con_correo from auth.users"),
                 ("catálogo", "select tipo, count(*) n from public.catalogo where activo group by 1 order by 2 desc"),

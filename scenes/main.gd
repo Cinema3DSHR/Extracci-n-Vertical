@@ -36,6 +36,11 @@ func _ready() -> void:
 	if "--laboratorio" in args or "--c90" in args:
 		start_partida()
 		return
+	Online.aviso.connect(_cartel)
+	Online.novedades.connect(_novedades)
+	if Online.available() and Online.modo() == "":              # la primera vez: cómo querés jugar
+		_account(true)
+		return
 	show_menu()
 
 ## Paquetes de mapas que ya no existen (el cargador de la APK monta todo .pck que encuentre y nunca borra): se borran del teléfono para
@@ -131,9 +136,39 @@ func _conectar_cuenta() -> void:
 	else:
 		await Online.entrada()
 
-func _account() -> void:
+## Lo que dice el servidor (un regalo, que no aceptó algo, un logro): arriba, unos segundos, en cualquier pantalla.
+var _cart: CanvasLayer
+func _cartel(t: String) -> void:
+	const K := preload("res://systems/ui/kit_ui.gd")
+	if _cart == null:
+		_cart = CanvasLayer.new()
+		_cart.layer = 70
+		add_child(_cart)
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+		v.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		v.offset_top = 14
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_cart.add_child(v)
+	var c := PanelContainer.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_theme_stylebox_override("panel", K.caja_viva(Color(K.NOCHE, 0.95), K.FUERTE, 10))
+	var l := K.texto(t, 19, K.TEXTO, 600)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	c.add_child(l)
+	_cart.get_child(0).add_child(c)
+	var w := c.create_tween()
+	w.tween_interval(3.5 + t.length() * 0.04)
+	w.tween_property(c, "modulate:a", 0.0, 0.5)
+	w.tween_callback(c.queue_free)
+func _novedades() -> void:
+	if menu != null and is_instance_valid(menu) and menu._en == "portada":
+		menu.portada.call_deferred()
+
+func _account(primera := false) -> void:
 	_free_stage()
 	var a := AccountScreen.new()
+	a.primera = primera
 	ui.add_child(a)
 	a.closed.connect(func():
 		a.queue_free()
@@ -167,6 +202,7 @@ func start_partida(cfg := {}) -> void:
 			carga.queue_free()
 			show_menu(str(mundo.error), "torre")
 			return
+		carga.evento(mundo.get("evento"))
 	if bool(cfg.get("prestado", false)):
 		PrestadoS.poner()
 	partida = load("res://systems/core/c90_game.gd").new()
