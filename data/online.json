@@ -3,5 +3,6 @@
  "url": "https://fyqmrdytiharhqzmlpil.supabase.co",
  "anon_key": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ5cW1yZHl0aWhhcmhxem1scGlsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2MDg5NzksImV4cCI6MjExNDE4NDk3OX0.rXnyeq7jSApXC6OUGyaWAVm4dg4AzulZbBwwxq-_dwk",
  "season": 1,
- "max_players_room": 20
+ "max_players_room": 20,
+ "correos": false
 }

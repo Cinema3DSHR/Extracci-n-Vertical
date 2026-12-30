@@ -12,6 +12,8 @@ func _ready() -> void:
 	if a.size() > 2 and a[2] != "corto":
 		load("res://systems/ui/opciones_partida.gd").carpeta = a[2]
 	DirAccess.remove_absolute("user://menu.cfg")
+	load("res://systems/net/en_linea.gd").poner(Online)
+	Online.jugar_local()                                          # ya eligió cómo jugar
 	var m: Node = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
 	await _w(30)

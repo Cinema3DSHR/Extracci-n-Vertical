@@ -13,6 +13,8 @@ func _ready() -> void:
 			if m != null:
 				m.queue_free()
 				m = null
+			load("res://systems/net/en_linea.gd").poner(Online)
+			Online.jugar_local()                                          # ya eligió cómo jugar
 			var p: Node = load("res://scenes/main.tscn").instantiate()
 			add_child(p)
 			for i in 40: await get_tree().process_frame

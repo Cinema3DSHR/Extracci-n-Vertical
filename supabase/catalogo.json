@@ -11198,8 +11198,9 @@
 			"xp": 0
 		},
 		"limites": {
+			"botin_aviso": 45000.0,
 			"botin_baja": 6000.0,
-			"botin_base": 45000.0,
+			"botin_base": 90000.0,
 			"botin_muerto": 0.5,
 			"contratos_cr": 2300,
 			"contratos_xp": 1230,
@@ -11232,5 +11233,5 @@
 			"step": 150.0
 		}
 	},
-	"version": "0826a79be181"
+	"version": "6fe3aef3211e"
 }

@@ -17,6 +17,8 @@ func _ready() -> void:
 			OPC.carpeta = q
 	datos = OPC.carpeta
 	DirAccess.remove_absolute(OPC.GUARDADO)
+	load("res://systems/net/en_linea.gd").poner(Online)
+	Online.jugar_local()                                          # ya eligió cómo jugar
 	m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
 	await _w(5)

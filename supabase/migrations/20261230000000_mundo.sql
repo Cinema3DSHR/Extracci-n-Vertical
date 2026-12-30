@@ -418,7 +418,10 @@ begin
 		falta := falta + valor_d;
 		valor := greatest(least(public._num(p_parte -> 'valor'), greatest(dcr, 0) + valor_d * 1.6 + 2000, tope), 0)::int;
 		if raros > bajas * 3 + 2 then por := coalesce(por, 'raros'); det := det || jsonb_build_object('raros', raros); end if;
-		if falta > tope then por := coalesce(por, 'botin'); det := det || jsonb_build_object('falta', round(falta), 'tope', round(tope)); end if;
+		if falta > tope then por := coalesce(por, 'botin'); det := det || jsonb_build_object('falta', round(falta), 'tope', round(tope));
+		elsif falta > (lim ->> 'botin_aviso')::numeric * mult + bajas * (lim ->> 'botin_baja')::numeric then      -- se puede, pero es muchísimo: se acepta y queda anotado
+			perform public._rechazo(p_uid, 'aviso: mucho botín', jsonb_build_object('valor', round(falta), 'bajas', bajas, 'secs', secs, 'inc', i.id));
+		end if;
 		xpmax := xpmax + ((rx ->> 'extract')::numeric + (rx ->> 'kill')::numeric * bajas + valor / (rx ->> 'loot_div')::numeric) * coalesce((select (datos ->> 'xp')::numeric from public.eventos where id = i.evento), 1) + 60;
 	elsif falta > 0 then
 		if falta > least(resto, (lim ->> 'rapida_dia')::numeric - usado) then
@@ -468,7 +471,7 @@ end $$;
 
 -- ================================================================ cerrar una incursión: puntos, rivales y ranking
 create or replace function public._puntos(p_res text, p_bajas int, p_valor int) returns int language sql immutable as $$
-	select case p_res when 'extraido' then 100 + p_bajas * 5 + p_valor / 100 when 'muerto' then p_bajas * 2 - 10 when 'abandono' then -15 when 'sigue' then p_bajas * 2 else 0 end;
+	select case p_res when 'extraido' then 100 + p_bajas * 5 + least(p_valor, 30000) / 100 when 'muerto' then p_bajas * 2 - 10 when 'abandono' then -15 when 'sigue' then p_bajas * 2 else 0 end;
 $$;
 
 create or replace function public._cerrar_inc(p_uid uuid, i public.incursiones, p_res text, p_parte jsonb, p_secs int, p_bajas int, p_valor int) returns int

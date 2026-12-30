@@ -274,6 +274,8 @@ func _pantallas() -> void:
 	Profile.selected["encargos"] = {"hechos": ["c1", "c2", "c3", "m1"], "va": {"m2": [0], "a1": [1, 4]}, "sigue": "a1"}
 	Profile.selected["refugio"] = {"taller": 1, "enfermeria": 1}
 	Profile.supplies.merge({"herramienta": 2, "cobre": 4, "battery": 1, "comida": 6, "whisky": 1, "screws": 7}, true)
+	load("res://systems/net/en_linea.gd").poner(Online)
+	Online.jugar_local()                                          # ya eligió cómo jugar
 	var m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
 	await _w(20)

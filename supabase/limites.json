@@ -4,7 +4,7 @@
 		"estricto": true,
 		"rapida_cr": 25000, "rapida_cr_s": 4.5, "rapida_dia": 45000,
 		"rapida_xp": 40000, "rapida_xp_s": 9.0,
-		"botin_base": 45000, "botin_muerto": 0.5,
+		"botin_base": 90000, "botin_aviso": 45000, "botin_muerto": 0.5,
 		"botin_baja": 6000,
 		"gente_min": 7, "gente_max": 18, "prestamo": 45,
 		"evento": 0.35, "por_hora": 20
