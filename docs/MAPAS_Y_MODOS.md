@@ -258,6 +258,9 @@ Con «cuentas» (todos iguales), DUELO de 3 contra 3 en los tamaños chicos, 82 
 3. **Horneado (Cinema3DSHR, 60 máquinas):** `tools/mapas/enviar.sh`; flujo `hornear_mapas.yml`. Cada zona sale con su malla y un atlas a
    **70 px/m, igual que el laboratorio**. Sólo se hornea lo que un jugador puede ver. Exteriores: atlas de 2048² como máximo, lo lejano a 1 px/m
    con textura de detalle repetida; el cielo es una imagen chica y el agua es un shader liviano (idea del agua de Black Veil), no horneada.
+   **Repartir parejo antes de lanzar** (dueño, 30/12/2026; en el avión un solo pedazo de 376 m² tuvo a todos esperando más de dos horas): medir cada zona con `hornear.py … revisar`
+   (m² «a plena densidad») y partir las pesadas hasta que ninguna pase de unos 100 m². Pueden ser más de 60 trabajos (hasta 256): los que sobran entran en las máquinas que se van
+   liberando. Alcanza con 100 px/m de origen (`PPM_K` 1.0) para sacar 50 en el juego.
 4. **Integrar:** `python3 tools/mapas/preparar.py <id> <mapa.tar>` (también limpia franjas negras y juntas con `coplanares.py`: 1 a 2 min por mapa) (y `--fotos` para el menú) → `godot --headless --path . --import` →
    `python3 tools/mapas/catalogo_menu.py` (plano y datos del menú, `data/mapas.json`).
 5. **Aligerar (partidas rápidas, 0.99.9), en este orden, y otra vez `--import` al final:**
