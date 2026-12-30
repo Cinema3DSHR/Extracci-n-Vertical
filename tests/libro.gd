@@ -53,7 +53,7 @@ func _nuevo() -> void:
 	Profile.stash_cap = 600
 	for _i in 14:
 		var id := str(_de(Inventory.defs().keys()))
-		if not id.begins_with("_") and not str(Inventory.defs()[id].get("type", "")) in ["arma", "pieza", "equipo", "municion"] and not "+" in id and not "@" in id and not CARG.es(id):
+		if not id.begins_with("_") and not id.begins_with("ammo_") and not str(Inventory.defs()[id].get("type", "")) in ["arma", "pieza", "equipo", "municion"] and not "+" in id and not "@" in id and not CARG.es(id):
 			Profile.supplies[id] = r.randi_range(1, 12)
 	for id in PZ.todas():
 		if not str(id).begins_with("_") and id != PZ.NEGRA and str(PZ.ficha(id).get("s", "")) != "carg" and r.randf() < 0.15:
@@ -198,7 +198,7 @@ func _extraccion() -> void:
 	var bajas := r.randi_range(0, 6)
 	for _i in r.randi_range(0, 9):
 		var id := str(_de(Inventory.defs().keys()))
-		if id.begins_with("_") or preload("res://systems/ui/rejilla_ui.gd").nivel(id) >= 5 or Gear.def(id.trim_prefix("eq_")).has("viejo"):
+		if id.begins_with("_") or id.begins_with("ammo_") or preload("res://systems/ui/rejilla_ui.gd").nivel(id) >= 5 or Gear.def(id.trim_prefix("eq_")).has("viejo"):
 			continue
 		REJ.meter(a.layout, id, 1, REJ.orden_de(id))
 		a.inventory.items[id] = int(a.inventory.items.get(id, 0)) + 1

@@ -99,8 +99,8 @@ func _todo() -> void:
 			continue
 		var g := Gear.def(id)
 		var p := float(g.get("price", 0))
-		var fijo: bool = EQUIPO.es_fija(id) or id == "pack_1"
-		var q := {"nivel": TIENDA.nivel_pide("eq_" + id), "rareza": mini(int(g.lvl), 6) if not g.has("viejo") else 1, "dur": float(g.get("dur", 0)), "cae": not g.has("viejo") and not fijo}
+		var fijo: bool = EQUIPO.es_fija(id)
+		var q := {"nivel": TIENDA.nivel_pide("eq_" + id), "rareza": mini(int(g.lvl), 6) if not g.has("viejo") else 1, "dur": float(g.get("dur", 0)), "cae": not g.has("viejo") and not fijo and id != "pack_1"}
 		if g.has("viejo"):
 			var otra := float(Gear.def(str(g.viejo[0])).get("price", 0)) if str(g.viejo[0]) != "" else 0.0
 			_pon("eq_" + id, "equipo", str(g.name), null, null, float(g.viejo[1]) + otra, q)

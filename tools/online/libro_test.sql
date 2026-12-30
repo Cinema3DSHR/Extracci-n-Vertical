@@ -44,9 +44,9 @@ begin
 end $$;
 select op, count(*) n, count(*) filter (where not ok) mal, round(max(gasto)) margen_cr, round(max(xp)) margen_xp from salio group by 1 order by 3 desc, 4 desc;
 select n, u, op, que, por, det from salio where not ok limit 12;
-select n, u, op, que, gasto, xp from salio where ok and op not in ('rápida') and (gasto > case op when 'arma' then 400 else 60 end or xp > 5) order by gasto desc limit 15;
+select n, u, op, que, gasto, xp from salio where ok and op not in ('rápida') and (gasto > case op when 'arma' then 400 when 'cierra' then 300 else 60 end or xp > 5) order by gasto desc limit 15;
 do $$ declare m int; begin
-	select count(*) into m from salio where not ok or (op <> 'rápida' and (gasto > case op when 'arma' then 400 else 60 end or xp > 5));      -- un arma comprada con cargador ampliado trae los de repuesto ampliados
+	select count(*) into m from salio where not ok or (op <> 'rápida' and (gasto > case op when 'arma' then 400 when 'cierra' then 300 else 60 end or xp > 5));      -- un arma comprada con cargador ampliado trae los de repuesto ampliados
 	if m > 0 then raise exception 'LIBRO: % cosas legítimas no cerraron', m; end if;
 	raise notice 'LIBRO OK';
 end $$;

@@ -2225,7 +2225,7 @@
 		},
 		{
 			"cae": false,
-			"cuesta": 0.0,
+			"cuesta": 210.0,
 			"da": {},
 			"dur": 0.0,
 			"id": "eq_pack_1",
@@ -2234,8 +2234,8 @@
 			"pide": [],
 			"precio": 300.0,
 			"rareza": 1,
-			"rinde": 0.0,
-			"rinde_inc": 0.0,
+			"rinde": 120.0,
+			"rinde_inc": 120.0,
 			"tipo": "equipo",
 			"usd": null
 		},
@@ -11232,5 +11232,5 @@
 			"step": 150.0
 		}
 	},
-	"version": "2a1cebd9167a"
+	"version": "0826a79be181"
 }
