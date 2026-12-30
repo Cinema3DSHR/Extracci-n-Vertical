@@ -305,8 +305,8 @@ def acomodar(s, W):
 def var(t, d, k): return struct.pack("<II", t, len(d) // k) + np.asarray(d, "<f4").tobytes()
 
 _src = open(os.path.join(AQUI, "preparar.py")).read(); exec(_src[_src.index("IMP = "):_src.index("if sys.argv[1]")])          # plantilla .import e importar()
-def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray, ppm, chapa, RES=None, VT=None, EM=None):
-    dst = os.path.join(BASE, "nightfall", mod, "h"); [os.remove(f) for f in glob.glob(dst + "/*") if not f.endswith(".import")]; n = len(TR); ids = [z["id"] for z in Zs]
+def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG, ray, ppm, chapa, RES=None, VT=None, EM=None, dst=None):
+    propio = dst is not None; dst = dst or os.path.join(BASE, "nightfall", mod, "h"); [os.remove(f) for f in glob.glob(dst + "/*") if not f.endswith(".import")]; n = len(TR); ids = [z["id"] for z in Zs]
     # zona de carga y ambiente de cada cara
     q = cen + nor * 0.05; d = np.array([np.maximum(np.maximum(z["rect"][0] - q[:, 0], q[:, 0] - z["rect"][2]), 0) + np.maximum(np.maximum(z["rect"][1] - q[:, 2], q[:, 2] - z["rect"][3]), 0) + 2 * np.maximum(np.maximum(z["y0"] - q[:, 1], q[:, 1] - z["y1"]), 0) for z in Zs]).T; zn = np.array([ids.index(ZF[i]) if ZF[i] in ids else int(d[i].argmin()) for i in range(n)])
     q = cen + nor * 0.10; d = np.array([np.hypot(np.maximum(np.maximum(a["rect"][0] - q[:, 0], q[:, 0] - a["rect"][2]), 0), np.maximum(np.maximum(a["rect"][1] - q[:, 2], q[:, 2] - a["rect"][3]), 0)) + (3.0 if a.get("ext") else 0) + np.maximum(a["y"] - 0.6 - q[:, 1], 0) * 2 + np.maximum(q[:, 1] - a["y"] - a.get("alto", 3.0) - 0.65, 0) * 2 for a in A]).T; am = np.array([AF[i] if AF[i] is not None and AF[i] >= 0 else int(d[i].argmin()) for i in range(n)])
@@ -391,7 +391,7 @@ def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG,
         for e, suf, sub, red in ((0, "", 1, 8), (1, "_x", 2, 4)):
             if e and IMG[ids.index(zid)][1] is None: continue
             im = Image.fromarray(np.clip(B[:, :, e] + .5, 0, 255).astype("u1")); im = im.resize((W // 2, H // 2), Image.BOX) if e else im; o = f"{dst}/{zid}{suf}.webp"; im.save(o, "WEBP", quality=93, method=4); importar(o, 2); q = f"{dst}/{zid}{'_xb' if e else '_b'}.webp"; im.resize((max(64, im.width // red), max(64, im.height // red)), Image.LANCZOS).save(q, "WEBP", quality=88, method=6); importar(q, 1)
-    idx["tonos"] = IX.get("tonos", {}); json.dump(idx, open(dst + "/indice.json", "w"), separators=(",", ":"), ensure_ascii=False); alcance.modulo(mod, os.path.join(BASE, "nightfall")); print("   %d triángulos · %.1f Mpx ≈ %.1f MB en la placa" % (tri_t, tot / 1e6, tot * 1.25 * .667 / 1e6), flush=True)
+    idx["tonos"] = IX.get("tonos", {}); json.dump(idx, open(dst + "/indice.json", "w"), separators=(",", ":"), ensure_ascii=False); propio or alcance.modulo(mod, os.path.join(BASE, "nightfall")); print("   %d triángulos · %.1f Mpx ≈ %.1f MB en la placa" % (tri_t, tot / 1e6, tot * 1.25 * .667 / 1e6), flush=True)
 
 def tanda(tar, cajas=()):
     """Un nf_<módulo>.tar recién horneado, con los mismos arreglos (caras encimadas en un plano) y las mismas curvas de luz que preparar_torre.py: zona → (triángulos, uv, prendida, apagada)."""
