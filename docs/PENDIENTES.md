@@ -7,6 +7,8 @@
 * **Servidor:** el proyecto de Supabase del juego está pausado y el plan gratis permite dos activos por cuenta (están los dos de Black Veil, que **no se tocan**: orden del 30/12/2026). Decide el dueño cómo se paga o dónde va; opciones en `docs/DIRECTOR.md` §7. Mientras tanto el día sale de la fecha y el padrón de rivales es de cada teléfono.
 * **Director (0.99.33) en el Z2356:** AJUSTES › MEDIR y una incursión larga: cuadros por segundo, si los cruces quedan bien repartidos y si el informe de muerte se entiende.
 * **La bala de los rivales sale unos 20 cm al costado de donde apuntan** (el caño no está en el ojo): por eso la puntería pesa poco. Corregirlo los hace más peligrosos: lo decide el dueño.
+* **`tests/escuadras` falla a veces** (igual en la 0.99.32 que con el Director): entrar en equipo a un cuarto a veces no arranca. Mirarlo con la fase 2.
+* **Te cruzás con la mitad de rivales que antes** (ya no saben dónde estás): si jugando se siente vacío, más gente o cruces más seguidos (`docs/DIRECTOR.md` §6).
 * **Fase 2 de la IA, pizarrón de escuadra:** autorizada para después de validar la fase 1 en el teléfono. Cómo encaja con el Director: `docs/DIRECTOR.md` §7.
 * Rivales con humo y aturdidoras; segundo edificio unido por el pasillo; caminar por la cornisa (el dueño dijo que no importa si no está).
 * Tráiler de una incursión · jugar en línea.

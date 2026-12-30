@@ -99,7 +99,97 @@ Al que está lejos se lo calcula cuando le toca: a un piso o menos, 8 veces por 
 Cuando quedan lugares (murieron o se fueron), el Director llama a un grupo del padrón, de a una persona por segundo, y entra por una boca del edificio donde no estás. Nunca hay más cuerpos que al empezar. Si no queda nadie disponible, no entra nadie y se anota.
 
 ## 3. Resultados
-@@RESULTADOS@@
+Todo **en el contenedor**; los milisegundos son de esa máquina, no del teléfono.
+
+### Lo que cuesta (`tests/director_costo.tscn`, contrato 5, promedio de 2 pasadas de 8 a 12 s)
+Cada casilla es antes → después, en milésimas por cuadro.
+
+| Con cuerpo | Lejos | Los lejanos | Toda la IA | Cuadro entero | Memoria, MB |
+|---|---|---|---|---|---|
+| 0 | 15 | 0,52 → 0,06 | 0,69 → 0,20 | 2,7 → 2,0 | 485 → 488 |
+| 1 | 14 | 0,47 → 0,05 | 0,69 → 0,37 | 2,8 → 2,4 | 478 → 488 |
+| 2 | 13 | 0,46 → 0,04 | 0,79 → 0,36 | 3,8 → 3,4 | 487 → 499 |
+| 3 | 12 | 0,42 → 0,05 | 0,80 → 0,46 | 3,8 → 3,2 | 487 → 492 |
+| 4 | 11 | 0,42 → 0,03 | 0,92 → 0,60 | 4,4 → 4,1 | 481 → 498 |
+| 6 | 9 | 0,29 → 0,05 | 0,89 → 0,77 | 5,1 → 5,1 | 498 → 490 |
+| 0 | 10 | 0,34 → 0,03 | 0,43 → 0,11 | 2,2 → 1,8 | 456 → 460 |
+| 0 | 25 | 0,83 → 0,09 | 1,12 → 0,38 | 3,3 → 2,2 | 522 → 512 |
+| 0 | 50 | 1,62 → 0,28 | 2,38 → 1,02 | 5,5 → 3,4 | 603 → 568 |
+| 0 | 100 | 1,63 → 0,57 | 3,06 → 2,38 | 6,6 → 5,7 | 680 → 664 |
+
+- Los que están lejos cuestan entre 6 y 14 veces menos con hasta 15; con 100, tres veces menos.
+- Con 6 cuerpos cerca el cuadro queda igual: ahí manda el cuerpo, no la cuenta.
+- En esta prueba los 100 tienen cuerpo creado (dormido), por eso sube la memoria. Una ficha del padrón no tiene cuerpo: 180 fichas ocupan 47 KB en el disco.
+
+### Una incursión entera (`tests/director_mide.tscn`, 9 incursiones de 28 a 34 minutos con las mismas semillas)
+El jugador de la prueba no dispara primero: en 3 espera quieto en la entrada y en 6 revisa todo un piso antes de pasar al otro. Estas 9 se midieron antes de sumar la pista de los muebles abiertos; las 6 de más abajo, con todo.
+
+| Promedio (mínimo a máximo) | 0.99.32 | Con el Director |
+|---|---|---|
+| Personas distintas | 48 (36 a 57) | 47 (34 a 62) |
+| Salieron con lo suyo | 12 (4 a 16) | 10 (7 a 14) |
+| Caídos (cuenta aproximada, la misma en las dos) | 26 (20 a 31) | 25 (11 a 37) |
+| Pares de grupos que se cruzaron | 27 (21 a 33) | 28 (14 a 48) |
+| Segundos con alguien peleando | 158 (103 a 243) | 104 (40 a 147) |
+| Vivos adentro a la vez | 10,4 | 12,0 |
+| Se curan / se retiran heridos | 83 / 71 | 22 / 39 |
+| **Grupos que se cruzaron con el jugador** | 6 (2 a 13) | 3 (0 a 11) |
+| **Rato más largo sin cruzarse con nadie** | 12 min (6 a 20) | 21 min (6 a 34) |
+| Cuadro normal / p95 | 5,6 / 8,2 ms | 3,7 / 6,2 ms |
+
+- **Combates entre rivales:** 33 por incursión, 30 de ellos por cuentas; en 7 no murió nadie. Las peleas lejanas son más cortas y se curan menos que antes: antes se tiraban un dado de daño chico muchas veces; ahora cada bala cuenta.
+- **Actividades terminadas:** 1129 en las 9 incursiones. Los golpes salen bien 6 de cada 10 veces; armarse, casi nunca (4 %); a la mitad de los saqueos los corta el Director para mandarlos a otro lado; de las disputas, en 1 de cada 4 no había nadie.
+- **Gente que llegó con la incursión empezada:** 24 grupos por incursión. Nunca se agotó el padrón: terminó con 78 fichas de promedio.
+- **Costo de los lejanos:** 20 turnos por segundo, 0,30 ms cada uno; 5,7 ms por segundo de juego.
+
+**Se cruzan menos con vos, y es a propósito.** Antes el ritmo mandaba gente a donde estabas de verdad y eso tapaba los silencios.
+
+Con un jugador que recorre más (tres muebles por piso, 25 minutos, 6 incursiones por versión): antes 2, 3, 5, 5, 16 y 17 cruces; ahora 0, 2, 2, 3, 5 y 7. **Más o menos la mitad.**
+Si te quedás quieto y callado, puede no aparecer nadie: en las 3 incursiones de espera, 0, 0 y 1 (antes 2, 2 y 7).
+
+### El combate simulado contra el de verdad (`tests/duelo.tscn`, uno contra uno; gana el primero / no cae nadie / cuánto dura la mitad)
+| Duelo | Con cuerpos | Por cuentas |
+|---|---|---|
+| Iguales, 4 m | 58 % / 2 % / 2,1 s | 39 a 56 % / 4 % / 2,2 s |
+| Iguales, 9 m | 56 % / 7 % / 2,4 s | 49 % / 9 % / 2,4 s |
+| Iguales, 16 m | 33 a 44 % / 5 a 36 % / 4,1 s | 46 % / 30 % / 3,8 s |
+| Puntería 9 contra 2, 9 m | 47 a 57 % / — / 2,3 s | 45 a 63 % / — / 1,6 a 2,8 s |
+| Fusil contra pistola, 9 m | 86 a 92 % / 34 a 46 % / 3,1 s | 76 a 87 % / 22 % / 2,6 s |
+| Buen chaleco contra nada, 9 m | 89 a 100 % / 10 % / 2,3 s | 85 a 95 % / 3 % / 1,8 s |
+| Escopeta contra subfusil, 4 m | 43 a 64 % / 7 % / 3,8 a 5,3 s | 65 % / 22 % / 5,0 s |
+| Escopeta contra pistola, 4 m | 35 % / 6 % / 3,3 s | 44 % / 13 % / 2,4 s |
+| Dos pistolas, 6 m | 50 % / 0 % / 4,0 s | 61 % / 13 % / 2,2 s |
+
+Quién gana coincide; lo que dura, bastante, menos con pistolas (con cuerpos tardan casi el doble).
+
+### Pruebas de aceptación
+| | Qué se pidió | Estado | Cómo se probó |
+|---|---|---|---|
+| A · B · C · X | La misma persona al pasar de cuentas a cuerpo y al revés, con su vida, heridas y balas | Probado | `director` |
+| D · U | Se mueven y se encuentran por escaleras, puertas y pasos de verdad | Probado | `director` (a lo sumo a 0,11 m del camino) |
+| E | Peleando con vos no desaparece | Probado | `director` |
+| F | Puede haber pisos vacíos | Probado | `director` |
+| G · Y | El cuerpo deja su arma y lo que llevaba, nada más, y se puede revisar | Probado | `director`, `saqueo` |
+| H · I | El que cayó no vuelve en esa incursión y sí en la siguiente | Probado | `director` |
+| J | Nadie reservado dos veces | Probado con el padrón local; entre jugadores: pendiente (servidor) | `director` |
+| K | Sin nadie disponible, no inventa gente y la incursión sigue | Probado | `director` |
+| L | Sin conexión sigue igual | Probado: el Director no usa la red | — |
+| M · N | Cerrar dos veces no cuenta dos veces; nada se duplica | Probado | `director` |
+| O | Uno lejos cuesta menos que uno con cuerpo | Probado | `director_costo` |
+| P | Partidas rápidas sin cambios | Probado | sus archivos no cambiaron; `rapidas`, `modos`, `run_tests` |
+| Q | La memoria de la fase 1 funciona | Probado | `memoria_ia`, 36 bien, 0 fallas |
+| R | Ranking único | Pendiente (servidor) | — |
+| S | BLACK VEIL sin tocar | Probado: ningún archivo ni proyecto suyo se modificó | — |
+| T | Termina una cosa y sigue con otra | Probado | `director`, `director_mide` |
+| V | No todos los cruces terminan a los tiros ni con muertos | Probado | `director_mide`: de unos 33 combates por incursión, en 7 no murió nadie |
+| W | Peleas simuladas con consecuencias | Probado contra duelos con cuerpos, con los límites de la tabla de arriba | `duelo`, `director` |
+| Z · AA | Entra gente nueva sin repetir ni sumar cuerpos, y no sin parar | Probado | `director` |
+| AB | Reparte, no fabrica hechos | Probado: ni disparos falsos, ni gente que aparece al lado, ni objetos creados | `director` |
+
+### Otras pruebas
+- `run_tests`: 24 pruebas, 0 fallas. `director`: 71 comprobaciones, 0 fallas. `memoria_ia`: 36, 0 fallas. `sucesos`, `saqueo`, `encargos`, `grados`, `llevar`, `autos`, `salidas`, `incursion`, `rapidas` y `modos`: 0 fallas.
+- `escuadras` **es inestable desde antes**: con 12 semillas da 17 fallas en la 0.99.32 y 14 con el Director (entrar en equipo a veces no arranca). No es de esta ronda y queda anotado.
+- Apagando cada parte por separado, y las tres juntas: 500 s de incursión sin errores en los cuatro casos.
 
 ## 4. Compatibilidad con la IA que había
 - `bot_tactico.gd`, `memoria.gd`, `riesgo.gd`, `escuadra.gd`, `equipado.gd`, `rivales.gd` y `partida.gd`: **sin una línea cambiada**. Las partidas rápidas usan ésos.
@@ -120,6 +210,7 @@ Arriba de `systems/modes/director.gd`; cada una por separado:
 **Volver atrás del todo:** la versión anterior es la etiqueta de git `respaldo-antes-del-director` (commit `195223c`, la publicada v546): `git revert` de los commits del Director y publicar. `user://padron.json` sobra y no molesta: la versión vieja no lo lee. No hay nada que deshacer en el servidor.
 
 ## 6. Limitaciones
+- **Te cruzás con la mitad de gente que antes**, sobre todo si jugás callado: ya no saben dónde estás. Si se siente vacío, se corrige con más gente o cruces más seguidos (`CADA`, `RASTRO` y `_van` en `director.gd`), no volviendo a pasarles tu lugar.
 - **Sin probar en el Z2356.** Todo lo de arriba es del contenedor. Cuántos rivales aguanta el teléfono sólo lo dice el teléfono.
 - En las peleas simuladas no hay granadas ni humo, y nadie se mueve para rodear.
 - El ajuste de los tiros se midió con fusil, subfusil, escopeta y pistola, de 4 a 16 m, uno contra uno. Más lejos o con otras armas es la misma cuenta, sin medir.

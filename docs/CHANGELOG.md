@@ -10,7 +10,8 @@ Dueño: «Autorizo comenzar con el Director de Extracción… reutilizá los riv
 - **Corregido:** un rival que entraba con la incursión empezada podía llegar con la vida en negativo y caer con el primer rasguño (pasaba desde antes).
 - **Corregido:** el botón SIN ARRIESGAR LO TUYO: EQUIPO PRESTADO no hacía nada al tocarlo (llamaba a algo que se sacó con el mapa liviano). `tests/encargos.tscn` ahora lo toca siempre.
 - **Pruebas nuevas:** `tests/director.tscn`, `tests/duelo.tscn`, `tests/director_mide.tscn`, `tests/director_costo.tscn`.
-@@VERIF@@
+- **Se nota jugando:** te cruzás con más o menos la mitad de gente que antes si vas callado; con ruido, van. Los lejanos cuestan de 6 a 14 veces menos (0,52 → 0,06 milésimas por cuadro con 15).
+- **Verificado en el contenedor:** `run_tests` 24 pruebas y 0 fallas; `director` 71 comprobaciones y 0 fallas; `memoria_ia`, `sucesos`, `saqueo`, `encargos`, `incursion`, `rapidas`, `modos` y `test_cliente_liviano` sin fallas. `escuadras` falla a veces, igual que en la 0.99.32. **Sin probar en el Z2356.** Se actualiza solo.
 
 ## 0.99.32 IA de los rivales, fase 1: cada uno recuerda lo suyo (29/12/2026)
 Dueño: «implementar una memoria individual para cada rival en el modo EXTRACCIÓN… corregir D1, D2, D6 y D8». Sólo extracción; las partidas rápidas no cambian. Detalle, pruebas y cifras: `docs/IA_FASE1_MEMORIA.md`.
