@@ -288,7 +288,7 @@ declare
 	margen numeric := 0; xpmax numeric := 0; paga numeric := 0; valor_d numeric := 0; vende numeric := 0; falta numeric; fxp numeric; veces numeric;
 	cdia int := 0; ccr int := 0; cxp int := 0; nuevos jsonb := '[]'; diario text; kit boolean := false; ped int := 0;
 	raros int := 0; por text := null; det jsonb := '{}'; cierra boolean := p_parte is not null; res text; pago jsonb; resto numeric; restox numeric; usado numeric; pasados int; mult numeric := 1; tope numeric := 0;
-	secs int; k int; bajas int := 0; valor int := 0; fecha date := (now() at time zone 'utc')::date; perdio jsonb; anulada boolean := false; pts int := 0;
+	secs int; quedan int; bajas int := 0; valor int := 0; fecha date := (now() at time zone 'utc')::date; perdio jsonb; anulada boolean := false; pts int := 0;
 begin
 	select * into p from public.profiles where id = p_uid for update;
 	if not found then raise exception 'sin perfil'; end if;
@@ -434,9 +434,9 @@ begin
 
 	-- no salió: lo que llevaba no puede seguir estando
 	if cierra and res in ('muerto', 'abandono') and not i.prestado and por is null then
-		k := (select coalesce(sum(greatest(public._num(l1 -> d.key) - (public._num(base -> d.key) - public._num(d.value)), 0)), 0) from jsonb_each(i.debe) d)::int;
-		if k >= 2 then por := 'debia';
-		elsif k = 1 then perform public._rechazo(p_uid, 'aviso: conservó una', i.debe); end if;      -- puede ser otra igual que guardó en la caja: se anota y nada más
+		quedan := (select coalesce(sum(greatest(public._num(l1 -> d.key) - (public._num(base -> d.key) - public._num(d.value)), 0)), 0) from jsonb_each(i.debe) d)::int;
+		if quedan >= 2 then por := 'debia';
+		elsif quedan = 1 then perform public._rechazo(p_uid, 'aviso: conservó una', i.debe); end if;      -- puede ser otra igual que guardó en la caja: se anota y nada más
 	end if;
 	if por is not null then
 		perform public._rechazo(p_uid, por, det || jsonb_build_object('rev', p_rev, 'cierra', cierra, 'cr', dcr, 'xp', dxp));
