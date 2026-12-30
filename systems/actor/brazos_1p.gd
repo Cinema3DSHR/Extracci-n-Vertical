@@ -664,7 +664,7 @@ func _process(dt: float) -> void:
 		_con_arma(w, bj, dt)
 	else:
 		_sin_arma(bj, cuerpo_a_cuerpo, acc)
-	var cura := str(jugador._proc.get("que", "")) if pr == "curar" else ""
+	var cura := EQUIPO.como(str(jugador._proc.get("que", ""))) if pr == "curar" else ""
 	if cura != "" or _cura != "":
 		_curar(cura, dt)
 	if _granada > 0.0:

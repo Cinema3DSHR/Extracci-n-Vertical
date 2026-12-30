@@ -16,6 +16,9 @@ const SE_COBRA := ["coins", "cash", "oro_monedas", "oro_lingote"]
 ## Cartuchos de una caja y precio de compra de una unidad (0 = no se vende en la tienda).
 static func caja_de(id: String) -> int:
 	return int(Ammo.data().items.get(id.substr(5), {}).get("box", 20)) if id.begins_with("ammo:") else 1
+## Los consumibles agregados por datos (systems/actor/curar.gd › da): van solos a la solapa CURACIÓN.
+static func nuevos() -> Array:
+	return Inventory.defs().keys().filter(func(i): return Inventory.def(str(i)).has("precio") and Inventory.def(str(i)).has("da"))
 ## Precio de hoy: con la oferta del día si la tiene.
 static func precio(id: String) -> int:
 	return int(round(precio_base(id) * (1.0 - Progression.deal_off(id.trim_prefix("eq_")) / 100.0)))
@@ -38,6 +41,8 @@ static func precio_base(id: String) -> int:
 		return int(Gear.def(id.substr(3)).get("price", 0))
 	if NUEVOS.has(id):
 		return NUEVOS[id]
+	if Inventory.def(id).has("precio"):                          # lo que se agregue de acá en más trae su precio en data/items.json
+		return int(Inventory.def(id).precio)
 	var p := Profile.supply_price(id)
 	return p if p < 1 << 29 else 0
 
@@ -54,7 +59,7 @@ static func nivel_pide(id: String) -> int:
 		if id == "ammo:12ga_fl":
 			return 9
 		return {"in": 4, "ap": 7}.get(id.get_slice("_", id.get_slice_count("_") - 1), 1)
-	return 1
+	return int(Inventory.def(id).get("nivel", 1))
 ## ¿Hay lugar en el alijo para una más?
 static func entra(id: String) -> bool:
 	var t := REJ.tam(id)

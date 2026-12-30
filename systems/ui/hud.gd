@@ -352,7 +352,7 @@ func _process(delta: float) -> void:
 	(buttons.heal as TouchButton).urgente(player.heal_suggested())
 	if Injuries.real and buttons.heal.visible:
 		var cm: String = player._pick_medical()
-		(buttons.heal as TouchButton).poner("curar", str(player.CURA.NOMBRE.get(cm, "CURAR")))
+		(buttons.heal as TouchButton).poner("curar", player.CURA.nombre(cm))
 		(buttons.heal as TouchButton).cuenta(str(player.inventory.count(cm)))
 		(buttons.heal as TouchButton).apagar(false)
 	elif buttons.heal.visible:

@@ -145,7 +145,7 @@ func _desfile(cam: Camera3D, juego: Node) -> void:
 			if not ya.has(m):
 				ya[m] = true
 				l.append([m, null, []])
-	for id in QUE_SE_USA:
+	for id in QUE_SE_USA + Inventory.defs().keys().filter(func(i): return Inventory.def(str(i)).has("da")):
 		var o := EQUIPO.objeto(id)
 		if o != null:
 			l.append([o.mesh, o.material_override, []])

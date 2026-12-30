@@ -446,6 +446,15 @@ static func al_costado(a, w: Firearm, lado: float) -> Transform3D:
 static var _carg := {}
 const DE_HUECO := {"torniquete": ["torniquete"], "jeringa": ["inj_life", "inj_adrenaline", "inj_stamina"], "venda": ["bandage"]}
 
+## Un consumible nuevo usa el dibujo, el modelo, el gesto y el sonido del que se le parece (data/items.json › como).
+static func como(id: String) -> String:
+	return str(Inventory.def(id).get("como", id))
+static var _huecos := {}
+static func _hueco(q: String) -> Array:                            # se mira en cada cambio de lo que llevás: se arma una vez
+	if not _huecos.has(q):
+		_huecos[q] = DE_HUECO[q] + Inventory.defs().keys().filter(func(i): return Inventory.def(str(i)).has("como") and como(str(i)) in DE_HUECO[q])
+	return _huecos[q]
+
 ## Los cargadores del arma `w` en los primeros `n` bolsillos de ese chaleco, en el marco de la columna. Cada juego se arma una vez y queda mientras dura la partida
 ## (antes se armaba y se subía a la placa de nuevo en cada recarga de cada uno, en pleno tiroteo); la pantalla de carga los deja hechos.
 static var _puestos := {}
@@ -557,7 +566,7 @@ static func al_dia(a, en_la_mano := 0) -> void:
 	var hay_ := {"cargador_pistola": 0}
 	for q in DE_HUECO:
 		hay_[q] = 0
-		for id in DE_HUECO[q]:
+		for id in _hueco(q):
 			hay_[q] += a.inventory.count(id)
 	var pi = a.weapons.get("secondary")
 	if pi != null and pi.is_pistol:
@@ -631,6 +640,8 @@ static func de_donde(a, w: Firearm) -> Array:
 static func icono(id: String, col := "") -> Texture2D:
 	if id.begins_with("enc_"):                                  # los objetos de los encargos usan el dibujo de uno parecido
 		id = str(Inventory.def(id).get("de", id))
+	elif not Gear.is_gear(id) and not ResourceLoader.exists("res://assets/equipo/ic_%s.webp" % id) and not ResourceLoader.exists("res://assets/piezas/ic_%s.webp" % id):
+		id = como(id)
 	if Gear.is_gear(id) and (col if col != "" else tela()) == "coyote" and ResourceLoader.exists("res://assets/piezas/ic_%s.webp" % id):      # la de siempre, ya hecha (tools/oliver/fotos_equipo.gd): no depende de que el teléfono la dibuje
 		if not _icono.has(id):
 			_icono[id] = load("res://assets/piezas/ic_%s.webp" % id)

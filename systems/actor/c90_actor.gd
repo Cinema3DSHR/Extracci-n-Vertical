@@ -1018,7 +1018,7 @@ var _mano_clip := ""
 func _objeto_mano(id: String) -> void:
 	if _mano_obj != null and is_instance_valid(_mano_obj):
 		_mano_obj.queue_free()
-	_mano_obj = EQUIPO.en_mano(self, id) if id != "" and skel != null else null
+	_mano_obj = EQUIPO.en_mano(self, EQUIPO.como(id)) if id != "" and skel != null else null
 	_mano_clip = _action_anim
 	if _mano_obj:
 		_mano_obj.visible = false

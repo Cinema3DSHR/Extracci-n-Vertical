@@ -432,7 +432,7 @@ func _lista(tab: String) -> Array:
 				for id in EQUIPO.en_venta(kind):
 					o.append(_compra("eq_" + str(id)))
 		"curacion":
-			for id in ["bandage", "torniquete", "medkit", "analgesico", "inj_life", "inj_adrenaline", "inj_stamina", "surgical_kit", "placa_rep"]:
+			for id in ["bandage", "torniquete", "medkit", "analgesico", "inj_life", "inj_adrenaline", "inj_stamina", "surgical_kit", "placa_rep"] + TIENDA.nuevos():
 				o.append(_compra(id))
 		"granadas":
 			for e in Profile.SHOP:

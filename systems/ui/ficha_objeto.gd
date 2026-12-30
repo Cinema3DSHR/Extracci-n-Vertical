@@ -158,7 +158,7 @@ static func datos(e: Dictionary) -> Array:
 		return [str(f.n), PZ.nombre_lugar(str(f.s)), str(f.d)]
 	var df := REJ.def(id)
 	var v := int(df.get("value", 0))
-	return ["%s%s" % [str(df.get("name", id)), "  ×%d" % int(e.n) if int(e.get("n", 1)) > 1 else ""], "vale %s CR%s" % [Armory._fmt(v), " cada uno" if int(e.get("n", 1)) > 1 else ""] if v > 0 and not QUE.has(id) else "", str(QUE.get(id, _para(id, df)))]
+	return ["%s%s" % [str(df.get("name", id)), "  ×%d" % int(e.n) if int(e.get("n", 1)) > 1 else ""], "vale %s CR%s" % [Armory._fmt(v), " cada uno" if int(e.get("n", 1)) > 1 else ""] if v > 0 and not QUE.has(id) else "", str(QUE.get(id, df.get("t", _para(id, df))))]
 
 ## Lo de valor dice para qué sirve: quién lo pide, qué mejora del refugio lo usa.
 static func _para(id: String, df: Dictionary) -> String:

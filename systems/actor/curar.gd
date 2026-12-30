@@ -26,8 +26,27 @@ const DOLOR_S := 60.0
 const PUNTOS := 100.0
 const PARTES := {"medkit": 3.5, "surgical_kit": 3.0}        ## lo que trae entero cada uno (en `Actor.charge` queda lo que le falta gastar)
 
+## CONSUMIBLES NUEVOS: no llevan código. En data/items.json: `como` (a cuál se parece: gesto, sonido, modelo y tiempo) y `da` (qué hace). Se pueden juntar varios efectos:
+##   vida: puntos que repone · sangre: 1 = corta los sangrados (menos el cuello) · corre: segundos corriendo más · aire: segundos sin cansarse · dolor: segundos sin renguear
+## `s` cambia el tiempo que tarda; `precio` y `nivel`, la tienda; `t`, lo que dice la ficha. Cómo se carga: docs/SERVIDOR.md.
+static func da(id: String) -> Dictionary:
+	var d = Inventory.def(id).get("da")
+	return d if d is Dictionary else {}
+
 static func es(id: String) -> bool:
-	return T.has(id)
+	return T.has(id) or not da(id).is_empty()
+static func nombre(id: String) -> String:
+	return str(NOMBRE.get(id, str(Inventory.def(id).get("corto", NOMBRE.get(EQUIPO.como(id), "CURAR"))).to_upper()))
+
+static func _sirve(a, d: Dictionary) -> String:
+	var h = a.injuries
+	if float(d.get("vida", 0)) > 0.0 and a.health < a.max_health - 4.0 or int(d.get("sangre", 0)) > 0 and not h.bleeds.is_empty() and not _solo_cuello_vendado(h):
+		return ""
+	if float(d.get("dolor", 0)) > 0.0 and h.dolor_t < 8.0 and (h.fractura() or not h.bleeds.is_empty()):
+		return ""
+	if float(d.get("corre", 0)) > 0.0 and a.boost_t < 3.0 or float(d.get("aire", 0)) > 0.0 and a.estamina_t < 5.0:
+		return ""
+	return "Todavía te hace efecto" if d.has("corre") or d.has("aire") or d.has("dolor") else "Estás entero"
 
 ## "" = sirve ahora; si no, por qué no.
 static func motivo(a, id: String) -> String:
@@ -44,7 +63,7 @@ static func motivo(a, id: String) -> String:
 		"inj_adrenaline": return "" if a.boost_t < 3.0 else "Todavía te hace efecto"
 		"inj_stamina": return "" if a.estamina_t < 5.0 else "Todavía te hace efecto"
 		"placa_rep": return "" if _placa(a) != "" else ("Tus placas están bien" if a.armor.get("vest") is Dictionary else "No tenés chaleco")
-	return "Eso no cura"
+	return _sirve(a, da(id)) if not da(id).is_empty() else "Eso no cura"
 
 static func _solo_cuello_vendado(h) -> bool:
 	return h.bleeds.size() == 1 and h.cuello() and float(h.bleeds[0].rate) <= Injuries.CUELLO_VENDADO
@@ -80,6 +99,10 @@ static func mejor(a) -> String:
 				return id
 	if vida < 0.40 and hay.call("inj_life"):
 		return "inj_life"
+	if vida < 0.55:
+		for id in a.inventory.items:
+			if float(da(str(id)).get("vida", 0)) > 0.0 and hay.call(str(id)):
+				return str(id)
 	if vida < 0.72 and hay.call("medkit"):
 		return "medkit"
 	if h.fractura() and h.dolor_t < 8.0:
@@ -107,12 +130,13 @@ static func usar(a, id: String) -> bool:
 	if not es(id) or motivo(a, id) != "" or a.busy() or a.state != Actor.State.GROUND:
 		return false
 	var ojos: bool = a.is_player and a.brazos != null and a.brazos.activo
-	var parado: bool = ojos and id in DE_PIE
-	var s: float = float(T[id]) * float(a.get_meta("cura_k", 1.0)) * a.mej.cura          # la enfermería del refugio (systems/modes/refugio.gd)
+	var co: String = EQUIPO.como(id)
+	var parado: bool = ojos and co in DE_PIE
+	var s: float = float(Inventory.def(id).get("s", T.get(co, 1.6))) * float(a.get_meta("cura_k", 1.0)) * a.mej.cura          # la enfermería del refugio (systems/modes/refugio.gd)
 	var busca := MOCHILA_S if en_mochila(a, id) else 0.0
 	var dur := s + busca
 	var k0 := busca / dur
-	var ev := [[k0 + 0.001, func(): ESPACIO.sonar(str(SON.get(id, "nf_madera")) if SON.has(id) else "bandage", a.global_position + Vector3.UP, -6.0, 1.0, 5.0, a) if SON.has(id) else Sfx.play("bandage", a.global_position + Vector3.UP, -6.0)]]
+	var ev := [[k0 + 0.001, func(): ESPACIO.sonar(str(SON.get(co, "nf_madera")) if SON.has(co) else "bandage", a.global_position + Vector3.UP, -6.0, 1.0, 5.0, a) if SON.has(co) else Sfx.play("bandage", a.global_position + Vector3.UP, -6.0)]]
 	if busca > 0.0:
 		ev.append([0.0, func(): ESPACIO.sonar("nf_mochila", a.global_position + Vector3.UP, -8.0, 1.0, 4.0, a)])
 	if id in ["medkit", "surgical_kit"]:
@@ -121,7 +145,7 @@ static func usar(a, id: String) -> bool:
 			ev.append([k, func(): _de_a_poco(a, id, i)])
 	var h: Dictionary = a.injuries.peor(true) if id == "torniquete" else a.injuries.peor()
 	var lugar := str(h.get("lugar", "")) if id in ["torniquete", "bandage", "medkit", "surgical_kit"] else ""
-	var g := {} if ojos else _gesto(a, id, lugar, busca > 0.0)
+	var g := {} if ojos else _gesto(a, co, lugar, busca > 0.0)
 	var o := {"anim": "" if parado else "kneel_work", "speed": 1.0, "lock": not parado, "busy": not parado, "stow_first": not parado and not ojos, "events": ev,
 		"done": func():
 			_puesto(a, id, lugar)
@@ -234,6 +258,19 @@ static func _listo(a, id: String) -> void:
 			v[q] = m
 			v["dt" if q == "df" else "df"] = float(v.get("dt" if q == "df" else "df", v.get("dur", m)))
 			v["dur"] = (float(v.df) + float(v.dt)) * 0.5
+		_:
+			var d := da(id)
+			if float(d.get("vida", 0)) > 0.0:
+				a.heal(float(d.vida))
+			if int(d.get("sangre", 0)) > 0:
+				h.cerrar_todo(false)
+			if float(d.get("corre", 0)) > 0.0:
+				a.boost_t = maxf(a.boost_t, float(d.corre))
+			if float(d.get("aire", 0)) > 0.0:
+				a.estamina_t = maxf(a.estamina_t, float(d.aire))
+				a.aire = 1.0
+			if float(d.get("dolor", 0)) > 0.0:
+				h.dolor_t = maxf(h.dolor_t, float(d.dolor))
 	a.inventory.remove(id)
 
 ## Cortar lo que se está haciendo.

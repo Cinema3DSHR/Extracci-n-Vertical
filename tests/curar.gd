@@ -134,6 +134,21 @@ func _ready() -> void:
 	a.inp.fire = true
 	await _espera(0.1)
 	ok(a._proc.is_empty() and a.inventory.count("inj_life") == 4, "el gatillo corta la curación")
+	# una inyección que no existe en el juego: sólo datos, sin una línea de código (docs/SERVIDOR.md §2)
+	Inventory.defs()["inj_prueba"] = {"name": "Inyección de prueba", "type": "medico", "value": 70, "precio": 150, "como": "inj_life", "da": {"vida": 30, "corre": 10, "dolor": 40}, "t": "Para probar."}
+	var TI = load("res://systems/inventory/tienda.gd")
+	Profile.credits = 1000
+	ok("inj_prueba" in TI.nuevos() and TI.precio("inj_prueba") == 150 and TI.comprar_n("inj_prueba", 2) == 2 and Profile.credits == 700 and Profile._stash_have("inj_prueba") == 2, "inyección nueva: sale en la tienda y se compra")
+	ok(load("res://systems/ui/rejilla_ui.gd").icono("inj_prueba") != null and CURA.nombre("inj_prueba") == "INYECCIÓN", "tiene dibujo y nombre en el botón")
+	a.inventory.add("inj_prueba", 2)
+	a._proc = {}
+	a.inp.fire = false
+	a.health = 50.0
+	a.boost_t = 0.0
+	await _espera(0.5)
+	ok(CURA.motivo(a, "inj_prueba") == "" and a.use_medical("inj_prueba"), "se usa")
+	await _espera(4.0)
+	ok(a.health > 79.0 and a.boost_t > 1.0 and a.inventory.count("inj_prueba") == 1, "y hace lo que dicen los datos: vida %d, corre %.0f s más" % [a.health, a.boost_t])
 	print("CURAR %d fallas" % mal)
 	get_tree().quit()
 
