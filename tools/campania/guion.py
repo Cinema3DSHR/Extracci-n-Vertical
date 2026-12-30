@@ -80,6 +80,22 @@ L('me_cubres', '¿Me cubres?', 'Apunta a la puerta.', 'No abro hasta que me cubr
 L('espera_puerta', '¡Espera!', 'La próxima, avisa.')
 L('hay_alguien', 'Hay alguien detrás.', 'Se oyen voces.')
 
+# ── Alex se adelanta a lo que Oliver está por hacer (dueño 30/12/2026: «que nos anticipe y nos calme») ──
+L('no_espera', 'No. Espera.', 'No, no. Aún no.', 'Espera, espera...', 'Quita el dedo del gatillo.', 'Ese no. Lo están mirando.')
+L('ahora_ya', 'Ahora sí. Ahora.', 'Ya. Tuyo.', 'Se ha girado. Ahora.')
+L('mucho_ruido', 'Vas a hacer mucho ruido. Esperemos.', 'Si disparas ahora, nos oyen todos.', 'Demasiada gente cerca. Paciencia.')
+L('no_dispares', 'No dispares. Nos movemos.', 'Baja el arma. Pasamos por detrás.')
+L('tranquilo', 'Tranquilo. Analiza.', 'Respira. Mira cómo se mueven.', 'Sin prisa. Tenemos toda la noche.')
+L('observa', 'Fíjate. Siempre para en el mismo sitio.', 'Apréndete su ruta.', 'Se gira... y vuelve. ¿Lo ves?', 'Cuando te dé la espalda.')
+L('no_cruces', 'No salgas. Te va a ver.', 'Todavía no cruces.', 'Quieto ahí. Mira hacia aquí.')
+L('cruza', 'Ahora. Cruza.', 'Pasa. Rápido y bajo.')
+L('rodeamos', 'Podemos pasar sin tocarlo.', 'Si prefieres, lo rodeamos.')
+L('te_dije', 'Te dije que esperaras.', 'Eso ha sido arriesgado.', 'Hemos tenido suerte. No lo repitas.')
+L('bien_visto', '¿Ves? Con calma sale solo.', 'Eso es. Así se hace.')
+L('agachate', 'Agáchate.', 'Baja. Más bajo.')
+O('vale_espero', 'Vale. Espero.', 'Tienes razón.')
+O('lo_estudio', 'Lo estoy viendo.', 'Dame un segundo. Lo estudio.')
+
 # ── Capítulo 1: una sola vez ──
 f('oliver', 'normal', 'c1_trenes', '¿Seguro que ya no pasan trenes?')
 f('alex', 'normal', 'c1_pasa_uno', 'Pasa uno. A las dos y veinte.')

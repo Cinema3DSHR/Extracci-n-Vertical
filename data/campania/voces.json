@@ -553,6 +553,128 @@
    "Se oyen voces."
   ]
  },
+ "alex.no_espera": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "No. Espera.",
+   "No, no. Aún no.",
+   "Espera, espera...",
+   "Quita el dedo del gatillo.",
+   "Ese no. Lo están mirando."
+  ]
+ },
+ "alex.ahora_ya": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Ahora sí. Ahora.",
+   "Ya. Tuyo.",
+   "Se ha girado. Ahora."
+  ]
+ },
+ "alex.mucho_ruido": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Vas a hacer mucho ruido. Esperemos.",
+   "Si disparas ahora, nos oyen todos.",
+   "Demasiada gente cerca. Paciencia."
+  ]
+ },
+ "alex.no_dispares": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "No dispares. Nos movemos.",
+   "Baja el arma. Pasamos por detrás."
+  ]
+ },
+ "alex.tranquilo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Tranquilo. Analiza.",
+   "Respira. Mira cómo se mueven.",
+   "Sin prisa. Tenemos toda la noche."
+  ]
+ },
+ "alex.observa": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Fíjate. Siempre para en el mismo sitio.",
+   "Apréndete su ruta.",
+   "Se gira... y vuelve. ¿Lo ves?",
+   "Cuando te dé la espalda."
+  ]
+ },
+ "alex.no_cruces": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "No salgas. Te va a ver.",
+   "Todavía no cruces.",
+   "Quieto ahí. Mira hacia aquí."
+  ]
+ },
+ "alex.cruza": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Ahora. Cruza.",
+   "Pasa. Rápido y bajo."
+  ]
+ },
+ "alex.rodeamos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Podemos pasar sin tocarlo.",
+   "Si prefieres, lo rodeamos."
+  ]
+ },
+ "alex.te_dije": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Te dije que esperaras.",
+   "Eso ha sido arriesgado.",
+   "Hemos tenido suerte. No lo repitas."
+  ]
+ },
+ "alex.bien_visto": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¿Ves? Con calma sale solo.",
+   "Eso es. Así se hace."
+  ]
+ },
+ "alex.agachate": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Agáchate.",
+   "Baja. Más bajo."
+  ]
+ },
+ "oliver.vale_espero": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Vale. Espero.",
+   "Tienes razón."
+  ]
+ },
+ "oliver.lo_estudio": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Lo estoy viendo.",
+   "Dame un segundo. Lo estudio."
+  ]
+ },
  "oliver.c1_trenes": {
   "quien": "oliver",
   "modo": "normal",
