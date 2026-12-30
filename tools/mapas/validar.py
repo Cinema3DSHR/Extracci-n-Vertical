@@ -187,6 +187,7 @@ for n, c in enumerate(capas):
     if ang > 35.0: fallas.append(f"escalera «{r['n']}»: pendiente {ang:.0f}° (máximo 35°)")
     if W_ < 1.2: fallas.append(f"escalera «{r['n']}»: ancho {W_:.2f} m")
     for (u, y, s) in ((ua, ya, -1 if ub > ua else 1), (ub, yb, 1 if ub > ua else -1)):
+        if r.get("al_vacio") and y == min(ya, yb): continue            # rampa de avión: la punta de abajo da al cielo, a propósito
         lat = (x0 + x1) / 2 if r["eje"] == "z" else (z0 + z1) / 2; uu = u + s * 0.5
         q = capa_de(lat, uu, y) if r["eje"] == "z" else capa_de(uu, lat, y)
         if q is None or comp[q] not in (cA | cB): fallas.append(f"escalera «{r['n']}»: no se entra/sale por la punta de y {y:+.2f} en ({lat if r['eje'] == 'z' else uu:.1f}, {uu if r['eje'] == 'z' else lat:.1f})")
@@ -262,6 +263,7 @@ for amb in S["ambientes"]:
     x0, z0, x1, z1 = amb["rect"]; y = amb["y"]; sl = rect_sl(x0 + 0.05, z0 + 0.05, x1 - 0.05, z1 - 0.05)
     if amb.get("cupo") == 0: continue
     n = next((n for n, c in enumerate(capas) if not c["rampa"] and (np.abs(c["y"][sl] - y) < 0.02).any()), None)
+    if n is None: n = next((n for n, c in enumerate(capas) if c["rampa"] and c["rampa"].get("al_vacio") and (~np.isnan(c["y"][sl])).any()), None)
     if n is None: fallas.append(f"{amb['n']}: no tiene piso a y {y}"); continue
     a_, b_ = llA[n][sl], llB[n][sl]; area = float((~np.isnan(capas[n]["y"][sl])).sum()) * PASO * PASO
     cat = "grande" if area >= 24 else ("mediano" if area >= 9 else "chico"); pide = amb.get("cupo", {"grande": 6, "mediano": 4, "chico": 2}[cat]); k = cupo(a_ | b_)

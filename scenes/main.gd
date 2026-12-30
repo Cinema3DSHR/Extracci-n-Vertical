@@ -3,6 +3,7 @@ extends Node
 ## Argumentos (pruebas y capturas): --laboratorio (entra directo al laboratorio) · --baja / --media / --alta (fuerza ese preset de calidad)
 
 var partida: Node3D
+var musica                                   ## systems/ui/musica.gd: la música de los menús
 var menu: Control
 var stage: Node3D                 ## (sin uso: la portada ya no dibuja la Torre; queda por compatibilidad con _free_stage)
 var ui: CanvasLayer
@@ -77,6 +78,10 @@ func show_menu(notice := "", en := "") -> void:
 		_loadout()
 		return
 	PrestadoS.sacar()
+	if musica == null:
+		musica = load("res://systems/ui/musica.gd").new()
+		add_child(musica)
+	musica.suena()
 	if menu:
 		menu.queue_free()
 	if paquetes == null:
@@ -196,6 +201,8 @@ func _free_stage() -> void:
 
 ## cfg = {mapa, modo, n, tam, variante, nombre, fotos, reglas, resumen} (systems/ui/opciones_partida.gd › cfg). Vacío = recorrido libre de LAB-02.
 func start_partida(cfg := {}) -> void:
+	if musica:
+		musica.calla()
 	_free_stage()
 	_cfg = cfg
 	var carga = CargandoS.new()

@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.99.39 (EN CURSO, sin publicar) Avión de carga y música en los menús
+- **Avión** (`tools/mapas/avion.py`, id `avion`): bodega de 46 × 18 m, rampa inclinada (7,4°) y cabina. A · carga, B · central, C · acceso a cabina. Validador: 0 fallas. **Todavía no está horneado ni en el juego**: el dueño lo revisa en 3D (`tools/mapas/visor3d/`). Versión 2: rampa del ancho del piso, casco cortado en diagonal hacia la cola, pistones y compuerta plegada; luz blanca y colores vivos (pedido: «no quiero colores opacos ni nieblas raras ni texturas amarillentas»); las nubes van hacia atrás.
+- **Música de los menús** (`systems/ui/musica.gd`, elegida por el dueño entre dos): entra y sale con fundido, se calla en la partida y obedece el volumen de ambiente. ElevenLabs.
+- **Ambiente del avión**: motores, viento y crujidos (`assets/sonidos/avion_*.ogg`), listos para el mapa. Gasto en `docs/audio/elevenlabs_ledger.jsonl`.
+
 ## 0.99.38 Especialidades con foto, curarse de verdad y moverse mientras te inyectás (30/12/2026)
 Dueño: «según la especialidad que yo use, agregale una imagen… no lo dejes así como en letras vacías… todo bien lindito… La animación de curarse es horrible: agarra el botiquín y lo tiene enfrente… él gira la venda en el brazo…» y «fijate que me permita moverme mientras me estoy inyectando… si me muevo, me corta la inyección».
 - **Una foto en cada especialidad (8) y en cada habilidad (16)**, sacada del juego: el operador de verdad, con sus armas, en MERIDIANO. Va en la tarjeta y, más grande, en la ficha (`systems/ui/operador_ui.gd`). Se rehacen con `tests/operador_fotos.tscn` y `tools/ui/fotos_operador.sh`. 24 fotos, 336 KB.
