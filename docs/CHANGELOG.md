@@ -1,6 +1,7 @@
 # Registro de cambios
 
-## Próxima versión (sin publicar)
+## 0.99.40 Avión con luz nueva y TREPAR arreglado (30/12/2026)
+- **Avión:** segundo horneado (tanda 44: relleno 0,25, exposición 1,6, 86 zonas a 100 px/m, 8 rebotes). Se ven las chapas del piso, el techo y los cajones; mismo atlas único y mismos 3.499 triángulos. Fotos del menú nuevas. Verificado: las nubes corren hacia la cola.
 - **TREPAR ya no hunde al operador en el piso** (captura del dueño, EXPRESO 47): `c90_actor.gd › vault_window` caía siempre a la altura de salida, y desde las vías (1,4 m más abajo) quedaba adentro del andén. Ahora busca el piso real del otro lado, sube primero y pasa después, y si el cuerpo no entra parado no trepa. Prueba nueva `tests/trepar.tscn`: antes 20 hundidas de 60 en EXPRESO 47.
 
 ## 0.99.39 Avión de carga: atacar y defender en pleno vuelo, dos mundos en el menú y música (30/12/2026)
