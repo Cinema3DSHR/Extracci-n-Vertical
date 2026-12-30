@@ -1,0 +1,1272 @@
+{
+ "oliver.avanzo": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Avanzo.",
+   "Voy.",
+   "Me muevo."
+  ]
+ },
+ "oliver.quieto": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Quieto.",
+   "Paro aquí."
+  ]
+ },
+ "oliver.oigo": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Oigo algo.",
+   "Pasos. Cerca."
+  ]
+ },
+ "oliver.veo_uno": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Lo veo.",
+   "Tengo uno.",
+   "Uno. Lo tengo en la mira."
+  ]
+ },
+ "oliver.veo_varios": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Son varios.",
+   "Dos. Los veo."
+  ]
+ },
+ "oliver.esquina": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Esquina.",
+   "En posición."
+  ]
+ },
+ "oliver.limpio": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Limpio.",
+   "Despejado.",
+   "Nada por aquí."
+  ]
+ },
+ "oliver.espero": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Espero.",
+   "Recibido. Espero."
+  ]
+ },
+ "oliver.listo": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Listo.",
+   "Lo tengo. A mi disparo."
+  ]
+ },
+ "oliver.abajo": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Abajo.",
+   "Cayó.",
+   "Uno menos."
+  ]
+ },
+ "oliver.visor_si": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Visor puesto."
+  ]
+ },
+ "oliver.visor_no": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Visor fuera."
+  ]
+ },
+ "oliver.recargo": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Recargo.",
+   "Cambio cargador."
+  ]
+ },
+ "oliver.seguimos": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Dame un segundo.",
+   "Ya voy."
+  ]
+ },
+ "oliver.contacto": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "¡Contacto!",
+   "¡Nos han visto!"
+  ]
+ },
+ "oliver.cubreme": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "¡Cúbreme!",
+   "¡Me muevo, cúbreme!"
+  ]
+ },
+ "oliver.puerta": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Puerta. Cúbreme.",
+   "Puerta. Abro yo."
+  ]
+ },
+ "oliver.te_cubro": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Te cubro.",
+   "Te cubro. Ponte ahí."
+  ]
+ },
+ "oliver.listo_puerta": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Listo. Abre.",
+   "Cuando quieras."
+  ]
+ },
+ "oliver.voy_por_ti": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "¡Voy a por ti! ¡Aguanta!",
+   "¡Alex! ¡Aguanta, voy!"
+  ]
+ },
+ "oliver.caido": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Me han dado...",
+   "Estoy en el suelo..."
+  ]
+ },
+ "oliver.gracias": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Gracias. Estoy bien.",
+   "Te debo una."
+  ]
+ },
+ "oliver.registro": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Lo registro.",
+   "Lleva munición."
+  ]
+ },
+ "oliver.curo": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Me curo. Vigila."
+  ]
+ },
+ "alex.avanzamos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Avanzamos. Despacio.",
+   "Vamos. Pegado a la pared.",
+   "Sigue. Te cubro.",
+   "Muévete. Yo miro atrás."
+  ]
+ },
+ "alex.quieto": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Quieto.",
+   "Alto. No te muevas.",
+   "Para. Escucha."
+  ]
+ },
+ "alex.oigo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Escucho ruido.",
+   "Oigo pasos.",
+   "Hay alguien ahí.",
+   "Oigo actividad."
+  ]
+ },
+ "alex.veo_uno": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Actividad al frente. Uno.",
+   "Un objetivo. Al frente.",
+   "Contacto visual. Está solo."
+  ]
+ },
+ "alex.veo_varios": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Dos al frente.",
+   "Son varios. Espera.",
+   "Más de uno. Con calma."
+  ]
+ },
+ "alex.izquierda": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "A la izquierda.",
+   "A tu izquierda."
+  ]
+ },
+ "alex.derecha": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "A la derecha.",
+   "A tu derecha."
+  ]
+ },
+ "alex.detras": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Detrás de ti."
+  ]
+ },
+ "alex.voy_izq": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Voy por la izquierda.",
+   "Tú, derecha. Yo, izquierda."
+  ]
+ },
+ "alex.voy_der": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Voy por la derecha.",
+   "Tú, izquierda. Yo, derecha."
+  ]
+ },
+ "alex.esquina": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "En posición.",
+   "Esquina. Miro yo.",
+   "Aquí. Te veo."
+  ]
+ },
+ "alex.limpio": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Limpio.",
+   "Despejado.",
+   "Nada por aquí. Sigue."
+  ]
+ },
+ "alex.todavia": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Todavía no.",
+   "Espera. Lo están viendo.",
+   "Déjalo pasar.",
+   "Aún no. Que se separen."
+  ]
+ },
+ "alex.ahora": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Ahora.",
+   "Está solo. Es tuyo.",
+   "Ahora. Limpio y rápido."
+  ]
+ },
+ "alex.yo_der": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Yo, el de la derecha. A tu disparo.",
+   "El de la derecha es mío. Cuando quieras."
+  ]
+ },
+ "alex.yo_izq": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Yo, el de la izquierda. A tu disparo.",
+   "El de la izquierda es mío. Cuando quieras."
+  ]
+ },
+ "alex.abajo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Abajo.",
+   "Buen tiro.",
+   "Uno menos.",
+   "Limpio. Bien hecho."
+  ]
+ },
+ "alex.dos_abajo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Los dos, abajo.",
+   "Perfecto. Ni se han enterado."
+  ]
+ },
+ "alex.luz": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Aquí hay luz. Visor fuera.",
+   "Luz. Quítate el visor."
+  ]
+ },
+ "alex.oscuro": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Oscuro. Visor puesto.",
+   "Sin luz. Ponte el visor."
+  ]
+ },
+ "alex.recargo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Recargo.",
+   "Cubre. Cambio cargador."
+  ]
+ },
+ "alex.no_corras": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "No corras. Te van a oír.",
+   "Espérame. Vas muy rápido.",
+   "Más despacio."
+  ]
+ },
+ "alex.seguimos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¿Seguimos?",
+   "Cuando quieras.",
+   "Estoy contigo. Tú mandas."
+  ]
+ },
+ "alex.sospecha": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Nos ha oído. Quieto.",
+   "No te muevas. Que pase.",
+   "Mira hacia aquí. No respires."
+  ]
+ },
+ "alex.se_fue": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Ya está. Se va.",
+   "Ha faltado poco."
+  ]
+ },
+ "alex.descubiertos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¡Nos han visto!",
+   "¡Contacto! ¡A cubierto!",
+   "Se acabó el silencio."
+  ]
+ },
+ "alex.combate": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¡Muévete, te cubro!",
+   "¡Por el flanco!",
+   "¡A cubierto!"
+  ]
+ },
+ "alex.refuerzos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¡Vienen más!",
+   "¡Más gente! ¡Aguanta!",
+   "Hay que salir de aquí."
+  ]
+ },
+ "alex.calma": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Respira. Seguimos.",
+   "Bien. Recarga y seguimos."
+  ]
+ },
+ "alex.me_dieron": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Me han dado...",
+   "Oliver... ayúdame."
+  ]
+ },
+ "alex.aguanta": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¡Aguanta, voy!",
+   "Te tengo. Arriba."
+  ]
+ },
+ "alex.curado": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Estoy bien. Sigue.",
+   "Gracias. Vamos."
+  ]
+ },
+ "alex.oliver_contesta": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Oliver... Oliver, contesta."
+  ]
+ },
+ "alex.municion": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Regístralo. Puede llevar munición.",
+   "Coge lo que necesites. Yo vigilo."
+  ]
+ },
+ "alex.municion_baja": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Vas justo de balas. Mira los cuerpos."
+  ]
+ },
+ "alex.cuerpo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Que no vean el cuerpo."
+  ]
+ },
+ "alex.puerta": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Puerta. Cúbreme.",
+   "Puerta. Apunta tú."
+  ]
+ },
+ "alex.te_cubro": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Te cubro.",
+   "Te cubro. Cuando quieras."
+  ]
+ },
+ "alex.listo_puerta": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Listo. Abre.",
+   "En posición. Abre."
+  ]
+ },
+ "alex.abro": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Abro.",
+   "Abro. Atento."
+  ]
+ },
+ "alex.me_cubres": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¿Me cubres?",
+   "Apunta a la puerta.",
+   "No abro hasta que me cubras."
+  ]
+ },
+ "alex.espera_puerta": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¡Espera!",
+   "La próxima, avisa."
+  ]
+ },
+ "alex.hay_alguien": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Hay alguien detrás.",
+   "Se oyen voces."
+  ]
+ },
+ "oliver.c1_trenes": {
+  "quien": "oliver",
+  "modo": "normal",
+  "textos": [
+   "¿Seguro que ya no pasan trenes?"
+  ]
+ },
+ "alex.c1_pasa_uno": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Pasa uno. A las dos y veinte."
+  ]
+ },
+ "oliver.c1_arriba": {
+  "quien": "oliver",
+  "modo": "normal",
+  "textos": [
+   "¿Y los de arriba?"
+  ]
+ },
+ "alex.c1_discuten": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Ya deberían estar saltando."
+  ]
+ },
+ "alex.c1_radios": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Bien. Radios dentro."
+  ]
+ },
+ "alex.c1_recibes": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¿Me recibes?"
+  ]
+ },
+ "oliver.c1_claro": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Alto y claro."
+  ]
+ },
+ "alex.c1_equipo_dos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Equipo dos, estamos en posición. Entramos."
+  ]
+ },
+ "bruno.c1_suerte": {
+  "quien": "bruno",
+  "modo": "radio",
+  "textos": [
+   "Recibido, equipo uno. Buena caza."
+  ]
+ },
+ "alex.c1_laser": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Visor puesto. ¿Ves mi láser?"
+  ]
+ },
+ "oliver.c1_lo_veo": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Lo veo."
+  ]
+ },
+ "alex.c1_mercenarios": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "No son vigilantes. Son mercenarios. Van bien armados."
+  ]
+ },
+ "alex.c1_anden": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Uno, junto a la columna. Está solo."
+  ]
+ },
+ "alex.c1_tren": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Espera al tren. Que tape el disparo."
+  ]
+ },
+ "alex.c1_tren_ahora": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Ahora. Dispara."
+  ]
+ },
+ "alex.c1_escalera": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Arriba, las cocheras. Despacio."
+  ]
+ },
+ "alex.c1_cocheras": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Mucha gente. Vamos de coche en coche."
+  ]
+ },
+ "alex.c1_cuadro": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "El cuadro de la luz está en la sala de máquinas. Hay que cortarla."
+  ]
+ },
+ "alex.c1_corta": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Aquí está. Corta."
+  ]
+ },
+ "oliver.c1_luz_fuera": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Luz fuera."
+  ]
+ },
+ "alex.c1_ventaja": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Ahora la noche es nuestra. Visor puesto."
+  ]
+ },
+ "alex.c1_cruce": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Dos. Se están viendo. Si cae uno, grita el otro."
+  ]
+ },
+ "alex.c1_armeria": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "La tarjeta está en la armería. Es donde duermen."
+  ]
+ },
+ "oliver.c1_tarjeta": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Tengo la tarjeta."
+  ]
+ },
+ "alex.c1_clave": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Falta la clave. Oficinas del banco, planta uno."
+  ]
+ },
+ "alex.c1_fin": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Buen trabajo, Oliver. Subimos."
+  ]
+ },
+ "dante.c1_azotea": {
+  "quien": "dante",
+  "modo": "radio",
+  "textos": [
+   "Aquí equipo dos. Estamos en la azotea. Sin novedad."
+  ]
+ },
+ "bruno.av_minuto": {
+  "quien": "bruno",
+  "modo": "grito",
+  "textos": [
+   "¡Un minuto!"
+  ]
+ },
+ "dante.av_veces": {
+  "quien": "dante",
+  "modo": "grito",
+  "textos": [
+   "¿Cuántas veces has hecho esto?"
+  ]
+ },
+ "bruno.av_contando": {
+  "quien": "bruno",
+  "modo": "grito",
+  "textos": [
+   "¿Contando esta?"
+  ]
+ },
+ "dante.av_gracioso": {
+  "quien": "dante",
+  "modo": "grito",
+  "textos": [
+   "Muy gracioso."
+  ]
+ },
+ "bruno.av_posicion": {
+  "quien": "bruno",
+  "modo": "grito",
+  "textos": [
+   "Equipo dos, en posición. Nos acercamos a la rampa."
+  ]
+ },
+ "dante.av_edificio": {
+  "quien": "dante",
+  "modo": "grito",
+  "textos": [
+   "Lo veo. Todo a oscuras menos el banco."
+  ]
+ },
+ "bruno.av_salto": {
+  "quien": "bruno",
+  "modo": "grito",
+  "textos": [
+   "Nos vemos abajo. Salto."
+  ]
+ },
+ "alex.mesa_01": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Edificio Meridiano. Treinta plantas. Esta noche, cerrado al público."
+  ]
+ },
+ "alex.mesa_02": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "En el banco hay una caja. La cuarenta y siete."
+  ]
+ },
+ "oliver.mesa_03": {
+  "quien": "oliver",
+  "modo": "normal",
+  "textos": [
+   "¿Qué hay dentro?"
+  ]
+ },
+ "alex.mesa_04": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Una lista. Testigos protegidos, con sus direcciones. Y todos los nombres de nuestra agencia."
+  ]
+ },
+ "oliver.mesa_05": {
+  "quien": "oliver",
+  "modo": "normal",
+  "textos": [
+   "Los nuestros también."
+  ]
+ },
+ "alex.mesa_06": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Tú, yo, y cada uno de esta mesa."
+  ]
+ },
+ "bruno.mesa_07": {
+  "quien": "bruno",
+  "modo": "normal",
+  "textos": [
+   "El dueño del banco la vende mañana, a las seis."
+  ]
+ },
+ "alex.mesa_08": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "La protege un grupo de mercenarios. Muchos. Con visores, blindaje y ganas de disparar."
+  ]
+ },
+ "dante.mesa_09": {
+  "quien": "dante",
+  "modo": "normal",
+  "textos": [
+   "Bonita puerta. ¿Cómo se abre?"
+  ]
+ },
+ "alex.mesa_10": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Con dos personas a la vez. Una abajo, en el banco. Otra arriba, en presidencia."
+  ]
+ },
+ "alex.mesa_11": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Oliver y yo entramos por el túnel del metro. Cortamos la luz, cogemos la tarjeta y la clave."
+  ]
+ },
+ "bruno.mesa_12": {
+  "quien": "bruno",
+  "modo": "normal",
+  "textos": [
+   "Nosotros, por arriba. Saltamos del avión y caemos en la azotea."
+  ]
+ },
+ "dante.mesa_13": {
+  "quien": "dante",
+  "modo": "normal",
+  "textos": [
+   "¿Y si hay viento?"
+  ]
+ },
+ "bruno.mesa_14": {
+  "quien": "bruno",
+  "modo": "normal",
+  "textos": [
+   "Entonces caes en otro edificio."
+  ]
+ },
+ "alex.mesa_15": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Si salta la alarma, mandan la lista en el acto. Así que nada de ruido."
+  ]
+ },
+ "alex.mesa_16": {
+  "quien": "alex",
+  "modo": "normal",
+  "textos": [
+   "Visor, silenciador y paciencia. Nos vemos arriba."
+  ]
+ },
+ "merc_a.rutina": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Sector tranquilo.",
+   "Ojos abiertos."
+  ]
+ },
+ "merc_b.rutina": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Qué frío hace aquí abajo.",
+   "No me gusta este sitio."
+  ]
+ },
+ "merc_c.rutina": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Otra noche más.",
+   "Cuatro horas todavía..."
+  ]
+ },
+ "merc_a.pregunta": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¿A qué hora es el relevo?"
+  ]
+ },
+ "merc_b.pregunta": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¿Has oído lo del tren?"
+  ]
+ },
+ "merc_c.pregunta": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¿Tienes fuego?"
+  ]
+ },
+ "merc_a.respuesta": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "A las seis. Calla y vigila."
+  ]
+ },
+ "merc_b.respuesta": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "No. Y no quiero saberlo."
+  ]
+ },
+ "merc_c.respuesta": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Ya sabes que no."
+  ]
+ },
+ "merc_a.sin_luz": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Se ha ido la luz! ¡Linternas!"
+  ]
+ },
+ "merc_b.sin_luz": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¿Qué pasa con la luz?"
+  ]
+ },
+ "merc_c.sin_luz": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Otra vez la luz. Voy a mirar."
+  ]
+ },
+ "merc_a.oye": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¿Quién anda ahí?",
+   "¿Qué ha sido eso?"
+  ]
+ },
+ "merc_b.oye": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¿Hay alguien ahí?",
+   "He oído algo."
+  ]
+ },
+ "merc_c.oye": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¿Eh? ¿Quién es?",
+   "¿Lo has oído?"
+  ]
+ },
+ "merc_a.va": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Voy a comprobarlo."
+  ]
+ },
+ "merc_b.va": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Voy a ver..."
+  ]
+ },
+ "merc_c.va": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Quédate aquí. Voy a mirar."
+  ]
+ },
+ "merc_a.nada": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Nada. Falsa alarma."
+  ]
+ },
+ "merc_b.nada": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Aquí no hay nadie."
+  ]
+ },
+ "merc_c.nada": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Sería una rata."
+  ]
+ },
+ "merc_a.puerta": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Esta puerta estaba cerrada."
+  ]
+ },
+ "merc_b.puerta": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¿Quién ha dejado esto abierto?"
+  ]
+ },
+ "merc_c.puerta": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Yo cerré esta puerta."
+  ]
+ },
+ "merc_a.cuerpo": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Hombre caído! ¡Todos aquí!"
+  ]
+ },
+ "merc_b.cuerpo": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Está muerto! ¡Está muerto!"
+  ]
+ },
+ "merc_c.cuerpo": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Tenemos una baja!"
+  ]
+ },
+ "merc_a.sin_respuesta": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Puesto tres, contesta."
+  ]
+ },
+ "merc_b.sin_respuesta": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¿Me oyes? Contesta, por favor."
+  ]
+ },
+ "merc_c.sin_respuesta": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Contesta, hombre. No estoy para bromas."
+  ]
+ },
+ "merc_a.descubre": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Intrusos! ¡Fuego!"
+  ]
+ },
+ "merc_b.descubre": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Están aquí! ¡Están aquí!"
+  ]
+ },
+ "merc_c.descubre": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Contacto! ¡Disparad!"
+  ]
+ },
+ "merc_a.combate": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Rodeadlos!",
+   "¡Por la derecha!"
+  ]
+ },
+ "merc_b.combate": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Cubridme!",
+   "¡Recargo!"
+  ]
+ },
+ "merc_c.combate": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡No los dejéis salir!",
+   "¡Fuego de cobertura!"
+  ]
+ },
+ "merc_a.herido": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Me han dado!"
+  ]
+ },
+ "merc_b.herido": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Ah! ¡Estoy herido!"
+  ]
+ },
+ "merc_c.herido": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Me han alcanzado!"
+  ]
+ },
+ "merc_a.busca": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Tienen que estar cerca. Buscad."
+  ]
+ },
+ "merc_b.busca": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¿Dónde se han metido?"
+  ]
+ },
+ "merc_c.busca": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Revisa detrás de los coches."
+  ]
+ },
+ "merc_a.desiste": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Volved a los puestos."
+  ]
+ },
+ "merc_b.desiste": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Se han ido... creo."
+  ]
+ },
+ "merc_c.desiste": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Aquí no hay nadie. Vuelvo."
+  ]
+ },
+ "merc_a.charla1": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Tres contratos en este país y ninguno tan raro."
+  ]
+ },
+ "merc_b.charla1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Dicen que hay una lista. Con nombres."
+  ]
+ },
+ "merc_c.charla1": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Yo cobro y no pregunto."
+  ]
+ },
+ "merc_a.charla2": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "El jefe viene en el tren de las seis. Quiero todo limpio."
+  ]
+ },
+ "merc_b.charla2": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Demasiada gente para vigilar un banco."
+  ]
+ },
+ "merc_c.charla2": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Mañana cobramos y adiós."
+  ]
+ }
+}

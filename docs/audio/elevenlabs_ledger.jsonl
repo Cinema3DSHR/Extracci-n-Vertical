@@ -398,3 +398,6 @@
 {"t": "2026-12-30T19:40:40", "name": "campania_muestras_voz", "text": "[whispers] Actividad al frente. Dos guardias. Espera mi señal. (11 voces: Vairo, Aldo, Nico, Gabriel, Antonio, Lucio, Ciro, Damián, Juanma, Miguel, Leonard)", "model": "eleven_v3", "credits": 297}
 {"t": "2026-12-30T19:40:40", "name": "campania_muestra_dialogo", "text": "Diálogo de prueba, 6 frases (Vairo y Aldo)", "model": "eleven_v3", "credits": 105}
 {"t": "2026-12-30T19:51:47", "name": "campania_muestras_voz_2", "text": "[whispers] Aquí <nombre>. Dos objetivos al frente... Confirma visual para ejecutar. (Aldo, Gabriel, Lucio, Ciro, Damián, Leonard)", "model": "eleven_v3", "credits": 213}
+{"t": "2026-12-30T20:19:42", "name": "campania_voces", "text": "8 frases de data/campania/voces.json", "model": "eleven_v3", "credits": 81}
+{"t": "2026-12-30T20:21:47", "name": "campania_voces", "text": "254 frases de data/campania/voces.json", "model": "eleven_v3", "credits": 3619}
+{"t": "2026-12-30T20:22:19", "name": "campania_voces", "text": "17 frases de data/campania/voces.json", "model": "eleven_v3", "credits": 296}
