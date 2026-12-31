@@ -70,7 +70,7 @@ Copiar `capitulo1.gd`, sumarlo a `mapa_mision.gd › CAPITULOS`, escribir sus `_
 `godot --headless --path . --fixed-fps 60 tests/campania.tscn -- <modo> [segundos] [semilla] [desde qué paso] [hasta qué paso]`. Modos: `recorrido` (plano, heridos, botín, reintento), `callado` (Alex frena, elige y tira a la vez), `anda` (la misión entera caminando, sin gente), `ritmo` (velocidad, distancia y postura de Alex a cinco ritmos, y cuatro puertas), `sigilo` (un jugador paciente; por tramos: `sigilo 200 5 0 1`), `juega` (uno a lo bruto) y `menu` (del menú a la misión y volver). Fotos: `campania_shots`, `cine_shots`, `campania_menu`.
 
 ## Voces armadas (prueba, 31/12/2026)
-`tools/campania/prueba_voz/`: las mismas frases con sílabas, palabras, trozos y enteras (motor de unión tomado del «Probador de voces» del dueño). Con el eco y el ambiente encima, el transcriptor automático entendió enteras 2 de 3 con palabras, 1 de 6 con sílabas y 2 de 3 con trozos. **Falta que el dueño elija**; en el juego no se usa.
+`tools/campania/prueba_voz/`: las mismas frases con sílabas, palabras, trozos y enteras (motor de unión tomado del «Probador de voces» del dueño). Con el eco y el ambiente encima, el transcriptor automático entendió sin ningún error 4 de 6 con palabras, 1 de 6 con sílabas, 1 de 3 con trozos y 2 de 2 enteras (en casi todas las otras de palabras y trozos falla una sola palabra). **Falta que el dueño elija**; en el juego no se usa.
 
 ## Falta
 Escena de la mesa (voces grabadas), capítulos 2 a 4 y los de Bruno y Dante. **Sin medir en el teléfono.**
