@@ -936,17 +936,15 @@ func _anticipa(dt: float) -> void:
 		alex.tiro = null
 	# ---- mirando sin apuntar: le enseña a leer la ronda
 	if not ven.is_empty():
-		if p.gait == "run":
-			voces.radio("alex.no_corras", 1, 14.0)
+		if p.gait == "run" and p.posture == "stand" and not ven.any(func(x): return x[0] > 16.0):
+			voces.radio("alex.no_corras", 1, 30.0)
 		elif _parado_s > 4.0 and _t_sin(9.0):
 			voces.radio(["alex.observa", "alex.tranquilo", "alex.observa", "alex.rodeamos", "alex.no_dispares" if ven.size() > 2 else "alex.tranquilo"][_rng.randi() % 5], 0, 30.0)
 			if _rng.randf() < 0.3:
 				voces.contesta("oliver.lo_estudio", 0.5)
 		return
 	# ---- nadie a la vista
-	if p.gait == "run" and _hay_cerca(24.0):
-		voces.radio("alex.no_corras", 1, 16.0)
-	elif transcurrido - float(_dichos.get("cuerpo", -99.0)) < 14.0 and transcurrido - float(_dichos.cuerpo) > 3.5:
+	if transcurrido - float(_dichos.get("cuerpo", -99.0)) < 14.0 and transcurrido - float(_dichos.cuerpo) > 3.5:
 		_dichos.erase("cuerpo")
 		voces.radio("alex.limpio" if _rng.randf() < 0.5 else ("alex.municion" if _rng.randf() < 0.5 else "alex.cuerpo"), 0, 20.0)
 	elif _parado_s > 22.0 and not _hay_cerca(18.0):
@@ -1007,20 +1005,41 @@ func _charlas() -> void:
 # ------------------------------------------------------------------------------------------------ la puerta
 
 ## El jugador llegó primero a una puerta cerrada: pide que lo cubran.
+## El jugador llega a una puerta: Alex se pone del otro lado y contesta en el acto; no hay que esperarlo. Si se queda apuntándole de lejos, la abre Alex.
+var _apunta_p := 0.0
 func _las_puertas() -> void:
 	if en_alarma() or alex.puerta != null or alex.caido or alex.tiro != null or alex.lleva != Vector3.INF:
+		_apunta_p = 0.0
 		return
 	var w: Vector3 = yo.pos()
-	var v = torre.puerta_cerrada(w + yo.a.aim_world() * 0.8, 1.7)
-	if v == null or v.has("llave"):
+	var fw: Vector3 = yo.a.aim_world()
+	if alex.pos().distance_to(w) > 9.0:
 		return
-	if yo.a.aim_world().dot(Vector3(v.p.x - w.x, 0, v.p.z - w.z).normalized()) < 0.5 or alex.pos().distance_to(w) > 12.0:
+	var v = torre.puerta_cerrada(w + fw * 0.8, 1.7)
+	if v != null and not v.has("llave") and fw.dot(Vector3(v.p.x - w.x, 0, v.p.z - w.z).normalized()) > 0.5:
+		if transcurrido - float(_dichos.get("puerta_t", -99.0)) < 6.0:
+			return
+		_dichos["puerta_t"] = transcurrido
+		alex.puerta = {"v": v, "de": "oliver"}
+		if voces.radio("oliver.puerta", 1, 14.0):
+			voces.contesta("alex.te_cubro", 0.15)
 		return
-	if transcurrido - float(_dichos.get("puerta_t", -99.0)) < 8.0:
+	if yo.a.velocity.length() > 0.3:
+		_apunta_p = 0.0
 		return
-	_dichos["puerta_t"] = transcurrido
-	alex.puerta = {"v": v, "de": "oliver", "fase": "va", "t": 0.0}
-	voces.radio("oliver.puerta", 1, 0.0)
+	v = null
+	for k in [2.6, 3.6, 4.6, 5.6]:
+		v = torre.puerta_cerrada(w + fw * k, 0.7)
+		if v != null:
+			break
+	if v == null or v.has("llave") or not torre.linea(yo.ojo(), v.p + (w - v.p).normalized() * 0.5 + Vector3(0, 1.2, 0)):
+		_apunta_p = 0.0
+		return
+	_apunta_p += 0.2
+	if _apunta_p > 1.4:
+		_apunta_p = 0.0
+		voces.radio("oliver.te_cubro", 1, 6.0)
+		alex.puerta = {"v": v, "de": "alex"}
 
 # ------------------------------------------------------------------------------------------------ cuadro a cuadro
 

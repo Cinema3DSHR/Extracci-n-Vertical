@@ -1,6 +1,6 @@
 extends Node
 ## Prueba la CAMPAÑA sola: arma el capítulo, mira que los puestos y los objetivos se puedan pisar y que se llegue de uno al otro, y después lleva al jugador de punto a punto.
-##   godot --headless --path . --fixed-fps 60 tests/campania.tscn -- [recorrido|callado|anda|juega|sigilo|menu] [segundos] [semilla] [desde qué paso]
+##   godot --headless --path . --fixed-fps 60 tests/campania.tscn -- [recorrido|callado|ritmo|anda|juega|sigilo|menu] [segundos] [semilla] [desde qué paso]
 ## Termina con «CAMPANIA n fallas».
 const GameS := preload("res://systems/core/c90_game.gd")
 const PR := preload("res://systems/modes/prestado.gd")
@@ -43,6 +43,8 @@ func _ready() -> void:
 		await _recorrido()
 	elif modo == "callado":
 		await _callado()
+	elif modo == "ritmo":
+		await _ritmo()
 	elif modo == "anda":
 		await _anda(float(a[1]) if a.size() > 1 else 170.0, int(a[4]) if a.size() > 4 else 99)
 	elif modo == "sigilo":
@@ -280,6 +282,126 @@ func _sigilo(seg: float, hasta := 99) -> void:
 	print("    paciente: paso %d%s en %.0f s · %d bajas · %d alarmas · cayó %d veces" % [p.paso, " y terminó" if p.fin else "", t, bajas, alarmas, caidas[0]])
 	ok(p.fin or p.paso >= hasta, "con paciencia se pasa")
 
+## ¿El compañero lleva el paso del jugador? Mismo recorrido a distintos ritmos; después, las puertas.
+func _ritmo() -> void:
+	await _fr(40)
+	var y = p.yo
+	p.intocable = true
+	for h in g.get_children():
+		if h.get_script() != null and str(h.get_script().resource_path).ends_with("c90_camrot.gd"):
+			h.queue_free()
+	var ida: Vector3 = y.pos()
+	var lejos: Vector3 = p._piso(MIS.CAP.PUNTOS[1].p)
+	for r in [["corre", 1.0, false], ["camina", 0.75, false], ["callado", 0.36, false], ["agachado", 0.7, true], ["corre otra vez", 1.0, false]]:
+		var t := 0.0
+		var u := {"v": 0.0, "va": 0.0, "d": 0.0, "dm": 0.0, "n": 0, "bajo": 0, "gait": {}, "adel": 0, "atras": 0, "inc": 0.0}
+		y._ir(lejos if y.pos().distance_to(lejos) > y.pos().distance_to(ida) else ida)
+		y.a.inp.crouch = r[2]
+		while t < 10.0:
+			await get_tree().physics_frame
+			t += 1.0 / 60.0
+			if int(t * 60.0) % 60 == 0:
+				for b in p._mercs:
+					if not b.afuera: p._afuera(b)
+			y.a.inp.move = Vector2.ZERO
+			y._atajo_t = 9.0
+			y._andar(1.0 / 60.0, y.a.inp)
+			y.a.inp.move = y.a.inp.move.normalized() * r[1]
+			if y.a.inp.move.length() > 0.1:
+				y.a.inp.aim = y.a.inp.move.normalized()
+				y.a.aim_dir = y.a.inp.aim
+			_al_mando()
+			y._puertas()
+			if (p.alex.pos() - y.pos()).dot(y.a.aim_world()) < -1.0 and p.alex.pos().distance_to(y.pos()) < 3.2 and p.nav.recto(p.alex.pos(), y.pos()) and not u.has("sale"): u.sale = t      # mide desde que lo tiene atrás; lo que tardó en ponerse, aparte
+			u.lejos = maxf(float(u.get("lejos", 0.0)), p.alex.pos().distance_to(y.pos()))
+			if t > 1.0 and u.has("sale") and y.ri < y.ruta.size():
+				u.n += 1
+				u.v += y.a.velocity.length()
+				u.va += p.alex.a.velocity.length()
+				var d: float = p.alex.pos().distance_to(y.pos())
+				u.d += d
+				u.dm = maxf(u.dm, d)
+				u.bajo += int(p.alex.a.posture != "stand")
+				u.gait[p.alex.a.gait] = int(u.gait.get(p.alex.a.gait, 0)) + 1
+				if (p.alex.pos() - y.pos()).dot(y.a.aim_world()) < -0.5: u.paso = true      # al dar la vuelta, primero lo pasa
+				u.adel += int(u.has("paso") and (p.alex.pos() - y.pos()).dot(y.a.aim_world()) > 0.6)
+				u.atras += int(p.alex.a.aim_world().dot(y.a.aim_world()) < -0.3)
+				u.inc = maxf(u.inc, absf(p.alex.a._lean))
+		var n: float = maxf(u.n, 1)
+		print("%-14s jugador %.2f m/s · Alex %.2f m/s · a %.1f m (máx %.1f) · agachado %d%% · adelante %d%% · mira atrás %d%% · inclina %.1f · %s" % [r[0], u.v / n, u.va / n, u.d / n, u.dm, u.bajo * 100 / n, u.adel * 100 / n, u.atras * 100 / n, u.inc, u.gait])
+		print("               se puso atrás a los %.1f s, lo más lejos que quedó %.1f m" % [u.get("sale", 99.0), u.lejos])
+		ok(float(u.get("sale", 99.0)) < 8.0 and u.lejos < 7.5, "%s: sale con él" % r[0])       # en silencio, pasarle al lado ya lleva 5 s
+		ok(u.n > 100 and absf(u.va / u.v - 1.0) < 0.15, "%s: misma velocidad" % r[0])
+		ok(u.d / n < 3.6 and u.dm < 5.5, "%s: no se queda" % r[0])
+		ok(u.bajo / n > 0.8 if r[2] else u.bajo / n < 0.05, "%s: la misma postura" % r[0])
+		ok(u.adel / n < 0.08, "%s: no se le adelanta" % r[0])
+	y.a.inp.crouch = false
+	y.a.inp.move = Vector2.ZERO
+	# ---- parado: no baila en el lugar
+	await _fr(150)
+	var q: Vector3 = p.alex.pos()
+	var baila := 0.0
+	for i in 480:
+		await get_tree().physics_frame
+		baila += p.alex.a.velocity.length() / 60.0
+	ok(baila < 1.5, "parado, Alex se queda quieto (caminó %.1f m en 8 s)" % baila)
+	# ---- puertas
+	var ps := []
+	for s in p.torre._pisos[p.torre.piso_en(y.pos())]:
+		for v in s.vivas:
+			if not v.abierta and not v.rota and not v.has("llave") and p.torre.nodo_puerta(v) != null: ps.append(v)
+	print("puertas cerradas acá: %d" % ps.size())
+	var hechas := 0
+	for v in ps:
+		if hechas >= 4: break
+		var e := 2 if str(v.ori) == "h" else 0
+		var de: Vector3 = v.p
+		de[e] += 1.3
+		var al: Vector3 = v.p
+		al[e] -= 2.6
+		if not p.nav.pisable(de) or not p.nav.pisable(al) or p._piso(de).distance_to(de) > 1.0: continue
+		hechas += 1
+		y.a.global_position = p._piso(de)
+		p.alex.a.global_position = p._piso(p.nav.al_lado(de + (de - v.p) * 1.4, 0.4))
+		p.alex._huella.clear()
+		var dd: Vector3 = v.p - de
+		y.a.aim_dir = Vector2(dd.x, -dd.z).normalized()
+		y.a.inp.aim = y.a.aim_dir
+		for i in 50:
+			_al_mando()
+			await get_tree().physics_frame
+		var en_medio: float = Vector2(p.alex.pos().x - v.p.x, p.alex.pos().z - v.p.z).length()
+		y.a.door_open(p.torre.nodo_puerta(v))
+		await _fr(50)
+		var c := 0.0
+		var freno := 0.0
+		var antes := false
+		y._ir(p._piso(al))
+		while c < 6.0 and y.ri < y.ruta.size():
+			await get_tree().physics_frame
+			c += 1.0 / 60.0
+			y.a.inp.move = Vector2.ZERO
+			y._andar(1.0 / 60.0, y.a.inp)
+			_al_mando()
+			freno += float(c > 0.4 and y.a.inp.move.length() > 0.2 and y.a.velocity.length() < 0.25) / 60.0
+			antes = antes or (p.alex.pos()[e] - v.p[e]) * (al[e] - v.p[e]) > 0.0 and (y.pos()[e] - v.p[e]) * (al[e] - v.p[e]) <= 0.0
+		y.a.inp.move = Vector2.ZERO
+		var s := 0.0
+		while s < 6.0 and (p.alex.pos()[e] - v.p[e]) * (al[e] - v.p[e]) <= 0.3:
+			await get_tree().physics_frame
+			s += 1.0 / 60.0
+		print("puerta %s: abierta %s · Alex a %.1f m del marco al abrir · frenado %.1f s · Alex entró %.1f s después · queda a %.1f m del marco" % [v.p.round(), v.abierta, en_medio, freno, s, await _del_marco(v)])
+		ok(v.abierta and freno < 0.4 and not antes, "abre, pasa primero y nadie lo frena")
+		ok(s < 2.0, "Alex entra atrás")
+	ok(hechas > 0, "se probaron %d puertas" % hechas)
+
+## A los tres segundos de parado, a cuánto del marco quedó.
+func _del_marco(v: Dictionary) -> float:
+	await _fr(180)
+	var d := Vector2(p.alex.pos().x - v.p.x, p.alex.pos().z - v.p.z).length()
+	ok(d > 0.95, "no se queda parado en la puerta")
+	return d
+
 ## La misión entera caminando de verdad (puertas, escaleras, Alex detrás), sin nadie que moleste: tiene que terminar sola.
 func _anda(seg: float, hasta := 99) -> void:
 	await _fr(40)
@@ -359,6 +481,9 @@ func _desde(l: Array, r: float) -> Vector3:
 		var v: float = -absf(w.distance_to(l[0].pos()) - r + 1.5)
 		for b in l:
 			v -= maxf((w - b.pos()).normalized().dot(b.a.aim_world()) - 0.2, 0.0) * 8.0
+		for b in p._mercs:                                            # que no lo esté mirando otro
+			if not l.has(b) and b.vivo and not b.afuera and (w - b.pos()).normalized().dot(b.a.aim_world()) > 0.4 and p.torre.linea(b.ojo(), w + Vector3(0, 1.0, 0)):
+				v -= 9.0
 		if v > mv:
 			mv = v
 			mejor = w

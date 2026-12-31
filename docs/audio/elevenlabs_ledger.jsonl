@@ -402,3 +402,5 @@
 {"t": "2026-12-30T20:21:47", "name": "campania_voces", "text": "254 frases de data/campania/voces.json", "model": "eleven_v3", "credits": 3619}
 {"t": "2026-12-30T20:22:19", "name": "campania_voces", "text": "17 frases de data/campania/voces.json", "model": "eleven_v3", "credits": 296}
 {"t": "2026-12-30T20:27:24", "name": "campania_voces", "text": "38 frases de data/campania/voces.json", "model": "eleven_v3", "credits": 565}
+{"t": "2026-12-31T13:11:00", "name": "prueba_unir_voces", "text": "sílabas, palabras, trozos y frase entera (merc_a)", "model": "eleven_v3", "credits": 161}
+{"t": "2026-12-31T13:15:00", "name": "prueba_unir_voces_transcribir", "text": "26 transcripciones de control (1 o 2 créditos cada una, suma estimada)", "model": "scribe_v1", "credits": 29}

@@ -32,6 +32,8 @@ var _lean := 0.0
 var lab_anim := ""                     ## LABORATORIO DE ANIMACIONES: fuerza este clip (vacío = juego normal)
 var lab_speed := 1.0
 var lab_free := false                   ## laboratorio: sin IK de brazos (muertes, clips que traen su propia pose)
+var ritmo := -1.0                       ## >= 0: camina a esta velocidad (m/s), no a la que da el joystick (companero.gd)
+var ritmo_bajo := false                 ## … y con el paso de sigilo
 var gait := "idle"                      ## idle / sneak / walk / run
 const SNEAK_MAX := 0.85
 var _push := 0.0
@@ -516,7 +518,10 @@ func _move_top(delta: float) -> void:
 	if tilt <= 0.01:
 		gait = "idle"
 		spd = 0.0
-	spd *= (1.0 if is_player else 0.8) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
+	if ritmo >= 0.0 and tilt > 0.01:                                   # el compañero: la velocidad que le marca el que va adelante
+		spd = ritmo
+		gait = "run" if spd > Opt.vel * 1.25 and posture == "stand" else ("sneak" if ritmo_bajo else "walk")
+	spd *= (1.0 if is_player or ritmo >= 0.0 else 0.8) * (1.5 if boost_t > 0.0 else 1.0) * injuries.speed_mult()
 	if gait == "run":
 		spd *= mej.corre * mej.a_corre
 	spd *= mej.anda if mej.a_peso > 0.0 else 1.0
@@ -527,7 +532,7 @@ func _move_top(delta: float) -> void:
 		var fk := dir.dot(aim_world())
 		spd = minf(spd, 0.32 if fk > 0.0 else 0.28) * clampf(absf(fk) * 1.2, 0.2, 1.0)
 	elif crouching:
-		spd = minf(spd * mej.agachado, mej.agachado)
+		spd = minf(spd * mej.agachado, mej.agachado) if ritmo < 0.0 else minf(spd, mej.agachado * 1.35)
 	elif weapon() != null and dir.length() > 0.0 and gait != "run":
 		var fwd_k := dir.dot(aim_world())
 		if fwd_k < 0.35:

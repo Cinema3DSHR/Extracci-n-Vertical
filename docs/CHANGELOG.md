@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.99.47 Alex te sigue el ritmo (31/12/2026)
+Dueño: «es muy torpe… tengo que esperar porque él decide ir lento siempre… debe seguirme mi ritmo como se hace en CQB».
+- **El ritmo lo ponés vos**: Alex corre si corrés, camina si caminás y se agacha sólo si te agachás, siempre un paso atrás.
+- **Puertas**: abrís cuando querés, sin esperarlo; entra detrás y toma el otro costado. Si le apuntás a una puerta de lejos, la abre él. No se queda parado en el marco.
+- Mira lo que vos no mirás, se inclina en las esquinas y dejó de pedirte que esperes o vayas despacio.
+- Contenedor: a la velocidad del jugador en los cinco ritmos, entre 1,3 y 3,0 m (`docs/CAMPANIA.md`). Sin medir en el teléfono.
+
 ## 0.99.46 TREN DE CARGA y CONFLICTO (31/12/2026)
 Dueño: «un tren que se mueve… grande, ancho, con obstáculos y modular… jugable cientos de veces», «reducilo y renderizalo con una sola imagen» y «metería 10 vagones para este modo. A los caídos se les puede revivir, hay médicos y se puede elegir… botón de pedir médico… hay quienes dan municiones».
 - **TREN DE CARGA XL** en OPERACIONES: ocho tipos de vagón, 30 formaciones que se sortean, de 4 a 10 vagones, una sola imagen para todo (`docs/mapas/TREN_CARGA.md`).

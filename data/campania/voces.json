@@ -196,8 +196,6 @@
   "quien": "alex",
   "modo": "radio",
   "textos": [
-   "Avanzamos. Despacio.",
-   "Vamos. Pegado a la pared.",
    "Sigue. Te cubro.",
    "Muévete. Yo miro atrás."
   ]
@@ -377,9 +375,7 @@
   "quien": "alex",
   "modo": "radio",
   "textos": [
-   "No corras. Te van a oír.",
-   "Espérame. Vas muy rápido.",
-   "Más despacio."
+   "No corras. Te van a oír."
   ]
  },
  "alex.seguimos": {
@@ -526,23 +522,6 @@
   "textos": [
    "Abro.",
    "Abro. Atento."
-  ]
- },
- "alex.me_cubres": {
-  "quien": "alex",
-  "modo": "radio",
-  "textos": [
-   "¿Me cubres?",
-   "Apunta a la puerta.",
-   "No abro hasta que me cubras."
-  ]
- },
- "alex.espera_puerta": {
-  "quien": "alex",
-  "modo": "radio",
-  "textos": [
-   "¡Espera!",
-   "La próxima, avisa."
   ]
  },
  "alex.hay_alguien": {
