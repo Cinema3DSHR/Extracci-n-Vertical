@@ -57,6 +57,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
   reinstalar. Los scripts nuevos van sin `class_name`.
 
 - **CAMPAÑA (0.99.41):** misión guiada con Alex, capítulo 1 jugable; cómo está hecha y cómo sumar capítulos: `docs/CAMPANIA.md`.
+- **Idea en prueba (sin publicar):** terreno baldío con pastizal alto, `docs/IDEA_BALDIO.md`.
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.
