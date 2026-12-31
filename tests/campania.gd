@@ -729,7 +729,7 @@ func _alex() -> void:
 	x.a.global_position = p._piso(p.nav.al_lado(pu[1], 1.4))
 	x.ancla = Vector3.INF
 	var dd: Vector3 = pu[0].p - pu[1]
-	for i in 60 * 4:
+	for i in 60 * 9:
 		y.a.inp.aim = Vector2(dd.x, -dd.z).normalized()
 		y.a.aim_dir = y.a.inp.aim
 		c.sos = 0.0

@@ -1,5 +1,16 @@
 # Registro de cambios
 
+## 0.99.48 Alex va con vos, voces nuevas y menú de campaña (31/12/2026)
+Dueño: «no únicamente él me siga, sino que él vaya conmigo… él debe buscar ocultarse, si él ve enemigo, él me informa», «insultos… a lo lejos también», «poné un menú mejorcito» y «ellos bajan saltando con los dos pies».
+- **Alex avanza a la par**, de reparo en reparo, y se mueve más sereno. Informa sólo lo que ve. Si para juntarse tiene que cruzar a la vista, te pide que lo cubras.
+- **Se reparten**: «¿Izquierda o derecha?», tomás uno y él va por el otro. Si errás, él baja al suyo igual.
+- **Puertas con gente**: «¿Entramos o lo dejamos?». Te arrimás o te alejás.
+- **222 grabaciones nuevas y 108 avisos con lugar** (4.442 créditos con las muestras). Insultos de España y Argentina, charlas de a dos, apodos. La voz va con el que habla y se corta si cae.
+- **Menú de la campaña**: capítulos y pasos con foto, volver a entrar por cualquier paso al que llegaste y tu mejor vez.
+- **Avión**: bajan la rampa caminando. Era la animación de escalera.
+- **Voces más livianas**: las mismas grabaciones pesan 34 % menos (`docs/VOCES_CAMPANIA.md`).
+- Contenedor: 24 pruebas generales y los modos de la campaña, 0 fallas. Sin medir en el teléfono.
+
 ## 0.99.47 Alex te sigue el ritmo (31/12/2026)
 Dueño: «es muy torpe… tengo que esperar porque él decide ir lento siempre… debe seguirme mi ritmo como se hace en CQB».
 - **El ritmo lo ponés vos**: Alex corre si corrés, camina si caminás y se agacha sólo si te agachás, siempre un paso atrás.

@@ -10,7 +10,7 @@ Todo está en `systems/campania/`, en `data/campania/voces.json` y en `assets/vo
 | `mapa_mision.gd` | MERIDIANO con esos sectores nada más; saca las tarjetas de las puertas. |
 | `mision.gd` | El guion (extiende `modes/incursion.gd`): pasos, tramos, alarma, refuerzos, heridos, reintento y **lo que Alex dice**. |
 | `mercenario.gd` | Sospecha de a poco, ronda, charla, investiga, encuentra cuerpos, extraña al compañero. Con la alarma dada pelea como un rival de la extracción. |
-| `companero.gd` | Alex: **el ritmo lo pone el jugador** (misma velocidad y misma postura, siempre atrás), entra detrás y toma el costado libre, elige al otro y tira con vos. |
+| `companero.gd` | Alex: avanza a la par, se tapa, informa lo que ve, elige al otro y tira con vos. |
 | `voces.gd` | Radio (los nuestros) y voz con lugar (los mercenarios); no repite variante y el peligro interrumpe. |
 | `tension.gd` | El zumbido cerca de un mercenario y el pulso cuando se lo estudia. Hechos por código, sin costo. |
 | `tren_pasa.gd` | El tren de las dos y veinte: pasa sin parar y tapa el ruido. |
@@ -42,41 +42,44 @@ La escalera del oeste está cerrada con puertas (`capitulo1.gd › CERRADO`): po
 - **Mira térmica** en el fusil (`PZ_FUSIL`), con punto rojo encima: de lejos elige la térmica y a menos de 4,5 m el punto rojo; el botón 2.ª MIRA lo cambia.
 - **Láser infrarrojo**: el de Oliver y el de Alex se ven sólo con el visor puesto.
 
-## Cómo acompaña Alex (0.99.47)
-Reglas de las guías de CQB que pasó el dueño: el primero manda el ritmo; el segundo lo sigue, cubre lo que el primero no mira y nunca lo hace esperar.
-- **Velocidad**: `Actor.ritmo` es la del jugador, corregida por la distancia (2,1 m corriendo, 1,8 caminando, 1,5 callado o agachado). Sin `ritmo` vale el freno común de los bots.
-- **Postura**: se agacha sólo si el jugador se agacha (un cuarto de segundo después) y camina en silencio sólo si él lo hace.
-- **Camino**: derecho si lo ve, corrido medio cuerpo; si no, una ruta a la que le suma las huellas del jugador y que acorta donde puede. No la rehace a cada paso: eso lo frenaba.
-- **Mirada**: caminando, a un costado y cada tanto atrás; corriendo, adelante. Se inclina en las esquinas.
-- **Puertas**: abre el jugador cuando quiere y Alex entra detrás, al costado contrario. Si el jugador se queda 1,4 s apuntando a una puerta de lejos, la abre Alex. Nunca se queda parado en un marco.
-- **Tiro a la vez**: si no ve al que le toca, busca un ángulo a pasos del jugador, sin cruzarse en su línea.
-- **Parado**: no se mueve mientras no estorbe la mira ni la salida y se vean.
-- Salieron las frases que pedían esperar o ir despacio.
+## Cómo acompaña Alex (0.99.48)
+Un operador más. El rumbo y el ritmo los pone el jugador; él se busca su camino.
+- **A la par** (`_a_la_par`, `_puesto`): cada 1,6 s elige un lugar a 1–7 m al costado del jugador. Prefiere lo tapado y lo oscuro. Descarta la línea de tiro, los marcos de puerta y el otro lado de una pared. En un pasillo o corriendo va por las huellas (`_seguir`).
+- **Sabe y ve son dos cosas.** `m.sabe()` da los mercenarios cercanos: sólo le sirve para taparse, agacharse y elegir por dónde cruzar. Lo que dice sale de `veo` / `vistos`: de frente (65° para cada lado), sin nada en el medio y un cuarto de segundo.
+- **Lejos y con uno que lo vería**: se queda tapado, pide que lo cubran (`cubrime`) y cruza cuando el jugador para y mira para allá (Oliver: «Te cubro»), o a los 7 s.
+- **Jugador adelantado**: «Espérame. Vas muy rápido.», una vez hasta que se juntan. No lo frena.
+- **Sereno** (`_sereno`): gira con un resorte amortiguado y arranca y frena de a poco. En la pelea reacciona rápido.
+- **Puertas**: entra detrás y toma el otro costado. Si hay alguien del otro lado, pregunta una vez «¿Entramos o lo dejamos?»: arrimarse es entrar, alejarse es dejarlo.
 
-## Lo que Alex anticipa (`mision.gd › _anticipa`, cinco veces por segundo)
+## Lo que Alex dice (`mision.gd › _anticipa`, cinco veces por segundo)
 | Qué pasa | Qué dice |
 |---|---|
-| Apuntás a uno que otro está viendo | `no_espera`, `todavia`, `mucho_ruido` |
-| Queda solo | `ahora`; si te había frenado, `ahora_ya` |
-| Son dos | elige al otro, apunta y avisa (`yo_der` / `yo_izq`); tira cuando tirás vos |
-| Uno te está por ver | `no_cruces`, `agachate`, `sospecha`; al pasar, `se_fue` o `cruza` |
-| Te quedás mirando | `observa`, `tranquilo`, `rodeamos`, `no_dispares` |
-| Tirás igual / tirás a tiempo | `te_dije` / `bien_visto` |
+| Entra uno en su campo de visión | `veo_uno`, `detecto`, `veo_dos`, `veo_tres` |
+| Dos a la vista y el jugador quieto | `izq_o_der`; al apuntarle a uno, Oliver dice cuál toma y Alex `yo_el_otro` |
+| No tiene ángulo / lo tiene | `un_segundo` / `lo_tengo` |
+| Uno solo y lo tiene | `listo_ejecutar` |
+| Hay otro que nadie vio | `no_solos`, sin decir que lo sabe. Es una sugerencia: el jugador puede tirar |
+| El jugador tira y erra | Alex baja igual al suyo; si tuvo que buscarlo, `improvise` |
+| Uno está por verlos | `no_cruces`, `agachate`, `sospecha`; al pasar, `se_fue` o `cruza` |
+| Tirás igual / a tiempo | `te_dije` / `bien_visto` |
+
+**Dificultad**: cada paso sin alarma ni caídas sube `dureza` 0,06 (tope 1,25); una alarma la baja 0,04 y una caída 0,12 (piso 0,75). Cambia lo rápido que sospechan. Nunca les dice dónde está el jugador.
 
 ## Agregar un capítulo
 Copiar `capitulo1.gd`, sumarlo a `mapa_mision.gd › CAPITULOS`, escribir sus `_paso_*` y sus frases en `tools/campania/guion.py`, y grabar con `tools/campania/grabar.py --tope N` (gasta créditos: pedir autorización).
 
 ## Probar
-`godot --headless --path . --fixed-fps 60 tests/campania.tscn -- <modo> [segundos] [semilla] [desde qué paso] [hasta qué paso]`. Modos: `recorrido` (plano, heridos, botín, reintento), `callado` (Alex frena, elige y tira a la vez), `anda` (la misión entera caminando, sin gente), `ritmo` (velocidad, distancia y postura de Alex a cinco ritmos, y cuatro puertas), `sigilo` (un jugador paciente; por tramos: `sigilo 200 5 0 1`), `juega` (uno a lo bruto) y `menu` (del menú a la misión y volver). Fotos: `campania_shots`, `cine_shots`, `campania_menu`.
+`godot --headless --path . --fixed-fps 60 tests/campania.tscn -- <modo> [segundos] [semilla] [desde qué paso] [hasta qué paso]`. Modos: `recorrido` (plano, heridos, botín, reintento), `alex` (informa lo que ve, cruza cubierto, tira si errás, pregunta en puertas, charlas y voz cortada), `callado` (Alex frena, elige y tira a la vez), `anda` (la misión entera caminando, sin gente), `ritmo` (velocidad, distancia y postura de Alex a cinco ritmos, y cuatro puertas), `sigilo` (un jugador paciente; por tramos: `sigilo 200 5 0 1`), `juega` (uno a lo bruto) y `menu` (del menú a la misión y volver). Fotos: `campania_shots`, `cine_shots`, `campania_menu`.
 
-## Voces armadas (prueba, 31/12/2026)
-`tools/campania/prueba_voz/`: las mismas frases con sílabas, palabras, trozos y enteras (motor de unión tomado del «Probador de voces» del dueño). Con el eco y el ambiente encima, el transcriptor automático entendió sin ningún error 4 de 6 con palabras, 1 de 6 con sílabas, 1 de 3 con trozos y 2 de 2 enteras (en casi todas las otras de palabras y trozos falla una sola palabra). **El dueño eligió (31/12/2026): trozos de frase para los avisos que se repiten; enteras para insultos, gritos, Alex y Oliver.** Plan: `REVISION_PLAN_VOCES_Y_COMPANERO.md`. En el juego todavía no se usa.
+## Voces
+`docs/VOCES_CAMPANIA.md`: qué se graba entero, qué se arma, créditos y compresión.
 
 ## Falta
 Escena de la mesa (voces grabadas), capítulos 2 a 4 y los de Bruno y Dante. **Sin medir en el teléfono.**
 
 ## Medido en el contenedor (jugadores simulados, 30/12/2026)
-- Ritmo (31/12/2026): Alex a 3,0 m corriendo, 2,6 caminando, 1,7 callado y 1,3 agachado, a la velocidad del jugador (diferencia de hasta 11 %) y nunca adelante; en cuatro puertas no lo frenó ni entró primero. Si un muro los separa al salir corriendo, tarda 6 s en alcanzarlo.
+- Alex (0.99.48): entre 2,1 y 4,9 m del jugador a los cinco ritmos. A la par del 55 al 94 % del tiempo con gente cerca; a la vista de un mercenario entre 0 y 3 % (el jugador simulado, entre 0 y 6 %).
+- Al salir corriendo, una de cada diez corridas quedó a más de 8 m los primeros segundos y después lo alcanzó.
 - Cocheras con jugador paciente, 16 corridas antes y 16 después del cambio: la alarma temprana aparece 3 veces en las dos y el jugador cae en 4 y en 6; dentro del azar.
 - Caminando sin gente, la misión entera lleva unos 280 s y Alex nunca queda a más de 26 m.
 - Paciente: la estación se pasa sin alarma; todos los tramos se pudieron pasar, casi siempre con una alarma (cocheras, sala de datos y armería). El simulado siempre acierta a la cabeza: una persona va a tener más trabajo.
