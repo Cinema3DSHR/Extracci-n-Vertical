@@ -51,9 +51,15 @@ func _ready() -> void:
 	g.controller.set_physics_process(false)
 	g.set_process(false)
 	g.camera.set_process(false)
-	g.hud.visible = false
+	for c in g.find_children("*", "CanvasLayer", true, false):
+		c.visible = false
+	for c in g.find_children("*", "Node3D", true, false):                # marcas de los objetivos y nombres
+		if c is Sprite3D or c is Label3D:
+			c.visible = false
 	for b in g.partida.gente:
 		b.a.visible = false
+	g.player.global_position = Vector3(0, -60, 0)                 # los brazos propios, fuera de la foto
+	await _w(10)
 	cam = Camera3D.new()
 	cam.near = 0.05
 	add_child(cam)

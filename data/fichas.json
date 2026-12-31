@@ -665,6 +665,21 @@
    "modos": {
     "toma": {"estado": "APROBADA", "partidas": 21, "opciones": [{"tam": "", "variante": "", "n": [2, 3, 4, 5, 6, 7, 8]}], "nota": ""}
    }
+  },
+  "tren_carga": {
+   "ficha": "EV_OP_003",
+   "tema": "Tren de carga en un túnel",
+   "tipos": ["A", "D"],
+   "medidas": [194, 11, 3],
+   "jugadores": {"min": 4, "rec": 10, "max": 16},
+   "distancias": {"corta": 0.64, "larga": 0.13, "media": 0.23},
+   "rasgos": ["Un frente que avanza vagón por vagón", "Por abajo entre la carga o por las pasarelas", "De 4 a 10 vagones: el orden cambia en cada partida"],
+   "modos": {
+    "toma": {"estado": "APROBADA", "partidas": 99, "opciones": [{"tam": "", "variante": "_4", "n": [2, 3, 4, 5, 6, 7, 8]}, {"tam": "", "variante": "_5", "n": [2, 3, 4, 5, 6, 7, 8]}, {"tam": "", "variante": "_6", "n": [2, 3, 4, 5, 6, 7, 8]}, {"tam": "", "variante": "_7", "n": [3, 4, 5, 6, 7, 8]}, {"tam": "", "variante": "_8", "n": [3, 4, 5, 6, 7, 8]}], "nota": "10 VAGONES: ese largo es para otro modo."},
+    "conflicto": {"estado": "APROBADA", "partidas": 15, "opciones": [{"tam": "", "variante": "_10", "n": [4, 5, 6, 7, 8]}], "nota": "4 VAGONES, 5 VAGONES, 6 VAGONES, 7 VAGONES, 8 VAGONES: ese largo es para otro modo."},
+    "duelo": {"estado": "APROBADA", "partidas": 93, "opciones": [{"tam": "", "variante": "_4", "n": [2, 3, 4, 5, 6, 7, 8]}, {"tam": "", "variante": "_5", "n": [2, 3, 4, 5, 6, 7, 8]}, {"tam": "", "variante": "_6", "n": [2, 3, 4, 5, 6, 7, 8]}, {"tam": "", "variante": "_7", "n": [4, 5, 6, 7, 8]}, {"tam": "", "variante": "_8", "n": [4, 5, 6, 7, 8]}], "nota": "10 VAGONES: ese largo es para otro modo."},
+    "vagones": {"estado": "APROBADA", "partidas": 36, "opciones": [{"tam": "", "variante": "_5", "n": [2, 3, 4, 5, 6, 7, 8]}, {"tam": "", "variante": "_7", "n": [4, 5, 6, 7, 8]}], "nota": "4 VAGONES, 6 VAGONES, 8 VAGONES, 10 VAGONES: ese largo es para otro modo."}
+   }
   }
  }
 }

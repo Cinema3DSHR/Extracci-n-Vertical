@@ -413,7 +413,10 @@ func _rapidas() -> void:
 	var mu: Array = _de(e._cuerpo, func(b): return b.get("q") is Dictionary and b.q.has("mapas"))
 	ok(m.menu._en == "elegir" and e.etapa == -1 and mu.map(func(b): return b.q.id) == ["operaciones", "meridiano"], "PARTIDAS RÁPIDAS empieza por OPERACIONES o MERIDIANO")
 	await _tocar(mu[0])
-	ok(e.etapa == 1 and o.modo == "toma" and o.lista_mapas("toma") == ["avion", "tren_carga"], "OPERACIONES → el avión y el tren de carga, modo TOMA")
+	ok(e.etapa == 0 and o.lista_modos() == ["toma", "conflicto", "duelo", "vagones"], "OPERACIONES → sus modos %s" % [o.lista_modos()])
+	await _modo("toma")
+	ok(e.etapa == 1 and o.lista_mapas("toma") == ["avion", "tren_carga"] and o.lista_mapas("conflicto") == ["tren_carga"], "TOMA → el avión y el tren de carga; CONFLICTO, sólo el tren")
+	await _tocar(e.get_node("Atras"))
 	await _tocar(e.get_node("Atras"))
 	ok(e.etapa == -1, "ATRÁS → otra vez los mundos")
 	await _tocar(_de(e._cuerpo, func(b): return b.get("q") is Dictionary and b.q.has("mapas"))[1])
@@ -515,7 +518,7 @@ func _rapidas() -> void:
 		var c: Dictionary = o.al_azar()
 		bien = bien and _aprobada(c) and c.modo != "practica" and m.paquetes.estado(c.mapa) in ["listo", "nuevo"] and o.modo == "duelo"
 		salen[c.modo] = int(salen.get(c.modo, 0)) + 1
-	ok(bien and o.cfg() == otro.cfg() and salen.has("toma") and salen.size() == l.filter(func(q): return q != "practica").size() + 1, "AL AZAR 300 veces: todo aprobado y bajado, sin tocar lo guardado %s" % salen)
+	ok(bien and o.cfg() == otro.cfg() and salen.has("toma") and salen.has("conflicto") and salen.size() == l.filter(func(q): return q != "practica").size() + 2, "AL AZAR 300 veces: todo aprobado y bajado, sin tocar lo guardado %s" % salen)
 	await _descarga()
 	await _sin_foto()
 	await _sin_datos()

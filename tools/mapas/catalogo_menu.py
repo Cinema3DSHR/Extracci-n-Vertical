@@ -40,9 +40,9 @@ RETIRADOS = True                                                       # los sie
 out["orden"] = are + ([] if RETIRADOS else out["orden"])
 # OPERACIONES (dueño 30/12/2026): mapas únicos, hechos para un modo; van aparte de los de la torre (opciones_partida.gd › mundos)
 OPERACIONES = {"avion": ("En vuelo · mediodía", "El que ataca elige por cuál de los tres carriles entrar; el que defiende tiene que cubrirlos todos.", "toma"),
- "tren_carga": ("Bajo tierra · a toda máquina", "Abajo te cubre la carga; por la pasarela llegás antes, pero te ven todos.", "toma")}
+ "tren_carga": ("Bajo tierra · a toda máquina", "Abajo te cubre la carga; por la pasarela llegás antes, pero te ven todos.", "conflicto")}
 for i, (lugar, patron, modo) in OPERACIONES.items():
-    d = json.load(open(os.path.join(M, i, "mapa.json"))); fo = sorted((os.path.basename(x)[len(i) + 1:-5] for x in glob.glob(os.path.join(F, i + "_*.webp"))), key=lambda x: (x != "portada", x))
+    d = json.load(open(os.path.join(M, i, "mapa.json"))); fo = sorted((os.path.basename(x)[len(i) + 1:-5] for x in [q for q in glob.glob(os.path.join(F, i + "_*.webp")) if "_carga_v_" not in q]), key=lambda x: (x != "portada", x))
     out["mapas"][i] = {"nombre": d["nombre"], "lema": d["lema"], "lugar": lugar, "patron": patron, "modo": modo, "grupo": "operaciones", "jugadores": d["jugadores"], "fotos": fo or ["portada"], "plano": plano(d),
         "ambientes": len(d["ambientes"]), "niveles": len(d["niveles"]), "bombas": len(d["bombas"]), "zonas": len(d["captura"])}
     vs = sorted({int(q[6:-6]) for q in os.listdir(os.path.join(M, i)) if q.startswith("juego_")})

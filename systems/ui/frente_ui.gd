@@ -83,6 +83,6 @@ func _draw() -> void:
 	for g in p.gente:
 		if g.vivo:
 			var q: Vector3 = g.pos()
-			K.disco(self, Vector2(_x(q), y0 + clampf((q.z + 6.0) / 12.0, 0.0, 1.0) * alto), 5.0, K.AZUL if g.eq == 1 else K.ROJO)
+			K.disco(self, Vector2(_x(q), y0 + clampf((q.z + 6.0) / 12.0, 0.0, 1.0) * alto), 7.0, K.AZUL if g.eq == 1 else K.ROJO)
 	if not c.is_empty():
 		K.pinta_icono(self, "calavera", Vector2(_x(c.p), y0 + clampf((c.p.z + 6.0) / 12.0, 0.0, 1.0) * alto), 20, K.FUERTE)
