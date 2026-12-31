@@ -17,8 +17,9 @@ El original de cada grabación queda en `tools/campania/crudas/`. `grabar.py --r
 | Alex, Oliver y tres mercenarios (dos de España, uno de Argentina) | 216 | 3.600 |
 | Banco de lugares de esas tres voces (108 avisos armados) | 6 | 399 |
 | Muestras de México, Brasil y Chile y controles | 18 | 443 |
-| **Gastado** | | **4.442** |
-| Falta: México, Brasil y Chile enteros, con su banco (estimado) | 122 | 2.300 |
+| México, Brasil y Chile (elegidas por el dueño: 3, 1 y 3) | 122 | 1.964 |
+| Su banco de lugares (72 avisos armados) | 6 | 380 |
+| **Total** | | **6.786** |
 
 ## Compresión: la prueba
 14 frases de Alex, Oliver y los tres mercenarios. «Diferencia» = distancia media entre el espectro del original y el comprimido (150 Hz a 8 kHz; menos es mejor). «Lejos» = lo mismo después de pasar por pared y eco.
@@ -36,8 +37,7 @@ La radio no tiene nada por encima de 7 kHz: a 16 kHz pesa un tercio menos y pier
 | Peso | Antes | Ahora |
 |---|---|---|
 | Las mismas 291 grabaciones | 5,8 MB | 3,8 MB (−34 %) |
-| Toda la biblioteca de hoy (617 archivos) | unos 12 MB con el formato de antes (estimado) | 8,4 MB |
-| Con México, Brasil y Chile (estimado) | | 11,5 MB |
+| Toda la biblioteca de hoy (825 archivos) | unos 17 MB con el formato de antes (estimado) | 11,2 MB |
 
 Se cargan todas antes de empezar, comprimidas: traerlas del disco en medio de la partida la trabaría.
 Control: 32 frases nuevas pasadas por un transcriptor automático, las 32 entendidas palabra por palabra. **Nadie las escuchó con oídos humanos todavía.**
@@ -49,7 +49,8 @@ Control: 32 frases nuevas pasadas por un transcriptor automático, las 32 entend
 - **Insultos** sólo con la alarma dada, uno cada 6 a 10 s entre todos, también desde otras salas.
 - **Apodos**: el Pelado (archivo) y el Rubio (armería) se nombran sólo si el que cayó era él.
 - **Charlas**: `charlas.json`, por turnos, una vez cada una; se cortan si uno cae o sospecha.
-- **Una voz por cabeza** (`mision.gd › _letras`): entran solas cuando la voz tiene sus grabaciones. México, Brasil y Chile ya están escritas; falta que el dueño elija la voz.
+- **Una voz por cabeza** (`mision.gd › _letras`): entran solas cuando la voz tiene sus grabaciones. Son seis: dos de España, Argentina, México, Brasil y Chile.
+- **La escena de las cocheras**: los dos de la puerta del archivo son siempre el brasileño y el argentino; charlan apenas el jugador anda a menos de 17 m.
 
 ## Sumar una voz
 Su identificador en `grabar.py › VOZ` → `python3 tools/campania/grabar.py --tope N merc_x.` → `python3 tools/campania/armar.py x` → importar en Godot (`godot --headless --path . --import`).

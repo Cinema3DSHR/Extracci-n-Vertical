@@ -760,6 +760,8 @@ func _alex() -> void:
 	var lei := 0
 	for i in 60 * 45:
 		await get_tree().physics_frame
+		p._faltan.clear()
+		for b in p._mercs: if not b.afuera and not b in dos: p._afuera(b)
 		if p._oidas.has("escena") and not p._charla.is_empty(): lei = maxi(lei, int(p._charla.i))
 		if lei >= 7 and p._charla.is_empty(): break
 	ok(lei >= 7, "la escena se oye entera (%d de 8)" % lei)
