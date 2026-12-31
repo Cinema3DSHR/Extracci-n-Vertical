@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
   push:
     branches: ["**"]
-    paths-ignore: ["docs/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md", "mapas_sueltos/**"]
 
 permissions:
   contents: write

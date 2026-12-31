@@ -10,6 +10,7 @@ extends RefCounted
 ## Barato: la cuenta liviana se hace una vez por vuelta y los rayos y caminos se reparten en los cuadros anteriores (`pensar`): nunca más de unas decenas en un cuadro.
 ## Sin class_name (paquete de código).
 
+const PASTO := preload("res://systems/map/pastizal.gd")
 const MEMORIA_S := 25.0                  ## s que se recuerda un lugar usado o una muerte
 const TOPE := 110                        ## candidatos por mapa, como mucho
 const SECTOR := 7.0                      ## m
@@ -411,7 +412,7 @@ func _lo_ven(b, p: Vector3) -> float:
 	for i in l.size():
 		var o = l[i][1]
 		var ojo: Vector3 = o.pos() + Vector3(0, 1.55, 0)
-		if m.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(ojo, p, 1 | 16)).is_empty():
+		if m.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(ojo, p, 1 | 16)).is_empty() and not PASTO.corta(ojo, p):
 			var d := sqrt(l[i][0])
 			var dir := p - ojo
 			n += (100.0 if d < 18.0 else (80.0 if d < 40.0 else 60.0)) + (12.0 if Vector2(dir.x, dir.z).normalized().dot(Vector2(o.a.aim_dir.x, -o.a.aim_dir.y)) > 0.5 else 0.0)
@@ -462,7 +463,7 @@ func _inicial(b) -> Vector3:
 				break                                                # de acá para abajo ya no hay nada mejor
 			for o in _puestos:
 				var ojo: Vector3 = _puestos[o] + Vector3(0, 1.55, 0)
-				if o != b and ojo.distance_to(e[1].p) < 50.0 and m.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(ojo, e[1].p + Vector3(0, 1.3, 0), 1 | 16)).is_empty():
+				if o != b and ojo.distance_to(e[1].p) < 50.0 and m.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(ojo, e[1].p + Vector3(0, 1.3, 0), 1 | 16)).is_empty() and not PASTO.corta(ojo, e[1].p + Vector3(0, 1.3, 0)):
 					v -= 80.0
 			if v > mejor:
 				mejor = v

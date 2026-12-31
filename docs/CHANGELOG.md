@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.99.43 Terreno baldío y mapas sueltos (31/12/2026)
+Dueño: «cerramos un terreno baldío… con pastizales altos… que oculte a los operadores», «¿es buena idea hacer unas partes bajas hasta la cintura?» y «tenés que dejar armado para meter mapas sin tocar el código ni esperar que GitHub lance todo de nuevo».
+- **Mapas sueltos** (`docs/MAPAS_SUELTOS.md`): el juego lee `mapas_sueltos/lista.json` del repositorio al abrirse y al entrar a PARTIDAS RÁPIDAS. Lo que esté ahí aparece en OPERACIONES con su foto y su botón BAJAR MAPA. Un mapa nuevo ya no pide código, APK ni Actions.
+- **TERRENO BALDÍO**, el primero: 36 × 24 m, cerco de bloques, 10 pilas finas de tablones atravesadas a las bases, pasto más alto que el operador y claros a la cintura.
+- **Pastizal** (`systems/map/pastizal.gd`): una mata repetida por instancias; se abre por donde pasa cada uno, vuelve sola en unos 2 s y suena al rozarla (sonido hecho con cuentas, sin gastar créditos).
+- **El pasto también tapa a los rivales:** no ven un cuerpo a través de más de 3,2 m de pasto (un poco más si se mueve), y las reapariciones lo cuentan como reparo.
+- Verificado en el contenedor (`tools/test_sueltos.sh`, partidas de `ficha.py`). Sin medir en el teléfono.
+
 ## 0.99.42 Mira térmica en la campaña (30/12/2026)
 Dueño: «estaría faltando que metas la mira térmica, es muy buena esa».
 - **El fusil de la misión lleva la térmica 3×** (la misma `mira_term` de la tienda) con el punto rojo encima. El botón 2.ª MIRA cambia entre las dos.

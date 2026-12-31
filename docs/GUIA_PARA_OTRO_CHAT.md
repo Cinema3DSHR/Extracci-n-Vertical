@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 30/12/2026, versión 0.99.42)
+# Guía para un chat nuevo (estado al 31/12/2026, versión 0.99.43)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
@@ -11,6 +11,7 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
 * **Motor de la partida:** `systems/core/c90_game.gd` (el prefijo `c90_` es histórico) + `systems/modes/partida.gd` (modos) + `systems/ai/bot_tactico.gd`.
 * **Vistas:** `systems/camera/c90_camera.gd` (las dos) y `systems/actor/brazos_1p.gd` (brazos de la 1.ª).
 * **Mapas:** `systems/map/laboratorio_map.gd` (LAB-02) y `systems/map/mapa_horneado.gd` (los seis nuevos, `assets/mapas/<id>/`).
+* **Mapas sueltos (0.99.43):** `docs/MAPAS_SUELTOS.md`: un mapa nuevo se publica subiendo su paquete a `mapas_sueltos/` (`tools/mapas/soltar.py`), sin código ni APK. El primero, el terreno baldío: `tools/mapas/baldio.py`, `systems/map/{mapa_armado,pastizal}.gd`.
 * **NIGHTFALL (la torre, modo principal):** `systems/torre/` (edificio), `systems/modes/incursion.gd`, `sucesos.gd` y `dia.gd`, `systems/ai/bot_humano.gd` y `rivales.gd`, `systems/inventory/rejilla.gd`, `systems/actor/{equipo,proteccion,curar,piezas}.gd`, `data/{torre,piezas,montajes,camuflajes,gear}.json`. Todo en `docs/NIGHTFALL.md`.
 * **Munición y humo:** `systems/actor/piezas.gd` (cifras del arma según bala y piezas; `bala_dice` = lo que muestra la tienda), `systems/map/c90_shots.gd` (qué hace cada bala al pegar), `systems/fx/humo.gd` (estela, bocanada y niebla roja en los cuerpos), `systems/fx/granadas.gd` (humo, aturdidora e incendiaria). Prueba: `tests/municion.tscn` (`--fixed-fps 60`).
 * **MERIDIANO (0.99.10):** centro comercial, torre de 30 niveles y estación EXPRESO 47 en un solo edificio. El plano es un dato (`tools/mundo/plano.py` → `data/mundo.json`); lo arma `systems/torre/mundo_map.gd`; las salidas son `systems/modes/salidas.gd` + `systems/torre/{salida,auto_escape}.gd`. Las partidas rápidas salen de cerrar sectores: `tools/mundo/arenas.py` → `systems/torre/arena_map.gd` (ids `mer_<x>`). Pruebas: `tests/mundo`, `tests/puntos -- <semilla>`, `tests/salidas -- <salida>`, `tests/autos`, `tests/apariciones -- mer_<x>`. Lámina del edificio cortado: `tests/corte.tscn` + `tools/mundo/corte.py`.
@@ -57,7 +58,6 @@ bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o 
   reinstalar. Los scripts nuevos van sin `class_name`.
 
 - **CAMPAÑA (0.99.41):** misión guiada con Alex, capítulo 1 jugable; cómo está hecha y cómo sumar capítulos: `docs/CAMPANIA.md`.
-- **Idea en prueba (sin publicar):** terreno baldío con pastizal alto, `docs/IDEA_BALDIO.md`.
 
 ## 2. Método de trabajo (obligatorio)
 1. Leer los documentos de arriba **antes** de tocar código. Cambio mínimo en el sistema que corresponde; balance en `data/*.json` o constantes de cada clase.

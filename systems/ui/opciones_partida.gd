@@ -22,6 +22,27 @@ func _init() -> void:
 	modos = _json("modos")
 	fichas = _json("fichas").get("mapas", {})
 	mapas = _json("mapas")
+	sumar_sueltos()
+
+## Los mapas sueltos que hay en la lista (systems/core/paquetes.gd): ficha y datos del menú vienen con cada uno. El que se sacó de la lista deja de ofrecerse.
+func sumar_sueltos() -> void:
+	var l := _lista(mapas.get("orden"))
+	for id in l.duplicate():
+		if str(id).begins_with("s_"):
+			l.erase(id)
+			fichas.erase(id)
+			mapas.mapas.erase(id)
+	for id in PaqS.sueltos:
+		fichas[id] = PaqS.sueltos[id].ficha
+		mapas.mapas[id] = PaqS.sueltos[id].menu
+		l.append(id)
+	for m in por_modo.keys():                          # lo elegido pudo irse con su mapa
+		if lista_mapas(m).is_empty():
+			por_modo.erase(m)
+			if modo == m:
+				modo = ""
+		else:
+			por_modo[m] = ajustar(m, por_modo[m])
 
 static func _json(n: String) -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(carpeta + n + ".json"))
@@ -88,7 +109,7 @@ func grupo_de(id: String) -> String:
 func mundos() -> Array:
 	var antes := grupo
 	var r := []
-	for q in [["operaciones", "OPERACIONES", "Mapas únicos, hechos para una sola misión. Se atacan o se defienden sector por sector."], ["meridiano", "MERIDIANO", "Combates cerrados adentro de la torre, con todos los modos de juego."]]:
+	for q in [["operaciones", "OPERACIONES", "Mapas únicos: el avión se toma sector por sector, y acá aparecen los nuevos."], ["meridiano", "MERIDIANO", "Combates cerrados adentro de la torre, con todos los modos de juego."]]:
 		grupo = q[0]
 		var ms := lista_modos()
 		var ids := []

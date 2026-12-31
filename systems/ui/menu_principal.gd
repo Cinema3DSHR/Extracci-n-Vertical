@@ -46,6 +46,10 @@ static func foto(id: String, n: String) -> Texture2D:
 			if ResourceLoader.exists(r):
 				_tex[k] = load(r)
 				break
+		if not _tex.has(k) and id.begins_with("s_"):
+			var t: Texture2D = load("res://systems/core/paquetes.gd").tapa(id)
+			if t:
+				_tex[k] = t
 	return _tex.get(k)
 
 func _ready() -> void:
@@ -62,6 +66,10 @@ func _ready() -> void:
 	add_child(_fondo)
 	if paquetes:
 		paquetes.listo.connect(func(_id): Sfx.play_ui("ui_confirm", -8.0))
+		paquetes.sueltos_cambio.connect(func():                  # apareció un mapa nuevo mientras se miraba la lista
+			if _en == "elegir" and ELEGIR.etapa <= 0:
+				ops.sumar_sueltos()
+				_elegir.ir(ELEGIR.etapa))
 	if _en == "":
 		portada()
 
@@ -412,6 +420,9 @@ func al_azar() -> void:
 
 ## ¿La torre o una operación? (-1) → modo → mapa → reglas → jugar. Sin decir cuál, la que estaba.
 func elegir(etapa := -9) -> void:
+	ops.sumar_sueltos()
+	if paquetes:
+		paquetes.pedir_sueltos()
 	var p := _hoja("elegir")
 	if etapa >= -1:
 		ELEGIR.etapa = etapa

@@ -161,7 +161,7 @@ func _medir(salida: String, mapa: String, tam: String, vari: String) -> void:
 		await get_tree().process_frame
 
 func _linea(a: Vector3, b: Vector3) -> bool:
-	return p.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(a + Vector3.UP * OJO, b + Vector3.UP * PECHO, 1 | 16)).is_empty()
+	return p.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(a + Vector3.UP * OJO, b + Vector3.UP * PECHO, 1 | 16)).is_empty() and not load("res://systems/map/pastizal.gd").corta(a + Vector3.UP * OJO, b + Vector3.UP * PECHO)
 
 ## El punto pisable más cercano al medio de ese rectángulo, adentro (−1 = no se juega en este tamaño).
 func _adentro(rc: Array, y: float) -> int:

@@ -4,8 +4,11 @@ extends Node
 ## 16 MB con Range (se retoma donde quedó), SHA-256 al final, y queda en user://content/<nombre>.pck, que el lanzador monta solo la próxima vez.
 ## MERIDIANO viaja comprimido (.pckz, tools/comprimir_pck.py): se verifica, se abre de a tramos en otro hilo y queda como .pck común. Es el único mapa: en cuanto
 ## hay lista y falta o quedó viejo, se empieza a bajar solo. Las arenas (mer_*) vienen con él: todo lo que se pregunta por una se contesta por MERIDIANO.
+## MAPAS SUELTOS (dueño 31/12/2026: «meter mapas sin tocar el código ni esperar que GitHub lance todo de nuevo»): además del manifiesto se lee la lista de la
+## carpeta mapas_sueltos/ del repositorio (docs/MAPAS_SUELTOS.md). Cada uno trae todo lo que necesita el menú (nombre, plano, ficha y foto) y su paquete.
 ## Sin class_name (paquete de código).
 
+signal sueltos_cambio                          ## se leyó la lista de mapas sueltos y trajo algo distinto
 signal cambio(id: String)                      ## cambió el estado o el avance de ese mapa
 signal listo(id: String)
 
@@ -15,6 +18,11 @@ const INSTALADO := DIR + "/instalado.json"
 const COPIA := DIR + "/manifiesto.json"        ## última lista vista (para saber tamaños y versiones sin conexión)
 const PARTE := 16 * 1048576
 const REINTENTOS := 6
+
+const SUELTOS := "https://raw.githubusercontent.com/webmaletin-art/Extracci-n-Vertical/main/mapas_sueltos/lista.json"
+const COPIA_S := DIR + "/mapas_sueltos.json"
+const MOTOR := 1                               ## qué clase de mapa suelto sabe armar este código: los que piden más no se muestran hasta actualizar
+static var sueltos := {}                       ## id → su entrada de la lista
 
 var packs := {}                                ## id de mapa → entrada del manifiesto
 var cola: Array = []                           ## ids esperando
@@ -44,6 +52,7 @@ func _ready() -> void:
 	_http.use_threads = true
 	add_child(_http)
 	_tomar(_json(COPIA))
+	_tomar_sueltos(_json(COPIA_S))
 	pedir_lista()
 
 static func _json(r: String) -> Dictionary:
@@ -58,7 +67,56 @@ func _tomar(m: Dictionary) -> void:
 			packs[str(p.name).substr(5)] = p
 	con_lista = con_lista or not packs.is_empty()
 
+## Sólo entran los ids «s_…» y con todo lo que hace falta: una lista mal escrita no puede tapar un mapa del juego ni romper el menú.
+func _tomar_sueltos(m: Dictionary) -> void:
+	for id in sueltos:
+		packs.erase(id)
+	sueltos = {}
+	var l = m.get("mapas", [])
+	for p in (l if l is Array else []):
+		if not p is Dictionary or not str(p.get("id", "")).begins_with("s_") or not str(p.id).is_valid_identifier() or int(p.get("motor", 1)) > MOTOR:
+			continue
+		if not p.get("ficha") is Dictionary or not p.get("menu") is Dictionary or str(p.get("sha256", "")).length() != 64 or not str(p.get("url", "")).begins_with("http"):
+			continue
+		p.name = nombre_pack(str(p.id))
+		sueltos[str(p.id)] = p
+		packs[str(p.id)] = p
+
+## La foto de tapa de un mapa suelto viaja en la lista: se ve antes de bajarlo.
+static func tapa(id: String) -> Texture2D:
+	if not sueltos.has(id) or str(sueltos[id].get("tapa", "")) == "":
+		return null
+	var im := Image.new()
+	return ImageTexture.create_from_image(im) if im.load_webp_from_buffer(Marshalls.base64_to_raw(str(sueltos[id].tapa))) == OK else null
+
+func pedir_sueltos() -> void:
+	var url := OS.get_environment("EV_SUELTOS_URL") if OS.get_environment("EV_SUELTOS_URL") != "" else SUELTOS
+	var h := HTTPRequest.new()
+	h.timeout = 20.0
+	add_child(h)
+	h.request_completed.connect(func(r: int, c: int, _h: PackedStringArray, b: PackedByteArray):
+		h.queue_free()
+		var d = JSON.parse_string(b.get_string_from_utf8()) if r == HTTPRequest.RESULT_SUCCESS and c == 200 else null
+		if not d is Dictionary or not d.get("mapas") is Array:
+			return
+		var antes := JSON.stringify(_json(COPIA_S))
+		DirAccess.make_dir_recursive_absolute(DIR)
+		var f := FileAccess.open(COPIA_S, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(d))
+			f.close()
+		if actual != "" and sueltos.has(actual):                      # se está bajando uno: la lista nueva entra la próxima vez que se abre
+			return
+		_tomar_sueltos(d)
+		if JSON.stringify(_json(COPIA_S)) != antes:
+			sueltos_cambio.emit()
+		for id in sueltos:
+			cambio.emit(id))
+	if h.request(url) != OK:
+		h.queue_free()
+
 func pedir_lista() -> void:
+	pedir_sueltos()
 	var url := str(_json("res://boot/update_config.json").get("manifest_url", ""))
 	if OS.get_environment("EV_MANIFEST_URL") != "":
 		url = OS.get_environment("EV_MANIFEST_URL")
@@ -313,7 +371,7 @@ func _instalar(ruta: String) -> void:
 
 ## Los mapas que ya no se publican dejan de ocupar lugar en el teléfono: los siete de antes de MERIDIANO (unos 80 MB). Sólo con la lista recién leída y completa.
 func _retirar(m: Dictionary) -> void:
-	var hay: Array = m.get("packs", []).map(func(p): return str(p.name))
+	var hay: Array = m.get("packs", []).map(func(p): return str(p.name)) + sueltos.keys().map(func(id): return nombre_pack(id))
 	if not nombre_pack("nightfall") in hay:
 		return
 	var inst := _json(INSTALADO)

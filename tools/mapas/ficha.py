@@ -103,7 +103,7 @@ def medir(carpeta, mapas):
             if not any(r["clave"] == "|".join(k) for r in leer(f)): godot("tests/medir_mapa.tscn", f, ":".join(k))
             t = [r for r in leer(f) if r["clave"] == "|".join(k)][-1]
             for modo in EQUIPOS + SOLOS:
-                if modo not in M or no_va(modo, m, t): continue
+                if modo not in M or no_va(modo, m, t) or modo not in os.environ.get("SOLO", modo).split(","): continue      # SOLO=duelo,baja: para repartir en varias corridas
                 desde = 2 if t["m2"] < 600 else (3 if modo == "toma" else 4)
                 ns = [n for n in CUPO.get(modo, list(range(desde, tope + 1))) if n <= tope]
                 godot("tests/medir_partidas.tscn", *k, modo, ",".join(map(str, ns)), "700", f"{carpeta}/partidas.jsonl", "cuentas", ",".join(str(i + 1) for i in range(UMBRALES["partidas"])))
@@ -251,6 +251,8 @@ def escribir():
         grande = [n * 2 for k in ("duelo", "vagones") for o in mds.get(k, {"opciones": []})["opciones"] if o["tam"] == "" for n in o["n"]] or tot
         F["mapas"][m] = dict({a: b for a, b in fijo.items() if a in ("ficha", "tema", "tipos", "rasgos")}, medidas=[round(x) for x in g["medidas"]], jugadores={"min": min(tot), "rec": min(max(grande), 10), "max": max(tot)}, distancias=medio["distancias"], modos=mds)
         F["mapas"][m] = {k: F["mapas"][m][k] for k in ("ficha", "tema", "tipos", "medidas", "jugadores", "distancias", "rasgos", "modos")}
+    for m in [m for m, x in MAPAS.items() if x.get("suelto") and m in F["mapas"]]:          # los MAPAS SUELTOS llevan su ficha con ellos (docs/MAPAS_SUELTOS.md)
+        json.dump(F["mapas"].pop(m), open(f"{RAIZ}/assets/mapas/{m}/ficha.json", "w"), ensure_ascii=False)
     F["mapas"] = dict(sorted(F["mapas"].items(), key=lambda kv: kv[1].get("ficha", "Z")))
     mapa = lambda k, v: f'  {json.dumps(k)}: {{\n' + ",\n".join(f"   {json.dumps(a)}: " + (json.dumps(b, ensure_ascii=False) if a != "modos" else "{\n" + ",\n".join(f"    {json.dumps(c)}: {json.dumps(e, ensure_ascii=False)}" for c, e in b.items()) + "\n   }") for a, b in v.items()) + "\n  }"
     open(f"{RAIZ}/data/fichas.json", "w").write("{\n" + ",\n".join(f' {json.dumps(k)}: ' + (json.dumps(v, ensure_ascii=False) if k != "mapas" else "{\n" + ",\n".join(mapa(a, b) for a, b in v.items()) + "\n }") for k, v in F.items()) + "\n}\n")

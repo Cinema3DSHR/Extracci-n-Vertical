@@ -143,7 +143,7 @@ func _physics_process(dt: float) -> void:
 # ------------------------------------------------------------------------------------------------ mirar
 
 func _linea(o, q: Vector3) -> bool:
-	return p.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(o.pos() + Vector3(0, 1.55, 0), q, 1 | 16)).is_empty()
+	return p.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(o.pos() + Vector3(0, 1.55, 0), q, 1 | 16)).is_empty() and not load("res://systems/map/pastizal.gd").corta(o.pos() + Vector3(0, 1.55, 0), q)
 
 func _nace(b, inicial: bool) -> void:
 	if quien == "cuentas" and b == p.yo:                                     # todos iguales: sin tu chaleco, que es mejor que el de los demás

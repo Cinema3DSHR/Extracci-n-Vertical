@@ -10,6 +10,7 @@ const PASOS := preload("res://systems/audio/c90_pasos.gd")
 const SONS := preload("res://systems/audio/c90_sonidos.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 const GRANADAS := preload("res://systems/fx/granadas.gd")
+const PASTO := preload("res://systems/map/pastizal.gd")
 const ESP := preload("res://systems/actor/especialidades.gd")
 const OJO := 1.5
 
@@ -167,7 +168,7 @@ func _ver(dt: float) -> void:
 		if d > 3.0 and plano.dot(fw) < (-0.2 if alerta > 0.0 else 0.25):
 			continue
 		var q := PhysicsRayQueryParameters3D.create(o, c, 1 | 16)
-		if espacio.intersect_ray(q).is_empty() and not GRANADAS.tapa(o, c):
+		if espacio.intersect_ray(q).is_empty() and not GRANADAS.tapa(o, c) and not PASTO.tapa(o, r.a):
 			mejor = r
 			md = d
 			break

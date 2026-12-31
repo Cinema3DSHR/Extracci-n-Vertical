@@ -9,6 +9,7 @@ var m
 var mal := 0
 var datos := ""                              ## de dónde lee el menú mientras dura la prueba
 func _ready() -> void:
+	OS.set_environment("EV_SUELTOS_URL", "http://127.0.0.1:9/")        # sin los mapas sueltos publicados: esos los prueba tools/test_sueltos.sh
 	Profile.reset()
 	print("con los datos del juego se ofrecen: ", OPC.new().lista_modos())
 	_todo_aprobado()
@@ -529,6 +530,8 @@ func _rapidas() -> void:
 
 ## Un mapa que falta: el botón dice cuánto pesa, lo baja, muestra el avance, se puede frenar y al terminar dice JUGAR.
 class Bajador extends Node:
+	signal sueltos_cambio
+	func pedir_sueltos() -> void: pass
 	signal cambio(id: String)
 	signal listo(id: String)
 	var actual := ""
