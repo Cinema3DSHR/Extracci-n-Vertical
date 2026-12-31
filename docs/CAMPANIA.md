@@ -78,8 +78,8 @@ Copiar `capitulo1.gd`, sumarlo a `mapa_mision.gd › CAPITULOS`, escribir sus `_
 Escena de la mesa (voces grabadas), capítulos 2 a 4 y los de Bruno y Dante. **Sin medir en el teléfono.**
 
 ## Medido en el contenedor (jugadores simulados, 30/12/2026)
-- Alex (0.99.48): entre 2,1 y 4,9 m del jugador a los cinco ritmos. A la par del 55 al 94 % del tiempo con gente cerca; a la vista de un mercenario entre 0 y 3 % (el jugador simulado, entre 0 y 6 %).
-- Al salir corriendo, una de cada diez corridas quedó a más de 8 m los primeros segundos y después lo alcanzó.
+- Alex (0.99.48): entre 2,1 y 4,9 m del jugador a los cinco ritmos. A la par del 41 al 94 % del tiempo con gente cerca; a la vista de un mercenario entre 0 y 3 % (el jugador simulado, entre 0 y 6 %).
+- Seis corridas del modo `ritmo`: cinco sin fallas; en una quedó a 8,8 m al arrancar a correr y después lo alcanzó.
 - Cocheras con jugador paciente, 16 corridas antes y 16 después del cambio: la alarma temprana aparece 3 veces en las dos y el jugador cae en 4 y en 6; dentro del azar.
 - Caminando sin gente, la misión entera lleva unos 280 s y Alex nunca queda a más de 26 m.
 - Paciente: la estación se pasa sin alarma; todos los tramos se pudieron pasar, casi siempre con una alarma (cocheras, sala de datos y armería). El simulado siempre acierta a la cabeza: una persona va a tener más trabajo.

@@ -727,7 +727,10 @@ func _sereno(dt: float) -> void:
 		_ym = wrapf(_ym + _yv * dt, -PI, PI)
 		a.inp.aim = Vector2.from_angle(_ym)
 	var mv: Vector2 = a.inp.move
-	_mv = _mv.lerp(mv, 1.0 - exp(-dt * (16.0 if m.en_alarma() else 9.0))) if mv.length() > 0.05 else Vector2.ZERO
+	if mv.length() < 0.05 or a.velocity.length() > 1.9 or m.en_alarma() or _mv.dot(mv) < 0.2:      # corriendo no: con el giro alisado se pasaba de la esquina y daba vueltas alrededor
+		_mv = mv
+	else:
+		_mv = _mv.lerp(mv, 1.0 - exp(-dt * 9.0))
 	if mv.length() > 0.05 and _mv.length() > 0.05:
 		a.inp.move = _mv.normalized() * mv.length()
 
