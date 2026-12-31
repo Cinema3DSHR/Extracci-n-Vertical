@@ -21,7 +21,7 @@ const REINTENTOS := 6
 
 const SUELTOS := "https://raw.githubusercontent.com/webmaletin-art/Extracci-n-Vertical/main/mapas_sueltos/lista.json"
 const COPIA_S := DIR + "/mapas_sueltos.json"
-const MOTOR := 1                               ## qué clase de mapa suelto sabe armar este código: los que piden más no se muestran hasta actualizar
+const MOTOR := 2                               ## qué clase de mapa suelto sabe armar este código: los que piden más no se muestran hasta actualizar
 static var sueltos := {}                       ## id → su entrada de la lista
 
 var packs := {}                                ## id de mapa → entrada del manifiesto

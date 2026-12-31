@@ -41,7 +41,7 @@ func _ready() -> void:
 	add_child(g)
 	if not g.armada: await g.lista
 	g.partida.sin_premio = true
-	ok(g.map.pasto != null and g.map._caras.size() == 3 and g.map._caras.all(func(m): return m.get_shader_parameter("img") != null) and g.map._cielo != null and g.map.pasto._sones.size() == 4, "el mapa se arma con sus imágenes, su cielo, su pasto y sus sonidos")
+	ok(g.map.pasto != null and g.map._caras.size() == 1 and g.map._caras.all(func(m): return m.get_shader_parameter("img") != null) and g.map._cielo != null and g.map.pasto._sones.size() == 4, "el mapa se arma con sus imágenes, su cielo, su pasto y sus sonidos")
 	for i in 240: await get_tree().process_frame
 	ok(g.partida.gente.size() == 6 and g.partida.gente.any(func(b): return b != g.partida.yo and b.pos().distance_to(g.map.start) > 1.0), "y se juega")
 	g.queue_free()

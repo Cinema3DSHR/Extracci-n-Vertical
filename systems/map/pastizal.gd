@@ -38,6 +38,10 @@ func armar(p: Dictionary, r: Rect2, tapados: Array, dir: String) -> void:
 	_quieto.shader = SHADER
 	_vivo = ShaderMaterial.new()
 	_vivo.shader = SHADER
+	if p.has("hoja"):
+		var im: Texture2D = load(dir + str(p.hoja) + ".webp")
+		_quieto.set_shader_parameter("hoja", im)
+		_vivo.set_shader_parameter("hoja", im)
 	var mallas := [_mata(15, 2, 0.9), _mata(5, 1, 2.9)]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -200,8 +204,10 @@ func _rozar(a: Node3D, p: Vector3) -> void:
 				s.play()
 				break
 
+## Con «hoja» el color sale de la foto: 8 hojas de 1/16 a la izquierda para la mata fina, 4 manojos de 1/8 a la derecha para la lejana.
 func _mata(hojas: int, tramos: int, ancho: float) -> ArrayMesh:
 	var pal: Array = _p.get("colores", ["6f7a45", "85854f", "5d6a3b"])
+	var con: bool = _p.has("hoja")
 	var punta := Color(str(_p.get("punta", "cdbb86"))).srgb_to_linear()
 	var r := RandomNumberGenerator.new()
 	r.seed = 3 + hojas
@@ -214,6 +220,10 @@ func _mata(hojas: int, tramos: int, ancho: float) -> ArrayMesh:
 		var al := r.randf_range(1.45, 2.05)
 		var s := Vector3(-sin(g + 0.6), 0, cos(g + 0.6)) * r.randf_range(0.022, 0.036) * ancho
 		var col := Color(str(pal[r.randi() % pal.size()])).srgb_to_linear() * r.randf_range(0.7, 1.1)
+		if con:
+			col = Color(1.0, r.randf_range(0.96, 1.0), r.randf_range(0.92, 1.0)) * r.randf_range(0.74, 1.12)
+		var uw := 0.0625 if tramos > 1 else 0.125
+		var uc: float = (r.randi() % 8 + 0.5) * uw if tramos > 1 else 0.5 + (r.randi() % 4 + 0.5) * uw
 		var pt := func(t: float) -> Vector3: return p + Vector3.UP * al * (t - 0.10 * t * t) + cae * t * t
 		for k in tramos:
 			var t0 := float(k) / tramos
@@ -224,7 +234,8 @@ func _mata(hojas: int, tramos: int, ancho: float) -> ArrayMesh:
 			var s1 := s * (1.0 - t1 * t1 * 0.8)
 			for v in ([a - s0, a + s0, b] if k == tramos - 1 else [a - s0, a + s0, b + s1, a - s0, b + s1, b - s1]):
 				var h: float = v.y / al
-				st.set_color(col.lerp(punta, h * h * 0.55))                  # la punta, seca
+				st.set_color(col if con else col.lerp(punta, h * h * 0.55))  # la punta, seca
+				st.set_uv(Vector2(uc + clampf((v - pt.call(h)).dot(s) / s.length_squared(), -1.0, 1.0) * uw * 0.46, 1.0 - h * 0.985))
 				st.add_vertex(v)
 	st.index()
 	return st.commit()

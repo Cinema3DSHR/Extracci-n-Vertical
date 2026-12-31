@@ -6,6 +6,7 @@ uniform vec4 cuerpos[24];
 uniform int cuantos = 0;
 uniform float hora = 0.0;
 uniform vec3 tono = vec3(1.0);
+uniform sampler2D hoja : source_color, filter_linear_mipmap, hint_default_white;           // fotos de hojas de verdad; opaca: la forma la da el triángulo
 varying vec3 co;
 void vertex() {
 	vec3 raiz = MODEL_MATRIX[3].xyz;
@@ -26,4 +27,4 @@ void vertex() {
 	VERTEX.y = mix(raiz.y + (VERTEX.y - raiz.y) * 0.35, VERTEX.y, cerca);
 	co = COLOR.rgb * mix(0.20, 1.0, smoothstep(0.0, 0.85, t)) * (0.86 + 0.28 * fract(sin(dot(raiz.xz, vec2(12.9, 78.2))) * 43758.5)) * tono;
 }
-void fragment() { ALBEDO = co; }
+void fragment() { ALBEDO = co * texture(hoja, UV).rgb; }

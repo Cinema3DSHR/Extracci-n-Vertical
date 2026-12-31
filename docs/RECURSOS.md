@@ -202,3 +202,5 @@ Caretas Perfil, Yunque y Cúpula, Collarín, Gola, Gola Muralla y Faldón: model
 - **`assets/voces/*.ogg` (300 frases):** ElevenLabs, voces de biblioteca, 5.176 créditos autorizados por el dueño. Guion en `tools/campania/guion.py`; tomas originales en `tools/campania/crudas/`; cada gasto en `docs/audio/elevenlabs_ledger.jsonl`.
 - **`camp_enjambre.ogg`, `camp_pulso.ogg`:** propios, sintetizados por código. Costo 0.
 - **`fotos/campania_portada.webp`, `fotos/nightfall_estacion.webp`:** capturas del juego.
+
+- **Terreno baldío (31/12/2026):** Poly Haven, CC0: `grass_medium_02` (hojas), `raw_plank_wall`, `concrete_floor_worn_001`, `withered_grass`, `forrest_ground_01` y el cielo `kloofendal_48d_partly_cloudy_puresky`.

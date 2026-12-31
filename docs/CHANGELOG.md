@@ -1,5 +1,13 @@
 # Registro de cambios
 
+## 0.99.44 Terreno baldío con foto real (31/12/2026)
+Dueño: «va muy bien ese mapa… ¿podríamos hacer una textura más real sin subir su consumo?».
+- **Cerco, pilas y suelo renderizados en Blender** (Cinema3DSHR, 96 caras entre 60 máquinas, `prerender/baldio`): bloques con junta, verdín y salitre; tablones de pino con listones y zunchos; tierra con la sombra del pasto. Todo en un atlas de 4096 × 3600: una malla de 192 triángulos y un solo material.
+- **Pasto con fotos de hojas de verdad** (`h/hoja.webp`, Poly Haven, CC0), opacas, sobre los mismos triángulos: 45 la mata cercana (15 hojas de 3) y 5 la lejana (5 manojos de 1).
+- `mapa_armado.gd` lee «caras» + «foto»; `pastizal.gd` lee «hoja». El mapa pide `"motor": 2`: los juegos sin actualizar no lo muestran.
+- Los mapas sueltos viajan comprimidos (`.pckz`), como MERIDIANO.
+- Contenedor, sin placa: 112–130 mil triángulos (antes 111–129) y 56–69 ms por cuadro (antes 50–58; varía según la corrida). Sin medir en el teléfono.
+
 ## 0.99.43 Terreno baldío y mapas sueltos (31/12/2026)
 Dueño: «cerramos un terreno baldío… con pastizales altos… que oculte a los operadores», «¿es buena idea hacer unas partes bajas hasta la cintura?» y «tenés que dejar armado para meter mapas sin tocar el código ni esperar que GitHub lance todo de nuevo».
 - **Mapas sueltos** (`docs/MAPAS_SUELTOS.md`): el juego lee `mapas_sueltos/lista.json` del repositorio al abrirse y al entrar a PARTIDAS RÁPIDAS. Lo que esté ahí aparece en OPERACIONES con su foto y su botón BAJAR MAPA. Un mapa nuevo ya no pide código, APK ni Actions.

@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hg5jvlnoqp18"
-path.s3tc="res://.godot/imported/tablones.webp-c3cd39fd417a5122f4641cbab150033a.s3tc.ctex"
-path.etc2="res://.godot/imported/tablones.webp-c3cd39fd417a5122f4641cbab150033a.etc2.ctex"
+uid="uid://d26mckxvqu155"
+path.s3tc="res://.godot/imported/foto.webp-d975002bc22cf244d44cbaa011a65670.s3tc.ctex"
+path.etc2="res://.godot/imported/foto.webp-d975002bc22cf244d44cbaa011a65670.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/mapas/s_baldio/h/tablones.webp"
-dest_files=["res://.godot/imported/tablones.webp-c3cd39fd417a5122f4641cbab150033a.s3tc.ctex", "res://.godot/imported/tablones.webp-c3cd39fd417a5122f4641cbab150033a.etc2.ctex"]
+source_file="res://assets/mapas/s_baldio/h/foto.webp"
+dest_files=["res://.godot/imported/foto.webp-d975002bc22cf244d44cbaa011a65670.s3tc.ctex", "res://.godot/imported/foto.webp-d975002bc22cf244d44cbaa011a65670.etc2.ctex"]
 
 [params]
 
@@ -39,4 +39,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

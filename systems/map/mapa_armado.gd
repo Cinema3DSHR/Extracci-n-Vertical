@@ -16,6 +16,12 @@ void vertex() {
 }
 void fragment() { ALBEDO = texture(img, u).rgb * s * tono; }"""
 
+const FOTO := """shader_type spatial;
+render_mode unshaded;
+uniform sampler2D img : source_color, filter_linear_mipmap;
+uniform vec3 tono = vec3(1.0);
+void fragment() { ALBEDO = texture(img, UV).rgb * tono; }"""
+
 var pasto
 var _caras: Array = []
 
@@ -35,7 +41,10 @@ func build() -> void:
 	_build_collisions()
 	_build_floors()
 	await respiro()
-	_vestir(ar, dir + "h/")
+	if ar.has("caras"):
+		_fotos(ar, dir + "h/")
+	else:
+		_vestir(ar, dir + "h/")
 	_build_sky()
 	await respiro()
 	if ar.has("pasto"):
@@ -51,6 +60,36 @@ func build() -> void:
 		pasto.armar(ar.pasto, Rect2(float(q.x), float(q.z), float(q.w), float(q.d)), tapados, dir + "h/")
 	baked = true
 	process_priority = 1000
+
+## Cada cara con su pedazo de la foto del render (ya trae la luz, las sombras y el relieve): una malla, un material y una imagen para todo el mapa.
+func _fotos(ar: Dictionary, dirh: String) -> void:
+	var img: Texture2D = load("%s%s.webp" % [dirh, ar.foto])
+	var lado := img.get_size()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var v := func(a: Array) -> Vector3: return Vector3(float(a[0]), float(a[1]), float(a[2]))
+	for c in ar.caras:
+		var o: Vector3 = v.call(c[1])
+		var r: Vector3 = v.call(c[2]) * float(c[4])
+		var b: Vector3 = v.call(c[3]) * float(c[5])
+		for q in [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]:
+			st.set_uv(Vector2(float(c[6]) + q[0] * float(c[8]), float(c[7]) + q[1] * float(c[9])) / lado)
+			st.add_vertex(o + r * q[0] + b * q[1])
+	st.index()
+	var mat := ShaderMaterial.new()
+	mat.shader = _shader(FOTO)
+	mat.set_shader_parameter("img", img)
+	_poner(st, mat, "Foto")
+
+func _poner(st: SurfaceTool, mat: ShaderMaterial, nombre: String) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = nombre
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(mi)
+	_caras.append(mat)
 
 ## Una malla por material. Las pilas son tablones de verdad: camadas de 12,5 cm un poco corridas.
 func _vestir(ar: Dictionary, dirh: String) -> void:
@@ -79,14 +118,7 @@ func _vestir(ar: Dictionary, dirh: String) -> void:
 		mat.shader = _shader(CARA)
 		mat.set_shader_parameter("img", load("%s%s.webp" % [dirh, tx[0]]))
 		mat.set_shader_parameter("metros", float(tx[1]))
-		var mi := MeshInstance3D.new()
-		mi.name = "M_" + str(m)
-		mi.mesh = (cajas[m] as SurfaceTool).commit()
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(mi)
-		_caras.append(mat)
+		_poner(cajas[m], mat, "M_" + str(m))
 
 func _caja(cajas: Dictionary, m: String, c: Vector3, t: Vector3) -> void:
 	if not cajas.has(m):

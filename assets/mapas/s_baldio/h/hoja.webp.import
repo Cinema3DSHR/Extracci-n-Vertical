@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://byjm3hke0hsux"
-path.s3tc="res://.godot/imported/tierra.webp-7d43784f0ad5dc8a33c5cc0ce7889230.s3tc.ctex"
-path.etc2="res://.godot/imported/tierra.webp-7d43784f0ad5dc8a33c5cc0ce7889230.etc2.ctex"
+uid="uid://bobsfbvm1xhvd"
+path.s3tc="res://.godot/imported/hoja.webp-1196bd0bed02f7cec31f835d90b1acd2.s3tc.ctex"
+path.etc2="res://.godot/imported/hoja.webp-1196bd0bed02f7cec31f835d90b1acd2.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/mapas/s_baldio/h/tierra.webp"
-dest_files=["res://.godot/imported/tierra.webp-7d43784f0ad5dc8a33c5cc0ce7889230.s3tc.ctex", "res://.godot/imported/tierra.webp-7d43784f0ad5dc8a33c5cc0ce7889230.etc2.ctex"]
+source_file="res://assets/mapas/s_baldio/h/hoja.webp"
+dest_files=["res://.godot/imported/hoja.webp-1196bd0bed02f7cec31f835d90b1acd2.s3tc.ctex", "res://.godot/imported/hoja.webp-1196bd0bed02f7cec31f835d90b1acd2.etc2.ctex"]
 
 [params]
 
@@ -39,4 +39,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
