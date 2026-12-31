@@ -1,6 +1,6 @@
 # Plan: Alex coordina con vos y los mercenarios tienen vida
 
-**Estado: para revisar. Nada de esto está hecho todavía.** Corregí, tachá o agregá frases donde quieras; en cada parte hay un lugar para las tuyas.
+**Estado: reemplazado en costos, voces y frases por `REVISION_PLAN_VOCES_Y_COMPANERO.md`. Elegido: trozos de frase (audio 5) para lo que se repite, enteras para insultos y los nuestros.** Nada está hecho todavía.
 
 Es para la campaña de Extracción Vertical. Del documento «Black Veil — vida ambiental» tomo las ideas que sirven acá; el proyecto BLACK VEIL no se toca.
 

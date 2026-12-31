@@ -1,0 +1,32 @@
+{
+ "imprescindible": {
+  "alex": {"[whispers]": ["¿Entramos o lo dejamos?","¿Izquierda o derecha?","Vale. Yo, el otro.","Dame un segundo. No lo tengo.","Lo tengo. A tu disparo.","Vale. Lo dejamos.","Te has adelantado. Tuve que improvisar."]},
+  "oliver": {"[whispers]": ["Tomo el de la izquierda.","Tomo el de la derecha.","Entramos.","Lo dejamos. Seguimos."]},
+  "merc_a (España)": {"[shouting]": ["¡Vete a tomar por culo!","¡Hijo de la gran puta!","¡Hoy no es tu día de suerte, cabrón!","¡Nos están acribillando!","¡Han matado al Pelado!"]},
+  "merc_b (España)": {"[shouting]": ["¡Que te follen!","¡Muérete, cabrón!","¡Nos ha caído el diablo encima!","¡Ha caído uno! ¡Ha caído uno!","¡Se han cargado al Chato!"]},
+  "merc_c (Argentina, voz que ya está)": {"[shouting]": ["¡La concha de tu madre!","¡Andate a la mierda!","¡Morite, hijo de puta!","¿Qué hacen acá estos hijos de puta?","¡Me dieron, la puta madre!","¡Nos están cagando a tiros!","¡Mataron al Chato!"]},
+  "mexicano": {"[shouting]": ["¡Chinga tu puta madre, cabrón!","¡Muérete, vato culero!","¡Hoy no es tu día de suerte, cabrón!","¡No mames, nos cayó el diablo!","¡Órale, cabrones, por allá!","¡A la verga, me dieron!","¡Nos están acribillando!","¡Mataron al Pelado!"],
+               "[low, gruff]": ["¿Qué chingados fue eso?","Voy a ver.","No hay nadie, güey.","Alguien abrió esta puerta.","¿Dónde se metieron estos cabrones?","Ya se fueron. A sus puestos.","¿Me copias? Contesta.","Se fue la luz, güey."]},
+  "brasileño": {"[shouting]": ["¡Filho da puta! ¡Aquí, aquí!","¡Morre, desgraçado!","¡Vai tomar no cu!","¡Caralho! ¡Me acertaram!","¡Mataram o Pelado!","¡Vai, vai! ¡Por el otro lado!"],
+               "[low, gruff]": ["¿Quem tá aí?","Eu vou... yo voy a ver.","Nada. Ninguém.","¿Quién abrió esta porta?","¿Cadê eles?","Foram embora. Volvemos.","¿Tá me ouvindo? Contesta.","A luz... se fue la luz."]}
+ },
+ "banco de lugares": {
+  "merc_a (España)": {"[low, gruff]": ["He visto algo.","Hay alguien.","En la escalera. En el andén. En las cocheras. En el archivo. En las máquinas. En el pasillo. En los muelles. En el ascensor. En el banco. En la sala. En la habitación. En la puerta."]},
+  "merc_b (España)": {"[low, gruff]": ["Hay alguien.","En la escalera. En el andén. En las cocheras. En el archivo. En las máquinas. En el pasillo. En los muelles. En el ascensor. En el banco. En la sala. En la habitación. En la puerta."]},
+  "merc_c (Argentina)": {"[low, gruff]": ["Escuché algo.","Hay alguien.","En la escalera. En el andén. En las cocheras. En el archivo. En las máquinas. En el pasillo. En los muelles. En el ascensor. En el banco. En la sala. En la habitación. En la puerta."]},
+  "mexicano": {"[low, gruff]": ["Oí algo.","Hay alguien.","En la escalera. En el andén. En las cocheras. En el archivo. En las máquinas. En el pasillo. En los muelles. En el ascensor. En el banco. En la sala. En la habitación. En la puerta."]}
+ },
+ "escena del brasileño": {
+  "brasileño": {"[low, gruff]": ["Oye... ¿cómo se dice... «elevador»?","Isso. El ascensor. Está roto otra vez.","Yo hablo bien español. Muito bem.","En mi tierra ahora hace calor. Aquí... frío do caralho.","Tá bom. Yo subo... por la escada."]},
+  "merc_c (Argentina)": {"[low, gruff]": ["Ascensor, Rony. Ascensor.","Andá por la escalera y no hagas quilombo.","Sí, sí. Un poeta, sos."]}
+ },
+ "chileno": {
+  "chileno": {"[shouting]": ["¡Conchetumadre, nos cayeron!","¡Muérete, weón culiao!","¡Ándate a la chucha!","¡Me dieron, weón!","¡Nos están acribillando!","¡Mataron al Chato!"],
+              "[low, gruff]": ["¿Qué weá fue eso?","Voy a cachar.","No hay nadie, weón.","¿Quién abrió esta puerta?","¿Dónde se metieron estos weones?","Se fueron. Vuelvan.","Contesta, po.","Se cortó la luz."]}
+ },
+ "charlas": {
+  "mexicano": {"[low, gruff]": ["¿Dónde dejo estas cajas, güey?","¿Y tú qué vas a hacer con la lana?","No me gusta este jale."]},
+  "merc_c (Argentina)": {"[low, gruff]": ["Dejalas ahí. Mañana es problema de otro.","Dormir una semana. ¿Y vos?","A mí tampoco. Pero ya estamos acá."]}
+ },
+ "alex extra": {"alex": {"[whispers]": ["Espera. No llego.","Baja el ritmo, Oliver.","Voy contigo, pero más despacio.","Entro contigo."]}}
+}
