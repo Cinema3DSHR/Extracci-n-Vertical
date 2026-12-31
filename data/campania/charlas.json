@@ -1,0 +1,436 @@
+[
+ {
+  "id": "relevo",
+  "l": [
+   [
+    "merc_a",
+    "merc_a.ch_relevo_0"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_relevo_1"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_relevo_2"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_relevo_3"
+   ]
+  ]
+ },
+ {
+  "id": "lista",
+  "l": [
+   [
+    "merc_b",
+    "merc_b.ch_lista_0"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_lista_1"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_lista_2"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_lista_3"
+   ]
+  ]
+ },
+ {
+  "id": "ruidos",
+  "l": [
+   [
+    "merc_b",
+    "merc_b.ch_ruidos_0"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_ruidos_1"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_ruidos_2"
+   ]
+  ]
+ },
+ {
+  "id": "dormir",
+  "l": [
+   [
+    "merc_a",
+    "merc_a.ch_dormir_0"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_dormir_1"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_dormir_2"
+   ]
+  ]
+ },
+ {
+  "id": "puerta",
+  "l": [
+   [
+    "merc_a",
+    "merc_a.ch_puerta_0"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_puerta_1"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_puerta_2"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_puerta_3"
+   ]
+  ]
+ },
+ {
+  "id": "cafe",
+  "l": [
+   [
+    "merc_c",
+    "merc_c.ch_cafe_0"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_cafe_1"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_cafe_2"
+   ]
+  ]
+ },
+ {
+  "id": "ascensor",
+  "l": [
+   [
+    "merc_b",
+    "merc_b.ch_ascensor_0"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_ascensor_1"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_ascensor_2"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_ascensor_3"
+   ]
+  ]
+ },
+ {
+  "id": "cajas",
+  "l": [
+   [
+    "merc_a",
+    "merc_a.ch_cajas_0"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_cajas_1"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_cajas_2"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_cajas_3"
+   ]
+  ],
+  "donde": "cochera,muelle,depósito,archivo,estación"
+ },
+ {
+  "id": "plata",
+  "l": [
+   [
+    "merc_c",
+    "merc_c.ch_plata_0"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_plata_1"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_plata_2"
+   ]
+  ]
+ },
+ {
+  "id": "familia",
+  "l": [
+   [
+    "merc_c",
+    "merc_c.ch_familia_0"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_familia_1"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_familia_2"
+   ]
+  ]
+ },
+ {
+  "id": "jefe",
+  "l": [
+   [
+    "merc_b",
+    "merc_b.ch_jefe_0"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_jefe_1"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_jefe_2"
+   ]
+  ]
+ },
+ {
+  "id": "miedo",
+  "l": [
+   [
+    "merc_c",
+    "merc_c.ch_miedo_0"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_miedo_1"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_miedo_2"
+   ]
+  ]
+ },
+ {
+  "id": "radio",
+  "l": [
+   [
+    "merc_a",
+    "merc_a.ch_radio_0"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_radio_1"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_radio_2"
+   ]
+  ]
+ },
+ {
+  "id": "frio",
+  "l": [
+   [
+    "merc_c",
+    "merc_c.ch_frio_0"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_frio_1"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_frio_2"
+   ]
+  ]
+ },
+ {
+  "id": "cajas_m",
+  "l": [
+   [
+    "merc_m",
+    "merc_m.ch_cajas_m_0"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_cajas_m_1"
+   ]
+  ],
+  "donde": "cochera,muelle,depósito,archivo,estación"
+ },
+ {
+  "id": "lana",
+  "l": [
+   [
+    "merc_m",
+    "merc_m.ch_lana_0"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_lana_1"
+   ],
+   [
+    "merc_m",
+    "merc_m.ch_lana_2"
+   ]
+  ]
+ },
+ {
+  "id": "fantasma",
+  "l": [
+   [
+    "merc_m",
+    "merc_m.ch_fantasma_0"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_fantasma_1"
+   ],
+   [
+    "merc_m",
+    "merc_m.ch_fantasma_2"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_fantasma_3"
+   ]
+  ]
+ },
+ {
+  "id": "tacos",
+  "l": [
+   [
+    "merc_m",
+    "merc_m.ch_tacos_0"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_tacos_1"
+   ],
+   [
+    "merc_m",
+    "merc_m.ch_tacos_2"
+   ]
+  ]
+ },
+ {
+  "id": "tren_h",
+  "l": [
+   [
+    "merc_h",
+    "merc_h.ch_tren_h_0"
+   ],
+   [
+    "merc_b",
+    "merc_b.ch_tren_h_1"
+   ],
+   [
+    "merc_h",
+    "merc_h.ch_tren_h_2"
+   ]
+  ]
+ },
+ {
+  "id": "sueldo_h",
+  "l": [
+   [
+    "merc_h",
+    "merc_h.ch_sueldo_h_0"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_sueldo_h_1"
+   ],
+   [
+    "merc_h",
+    "merc_h.ch_sueldo_h_2"
+   ]
+  ]
+ },
+ {
+  "id": "saudade",
+  "l": [
+   [
+    "merc_r",
+    "merc_r.ch_saudade_0"
+   ],
+   [
+    "merc_a",
+    "merc_a.ch_saudade_1"
+   ],
+   [
+    "merc_r",
+    "merc_r.ch_saudade_2"
+   ]
+  ]
+ },
+ {
+  "id": "mapa_r",
+  "l": [
+   [
+    "merc_r",
+    "merc_r.ch_mapa_r_0"
+   ],
+   [
+    "merc_m",
+    "merc_m.ch_mapa_r_1"
+   ],
+   [
+    "merc_r",
+    "merc_r.ch_mapa_r_2"
+   ]
+  ]
+ },
+ {
+  "id": "escena",
+  "l": [
+   [
+    "merc_r",
+    "merc_r.ch_escena_0"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_escena_1"
+   ],
+   [
+    "merc_r",
+    "merc_r.ch_escena_2"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_escena_3"
+   ],
+   [
+    "merc_r",
+    "merc_r.ch_escena_4"
+   ],
+   [
+    "merc_c",
+    "merc_c.ch_escena_5"
+   ],
+   [
+    "merc_r",
+    "merc_r.ch_escena_6"
+   ],
+   [
+    "merc_r",
+    "merc_r.ch_escena_7"
+   ]
+  ],
+  "donde": "escena"
+ }
+]

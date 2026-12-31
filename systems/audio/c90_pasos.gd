@@ -102,6 +102,8 @@ static func escalera(x: float, z: float, y_ref: float, vz: float, vx := 0.0) -> 
 	for r in rampas:
 		if x >= r[0] and x <= r[2] and z >= r[1] and z <= r[3] and r[6] != r[4]:
 			var t := clampf(((x if r[8] else z) - r[4]) / (r[6] - r[4]), 0.0, 1.0)
+			if absf(r[7] - r[5]) < 0.32 * absf(r[6] - r[4]):                # una rampa suave (la del avión) no es una escalera: se camina como en lo plano
+				continue
 			if absf(lerpf(r[5], r[7], t) - y_ref) < 0.5:
 				var dy: float = (r[7] - r[5]) / (r[6] - r[4]) * (vx if r[8] else vz)
 				return 1 if dy > 0.1 else (-1 if dy < -0.1 else 0)

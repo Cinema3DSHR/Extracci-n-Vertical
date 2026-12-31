@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Graba las voces de data/campania/voces.json con ElevenLabs (la clave la pone el entorno, nunca va acá).
 Uso: grabar.py [--tope N créditos] [prefijo ...]   Sólo graba lo que falta. Cruda → tools/campania/crudas/*.opus; lista → assets/voces/*.ogg
-La radio va ya mezclada en el archivo; los mercenarios van secos (el eco lo pone el juego según el lugar)."""
-import concurrent.futures as cf, json, os, subprocess, sys, time, urllib.request, urllib.error
+La radio va ya mezclada en el archivo; los mercenarios van secos (el eco lo pone el juego según el lugar).
+`grabar.py --remezclar` rehace todos los .ogg desde las crudas (el original), nunca desde otro .ogg. Formato elegido por medición (docs/VOCES_CAMPANIA.md):
+la radio no tiene nada por encima de 7 kHz → 16 kHz q3; las demás, 32 kHz q0. Frases con lugar: comienzo + lugar, se arman acá y el juego recibe la frase entera."""
+import concurrent.futures as cf, zlib, json, os, subprocess, sys, time, urllib.request, urllib.error
 import numpy as np
 A = os.path.dirname(os.path.abspath(__file__)); R = os.path.join(A, '..', '..')
 CR = os.path.join(A, 'crudas'); OUT = os.path.join(R, 'assets', 'voces'); S = 44100
@@ -27,7 +29,7 @@ def filt(x, lo, hi):
     F = np.fft.rfft(x); w = np.fft.rfftfreq(len(x), 1 / S); return np.fft.irfft(F / (1 + (max(lo, 1) / np.maximum(w, 1)) ** 4) ** .5 / (1 + (w / hi) ** 4) ** .5, len(x))
 def recortar(x):
     m = int(.02 * S); e = np.sqrt(np.convolve(x * x, np.ones(m) / m, 'same')); k = np.where(e > max(e.max() * .035, 1e-4))[0]
-    return x[max(0, k[0] - int(.05 * S)):min(len(x), k[-1] + int(.12 * S))] if len(k) else x
+    return x[max(0, k[0] - int(.03 * S)):min(len(x), k[-1] + int(.10 * S))] if len(k) else x
 def nivel(x, r): return x * r / np.sqrt((x[np.abs(x) > np.abs(x).max() * .06] ** 2).mean())
 def radio(x, rng):                # la que aprobó el dueño: voz casi limpia, clic corto, sin interferencias
     d = filt(x, 110, 7000); d /= np.abs(d).max(); r = filt(x, 260, 4300); r /= np.abs(r).max(); m = int(.03 * S); y = r * .8 + d * .3
@@ -37,15 +39,20 @@ def radio(x, rng):                # la que aprobó el dueño: voz casi limpia, c
     a, b = clic(.12, 1250), clic(.16, 900); i = int(.13 * S); o = np.zeros(i + len(y) + len(b) + int(.06 * S)); o[:len(a)] += a; o[i:i + len(y)] += y
     z = filt(rng.normal(size=len(y)), 500, 2600); o[i:i + len(y)] += z / z.std() * .0019; k = i + len(y) + int(.04 * S); o[k:k + len(b)] += b; return o
 def mezclar(clave, v, n):
-    x = recortar(leer(os.path.join(CR, '%s_%d.opus' % (clave, n)))); rng = np.random.default_rng(abs(hash(clave)) % 9999)
+    x = recortar(leer(os.path.join(CR, '%s_%d.opus' % (clave, n)))); rng = np.random.default_rng(abs(zlib.crc32(clave.encode())) % 9999)
     x = radio(x, rng) if v['modo'] == 'radio' else nivel(filt(x, 80, 12000), .17)
     x = np.tanh(x * 1.15); x[-400:] *= np.linspace(1, 0, 400)
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(S), '-ac', '1', '-i', '-', '-ar', '32000', '-c:a', 'libvorbis', '-q:a', '3', os.path.join(OUT, '%s_%d.ogg' % (clave, n))], input=(np.clip(x, -1, 1) * 32767).astype('<i2').tobytes(), check=True); return len(x) / S
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(S), '-ac', '1', '-i', '-', '-ar', '16000' if v['modo'] == 'radio' else '32000', '-c:a', 'libvorbis', '-q:a', '3' if v['modo'] == 'radio' else '0', os.path.join(OUT, '%s_%d.ogg' % (clave, n))], input=(np.clip(x, -1, 1) * 32767).astype('<i2').tobytes(), check=True); return len(x) / S
 if __name__ == '__main__':
+    if '--remezclar' in sys.argv:
+        V = json.load(open(os.path.join(R, 'data', 'campania', 'voces.json')))
+        l = [(c, v, n) for c, v in V.items() for n in range(len(v['textos'])) if os.path.exists(os.path.join(CR, '%s_%d.opus' % (c, n)))]
+        with cf.ThreadPoolExecutor(4) as p: print(len(l), 'frases,', round(sum(p.map(lambda z: mezclar(*z), l)), 1), 's')
+        sys.exit()
     os.makedirs(CR, exist_ok=True); os.makedirs(OUT, exist_ok=True); ar = sys.argv[1:]; tope = 1500
     if '--tope' in ar: k = ar.index('--tope'); tope = int(ar[k + 1]); del ar[k:k + 2]
     V = json.load(open(os.path.join(R, 'data', 'campania', 'voces.json'))); gasto = [0]
-    fa = [(c, v, n) for c, v in V.items() for n in range(len(v['textos'])) if (not ar or any(c.startswith(p) for p in ar)) and not os.path.exists(os.path.join(CR, '%s_%d.opus' % (c, n)))]
+    fa = [(c, v, n) for c, v in V.items() for n in range(len(v['textos'])) if v['modo'] != 'armada' and v['quien'] in VOZ and str(n) not in v.get('de', {}) and (not ar or any(c.startswith(p) for p in ar)) and not os.path.exists(os.path.join(CR, '%s_%d.opus' % (c, n)))]
     def uno(z):
         c, v, n = z
         if gasto[0] >= tope: return

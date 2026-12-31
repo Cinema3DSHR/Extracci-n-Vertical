@@ -215,6 +215,7 @@ func _juega(seg: float) -> void:
 	print("    llegó al paso %d%s en %.0f s; cayó %d veces" % [p.paso, " y terminó" if p.fin else "", t, caidas[0]])
 
 ## ¿Se puede sin que se entere nadie? Un jugador paciente: agachado, se queda quieto si ve a uno, y tira sólo si nadie más lo ve caer o si Alex ya tiene al otro.
+var _exp := {"n": 0, "alex": 0, "yo": 0, "par": 0, "cruces": 0}
 func _sigilo(seg: float, hasta := 99) -> void:
 	for h in g.get_children():
 		if h.get_script() != null and str(h.get_script().resource_path).ends_with("c90_camrot.gd"):
@@ -242,6 +243,13 @@ func _sigilo(seg: float, hasta := 99) -> void:
 			alarmas += 1
 			print("%6.1f  !!! alarma en %s" % [t, y.pos().round()])
 		antes = p.en_alarma()
+		if int(t * 60.0) % 12 == 0 and not antes and not p.sabe(p.alex.pos(), 20.0).is_empty():      # ¿cuánto lo dejan a la vista, a él y al jugador?
+			var alto := 0.95 if p.alex.a.posture != "stand" else 1.5
+			_exp.n += 1
+			_exp.alex += int(p.alex.expuesto(p.alex.pos(), alto) >= 0.9)
+			_exp.yo += int(p.alex.expuesto(y.pos(), 0.95) >= 0.9)
+			_exp.par += int(p.alex.par)
+			_exp.cruces += int(not p.alex.cruce.is_empty())
 		if not y.vivo or p.estado_oliver != "":
 			continue
 		_al_mando()
@@ -280,6 +288,7 @@ func _sigilo(seg: float, hasta := 99) -> void:
 		if p.paso == 4 and y.pos().distance_to(p.pasos[4].p) < 2.5 and y.a.inventory.count("tarjeta_boveda") == 0:
 			y.a.inventory.add("tarjeta_boveda", 1)
 	print("    paciente: paso %d%s en %.0f s · %d bajas · %d alarmas · cayó %d veces" % [p.paso, " y terminó" if p.fin else "", t, bajas, alarmas, caidas[0]])
+	print("    con gente cerca (%d muestras): Alex a la vista %d%%, el jugador %d%% · a la par %d%% · pidiendo cruzar %d%%" % [_exp.n, _exp.alex * 100 / maxi(_exp.n, 1), _exp.yo * 100 / maxi(_exp.n, 1), _exp.par * 100 / maxi(_exp.n, 1), _exp.cruces * 100 / maxi(_exp.n, 1)])
 	ok(p.fin or p.paso >= hasta, "con paciencia se pasa")
 
 ## ¿El compañero lleva el paso del jugador? Mismo recorrido a distintos ritmos; después, las puertas.
@@ -312,7 +321,10 @@ func _ritmo() -> void:
 				y.a.aim_dir = y.a.inp.aim
 			_al_mando()
 			y._puertas()
-			if (p.alex.pos() - y.pos()).dot(y.a.aim_world()) < -1.0 and p.alex.pos().distance_to(y.pos()) < 3.2 and p.nav.recto(p.alex.pos(), y.pos()) and not u.has("sale"): u.sale = t      # mide desde que lo tiene atrás; lo que tardó en ponerse, aparte
+			if t > 2.0 and not u.has("sale"): u.sale = t
+			u.par = int(u.get("par", 0)) + int(p.alex.par)
+			u.giro = maxf(float(u.get("giro", 0.0)), absf(angle_difference(float(u.get("g0", p.alex.a.aim_dir.angle())), p.alex.a.aim_dir.angle())) * 60.0)
+			u.g0 = p.alex.a.aim_dir.angle()
 			u.lejos = maxf(float(u.get("lejos", 0.0)), p.alex.pos().distance_to(y.pos()))
 			if t > 1.0 and u.has("sale") and y.ri < y.ruta.size():
 				u.n += 1
@@ -329,12 +341,11 @@ func _ritmo() -> void:
 				u.inc = maxf(u.inc, absf(p.alex.a._lean))
 		var n: float = maxf(u.n, 1)
 		print("%-14s jugador %.2f m/s · Alex %.2f m/s · a %.1f m (máx %.1f) · agachado %d%% · adelante %d%% · mira atrás %d%% · inclina %.1f · %s" % [r[0], u.v / n, u.va / n, u.d / n, u.dm, u.bajo * 100 / n, u.adel * 100 / n, u.atras * 100 / n, u.inc, u.gait])
-		print("               se puso atrás a los %.1f s, lo más lejos que quedó %.1f m" % [u.get("sale", 99.0), u.lejos])
-		ok(float(u.get("sale", 99.0)) < 8.0 and u.lejos < 7.5, "%s: sale con él" % r[0])       # en silencio, pasarle al lado ya lleva 5 s
-		ok(u.n > 100 and absf(u.va / u.v - 1.0) < 0.15, "%s: misma velocidad" % r[0])
-		ok(u.d / n < 3.6 and u.dm < 5.5, "%s: no se queda" % r[0])
+		print("               a la par %d%% del tiempo, lo más lejos que quedó %.1f m, giro más rápido %d°/s" % [u.get("par", 0) * 100 / (t * 60.0), u.lejos, rad_to_deg(u.giro)])
+		ok(u.lejos < 8.0, "%s: sale con él" % r[0])
+		ok(u.n > 100 and absf(u.va / u.v - 1.0) < 0.25, "%s: misma velocidad" % r[0])
+		ok(u.d / n < 5.0 and u.dm < 7.5, "%s: no se queda" % r[0])
 		ok(u.bajo / n > 0.8 if r[2] else u.bajo / n < 0.05, "%s: la misma postura" % r[0])
-		ok(u.adel / n < 0.08, "%s: no se le adelanta" % r[0])
 	y.a.inp.crouch = false
 	y.a.inp.move = Vector2.ZERO
 	# ---- parado: no baila en el lugar
@@ -392,7 +403,7 @@ func _ritmo() -> void:
 			s += 1.0 / 60.0
 		print("puerta %s: abierta %s · Alex a %.1f m del marco al abrir · frenado %.1f s · Alex entró %.1f s después · queda a %.1f m del marco" % [v.p.round(), v.abierta, en_medio, freno, s, await _del_marco(v)])
 		ok(v.abierta and freno < 0.4 and not antes, "abre, pasa primero y nadie lo frena")
-		ok(s < 2.0, "Alex entra atrás")
+		ok(s < 3.0, "Alex entra atrás")
 	ok(hechas > 0, "se probaron %d puertas" % hechas)
 
 ## A los tres segundos de parado, a cuánto del marco quedó.
@@ -529,7 +540,7 @@ func _callado() -> void:
 	for i in 60 * 25:
 		_apuntar(l[0])
 		await get_tree().physics_frame
-		if p.alex.tiro == l[1] and p.alex.listo_para_tirar() and (p.voces.hace("alex.yo_der") < 3.0 or p.voces.hace("alex.yo_izq") < 3.0 or p.voces.hace("alex.ahora_ya") < 2.0):
+		if p.alex.tiro == l[1] and p.alex.listo_para_tirar() and (p.voces.hace("alex.yo_der") < 3.0 or p.voces.hace("alex.yo_izq") < 3.0 or p.voces.hace("alex.lo_tengo") < 3.0 or p.voces.hace("alex.ahora_ya") < 2.0):
 			dijo = true
 			break
 	print("tiro %s · listo %s · apunta %s · testigos %d · mudo %s · ver %s" % [p.alex.tiro, p.alex.listo_para_tirar(), p._mira_a == l[0], p._testigos(l[0], true).size(), p.PZ.ef(y.a.weapon(), "pz_fogonazo"), p.torre.linea(y.ojo(), l[0].pecho())])

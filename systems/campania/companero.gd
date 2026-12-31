@@ -1,8 +1,9 @@
 extends "res://systems/ai/bot_humano.gd"
-## ALEX. El ritmo lo pone el jugador: camina por sus huellas a su misma velocidad (corre si corre, en silencio si va en silencio, agachado sólo si va agachado) y mira lo que
-## el otro no mira. Parado, no se mueve mientras no estorbe; al entrar a un cuarto toma el costado contrario; se inclina en las esquinas. En las puertas nunca se
-## lo espera: abre el jugador cuando quiere. En silencio no tira por su cuenta: espera el disparo del jugador para bajar al suyo (`tiro`). Con la alarma dada pelea
-## como un operador, pegado al jugador. Cae y se lo levanta; levanta al jugador. Lo que dice lo decide mision.gd. Sin class_name (paquete de código).
+## ALEX, un operador más. El rumbo y el ritmo los pone el jugador, pero no va detrás: donde hay lugar avanza EN PARALELO (`_a_la_par`), de reparo en reparo, por el costado
+## que lo deja menos a la vista; en un pasillo o corriendo, va por las huellas (`_seguir`). SABE dónde está cada mercenario (`m.sabe`), y eso sólo le sirve para esconderse,
+## agacharse y elegir por dónde cruzar: lo que DICE sale de lo que vio de verdad, de frente y sin nada en el medio (`veo`, `_mirar_yo`). Si para juntarse tiene que cruzar
+## delante de alguien, se queda tapado y pide que lo cubran (`cruce`). En silencio no tira por su cuenta: espera el disparo del jugador (`tiro`). Con la alarma dada
+## pelea como un operador, pegado al jugador. Cae y se lo levanta; levanta al jugador. Lo que dice lo decide mision.gd. Sin class_name (paquete de código).
 
 var tiro = null                          ## el mercenario que le toca
 var _ya_tiro := -1.0                     ## s para disparar (el jugador ya tiró)
@@ -57,12 +58,204 @@ func _pensar(dt: float) -> void:
 	_entro_a_otro_lado()
 	if puerta != null and _en_la_puerta(dt):
 		sigue = false
+		par = false
+		return
+	if not cruce.is_empty() and _cruzando(dt):
 		return
 	if anda_el:
-		_seguir()
+		if not _a_la_par(dt):
+			_seguir()
 		return
 	sigue = false
+	par = false
 	_cubrir(dt)
+
+# ------------------------------------------------------------------------------------------------ lo que ve y lo que sabe
+
+const CAMPO := 0.42                      ## coseno de medio campo de visión (65° para cada lado)
+var veo := {}                            ## mercenario → s que hace que lo tiene a la vista, de frente
+var vistos := {}                         ## mercenario → cuándo lo vio por última vez
+func _mirar_yo(dt: float) -> void:
+	var o := ojo()
+	var fw: Vector3 = a.aim_world()
+	for b in m._mercs:
+		var si := false
+		if b.vivo and not b.afuera and absf(b.pos().y - pos().y) < 3.2:
+			var d: Vector3 = b.pecho() - o
+			var l := d.length()
+			si = l < 34.0 and (d / l).dot(fw) > CAMPO and (torre.linea(o, b.pecho()) or torre.linea(o, b.ojo()))
+		if si:
+			veo[b] = float(veo.get(b, 0.0)) + dt
+			if veo[b] > 0.25:                                             # reconocerlo lleva un instante
+				vistos[b] = m.transcurrido
+		else:
+			veo.erase(b)
+
+func lo_vio(b, hace := 6.0) -> bool:
+	return m.transcurrido - float(vistos.get(b, -99.0)) < hace
+
+## ¿Cuánto se lo ve a `p` (pies) desde donde están los que él sabe? 0 = tapado de todos.
+func expuesto(p: Vector3, alto := 1.15, cuantos := 4) -> float:
+	var v := 0.0
+	var l: Array = m.sabe(p, 26.0)
+	for i in mini(l.size(), cuantos):
+		var b = l[i]
+		var o: Vector3 = b.ojo()
+		var d := p + Vector3(0, alto, 0) - o
+		if torre.linea(o, p + Vector3(0, alto, 0)):
+			v += (1.0 if d.normalized().dot(b.a.aim_world()) > 0.25 else 0.35) * clampf(1.6 - d.length() / 22.0, 0.4, 1.4)
+	return v
+
+# ------------------------------------------------------------------------------------------------ a la par, cada uno por su lado
+
+var par := false                         ## avanza en paralelo
+var _par_t := 0.0                        ## s hasta volver a elegir
+var _par_no := 0.0                       ## s sin lugar para ir a la par
+var rumbo := Vector3.ZERO                ## para dónde va el jugador, alisado
+func _a_la_par(dt: float) -> bool:
+	var j = m.yo
+	var w: Vector3 = j.pos()
+	var u: Vector3 = Vector3(j.a.velocity.x, 0, j.a.velocity.z)
+	rumbo = rumbo.lerp(u.normalized(), minf(dt * 2.5, 1.0)) if u.length() > 0.3 else rumbo
+	_par_no -= dt
+	_par_t -= dt
+	var cerca_e: bool = not m.sabe(w, 26.0).is_empty()
+	if _par_no > 0.0 or rumbo.length() < 0.5 or j.a.gait == "run" and not cerca_e or absf(pos().y - w.y) > 0.8 or pos().distance_to(w) > (9.0 if cerca_e else 6.5):
+		par = false
+		return false
+	var r := rumbo.normalized()
+	var falta := pos().distance_to(ancla) if ancla != Vector3.INF else 0.0
+	if not par or ancla == Vector3.INF or _par_t <= 0.0 or falta < 0.5 or (ancla - w).dot(r) < -1.6:
+		_par_t = 1.1
+		var p := _puesto(w + r * 1.6, r, cerca_e)
+		if p == Vector3.INF:                                              # un pasillo: de a uno
+			par = false
+			_par_no = 1.2
+			return false
+		if cerca_e and expuesto(pos()) < 0.4 and _camino_malo(p):         # para ir hasta ahí lo verían: espera tapado
+			if pos().distance_to(w) > 6.0:
+				_pedir_cruce()
+			ancla = pos()
+			_parar()
+		else:
+			ancla = p
+			_ir_t = 0.0
+			_ir(p)
+	par = true
+	sigue = false
+	_ve_a(ancla)
+	_mira_a_la_par(r)
+	return true
+
+## Un puesto para Alex cerca de `c`: abierto del jugador, tapado de los que él sabe, sin cruzarse en la línea de tiro ni meterse en una puerta. INF = no hay lugar.
+func _puesto(c: Vector3, r: Vector3, con_gente: bool) -> Vector3:
+	var j = m.yo
+	var w: Vector3 = j.pos()
+	var fw: Vector3 = j.a.aim_world()
+	var lado := r.cross(Vector3.UP)
+	var am: Array = torre.ambiente(w)
+	var mio := signf((pos() - w).dot(lado))
+	var gente: Array = m.sabe(w, 26.0) if con_gente else []
+	var l := []
+	for i in 18:
+		var p: Vector3 = nav.azar_cerca(c + lado * (2.6 if i % 2 == 0 else -2.6), 2.4 if not con_gente else 3.4)
+		var d := p - w
+		d.y = 0.0
+		var x := d.dot(lado)
+		var y := d.dot(r)
+		if absf(p.y - w.y) > 0.7 or absf(x) < 1.1 or d.length() > 7.5 or y > 4.2 or y < -2.0:
+			continue
+		if d.normalized().dot(fw) > 0.86 or _en_marco(p) or l.any(func(q): return q[1].distance_to(p) < 0.4):
+			continue
+		var v := -absf(absf(x) - 2.8) * 0.5 - absf(y - 0.8) * 0.35 - pos().distance_to(p) * 0.16
+		v += 0.9 if signf(x) == mio else 0.0                              # no cruza de un lado al otro porque sí
+		v += (1.0 - torre.claridad(p)) * 0.8
+		if am[1] >= 0 and torre.ambiente(p) != am:
+			v -= 2.5
+		var n: int = nav.cerca(p)
+		for k in mini(gente.size(), 3):
+			v += nav.cobertura(n, gente[k].pos() - p) * 0.7
+		l.append([v, p])
+	l.sort_custom(func(q, z): return q[0] > z[0])
+	var mejor := Vector3.INF
+	var mv := -1e9
+	for i in mini(l.size(), 5):
+		var p: Vector3 = l[i][1]
+		if not nav.recto(pos(), p):                                       # tiene que llegar caminando casi derecho
+			var cam: PackedVector3Array = nav.camino(pos(), p)
+			var largo := 0.0
+			for k in range(1, cam.size()):
+				largo += cam[k].distance_to(cam[k - 1])
+			if cam.is_empty() or largo > pos().distance_to(p) * 1.5 + 1.5:
+				continue
+		var v: float = l[i][0] - (expuesto(p) * 3.2 if con_gente else 0.0)
+		if v > mv:
+			mv = v
+			mejor = p
+	return mejor
+
+## ¿Cruza por donde alguien lo tendría de frente?
+func _camino_malo(p: Vector3) -> bool:
+	var cam: PackedVector3Array = nav.camino(pos(), p)
+	var de := pos()
+	var malo := 0
+	for q in cam:
+		if q.distance_to(de) < 1.4:
+			continue
+		de = q
+		if expuesto(q, 1.15, 3) >= 0.9:
+			malo += 1
+	return malo > 0
+
+func _mira_a_la_par(r: Vector3) -> void:
+	var de: Vector3 = m.amenaza()
+	if de != Vector3.INF:
+		_fija = de + Vector3(0, 1.2, 0)
+		return
+	_atras_t -= 0.2
+	var w: Vector3 = m.yo.pos()
+	var s := signf((pos() - w).dot(r.cross(Vector3.UP)))
+	if _atras_t < 0.0:                                                    # un vistazo atrás, cada tanto
+		_fija = pos() - r * 5.0 + r.cross(Vector3.UP) * s * 2.0 + Vector3(0, 1.2, 0)
+		if _atras_t < -1.2:
+			_atras_t = randf_range(7.0, 12.0)
+	else:
+		_fija = pos() + r.rotated(Vector3.UP, -0.42 * s) * 7.0 + Vector3(0, 1.2, 0)      # adelante y hacia afuera: su mitad
+
+## Quedó lejos y para juntarse lo verían: pide que lo cubran y espera a que miren para allá, o a que el otro no mire.
+var cruce := {}                          ## {t, ok}
+func _pedir_cruce() -> void:
+	if cruce.is_empty() and m.pide_cruce():
+		cruce = {"t": m.transcurrido, "ok": false}
+
+func _cruzando(_dt: float) -> bool:
+	var w: Vector3 = m.yo.pos()
+	var d := pos().distance_to(w)
+	var t: float = m.transcurrido - float(cruce.t)
+	if d < 3.2 or t > 16.0 or absf(pos().y - w.y) > 1.5:
+		cruce = {}
+		ancla = Vector3.INF
+		return false
+	sigue = false
+	par = false
+	if not cruce.ok:
+		_parar()
+		ancla = pos()
+		var de: Vector3 = m.amenaza()
+		_fija = (de if de != Vector3.INF else w) + Vector3(0, 1.2, 0)
+		if t > 1.2 and m.cubre_cruce() or t > 7.0:
+			cruce.ok = true
+			var p: Vector3 = _puesto(w, rumbo.normalized() if rumbo.length() > 0.5 else m.yo.a.aim_world(), true)
+			cruce.p = p if p != Vector3.INF else nav.al_lado(w, 2.0)
+			_ir_t = 0.0
+		return true
+	_ve_a(cruce.p)
+	if pos().distance_to(cruce.p) < 0.8:
+		ancla = cruce.p
+		cruce = {}
+		return false
+	_fija = cruce.p + Vector3(0, 1.2, 0)
+	return true
 
 # ------------------------------------------------------------------------------------------------ el ritmo lo pone el jugador
 
@@ -180,9 +373,18 @@ func _cubrir(dt: float) -> void:
 	var u := pos() - w
 	u.y = 0.0
 	var lo_ve: bool = torre.linea(ojo(), j.ojo())
-	var estorba: bool = not lo_ve or d < 0.85 or d > 4.2 or absf(pos().y - w.y) > 1.2 or d > 0.1 and d < 6.0 and u.normalized().dot(j.a.aim_world()) > 0.72
+	var hay: bool = not m.sabe(pos(), 24.0).is_empty()
+	var estorba: bool = not lo_ve and not hay or d < 0.85 or d > (7.0 if hay else 5.2) or absf(pos().y - w.y) > 1.2 or d > 0.1 and d < 6.0 and u.normalized().dot(j.a.aim_world()) > 0.72
+	_ves_t -= dt
+	if hay and _ves_t <= 0.0 and pos().distance_to(ancla if ancla != Vector3.INF else pos()) < 0.7:      # parado, se tapa: si lo tienen a tiro de vista, busca otro lugar
+		_ves_t = 2.4
+		if expuesto(pos()) >= 0.9:
+			var p := _puesto(w, j.a.aim_world(), true)
+			if p != Vector3.INF and expuesto(p) < expuesto(pos()) - 0.4:
+				ancla = p
+				_ir_t = 0.0
 	var marco := ancla == Vector3.INF and (_en_marco(pos()) or _otro_ambiente(w))      # el jugador frenó apenas pasó la puerta: ni en el marco ni del otro lado
-	if ancla == Vector3.INF or ancla.distance_to(w) > 4.6 or estorba and pos().distance_to(ancla) < 0.7:
+	if ancla == Vector3.INF or ancla.distance_to(w) > (7.6 if hay else 5.6) or estorba and pos().distance_to(ancla) < 0.7:
 		if estorba or marco:
 			_elegir_ancla()
 		else:
@@ -191,6 +393,7 @@ func _cubrir(dt: float) -> void:
 	_ve_a(ancla)
 	_mirar_sector(dt)
 
+var _ves_t := 0.0
 func _otro_ambiente(w: Vector3) -> bool:
 	var x: Array = torre.ambiente(pos())
 	var y: Array = torre.ambiente(w)
@@ -247,6 +450,12 @@ func _elegir_ancla() -> void:
 	var va: Vector3 = j.a.velocity
 	va.y = 0.0
 	var de: Vector3 = m.amenaza()
+	if not m.sabe(w, 24.0).is_empty():                                    # sabe que hay gente: primero, un lugar tapado
+		var q := _puesto(w, fw, true)
+		if q != Vector3.INF:
+			ancla = q
+			_ir_t = 0.0
+			return
 	var mejor := Vector3.INF
 	var mv := -1e9
 	var am: Array = torre.ambiente(w)
@@ -434,6 +643,8 @@ func _paso() -> float:
 		return -1.0
 	if lleva != Vector3.INF:
 		return 3.4
+	if not cruce.is_empty():
+		return 3.3 if cruce.ok else 0.0
 	var falta := 0.0
 	var q := pos()
 	for k in range(ri, ruta.size()):
@@ -445,7 +656,11 @@ func _paso() -> float:
 		if de_mas < 1.0:                                                  # a su lado: el paso del jugador, apenas corregido
 			return maxf(v * (1.0 + clampf(de_mas * 0.5, -0.6, 0.2)), 0.0)
 		return minf(v * 1.2 + (de_mas - 1.0) * 2.2, maxf(v * 1.45, 3.2) + 1.2)
-	return clampf(falta * 2.2, 0.7, 3.4 if puerta != null or falta > 2.5 else 2.2)
+	if par:                                                               # a la par: su paso, y un poco más si quedó atrás
+		var v: float = Vector2(m.yo.a.velocity.x, m.yo.a.velocity.z).length()
+		var atras: float = (m.yo.pos() - pos()).dot(rumbo.normalized())
+		return minf(clampf(v * (1.0 + clampf(atras * 0.4, -0.45, 0.6)) + maxf(falta - 2.5, 0.0) * 0.3, 0.6, maxf(v * 1.3, 1.3) + 0.25 + clampf(atras - 2.0, 0.0, 2.5) * 0.7), maxf(falta * 1.6, 0.4))
+	return clampf(falta * 1.8, 0.5, 3.4 if puerta != null or falta > 2.5 else 2.2)
 
 func tick(dt: float) -> void:
 	if caido:
@@ -453,11 +668,19 @@ func tick(dt: float) -> void:
 		a.inp.fire = false
 		return
 	_pisadas(dt)
-	a.ritmo = _paso()
+	_mira_t2 -= dt
+	if _mira_t2 <= 0.0:
+		_mira_t2 = 0.15
+		_mirar_yo(0.15)
+		_agacho()
+	var v := _paso()
+	_rit = v if v < 0.0 or _rit < 0.0 else move_toward(_rit, v, dt * ((6.0 if m.yo.a.gait == "run" else 3.6) if v > _rit else 5.0))      # arranca y frena de a poco
+	a.ritmo = _rit
 	a.ritmo_bajo = m.yo.a.gait == "sneak" and a.ritmo < 1.6 and not m.en_alarma()
 	super.tick(dt)
+	_sereno(dt)
 	if not m.en_alarma():
-		a.inp.crouch = _bajo and pos().distance_to(m.yo.pos()) < 5.5
+		a.inp.crouch = _bajo and pos().distance_to(m.yo.pos()) < 7.5 or _tapo
 		a.inp.fire = false
 		a.apunta_mira = move_toward(a.apunta_mira, 1.0 if tiro != null else 0.0, dt * 3.0)
 		if _fija != Vector3.INF:
@@ -468,12 +691,57 @@ func tick(dt: float) -> void:
 		if _ya_tiro < 0.0:
 			_un_tiro()
 
+# ------------------------------------------------------------------------------------------------ sereno: ni giros de golpe ni pasos cortados
+
+var _mira_t2 := 0.0
+var _rit := 0.0
+var _tapo := false                       ## se agachó él, porque de pie lo verían
+var _ym := 0.0                           ## hacia dónde mira, alisado (rad), y a qué velocidad gira
+var _yv := 0.0
+var _mv := Vector2.ZERO
+func _agacho() -> void:
+	if m.en_alarma() or not cruce.is_empty() and cruce.ok or m.yo.a.gait == "run":
+		_tapo = false
+		return
+	var de_pie := expuesto(pos(), 1.6, 3)
+	if _tapo:
+		_tapo = de_pie > 0.2 or a.velocity.length() < 0.4 and not m.sabe(pos(), 16.0).is_empty()
+	else:
+		_tapo = de_pie >= 0.9 and expuesto(pos(), 0.95, 3) < de_pie - 0.3 or a.velocity.length() < 0.3 and de_pie >= 0.6
+
+func _sereno(dt: float) -> void:
+	var q: Vector2 = a.inp.aim
+	if q.length() > 0.2:
+		var va: float = a.aim_dir.angle()
+		if absf(angle_difference(_ym, va)) > 0.7:                         # otro lo giró (un tiro, una puerta): sigue desde ahí
+			_ym = va
+			_yv = 0.0
+		var apuro := 14.0 if m.en_alarma() or tiro != null else 6.5       # resorte amortiguado: arranca suave, llega sin pasarse
+		var e := angle_difference(_ym, q.angle())
+		_yv += (e * apuro * apuro - 2.0 * apuro * _yv) * dt
+		_yv = clampf(_yv, -5.5, 5.5) if apuro > 10.0 else clampf(_yv, -2.6, 2.6)
+		_ym = wrapf(_ym + _yv * dt, -PI, PI)
+		a.inp.aim = Vector2.from_angle(_ym)
+	var mv: Vector2 = a.inp.move
+	_mv = _mv.lerp(mv, 1.0 - exp(-dt * (16.0 if m.en_alarma() else 9.0))) if mv.length() > 0.05 else Vector2.ZERO
+	if mv.length() > 0.05 and _mv.length() > 0.05:
+		a.inp.move = _mv.normalized() * mv.length()
+
 ## El suyo: una bala, a la cabeza. Si algo se le cruzó en el medio, no tira.
+var _insiste := 0.0                      ## s que lleva buscando el tiro
 func _un_tiro() -> void:
 	var b = tiro
+	if b != null and b.vivo and not b.afuera and _insiste < 1.6 and not torre.linea(ojo(), b.pecho()):      # el jugador se adelantó: improvisa mientras se pueda
+		_insiste += 0.12
+		_ya_tiro = 0.12
+		return
+	var tarde := _insiste > 0.2
+	_insiste = 0.0
 	tiro = null
 	if b == null or not b.vivo or not torre.linea(ojo(), b.pecho()):
 		return
+	if tarde:
+		m.improviso()
 	var w = a.weapon()
 	if w == null:
 		return

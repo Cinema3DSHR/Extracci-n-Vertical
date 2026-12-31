@@ -142,7 +142,9 @@
   "modo": "radio",
   "textos": [
    "Te cubro.",
-   "Te cubro. Ponte ahí."
+   "Te cubro. Ponte ahí.",
+   "Te cubro. Estoy listo.",
+   "Cruza. Yo miro."
   ]
  },
  "oliver.listo_puerta": {
@@ -1009,7 +1011,8 @@
   "modo": "guardia",
   "textos": [
    "Sector tranquilo.",
-   "Ojos abiertos."
+   "Ojos abiertos.",
+   "Aquí no se mueve ni el polvo."
   ]
  },
  "merc_b.rutina": {
@@ -1017,7 +1020,8 @@
   "modo": "guardia",
   "textos": [
    "Qué frío hace aquí abajo.",
-   "No me gusta este sitio."
+   "No me gusta este sitio.",
+   "Me duelen los pies."
   ]
  },
  "merc_c.rutina": {
@@ -1025,7 +1029,9 @@
   "modo": "guardia",
   "textos": [
    "Otra noche más.",
-   "Cuatro horas todavía..."
+   "Cuatro horas todavía...",
+   "Qué noche larga, viejo.",
+   "Me muero por un café."
   ]
  },
  "merc_a.pregunta": {
@@ -1074,21 +1080,24 @@
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "¡Se ha ido la luz! ¡Linternas!"
+   "¡Se ha ido la luz! ¡Linternas!",
+   "Han cortado la corriente. Atentos."
   ]
  },
  "merc_b.sin_luz": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "¿Qué pasa con la luz?"
+   "¿Qué pasa con la luz?",
+   "No me gusta esto. No veo nada."
   ]
  },
  "merc_c.sin_luz": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "Otra vez la luz. Voy a mirar."
+   "Otra vez la luz. Voy a mirar.",
+   "Se cortó la luz. ¿Qué pasó?"
   ]
  },
  "merc_a.oye": {
@@ -1096,7 +1105,9 @@
   "modo": "guardia",
   "textos": [
    "¿Quién anda ahí?",
-   "¿Qué ha sido eso?"
+   "¿Qué ha sido eso?",
+   "Silencio. He oído pasos.",
+   "Eso no ha sido el viento."
   ]
  },
  "merc_b.oye": {
@@ -1104,7 +1115,9 @@
   "modo": "guardia",
   "textos": [
    "¿Hay alguien ahí?",
-   "He oído algo."
+   "He oído algo.",
+   "Eh... ¿eres tú?",
+   "¿Has oído eso o me lo invento?"
   ]
  },
  "merc_c.oye": {
@@ -1112,133 +1125,158 @@
   "modo": "guardia",
   "textos": [
    "¿Eh? ¿Quién es?",
-   "¿Lo has oído?"
+   "¿Lo has oído?",
+   "¿Quién anda ahí?",
+   "Pará. ¿Escuchaste eso?"
   ]
  },
  "merc_a.va": {
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "Voy a comprobarlo."
+   "Voy a comprobarlo.",
+   "Voy yo. Tú cubre la puerta."
   ]
  },
  "merc_b.va": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "Voy a ver..."
+   "Voy a ver...",
+   "Seguro que no es nada... Voy."
   ]
  },
  "merc_c.va": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "Quédate aquí. Voy a mirar."
+   "Quédate aquí. Voy a mirar.",
+   "Voy a ver qué fue.",
+   "Bancame acá. Ya vuelvo."
   ]
  },
  "merc_a.nada": {
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "Nada. Falsa alarma."
+   "Nada. Falsa alarma.",
+   "Despejado. Vuelvo a mi puesto.",
+   "Nadie. Este edificio cruje solo."
   ]
  },
  "merc_b.nada": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "Aquí no hay nadie."
+   "Aquí no hay nadie.",
+   "Nada. Me estoy volviendo loco.",
+   "Vale. No hay nadie. Menos mal."
   ]
  },
  "merc_c.nada": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "Sería una rata."
+   "Sería una rata.",
+   "No hay nadie. Ya veo cosas.",
+   "Nada, che. Falsa alarma."
   ]
  },
  "merc_a.puerta": {
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "Esta puerta estaba cerrada."
+   "Esta puerta estaba cerrada.",
+   "Alguien ha pasado por aquí."
   ]
  },
  "merc_b.puerta": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "¿Quién ha dejado esto abierto?"
+   "¿Quién ha dejado esto abierto?",
+   "Eh, ¿esta puerta no iba cerrada?"
   ]
  },
  "merc_c.puerta": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "Yo cerré esta puerta."
+   "Yo cerré esta puerta.",
+   "¿Quién dejó esta puerta abierta?"
   ]
  },
  "merc_a.cuerpo": {
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "¡Hombre caído! ¡Todos aquí!"
+   "¡Hombre caído! ¡Todos aquí!",
+   "¡Aquí hay un muerto! ¡Alarma!"
   ]
  },
  "merc_b.cuerpo": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "¡Está muerto! ¡Está muerto!"
+   "¡Está muerto! ¡Está muerto!",
+   "¡Dios! ¡Lo han matado!"
   ]
  },
  "merc_c.cuerpo": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "¡Tenemos una baja!"
+   "¡Tenemos una baja!",
+   "¡Lo mataron! ¡Vengan, lo mataron!"
   ]
  },
  "merc_a.sin_respuesta": {
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "Puesto tres, contesta."
+   "Puesto tres, contesta.",
+   "Repito: contesta. ¿Dónde estás?"
   ]
  },
  "merc_b.sin_respuesta": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "¿Me oyes? Contesta, por favor."
+   "¿Me oyes? Contesta, por favor.",
+   "Oye... no tiene gracia. ¿Dónde te has metido?"
   ]
  },
  "merc_c.sin_respuesta": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "Contesta, hombre. No estoy para bromas."
+   "Contesta, hombre. No estoy para bromas.",
+   "Che, contestá. ¿Me escuchás?"
   ]
  },
  "merc_a.descubre": {
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "¡Intrusos! ¡Fuego!"
+   "¡Intrusos! ¡Fuego!",
+   "¡Ahí están! ¡A por ellos!"
   ]
  },
  "merc_b.descubre": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "¡Están aquí! ¡Están aquí!"
+   "¡Están aquí! ¡Están aquí!",
+   "¡Los veo! ¡Los veo!"
   ]
  },
  "merc_c.descubre": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "¡Contacto! ¡Disparad!"
+   "¡Contacto! ¡Disparad!",
+   "¿Qué hacen acá estos hijos de puta?",
+   "¡Están acá! ¡Tiren!"
   ]
  },
  "merc_a.combate": {
@@ -1269,63 +1307,74 @@
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "¡Me han dado!"
+   "¡Me han dado!",
+   "¡Joder! ¡Me ha dado!"
   ]
  },
  "merc_b.herido": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "¡Ah! ¡Estoy herido!"
+   "¡Ah! ¡Estoy herido!",
+   "¡Me desangro! ¡Ayuda!"
   ]
  },
  "merc_c.herido": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "¡Me han alcanzado!"
+   "¡Me han alcanzado!",
+   "¡Me dieron, la puta madre!"
   ]
  },
  "merc_a.busca": {
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "Tienen que estar cerca. Buscad."
+   "Tienen que estar cerca. Buscad.",
+   "Separaos. Mirad cada rincón.",
+   "Sé que estás ahí."
   ]
  },
  "merc_b.busca": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "¿Dónde se han metido?"
+   "¿Dónde se han metido?",
+   "Estaba aquí hace un momento..."
   ]
  },
  "merc_c.busca": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "Revisa detrás de los coches."
+   "Revisa detrás de los coches.",
+   "Se escondió. Busquen bien.",
+   "Salí, dale. No te va a doler."
   ]
  },
  "merc_a.desiste": {
   "quien": "merc_a",
   "modo": "guardia",
   "textos": [
-   "Volved a los puestos."
+   "Volved a los puestos.",
+   "Se han esfumado. Doblad la guardia."
   ]
  },
  "merc_b.desiste": {
   "quien": "merc_b",
   "modo": "guardia",
   "textos": [
-   "Se han ido... creo."
+   "Se han ido... creo.",
+   "No están. Vuelvo, ¿vale?"
   ]
  },
  "merc_c.desiste": {
   "quien": "merc_c",
   "modo": "guardia",
   "textos": [
-   "Aquí no hay nadie. Vuelvo."
+   "Aquí no hay nadie. Vuelvo.",
+   "Los perdimos. Cada uno a su puesto."
   ]
  },
  "merc_a.charla1": {
@@ -1368,6 +1417,2129 @@
   "modo": "guardia",
   "textos": [
    "Mañana cobramos y adiós."
+  ]
+ },
+ "alex.esperame": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Espérame. Vas muy rápido.",
+   "Más despacio.",
+   "Espera. No llego.",
+   "Afloja un poco. No te sigo."
+  ]
+ },
+ "alex.voy_lento": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Voy contigo, pero más despacio.",
+   "Baja el ritmo, Oliver.",
+   "Con calma. Que no nos oigan."
+  ]
+ },
+ "alex.contigo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Estoy contigo. Tú mandas.",
+   "Ya estoy. Sigue.",
+   "Juntos otra vez. Vamos."
+  ],
+  "de": {
+   "0": "alex.seguimos_2"
+  }
+ },
+ "alex.cubrime": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Estoy lejos. Cúbreme, me junto.",
+   "Desde aquí me ven. Cúbreme y cruzo.",
+   "Cúbreme. Voy hacia ti."
+  ]
+ },
+ "alex.voy": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Voy.",
+   "Cruzo.",
+   "Me muevo. Ahora."
+  ]
+ },
+ "alex.me_oculto": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Me oculto.",
+   "Me quedo aquí. No me ven.",
+   "A cubierto. Tú también."
+  ]
+ },
+ "alex.detecto": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Detecto actividad al frente.",
+   "Movimiento al frente. Uno.",
+   "Tengo a uno. No nos ha visto."
+  ]
+ },
+ "alex.veo_dos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Dos al frente.",
+   "Son dos. Al frente.",
+   "Dos. Los tengo a la vista."
+  ],
+  "de": {
+   "0": "alex.veo_varios_0"
+  }
+ },
+ "alex.veo_tres": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Tres al frente. Quieto.",
+   "Son tres. Con calma."
+  ]
+ },
+ "alex.veo_muchos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Son varios. Espera.",
+   "Más de uno. Con calma."
+  ],
+  "de": {
+   "0": "alex.veo_varios_1",
+   "1": "alex.veo_varios_2"
+  }
+ },
+ "alex.no_solos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Espera. No creo que estén solos.",
+   "Mantén. Aquí falta alguien.",
+   "No me cierra. Esperemos un poco.",
+   "Demasiado tranquilos... Tiene que haber otro."
+  ]
+ },
+ "alex.puerta_frente": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Puerta al frente.",
+   "Puerta. Está cerrada.",
+   "Cuidado con esa puerta."
+  ]
+ },
+ "alex.se_oyen": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Se oyen voces.",
+   "Están hablando. Al otro lado.",
+   "Voces. Detrás de esa puerta."
+  ],
+  "de": {
+   "0": "alex.hay_alguien_1"
+  }
+ },
+ "alex.entramos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¿Entramos o lo dejamos?",
+   "¿Qué hacemos? ¿Entramos?"
+  ]
+ },
+ "alex.entro_contigo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Entro contigo.",
+   "Vale. Entro detrás y voy al otro lado."
+  ]
+ },
+ "alex.lo_dejamos": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Vale. Lo dejamos.",
+   "Mejor. Seguimos."
+  ]
+ },
+ "alex.izq_o_der": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "¿Izquierda o derecha?",
+   "Dos. Elige el tuyo.",
+   "¿Cuál quieres?"
+  ]
+ },
+ "alex.yo_el_otro": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Vale. Yo, el otro.",
+   "Bien. El otro es mío."
+  ]
+ },
+ "alex.un_segundo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Dame un segundo. No lo tengo.",
+   "Espera. No tengo ángulo.",
+   "Todavía no. Me acomodo."
+  ]
+ },
+ "alex.lo_tengo": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Lo tengo. A tu disparo.",
+   "Listo. Cuando dispares, disparo.",
+   "Estoy preparado. Tú primero."
+  ]
+ },
+ "alex.listo_ejecutar": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Estoy listo para ejecutar. Tú decides.",
+   "Lo tengo en la mira. Es tuyo si quieres.",
+   "Preparado. A tu señal."
+  ]
+ },
+ "alex.improvise": {
+  "quien": "alex",
+  "modo": "radio",
+  "textos": [
+   "Te has adelantado. Tuve que improvisar.",
+   "La próxima, espérame.",
+   "Por los pelos. Avísame antes."
+  ]
+ },
+ "oliver.tomo_izq": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Tomo el de la izquierda.",
+   "El de la izquierda es mío."
+  ]
+ },
+ "oliver.tomo_der": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Tomo el de la derecha.",
+   "El de la derecha es mío."
+  ]
+ },
+ "oliver.entramos": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Entramos.",
+   "Entramos. Conmigo."
+  ]
+ },
+ "oliver.lo_dejamos": {
+  "quien": "oliver",
+  "modo": "radio",
+  "textos": [
+   "Lo dejamos. Seguimos.",
+   "No. Seguimos de largo."
+  ]
+ },
+ "merc_a.tiros": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Eso ha sido un disparo!"
+  ]
+ },
+ "merc_b.tiros": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Disparos! ¡Han disparado!"
+  ]
+ },
+ "merc_c.tiros": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Eso fue un tiro!"
+  ]
+ },
+ "merc_a.perdio": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Lo he perdido!",
+   "¿Dónde se ha metido?"
+  ]
+ },
+ "merc_b.perdio": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Ya no lo veo!"
+  ]
+ },
+ "merc_c.perdio": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Lo perdí! ¡Se movió!"
+  ]
+ },
+ "merc_a.grita": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Rodeadlos!",
+   "¡Por la derecha!",
+   "¡Tú, por el otro lado!",
+   "¡No lo dejéis respirar!"
+  ],
+  "de": {
+   "0": "merc_a.combate_0",
+   "1": "merc_a.combate_1"
+  }
+ },
+ "merc_b.grita": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Cubridme!",
+   "¡Cubridme, que avanzo!",
+   "¡Se mueve! ¡Se mueve!"
+  ],
+  "de": {
+   "0": "merc_b.combate_0"
+  }
+ },
+ "merc_c.grita": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Fuego de cobertura!",
+   "¡Rodéenlo!",
+   "¡Cubrime, que voy!",
+   "¡Que no se escape!"
+  ],
+  "de": {
+   "0": "merc_c.combate_1"
+  }
+ },
+ "merc_a.insulto": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Vete a tomar por culo!",
+   "¡Hijo de la gran puta!",
+   "¡Sal de ahí, cobarde!",
+   "¡Te voy a reventar, cabrón!"
+  ]
+ },
+ "merc_b.insulto": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Que te follen!",
+   "¡Muérete, cabrón!",
+   "¡Me cago en tu puta madre!",
+   "¡Gilipollas, te has equivocado de sitio!"
+  ]
+ },
+ "merc_c.insulto": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡La concha de tu madre!",
+   "¡Andate a la mierda!",
+   "¡Morite, hijo de puta!",
+   "¡Vení, cagón, vení!",
+   "¡Te voy a cagar a tiros, forro!"
+  ]
+ },
+ "merc_a.suerte": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Hoy no es tu día de suerte, cabrón!"
+  ]
+ },
+ "merc_b.suerte": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Te pillé, desgraciado!"
+  ]
+ },
+ "merc_c.suerte": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Hoy no es tu día, papá!"
+  ]
+ },
+ "merc_a.acribillan": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Nos están acribillando!",
+   "¡Nos están cazando uno a uno!"
+  ]
+ },
+ "merc_b.acribillan": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Nos ha caído el diablo encima!",
+   "¡No puedo asomarme, joder!"
+  ]
+ },
+ "merc_c.acribillan": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Nos están cagando a tiros!",
+   "¡Nos cayó el diablo, boludo!"
+  ]
+ },
+ "merc_a.cae_uno": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Ha caído uno de los nuestros!",
+   "¡Hombre abatido!"
+  ]
+ },
+ "merc_b.cae_uno": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡Ha caído uno! ¡Ha caído uno!",
+   "¡Lo han matado delante de mí!"
+  ]
+ },
+ "merc_c.cae_uno": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Cayó uno! ¡Cayó uno!",
+   "¡Lo mataron, loco, lo mataron!"
+  ]
+ },
+ "merc_a.cae_pelado": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¡Han matado al Pelado!"
+  ]
+ },
+ "merc_b.cae_pelado": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡El Pelado! ¡Se han cargado al Pelado!"
+  ]
+ },
+ "merc_c.cae_rubio": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¡Mataron al Rubio!"
+  ]
+ },
+ "merc_b.cae_rubio": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¡No, el Rubio no! ¡Lo han matado!"
+  ]
+ },
+ "merc_m.rutina": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Pinche frío.",
+   "Puro silencio. No me gusta.",
+   "Ya merito amanece."
+  ]
+ },
+ "merc_m.pregunta": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Oye, güey, ¿a qué hora nos relevan?"
+  ]
+ },
+ "merc_m.respuesta": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Sepa la chingada."
+  ]
+ },
+ "merc_m.oye": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¿Qué fue eso?",
+   "¿Quién anda ahí?",
+   "Shh... ¿oíste, güey?"
+  ]
+ },
+ "merc_m.va": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Voy a ver.",
+   "Aguántame. Voy a checar."
+  ]
+ },
+ "merc_m.nada": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "No hay nadie, güey.",
+   "Nada. Puro susto."
+  ]
+ },
+ "merc_m.puerta": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Alguien abrió esta puerta."
+  ]
+ },
+ "merc_m.sin_luz": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Se fue la luz, güey."
+  ]
+ },
+ "merc_m.cuerpo": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Lo mataron! ¡Vengan, cabrones!"
+  ]
+ },
+ "merc_m.sin_respuesta": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¿Me copias? Contesta, güey."
+  ]
+ },
+ "merc_m.descubre": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡No mames, nos cayeron!",
+   "¡Ya te vi, güey!"
+  ]
+ },
+ "merc_m.herido": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡A la verga, me dieron!"
+  ]
+ },
+ "merc_m.busca": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¿Dónde se metieron estos cabrones?",
+   "Sal, cabrón. No te escondas."
+  ]
+ },
+ "merc_m.desiste": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Ya se fueron. A sus puestos."
+  ]
+ },
+ "merc_m.tiros": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Eso fue un balazo!"
+  ]
+ },
+ "merc_m.perdio": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Se me peló! ¡Ya no lo veo!"
+  ]
+ },
+ "merc_m.grita": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Órale, cabrones, por allá!",
+   "¡Cúbreme, güey!",
+   "¡Que no se pele!"
+  ]
+ },
+ "merc_m.insulto": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Chinga tu puta madre, cabrón!",
+   "¡Muérete, vato culero!",
+   "¡Órale, hijo de la chingada!",
+   "¡Asómate, puto!"
+  ]
+ },
+ "merc_m.suerte": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Hoy no es tu día de suerte, cabrón!"
+  ]
+ },
+ "merc_m.acribillan": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Nos cayó el diablo, güey!",
+   "¡Nos están acribillando!"
+  ]
+ },
+ "merc_m.cae_uno": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Ya cayó uno! ¡Ya cayó uno!",
+   "¡Le dieron, güey, le dieron!"
+  ]
+ },
+ "merc_m.cae_pelado": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¡Mataron al Pelado!"
+  ]
+ },
+ "merc_r.rutina": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Que noite longa...",
+   "Muito quieto isto. Muito quieto.",
+   "Aquí... frío do caralho."
+  ]
+ },
+ "merc_r.pregunta": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¿A qué hora... como se diz... el cambio?"
+  ]
+ },
+ "merc_r.respuesta": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Não sei. Nadie me fala nada."
+  ]
+ },
+ "merc_r.oye": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¿Quem tá aí?",
+   "¿Escutou isso?",
+   "Alguém... alguien anda por ahí."
+  ]
+ },
+ "merc_r.va": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Eu vou... yo voy a ver.",
+   "Fica aí. Ya vuelvo."
+  ]
+ },
+ "merc_r.nada": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Nada. Ninguém.",
+   "Era nada. Um rato... una rata."
+  ]
+ },
+ "merc_r.puerta": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¿Quién abrió esta porta?"
+  ]
+ },
+ "merc_r.sin_luz": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "A luz... se fue la luz."
+  ]
+ },
+ "merc_r.cuerpo": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Tá morto! ¡Vengan, tá morto!"
+  ]
+ },
+ "merc_r.sin_respuesta": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¿Tá me ouvindo? Contesta."
+  ]
+ },
+ "merc_r.descubre": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Filho da puta! ¡Aquí, aquí!",
+   "¡Tão aqui! ¡Atira!"
+  ]
+ },
+ "merc_r.herido": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Caralho! ¡Me acertaram!"
+  ]
+ },
+ "merc_r.busca": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¿Cadê eles?",
+   "Aparece, vai. No te hago nada."
+  ]
+ },
+ "merc_r.desiste": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Foram embora. Volvemos."
+  ]
+ },
+ "merc_r.tiros": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Tiro! ¡Eso fue tiro!"
+  ]
+ },
+ "merc_r.perdio": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Sumiu! ¡No lo veo!"
+  ]
+ },
+ "merc_r.grita": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Vai, vai! ¡Por el otro lado!",
+   "¡Me cobre! ¡Cúbreme!"
+  ]
+ },
+ "merc_r.insulto": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Vai tomar no cu!",
+   "¡Morre, desgraçado!",
+   "¡Seu filho da puta!"
+  ]
+ },
+ "merc_r.suerte": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Hoje não é teu dia, parceiro!"
+  ]
+ },
+ "merc_r.acribillan": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Nos van a matar a todos, porra!"
+  ]
+ },
+ "merc_r.cae_uno": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Caiu um! ¡Caiu um!"
+  ]
+ },
+ "merc_r.cae_pelado": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¡Mataram o Pelado!"
+  ]
+ },
+ "merc_h.rutina": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "Qué fome esta pega.",
+   "Estoy cagado de frío."
+  ]
+ },
+ "merc_h.pregunta": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¿A qué hora nos cambian, po?"
+  ]
+ },
+ "merc_h.respuesta": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "Ni idea, compadre."
+  ]
+ },
+ "merc_h.oye": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¿Qué fue eso?",
+   "¿Quién anda ahí, po?",
+   "¿Cachaste ese ruido?"
+  ]
+ },
+ "merc_h.va": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "Voy a cachar.",
+   "Espérate. Voy al tiro."
+  ]
+ },
+ "merc_h.nada": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "No hay nadie, po.",
+   "Nada. Puro susto."
+  ]
+ },
+ "merc_h.puerta": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¿Quién abrió esta puerta?"
+  ]
+ },
+ "merc_h.sin_luz": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "Se cortó la luz, po."
+  ]
+ },
+ "merc_h.cuerpo": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Lo mataron! ¡Vengan, lo mataron!"
+  ]
+ },
+ "merc_h.sin_respuesta": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "Contesta, po. ¿Dónde estái?"
+  ]
+ },
+ "merc_h.descubre": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Conchetumadre, nos cayeron!",
+   "¡Ahí están los weones!"
+  ]
+ },
+ "merc_h.herido": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Me dieron, weón!"
+  ]
+ },
+ "merc_h.busca": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¿Dónde se metieron estos weones?"
+  ]
+ },
+ "merc_h.desiste": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "Se fueron. Vuelvan a la pega."
+  ]
+ },
+ "merc_h.tiros": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Eso fue un balazo!"
+  ]
+ },
+ "merc_h.perdio": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Lo perdí, weón!"
+  ]
+ },
+ "merc_h.grita": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Por allá, por allá!",
+   "¡Cúbreme, compadre!"
+  ]
+ },
+ "merc_h.insulto": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Ándate a la chucha!",
+   "¡Muérete, weón culiao!",
+   "¡Sale de ahí, cobarde de mierda!"
+  ]
+ },
+ "merc_h.suerte": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Hasta aquí no más llegaste, weón!"
+  ]
+ },
+ "merc_h.acribillan": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Nos están haciendo pebre!"
+  ]
+ },
+ "merc_h.cae_uno": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Cayó uno! ¡Cayó uno, weón!"
+  ]
+ },
+ "merc_h.cae_rubio": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¡Mataron al Rubio!"
+  ]
+ },
+ "merc_a.en_escalera": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en la escalera.",
+   "Hay alguien... en la escalera.",
+   "Hay ruido... en la escalera."
+  ]
+ },
+ "merc_a.en_anden": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en el andén.",
+   "Hay alguien... en el andén.",
+   "Hay ruido... en el andén."
+  ]
+ },
+ "merc_a.en_cocheras": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en las cocheras.",
+   "Hay alguien... en las cocheras.",
+   "Hay ruido... en las cocheras."
+  ]
+ },
+ "merc_a.en_archivo": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en el archivo.",
+   "Hay alguien... en el archivo.",
+   "Hay ruido... en el archivo."
+  ]
+ },
+ "merc_a.en_maquinas": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en las máquinas.",
+   "Hay alguien... en las máquinas.",
+   "Hay ruido... en las máquinas."
+  ]
+ },
+ "merc_a.en_pasillo": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en el pasillo.",
+   "Hay alguien... en el pasillo.",
+   "Hay ruido... en el pasillo."
+  ]
+ },
+ "merc_a.en_muelles": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en los muelles.",
+   "Hay alguien... en los muelles.",
+   "Hay ruido... en los muelles."
+  ]
+ },
+ "merc_a.en_ascensor": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en el ascensor.",
+   "Hay alguien... en el ascensor.",
+   "Hay ruido... en el ascensor."
+  ]
+ },
+ "merc_a.en_banco": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en el banco.",
+   "Hay alguien... en el banco.",
+   "Hay ruido... en el banco."
+  ]
+ },
+ "merc_a.en_sala": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en la sala.",
+   "Hay alguien... en la sala.",
+   "Hay ruido... en la sala."
+  ]
+ },
+ "merc_a.en_habitacion": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en la habitación.",
+   "Hay alguien... en la habitación.",
+   "Hay ruido... en la habitación."
+  ]
+ },
+ "merc_a.en_puerta": {
+  "quien": "merc_a",
+  "modo": "armada",
+  "textos": [
+   "He visto algo... en la puerta.",
+   "Hay alguien... en la puerta.",
+   "Hay ruido... en la puerta."
+  ]
+ },
+ "merc_b.en_escalera": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en la escalera.",
+   "Creo que hay alguien... en la escalera.",
+   "Algo se ha movido... en la escalera."
+  ]
+ },
+ "merc_b.en_anden": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en el andén.",
+   "Creo que hay alguien... en el andén.",
+   "Algo se ha movido... en el andén."
+  ]
+ },
+ "merc_b.en_cocheras": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en las cocheras.",
+   "Creo que hay alguien... en las cocheras.",
+   "Algo se ha movido... en las cocheras."
+  ]
+ },
+ "merc_b.en_archivo": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en el archivo.",
+   "Creo que hay alguien... en el archivo.",
+   "Algo se ha movido... en el archivo."
+  ]
+ },
+ "merc_b.en_maquinas": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en las máquinas.",
+   "Creo que hay alguien... en las máquinas.",
+   "Algo se ha movido... en las máquinas."
+  ]
+ },
+ "merc_b.en_pasillo": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en el pasillo.",
+   "Creo que hay alguien... en el pasillo.",
+   "Algo se ha movido... en el pasillo."
+  ]
+ },
+ "merc_b.en_muelles": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en los muelles.",
+   "Creo que hay alguien... en los muelles.",
+   "Algo se ha movido... en los muelles."
+  ]
+ },
+ "merc_b.en_ascensor": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en el ascensor.",
+   "Creo que hay alguien... en el ascensor.",
+   "Algo se ha movido... en el ascensor."
+  ]
+ },
+ "merc_b.en_banco": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en el banco.",
+   "Creo que hay alguien... en el banco.",
+   "Algo se ha movido... en el banco."
+  ]
+ },
+ "merc_b.en_sala": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en la sala.",
+   "Creo que hay alguien... en la sala.",
+   "Algo se ha movido... en la sala."
+  ]
+ },
+ "merc_b.en_habitacion": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en la habitación.",
+   "Creo que hay alguien... en la habitación.",
+   "Algo se ha movido... en la habitación."
+  ]
+ },
+ "merc_b.en_puerta": {
+  "quien": "merc_b",
+  "modo": "armada",
+  "textos": [
+   "He oído algo... en la puerta.",
+   "Creo que hay alguien... en la puerta.",
+   "Algo se ha movido... en la puerta."
+  ]
+ },
+ "merc_c.en_escalera": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en la escalera.",
+   "Hay alguien... en la escalera.",
+   "Vi algo... en la escalera."
+  ]
+ },
+ "merc_c.en_anden": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el andén.",
+   "Hay alguien... en el andén.",
+   "Vi algo... en el andén."
+  ]
+ },
+ "merc_c.en_cocheras": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en las cocheras.",
+   "Hay alguien... en las cocheras.",
+   "Vi algo... en las cocheras."
+  ]
+ },
+ "merc_c.en_archivo": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el archivo.",
+   "Hay alguien... en el archivo.",
+   "Vi algo... en el archivo."
+  ]
+ },
+ "merc_c.en_maquinas": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en las máquinas.",
+   "Hay alguien... en las máquinas.",
+   "Vi algo... en las máquinas."
+  ]
+ },
+ "merc_c.en_pasillo": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el pasillo.",
+   "Hay alguien... en el pasillo.",
+   "Vi algo... en el pasillo."
+  ]
+ },
+ "merc_c.en_muelles": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en los muelles.",
+   "Hay alguien... en los muelles.",
+   "Vi algo... en los muelles."
+  ]
+ },
+ "merc_c.en_ascensor": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el ascensor.",
+   "Hay alguien... en el ascensor.",
+   "Vi algo... en el ascensor."
+  ]
+ },
+ "merc_c.en_banco": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el banco.",
+   "Hay alguien... en el banco.",
+   "Vi algo... en el banco."
+  ]
+ },
+ "merc_c.en_sala": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en la sala.",
+   "Hay alguien... en la sala.",
+   "Vi algo... en la sala."
+  ]
+ },
+ "merc_c.en_habitacion": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en la habitación.",
+   "Hay alguien... en la habitación.",
+   "Vi algo... en la habitación."
+  ]
+ },
+ "merc_c.en_puerta": {
+  "quien": "merc_c",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en la puerta.",
+   "Hay alguien... en la puerta.",
+   "Vi algo... en la puerta."
+  ]
+ },
+ "merc_m.en_escalera": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en la escalera.",
+   "Hay alguien... en la escalera.",
+   "Algo se movió... en la escalera."
+  ]
+ },
+ "merc_m.en_anden": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en el andén.",
+   "Hay alguien... en el andén.",
+   "Algo se movió... en el andén."
+  ]
+ },
+ "merc_m.en_cocheras": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en las cocheras.",
+   "Hay alguien... en las cocheras.",
+   "Algo se movió... en las cocheras."
+  ]
+ },
+ "merc_m.en_archivo": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en el archivo.",
+   "Hay alguien... en el archivo.",
+   "Algo se movió... en el archivo."
+  ]
+ },
+ "merc_m.en_maquinas": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en las máquinas.",
+   "Hay alguien... en las máquinas.",
+   "Algo se movió... en las máquinas."
+  ]
+ },
+ "merc_m.en_pasillo": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en el pasillo.",
+   "Hay alguien... en el pasillo.",
+   "Algo se movió... en el pasillo."
+  ]
+ },
+ "merc_m.en_muelles": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en los muelles.",
+   "Hay alguien... en los muelles.",
+   "Algo se movió... en los muelles."
+  ]
+ },
+ "merc_m.en_ascensor": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en el ascensor.",
+   "Hay alguien... en el ascensor.",
+   "Algo se movió... en el ascensor."
+  ]
+ },
+ "merc_m.en_banco": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en el banco.",
+   "Hay alguien... en el banco.",
+   "Algo se movió... en el banco."
+  ]
+ },
+ "merc_m.en_sala": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en la sala.",
+   "Hay alguien... en la sala.",
+   "Algo se movió... en la sala."
+  ]
+ },
+ "merc_m.en_habitacion": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en la habitación.",
+   "Hay alguien... en la habitación.",
+   "Algo se movió... en la habitación."
+  ]
+ },
+ "merc_m.en_puerta": {
+  "quien": "merc_m",
+  "modo": "armada",
+  "textos": [
+   "Oí algo... en la puerta.",
+   "Hay alguien... en la puerta.",
+   "Algo se movió... en la puerta."
+  ]
+ },
+ "merc_r.en_escalera": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en la escalera.",
+   "Hay alguien... en la escalera."
+  ]
+ },
+ "merc_r.en_anden": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en el andén.",
+   "Hay alguien... en el andén."
+  ]
+ },
+ "merc_r.en_cocheras": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en las cocheras.",
+   "Hay alguien... en las cocheras."
+  ]
+ },
+ "merc_r.en_archivo": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en el archivo.",
+   "Hay alguien... en el archivo."
+  ]
+ },
+ "merc_r.en_maquinas": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en las máquinas.",
+   "Hay alguien... en las máquinas."
+  ]
+ },
+ "merc_r.en_pasillo": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en el pasillo.",
+   "Hay alguien... en el pasillo."
+  ]
+ },
+ "merc_r.en_muelles": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en los muelles.",
+   "Hay alguien... en los muelles."
+  ]
+ },
+ "merc_r.en_ascensor": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en el ascensor.",
+   "Hay alguien... en el ascensor."
+  ]
+ },
+ "merc_r.en_banco": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en el banco.",
+   "Hay alguien... en el banco."
+  ]
+ },
+ "merc_r.en_sala": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en la sala.",
+   "Hay alguien... en la sala."
+  ]
+ },
+ "merc_r.en_habitacion": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en la habitación.",
+   "Hay alguien... en la habitación."
+  ]
+ },
+ "merc_r.en_puerta": {
+  "quien": "merc_r",
+  "modo": "armada",
+  "textos": [
+   "Escutei algo... en la puerta.",
+   "Hay alguien... en la puerta."
+  ]
+ },
+ "merc_h.en_escalera": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en la escalera.",
+   "Hay alguien... en la escalera."
+  ]
+ },
+ "merc_h.en_anden": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el andén.",
+   "Hay alguien... en el andén."
+  ]
+ },
+ "merc_h.en_cocheras": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en las cocheras.",
+   "Hay alguien... en las cocheras."
+  ]
+ },
+ "merc_h.en_archivo": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el archivo.",
+   "Hay alguien... en el archivo."
+  ]
+ },
+ "merc_h.en_maquinas": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en las máquinas.",
+   "Hay alguien... en las máquinas."
+  ]
+ },
+ "merc_h.en_pasillo": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el pasillo.",
+   "Hay alguien... en el pasillo."
+  ]
+ },
+ "merc_h.en_muelles": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en los muelles.",
+   "Hay alguien... en los muelles."
+  ]
+ },
+ "merc_h.en_ascensor": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el ascensor.",
+   "Hay alguien... en el ascensor."
+  ]
+ },
+ "merc_h.en_banco": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en el banco.",
+   "Hay alguien... en el banco."
+  ]
+ },
+ "merc_h.en_sala": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en la sala.",
+   "Hay alguien... en la sala."
+  ]
+ },
+ "merc_h.en_habitacion": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en la habitación.",
+   "Hay alguien... en la habitación."
+  ]
+ },
+ "merc_h.en_puerta": {
+  "quien": "merc_h",
+  "modo": "armada",
+  "textos": [
+   "Escuché algo... en la puerta.",
+   "Hay alguien... en la puerta."
+  ]
+ },
+ "merc_a.ch_relevo_0": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¿A qué hora te toca el relevo?"
+  ]
+ },
+ "merc_b.ch_relevo_1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "A las seis. Pero el que viene nunca llega a su hora."
+  ]
+ },
+ "merc_a.ch_relevo_2": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Pues te aguantas. Yo hice doble turno ayer."
+  ]
+ },
+ "merc_b.ch_relevo_3": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Ya. Y mira qué cara tienes."
+  ]
+ },
+ "merc_b.ch_lista_0": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Dicen que lo de la caja es una lista. Con nombres."
+  ]
+ },
+ "merc_a.ch_lista_1": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Dicen muchas cosas. Tú vigila la puerta."
+  ]
+ },
+ "merc_b.ch_lista_2": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¿Y si tu nombre está en ella?"
+  ]
+ },
+ "merc_a.ch_lista_3": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Entonces vigila mejor."
+  ]
+ },
+ "merc_b.ch_ruidos_0": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Este sitio hace ruidos por la noche. ¿Los oyes?"
+  ]
+ },
+ "merc_a.ch_ruidos_1": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Son las tuberías."
+  ]
+ },
+ "merc_b.ch_ruidos_2": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Las tuberías no caminan."
+  ]
+ },
+ "merc_a.ch_dormir_0": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Llevo dos días sin dormir."
+  ]
+ },
+ "merc_b.ch_dormir_1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Cierra los ojos cinco minutos. Yo miro."
+  ]
+ },
+ "merc_a.ch_dormir_2": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "La última vez que alguien me dijo eso, desperté sin botas."
+  ]
+ },
+ "merc_a.ch_puerta_0": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¿Has cerrado la puerta del pasillo?"
+  ]
+ },
+ "merc_b.ch_puerta_1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Sí. Creo que sí."
+  ]
+ },
+ "merc_a.ch_puerta_2": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "¿Crees?"
+  ]
+ },
+ "merc_b.ch_puerta_3": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Vale, vale. Luego voy y la miro."
+  ]
+ },
+ "merc_c.ch_cafe_0": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Mataría por un café."
+  ]
+ },
+ "merc_a.ch_cafe_1": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Hay una máquina arriba. No funciona."
+  ]
+ },
+ "merc_c.ch_cafe_2": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Como todo en este edificio."
+  ]
+ },
+ "merc_b.ch_ascensor_0": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Han dejado el ascensor de servicio sin arreglar."
+  ]
+ },
+ "merc_c.ch_ascensor_1": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Y bueno, subí por la escalera. Te hace bien."
+  ]
+ },
+ "merc_b.ch_ascensor_2": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Son treinta plantas."
+  ]
+ },
+ "merc_c.ch_ascensor_3": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Por eso te digo."
+  ]
+ },
+ "merc_a.ch_cajas_0": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Hay que bajar esas cajas antes del amanecer."
+  ]
+ },
+ "merc_c.ch_cajas_1": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¿Y qué tienen?"
+  ]
+ },
+ "merc_a.ch_cajas_2": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Nadie lo ha preguntado."
+  ]
+ },
+ "merc_c.ch_cajas_3": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Bueno. Entonces yo tampoco."
+  ]
+ },
+ "merc_c.ch_plata_0": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¿Qué vas a hacer con la plata de esto?"
+  ]
+ },
+ "merc_b.ch_plata_1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Pagar lo que debo. ¿Y tú?"
+  ]
+ },
+ "merc_c.ch_plata_2": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Dormir una semana. Con el teléfono apagado."
+  ]
+ },
+ "merc_c.ch_familia_0": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Mi vieja cree que trabajo en un hotel."
+  ]
+ },
+ "merc_a.ch_familia_1": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "La mía cree que estoy muerto."
+  ]
+ },
+ "merc_c.ch_familia_2": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Bueno. Ganaste."
+  ]
+ },
+ "merc_b.ch_jefe_0": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "¿Tú has visto al jefe alguna vez?"
+  ]
+ },
+ "merc_c.ch_jefe_1": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "De lejos. No habla. Te mira y ya sabés."
+  ]
+ },
+ "merc_b.ch_jefe_2": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Qué tranquilidad..."
+  ]
+ },
+ "merc_c.ch_miedo_0": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "No me gusta este laburo."
+  ]
+ },
+ "merc_b.ch_miedo_1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "A mí tampoco. Pero ya estamos aquí."
+  ]
+ },
+ "merc_c.ch_miedo_2": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Eso dijo el último. Y no volvió."
+  ]
+ },
+ "merc_a.ch_radio_0": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Prueba la radio."
+  ]
+ },
+ "merc_b.ch_radio_1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Se corta en cuanto bajas la escalera."
+  ]
+ },
+ "merc_a.ch_radio_2": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Entonces no bajes."
+  ]
+ },
+ "merc_c.ch_frio_0": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "¿Siempre hace este frío acá abajo?"
+  ]
+ },
+ "merc_a.ch_frio_1": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Siempre."
+  ]
+ },
+ "merc_c.ch_frio_2": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Y nadie avisa, claro."
+  ]
+ },
+ "merc_m.ch_cajas_m_0": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¿Dónde dejo estas cajas, güey?"
+  ]
+ },
+ "merc_c.ch_cajas_m_1": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Dejalas ahí. Mañana es problema de otro."
+  ]
+ },
+ "merc_m.ch_lana_0": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "¿Y tú qué vas a hacer con la lana?"
+  ]
+ },
+ "merc_c.ch_lana_1": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Me voy a la playa. Un mes. ¿Vos?"
+  ]
+ },
+ "merc_m.ch_lana_2": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Le compro una casa a mi jefa. Y luego la playa."
+  ]
+ },
+ "merc_m.ch_fantasma_0": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Aquí espantan, güey."
+  ]
+ },
+ "merc_b.ch_fantasma_1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "No empieces."
+  ]
+ },
+ "merc_m.ch_fantasma_2": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Te lo juro. Oí pasos y no había nadie."
+  ]
+ },
+ "merc_b.ch_fantasma_3": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Que no empieces, hombre."
+  ]
+ },
+ "merc_m.ch_tacos_0": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Lo que daría por unos tacos."
+  ]
+ },
+ "merc_a.ch_tacos_1": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Hay galletas en la armería."
+  ]
+ },
+ "merc_m.ch_tacos_2": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "Eso no es comida, compadre."
+  ]
+ },
+ "merc_h.ch_tren_h_0": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¿Cachaste el tren de recién?"
+  ]
+ },
+ "merc_b.ch_tren_h_1": {
+  "quien": "merc_b",
+  "modo": "guardia",
+  "textos": [
+   "Pasa todas las noches. Va vacío."
+  ]
+ },
+ "merc_h.ch_tren_h_2": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "Entonces, ¿quién lo maneja, po?"
+  ]
+ },
+ "merc_h.ch_sueldo_h_0": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "¿A vos te pagaron ya?"
+  ]
+ },
+ "merc_c.ch_sueldo_h_1": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "La mitad. La otra, si salimos."
+  ]
+ },
+ "merc_h.ch_sueldo_h_2": {
+  "quien": "merc_h",
+  "modo": "guardia",
+  "textos": [
+   "Linda la pega, compadre."
+  ]
+ },
+ "merc_r.ch_saudade_0": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "En mi tierra ahora es verano. Playa, cerveza..."
+  ]
+ },
+ "merc_a.ch_saudade_1": {
+  "quien": "merc_a",
+  "modo": "guardia",
+  "textos": [
+   "Y tú aquí, conmigo."
+  ]
+ },
+ "merc_r.ch_saudade_2": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Eu fiz algo mal, cara."
+  ]
+ },
+ "merc_r.ch_mapa_r_0": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "¿Esta es la... andar menos uno?"
+  ]
+ },
+ "merc_m.ch_mapa_r_1": {
+  "quien": "merc_m",
+  "modo": "guardia",
+  "textos": [
+   "La planta menos uno, carnal."
+  ]
+ },
+ "merc_r.ch_mapa_r_2": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Isso. Me perdí dos veces ya."
+  ]
+ },
+ "merc_r.ch_escena_0": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Oye... ¿cómo se dice... elevador?"
+  ]
+ },
+ "merc_c.ch_escena_1": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Ascensor, Rony. Ascensor."
+  ]
+ },
+ "merc_r.ch_escena_2": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Isso. El ascensor. Está roto otra vez."
+  ]
+ },
+ "merc_c.ch_escena_3": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Andá por la escalera y no hagas quilombo."
+  ]
+ },
+ "merc_r.ch_escena_4": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Yo hablo bien español. Muito bem."
+  ]
+ },
+ "merc_c.ch_escena_5": {
+  "quien": "merc_c",
+  "modo": "guardia",
+  "textos": [
+   "Sí, sí. Un poeta, sos."
+  ]
+ },
+ "merc_r.ch_escena_6": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "En mi tierra ahora hace calor. Aquí... frío do caralho."
+  ]
+ },
+ "merc_r.ch_escena_7": {
+  "quien": "merc_r",
+  "modo": "guardia",
+  "textos": [
+   "Tá bom. Yo subo... por la escada."
   ]
  }
 }

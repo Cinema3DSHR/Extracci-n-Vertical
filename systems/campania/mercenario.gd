@@ -22,7 +22,22 @@ var _llama := -1.0                       ## s para extrañarse de que el compañ
 var _ojo_a := Vector3.INF
 
 func dice(que: String, cada := 0.0) -> bool:
-	return m.voces.en("merc_%s.%s" % [letra, que], ojo(), cada)
+	if not m.voces.tiene("merc_%s.%s" % [letra, que]):
+		return false
+	return m.voces.en("merc_%s.%s" % [letra, que], ojo(), cada, self, 2 if que in GRAVE else 0)
+const GRAVE := ["descubre", "cuerpo", "herido", "cae_uno", "cae_pelado", "cae_rubio", "tiros", "suerte"]
+
+## Dice dónde fue («He oído algo... en la escalera»): el lugar es el de verdad, así que escucharlo sirve.
+const DONDE := {"escalera": "escalera", "núcleo": "escalera", "andén": "anden", "vía": "anden", "estación": "anden", "coche": "cocheras", "estaciona": "cocheras", "archivo": "archivo", "máquina": "maquinas", "caldera": "maquinas",
+	"tablero": "maquinas", "pasillo": "pasillo", "corredor": "pasillo", "muelle": "muelles", "carga": "muelles", "ascensor": "ascensor", "banco": "banco", "sala": "sala", "hall": "sala", "vestuario": "habitacion",
+	"celda": "habitacion", "oficina": "habitacion", "dormitorio": "habitacion", "baño": "habitacion"}
+func dice_donde(p: Vector3) -> bool:
+	var n: String = m.torre.nombre_amb(p).to_lower()
+	for k in DONDE:
+		if n.contains(k):
+			var c: String = "en_" + DONDE[k]
+			return m.voces.tiene("merc_%s.%s" % [letra, c]) and m.voces.hace("merc_%s.%s" % [letra, c]) > 25.0 and dice(c)
+	return false
 
 func puesto(l: Array, con = null) -> void:
 	est = "calma"
@@ -94,7 +109,8 @@ func _mirar(dt: float) -> void:
 	if sos >= 1.0:
 		descubre(m.yo)
 	elif sos >= 0.42 and est == "calma":
-		dice("oye")
+		if randf() > 0.4 or not dice_donde(_ojo_a if _ojo_a != Vector3.INF else pos()):
+			dice("oye")
 		dudar(_ojo_a if _ojo_a != Vector3.INF else pos() + a.aim_world() * 4.0, 1.3)
 
 func _seve(o: Vector3, c: Vector3) -> bool:
@@ -199,7 +215,8 @@ func descubre(r, donde := Vector3.INF) -> void:
 	_soltar_manos()
 	_grito = 1.15
 	_piensa = 0.0
-	dice("descubre")
+	if r != null or not dice("tiros"):
+		dice("descubre")
 	if r != null:
 		m.sabido = r.pos()
 		blanco = r
@@ -237,7 +254,7 @@ func recibio(info: Dictionary) -> void:
 	if vivo and est != "alarma" and not bool(info.get("lethal", false)):
 		var dir: Vector3 = info.get("dir", Vector3.FORWARD)
 		descubre(null, pos() - dir * 7.0)
-		m.voces.en("merc_%s.herido" % letra, ojo())
+		dice("herido")
 
 # ------------------------------------------------------------------------------------------------ la ronda
 

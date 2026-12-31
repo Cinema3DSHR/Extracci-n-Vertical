@@ -133,6 +133,7 @@ func armar(jugador) -> void:
 	yo.esc.l = [yo]
 	jugador.team = 1
 	jugador.damaged.connect(_golpe_a_oliver)
+	jugador.shot_fired.connect(_tiro_oliver)
 	gente.append(yo)
 	heli = HELI.new()
 	heli.torre = torre
@@ -158,6 +159,10 @@ func armar(jugador) -> void:
 	alex.a.damaged.connect(_golpe_a_alex)
 	alex.a.add_collision_exception_with(jugador)
 	jugador.add_collision_exception_with(alex.a)
+	_letras = ""
+	for q in "abcm" + "abrc" + "hcab" + "cmar":                      # quién le toca a cada uno: una voz por cabeza, y nunca dos iguales seguidas
+		if voces.tiene("merc_%s.rutina" % q) and not _letras.ends_with(q):
+			_letras += q
 	const ARMAS := ["ak47", "ar2_3", "m16", "mp5_1", "ak47", "shotgun_1", "ar_5", "smg_3"]
 	const TELAS := ["oliva", "coyote", "multi", "desierto", "oliva", "tigre", "gris", "bosque"]
 	for i in CUERPOS:
@@ -165,7 +170,7 @@ func armar(jugador) -> void:
 		var pz := {"mira": "mira_punto"} if i % 3 == 0 else {}
 		if i % 2 == 0:
 			pz["lado"] = "linterna"
-		b.letra = "abc"[i % 3]
+		b.letra = _letras[i % _letras.length()]
 		_vestir_de(b, "MERCENARIO", 2, ARMAS[i % ARMAS.size()], PZ.limpias(ARMAS[i % ARMAS.size()], pz), "std", [["helmet_1", "gorro_1", "helmet_5", "gorro_3"][i % 4], ["vest_1", "vest_2", "vest_2"][i % 3], "belt_2", "bolsa_2",
 			["pack_1", "pack_5", "pack_1"][i % 3], ["cara_1", "cara_3", "cara_2", ""][(i * 3 + 1) % 4], ["", "oidos_1", ""][i % 3]], TELAS[i % TELAS.size()])
 		b.nombre = "MERCENARIO"
@@ -261,7 +266,11 @@ func empezar() -> void:
 	andando = true
 	_ponerse_en(maxi(paso, 0))
 
+var _al_empezar := [0, 0]                            ## alarmas e intentos cuando arrancó este paso
 func _ponerse_en(n: int) -> void:
+	if n > paso and paso >= 0 and int(_al_empezar[1]) == intentos:      # pasó limpio: los que siguen están más despiertos. Con alarmas, un respiro. Nunca les dice dónde está el jugador
+		dureza = minf(dureza + 0.06, 1.25) if int(_al_empezar[0]) == veces_alarma else maxf(dureza - 0.04, 0.75)
+	_al_empezar = [veces_alarma, intentos]
 	paso = n
 	usables.clear()
 	_faltan = []
@@ -313,6 +322,7 @@ func _salir() -> void:
 			ro.append([_piso(q[0]), q[1]])
 		b.puesto(ro, (g[1 - i] if bool(f.g.get("par", false)) and g.size() == 2 else null))
 		b.set_meta("grupo", str(f.g.id))
+		b.set_meta("apodo", {"archivo_p": "pelado", "hall": "rubio"}.get(str(f.g.id), "") if i == 0 else "")
 		_poner(b, ro[0][0])
 		_dormir(b)
 		if _busca > 0.0:
@@ -395,6 +405,62 @@ func tapa() -> float:
 func en_alarma() -> bool:
 	return _busca > 0.0
 
+# ------------------------------------------------------------------------------------------------ lo que se gritan
+
+var _letras := "abc"
+var _grito_t := 6.0                                  ## s hasta el próximo grito: uno por vez para todos, y nunca seguidos
+var _bajas_t: Array = []                             ## cuándo cayó cada uno, en la pelea
+func _gritos(dt: float) -> void:
+	_grito_t -= dt
+	for b in _mercs:                                         # al que tenía a la vista se le fue
+		if b.vivo and b.est == "alarma":
+			if b.ve:
+				b.set_meta("lo_tenia", 0.0)
+			elif b.has_meta("lo_tenia"):
+				b.set_meta("lo_tenia", float(b.get_meta("lo_tenia")) + dt)
+				if float(b.get_meta("lo_tenia")) > 1.6:
+					b.remove_meta("lo_tenia")
+					if _grito_t < 3.0 and b.dice("perdio", 14.0):
+						_grito_t = 5.0
+						return
+	if _grito_t > 0.0:
+		return
+	_bajas_t = _bajas_t.filter(func(t): return transcurrido - t < 18.0)
+	var l := _mercs.filter(func(b): return b.vivo and not b.afuera and b.est == "alarma" and b._grito <= 0.0 and b.pos().distance_to(yo.pos()) < 45.0)
+	if l.is_empty():
+		_grito_t = 2.0
+		return
+	var b = l[_rng.randi() % l.size()]                       # cualquiera: el que pelea y el que viene corriendo desde otra sala, que se oye a través de la pared
+	_grito_t = _rng.randf_range(6.0, 10.0)
+	var x := _rng.randf()
+	if _bajas_t.size() >= 3 and b.dice("acribillan", 30.0):
+		return
+	if b.ve and b.blanco == yo and x < 0.25 and b.dice("suerte", 60.0):
+		return
+	if x < 0.6:
+		b.dice("insulto")
+	elif b.ve or b.alerta > 5.0:
+		b.dice("grita")
+	else:
+		b.dice("busca", 9.0)
+
+## Cayó uno en la pelea: lo grita el que lo vio caer. Si era uno con apodo, lo nombra.
+func _lo_gritan(b) -> void:
+	_bajas_t.append(transcurrido)
+	var c = null
+	for o in _mercs:
+		if o.vivo and not o.afuera and o.est == "alarma" and o.pos().distance_to(b.pos()) < 16.0 and torre.linea(o.ojo(), b.pos() + Vector3(0, 0.6, 0)):
+			if c == null or o.pos().distance_to(b.pos()) < c.pos().distance_to(b.pos()):
+				c = o
+	if c == null:
+		return
+	get_tree().create_timer(_rng.randf_range(0.5, 1.0), false).timeout.connect(func():
+		if fin or not c.vivo or c.est != "alarma":
+			return
+		var ap := str(b.get_meta("apodo", ""))
+		if ap != "" and c.dice("cae_" + ap) or c.dice("cae_uno", 12.0):
+			_grito_t = maxf(_grito_t, 5.0))
+
 ## `b` terminó de gritar.
 func alarma(b) -> void:
 	sabido_t = transcurrido
@@ -416,6 +482,7 @@ func _tic_alarma(dt: float) -> void:
 	if _busca <= 0.0:
 		return
 	_busca -= dt
+	_gritos(dt)
 	var pelean := false
 	for b in _mercs:
 		if b.vivo and not b.afuera and b.est == "alarma":
@@ -472,6 +539,9 @@ func _murio(b, info: Dictionary) -> void:
 	if b == alex:
 		return
 	b._grito = -1.0
+	voces.corta(b)
+	if en_alarma():
+		_lo_gritan(b)
 	_dejar_cuerpo(b)
 	b.esc.cayo(b)
 	var por = _de(info.get("shooter"))
@@ -630,6 +700,12 @@ func _sacar_foto() -> void:
 ## Otra vez, desde el último punto de control: el tramo entero vuelve a estar como al llegar.
 func reintentar() -> void:
 	intentos += 1
+	dureza = maxf(dureza - 0.12, 0.75)                       # se le hizo cuesta arriba: tardan un poco más en darse cuenta
+	_charla = {}
+	_bajas_t.clear()
+	alex.vistos.clear()
+	alex.veo.clear()
+	_cantado.clear()
 	voces.calla()
 	_busca = 0.0
 	sabido = Vector3.INF
@@ -670,7 +746,11 @@ func reintentar() -> void:
 	alex.lleva = Vector3.INF
 	alex.tiro = null
 	alex.puerta = null
+	alex.cruce = {}
 	alex.ancla = Vector3.INF
+	_trato = {}
+	_duda_p = {}
+	_pidio = false
 	alex.a.revivir(alex.pos())
 	alex.a.health = alex.a.max_health
 	alex.a.laser_ir = true
@@ -841,7 +921,7 @@ func _anticipa(dt: float) -> void:
 	var p = yo.a
 	var o: Vector3 = yo.ojo()
 	var fw: Vector3 = p.fire_dir()
-	var ven := []                                               # los que alguno de los dos tiene a la vista, en calma o en duda
+	var ven := []                                               # los que alguno de los dos tiene a la vista, de frente: [distancia, quién, lo ve el jugador]
 	var apunta = null
 	var ma := 0.9975
 	for b in _mercs:
@@ -850,26 +930,23 @@ func _anticipa(dt: float) -> void:
 		var d: float = b.pos().distance_to(yo.pos())
 		if d > 34.0:
 			continue
-		var lo_veo: bool = torre.linea(o, b.pecho()) or torre.linea(o, b.ojo())
-		if not lo_veo and not (d < 20.0 and torre.linea(alex.ojo(), b.pecho())):
+		var k: float = (b.pecho() - o).normalized().dot(fw)
+		var lo_veo: bool = k > 0.3 and (torre.linea(o, b.pecho()) or torre.linea(o, b.ojo()))
+		if not lo_veo and not alex.lo_vio(b, 0.6):
 			continue
 		ven.append([d, b, lo_veo])
-		if lo_veo:
-			var k: float = (b.pecho() - o).normalized().dot(fw)
-			if k > (ma if d > 6.0 else 0.985):
-				ma = maxf(k, ma)
-				apunta = b
+		if lo_veo and k > (ma if d > 6.0 else 0.985):
+			ma = maxf(k, ma)
+			apunta = b
 	ven.sort_custom(func(x, y): return x[0] < y[0])
 	if not ven.is_empty():
-		if _peligro == null or not _peligro.vivo or transcurrido - _peligro_t > 5.0:
-			if (_peligro == null or not _peligro.vivo or transcurrido - _peligro_t > 14.0) and not en_alarma():
-				_canta(ven)
 		_peligro = ven[0][1]
 		_peligro_t = transcurrido
 	if en_alarma():
-		if yo.a.weapon() != null and _rng.randf() < 0.05 * dt * 5.0:
-			voces.radio("alex.combate", 1, 14.0)
+		_trato = {}
+		_en_pelea(dt, ven)
 		return
+	_canta()
 	if apunta != _mira_a:
 		_mira_a = apunta
 		_mira_s = 0.0
@@ -881,11 +958,15 @@ func _anticipa(dt: float) -> void:
 		var apura: bool = apunta.sos > 0.3 or ven.any(func(x): return x[1].sos > 0.3)      # están por verlos: no hay tiempo para charlar
 		var mudo: bool = p.weapon() != null and bool(PZ.ef(p.weapon(), "pz_fogonazo") < 0.5)
 		var testigos := _testigos(apunta, mudo)
+		var ocultos := testigos.filter(func(x): return not alex.lo_vio(x, 9.0) and not ven.any(func(y): return y[1] == x))      # los que Alex sabe que están y nadie vio
 		if _frenado > 0.0 and _frenado_a == apunta and _dichos.has("u_anden") and not _dichos.has("u_tren_ahora"):
 			if _mira_s > 0.8 and p.apunta_mira > 0.5:
 				voces.radio("alex.no_espera", 1, 6.0)
 			return
 		if testigos.is_empty() and mudo:
+			_trato = {}
+			if alex.tiro == apunta:
+				alex.tiro = null
 			if _frenado > 0.0:
 				_frenado = 0.0
 				_dichos["espero"] = transcurrido
@@ -893,26 +974,20 @@ func _anticipa(dt: float) -> void:
 			elif _mira_s > 0.8 or apura:
 				voces.radio("alex.ahora_ya" if apura else "alex.ahora", 2 if apura else 0, 4.0 if apura else 16.0)
 			return
-		if testigos.size() == 1 and mudo and not alex.caido:
-			var t = testigos[0]
-			if alex.tiro != t:
-				alex.tiro = t
-				_dichos["par_t"] = transcurrido
-			elif apura:
-				if alex.listo_para_tirar() and voces.radio("alex.ahora_ya", 2, 4.0):
-					_frenado = 0.0
-			elif alex.listo_para_tirar() and _mira_s > 0.7 and transcurrido - float(_dichos.get("par_t", 0.0)) > 0.6:
-				var der := fw.cross(Vector3.UP)
-				if voces.radio("alex.yo_der" if (t.pos() - apunta.pos()).dot(der) > 0.0 else "alex.yo_izq", 1, 9.0):
-					_frenado = 0.0
-					_dichos["espero"] = transcurrido
-			elif not alex.listo_para_tirar() and _mira_s > 0.7 and _frenado <= 0.0:
-				_frena(apunta, "alex.no_espera")
+		if testigos.size() == 1 and ocultos.is_empty() and mudo:
+			_reparten(apunta, testigos[0], fw, apura)
 			return
+		_trato = {}
 		if (_frenado <= 0.0 or _frenado_a != apunta) and not apura:
-			_frena(apunta, "alex.mucho_ruido" if testigos.size() > 2 or not mudo else ("alex.no_espera" if _rng.randf() < 0.7 else "alex.todavia"))
+			if not ocultos.is_empty():                              # no dice que hay otro, porque no lo vio: que no le cierra
+				_frena(apunta, "alex.no_solos")
+			else:
+				_frena(apunta, "alex.mucho_ruido" if testigos.size() > 2 or not mudo else ("alex.no_espera" if _rng.randf() < 0.7 else "alex.todavia"))
 		if not apura:
 			return
+	elif not _trato.is_empty() and transcurrido - float(_trato.t) > 9.0:
+		_trato = {}
+		alex.tiro = null
 	# ---- alguien está por verlos
 	for x in ven:
 		var b = x[1]
@@ -932,13 +1007,17 @@ func _anticipa(dt: float) -> void:
 	if ven.any(func(x): return x[1].est == "duda"):
 		voces.radio("alex.sospecha", 1, 14.0)
 		return
-	if alex.tiro != null and apunta == null and _mira_s <= 0.0 and transcurrido - float(_dichos.get("par_t", 0.0)) > 9.0:
+	if alex.tiro != null and apunta == null and _trato.is_empty() and transcurrido - float(_dichos.get("par_t", 0.0)) > 9.0:
 		alex.tiro = null
-	# ---- mirando sin apuntar: le enseña a leer la ronda
+	if _se_juntan():
+		return
+	# ---- los tienen a la vista y el jugador todavía no eligió
 	if not ven.is_empty():
 		if p.gait == "run" and p.posture == "stand" and not ven.any(func(x): return x[0] > 16.0):
 			voces.radio("alex.no_corras", 1, 30.0)
-		elif _parado_s > 4.0 and _t_sin(9.0):
+		elif _parado_s > 1.0 and _propone(ven):
+			pass
+		elif _parado_s > 5.0 and _t_sin(9.0):
 			voces.radio(["alex.observa", "alex.tranquilo", "alex.observa", "alex.rodeamos", "alex.no_dispares" if ven.size() > 2 else "alex.tranquilo"][_rng.randi() % 5], 0, 30.0)
 			if _rng.randf() < 0.3:
 				voces.contesta("oliver.lo_estudio", 0.5)
@@ -946,12 +1025,208 @@ func _anticipa(dt: float) -> void:
 	# ---- nadie a la vista
 	if transcurrido - float(_dichos.get("cuerpo", -99.0)) < 14.0 and transcurrido - float(_dichos.cuerpo) > 3.5:
 		_dichos.erase("cuerpo")
-		voces.radio("alex.limpio" if _rng.randf() < 0.5 else ("alex.municion" if _rng.randf() < 0.5 else "alex.cuerpo"), 0, 20.0)
+		voces.radio(["alex.limpio", "alex.limpio", "oliver.limpio", "alex.municion", "alex.cuerpo"][_rng.randi() % 5], 0, 20.0)
 	elif _parado_s > 22.0 and not _hay_cerca(18.0):
 		voces.radio("alex.seguimos", 0, 45.0)
+	elif _puerta_al_frente():
+		pass
 	elif p.velocity.length() > 1.0 and not voces.hablando() and transcurrido - _hablo_ruta > 30.0:
 		_hablo_ruta = transcurrido
-		voces.radio("alex.avanzamos", 0, 40.0)
+		if voces.radio("alex.avanzamos", 0, 40.0) and _rng.randf() < 0.35:
+			voces.contesta("oliver.avanzo", 0.4)
+
+# ------------------------------------------------------------------------------------------------ el trato: uno para cada uno
+
+var _trato := {}                                     ## {a: el del jugador, b: el de Alex, fase, t, u}
+## El jugador le apunta a `a` y el único que lo notaría es `t`: Oliver dice cuál toma, Alex va por el otro, avisa si todavía no lo tiene y avisa cuando está listo.
+func _reparten(a, t, fw: Vector3, apura: bool) -> void:
+	if alex.caido:
+		return
+	alex.tiro = t
+	_dichos["par_t"] = transcurrido
+	if _trato.is_empty() or _trato.a != a or _trato.b != t:
+		var cambio: bool = not _trato.is_empty()                # cambió de blanco: Alex cambia también
+		_trato = {"a": a, "b": t, "fase": 1 if cambio else 0, "t": transcurrido, "u": transcurrido}
+		if cambio:
+			voces.radio("alex.yo_el_otro", 1, 5.0)
+	_trato.t = transcurrido
+	var listo: bool = alex.listo_para_tirar()
+	if apura:
+		if listo and voces.radio("alex.ahora_ya", 2, 4.0):
+			_frenado = 0.0
+		return
+	var der: bool = (t.pos() - a.pos()).dot(fw.cross(Vector3.UP)) > 0.0      # el de Alex está a la derecha
+	match int(_trato.fase):
+		0:
+			if _mira_s > 0.8:
+				if voces.radio("oliver.tomo_izq" if der else "oliver.tomo_der", 1, 6.0):
+					voces.contesta("alex.yo_el_otro" if _rng.randf() < 0.5 else ("alex.voy_der" if der else "alex.voy_izq"), 0.3)
+				_trato.fase = 1
+				_trato.u = transcurrido
+		1:
+			if voces.hablando():
+				_trato.u = maxf(float(_trato.u), transcurrido - 0.4)
+			elif listo and transcurrido - float(_trato.u) > 0.7:
+				if voces.radio("alex.lo_tengo" if _rng.randf() < 0.6 else ("alex.yo_der" if der else "alex.yo_izq"), 1, 3.0):
+					_frenado = 0.0
+					_dichos["espero"] = transcurrido
+					_trato.fase = 2
+			elif not listo and transcurrido - float(_trato.u) > 2.0:
+				if voces.radio("alex.un_segundo", 1, 9.0):
+					_frenado = 14.0
+					_frenado_a = a
+				_trato.u = transcurrido
+		2:
+			if listo:
+				_trato.u = transcurrido
+			elif transcurrido - float(_trato.u) > 1.5:              # lo perdió: vuelve a avisar
+				_trato.fase = 1
+
+## Están los dos quietos y miran: si son dos, que elija el jugador; si es uno y Alex lo tiene, que está listo.
+func _propone(ven: Array) -> bool:
+	var l := ven.filter(func(x): return x[1].tranquilo() and x[0] < 27.0)
+	if l.size() != ven.size() or l.is_empty() or alex.tiro != null:
+		return false
+	if l.size() == 2 and _cantado.has(l[0][1]) and _cantado.has(l[1][1]) and l[0][1].pos().distance_to(l[1][1].pos()) < 11.0:
+		var k := "que_%d_%d" % [mini(l[0][1].get_instance_id(), l[1][1].get_instance_id()) % 99991, _tramo]
+		if not _dichos.has(k) and voces.radio("alex.izq_o_der", 1, 20.0):
+			_dichos[k] = true
+			return true
+	elif l.size() == 1 and _parado_s > 2.5 and alex.veo.has(l[0][1]) and _testigos(l[0][1], true).is_empty():
+		var b = l[0][1]
+		if not _dichos.has("listo_%d" % b.get_instance_id()) and voces.radio("alex.listo_ejecutar", 1, 18.0):
+			_dichos["listo_%d" % b.get_instance_id()] = true
+			alex.tiro = b
+			_dichos["par_t"] = transcurrido
+			return true
+	return false
+
+func improviso() -> void:
+	get_tree().create_timer(1.6, false).timeout.connect(func():
+		if not en_alarma() and not fin: voces.radio("alex.improvise", 1, 20.0))
+
+## El jugador tiró y el suyo no cayó: Alex baja igual al que le tocaba, antes de que grite.
+func _tiro_oliver(_n: int, _w) -> void:
+	if en_alarma() or _mira_a == null or alex.tiro == null or alex.tiro == _mira_a:
+		return
+	var a = _mira_a
+	get_tree().create_timer(0.45, false).timeout.connect(func():
+		if a.vivo and alex.tiro != null and alex.tiro.vivo and alex._ya_tiro < 0.0:
+			alex.dispara_ya(0.0))
+
+# ------------------------------------------------------------------------------------------------ juntos o separados
+
+var _pidio := false                                  ## Alex pidió que lo esperen y todavía no se juntaron
+func _se_juntan() -> bool:
+	var d: float = alex.pos().distance_to(yo.pos())
+	if d > 6.0 and yo.a.gait == "run" and not _pidio:
+		if voces.radio("alex.esperame", 1, 25.0):
+			_pidio = true
+			return true
+	elif d > 6.0 and yo.a.gait != "run" and yo.a.velocity.length() > 0.6 and not _pidio and alex.cruce.is_empty() and d > 8.5:
+		if voces.radio("alex.voy_lento", 1, 40.0):
+			_pidio = true
+			return true
+	elif _pidio and d < 3.4 and _parado_s > 0.4:
+		_pidio = false
+		return voces.radio("alex.contigo", 1, 12.0)
+	elif _pidio and d < 2.6:
+		_pidio = false
+	return false
+
+## Alex quiere cruzar y lo verían. false = todavía no se puede pedir.
+func pide_cruce() -> bool:
+	return not en_alarma() and voces.radio("alex.cubrime", 1, 30.0)
+
+## ¿El jugador lo está cubriendo (quieto y mirando para donde está el peligro), o el que lo vería mira para otro lado?
+func cubre_cruce() -> bool:
+	var de: Vector3 = INF_V
+	for b in sabe(alex.pos(), 26.0):
+		de = b.pos()
+		break
+	if de == INF_V:
+		return true
+	if _parado_s > 0.7 and (de - yo.pos()).normalized().dot(yo.a.aim_world()) > 0.8:
+		if voces.radio("oliver.te_cubro", 1, 6.0):
+			voces.contesta("alex.voy", 0.2)
+		return true
+	return false
+
+const INF_V := Vector3.INF
+## Los mercenarios vivos a menos de `r` m de `w` en este piso, del más cercano al más lejano. Es lo que Alex SABE: le sirve para moverse, nunca para hablar.
+func sabe(w: Vector3, r: float) -> Array:
+	var l := []
+	for b in _mercs:
+		if b.vivo and not b.afuera and absf(b.pos().y - w.y) < 3.2 and b.pos().distance_to(w) < r:
+			l.append(b)
+	l.sort_custom(func(x, y): return x.pos().distance_squared_to(w) < y.pos().distance_squared_to(w))
+	return l
+
+## Una puerta cerrada por delante, que él ve: la avisa una sola vez.
+func _puerta_al_frente() -> bool:
+	if yo.a.velocity.length() < 0.6 or voces.hablando() or transcurrido - float(_dichos.get("pf", -99.0)) < 35.0:
+		return false
+	var fw: Vector3 = alex.a.aim_world()
+	for k in [3.0, 4.5, 6.0]:
+		var v = torre.puerta_cerrada(alex.pos() + fw * k, 0.9)
+		if v != null and not v.has("avisada") and not v.has("llave") and torre.linea(alex.ojo(), v.p + (alex.pos() - v.p).normalized() * 0.5 + Vector3(0, 1.2, 0)):
+			v.avisada = true
+			_dichos["pf"] = transcurrido
+			return voces.radio("alex.puerta_frente", 0, 30.0)
+	return false
+
+# ------------------------------------------------------------------------------------------------ en la pelea
+
+var _recargaba := false
+var _alex_rec := false
+func _en_pelea(dt: float, ven: Array) -> void:
+	var w = yo.a.weapon()
+	if w == null:
+		return
+	if alex.a.weapon() != null and alex.a.weapon().reloading != _alex_rec:
+		_alex_rec = alex.a.weapon().reloading
+		if _alex_rec and voces.radio("alex.recargo", 1, 14.0):
+			return
+	var fw: Vector3 = yo.a.aim_world()
+	for b in alex.veo:                                             # uno que Alex ve, que le apunta al jugador y que el jugador no tiene de frente
+		if is_instance_valid(b) and b.vivo and b.ve and b.blanco == yo and not ven.any(func(x): return x[1] == b and x[2]):
+			var d: Vector3 = b.pos() - yo.pos()
+			d.y = 0.0
+			d = d.normalized()
+			var x := d.dot(fw.cross(Vector3.UP))
+			if voces.radio("alex.detras" if d.dot(fw) < -0.6 else ("alex.derecha" if x > 0.0 else "alex.izquierda"), 1, 9.0):
+				return
+	if yo.a.gait == "run" and not ven.is_empty() and _rng.randf() < 0.12 * dt * 5.0:
+		if voces.radio("oliver.cubreme", 1, 25.0):
+			return
+	if _rng.randf() < 0.05 * dt * 5.0:
+		voces.radio("alex.combate", 1, 14.0)
+
+## Lo que Oliver dice de lo que hace, y lo que Alex le recuerda: recargar, curarse, el visor, las balas. Una vez por segundo.
+var _vis := -1
+var _luz_s := 0.0
+func _avisos() -> void:
+	if fin or intocable or estado_oliver != "" or paso < 0:
+		return
+	var p = yo.a
+	var w = p.weapon()
+	var rec: bool = w != null and w.reloading
+	if rec and not _recargaba:
+		voces.radio("oliver.recargo", 1, 25.0)
+	_recargaba = rec
+	if str(p._proc.get("id", "")) == "curar":
+		voces.radio("oliver.curo", 1, 30.0)
+	var v: int = juego.luz_viva.vision if juego.luz_viva != null else 0
+	if _vis >= 0 and v != _vis:
+		voces.radio("oliver.visor_si" if v != 0 else "oliver.visor_no", 0, 20.0)
+	_vis = v
+	var k: float = torre.claridad(yo.pos())
+	_luz_s = _luz_s + 1.0 if v != 0 and k > 0.75 or v == 0 and k < 0.3 else 0.0
+	if _luz_s > 3.0 and not en_alarma():
+		_luz_s = -20.0
+		voces.radio("alex.luz" if v != 0 else "alex.oscuro", 0, 90.0)
+	if w != null and not rec and w.mag + int(w.reserve) < w.mag_cap() and not en_alarma():
+		voces.radio("alex.municion_baja", 0, 120.0)
 
 func _frena(b, clave: String) -> void:
 	if voces.radio(clave, 1, 5.0):
@@ -960,13 +1235,35 @@ func _frena(b, clave: String) -> void:
 		if _rng.randf() < 0.4:
 			voces.contesta("oliver.vale_espero", 0.4)
 
-func _canta(ven: Array) -> void:
-	if ven.size() > 1:
-		voces.radio("alex.veo_varios", 1, 16.0)
-	elif _rng.randf() < 0.7:
-		voces.radio("alex.veo_uno", 1, 14.0)
+## Informa a los que ENTRARON en su campo de visión (los que no había visto en los últimos veinte segundos). Cuenta los que tiene a la vista, no los que sabe.
+var _cantado := {}
+func _canta() -> void:
+	var nuevos := []
+	var n := 0
+	for b in alex.veo:
+		if not is_instance_valid(b) or not b.vivo or float(alex.veo[b]) < 0.3:
+			continue
+		n += 1
+		if transcurrido - float(_cantado.get(b, -99.0)) > 20.0:
+			nuevos.append(b)
+		elif not _cantado.has(b):
+			nuevos.append(b)
+	for b in alex.veo:
+		if _cantado.has(b):
+			_cantado[b] = transcurrido
+	if nuevos.is_empty() or transcurrido - float(_dichos.get("canto", -99.0)) < 5.0 or en_alarma():
+		return
+	var dicho := false
+	if n == 1:
+		dicho = voces.radio("alex.veo_uno" if _rng.randf() < 0.75 else "alex.detecto", 1, 5.0)
 	else:
-		voces.radio("oliver.veo_uno", 1, 20.0)
+		dicho = voces.radio("alex.veo_dos" if n == 2 else ("alex.veo_tres" if n == 3 else "alex.veo_muchos"), 1, 5.0)
+	if dicho:
+		_dichos["canto"] = transcurrido
+		for b in alex.veo:
+			_cantado[b] = transcurrido
+		if _rng.randf() < 0.3:
+			voces.contesta(["oliver.veo_uno", "alex.me_oculto"][_rng.randi() % 2] if n == 1 else "alex.me_oculto", 0.4)
 
 func _hay_cerca(r: float) -> bool:
 	return _mercs.any(func(b): return b.vivo and not b.afuera and b.pos().distance_to(yo.pos()) < r and absf(b.pos().y - yo.pos().y) < 2.0)
@@ -986,21 +1283,71 @@ func _testigos(b, mudo: bool) -> Array:
 	return r
 
 ## Alguna charla entre los que están juntos: se los oye venir.
+## Los que están juntos charlan: dos a cuatro renglones, cada uno espera que el otro termine; si uno cae, sospecha o suena la alarma, la charla se corta ahí. Una vez cada una.
+var _CH: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/campania/charlas.json"))
+var _charla := {}                                    ## {l, i, a, b, t}
+var _oidas := {}
 func _charlas() -> void:
-	if en_alarma() or voces.hablando() or transcurrido - float(_dichos.get("charla", -20.0)) < 13.0:
+	if en_alarma():
+		_charla = {}
 		return
-	for b in _mercs:
-		if b.tranquilo() and b.pos().distance_to(yo.pos()) < 24.0 and absf(b.pos().y - yo.pos().y) < 2.0:
-			_dichos["charla"] = transcurrido + _rng.randf_range(0.0, 10.0)
-			var o = b.pareja
-			if o != null and o.tranquilo() and o.pos().distance_to(b.pos()) < 5.0:
-				var k: String = ["pregunta", "charla1", "charla2"][_rng.randi() % 3]
-				b.dice(k)
-				get_tree().create_timer(2.8, false).timeout.connect(func():
-					if o.tranquilo() and b.vivo: o.dice("respuesta" if k == "pregunta" else ("charla2" if k == "charla1" else "charla1")))
-			elif _rng.randf() < 0.5:
-				b.dice("rutina", 25.0)
+	if not _charla.is_empty():
+		_charla_sigue()
+		return
+	if voces.hablando() or transcurrido - float(_dichos.get("charla", -20.0)) < 13.0:
+		return
+	var l := _mercs.filter(func(b): return b.tranquilo() and b.pos().distance_to(yo.pos()) < 24.0 and absf(b.pos().y - yo.pos().y) < 2.0)
+	l.sort_custom(func(x, y): return int(x.pareja != null and x.pareja.tranquilo()) * 100.0 - x.pos().distance_to(yo.pos()) > int(y.pareja != null and y.pareja.tranquilo()) * 100.0 - y.pos().distance_to(yo.pos()))
+	if l.is_empty():
+		return
+	_dichos["charla"] = transcurrido + _rng.randf_range(0.0, 10.0)
+	var b = l[0]
+	var o = b.pareja
+	if o != null and o.tranquilo() and o.pos().distance_to(b.pos()) < 5.0:
+		var de: String = torre.nombre_amb(b.pos()).to_lower()
+		if _tramo == 2:
+			de += " cochera"
+		var c := _CH.filter(func(x): return not _oidas.has(x.id) and _pueden(x, b, o) and (not x.has("donde") or Array(str(x.donde).split(",")).any(func(q): return de.contains(q))))
+		if not c.is_empty():
+			var x: Dictionary = c[_rng.randi() % c.size()]
+			_oidas[x.id] = true
+			_charla = {"l": x.l, "i": 0, "t": transcurrido, "g": {b.letra: b, o.letra: o}}
+			_charla_sigue()
 			return
+		if b.letra in "amrh" and o.letra in "amrh" or b.letra == "b" and o.letra in "mrh":      # las otras preguntas no tienen una respuesta que les vaya
+			b.dice("pregunta", 90.0)
+			get_tree().create_timer(2.8, false).timeout.connect(func():
+				if o.tranquilo() and b.vivo and voces.hace("merc_%s.pregunta" % b.letra) < 4.0: o.dice("respuesta"))
+		else:
+			b.dice("rutina", 25.0)
+	elif _rng.randf() < 0.5:
+		l[_rng.randi() % l.size()].dice("rutina", 25.0)
+
+func _pueden(x: Dictionary, b, o) -> bool:
+	if b.letra == o.letra:
+		return false
+	return x.l.all(func(r): return str(r[0]).right(1) in [b.letra, o.letra] and voces.tiene(r[1]))
+
+func _charla_sigue() -> void:
+	for q in _charla.g.values():
+		if not q.tranquilo():
+			for z in _charla.g.values():
+				if z.est == "calma":
+					voces.corta(z)
+			_charla = {}
+			return
+		if voces.habla_de(q):
+			_charla.t = transcurrido + 0.35
+			return
+	if transcurrido < float(_charla.t):
+		return
+	var r: Array = _charla.l[_charla.i]
+	voces.en(r[1], _charla.g[str(r[0]).right(1)].ojo(), 0.0, _charla.g[str(r[0]).right(1)], 0)
+	_charla.t = transcurrido + 0.6
+	_charla.i += 1
+	if _charla.i >= _charla.l.size():
+		_charla = {}
+		_dichos["charla"] = transcurrido + _rng.randf_range(4.0, 14.0)
 
 # ------------------------------------------------------------------------------------------------ la puerta
 
@@ -1014,6 +1361,8 @@ func _las_puertas() -> void:
 	var w: Vector3 = yo.pos()
 	var fw: Vector3 = yo.a.aim_world()
 	if alex.pos().distance_to(w) > 9.0:
+		return
+	if _con_gente(w, fw):
 		return
 	var v = torre.puerta_cerrada(w + fw * 0.8, 1.7)
 	if v != null and not v.has("llave") and fw.dot(Vector3(v.p.x - w.x, 0, v.p.z - w.z).normalized()) > 0.5:
@@ -1040,6 +1389,45 @@ func _las_puertas() -> void:
 		_apunta_p = 0.0
 		voces.radio("oliver.te_cubro", 1, 6.0)
 		alex.puerta = {"v": v, "de": "alex"}
+
+## Una puerta con alguien del otro lado (se lo oye: está a pocos metros). Alex pregunta una sola vez por puerta; el jugador contesta moviéndose: arrimarse es entrar, alejarse es dejarla.
+var _duda_p := {}                                    ## {v, d: a cuánto estaba, t}
+func _con_gente(w: Vector3, fw: Vector3) -> bool:
+	if not _duda_p.is_empty():
+		var v: Dictionary = _duda_p.v
+		var d: float = Vector2(v.p.x - w.x, v.p.z - w.z).length()
+		if v.abierta or v.rota or transcurrido - float(_duda_p.t) > 14.0 or en_alarma():
+			_duda_p = {}
+			return false
+		if d < 1.5 or d < float(_duda_p.d) - 1.0:
+			_duda_p = {}
+			voces.radio("oliver.entramos", 1, 5.0)
+			voces.contesta("alex.entro_contigo" if _rng.randf() < 0.5 else "alex.listo_puerta", 0.3)
+			alex.puerta = {"v": v, "de": "oliver"}
+			_dichos["puerta_t"] = transcurrido
+		elif d > float(_duda_p.d) + 1.6:
+			_duda_p = {}
+			voces.radio("oliver.lo_dejamos", 1, 5.0)
+			voces.contesta("alex.lo_dejamos", 0.3)
+			alex.puerta = null
+		return true
+	for k in [1.0, 2.2, 3.4, 4.6]:
+		var v = torre.puerta_cerrada(w + fw * k, 0.8)
+		if v == null or v.has("pregunto") or v.has("llave"):
+			continue
+		if not torre.linea(yo.ojo(), v.p + (w - v.p).normalized() * 0.5 + Vector3(0, 1.2, 0)):
+			return false
+		var e := 2 if str(v.ori) == "h" else 0
+		for b in _mercs:                                       # del otro lado, cerca, y que no lo hayan visto
+			if b.tranquilo() and absf(b.pos().y - v.p.y) < 1.5 and b.pos().distance_to(v.p) < 7.5 and (b.pos()[e] - v.p[e]) * (w[e] - v.p[e]) < 0.0 and not alex.lo_vio(b, 4.0):
+				var par: bool = b.pareja != null and b.pareja.tranquilo() and b.pareja.pos().distance_to(b.pos()) < 5.0
+				if voces.radio("alex.se_oyen" if par else "alex.hay_alguien", 1, 8.0):
+					voces.contesta("alex.entramos", 0.35)
+					v.pregunto = true
+					_duda_p = {"v": v, "d": Vector2(v.p.x - w.x, v.p.z - w.z).length(), "t": transcurrido}
+					return true
+				return false
+	return false
 
 # ------------------------------------------------------------------------------------------------ cuadro a cuadro
 
@@ -1071,6 +1459,7 @@ func _process(dt: float) -> void:
 		_seg = 0.0
 		_salir()
 		_charlas()
+		_avisos()
 		for b in _mercs:
 			if not b.vivo and not b.afuera and b.a.visible:
 				b.set_meta("cuerpo_t", float(b.get_meta("cuerpo_t", 0.0)) - 1.0)
