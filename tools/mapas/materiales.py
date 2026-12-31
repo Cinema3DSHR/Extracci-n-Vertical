@@ -51,11 +51,13 @@ def tabla(d, mapa, vale):
         r += l or TAG.get(t, "h")
     return r
 sol = lambda p: p.get("solid") and p["s"] != "seg"
-S = {}
-for f in sorted(glob.glob(os.path.join(MAPAS, "*", "mapa*.json"))):
-    n = os.path.basename(os.path.dirname(f)); d = json.load(open(f))
-    v = os.path.basename(f)[4:-5]                                                           # el tren viene en varios largos: mapa_7.json
-    if d.get("partes"): S[(n[3:] if n.startswith("nf_") else n) + v] = tabla(d, n, sol)
-S["laboratorio"] = tabla(json.load(open(os.path.join(RAIZ, "data", "maps", "laboratorio.json"))), "laboratorio", lambda p: p["solid"] and p.get("tag") not in ("losa", "descanso", "techo_losa"))
-json.dump(S, open(os.path.join(RAIZ, "data", "materiales.json"), "w"), indent=0)
-for k, v in S.items(): print("%-13s %4d  %s" % (k, len(v), " ".join("%s:%d" % x for x in collections.Counter(v).most_common())))
+if __name__ == "__main__":
+    S = {}
+    for f in sorted(glob.glob(os.path.join(MAPAS, "*", "mapa*.json"))):
+        n = os.path.basename(os.path.dirname(f)); d = json.load(open(f))
+        if "materiales" in d: continue                                                  # las formaciones del tren de carga llevan la suya
+        v = os.path.basename(f)[4:-5]                                                           # el tren viene en varios largos: mapa_7.json
+        if d.get("partes"): S[(n[3:] if n.startswith("nf_") else n) + v] = tabla(d, n, sol)
+    S["laboratorio"] = tabla(json.load(open(os.path.join(RAIZ, "data", "maps", "laboratorio.json"))), "laboratorio", lambda p: p["solid"] and p.get("tag") not in ("losa", "descanso", "techo_losa"))
+    json.dump(S, open(os.path.join(RAIZ, "data", "materiales.json"), "w"), indent=0)
+    for k, v in S.items(): print("%-13s %4d  %s" % (k, len(v), " ".join("%s:%d" % x for x in collections.Counter(v).most_common())))

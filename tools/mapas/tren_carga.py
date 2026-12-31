@@ -7,7 +7,7 @@ Todos los vagones tienen los mismos portales: cualquiera se engancha con cualqui
 
 Dos geometrías de la misma cosa, como en el avión: mapa*.json la detallada (al horno) y liviano (caras planas: lo único que dibuja el teléfono).
 Uso: python3 tools/mapas/tren_carga.py && python3 tools/mapas/validar.py tren_carga"""
-import json, math, os, random, sys
+import itertools, json, math, os, random, sys
 from kit import Mapa, RAIZ
 import carga
 from carga import cara, Lcaja, Lbarra, tornillo, giro, cincha, solido, lona, madera, armas
@@ -34,12 +34,12 @@ def pz(x, z, y, w, h, d, m, sol=False, rot=0, caras=None, ho=0.08, de=1.0, n="pi
     if caras is not None: Lcaja(W.x + x, z, y, w, h, d, rot, caras, ho, de, n)
     if sol: M.bloque(W.x + x, z, y, w, h, d, rot, tag="cajon" if tag == "mueble" else tag, a_proposito=True, metal=True)
 def solo(x, z, y, w, h, d, m, rot=0, tag="mueble"): M.caja(W.x + x, z, y, w, h, d, m, False, rot, tag)      # sólo en la foto
-def barra(a, b, d, m, fino=True, tag="mueble", ho=0.05):
+def barra(a, b, d, m, fino=True, tag="mueble", ho=0.05, lados=3):
     a, b = [W.x + a[0], a[1], a[2]], [W.x + b[0], b[1], b[2]]; M.seg(a, b, d, m, tag, True)
-    if fino: Lbarra(a, b, d, ho, 1.0, tag)
+    if fino: Lbarra(a, b, d, ho, 1.0, tag, lados)
 def cano(a, b, d, m, fino=False, tag="cano"):
     a, b = [W.x + a[0], a[1], a[2]], [W.x + b[0], b[1], b[2]]; M.seg(a, b, d, m, tag)
-    if fino: Lbarra(a, b, d * 0.9, 0.05, 1.0, tag)
+    if fino: Lbarra(a, b, d * 0.9, 0.05, 1.0, tag, 3)
 def B(f, x, z, *a, **k): f(W.x + x, z, *a, **k)                        # los bultos de carga.py, desde la punta del vagón
 
 def en(i, t, o=0.0):
@@ -55,7 +55,7 @@ LUCES = []                                                             # tubos y
 def baliza(x, z, y, mira):
     dx = mira; pz(x, z, y, 0.10, 0.30, 0.22, "metal_negro", caras=None, tag="baliza"); pz(x + dx * 0.08, z, y + 0.05, 0.09, 0.20, 0.16, "baliza_roja", caras=None, tag="baliza")
     for q in (0.09, 0.15, 0.21): solo(x + dx * 0.13, z, y + q, 0.012, 0.012, 0.2, "metal_negro", tag="baliza")
-    Lcaja(W.x + x + dx * 0.04, z, y, 0.2, 0.30, 0.22, 0, "nsoeab", 0.08, 1.4, "baliza"); M.luz("foco", W.x + x + dx * 0.34, z, y + 0.15, 40, [1.0, 0.05, 0.03], 6.5, radio=0.07); LUCES.append(["r", round(W.x + x + dx * 0.34, 2), round(y + 0.15, 2), z])
+    Lcaja(W.x + x + dx * 0.04, z, y, 0.2, 0.30, 0.22, 0, "nsab" + ("e" if dx > 0 else "o"), 0.08, 1.4, "baliza"); M.luz("foco", W.x + x + dx * 0.34, z, y + 0.15, 40, [1.0, 0.05, 0.03], 6.5, radio=0.07); LUCES.append(["r", round(W.x + x + dx * 0.34, 2), round(y + 0.15, 2), z])
 def tubo(x, s):
     """Tubo blanco largo, inclinado con el techo."""
     z, y, an = s * 3.35, 5.80, 14 * s
@@ -65,9 +65,9 @@ def tubo(x, s):
 
 def baranda(a, b, y, sube=None, z=True):
     """Baranda amarilla (frena los cuerpos, no las balas). a, b: (x, z) desde la punta del vagón; sube: altura del otro extremo."""
-    y1 = y if sube is None else sube; Lg = math.dist(a, b); n = max(1, round(Lg / 1.6)); Q = lambda k, h: [a[0] + (b[0] - a[0]) * k / n, y + (y1 - y) * k / n + h, a[1] + (b[1] - a[1]) * k / n]
+    y1 = y if sube is None else sube; Lg = math.dist(a, b); n = max(1, round(Lg / 2.0)); Q = lambda k, h: [a[0] + (b[0] - a[0]) * k / n, y + (y1 - y) * k / n + h, a[1] + (b[1] - a[1]) * k / n]
     for k in range(n + 1): barra(Q(k, 0), Q(k, 1.08), 0.05, AMA, tag="baranda")
-    for h, d in ((1.08, 0.06), (0.56, 0.04)): barra(Q(0, h), Q(n, h), d, AMA, tag="baranda")
+    for h, d in ((1.08, 0.06), (0.56, 0.04)): barra(Q(0, h), Q(n, h), d, AMA, tag="baranda", lados=3 if h > 1 else 2)
     tr = 1 if sube is None else max(2, math.ceil(Lg / 0.8)); an = math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
     if sube is None: solo((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, y, Lg, 0.12, 0.02, AMA, an, "baranda"); f = [[W.x + a[0], y, a[1]], [W.x + b[0], y, b[1]], [W.x + b[0], y + 0.12, b[1]], [W.x + a[0], y + 0.12, a[1]]]; cara(f, 0.05, 1.0, "rodapie"); cara(f[::-1], 0.05, 1.0, "rodapie")
     for k in range(tr):
@@ -102,8 +102,8 @@ def escalera(s, x0, sube):
     np_ = max(2, math.ceil(YP / 0.177 - 0.01))                         # los escalones, en la geometría mínima
     for k in range(np_):
         u0, u1 = x_(k / np_), x_((k + 1) / np_); y = YP * (k + 1) / np_; u, v = min(u0, u1), max(u0, u1)
-        cara([[W.x + u, y, z1], [W.x + v, y, z1], [W.x + v, y, z0], [W.x + u, y, z0]], 0.05, 1.0, "escalon"); f = [[W.x + u0, y - 0.09, z0], [W.x + u0, y - 0.09, z1], [W.x + u0, y, z1], [W.x + u0, y, z0]]; cara(f if sube > 0 else f[::-1], 0.05, 0.8, "escalon")
-    for z in (z0 + 0.03, z1 - 0.03): Lbarra([W.x + x_(0.0), 0.02, z], [W.x + x_(1.0), YP - 0.08, z], 0.14, 0.05, 0.8, "zanca")
+        cara([[W.x + u, y, z1], [W.x + v, y, z1], [W.x + v, y, z0], [W.x + u, y, z0]], 0.05, 1.0, "escalon"); cara([[W.x + u, y - 0.05, z0], [W.x + v, y - 0.05, z0], [W.x + v, y - 0.05, z1], [W.x + u, y - 0.05, z1]], 0.05, 0.4, "escalon"); f = [[W.x + u0, y - 0.09, z0], [W.x + u0, y - 0.09, z1], [W.x + u0, y, z1], [W.x + u0, y, z0]]; cara(f if sube > 0 else f[::-1], 0.05, 0.8, "escalon")
+    for z in (z0 + 0.03, z1 - 0.03): Lbarra([W.x + x_(0.0), 0.02, z], [W.x + x_(1.0), YP - 0.08, z], 0.14, 0.05, 0.8, "zanca", 3)
     M.piso(W.x + d0, z0, W.x + d0 + LD, z1, YP, "tren_rejilla", "Descanso", losa=0); solo(d0 + LD / 2, (z0 + z1) / 2, YP - 0.05, LD, 0.045, AE, "tren_rejilla", tag="losa"); 
     xc = d0 + LD / 2; pz(xc, (z0 + z1) / 2, 0, LD - 0.12, YP - 0.17, AE - 0.10, "gris_electrico", True, caras="nsoe", ho=0.06, de=1.1, n="armario")      # abajo del descanso: un armario cerrado (nada de rincones)
     zf = zi - s * 0.008; [solo(xc + q * 0.31, zf, 0.12, 0.58, 2.2, 0.012, "avion_panel") for q in (-1, 1)]; [solo(xc + q * 0.07, zf - s * 0.02, 1.0, 0.03, 0.24, 0.03, "acero_brillo") for q in (-1, 1)]; solo(xc, zf - s * 0.006, 0.02, LD - 0.12, 0.09, 0.012, "franja_peligro"); [solo(xc + q * 0.31, zf - s * 0.004, 1.75 + j * 0.07, 0.4, 0.025, 0.012, "metal_negro") for q in (-1, 1) for j in range(5)]
@@ -415,6 +415,31 @@ def loco():
     matafuego(1.2, 1); matafuego(12.0, -1); tablero(7.0, 1, t="FRENOS"); tablero(12.6, 1, t="TRACCIÓN"); M.cartel("CABINA DE MANDO", W.x + XF - 0.12, 0, 3.45, 90, 3.0, 0.42, "cartel_verde"); escudo(9.6, -1, True); escudo(3.4, -1, False); [baliza(XF - 0.16, s * 5.3, 3.4, -1) for s in (-1, 1)]
 VAGON = {"cola": cola, "contenedores": contenedores, "grua": grua_, "estanterias": estanterias, "misil": misil, "maquinas": maquinas, "blindado": blindado, "loco": loco}
 
+def unir(L, X0):
+    """Junta rectángulos vecinos del mismo plano (la mampara y el piso salen en pedazos): menos triángulos y la misma imagen."""
+    from collections import defaultdict
+    G = defaultdict(list); F = []
+    for f in L:
+        p = f["p"]; e = [k for k in range(3) if max(q[k] for q in p) - min(q[k] for q in p) < 1e-4]; v = [round(q, 3) for k in range(3) for q in (min(c[k] for c in p), max(c[k] for c in p))]
+        if len(p) != 4 or len(e) != 1 or any(min(abs(c[k] - v[2 * k]), abs(c[k] - v[2 * k + 1])) > 1e-3 for c in p for k in range(3)): F.append(f); continue
+        a, b = [[p[j][k] - p[0][k] for k in range(3)] for j in (1, 2)]; nn = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]][e[0]]
+        k0, k1 = [k for k in range(3) if k != e[0]]; vg = divmod((v[0] + v[1]) / 2 + 1000 - (X0 % PASO), PASO); vg = (vg[0], vg[1] > CAJA)      # sin juntar dos vagones, ni el vagón con el fuelle
+        G[e[0], nn > 0, v[2 * e[0]], f["n"], f["de"], f["ho"], vg].append([v[2 * k0], v[2 * k0 + 1], v[2 * k1], v[2 * k1 + 1]])
+    for (e, s, c, n, de, ho, _), Q in G.items():
+        ok = True
+        while ok:
+            ok = False
+            for i in range(len(Q)):
+                for j in range(i + 1, len(Q)):
+                    a, b = Q[i], Q[j]
+                    if (a[:2] == b[:2] and (a[3] == b[2] or b[3] == a[2])) or (a[2:] == b[2:] and (a[1] == b[0] or b[1] == a[0])): Q[i] = [min(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), max(a[3], b[3])]; del Q[j]; ok = True; break
+                if ok: break
+        for a in Q:
+            P = [(a[0], a[2]), (a[1], a[2]), (a[1], a[3]), (a[0], a[3])]; P = P if s == (e != 1) else P[::-1]; k0, k1 = [k for k in range(3) if k != e]; V = []
+            for u, w in P: q = [0, 0, 0]; q[e], q[k0], q[k1] = c, u, w; V.append(q)
+            F.append({"p": V, "ho": ho, "de": de, "n": n})
+    return F
+
 # ================================================================ el tren entero
 def armar(orden, semilla=29):
     global M, L, R
@@ -429,11 +454,24 @@ def armar(orden, semilla=29):
     for k, t in enumerate(tipos):
         x = X0 + k * PASO; M.aparicion(*[(x + a, z, 0) for a, z in ((1.3, 0.9), (1.3, -0.9), (16.2, 0.9), (16.2, -0.9), (18.8, 0.0), (18.8, 3.4))] if t != "loco" else [(x + 1.3, 0.9, 0), (x + 1.3, -0.9, 0), (x + 13.6, 3.4, 0), (x + 13.6, -3.4, 0), (x + 11.2, 4.6, 0), (x + 11.2, -4.6, 0)])
     if "misil" in tipos: x = X0 + tipos.index("misil") * PASO; M.bomba("A", x + 8.6, 4.4, 0)
-    M.extra = {"centro": "ABCDEFGH"[(N - 2) // 2], "rutas_min": 2, "asimetrico": N % 2 == 0, "jugadores": [6, 16], "sin_cielo": True, "relleno": 0.25, "rebotes": 8, "look": "AgX - Punchy", "apagada": True, "apaga": ["baliza_roja"], "tema": "Tren de carga en un túnel",
+    M.extra = {"centro": "ABCDEFGH"[(N - 2) // 2], "rutas_min": 2, "asimetrico": N % 2 == 0, "jugadores": [6, 16], "sin_cielo": True, "relleno": 0.25, "rebotes": 8, "expo": 1.1, "look": "AgX - Punchy", "apagada": True, "apaga": ["baliza_roja"], "tema": "Tren de carga en un túnel",
                "luz_personaje": {"sol": [0.98, 0.98, 1.0], "sombra": [0.42, 0.44, 0.50]}, "lema": "Un tren gigante a toda máquina bajo tierra. Vagón por vagón, por abajo o por las pasarelas.", "sonido": "tren", "grupo": "operaciones", "vagones": tipos, "x0": X0, "paso": PASO, "luces_v": [list(q) for q in LUCES]}
+    L = unir(L, X0)
     M.foto("portada", [X0 + 2.0, 1.7, 0.9], [X0 + 30, 2.0, -0.2], 17)
+    for n, t, c, m in (("contenedores", "contenedores", (-1.2, 1.7, 0.0), (12, 1.9, -0.6)), ("grua", "grua", (1.0, 4.4, -4.8), (12, 1.6, 1.5)), ("misil", "misil", (6.6, 4.4, -4.4), (12.2, 1.0, 1.6)), ("blindado", "blindado", (16.6, 1.7, -3.6), (5, 1.4, 0.6)), ("locomotora", "loco", (9.6, 1.7, 3.6), (16.4, 1.7, -0.6))):
+        if t in tipos: x = X0 + tipos.index(t) * PASO; M.foto(n, [x + c[0], c[1], c[2]], [x + m[0], m[1], m[2]], 18)
     return M
 
+def ordenes(n, cuantos=5):
+    """Formaciones de n vagones: siempre con el misil (ahí va la bomba) y lo más distintas posible entre sí. La primera es la de siempre."""
+    T_ = LARGOS[8]; r = random.Random(470 + n); q = [LARGOS[n]]; todas = [list(p) for p in itertools.permutations(T_, n - 2) if "misil" in p and (n > 4 or "blindado" not in p)]; r.shuffle(todas)
+    while len(q) < cuantos: q.append(max(todas, key=lambda p: min(sum(a != b for a, b in zip(p, o)) + 0.4 * len(set(p) ^ set(o)) for o in q)))
+    return q
+def al_juego(M, orden):
+    """Las zonas del juego: una malla por tipo de vagón (h/v_<tipo>.bin), todas con la misma imagen."""
+    t = ["cola"] + list(orden) + ["loco"]; X0 = M.extra["x0"]; N = len(t); M.zonas_fijas = [{"id": "v%d" % k, "malla": "v_" + q, "dx": X0 + PASO * k, "n": NOMBRE[q], "rect": [X0 + PASO * k, -6.4, X0 + PASO * (k + 1), 6.4], "y0": -1.0, "y1": 7.5, "y": 0.0} for k, q in enumerate(t)]
+    M.extra["tunel"] = {"vel": 22.0, "x0": X0, "x1": X0 + PASO * N, "ruedas": [X0 + PASO * k + 8.8 for k in range(0, N, 2)]}; M.extra["sonido"] = "amb_tunel"; [M.extra.pop(k) for k in ("luces_v", "relleno", "rebotes", "expo", "look", "apagada", "apaga")]
 if __name__ == "__main__":
     ns = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(LARGOS); d = os.path.join(RAIZ, "assets", "mapas", "tren_carga")
-    for n in ns: armar(LARGOS[n]).guardar("mapa_%d.json" % n); print(n, "vagones · mínima:", sum(len(f["p"]) - 2 for f in L), "triángulos")
+    for n in ns:
+        for l, o in zip("abcde", ordenes(n)): M = armar(o); al_juego(M, o); M.guardar("mapa_%d%s.json" % (n, l)); print(n, l, " · ".join(o), "·", sum(len(f["p"]) - 2 for f in L), "triángulos")

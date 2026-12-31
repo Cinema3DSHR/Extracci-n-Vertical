@@ -17,12 +17,16 @@ def Lcaja(x, z, y0, w, h, d, rot=0.0, caras="nsoea", ho=0.10, de=1.4, n="caja"):
          "e": [P(hw, hd, y0), P(hw, -hd, y0), P(hw, -hd, y1), P(hw, hd, y1)], "o": [P(-hw, -hd, y0), P(-hw, hd, y0), P(-hw, hd, y1), P(-hw, -hd, y1)],
          "a": [P(-hw, hd, y1), P(hw, hd, y1), P(hw, -hd, y1), P(-hw, -hd, y1)], "b": [P(-hw, -hd, y0), P(hw, -hd, y0), P(hw, hd, y0), P(-hw, hd, y0)]}
     for k in caras: cara(Q[k], ho, de * (0.75 if k == "a" and y1 > 1.7 else 1.0), n)
-def Lbarra(a, b, lado, ho=0.05, de=1.0, n="barra"):
-    """Barra de sección cuadrada entre dos puntos (cuatro caras)."""
+def Lbarra(a, b, lado, ho=0.05, de=1.0, n="barra", lados=4):
+    """Barra de sección cuadrada entre dos puntos (cuatro caras). lados=3: prisma triangular; lados=2: una cinta parada que se ve de los dos lados."""
     u = [b[k] - a[k] for k in range(3)]; Lg = math.sqrt(sum(q * q for q in u)); u = [q / Lg for q in u]; r = [0, 1, 0] if abs(u[1]) < 0.9 else [1, 0, 0]
     cz = lambda p, q: [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]
     p = cz(u, r); m = math.sqrt(sum(q * q for q in p)); p = [q / m for q in p]; q_ = cz(u, p); h = lado / 2
     V = lambda t, s1, s2: [t[k] + p[k] * s1 * h + q_[k] * s2 * h for k in range(3)]
+    if lados < 4:
+        S = [(1.0, 0.0), (-1.0, -1.0), (-1.0, 1.0)] if lados == 3 else [(0.0, -1.0), (0.0, 1.0)]
+        for i in range(lados): (s1, s2), (t1, t2) = S[(i + 1) % lados], S[i]; cara([V(a, t1, t2), V(a, s1, s2), V(b, s1, s2), V(b, t1, t2)], ho, de, n)
+        return
     for (s1, s2), (t1, t2) in (((-1, -1), (1, -1)), ((1, -1), (1, 1)), ((1, 1), (-1, 1)), ((-1, 1), (-1, -1))): cara([V(a, t1, t2), V(a, s1, s2), V(b, s1, s2), V(b, t1, t2)], ho, de, n)
 
 # ---------------------------------------------------------------- piezas chicas (sólo para la foto)

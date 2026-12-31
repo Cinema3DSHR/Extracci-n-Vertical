@@ -34,7 +34,21 @@ func dir_nav() -> String:
 static func instalado(id: String) -> bool:
 	return FileAccess.file_exists(dir_de(id) + "h/indice.json")
 
+## Un mismo largo con varias formaciones (el tren de carga: «_8a», «_8b»…): si se pide «_8», se sortea una y no se repite la última.
+static var _ultima := ""
+func _sortear() -> void:
+	var l := []
+	for q in "abcdefgh":
+		if FileAccess.file_exists(dir_de(id_mapa) + "juego%s%s.json" % [variante, q]):
+			l.append(variante + q)
+	if l.size() > 1:
+		l.erase(_ultima)
+	if not l.is_empty():
+		variante = l.pick_random()
+		_ultima = variante
+
 func build() -> void:
+	_sortear()
 	data_path = dir_de(id_mapa) + "juego%s.json" % variante             # sólo lo que se usa jugando (tools/mapas/juego_rapidas.py)
 	if not FileAccess.file_exists(data_path):                          # un paquete de antes de la 0.99.9: trae la descripción entera
 		data_path = dir_de(id_mapa) + "mapa%s.json" % variante
@@ -70,6 +84,10 @@ func build() -> void:
 		var vu: Node3D = load("res://systems/map/vuelo.gd").new()
 		add_child(vu)
 		vu.armar(self, d.vuelo)
+	if d.has("tunel"):
+		var tu: Node3D = load("res://systems/map/tunel.gd").new()
+		add_child(tu)
+		tu.armar(self, d.tunel)
 	if d.has("nieve"):
 		_build_snow()
 	_cargar_vista(dir_de(id_mapa) + "h/ve%s%s.bin" % [variante, "_" + tam if tam != "" else ""])
@@ -108,7 +126,7 @@ func _superficie(p: Dictionary) -> String:
 
 func _build_collisions() -> void:
 	var cuerpos := {}
-	var letras: String = IMP.tabla(id_mapa + variante)
+	var letras: String = str(d.materiales) if d.has("materiales") else IMP.tabla(id_mapa + variante)
 	var k := -1
 	for p in d.partes:
 		if not bool(p.get("solid", false)) or str(p.s) == "seg":
@@ -219,6 +237,30 @@ void fragment() {
 	ALBEDO = texture(atlas, UV).rgb * mix(texture(sin_rojo, UV).rgb, vec3(1.0), 0.12 + 0.88 * k * k) * tono;
 }"""
 
+## Como BALIZAS, y además la luz de las lámparas del túnel que entra por los portones y las ventanas: una franja que corre de la locomotora a la cola, al paso de la pared
+## (systems/map/tunel.gd: 24 m entre lámparas). Se nota más en lo que mira a los costados.
+const TREN := """shader_type spatial;
+render_mode unshaded;
+uniform sampler2D atlas : source_color, filter_linear_mipmap, repeat_disable;
+uniform sampler2D sin_rojo : filter_linear_mipmap, repeat_disable;
+uniform vec3 tono = vec3(1.0);
+uniform float vel = 22.0;
+varying float fase;
+varying float x;
+varying float lado;
+void vertex() {
+	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	x = p.x;
+	fase = p.x * 0.10 + (p.z > 0.0 ? 1.57 : 0.0);
+	lado = clamp(abs(p.z) / 5.0, 0.0, 1.0);
+}
+void fragment() {
+	float k = 0.5 + 0.5 * sin(TIME * 3.4 - fase);
+	float l = 0.5 + 0.5 * cos((x + TIME * vel) * 0.2617994);
+	l *= l;
+	ALBEDO = texture(atlas, UV).rgb * mix(texture(sin_rojo, UV).rgb, vec3(1.0), 0.12 + 0.88 * k * k) * (1.0 + l * l * lado * vec3(0.30, 0.24, 0.15)) * tono;
+}"""
+
 func _cargar_piezas() -> void:
 	var dirh := dir_de(id_mapa) + "h/"
 	if not FileAccess.file_exists(dirh + "indice.json"):
@@ -236,7 +278,7 @@ func _cargar_piezas() -> void:
 	var ids: Array = piezas.keys()
 	var tarea := WorkerThreadPool.add_group_task(func(i: int): _leer_pieza(dirh, ids[i]), ids.size())
 	for id in ids:
-		piezas[id].baja = load(dirh + id + "_b.webp") as Texture2D
+		piezas[id].baja = load(dirh + _img(id) + "_b.webp") as Texture2D
 		await respiro()
 	WorkerThreadPool.wait_for_group_task_completion(tarea)
 	for id in ids:
@@ -272,11 +314,11 @@ func _crear_pieza(dirh: String, id: String) -> void:
 		arr[Mesh.ARRAY_TEX_UV] = m[1]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var mat: Material
-		if ResourceLoader.exists(dirh + id + "_r.webp"):              # con balizas rojas que giran
+		if ResourceLoader.exists(dirh + _img(id) + "_r.webp"):        # con balizas rojas que giran
 			mat = ShaderMaterial.new()
-			mat.shader = _shader(BALIZAS)
+			mat.shader = _shader(TREN if d.has("tunel") else BALIZAS)
 			mat.set_shader_parameter("atlas", q.baja)
-			mat.set_shader_parameter("sin_rojo", load(dirh + id + "_r.webp"))
+			mat.set_shader_parameter("sin_rojo", load(dirh + _img(id) + "_r.webp"))
 		else:
 			mat = _mat_proto.duplicate() as StandardMaterial3D
 			mat.albedo_texture = q.baja
@@ -443,8 +485,12 @@ func _pedir_alta(sync: bool) -> void:
 		return
 	var p := Vector2(_focus.x, _focus.z)
 	var orden: Array = []
+	var vistas := {}
 	for id in piezas:
 		var q: Dictionary = piezas[id]
+		if vistas.has(_img(id)):
+			continue
+		vistas[_img(id)] = true
 		var dm := 1e9
 		for r in q.inst:
 			dm = minf(dm, _dist_to_rect(p, r))
@@ -473,7 +519,11 @@ func _pedir_alta(sync: bool) -> void:
 				_recibir(id, true)
 
 func _ruta(id: String) -> String:
-	return dir_de(id_mapa) + "h/" + id + ".webp"
+	return dir_de(id_mapa) + "h/" + _img(id) + ".webp"
+
+## La imagen de una malla: la suya o, si varias comparten una sola (los vagones del tren de carga), la que diga su ficha («tex»).
+func _img(id: String) -> String:
+	return str(piezas[id].cab.get("tex", id))
 
 func _recibir(id: String, esperar: bool) -> bool:
 	if not esperar:
@@ -489,10 +539,12 @@ func _recibir(id: String, esperar: bool) -> bool:
 	_pend_n = maxi(_pend_n - 1, 0)
 	if tex == null:
 		return false
-	_tex(id, tex)
-	piezas[id].alta = true
-	piezas[id].t = Time.get_ticks_msec() * 0.001
-	cargadas += 1
+	for q in piezas:                                                  # las que comparten la imagen quedan listas de una vez
+		if q == id or _img(q) == _img(id):
+			_tex(q, tex)
+			piezas[q].alta = true
+			piezas[q].t = Time.get_ticks_msec() * 0.001
+			cargadas += 1
 	return true
 
 # ------------------------------------------------------------------------------------------------ cielo
