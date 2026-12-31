@@ -5,7 +5,8 @@ Dueño: «un tren que se mueve… grande, ancho, con obstáculos y modular… ju
 - **TREN DE CARGA XL** en OPERACIONES: ocho tipos de vagón, 30 formaciones que se sortean, de 4 a 10 vagones, una sola imagen para todo (`docs/mapas/TREN_CARGA.md`).
 - **Túnel en movimiento** y lámparas que barren los vagones de luz, sin luces del motor.
 - **Modo CONFLICTO** (10 vagones): los dos equipos atacan, el frente avanza, se elige el vagón donde volver viendo rojos y azules, se levanta a los caídos y se pide médico o balas.
-- El tren también se juega en TOMA, VAGONES y DUELO. En TOMA, con más de cinco sectores, la defensa arranca adelantada.
+- Contenedor: 12,8 mil triángulos el tren de 8 vagones, una imagen de 4096 × 4064, descarga de 11,6 MB. 243 partidas entre bots (`docs/MAPAS_Y_MODOS.md`). Sin medir en el teléfono.
+- El tren también se juega en TOMA (4 a 8 vagones), VAGONES (5 y 7) y DUELO. En TOMA, con más de cinco sectores, la defensa arranca adelantada.
 
 ## 0.99.45 Sección EXTRA (31/12/2026)
 Dueño: «el terreno baldío no es operaciones porque no tiene nada que ver con una operación… debería estar en extra. Operaciones van a ser mapas temáticos y que se necesite hacer algo: atacar, defender, meter la bomba».

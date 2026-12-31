@@ -42,9 +42,9 @@ func _ir() -> void:
 			n += 1
 		print("USABLE %d módulos y %d arenas %s bin=%s" % [n, are, bien and n >= 43 and are >= 18, idx != null])
 	elif P.estado(id) == "listo":
-		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/juego%s.json" % [id, "_7" if id == "tren" else ""]))
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/juego%s.json" % [id, {"tren": "_7", "tren_carga": "_10a"}.get(id, "")]))
 		var idx = JSON.parse_string(FileAccess.get_file_as_string("res://assets/mapas/%s/h/indice.json" % id))
-		var z: String = idx.keys()[0]
-		var tex = load("res://assets/mapas/%s/h/%s.webp" % [id, z])
+		var z: String = idx.keys().filter(func(k): return idx[k] is Dictionary and idx[k].has("cortes"))[0]
+		var tex = load("res://assets/mapas/%s/h/%s.webp" % [id, idx[z].get("tex", z)])      # el tren de carga: muchas mallas, una sola imagen
 		print("USABLE %s %s bin=%s" % [d.nombre, tex != null and tex.get_width() > 0, FileAccess.file_exists("res://assets/mapas/%s/h/%s.bin" % [id, z])])
 	quit(0 if P.estado(id) == q else 1)
