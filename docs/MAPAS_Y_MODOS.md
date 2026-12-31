@@ -61,7 +61,7 @@ Un bando ataca y el otro defiende; se elige en REGLAS. Los sectores se toman en 
 - **Prueba:** `tests/toma.tscn` (orden, reaparición, refuerzos y las cuatro maneras de terminar).
 
 ### Cómo se elige la partida (0.99.9, `systems/ui/elegir_partida.gd`)
-**Desde la 0.99.39 primero se elige el mundo:** MERIDIANO (pedazos de la torre) u OPERACIONES (mapas propios, hoy el avión). Sale de `grupo` en `data/mapas.json`; cada mundo muestra sólo sus mapas y sus modos.
+**Desde la 0.99.39 primero se elige el mundo:** MERIDIANO (pedazos de la torre), OPERACIONES (mapas propios con misión: atacar, defender, poner la bomba; hoy el avión) o EXTRA (mapas genéricos sin misión: el baldío; si no hay ninguno en la lista, no se muestra). Sale de `grupo` en `data/mapas.json`; cada mundo muestra sólo sus mapas y sus modos.
 
 Después, siempre en este orden (`docs/REGLAMENTO_MAPAS.md` §2): **MODO → MAPA → REGLAS → JUGAR**. Los cuatro pasos quedan arriba con lo elegido; tocar uno hecho vuelve a él, y ATRÁS (el de la pantalla
 o el del teléfono) desanda un paso sin perder nada. Desde REGLAS ya se puede jugar; el último paso es el resumen con MI EQUIPO. **AL AZAR**, en la portada y en el primer paso, arranca de un toque.

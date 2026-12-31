@@ -1,11 +1,11 @@
-# Guía para un chat nuevo (estado al 31/12/2026, versión 0.99.44)
+# Guía para un chat nuevo (estado al 31/12/2026, versión 0.99.45)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento
 viejo lo nombra, es historia. La versión larga de esta guía está en el historial de Git (commit `af89e04`).
 
 ## 1. Qué es el juego hoy
-Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Dos mundos prerenderizados en Blender: MERIDIANO (extracción y 18 partidas rápidas adentro) y OPERACIONES (mapas propios; hoy el avión, modo TOMA), y quince modos más contra
+Shooter táctico en 1.ª y 3.ª persona para Android (Godot 4.7.2, GDScript, GL Compatibility, Jolt). Dos mundos prerenderizados en Blender: MERIDIANO (extracción y 18 partidas rápidas adentro) y OPERACIONES (mapas propios con misión; hoy el avión, modo TOMA), más EXTRA (mapas sueltos genéricos; hoy el baldío), y quince modos más contra
 bots, 1.ª persona y cámara al hombro (se apunta con el láser que se compra o con una marca chica), sin cámara lenta ni anatomía. Teléfono del dueño: ZTE Blade V60 (Z2356, Mali-G57).
 
 * **Motor de la partida:** `systems/core/c90_game.gd` (el prefijo `c90_` es histórico) + `systems/modes/partida.gd` (modos) + `systems/ai/bot_tactico.gd`.

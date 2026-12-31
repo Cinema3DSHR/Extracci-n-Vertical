@@ -1,5 +1,10 @@
 # Registro de cambios
 
+## 0.99.45 Sección EXTRA (31/12/2026)
+Dueño: «el terreno baldío no es operaciones porque no tiene nada que ver con una operación… debería estar en extra. Operaciones van a ser mapas temáticos y que se necesite hacer algo: atacar, defender, meter la bomba».
+- PARTIDAS RÁPIDAS tiene un tercer mundo, **EXTRA**, para los mapas genéricos: hoy, TERRENO BALDÍO. Si no hay ninguno en la lista, no se muestra. No hace falta volver a bajar el mapa.
+- **OPERACIONES** queda sólo para mapas con misión. El mundo sale de `grupo` en los datos del mapa; un mapa suelto sin `grupo` cae en EXTRA.
+
 ## 0.99.44 Terreno baldío con foto real (31/12/2026)
 Dueño: «va muy bien ese mapa… ¿podríamos hacer una textura más real sin subir su consumo?».
 - **Cerco, pilas y suelo renderizados en Blender** (Cinema3DSHR, 96 caras entre 60 máquinas, `prerender/baldio`): bloques con junta, verdín y salitre; tablones de pino con listones y zunchos; tierra con la sombra del pasto. Todo en un atlas de 4096 × 3600: una malla de 192 triángulos y un solo material.

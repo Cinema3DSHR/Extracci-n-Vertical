@@ -1,6 +1,6 @@
 # Mapas sueltos: publicar un mapa sin tocar el juego (0.99.43)
 
-El juego lee `mapas_sueltos/lista.json` de la rama `main` al abrirse y al entrar a PARTIDAS RÁPIDAS. Cada mapa de la lista aparece en OPERACIONES con su foto, sus datos y el botón BAJAR MAPA; se baja, se verifica (SHA-256) y queda en el teléfono. Subir algo a esa carpeta no dispara GitHub Actions. GitHub puede tardar unos 5 minutos en mostrar la lista nueva.
+El juego lee `mapas_sueltos/lista.json` de la rama `main` al abrirse y al entrar a PARTIDAS RÁPIDAS. Cada mapa de la lista aparece en EXTRA (o en el mundo que diga su `grupo`) con su foto, sus datos y el botón BAJAR MAPA; se baja, se verifica (SHA-256) y queda en el teléfono. Subir algo a esa carpeta no dispara GitHub Actions. GitHub puede tardar unos 5 minutos en mostrar la lista nueva.
 
 ## Publicar uno
 1. **Trazado:** `tools/mapas/<nombre>.py` (modelo: `baldio.py`), con id `s_<nombre>`. Escribe `assets/mapas/s_<nombre>/{mapa,juego,nav}.json` y pasa `validar.py` con 0 fallas.

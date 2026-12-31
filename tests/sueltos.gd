@@ -1,6 +1,6 @@
 extends Node
 ## MAPAS SUELTOS de punta a punta (docs/MAPAS_SUELTOS.md), con la carpeta servida acá al lado: tools/test_sueltos.sh la prepara.
-##   el juego lee la lista → el mapa aparece en OPERACIONES con su foto → se baja → se monta → se juega → se saca de la lista y desaparece
+##   el juego lee la lista → el mapa aparece en EXTRA con su foto → se baja → se monta → se juega → se saca de la lista y desaparece
 const PAQ := preload("res://systems/core/paquetes.gd")
 const OPS := preload("res://systems/ui/opciones_partida.gd")
 var mal := 0
@@ -17,14 +17,14 @@ func _ready() -> void:
 	ok(not PAQ.esta(id) and PAQ.sueltos.is_empty(), "al principio no hay nada")
 	var o = OPS.new()
 	o.cargar()
-	o.grupo = "operaciones"
-	ok(o.lista_modos() == ["toma"], "sin conexión y sin mapas sueltos, OPERACIONES sigue como estaba")
+	o.grupo = "extra"
+	ok(o.lista_modos() == [] and not o.mundos().any(func(q): return q.id == "extra"), "sin conexión y sin mapas sueltos, EXTRA no se muestra")
 	var p = PAQ.new()
 	add_child(p)
 	await _hasta(func(): return PAQ.sueltos.has(id))
 	ok(PAQ.sueltos.keys() == [id], "leyó la lista y descartó lo mal escrito y lo que pide un juego más nuevo: %s" % [PAQ.sueltos.keys()])
 	o.sumar_sueltos()
-	ok("duelo" in o.lista_modos() and id in o.lista_mapas("duelo"), "aparece en OPERACIONES: %s" % [o.lista_modos()])
+	ok("duelo" in o.lista_modos() and id in o.lista_mapas("duelo"), "aparece en EXTRA: %s" % [o.lista_modos()])
 	ok(o.mapa(id).nombre != "" and PAQ.tapa(id) != null and load("res://systems/ui/menu_principal.gd").foto(id, "portada") != null, "con su nombre y su foto, antes de bajarlo")
 	ok(p.estado(id) == "falta" and p.mb(id) > 0.0, "falta bajarlo (%.2f MB)" % p.mb(id))
 	o.elegir_modo("duelo")
@@ -52,7 +52,7 @@ func _ready() -> void:
 	p.pedir_sueltos()
 	await _hasta(func(): return PAQ.sueltos.is_empty())
 	o.sumar_sueltos()
-	ok(PAQ.sueltos.is_empty() and o.lista_modos() == ["toma"] and o.modo == "", "sacado de la lista, el menú deja de ofrecerlo")
+	ok(PAQ.sueltos.is_empty() and o.lista_modos() == [] and o.modo == "", "sacado de la lista, el menú deja de ofrecerlo")
 	p._retirar({"packs": [{"name": "mapa_nightfall"}]})
 	ok(not FileAccess.file_exists("user://content/mapa_%s.pck" % id), "y se borra del teléfono")
 	print("%d fallas" % mal)

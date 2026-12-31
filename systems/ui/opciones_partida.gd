@@ -14,7 +14,7 @@ static var _ult_azar := ["", ""]             ## para no repetir el último sorte
 var modos := {}
 var fichas := {}
 var mapas := {}
-var grupo := ""                              ## qué mapas se están mirando: "meridiano" (la torre), "operaciones" (hechos para un modo) o "" = todos
+var grupo := ""                              ## qué mapas se están mirando: "meridiano" (la torre), "operaciones" (con misión), "extra" (genéricos) o "" = todos
 var modo := ""                               ## el modo elegido
 var por_modo := {}                           ## {modo: {mapa, tam, variante, n, reglas: {clave: valor}}}
 
@@ -101,7 +101,7 @@ func opciones(m: String, id: String) -> Array:
 func lista_mapas(m: String) -> Array:
 	return _lista(mapas.get("orden")).filter(func(id): return (grupo == "" or grupo_de(str(id)) == grupo) and not opciones(m, str(id)).is_empty())
 
-## Los dos mundos de las partidas rápidas (dueño 30/12/2026: «quiero separar mis mapas contra los mapas de la torre»).
+## Los mundos de las partidas rápidas (dueño 30/12/2026: «quiero separar mis mapas contra los mapas de la torre»; 31/12: OPERACIONES es sólo para mapas con misión, lo genérico va en EXTRA).
 func grupo_de(id: String) -> String:
 	return str(mapa(id).get("grupo", "meridiano"))
 
@@ -109,7 +109,8 @@ func grupo_de(id: String) -> String:
 func mundos() -> Array:
 	var antes := grupo
 	var r := []
-	for q in [["operaciones", "OPERACIONES", "Mapas únicos: el avión se toma sector por sector, y acá aparecen los nuevos."], ["meridiano", "MERIDIANO", "Combates cerrados adentro de la torre, con todos los modos de juego."]]:
+	for q in [["operaciones", "OPERACIONES", "Misiones en un lugar único: se ataca o se defiende, sector por sector."], ["meridiano", "MERIDIANO", "Combates cerrados adentro de la torre, con todos los modos de juego."],
+			["extra", "EXTRA", "Mapas sueltos para pelear sin misión. Acá aparecen los nuevos."]]:
 		grupo = q[0]
 		var ms := lista_modos()
 		var ids := []
@@ -358,7 +359,7 @@ func cfg() -> Dictionary:
 ## AL AZAR: un modo cualquiera (menos la práctica) y un mapa aprobado que ya esté bajado, con lo recomendado y distinto del último sorteo. No cambia lo guardado. {} = no hay.
 func al_azar() -> Dictionary:
 	var g := grupo
-	grupo = ""                                       # de los dos mundos
+	grupo = ""                                       # de todos los mundos
 	var hay := []
 	for m in lista_modos().filter(func(q): return gente_fija(q) == ""):
 		var l := lista_mapas(m).filter(func(id): return PaqS.esta(id))

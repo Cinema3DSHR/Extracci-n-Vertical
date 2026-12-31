@@ -17,7 +17,7 @@ if "--sacar" not in sys.argv:
     z = json.loads(subprocess.run([sys.executable, os.path.join(R, "tools/comprimir_pck.py"), tmp], capture_output=True, text=True, check=True).stdout); os.replace(tmp + "z", tmp)      # viaja comprimido, como MERIDIANO
     sha = z["pckz"]["sha256"]; v = sha[:12]; n = f"{i}-{v}.pckz"            # el nombre lleva la versión: nunca se mezcla una lista nueva con un paquete viejo
     os.replace(tmp, f"{S}/{n}"); t = os.path.getsize(f"{S}/{n}"); assert t < 95e6, "más de 95 MB: GitHub no lo acepta en la carpeta"
-    menu = {"nombre": d["nombre"], "lema": d["lema"], "lugar": d["lugar"], "patron": d["patron"], "modo": d.get("modo", "duelo"), "grupo": "operaciones", "jugadores": d["jugadores"], "fotos": ["portada"],
+    menu = {"nombre": d["nombre"], "lema": d["lema"], "lugar": d["lugar"], "patron": d["patron"], "modo": d.get("modo", "duelo"), "grupo": d.get("grupo", "extra"), "jugadores": d["jugadores"], "fotos": ["portada"],
             "plano": plano(d), "ambientes": len(d["ambientes"]), "niveles": len(d["niveles"]), "bombas": len(d["bombas"]), "zonas": len(d["captura"])}
     ms.append({"id": i, "motor": d.get("motor", 1), "version": v, "url": f"{BASE}/{n}", "sha256": sha, "size": t, "abierto": z["pck"], "desc": d["nombre"].lower(), "ficha": f, "menu": menu,
                "tapa": base64.b64encode(open(f"{M}/portada_chica.webp", "rb").read()).decode()})

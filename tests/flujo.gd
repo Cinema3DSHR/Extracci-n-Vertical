@@ -415,7 +415,7 @@ func _rapidas() -> void:
 	await _tocar(mu[0])
 	ok(e.etapa == 1 and o.modo == "toma" and o.lista_mapas("toma") == ["avion"], "OPERACIONES → el avión, modo TOMA")
 	await _tocar(e.get_node("Atras"))
-	ok(e.etapa == -1, "ATRÁS → otra vez los dos mundos")
+	ok(e.etapa == -1, "ATRÁS → otra vez los mundos")
 	await _tocar(_de(e._cuerpo, func(b): return b.get("q") is Dictionary and b.q.has("mapas"))[1])
 	ok(e.etapa == 0 and not "toma" in o.lista_modos(), "MERIDIANO → sus modos")
 	var l: Array = o.lista_modos()
@@ -505,7 +505,7 @@ func _rapidas() -> void:
 		await _tocar(e.get_node("Atras"))
 		ok(m.menu._en == "elegir" and e.etapa == i and _igual_a(puesto), "ATRÁS de la pantalla → %s, sin perder lo elegido" % e.PASOS[i])
 	await _tocar(e.get_node("Atras"))
-	ok(e.etapa == -1, "ATRÁS desde el modo → los dos mundos")
+	ok(e.etapa == -1, "ATRÁS desde el modo → los mundos")
 	await _tocar(e.get_node("Atras"))
 	ok(m.menu._en == "portada", "ATRÁS desde ahí → portada")
 	# al azar: siempre aprobado y bajado

@@ -24,7 +24,7 @@ for s in (-1, 1):
 CL = [(0, 0, 4.6, 4.0), (-7.6, 0, 5.0, 1.9), (-11.6, 0.2, 2.2, 3.0), (-3.4, -7.6, 3.2, 1.8), (-11.8, 8.6, 3.0, 2.0)]
 CL += [(-a, -b, c, d) for a, b, c, d in CL[1:]]
 M.extra = {"centro": "B", "rutas_min": 2, "jugadores": [2, 10], "sin_cielo": True, "motor": 2, "tema": "Baldío", "lema": "Pasto más alto que vos y claros a la cintura. El que se apura se deja ver; el que se queda quieto, no.",
-           "grupo": "operaciones", "lugar": "Conurbano · siesta", "patron": "Lo alto esconde, lo bajo apura: elegí por dónde cruzar."}
+           "grupo": "extra", "lugar": "Conurbano · siesta", "patron": "Lo alto esconde, lo bajo apura: elegí por dónde cruzar."}
 # CÓMO SE VE (lo lee mapa_armado.gd): la foto de cada cara; el pasto, sus claros y sus colores
 ARMADO = {"cielo": "cielo",
           "pasto": {"densidad": 5.0, "alto": 1.72, "bajo": 0.80, "claros": CL, "roce": ["roce_0", "roce_1", "roce_2", "roce_3"], "hoja": "hoja"},

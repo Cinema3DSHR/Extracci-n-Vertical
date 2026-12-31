@@ -218,7 +218,7 @@ func _elegido(i: int) -> String:
 		2: return ops.gente(ops.modo, ops.c().n)
 	return AYUDA[3] if BotonMapa.estado_de(paquetes, str(ops.c().get("mapa", ""))) == "listo" else "falta bajar el mapa"
 
-# ------------------------------------------------------------------------------------------------ 0 · ¿LA TORRE O UNA OPERACIÓN?
+# ------------------------------------------------------------------------------------------------ 0 · ¿LA TORRE, UNA OPERACIÓN O UN EXTRA?
 
 func _los_mundos() -> void:
 	var l: Array = ops.mundos()
@@ -640,7 +640,7 @@ class Modo extends Tarjeta:
 		yo.parrafo(self, str(d.get("desc", "")), Vector2(20, y + 54), size.x - 34, 3, Color(K.TEXTO, 0.86))
 		borde(act)
 
-## Uno de los dos mundos: la foto entera, el nombre grande, de qué se trata y cuánto hay.
+## Uno de los mundos: la foto entera, el nombre grande, de qué se trata y cuánto hay.
 class Mundo extends Tarjeta:
 	var q := {}
 	var id := ""
