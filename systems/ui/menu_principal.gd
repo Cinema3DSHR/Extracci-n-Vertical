@@ -12,6 +12,7 @@ signal jugar(cfg: Dictionary)
 signal abrir(que: String)
 
 const K := preload("res://systems/ui/kit_ui.gd")
+const CAMPANIA := preload("res://systems/ui/menu_campania.gd")
 const PREP := preload("res://systems/ui/preparar_incursion.gd")
 const GUARDADO := "user://menu.cfg"
 const ANUNCIO := preload("res://systems/ui/anuncio.gd")
@@ -475,51 +476,17 @@ func _preparar() -> StashScreen:
 func _torre() -> String:
 	return _mapas.orden.filter(func(i): return _mapas.mapas[i].has("torre"))[0]
 
-## LA CAMPAÑA: de qué va, dónde quedaste y entrar. El equipo lo pone la misión.
-func campania() -> void:
+## LA CAMPAÑA: capítulos, pasos y entrar (menu_campania.gd). El equipo lo pone la misión.
+func campania(cap := 0) -> void:
 	var p := _hoja("campania")
 	_fondo.velo = 1
 	_fondo.luz = 1.0
-	_fondo.pasar([foto("campania", "portada")], 0.0)
+	_fondo.pasar([foto("campania", "portada")] if cap == 0 else [foto(CAMPANIA.CAPS[cap].foto[0], CAMPANIA.CAPS[cap].foto[1])], 0.0)
 	var b := K.boton("", "atras", Vector2(54, 48))
 	b.pressed.connect(portada)
 	_pon(p, b, Vector2(MARGEN, 24))
 	_pon(p, K.texto("CAMPAÑA", 30, K.FUERTE, 800), Vector2(MARGEN + 72, 28))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
-	v.anchor_top = 1.0
-	v.anchor_bottom = 1.0
-	v.offset_left = MARGEN
-	v.offset_right = MARGEN + 640
-	v.offset_bottom = -40
-	v.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	p.add_child(v)
-	v.add_child(K.texto("CAPÍTULO 1", 22, K.SUAVE, 700))
-	v.add_child(K.texto("LA ESTACIÓN", 58, K.TEXTO, 800))
-	var t := K.texto("Alguien va a vender una lista: testigos protegidos y los nombres de los nuestros. Sos Oliver. Entrás con Alex por la estación mientras Bruno y Dante caen sobre la azotea. Escuchalo: sabe cuándo esperar y cuándo tirar. Si hacés ruido, vienen todos.", 19, K.TEXTO, 500)
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.custom_minimum_size.x = 620
-	v.add_child(t)
-	var g: Dictionary = load("res://systems/campania/mision.gd").leer()
-	var paso := int(g.get("paso", 0))
-	var cfg := {"mapa": "nightfall", "modo": "campania", "n": 0, "tam": "", "variante": "", "mundo": true, "nombre": "LA ESTACIÓN", "modo_n": "CAMPAÑA · CAPÍTULO 1", "capitulo": "c1", "fotos": ["estacion"]}
-	var f := HBoxContainer.new()
-	f.add_theme_constant_override("separation", 12)
-	v.add_child(f)
-	var j := BotonMapa.new()
-	j.paquetes = paquetes
-	j.id = "nightfall"
-	j.custom_minimum_size.x = 380
-	j.texto = "EMPEZAR" if paso == 0 else "SEGUIR DONDE QUEDÉ"
-	j.icono = "jugar"
-	j.listo.connect(func(): jugar.emit(cfg))
-	f.add_child(j)
-	if paso > 0:
-		var d := K.boton("DESDE CERO", "cambiar", Vector2(220, 60), "", 20)
-		d.pressed.connect(func():
-			load("res://systems/campania/mision.gd").anotar_en(g.merged({"paso": 0}, true))
-			campania())
-		f.add_child(d)
+	CAMPANIA.armar(self, p, cap)
 
 ## El edificio, el contrato y PREPARAR EQUIPO.
 func torre() -> void:

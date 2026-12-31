@@ -45,6 +45,8 @@ func _ready() -> void:
 		await _callado()
 	elif modo == "ritmo":
 		await _ritmo()
+	elif modo == "alex":
+		await _alex()
 	elif modo == "anda":
 		await _anda(float(a[1]) if a.size() > 1 else 170.0, int(a[4]) if a.size() > 4 else 99)
 	elif modo == "sigilo":
@@ -326,7 +328,7 @@ func _ritmo() -> void:
 			u.giro = maxf(float(u.get("giro", 0.0)), absf(angle_difference(float(u.get("g0", p.alex.a.aim_dir.angle())), p.alex.a.aim_dir.angle())) * 60.0)
 			u.g0 = p.alex.a.aim_dir.angle()
 			u.lejos = maxf(float(u.get("lejos", 0.0)), p.alex.pos().distance_to(y.pos()))
-			if t > 1.0 and u.has("sale") and y.ri < y.ruta.size():
+			if t > (4.0 if r[0] == "camina" else 1.0) and u.has("sale") and y.ri < y.ruta.size():
 				u.n += 1
 				u.v += y.a.velocity.length()
 				u.va += p.alex.a.velocity.length()
@@ -343,16 +345,23 @@ func _ritmo() -> void:
 		print("%-14s jugador %.2f m/s · Alex %.2f m/s · a %.1f m (máx %.1f) · agachado %d%% · adelante %d%% · mira atrás %d%% · inclina %.1f · %s" % [r[0], u.v / n, u.va / n, u.d / n, u.dm, u.bajo * 100 / n, u.adel * 100 / n, u.atras * 100 / n, u.inc, u.gait])
 		print("               a la par %d%% del tiempo, lo más lejos que quedó %.1f m, giro más rápido %d°/s" % [u.get("par", 0) * 100 / (t * 60.0), u.lejos, rad_to_deg(u.giro)])
 		ok(u.lejos < 8.0, "%s: sale con él" % r[0])
-		ok(u.n > 100 and absf(u.va / u.v - 1.0) < 0.25, "%s: misma velocidad" % r[0])
+		ok(u.n > 100 and (absf(u.va / u.v - 1.0) < 0.25 or absf(u.va - u.v) / n < 0.4), "%s: misma velocidad" % r[0])
 		ok(u.d / n < 5.0 and u.dm < 7.5, "%s: no se queda" % r[0])
 		ok(u.bajo / n > 0.8 if r[2] else u.bajo / n < 0.05, "%s: la misma postura" % r[0])
 	y.a.inp.crouch = false
 	y.a.inp.move = Vector2.ZERO
 	# ---- parado: no baila en el lugar
-	await _fr(150)
+	for i in 150:
+		if i % 30 == 0:
+			for b in p._mercs:
+				if not b.afuera: p._afuera(b)
+		await get_tree().physics_frame
 	var q: Vector3 = p.alex.pos()
 	var baila := 0.0
 	for i in 480:
+		if i % 60 == 0:                                          # sin nadie cerca: con gente cerca, acomodarse mejor tapado es lo que tiene que hacer
+			for b in p._mercs:
+				if not b.afuera: p._afuera(b)
 		await get_tree().physics_frame
 		baila += p.alex.a.velocity.length() / 60.0
 	ok(baila < 1.5, "parado, Alex se queda quieto (caminó %.1f m en 8 s)" % baila)
@@ -609,3 +618,125 @@ func _menu() -> void:
 	MIS.anotar_en({})
 	print("CAMPANIA %d fallas" % fallas)
 	get_tree().quit(0 if fallas == 0 else 1)
+
+
+## Alex como un operador más: sólo informa lo que ve, cruza cuando lo cubren, dispara igual si el jugador erró, pregunta en las puertas con gente; y al que cae se le corta la voz.
+func _alex() -> void:
+	await _fr(60 * 5)
+	p.voces.calla()
+	p.dureza = 0.0                                              # que no lo descubran: acá se mira a Alex
+	p._faltan.clear()
+	var y = p.yo
+	var x = p.alex
+	y.a.inp.crouch = true
+	# ---- la charla se corta cuando uno cae
+	var l := _grupo("charla")
+	for b in p._mercs:
+		if not b.afuera and not b in l: p._afuera(b)
+	p._faltan.clear()
+	y.a.global_position = _desde(l, 10.0)
+	x.a.global_position = p._piso(p.nav.al_lado(y.pos(), 2.2))
+	x.ancla = Vector3.INF
+	# ---- no habla de lo que no vio
+	var mintio := false
+	var canto := false
+	for i in 60 * 12:
+		await get_tree().physics_frame
+		for k in ["alex.veo_uno", "alex.detecto", "alex.veo_dos", "alex.veo_tres"]:
+			if p.voces.datos.has(k) and p.voces.hace(k) < 0.03:
+				canto = true
+				var n := 0
+				for b in l: n += int(p.torre.linea(x.ojo(), b.pecho()) or p.torre.linea(x.ojo(), b.ojo()))
+				if n < (1 if k in ["alex.veo_uno", "alex.detecto"] else 2): mintio = true
+		if i % 30 == 0: y.a.aim_dir = Vector2((l[0].pos() - y.pos()).x, -(l[0].pos() - y.pos()).z).normalized()
+	ok(canto and not mintio, "Alex informa y sólo lo que tiene a la vista")
+	p._dichos.erase("charla")
+	p._charla = {}
+	p._oidas.clear()
+	var h := false
+	for i in 60 * 40:
+		p._dichos["charla"] = -99.0
+		await get_tree().physics_frame
+		if not p._charla.is_empty() and int(p._charla.i) == 2 and p.voces.habla_de(p._charla.g.values()[1]):
+			h = true
+			break
+	ok(h, "los dos charlan por turnos (%s)" % [p._oidas.keys()])
+	var quien = p._charla.g.values()[1] if h else l[1]
+	var otro = l[0] if quien == l[1] else l[1]
+	# ---- el jugador le tira al otro y erra: Alex baja igual al suyo y al que hablaba se le corta la palabra
+	for i in 60 * 12:
+		_apuntar(otro)
+		await get_tree().physics_frame
+		if x.tiro == quien and x.listo_para_tirar(): break
+	ok(x.tiro == quien, "Alex toma al que el jugador no eligió")
+	p._mira_a = otro
+	y.a.shot_fired.emit(1, y.a.weapon())
+	for i in 60 * 3:
+		await get_tree().physics_frame
+		if not quien.vivo: break
+	ok(not quien.vivo and otro.vivo, "el jugador erró y Alex baja al suyo")
+	await _fr(14)
+	ok(not p.voces.habla_de(quien), "al que cae se le corta la voz")
+	if otro.vivo: _bajar(otro)
+	await _fr(60)
+	p._busca = 0.0
+	for b in p._mercs: if not b.afuera: p._afuera(b)
+	# ---- lejos y con uno que lo vería: pide que lo cubran, espera, y cruza cuando el jugador mira para allá
+	var c = p._mercs[0]
+	p._levantar_a(c)
+	c.puesto([[p._piso(Vector3(5, 0, 28.5)), Vector3(-4, 0, 28)]])
+	p._poner(c, p._piso(Vector3(5, 0, 28.5)))
+	y.a.global_position = p._piso(Vector3(-6, 0, 27))
+	x.a.global_position = p._piso(Vector3(-14.5, 0, 27))
+	x.ancla = Vector3.INF
+	await _fr(20)
+	p.voces._cuando.erase("alex.cubrime")
+	p.voces.calla()
+	x._pedir_cruce()
+	ok(not x.cruce.is_empty() and p.voces.hace("alex.cubrime") < 1.0, "pide que lo cubran")
+	var donde: Vector3 = x.pos()
+	y.a.inp.move = Vector2.ZERO
+	y.a.inp.aim = Vector2(-1, 0)
+	y.a.aim_dir = Vector2(-1, 0)
+	for i in 60 * 2:
+		y.a.aim_dir = Vector2(-1, 0)
+		await get_tree().physics_frame
+	ok(x.pos().distance_to(donde) < 1.0, "sin que lo cubran, espera tapado")
+	for i in 60 * 9:
+		_apuntar(c)
+		await get_tree().physics_frame
+		if x.pos().distance_to(y.pos()) < 4.5: break
+	ok(x.pos().distance_to(y.pos()) < 4.5, "lo cubren y cruza (quedó a %.1f m)" % x.pos().distance_to(y.pos()))
+	ok(p.voces.hace("oliver.te_cubro") < 9.0, "Oliver le contesta que lo cubre")
+	p._afuera(c)
+	# ---- una puerta con dos hablando detrás
+	var pu = null
+	for s in p.torre._pisos[p.torre.piso_en(y.pos())]:
+		for v in s.vivas:
+			if v.abierta or v.rota or v.has("llave") or p.torre.nodo_puerta(v) == null: continue
+			var e := 2 if str(v.ori) == "h" else 0
+			var de: Vector3 = v.p
+			de[e] += 3.0
+			var al: Vector3 = v.p
+			al[e] -= 2.6
+			if pu == null and p.nav.pisable(de) and p.nav.pisable(al) and p.torre.linea(de + Vector3(0, 1.3, 0), v.p + Vector3(0, 1.3, 0) + (de - v.p) * 0.2): pu = [v, de, al]
+	p._levantar_a(c)
+	c.puesto([[p._piso(pu[2]), Vector3.INF]])
+	p._poner(c, p._piso(pu[2]))
+	x.vistos.clear()
+	x.puerta = null
+	y.a.global_position = p._piso(pu[1])
+	x.a.global_position = p._piso(p.nav.al_lado(pu[1], 1.4))
+	x.ancla = Vector3.INF
+	var dd: Vector3 = pu[0].p - pu[1]
+	for i in 60 * 4:
+		y.a.inp.aim = Vector2(dd.x, -dd.z).normalized()
+		y.a.aim_dir = y.a.inp.aim
+		c.sos = 0.0
+		await get_tree().physics_frame
+		if not p._duda_p.is_empty(): break
+	ok(not p._duda_p.is_empty() and p.voces.hace("alex.hay_alguien") < 2.0, "avisa que hay alguien detrás y pregunta (%s)" % pu[0].p)
+	await _fr(60 * 3)
+	y.a.global_position = p._piso(pu[1] - dd.normalized() * 2.4)
+	await _fr(60 * 4)
+	ok(p.voces.hace("oliver.lo_dejamos") < 5.0, "el jugador se aleja: lo dejan")

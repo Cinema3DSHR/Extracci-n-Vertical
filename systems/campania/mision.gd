@@ -264,8 +264,10 @@ func lugar_jugador() -> Array:
 ## Lo llama hud_mision.gd cuando se abre el telón.
 func empezar() -> void:
 	andando = true
+	_de_punta = paso <= 0
 	_ponerse_en(maxi(paso, 0))
 
+var _de_punta := false                                ## la hizo entera, sin entrar por la mitad: sólo así cuenta para «tu mejor vez»
 var _al_empezar := [0, 0]                            ## alarmas e intentos cuando arrancó este paso
 func _ponerse_en(n: int) -> void:
 	if n > paso and paso >= 0 and int(_al_empezar[1]) == intentos:      # pasó limpio: los que siguen están más despiertos. Con alarmas, un respiro. Nunca les dice dónde está el jugador
@@ -276,7 +278,7 @@ func _ponerse_en(n: int) -> void:
 	_faltan = []
 	_ayudas = 1
 	_sacar_foto()
-	anotar_en(leer().merged({"paso": n, "cap": 1}, true))
+	anotar_en(leer().merged({"paso": n, "cap": 1, "max": maxi(n, int(leer().get("max", 0)))}, true))
 	_llamar_tramo(int(pasos[n].tramo))
 	cambio_paso.emit(n)
 	call("_paso_" + str(pasos[n].id))
@@ -886,6 +888,9 @@ func _ganar() -> void:
 		var g := leer()
 		g["paso"] = 0
 		g["hechos"] = ((g.get("hechos", []) as Array).filter(func(x): return int(x) != 1) + [1])
+		var me: Dictionary = g.get("mejor", {})
+		if veces_alarma * 10000 + transcurrido < (float(me.alarmas) * 10000 + float(me.seg) if not me.is_empty() else INF) and _de_punta:
+			g["mejor"] = {"seg": int(transcurrido), "bajas": yo.bajas, "alarmas": veces_alarma}
 		anotar_en(g)
 		termino.emit({"res": "extraido", "segundos": int(transcurrido), "bajas": yo.bajas, "alex": alex.bajas, "alarmas": veces_alarma, "intentos": intentos})]])
 
@@ -1144,6 +1149,8 @@ func cubre_cruce() -> bool:
 	for b in sabe(alex.pos(), 26.0):
 		de = b.pos()
 		break
+	if voces.hablando():                                     # primero termina de pedirlo
+		return false
 	if de == INF_V:
 		return true
 	if _parado_s > 0.7 and (de - yo.pos()).normalized().dot(yo.a.aim_world()) > 0.8:
@@ -1282,7 +1289,6 @@ func _testigos(b, mudo: bool) -> Array:
 			r.append(o)
 	return r
 
-## Alguna charla entre los que están juntos: se los oye venir.
 ## Los que están juntos charlan: dos a cuatro renglones, cada uno espera que el otro termine; si uno cae, sospecha o suena la alarma, la charla se corta ahí. Una vez cada una.
 var _CH: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/campania/charlas.json"))
 var _charla := {}                                    ## {l, i, a, b, t}
@@ -1406,10 +1412,10 @@ func _con_gente(w: Vector3, fw: Vector3) -> bool:
 			alex.puerta = {"v": v, "de": "oliver"}
 			_dichos["puerta_t"] = transcurrido
 		elif d > float(_duda_p.d) + 1.6:
-			_duda_p = {}
-			voces.radio("oliver.lo_dejamos", 1, 5.0)
-			voces.contesta("alex.lo_dejamos", 0.3)
 			alex.puerta = null
+			if voces.radio("oliver.lo_dejamos", 1, 5.0):          # si Alex está hablando, le contesta cuando termina
+				voces.contesta("alex.lo_dejamos", 0.3)
+				_duda_p = {}
 		return true
 	for k in [1.0, 2.2, 3.4, 4.6]:
 		var v = torre.puerta_cerrada(w + fw * k, 0.8)
@@ -1453,6 +1459,8 @@ func _process(dt: float) -> void:
 		if yo.vivo:
 			_anticipa(0.2)
 			_las_puertas()
+			if not _charla.is_empty():
+				_charla_sigue()
 		_mirar_paso()
 	_seg += dt
 	if _seg >= 1.0:

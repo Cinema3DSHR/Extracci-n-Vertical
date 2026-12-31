@@ -67,6 +67,8 @@ func _pensar(dt: float) -> void:
 			_seguir()
 		return
 	sigue = false
+	if par and ancla != Vector3.INF and (_en_marco(ancla) or not torre.linea(ancla + Vector3(0, 1.3, 0), m.yo.ojo())):
+		ancla = Vector3.INF                                                 # el jugador paró: si iba a quedar en una puerta o del otro lado, elige de nuevo
 	par = false
 	_cubrir(dt)
 
@@ -120,13 +122,13 @@ func _a_la_par(dt: float) -> bool:
 	_par_no -= dt
 	_par_t -= dt
 	var cerca_e: bool = not m.sabe(w, 26.0).is_empty()
-	if _par_no > 0.0 or rumbo.length() < 0.5 or j.a.gait == "run" and not cerca_e or absf(pos().y - w.y) > 0.8 or pos().distance_to(w) > (9.0 if cerca_e else 6.5):
+	if _par_no > 0.0 or rumbo.length() < 0.5 or j.a.gait == "run" or absf(pos().y - w.y) > 0.8 or pos().distance_to(w) > (9.0 if cerca_e else 6.5):
 		par = false
 		return false
 	var r := rumbo.normalized()
 	var falta := pos().distance_to(ancla) if ancla != Vector3.INF else 0.0
 	if not par or ancla == Vector3.INF or _par_t <= 0.0 or falta < 0.5 or (ancla - w).dot(r) < -1.6:
-		_par_t = 1.1
+		_par_t = 1.6
 		var p := _puesto(w + r * 1.6, r, cerca_e)
 		if p == Vector3.INF:                                              # un pasillo: de a uno
 			par = false
@@ -167,11 +169,13 @@ func _puesto(c: Vector3, r: Vector3, con_gente: bool) -> Vector3:
 			continue
 		if d.normalized().dot(fw) > 0.86 or _en_marco(p) or l.any(func(q): return q[1].distance_to(p) < 0.4):
 			continue
-		var v := -absf(absf(x) - 2.8) * 0.5 - absf(y - 0.8) * 0.35 - pos().distance_to(p) * 0.16
+		var v := -absf(absf(x) - 2.8) * 0.5 - absf(y - 0.8) * 0.35 - pos().distance_to(p) * 0.3
 		v += 0.9 if signf(x) == mio else 0.0                              # no cruza de un lado al otro porque sí
 		v += (1.0 - torre.claridad(p)) * 0.8
-		if am[1] >= 0 and torre.ambiente(p) != am:
-			v -= 2.5
+		if am[1] >= 0:                                                    # ni del otro lado de una pared: en un lugar abierto partido en dos, sí
+			var ap: Array = torre.ambiente(p)
+			if (ap[0] != am[0] or ap[1] != am[1]) and not torre.linea(p + Vector3(0, 1.3, 0), w + Vector3(0, 1.3, 0)):
+				continue
 		var n: int = nav.cerca(p)
 		for k in mini(gente.size(), 3):
 			v += nav.cobertura(n, gente[k].pos() - p) * 0.7
@@ -232,7 +236,7 @@ func _cruzando(_dt: float) -> bool:
 	var w: Vector3 = m.yo.pos()
 	var d := pos().distance_to(w)
 	var t: float = m.transcurrido - float(cruce.t)
-	if d < 3.2 or t > 16.0 or absf(pos().y - w.y) > 1.5:
+	if d < 3.2 or t > 16.0 or absf(pos().y - w.y) > 1.5 or m.yo.a.gait == "run" or m.sabe(pos(), 26.0).is_empty():      # llegó, el jugador salió corriendo o ya no hay de quién cuidarse
 		cruce = {}
 		ancla = Vector3.INF
 		return false
@@ -659,7 +663,7 @@ func _paso() -> float:
 	if par:                                                               # a la par: su paso, y un poco más si quedó atrás
 		var v: float = Vector2(m.yo.a.velocity.x, m.yo.a.velocity.z).length()
 		var atras: float = (m.yo.pos() - pos()).dot(rumbo.normalized())
-		return minf(clampf(v * (1.0 + clampf(atras * 0.4, -0.45, 0.6)) + maxf(falta - 2.5, 0.0) * 0.3, 0.6, maxf(v * 1.3, 1.3) + 0.25 + clampf(atras - 2.0, 0.0, 2.5) * 0.7), maxf(falta * 1.6, 0.4))
+		return minf(clampf(v * (1.0 + clampf(atras * 0.4, -0.45, 0.6)) + maxf(falta - 2.5, 0.0) * 0.3, 0.6, maxf(v * 1.2, 1.0) + 0.2 + clampf(pos().distance_to(m.yo.pos()) - 4.4, 0.0, 2.0) * 0.8), maxf(falta * 1.6, 0.4))
 	return clampf(falta * 1.8, 0.5, 3.4 if puerta != null or falta > 2.5 else 2.2)
 
 func tick(dt: float) -> void:

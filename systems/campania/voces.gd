@@ -19,6 +19,7 @@ var _cuando := {}                       ## clave → cuándo se dijo
 var _radio: AudioStreamPlayer
 var _bocas: Array = []                  ## AudioStreamPlayer3D
 var _de: Array = []                     ## de quién es cada boca (o null)
+var _fin_b: Array = []                   ## cuándo termina lo que dice cada una
 var _peso_b: Array = []                 ## importancia de lo que dice cada una
 var _donde_t := 0.0
 var _cola: Array = []                   ## guion: [clave, pausa antes, callable al empezar]
@@ -62,6 +63,7 @@ func _ready() -> void:
 		_bocas.append(p)
 		_de.append(null)
 		_peso_b.append(0)
+		_fin_b.append(0.0)
 
 ## El eco del lugar: «Seco» para una oficina, «Hondo» para el andén y las cocheras. Cuelgan de los canales de siempre.
 func _ecos() -> void:
@@ -162,6 +164,7 @@ func _dice(clave: String, donde = null, quien_ = null, peso := 0) -> float:
 		var c := _canal(donde)
 		_de[k] = quien_
 		_peso_b[k] = peso
+		_fin_b[k] = _t + seg
 		p.stream = st
 		p.bus = c[0]
 		p.volume_db = 4.0 + c[1]
@@ -183,7 +186,7 @@ func corta(quien) -> void:
 
 func habla_de(quien) -> bool:
 	for q in _bocas.size():
-		if _de[q] == quien and _bocas[q].playing:
+		if _de[q] == quien and _t < _fin_b[q]:
 			return true
 	return false
 
