@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.99.49 Oscuridad de verdad, seis voces y miras con carga (31/12/2026)
+Dueño: «cuando apagamos la luz se ve muy claro, es al pedo usar visión nocturna», «el nivel 3 para los lugares más oscuros y el nivel 2 para los que tienen un poco de luz» y «en las partidas rápidas la térmica se descarga y hay que esperar que cargue».
+- **Oscuridad**: sin corriente, nivel 3 (sólo se adivinan los bultos); un cuarto apagado o con luz de emergencia, nivel 2; lo prendido, igual. Sale del color de «apagado» que ya leía el sombreado (`torre_map.gd › APAGADO, EMERGENCIA, NEGRO`): sin render y sin costo. La sangre y el vidrio de la mira ya no brillan a oscuras.
+- **Miras térmica y nocturna en partidas rápidas**: 20 s de uso y 30 s para llenarse; vacías, son una mira con aumento común (`c90_vista.gd › USO, CARGA`). En la campaña y en la extracción no se gastan.
+- **Mercenarios de México, Brasil y Chile**: 122 grabaciones y 72 avisos con lugar. La escena del brasileño y el argentino, en la puerta del archivo.
+- Contenedor: 24 pruebas generales, campaña y `tests/pila.tscn`, 0 fallas. Sin medir en el teléfono.
+
 ## 0.99.48 Alex va con vos, voces nuevas y menú de campaña (31/12/2026)
 Dueño: «no únicamente él me siga, sino que él vaya conmigo… él debe buscar ocultarse, si él ve enemigo, él me informa», «insultos… a lo lejos también», «poné un menú mejorcito» y «ellos bajan saltando con los dos pies».
 - **Alex avanza a la par**, de reparo en reparo, y se mueve más sereno. Informa sólo lo que ve. Si para juntarse tiene que cruzar a la vista, te pide que lo cubras.

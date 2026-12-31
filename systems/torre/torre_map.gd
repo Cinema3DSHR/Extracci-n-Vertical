@@ -27,7 +27,7 @@ const NUC := 6.0                         ## medio ancho del núcleo
 ## Por cuánto se multiplica la imagen «apagada» : sin esto se veía todo y la nocturna no servía para nada (dueño 31/12/2026). No cuesta nada: es el color que ya leía el sombreado.
 const APAGADO := Vector4(0.42, 0.43, 0.49, 0.0)
 const EMERGENCIA := Vector4(0.54, 0.40, 0.35, 0.0)
-const NEGRO := Vector4(0.29, 0.30, 0.35, 0.0)          ## sin corriente y bajo tierra (la campaña): sin visor sólo se adivinan los bultos
+const NEGRO := Vector4(0.29, 0.30, 0.35, 0.0)          ## sin corriente y sin luz de emergencia (en la campaña, todo): sin visor sólo se adivinan los bultos. Los tres niveles los eligió el dueño con fotos
 
 ## Un módulo puesto en un piso.
 class Inst extends RefCounted:
@@ -1194,7 +1194,7 @@ func cortar_luz(seg: float, negro := false) -> void:
 				var l: Vector4 = s.luz[a]
 				if not s.has_meta("antes"):
 					s.set_meta("antes", s.luz.duplicate())
-				var e := NEGRO if negro else EMERGENCIA if s.mod.d.modulo != "ala" or (s.i + a) % 3 == 0 else APAGADO
+				var e := NEGRO if negro or s.mod.d.modulo == "ala" and (s.i + a) % 3 != 0 else EMERGENCIA
 				s.luz[a] = Vector4(e.x, e.y, e.z, 0.0)
 		_repintar(s)
 	corte.emit(true)

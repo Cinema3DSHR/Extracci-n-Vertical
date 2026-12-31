@@ -20,7 +20,7 @@ func _process(dt: float) -> void:
 	var p = juego.player
 	if p == null or not is_instance_valid(p):
 		return
-	var v := _por_la_mira(p)
+	var v := _con_carga(p, _por_la_mira(p), dt)
 	var lente := v > 0
 	if v == 0 and juego.edificio() and p.get_meta("visor", false) and not p.is_dead() and EQUIPO.lleva(p, "noche"):      # la del casco, bajada: toda la pantalla
 		v = 1
@@ -70,6 +70,67 @@ func _process(dt: float) -> void:
 	elif juego.torre.haces[1][2] > 0.0:
 		juego.torre.alumbra(1, Vector3.ZERO, Vector3.FORWARD, 0.0)
 		if _brillo: _brillo.visible = false
+
+## LA CARGA (dueño 31/12/2026: «para las partidas rápidas… se descarga un poco y hay que esperar que cargue; si no está cargada, usa sin térmica adentro»). La nocturna y la térmica duran USO segundos
+## mirando por ellas; se recargan solas al dejar de apuntar. Si se vacían, son una mira con aumento común hasta que se llenan. En la campaña y en la extracción no se gastan.
+const USO := 20.0
+const CARGA := 30.0
+var carga := 1.0
+var vacia := false
+var _pila: Control
+
+func _con_carga(p, v: int, dt: float) -> int:
+	if juego.edificio():
+		return v
+	if v > 0 and not vacia:
+		carga = maxf(carga - dt / USO, 0.0)
+		if carga <= 0.0:
+			_vaciar(true)
+	elif carga < 1.0:
+		carga = minf(carga + dt / CARGA, 1.0)
+		if vacia and carga >= 1.0:
+			_vaciar(false)
+	var tipo := int(PZ.mira_de(p.weapon()).get("ve", 0))
+	if _pila == null and tipo > 0:
+		_pila = Pila.new()
+		juego.hud_layer.add_child(_pila)
+	if _pila != null:
+		_pila.poner(tipo if not p.is_dead() and (v > 0 or carga < 1.0) else 0, carga, vacia)
+	return 0 if vacia else v
+
+func _vaciar(si: bool) -> void:
+	vacia = si
+	if juego.brazos != null:
+		juego.brazos.vidrio_pila(not si)
+
+## La carga, debajo de la lente: cinco cuadritos. Sólo se ve mirando por la mira o mientras carga.
+class Pila extends Control:
+	const K := preload("res://systems/ui/kit_ui.gd")
+	var _q := []
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+	func poner(tipo: int, k: float, vacia: bool) -> void:
+		var q := [tipo, ceili(k * 5.0) if not vacia else floori(k * 5.0), vacia]
+		if q != _q:
+			_q = q
+			visible = tipo > 0
+			queue_redraw()
+	func _draw() -> void:
+		if _q.is_empty() or _q[0] == 0:
+			return
+		var c := Vector2(size.x * 0.5, size.y * 0.5 + size.y * 0.235)
+		var col: Color = K.ROJO if _q[2] or _q[1] <= 1 else K.TEXTO
+		var t: String = ("TÉRMICA" if _q[0] == 2 else "NOCTURNA") + (" · CARGANDO" if _q[2] else "")
+		var f := K.letra(700)
+		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		draw_string_outline(f, c + Vector2(-w * 0.5, -6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0, 0, 0, 0.7))
+		draw_string(f, c + Vector2(-w * 0.5, -6), t, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
+		for i in 5:
+			var r := Rect2(c.x - 44.0 + i * 18.0, c.y, 16.0, 7.0)
+			draw_rect(r.grow(1.0), Color(0, 0, 0, 0.6))
+			if i < _q[1]:
+				draw_rect(r, col)
 
 ## 1 o 2 si el jugador está mirando por una mira que ve a oscuras o el calor.
 func _por_la_mira(p) -> int:

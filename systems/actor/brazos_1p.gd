@@ -92,7 +92,15 @@ var _vaina_i := 0
 var _objs := {}
 var _mira: Node3D                          ## máscara de la mira telescópica
 var _vidrios := []
+var _con_pila := true
 var _os := 1.0
+## Sin carga, la nocturna y la térmica son una mira con aumento común (c90_vista.gd).
+func vidrio_pila(on: bool) -> void:
+	_con_pila = on
+	for v in _vidrios:
+		if v.get_ref() != null:
+			v.get_ref().set_shader_parameter("modo", float(v.get_ref().get_meta("ve")) if on else 0.0)
+
 ## Los vidrios de las miras, con la luz del lugar (0 a 1).
 func vidrio_luz(k: float) -> void:
 	_os = k
@@ -439,8 +447,9 @@ func _armar(w: Firearm, tam = null) -> Dictionary:
 		var ml := ShaderMaterial.new()
 		ml.shader = LENTE.SH
 		ml.set_shader_parameter("img", _lupa.vp.get_texture())
-		ml.set_shader_parameter("modo", float(fm.get("ve", 0)))
+		ml.set_shader_parameter("modo", float(fm.get("ve", 0)) if _con_pila else 0.0)
 		ml.set_shader_parameter("os", _os)
+		ml.set_meta("ve", float(fm.get("ve", 0)))
 		_vidrios.append(weakref(ml))
 		vidrio.material_override = ml
 		vidrio.scale = Vector3(rl, rl, rl)
