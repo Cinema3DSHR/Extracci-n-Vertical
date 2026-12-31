@@ -17,7 +17,7 @@ const MED := preload("res://systems/modes/medallas.gd")
 const APARICION := preload("res://systems/modes/aparicion.gd")
 const SHOTS := preload("res://systems/map/c90_shots.gd")
 ## Los modos con clase propia (systems/modes/reglas/): lo demás sigue acá adentro.
-const REGLAS := {"baja": "chapas", "cuartel": "cuartel", "armas": "escalera", "rondas": "rondas", "duelo1": "rondas", "duelo2": "rondas", "toma": "toma"}
+const REGLAS := {"baja": "chapas", "cuartel": "cuartel", "armas": "escalera", "rondas": "rondas", "duelo1": "rondas", "duelo2": "rondas", "toma": "toma", "conflicto": "conflicto"}
 ## ARMAS PERMITIDAS: {regla: [clases, lo que llevan los bots, la que se te presta si no tenés ninguna]}
 const PERMITIDAS := {"pistolas": [["pistol"], ["m1911", "pistol_2", "pistol_4", "deagle", "revolver_1", "flat_pistol_f"], "m1911"],
 	"escopetas": [["shotgun"], ["shotgun_1", "shotgun_2", "shotgun_3", "shotgun_4", "flat_shotgun_p"], "shotgun_2"],
@@ -432,6 +432,9 @@ func disputado(eq: int) -> Array:
 	return []
 
 func _lugar(b) -> Vector3:
+	var q: Vector3 = regla.lugar(b) if regla != null and b != null else Vector3.INF
+	if q != Vector3.INF:
+		return q
 	return ap.lugar(b)
 
 func _frente(eq: int) -> Vector3:
@@ -487,7 +490,7 @@ func _murio(b, info: Dictionary) -> void:
 		return
 	ap.cayo(b, b.pos())
 	_contar(b, _de(info.get("shooter")), str(info.get("zone", "")) == "head", info)
-	b.reaparece_t = _espera()
+	b.reaparece_t = _espera(b)
 	b.set_meta("cuerpo_t", CUERPO_S)
 
 func baja_lejos(b, por) -> void:
@@ -497,16 +500,18 @@ func baja_lejos(b, por) -> void:
 	b.a.process_mode = Node.PROCESS_MODE_DISABLED
 	b.a.global_position.y -= 60.0                          # fuera de todo hasta que vuelva
 	b.activo = false
-	b.reaparece_t = _espera()
+	b.reaparece_t = _espera(b)
 	b.set_meta("cuerpo_t", 0.0)
 
 func murio_jugador(info: Dictionary) -> void:
 	ap.cayo(yo, yo.pos())
 	_contar(yo, _de(info.get("shooter")), str(info.get("zone", "")) == "head", info)
-	yo.reaparece_t = _espera()
+	yo.reaparece_t = _espera(yo)
 
 ## Lo que falta para volver: el tiempo elegido o, por oleadas, hasta la próxima (con 1,5 s como mínimo: caer justo antes no es volver enseguida).
-func _espera() -> float:
+func _espera(b = null) -> float:
+	if regla != null and b != null and regla.espera(b) >= 0.0:
+		return regla.espera(b)
 	if oleada <= 0.0:
 		return maxf(float(cfg.reaparece), 0.1)
 	var f := oleada - fmod(transcurrido, oleada)

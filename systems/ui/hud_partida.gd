@@ -17,6 +17,7 @@ var _t := 0.0
 var _consigna := ["", 0.0]                        ## qué hay que hacer, los primeros segundos: [frase, cuánto le queda]
 var _caido := {}                             ## {por, arma, t}
 var _final: Control
+var _frente: Control                          ## el tren para elegir dónde volver (sólo CONFLICTO)
 var _med                                      ## medallas de las bajas (sólo partidas rápidas)
 
 func _ready() -> void:
@@ -30,6 +31,10 @@ func _ready() -> void:
 	_mapa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_mapa.clip_contents = true
 	add_child(_mapa)
+	if p.modo == "conflicto":
+		_frente = preload("res://systems/ui/frente_ui.gd").new()
+		_frente.p = p
+		add_child(_frente)
 	_avisos = [[str(p.cfg.n), K.FUERTE, 5.0]]
 	_consigna = [str(p.cfg.get("que", "")), 7.0]
 	if p.medallas != null:
@@ -100,7 +105,7 @@ func _draw() -> void:
 			var otro = t[0] if t[0] != p.yo else t[1]
 			K.pinta(self, str(p.valor(otro)), Vector2(cx + 86, 35), 28, K.ROJO, 1, 700)
 	# ---- zonas
-	var zs: Array = p.zonas if p.modo in ["conquista", "vagones", "toma"] else p.zonas_vivas()
+	var zs: Array = p.zonas if p.modo in ["conquista", "vagones", "toma", "conflicto"] else p.zonas_vivas()
 	var vivas: Array = p.zonas_vivas()
 	for i in zs.size():
 		var z: Dictionary = zs[i]
@@ -206,6 +211,9 @@ func _draw() -> void:
 		if str(_caido.arma) != "":
 			q2 = "%s   ·   %s" % [str(Firearm.all_stats().get(_caido.arma, {}).get("name", _caido.arma)), q2]
 		K.pinta(self, q2, Vector2(cx, s.y * 0.60 + 62), 19, K.SUAVE, 1, 500)
+	if _frente:
+		_frente.size = Vector2(minf(s.x * 0.8, 1150.0), 168.0)
+		_frente.position = Vector2(cx - _frente.size.x * 0.5, s.y * 0.60 - 176.0)
 	_mapa.position = Vector2(s.x - 186, 12)
 	_mapa.size = Vector2(172, 128)
 

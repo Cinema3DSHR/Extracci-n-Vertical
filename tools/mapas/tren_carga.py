@@ -450,11 +450,11 @@ def armar(orden, semilla=29):
         x1 = W.x + (PASO if t != "loco" else FRENTE); M.ambiente(NOMBRE[t], W.x, -AN - 0.2, x1, AN + 0.2, 0.0, 6.6, 6, partir=(1, 1))
     xl = X0 + (N - 1) * PASO
     M.equipo("A", 90, 0, [(X0 + 1.4, z) for z in (0.0, -1.6, 1.6, -3.2, 3.2)] + [(X0 + 3.0, z) for z in (0.8, -0.8, 2.6)]); M.equipo("B", 270, 0, [(xl + 14.2, 0.0), (xl + 13.6, 3.4), (xl + 13.6, -3.4), (xl + 14.0, 4.6), (xl + 14.0, -4.6), (xl + 11.4, 4.6), (xl + 11.4, -4.6), (xl + 11.2, 2.8)])
-    for k, t in enumerate(tipos[1:]): x = X0 + (k + 1) * PASO; M.objetivo("ABCDEFGH"[k], NOMBRE[t], x + 3.4, -AN + 0.4, x + 14.2, AN - 0.4, 0)
+    for k, t in enumerate(tipos[1:]): x = X0 + (k + 1) * PASO; M.objetivo("ABCDEFGHIJ"[k], NOMBRE[t] + (" 2" if t in tipos[1:k + 1] else ""), x + 3.4, -AN + 0.4, x + 14.2, AN - 0.4, 0)
     for k, t in enumerate(tipos):
         x = X0 + k * PASO; M.aparicion(*[(x + a, z, 0) for a, z in ((1.3, 0.9), (1.3, -0.9), (16.2, 0.9), (16.2, -0.9), (18.8, 0.0), (18.8, 3.4))] if t != "loco" else [(x + 1.3, 0.9, 0), (x + 1.3, -0.9, 0), (x + 13.6, 3.4, 0), (x + 13.6, -3.4, 0), (x + 11.2, 4.6, 0), (x + 11.2, -4.6, 0)])
     if "misil" in tipos: x = X0 + tipos.index("misil") * PASO; M.bomba("A", x + 8.6, 4.4, 0)
-    M.extra = {"centro": "ABCDEFGH"[(N - 2) // 2], "rutas_min": 2, "asimetrico": N % 2 == 0, "jugadores": [6, 16], "sin_cielo": True, "relleno": 0.25, "rebotes": 8, "expo": 1.1, "look": "AgX - Punchy", "apagada": True, "apaga": ["baliza_roja"], "tema": "Tren de carga en un túnel",
+    M.extra = {"centro": "ABCDEFGHIJ"[(N - 2) // 2], "rutas_min": 2, "asimetrico": N % 2 == 0, "jugadores": [6, 16], "sin_cielo": True, "relleno": 0.6, "rebotes": 8, "expo": 1.55, "look": "AgX - Punchy", "apagada": True, "apaga": ["baliza_roja"], "tema": "Tren de carga en un túnel",
                "luz_personaje": {"sol": [0.98, 0.98, 1.0], "sombra": [0.42, 0.44, 0.50]}, "lema": "Un tren gigante a toda máquina bajo tierra. Vagón por vagón, por abajo o por las pasarelas.", "sonido": "tren", "grupo": "operaciones", "vagones": tipos, "x0": X0, "paso": PASO, "luces_v": [list(q) for q in LUCES]}
     L = unir(L, X0)
     M.foto("portada", [X0 + 2.0, 1.7, 0.9], [X0 + 30, 2.0, -0.2], 17)
@@ -464,13 +464,23 @@ def armar(orden, semilla=29):
 
 def ordenes(n, cuantos=5):
     """Formaciones de n vagones: siempre con el misil (ahí va la bomba) y lo más distintas posible entre sí. La primera es la de siempre."""
-    T_ = LARGOS[8]; r = random.Random(470 + n); q = [LARGOS[n]]; todas = [list(p) for p in itertools.permutations(T_, n - 2) if "misil" in p and (n > 4 or "blindado" not in p)]; r.shuffle(todas)
+    T_ = LARGOS[8]; r = random.Random(470 + n); q = [LARGOS.get(n)]; todas = [list(p) for p in itertools.permutations(T_, min(n, 8) - 2) if "misil" in p and (n > 4 or "blindado" not in p)]; r.shuffle(todas)
+    if n > 8:                                                          # CONFLICTO: los seis y dos repetidos, lejos uno del otro; el del misil, uno solo
+        q = []
+        while len(q) < cuantos:
+            p = T_ + r.sample([t for t in T_ if t != "misil"], n - 2 - len(T_)); r.shuffle(p)
+            if all(abs(i - j) > 2 for i, a in enumerate(p) for j, b in enumerate(p) if a == b and i != j) and p not in q: q.append(p)
+        return q
     while len(q) < cuantos: q.append(max(todas, key=lambda p: min(sum(a != b for a, b in zip(p, o)) + 0.4 * len(set(p) ^ set(o)) for o in q)))
     return q
+def adelantar(M, X0, N):
+    """CONFLICTO: cada equipo arranca en su tercer vagón, no en la punta: con 200 m de tren tardaban más de 30 s en encontrarse."""
+    P = ((1.3, 0.9), (1.3, -0.9), (16.2, 0.9), (16.2, -0.9), (18.8, 0.0), (18.8, 3.4)); x = lambda k: X0 + k * PASO
+    M.equipos["A"]["puntos"] = [[round(x(2) + a, 3), z] for a, z in P] + [[round(x(1) + a, 3), z] for a, z in P[2:]]; M.equipos["B"]["puntos"] = [[round(x(N - 3) + a, 3), z] for a, z in P] + [[round(x(N - 2) + a, 3), z] for a, z in P[:4]]
 def al_juego(M, orden):
     """Las zonas del juego: una malla por tipo de vagón (h/v_<tipo>.bin), todas con la misma imagen."""
     t = ["cola"] + list(orden) + ["loco"]; X0 = M.extra["x0"]; N = len(t); M.zonas_fijas = [{"id": "v%d" % k, "malla": "v_" + q, "dx": X0 + PASO * k, "n": NOMBRE[q], "rect": [X0 + PASO * k, -6.4, X0 + PASO * (k + 1), 6.4], "y0": -1.0, "y1": 7.5, "y": 0.0} for k, q in enumerate(t)]
-    M.extra["tunel"] = {"vel": 22.0, "x0": X0, "x1": X0 + PASO * N, "ruedas": [X0 + PASO * k + 8.8 for k in range(0, N, 2)]}; M.extra["sonido"] = "amb_tunel"; M.extra["juego"] = {"vagones": list("ABCDEFGH"[: N - 1 if N % 2 == 0 else N - 2])}; [M.extra.pop(k) for k in ("luces_v", "relleno", "rebotes", "expo", "look", "apagada", "apaga")]
+    M.extra["tunel"] = {"vel": 22.0, "x0": X0, "x1": X0 + PASO * N, "ruedas": [X0 + PASO * k + 8.8 for k in range(0, N, 2)]}; M.extra["sonido"] = "amb_tunel"; N > 8 and adelantar(M, X0, N); N > 8 and (M.objetivo("0", NOMBRE["cola"], X0 + 3.4, -AN + 0.4, X0 + 14.2, AN - 0.4, 0), M.captura.insert(0, M.captura.pop()), [z.__setitem__("id", "ABCDEFGHIJ"[k]) for k, z in enumerate(M.captura)]); M.extra["juego"] = {"vagones": list("ABCDEFGHI"[: N - 1 if N % 2 == 0 else N - 2])}; [M.extra.pop(k) for k in ("luces_v", "relleno", "rebotes", "expo", "look", "apagada", "apaga")]
 if __name__ == "__main__":
     ns = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(LARGOS); d = os.path.join(RAIZ, "assets", "mapas", "tren_carga")
     for n in ns:

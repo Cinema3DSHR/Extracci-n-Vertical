@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Las FORMACIONES del TREN DE CARGA: 5 órdenes distintos de vagones por cada largo (4 a 8). Cada una se arma, se valida (0 fallas o no sale), se le hace su navegación y queda sólo
+"""Las FORMACIONES del TREN DE CARGA: 5 órdenes distintos de vagones por cada largo (4 a 8, y 10 para CONFLICTO). Cada una se arma, se valida (0 fallas o no sale), se le hace su navegación y queda sólo
 lo que usa el juego: assets/mapas/tren_carga/juego_<n><letra>.json y nav_<n><letra>.json (cada mapa entero pesa 3 MB: no se guarda, se rehace con esto; mapa.json = la primera de 8, sin piezas, para
 el menú y las fichas). El juego sortea una al empezar (mapa_horneado._sortear).  Uso: python3 tools/mapas/tren_carga_formaciones.py [4 5 …]"""
 import json, os, shutil, subprocess, sys, tempfile
@@ -17,7 +17,7 @@ if __name__ == "__main__":
         json.dump(d, open(D + "/juego_%d%s.json" % (n, l), "w"), ensure_ascii=False, separators=(",", ":")); shutil.copy(c + f.replace("mapa", "nav"), D)
         if (n, l) == (8, "a"): json.dump(d, open(D + "/mapa.json", "w"), ensure_ascii=False, separators=(",", ":"))
     else:
-        ns = [int(a) for a in sys.argv[1:]] or [4, 5, 6, 7, 8]; tmp = tempfile.mkdtemp()
+        ns = [int(a) for a in sys.argv[1:]] or [4, 5, 6, 7, 8, 10]; tmp = tempfile.mkdtemp()
         def uno(q): return subprocess.run([sys.executable, __file__, "uno", str(q[0]), q[1], tmp], capture_output=True, text=True)
         mal = 0
         with ThreadPoolExecutor(4) as E:

@@ -40,7 +40,7 @@ UMBRALES = {
     "franco_rutas": 3,          # combate de francotiradores: caminos para rodear al que tiene la línea
     "lineas_35": 0.10,          # combate de francotiradores: parte de las líneas de tiro que pasan de 35 m
 }
-EQUIPOS = ["duelo", "baja", "conquista", "colina", "cuartel", "vagones", "bomba", "rondas", "maletin", "duelo1", "duelo2", "franco", "toma"]
+EQUIPOS = ["duelo", "baja", "conquista", "colina", "cuartel", "vagones", "bomba", "rondas", "maletin", "duelo1", "duelo2", "franco", "toma", "conflicto"]
 SOLOS = ["todos", "armas", "caza"]
 RONDAS = ["bomba", "rondas", "duelo1", "duelo2"]
 VUELVEN = [m for m in EQUIPOS + SOLOS if m not in RONDAS]
@@ -103,7 +103,7 @@ def medir(carpeta, mapas):
             if not any(r["clave"] == "|".join(k) for r in leer(f)): godot("tests/medir_mapa.tscn", f, ":".join(k))
             t = [r for r in leer(f) if r["clave"] == "|".join(k)][-1]
             for modo in EQUIPOS + SOLOS:
-                if modo not in M or no_va(modo, m, t) or modo not in os.environ.get("SOLO", modo).split(","): continue      # SOLO=duelo,baja: para repartir en varias corridas
+                if modo not in M or no_va(modo, m, dict(t, tam=tam, var=var)) or modo not in os.environ.get("SOLO", modo).split(","): continue      # SOLO=duelo,baja: para repartir en varias corridas
                 desde = 2 if t["m2"] < 600 else (3 if modo == "toma" else 4)
                 ns = [n for n in CUPO.get(modo, list(range(desde, tope + 1))) if n <= tope]
                 godot("tests/medir_partidas.tscn", *k, modo, ",".join(map(str, ns)), "700", f"{carpeta}/partidas.jsonl", "cuentas", ",".join(str(i + 1) for i in range(UMBRALES["partidas"])))
@@ -150,6 +150,8 @@ def no_va(modo, m, t):
     """Lo que el terreno ya descarta, sin jugar nada."""
     U = UMBRALES; d = mapa_json(m, t.get("var", "")) if m in MAPAS else {}; j = d.get("tamanos", {}).get(t.get("tam", ""), {}).get("juego") or d.get("juego", {})
     if m in MAPAS and modo not in MAPAS[m].get("modos", [modo]): return "este mapa es para otra cosa"
+    vd = MAPAS.get(m, {}).get("variantes_de", {}); todas = [v for l in vd.values() for v in l]      # variantes que son de un solo modo (el tren de 10 vagones, de CONFLICTO)
+    if "var" in t and (t["var"] not in vd[modo] if modo in vd else t["var"] in todas): return "ese largo es para otro modo"
     solo = modos()["modos"].get(modo, {}).get("solo")
     if solo and m not in solo: return "sólo se juega en " + ", ".join(solo)
     if len(t["rutas"]) < U["rutas"] and not FILA(m): return "hay un solo camino entre las bases"      # en fila: por adentro y por arriba, lo cuenta validar.py

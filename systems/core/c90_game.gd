@@ -575,6 +575,8 @@ func _boton(n: String) -> void:
 		"visor": player.set_meta("visor", not player.get_meta("visor", false))
 		"pack": _mochila()
 		"ctx": _ctx_action()
+		"pide_m": partida.regla.pedir("medico")
+		"pide_b": partida.regla.pedir("balas")
 		"ctx2":
 			var c: Array = _ctx_target()
 			if c[0] == "ARRASTRAR":
@@ -663,6 +665,10 @@ func _ctx_target():
 	var d = player._door_near()
 	if d != null and d.can_kick():
 		return ["VOLAR", d]
+	if _conflicto():                                         # un compañero caído al lado
+		var ca = partida.regla.caido_cerca()
+		if ca != null:
+			return ["LEVANTAR", ca]
 	for a in get_tree().get_nodes_in_group("actors"):
 		if a != player and is_instance_valid(a) and a.state == Actor.State.DOWN and a.team == player.team and (a as Node3D).global_position.distance_to(player.global_position) < 1.6:
 			return ["ARRASTRAR", a]
@@ -670,11 +676,16 @@ func _ctx_target():
 		return ["SALTAR", null]                              # mampara rota adelante
 	return ["", null]
 
-const ICONO_CTX := {"VOLAR": "volar", "ARRASTRAR": "arrastrar", "SOLTAR": "soltar", "SALTAR": "saltar", "": ""}
+func _conflicto() -> bool:
+	return partida != null and partida.modo == "conflicto" and partida.regla != null and not partida.fin
+
+const ICONO_CTX := {"LEVANTAR": "reanimar", "VOLAR": "volar", "ARRASTRAR": "arrastrar", "SOLTAR": "soltar", "SALTAR": "saltar", "": ""}
 func _update_ctx() -> void:
 	var c: Array = _ctx_target()
 	hud.contexto("ctx", ICONO_CTX.get(c[0], ""), c[0])
 	hud.contexto("ctx2", "reanimar" if c[0] == "ARRASTRAR" else "", "REANIMAR")
+	hud.contexto("pide_m", "curar" if _conflicto() and player.health < player.max_health * 0.75 else "", "PEDIR MÉDICO")
+	hud.contexto("pide_b", "it_municion" if _conflicto() and partida.regla.pocas_balas() else "", "PEDIR BALAS")
 	hud.marcar("ads", camera.apuntar)
 	hud.contexto("laser", "laser" if player.weapon() != null and player.weapon().stats.has("pz_laser") else "", "LÁSER")      # sólo si el arma lleva láser
 	hud.marcar("laser", Settings.laser)
@@ -698,6 +709,7 @@ func _ctx_action() -> void:
 	var c: Array = _ctx_target()
 	match c[0]:
 		"SOLTAR": player.drag_stop()
+		"LEVANTAR": partida.regla.empezar_a_levantar(c[1])
 		"VOLAR": player.door_breach(c[1])
 		"SALTAR": player.vault_window()
 		"ARRASTRAR": player.drag_start(c[1])

@@ -17,6 +17,9 @@ func orden_vale(_b, _o: Dictionary) -> bool: return true
 func disputado(_eq: int) -> Array: return []      ## dónde está la pelea (para reaparecer cerca, nunca encima)
 func zonas_vivas() -> Array: return []
 func vale_lugar(_eq: int, _p: Vector3) -> bool: return true      ## ¿ese equipo puede volver a entrar ahí?
+func vale_para(b, p: Vector3) -> bool: return vale_lugar(b.eq, p)      ## …y éste en particular
+func lugar(_b) -> Vector3: return Vector3.INF      ## un lugar fijo para volver (al que levantan, vuelve donde cayó); INF = lo elige aparicion.gd
+func espera(_b) -> float: return -1.0    ## s que espera el que cae; −1 = lo del modo
 func rotulos() -> Array: return []       ## qué es cada número del marcador: [el del jugador, el del rival]
 func por_tiempo() -> bool: return false  ## se terminó el reloj: true = ya lo resolvió
 func valor(b) -> int: return b.bajas     ## el número de cada uno, en los modos sin equipos

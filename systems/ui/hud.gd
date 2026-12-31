@@ -38,6 +38,8 @@ const BOTONES := {
 	"use": ["usar", 32.0, "USAR", "Usar", Vector2(0.665, 0.60)],
 	"ctx": ["volar", 30.0, "VOLAR", "Volar puerta / arrastrar", Vector2(0.735, 0.60)],
 	"ctx2": ["reanimar", 30.0, "REANIMAR", "Reanimar a un compañero", Vector2(0.735, 0.44)],
+	"pide_m": ["curar", 26.0, "PEDIR MÉDICO", "Pedir un médico (CONFLICTO)", Vector2(0.056, 0.30)],
+	"pide_b": ["it_municion", 26.0, "PEDIR BALAS", "Pedir munición (CONFLICTO)", Vector2(0.12, 0.30)],
 	"vista": ["vista", 23.0, "VISTA", "Cambiar entre 1.ª y 3.ª persona", Vector2(0.152, 0.075)],
 	"pack": ["mochila", 23.0, "MOCHILA", "Mochila", Vector2(0.092, 0.075)],
 	"pause": ["pausa", 23.0, "", "Pausa y opciones", Vector2(0.032, 0.075)]}
@@ -195,7 +197,7 @@ func _ver_botones() -> void:
 			"grenade": v = on and player != null and int(player.grenades.get(player.grenade_kind, 0)) > 0
 			"spec": v = v and (player == null or player.mej.esp != "veloz")      # el VELOZ no tiene botón: es el joystick
 			"grenade2": v = on and player != null and _granadas().size() > (1 if buttons.grenade.visible else 0)
-			"ctx", "ctx2", "linterna", "visor", "laser", "mira2": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
+			"ctx", "ctx2", "pide_m", "pide_b", "linterna", "visor", "laser", "mira2": v = on and bool((buttons[n] as TouchButton).get_meta("sirve", false))
 		var b: TouchButton = buttons[n]
 		if b.visible != v:
 			b.visible = v
@@ -292,7 +294,7 @@ func _button(n: String, down: bool) -> void:
 				boton.emit("prone")
 			else:
 				crouch_toggle = not crouch_toggle
-		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "laser", "linterna", "visor", "mira2", "ctx", "ctx2": boton.emit(n)
+		"lean_l", "lean_r", "ads", "prone", "shoulder", "pack", "vista", "laser", "linterna", "visor", "mira2", "ctx", "ctx2", "pide_m", "pide_b": boton.emit(n)
 
 ## Las granadas que llevás encima, por tipo.
 func _granadas() -> Array:
