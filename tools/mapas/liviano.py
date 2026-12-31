@@ -21,6 +21,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__)); JUEGO = os.path.abspath(os.pa
 import alcance
 CASCO = {"pared", "dintel", "losa", "techo_losa", "piso"}
 SALE = 0.06                                                              # el rayo arranca a 6 cm de la cara
+OSCURO = 7.0                                                             # más oscuro que esto = tapado en el horno: se pinta con lo de al lado
+SOMBRAS = False                                                          # True: las sombras del mapa son de verdad y no se tocan (el tren, con pasarelas que dan sombra a la pared)
+OTRA = None                                                              # (sale, alcance): segundo intento, desde más lejos y más hondo, para lo que el primer rayo no encontró
 HONDO = 0.40                                                             # y busca hasta 40 cm para adentro (el hueco de un estante)
 
 # ------------------------------------------------------------------ marcos y formas (coordenadas de Godot)
@@ -350,11 +353,20 @@ def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG,
             for q in range(0, len(O), 2000000):
                 r = slice(q, q + 2000000); i = II[r]; o = O[r] + (ux[i] * sx + vx[i] * sy) * paso[r]; tr, di = ray.primera(o + nor[i] * SALE, -nor[i], SALE + np.array(HO)[i]); g = (tr >= 0) & ~hoja_[r]
                 g &= ~(esc[r] & VT[tr] & (SALE - di > .004))           # delante de la pared está un mueble que se dibuja aparte: su foto no va en la pared
+                if OTRA:
+                    f_ = np.nonzero((tr < 0) & ~hoja_[r])[0]
+                    if len(f_):
+                        t4, d4 = ray.primera(o[f_] + nor[i[f_]] * OTRA[0], -nor[i[f_]], OTRA[0] + np.array(HO)[i[f_]] + OTRA[1]); k = (t4 >= 0) & ((ray.N[t4] * nor[i[f_]]).sum(1) > .5); tr[f_[k]] = t4[k]; di[f_[k]] = d4[k] - OTRA[0] + SALE; g[f_[k]] = True
                 if not g.any(): continue
                 p = o[g] + nor[i][g] * (SALE - di[g][:, None]); cc = color(tr[g], bari(T[tr[g]], p)); ne = np.nonzero(cc[:, 0].max(1) < 14)[0]
                 if len(ne):                                              # negro porque ahí se tocan dos caras: vale la otra
                     sin = np.ones(len(T), bool); sin[tr[g][ne]] = False; so = np.nonzero(sin)[0]; t2, d2 = Rayos(T[so]).primera(o[g][ne] + nor[i][g][ne] * SALE, -nor[i][g][ne], np.full(len(ne), SALE) + np.array(HO)[i][g][ne]); k = (t2 >= 0) & (np.abs(d2 - di[g][ne]) < .006)
                     if k.any(): c2 = color(so[t2[k]], bari(T[so[t2[k]]], p[ne[k]])); m2 = c2[:, 0].max(1) > cc[ne[k], 0].max(1); cc[ne[k][m2]] = c2[m2]
+                if OTRA:                                                 # negro porque el rayo nació atrás de un cartel colgado: se mira desde más afuera
+                    ne = np.nonzero(cc[:, 0].max(1) < 14)[0]; ig = i[g][ne]
+                    if len(ne):
+                        t5, d5 = ray.primera(o[g][ne] + nor[ig] * OTRA[0], -nor[ig], np.full(len(ne), OTRA[0]) + .01); k = np.nonzero((t5 >= 0) & ((ray.N[t5] * nor[ig]).sum(1) > .5))[0]
+                        if len(k): c5 = color(t5[k], bari(T[t5[k]], o[g][ne[k]] + nor[ig[k]] * (OTRA[0] - d5[k][:, None]))); m5 = c5[:, 0].max(1) > cc[ne[k], 0].max(1); cc[ne[k[m5]]] = c5[m5]
                 if len(luz):                                             # un cartel encendido al ras de su caja: el horno nuevo lo hunde atrás de la chapa y se apagaba
                     t3, d3 = rluz.primera(o[g] + nor[i][g] * SALE, -nor[i][g], SALE + np.array(HO)[i][g]); k = (t3 >= 0) & (np.abs(d3 - di[g]) < .006)
                     if k.any(): cc[k] = color(luz[t3[k]], bari(T[luz[t3[k]]], p[k]))
@@ -364,13 +376,13 @@ def hornear(mod, TR, ZF, AF, ID, HO, DE, nor, cen, ar, Zs, A, IX, T, U, Zt, IMG,
             nb = np.zeros((H, W), bool); m = g & (C[:, 0].max(1) < 14); nb[XY[m, 1], XY[m, 0]] = True; ent = (np.bincount(II, m, n) > .15 * np.maximum(np.bincount(II, g, n), 1))[II]; m = np.nonzero(g & (ent | binary_dilation(nb, np.ones((3, 3)), 3)[XY[:, 1], XY[:, 0]] & (C[:, 0].max(1) < 150)))[0]
             if len(m): t2, d2 = RES[0].primera(O[m] + nor[II[m]] * SALE, -nor[II[m]], SALE + np.minimum(np.array(HO)[II[m]], .03)); k = t2 >= 0; m = m[k]; c2 = color(t2[k], bari(RES[1][t2[k]], O[m] + nor[II[m]] * (SALE - d2[k][:, None])), *RES[1:]); b2 = c2[:, 0].max(1); k = np.where(ent[m], b2 > 14, (b2 > 30) & (b2 > C[m, 0].max(1) * 1.25)); C[m[k]] = c2[k]          # (si la mancha es más de un sexto de la cara, la cara entera: a parches se nota)
         # pared o techo que el horno dio por tapado (entre dos muebles arrimados) y quedó en negro, o con un agujero que muestra lo de atrás: se pinta con lo que sigue al costado
-        lu = C[:, 0].max(1); esc &= nor[II][:, 1] < .5; ne = np.nonzero(g & esc & (lu < 14) & (sale < .004))[0]
+        lu = C[:, 0].max(1); esc &= nor[II][:, 1] < .5; ne = np.nonzero((not SOMBRAS) & g & esc & (lu < 14) & (sale < .004))[0]
         if len(ne):
             med_ = np.zeros(n); cu = np.unique(II[ne]); cl = np.nonzero(g & (lu >= 14) & np.isin(II, cu))[0]; cl = cl[np.argsort(II[cl], kind="stable")]; co = np.searchsorted(II[cl], cu); cf = np.searchsorted(II[cl], cu, "right")
             for i, a_, b_ in zip(cu, co, cf): med_[i] = np.median(lu[cl[a_:b_]]) if b_ > a_ else 0
             ne = ne[med_[II[ne]] > 45]; nb = np.zeros((H, W), bool); nb[XY[ne, 1], XY[ne, 0]] = True; nb = binary_dilation(binary_erosion(nb, np.ones((7, 7))), np.ones((3, 3)), 7)
             g &= ~(esc & nb[XY[:, 1], XY[:, 0]] & (sale < .004) & (lu < .6 * med_[II]))
-        osc = g & (C[:, 0].max(1) < 7); fr = np.bincount(II, osc, n) / np.maximum(np.bincount(II, minlength=n), 1); g &= ~(osc & (fr[II] < .7)); B[XY[g, 1], XY[g, 0]] = C[g]; ok[XY[g, 1], XY[g, 0]] = True; bien = np.bincount(II, g, n) / np.maximum(np.bincount(II, minlength=n), 1)
+        osc = g & (C[:, 0].max(1) < OSCURO); fr = np.bincount(II, osc, n) / np.maximum(np.bincount(II, minlength=n), 1); g &= ~(osc & (fr[II] < .7)); B[XY[g, 1], XY[g, 0]] = C[g]; ok[XY[g, 1], XY[g, 0]] = True; bien = np.bincount(II, g, n) / np.maximum(np.bincount(II, minlength=n), 1)
         m = ~g & (bien[II] < 0.12)
         if m.any():
             _, c = arb.query(O[m] + nor[II[m]] * .01, k=8); c = c.reshape(-1, 8)

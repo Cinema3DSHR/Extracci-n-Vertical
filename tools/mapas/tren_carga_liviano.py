@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """tren_carga_liviano.py <tren_carga.tar | carpeta> [--ppm N] — el TREN DE CARGA para el teléfono: una sola imagen (≤ 4096²) para los ocho vagones.
 Misma técnica que avion_liviano.py (liviano.hornear: un rayo por píxel hasta lo horneado). Las caras con el mismo «com» usan el mismo pedazo de imagen.
-Sale en assets/mapas/tren_carga/h/:  z00.webp (y _b 1/8, y _r = balizas apagadas) · v_<tipo>.bin  los triángulos de cada vagón, con x desde su punta · indice.json
+Se pueden dar varios .tar: los pedazos del último pisan a los de antes (para rehacer sólo algunos). Sale en assets/mapas/tren_carga/h/:  z00.webp (y _b 1/8, y _r = balizas apagadas) · v_<tipo>.bin  los triángulos de cada vagón, con x desde su punta · indice.json
 La densidad es la más alta que entra en 4096²; --ppm la fija."""
 import glob, gzip, io, json, os, sys
 import numpy as np
@@ -9,12 +9,13 @@ from PIL import Image, ImageFilter
 import alcance, liviano as L, tren_carga as T
 from avion_liviano import aclarar, leer
 ID = "tren_carga"; D = os.path.join(L.BASE, ID); CASCO = ("piso", "pared", "mampara", "techo", "fuelle")
+L.OSCURO, L.SOMBRAS, L.OTRA = 0.8, True, (0.16, 0.2)
 def entra(tam, de, ppm):
     px = np.maximum(np.ceil(tam * (ppm * de)[:, None]).astype(int), 2); mg = np.where(px.min(1) > 60, 4, 2); c = (px + 2 * mg[:, None] + 3) // 4 * 4; s = np.where((c[:, 1] > c[:, 0])[:, None], c[:, ::-1], c)
     if s.prod(1).sum() > 4096 ** 2: return False
     return any((L.acomodar(s, W)[1] + 15) // 16 * 16 <= 4096 for W in {min(4096, int(np.ceil(max(np.sqrt(s.prod(1).sum() * 1.04) * k, s[:, 0].max(), 64) / 64) * 64)) for k in (.9, 1.0, 1.1, 1.25, 1.5)})
 def main():
-    a = sys.argv[1:]; F = leer(a[0]); C = json.load(open(D + "/liviano.json")); X0 = -80.0; Ts, U, Zt, IMG, k = [], [], [], {}, 0
+    a = sys.argv[1:]; F = {}; [F.update(leer(q)) for q in a if q.endswith(".tar") or os.path.isdir(q)]; C = json.load(open(D + "/liviano.json")); X0 = -80.0; Ts, U, Zt, IMG, k = [], [], [], {}, 0
     img = lambda n: aclarar(np.asarray(Image.open(io.BytesIO(F[n])).convert("RGB"), np.float32))
     for n in sorted(F):
         if not n.endswith(".json.gz"): continue
@@ -50,5 +51,6 @@ def main():
     if os.path.exists(fx):                                             # _x (balizas apagadas) → _r (proporción)
         x = Image.open(fx).convert("RGB"); s = lambda im: np.asarray(im.filter(ImageFilter.GaussianBlur(1.6)), np.float32); q = (s(x) + 3) / (s(Image.open(dst + "/z00.webp").convert("RGB").resize(x.size, Image.BOX)) + 3); o = dst + "/z00_r.webp"
         Image.fromarray(np.uint8(np.clip(q, 0, 1) * 255)).save(o, "WEBP", quality=88, method=6); L.importar(o, 2); [os.remove(w) for w in glob.glob(dst + "/z00_x*")]
+    import tren_carga_tunel                                            # la carpeta se vacía al hornear: la pared del túnel se rehace
     print("listo ·", tot, "triángulos ·", sum(os.path.getsize(q) for q in glob.glob(dst + "/*")) // 1024, "KB")
 if __name__ == "__main__": main()

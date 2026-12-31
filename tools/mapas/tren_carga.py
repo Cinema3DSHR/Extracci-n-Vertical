@@ -215,7 +215,7 @@ def portal(x, mira, arriba=True, central=True, nombre=None):
         X = W.x + x; P = [[X, 4.75, za], [X, 4.75, zb], [X, yb_, zb], [X, ya, za]]
         if abs(ya - 4.75) < 1e-6: P = P[:3]
         if abs(yb_ - 4.75) < 1e-6: P = [P[0], P[1], P[3]]
-        V = [[p[0] - e / 2, p[1], p[2]] for p in P] + [[p[0] + e / 2, p[1], p[2]] for p in P]; n = len(P); M.malla(V, [list(range(n))[::-1], list(range(n, 2 * n))], OSC, "pared")
+        V = [[p[0] - e / 2, p[1], p[2]] for p in P] + [[p[0] + e / 2, p[1], p[2]] for p in P]; n = len(P); M.malla(V, [list(range(n)), list(range(n, 2 * n))[::-1]], OSC, "pared")
         cara([[p[0] - e / 2, p[1], p[2]] for p in P], 0.08, 0.8, "mampara"); cara([[p[0] + e / 2, p[1], p[2]] for p in P][::-1], 0.08, 0.8, "mampara")
     M.bloque(W.x + x, 0, 4.75, e, 1.6, 2 * AN, tag="pared", metal=True)
     def marco(z0, z1, y0, y1, an=0.14, m="franja_peligro"):
