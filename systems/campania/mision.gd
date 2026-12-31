@@ -308,6 +308,13 @@ func _salir() -> void:
 				_faltan.erase(f)
 			return
 	_faltan.pop_front()
+	if str(f.g.id) == "archivo_p":                                # la escena de las cocheras: el brasileño y el argentino
+		for q in ["c", "r"]:
+			for b in libres:
+				if b.letra == q:
+					libres.erase(b)
+					libres.push_front(b)
+					break
 	var g := []
 	for i in l.size():
 		var b = libres[i]
@@ -788,7 +795,7 @@ func _paso_tablero() -> void:
 	usables.append({"p": g, "tx": "Cortar la luz", "r": 1.7, "fn": func():
 		usables.clear()
 		ESPACIO.sonar("nf_corte", g + Vector3.UP, 2.0, 1.0, 9.0, yo.a)
-		torre.cortar_luz(99999.0)
+		torre.cortar_luz(99999.0, true)
 		voces.calla()
 		voces.guion([["oliver.c1_luz_fuera", 0.6], ["alex.c1_ventaja", 0.5]])
 		var l := _mercs.filter(func(b): return b.tranquilo())
@@ -804,17 +811,17 @@ func _paso_tablero() -> void:
 
 func _paso_armeria() -> void:
 	if torre.apagon <= 0.0:
-		torre.cortar_luz(99999.0)
+		torre.cortar_luz(99999.0, true)
 
 func _paso_tarjeta() -> void:
 	if torre.apagon <= 0.0:
-		torre.cortar_luz(99999.0)
+		torre.cortar_luz(99999.0, true)
 	if _una("armeria"):
 		voces.guion(["alex.c1_armeria"])
 
 func _paso_salida() -> void:
 	if torre.apagon <= 0.0:
-		torre.cortar_luz(99999.0)
+		torre.cortar_luz(99999.0, true)
 	if yo.a.inventory.count("tarjeta_boveda") <= 0:
 		LLEVAR.guardar(yo.a, "tarjeta_boveda", 1)
 	if _una("tarjeta"):
@@ -1300,7 +1307,18 @@ func _charlas() -> void:
 	if not _charla.is_empty():
 		_charla_sigue()
 		return
-	if voces.hablando() or transcurrido - float(_dichos.get("charla", -20.0)) < 13.0:
+	if voces.hablando():
+		return
+	if not _oidas.has("escena"):                                  # ésta se tiene que oír: apenas el jugador anda cerca, sin esperar turno
+		for b in _mercs:
+			if str(b.get_meta("grupo", "")) == "archivo_p" and b.tranquilo() and b.pareja != null and b.pareja.tranquilo() and b.pos().distance_to(yo.pos()) < 17.0 and absf(b.pos().y - yo.pos().y) < 2.0:
+				for x in _CH:
+					if x.id == "escena" and _pueden(x, b, b.pareja):
+						_oidas[x.id] = true
+						_charla = {"l": x.l, "i": 0, "t": transcurrido, "g": {b.letra: b, b.pareja.letra: b.pareja}}
+						_charla_sigue()
+						return
+	if transcurrido - float(_dichos.get("charla", -20.0)) < 13.0:
 		return
 	var l := _mercs.filter(func(b): return b.tranquilo() and b.pos().distance_to(yo.pos()) < 24.0 and absf(b.pos().y - yo.pos().y) < 2.0)
 	l.sort_custom(func(x, y): return int(x.pareja != null and x.pareja.tranquilo()) * 100.0 - x.pos().distance_to(yo.pos()) > int(y.pareja != null and y.pareja.tranquilo()) * 100.0 - y.pos().distance_to(yo.pos()))

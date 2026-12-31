@@ -9,7 +9,8 @@ import numpy as np
 A = os.path.dirname(os.path.abspath(__file__)); R = os.path.join(A, '..', '..')
 CR = os.path.join(A, 'crudas'); OUT = os.path.join(R, 'assets', 'voces'); S = 44100
 VOZ = {'oliver': 'x3VvCTOrOImnliuxR9Pq', 'alex': '0oTMoyM0wBOiv66gewih', 'bruno': 'iwNksRcTU0mglXb8PAk5', 'dante': 'D7I2HwFziMijSEmGmxxN',
-       'merc_a': 'ZmOvXLYy49UISWCUznMW', 'merc_b': 'RwzBDEn5f6FIgpAjH9YN', 'merc_c': 'N6aRe3hk1YqaHDtQpTAH'}
+       'merc_a': 'ZmOvXLYy49UISWCUznMW', 'merc_b': 'RwzBDEn5f6FIgpAjH9YN', 'merc_c': 'N6aRe3hk1YqaHDtQpTAH',
+       'merc_m': 'EPhJll7J81Wbv4SfWgUi', 'merc_r': 'UIpxaF16lrY2GZ0nnitH', 'merc_h': 'y80tTbaJlZYGD1zrIR8w'}
 def tono(v, t):
     if v['modo'] == 'radio': return '[whispers urgently] ' if '¡' in t else '[whispers] '
     if v['modo'] == 'grito': return '[shouting over loud engine] '

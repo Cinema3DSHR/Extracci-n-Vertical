@@ -91,6 +91,15 @@ var _vainas: Array = []
 var _vaina_i := 0
 var _objs := {}
 var _mira: Node3D                          ## máscara de la mira telescópica
+var _vidrios := []
+var _os := 1.0
+## Los vidrios de las miras, con la luz del lugar (0 a 1).
+func vidrio_luz(k: float) -> void:
+	_os = k
+	_vidrios = _vidrios.filter(func(v): return v.get_ref() != null)
+	for v in _vidrios:
+		v.get_ref().set_shader_parameter("os", k)
+
 var _lupa: LENTE                           ## la cámara de las miras con aumento que se ven desde el arma
 var _punto: MeshInstance3D                 ## punto rojo de las miras de reflejo (no depende del láser)
 
@@ -431,6 +440,8 @@ func _armar(w: Firearm, tam = null) -> Dictionary:
 		ml.shader = LENTE.SH
 		ml.set_shader_parameter("img", _lupa.vp.get_texture())
 		ml.set_shader_parameter("modo", float(fm.get("ve", 0)))
+		ml.set_shader_parameter("os", _os)
+		_vidrios.append(weakref(ml))
 		vidrio.material_override = ml
 		vidrio.scale = Vector3(rl, rl, rl)
 		vidrio.position = (pa.mira as Vector3) + Vector3(0, 0, float(fm.lente[0]))

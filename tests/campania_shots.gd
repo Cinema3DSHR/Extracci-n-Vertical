@@ -1,6 +1,6 @@
 extends "res://tests/campania.gd"
 ## Fotos de la campaña con la pantalla puesta.
-##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/campania_shots.tscn -- <carpeta> [parte 1|2]
+##   xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver opengl3 tests/campania_shots.tscn -- <carpeta> [parte 1|2|niveles]
 var out := ""
 func _foto(n: String) -> void:
 	await RenderingServer.frame_post_draw
@@ -72,9 +72,36 @@ func _ready() -> void:
 		p._terminar_intento()
 		await _q(50)
 		await _foto("4_reintentar")
+	elif a[1] == "niveles":                                     # la misma vista con la luz cortada, de más clara a más oscura; y con el visor
+		p.voces.calla()
+		p.intocable = true
+		p.torre.cortar_luz(9999.0, true)
+		g.hud_layer.visible = false
+		var m = p._mercs[0]
+		p._levantar_a(m)
+		preload("res://systems/map/c90_blood.gd").charco(p, p._piso(Vector3(-31.9, 7.2, -1.0)))
+		var NI := [Vector3(1.30, 0.93, 0.80), Vector3(0.62, 0.62, 0.68), Vector3(0.42, 0.43, 0.49), Vector3(0.29, 0.30, 0.35), Vector3(0.19, 0.20, 0.235)]
+		for e in [["pasillo", Vector3(-32.5, 7.2, 2.4), Vector3(-32.9, 7.2, -3.6)]]:
+			m.a.weapon().stats.erase("pz_luz")
+			y.a.global_position = p._piso(e[1])
+			p.alex.a.global_position = p._piso(e[1] + Vector3(0.9, 0, 2.5))
+			p.alex.ancla = p.alex.pos()
+			p.alex.lleva = p.alex.pos()
+			m.puesto([[p._piso(e[2]), p.yo.pos()]])
+			p._poner(m, p._piso(e[2]))
+			_mira(Vector3(0.0, -0.03, -1))
+			await _q(20)
+			for n in NI.size() + 1:
+				y.a.set_meta("visor", n == NI.size())
+				var v: Vector3 = NI[mini(n, 3) if n == NI.size() else n]
+				for s in p.torre.insts:
+					for o in s.luz.size(): s.luz[o] = Vector4(v.x, v.y, v.z, 0.0)
+					p.torre._repintar(s)
+				await _q(16)
+				await _foto("%s_%d" % [e[0], n])
 	else:
 		p.voces.calla()
-		p.torre.cortar_luz(9999.0)
+		p.torre.cortar_luz(9999.0, true)
 		y.a.global_position = p._piso(Vector3(-32.5, 7.2, 4.0))
 		p.alex.a.global_position = p._piso(Vector3(-31.2, 7.2, 4.6))
 		p.alex.ancla = p.alex.pos()
@@ -82,6 +109,14 @@ func _ready() -> void:
 		_mira(Vector3(0, 0, -1))
 		await _q(20)
 		await _foto("5_oscuras")
+		y.a.linterna = true
+		await _q(15)
+		await _foto("5b_linterna")
+		y.a.linterna = false
+		p.torre.cortar_luz(9999.0)
+		await _q(20)
+		await _foto("5c_emergencia")
+		p.torre.cortar_luz(9999.0, true)
 		y.a.set_meta("visor", true)
 		g._ads = false
 		var m = p._mercs[0]

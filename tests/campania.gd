@@ -740,3 +740,26 @@ func _alex() -> void:
 	y.a.global_position = p._piso(pu[1] - dd.normalized() * 2.4)
 	await _fr(60 * 4)
 	ok(p.voces.hace("oliver.lo_dejamos") < 5.0, "el jugador se aleja: lo dejan")
+	# ---- la escena de las cocheras: el brasileño y el argentino, junto al archivo
+	for b in p._mercs: if not b.afuera: p._afuera(b)
+	y.a.global_position = p._piso(Vector3(24.2, 7.2, 34.0))
+	x.a.global_position = p._piso(Vector3(25.2, 7.2, 34.0))
+	p._duda_p = {}
+	p._faltan.clear()
+	p._tramo = 2
+	for f in load("res://systems/campania/capitulo1.gd").GENTE[2]:
+		if f.id == "archivo_p": p._faltan.append({"g": f, "t": 2})
+	for i in 60 * 12:
+		await get_tree().physics_frame
+		if p._faltan.is_empty(): break
+	var dos := _grupo("archivo_p")
+	ok(dos.size() == 2 and dos.map(func(b): return b.letra).has("r") and dos.map(func(b): return b.letra).has("c"), "junto al archivo están el brasileño y el argentino")
+	y.a.global_position = p._piso(Vector3(-20, 7.2, 30.0))
+	x.a.global_position = p._piso(Vector3(-21, 7.2, 31.0))
+	x.ancla = Vector3.INF
+	var lei := 0
+	for i in 60 * 45:
+		await get_tree().physics_frame
+		if p._oidas.has("escena") and not p._charla.is_empty(): lei = maxi(lei, int(p._charla.i))
+		if lei >= 7 and p._charla.is_empty(): break
+	ok(lei >= 7, "la escena se oye entera (%d de 8)" % lei)

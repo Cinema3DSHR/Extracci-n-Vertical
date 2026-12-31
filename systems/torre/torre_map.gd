@@ -24,8 +24,10 @@ const PASOS := preload("res://systems/audio/c90_pasos.gd")
 const SANGRE := preload("res://systems/map/c90_blood.gd")
 const ALTO := 3.6                        ## de piso a piso
 const NUC := 6.0                         ## medio ancho del núcleo
-const APAGADO := Vector4(1.0, 1.0, 1.0, 0.0)
-const EMERGENCIA := Vector4(1.30, 0.93, 0.80, 0.0)
+## Por cuánto se multiplica la imagen «apagada» : sin esto se veía todo y la nocturna no servía para nada (dueño 31/12/2026). No cuesta nada: es el color que ya leía el sombreado.
+const APAGADO := Vector4(0.42, 0.43, 0.49, 0.0)
+const EMERGENCIA := Vector4(0.54, 0.40, 0.35, 0.0)
+const NEGRO := Vector4(0.29, 0.30, 0.35, 0.0)          ## sin corriente y bajo tierra (la campaña): sin visor sólo se adivinan los bultos
 
 ## Un módulo puesto en un piso.
 class Inst extends RefCounted:
@@ -705,10 +707,10 @@ void fragment() {
 	float h = min(haz(haz_p0, haz_d0) + haz(haz_p1, haz_d1), 1.15);
 	c = mix(c, max(on * vec3(1.16, 1.15, 1.08), c), h);
 	if (vista_x.y > 0.5) {                          // sólo adentro de la lente de la mira (la única vista cuadrada): el color lo pone lente_1p.gdshader
-		if (VIEWPORT_SIZE.x == VIEWPORT_SIZE.y) { c = vista_x.x < 1.5 ? mix(c, on, 0.34) : on; }
+		if (VIEWPORT_SIZE.x == VIEWPORT_SIZE.y) { c = vista_x.x < 1.5 ? mix(c, on, 0.42) : on; }
 	}
 	else if (vista_x.x > 0.5) {
-		if (vista_x.x < 1.5) { c = mix(vec3(0.010, 0.055, 0.022), vec3(0.46, 1.0, 0.52), clamp(pow(dot(mix(c, on, 0.34), vec3(0.30, 0.59, 0.11)), 0.95) * 0.86, 0.0, 1.0)); }
+		if (vista_x.x < 1.5) { c = mix(vec3(0.010, 0.055, 0.022), vec3(0.46, 1.0, 0.52), clamp(pow(dot(mix(c, on, 0.42), vec3(0.30, 0.59, 0.11)), 0.95) * 0.86, 0.0, 1.0)); }
 		else { c = mix(vec3(0.040, 0.050, 0.085), vec3(0.27, 0.31, 0.40), dot(on, vec3(0.30, 0.59, 0.11))); }
 	}
 	else if (vista_x.z > 0.5) {                     // lentes de color (data/gear.json › lente): 1 amarillos · 2 ámbar · 3 azules · 4 ahumados
@@ -1184,7 +1186,7 @@ func nodo_puerta(reg: Dictionary) -> Node:
 ## APAGÓN general: todo a luz de emergencia durante `seg` segundos.
 var apagon := 0.0
 signal corte(on: bool)
-func cortar_luz(seg: float) -> void:
+func cortar_luz(seg: float, negro := false) -> void:
 	apagon = seg
 	for s in insts:
 		for a in s.mod.ambientes.size():
@@ -1192,7 +1194,7 @@ func cortar_luz(seg: float) -> void:
 				var l: Vector4 = s.luz[a]
 				if not s.has_meta("antes"):
 					s.set_meta("antes", s.luz.duplicate())
-				var e := EMERGENCIA if s.mod.d.modulo != "ala" or (s.i + a) % 3 == 0 else APAGADO
+				var e := NEGRO if negro else EMERGENCIA if s.mod.d.modulo != "ala" or (s.i + a) % 3 == 0 else APAGADO
 				s.luz[a] = Vector4(e.x, e.y, e.z, 0.0)
 		_repintar(s)
 	corte.emit(true)

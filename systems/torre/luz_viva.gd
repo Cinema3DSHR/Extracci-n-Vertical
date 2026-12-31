@@ -138,6 +138,8 @@ func _uno(k, donde: Vector3, raiz: Node) -> void:
 			_poner(e[0], Vector3(-2, 1.05, 0) if vision == 1 else Vector3(-1, 1.0 - frio, 0))
 		return
 	var c := _tinte(donde)
+	if raiz == juego.brazos:                                # el arma en las manos siempre se adivina, aunque el lugar esté negro
+		c = Color(maxf(c.r, 0.055), maxf(c.g, 0.058), maxf(c.b, 0.070))
 	if resalta > 1.0 and k is Actor and k != juego.player:
 		c = Color(c.r * resalta + 0.05, c.g * resalta + 0.04, c.b * resalta + 0.02)
 	var hz := _haz(donde) if raiz != juego.brazos else 0.0

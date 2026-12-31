@@ -8,6 +8,7 @@ uniform float k = 0.0;                        // 0 = vidrio apagado … 1 = el o
 uniform float modo = 0.0;                     // 0 a simple vista · 1 nocturna · 2 térmica
 uniform vec2 corre = vec2(0.0);               // cuánto se salió el ojo del centro: la sombra del ocular se corre para el otro lado
 uniform vec3 vidrio : source_color = vec3(0.03, 0.05, 0.08);
+uniform float os = 1.0;                       // la luz del lugar (c90_vista.gd): a oscuras el vidrio no brilla
 void vertex() { POSITION = proyectar_1p(VIEW_MATRIX * (MODEL_MATRIX * vec4(VERTEX, 1.0)), VIEWPORT_SIZE, PROJECTION_MATRIX[1][1]); }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -21,5 +22,5 @@ void fragment() {
 		}
 	}
 	c *= 1.0 - smoothstep(0.90, 1.02, max(length(p), length(p + corre))) * 0.90;
-	ALBEDO = COLOR.a > 0.5 ? COLOR.rgb * (UV.x > 1.5 ? 1.0 : k) : mix(vidrio * (0.6 + 0.6 * UV.y), c, k);
+	ALBEDO = COLOR.a > 0.5 ? COLOR.rgb * (UV.x > 1.5 ? os : k) : mix(vidrio * os * (0.6 + 0.6 * UV.y), c, k);
 }

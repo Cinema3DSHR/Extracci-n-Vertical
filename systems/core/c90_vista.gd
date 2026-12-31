@@ -13,6 +13,8 @@ var _brillo: MeshInstance3D
 var _t := 0.0
 var _otro = null
 var _le := 0
+var _le_s := 0
+var _os := 1.0
 
 func _process(dt: float) -> void:
 	var p = juego.player
@@ -44,8 +46,14 @@ func _process(dt: float) -> void:
 				juego.map.con_lentes(le)
 			if viva != null or juego.get("luz_viva") != null:
 				(viva if viva != null else juego.luz_viva).resalta = 1.28 if le == 2 else 1.0
+		var os := clampf(juego.torre.tinte(p.global_position).get_luminance() * 2.2, 0.10, 1.0) if vision % 10 == 0 else 1.0      # la sangre y el vidrio de la mira no brillan a oscuras
+		if absf(os - _os) > 0.02 or le != _le_s:
+			_os = os
+			_le_s = le
 			if Blood.instance:                                   # azules: la sangre del piso se enciende, como con el reactivo de los peritos
-				preload("res://systems/map/c90_blood.gd")._material().albedo_color = Color(0.45, 0.95, 1.0, 0.95) if le == 3 else Color(0.5, 0.03, 0.03, 0.8)
+				preload("res://systems/map/c90_blood.gd")._material().albedo_color = Color(0.45, 0.95, 1.0, 0.95) if le == 3 else Color(0.5 * os, 0.03 * os, 0.03 * os, 0.8)
+			if juego.brazos != null:
+				juego.brazos.vidrio_luz(os)
 		_otro = null
 		var dm := 26.0
 		for a in juego.npcs:
