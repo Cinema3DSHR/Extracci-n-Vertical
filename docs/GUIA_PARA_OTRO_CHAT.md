@@ -1,4 +1,4 @@
-# Guía para un chat nuevo (estado al 31/12/2026, versión 0.99.45)
+# Guía para un chat nuevo (estado al 31/12/2026, versión 0.99.46)
 
 Leer en este orden: **esta guía** → `README.md` → `docs/MERIDIANO.md` (el mapa único) → `docs/NIGHTFALL.md` (cómo se juega la extracción) → `docs/MAPAS_Y_MODOS.md` → `docs/ARQUITECTURA.md` → `docs/CHANGELOG.md` (lo último). Hablar con el
 dueño en **español rioplatense**. Lo anterior a la 0.90 (torre de costado, francotirador, rayos X, anatomía, C90, Hacienda) se borró: si un documento

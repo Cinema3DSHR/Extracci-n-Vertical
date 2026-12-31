@@ -99,6 +99,18 @@ func por_tiempo() -> bool:
 func puede_volver(b) -> bool:
 	return refuerzos > 0 if b.eq == ata else not ultima()
 
+## En un mapa largo (el tren) el que defiende arranca ya adelantado, a cuatro vagones del ataque: desde la punta tardaban medio minuto en encontrarse.
+func lugar(b) -> Vector3:
+	if m.zonas.size() > 5 and b.eq == dfn and m.al_empezar():
+		var c: Vector3 = m.zonas[mini(4, m.zonas.size() - 2)].c
+		var q := Vector3.INF
+		for k in 14:                                             # detrás de algo: sin nadie del ataque a la vista
+			q = m._hueco(b, c, 8.0)
+			if m.puntos_base(ata).all(func(o): return not m.espacio().intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3(0, 1.5, 0), q + Vector3(0, 1.3, 0), 1 | 16)).is_empty()):
+				break
+		return q
+	return Vector3.INF
+
 ## Dónde puede volver cada uno: el que ataca, en la rampa o en lo ya tomado; el que defiende, en la cabina (y, mientras se pelea lejos, también en el paso de adelante).
 func vale_lugar(eq: int, p: Vector3) -> bool:
 	if eq == ata:

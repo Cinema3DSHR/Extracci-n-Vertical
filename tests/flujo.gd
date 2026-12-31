@@ -413,7 +413,7 @@ func _rapidas() -> void:
 	var mu: Array = _de(e._cuerpo, func(b): return b.get("q") is Dictionary and b.q.has("mapas"))
 	ok(m.menu._en == "elegir" and e.etapa == -1 and mu.map(func(b): return b.q.id) == ["operaciones", "meridiano"], "PARTIDAS RÁPIDAS empieza por OPERACIONES o MERIDIANO")
 	await _tocar(mu[0])
-	ok(e.etapa == 1 and o.modo == "toma" and o.lista_mapas("toma") == ["avion"], "OPERACIONES → el avión, modo TOMA")
+	ok(e.etapa == 1 and o.modo == "toma" and o.lista_mapas("toma") == ["avion", "tren_carga"], "OPERACIONES → el avión y el tren de carga, modo TOMA")
 	await _tocar(e.get_node("Atras"))
 	ok(e.etapa == -1, "ATRÁS → otra vez los mundos")
 	await _tocar(_de(e._cuerpo, func(b): return b.get("q") is Dictionary and b.q.has("mapas"))[1])

@@ -21,6 +21,7 @@ const VA_PEDIDO := 34.0                  ## m: hasta dónde viene el que se pide
 const OTRO_PEDIDO := 12.0                ## s hasta poder pedir de nuevo
 
 var medicos: Array = []
+var alzo := {}                           ## {bot: cuándo lo levantaron}: ése no eligió dónde volver (lo mira medir_partidas)
 var de_balas: Array = []                 ## los que reparten munición
 var pedido := {}                         ## {que, va, t}: lo que pidió el jugador y quién viene
 var _pedi_t := {"medico": -99.0, "balas": -99.0}
@@ -238,6 +239,7 @@ func _espera(eq: int) -> float:
 func volvio(b) -> void:
 	if _en.has(b):
 		_en.erase(b)
+		alzo[b] = m.transcurrido
 		return
 	caidos.erase(b)
 	if m.transcurrido > 1.0:

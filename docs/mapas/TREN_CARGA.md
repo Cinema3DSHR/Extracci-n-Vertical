@@ -1,9 +1,11 @@
-# TREN DE CARGA XL (OPERACIONES) — en diseño, sin hornear
-Pedido del dueño (31/12/2026, dibujo en `docs/pedidos/tren_carga_xl.png`): un tren enorme en marcha por un túnel, modular (4 a 8 vagones), con misión (atacar, defender, bomba), que se pueda jugar cientos de veces. **Primero se le muestra el 3D; no se hornea hasta que diga que sí.**
+# TREN DE CARGA XL (OPERACIONES)
+Pedido del dueño (31/12/2026, dibujo en `docs/pedidos/tren_carga_xl.png`): un tren enorme en marcha por un túnel, modular, con misión, que se pueda jugar cientos de veces. «Dale, reducilo y renderizalo con una sola imagen.»
 
-* Generador: `tools/mapas/tren_carga.py` (piezas de carga compartidas con el avión: `carga.py`). Vagón de 20 m (17,6 de caja + 2,4 de fuelle), 12 m de ancho, 6,3 m de alto, pasarelas a 2,75 m.
-* Ocho vagones: cola (atacantes), contenedores, puente grúa, depósito, misil (bomba), blindado, usina, locomotora (defensores). Los portales son iguales en todos: cualquiera engancha con cualquiera. `armar(orden)` arma cualquier formación; `LARGOS` tiene las de 4 a 8.
-* Cada vagón es idéntico en toda formación: se hornea UNA vez y se repite. La idea es guardar varias formaciones por largo y sortear una en cada partida.
-* Validado en el contenedor: 4, 5, 6, 7 y 8 vagones con 0 fallas (`validar.py`). De base a base, 76 m (4) a 161 m (8). Triángulos mínimos con 8 vagones: 14 mil. Sin medir en el teléfono.
-* Verlo caminando en el navegador: `hornear.py … malla` y después `tools/mapas/visor3d/tren3d.py`. Las luces y el túnel de ese visor son de prueba.
-* Falta: aprobación, horneado (repartido parejo en las 60 máquinas), túnel en movimiento y sonidos en el juego, modos (sumar `tren_carga` a `solo` de TOMA en `data/modos.json`), navegación, ficha, menú y pruebas.
+* **Piezas.** `tools/mapas/tren_carga.py` (carga compartida con el avión: `carga.py`). Vagón de 20 m (17,6 de caja + 2,4 de fuelle), 12 m de ancho, pasarelas a 2,75 m. Ocho tipos: cola, contenedores, puente grúa, depósito, misil, blindado, usina y locomotora. Los portales son iguales: cualquiera engancha con cualquiera.
+* **Formaciones.** `tren_carga_formaciones.py`: 5 órdenes por largo (4, 5, 6, 7, 8 y 10 vagones), cada uno validado (0 fallas o no sale) y con su navegación. Salen `juego_<n><letra>.json` y `nav_<n><letra>.json`. El juego sortea una sin repetir la última (`mapa_horneado._sortear`). `mapa.json` es sólo para el menú y las fichas.
+* **Horneado.** `tren_carga_reparto.py` parte los 8 vagones en 150 pedazos parejos (≈ 64 m²; el mayor, 116) y marca lo que se repite para hornearlo una vez. Medir siempre con `hornear.py … revisar` antes de lanzar.
+* **Una sola imagen.** `tren_carga_liviano.py <mapa.tar>`: un atlas ≤ 4096² (`h/z00.webp`) y una malla por tipo de vagón (`h/v_<tipo>.bin`, con `tex: z00` en `indice.json`). Un vagón repetido o cambiado de lugar no agrega textura.
+* **Túnel.** `systems/map/tunel.gd`: el tren está quieto y la pared pasa a 22 m/s: un tubo con una imagen ya borrosa (`tren_carga_tunel.py`). La luz de las lámparas que barre los vagones la hace el shader TREN de `mapa_horneado.gd`, sin luces del motor. Sonido: `amb_tren`, sin gastar créditos.
+* **Modos** (`docs/mapas/descripciones.json`): CONFLICTO (sólo con 10 vagones), TOMA, VAGONES y DUELO (4 a 8).
+* **CONFLICTO** (`systems/modes/reglas/conflicto.gd`, prueba `tests/conflicto.tscn`): los dos equipos atacan y el frente se mueve vagón por vagón. El que cae ve el tren entero con puntos rojos y azules y elige en cuál de sus vagones entrar (`systems/ui/frente_ui.gd`). A los caídos se los levanta donde cayeron sin gastar refuerzo. Botones PEDIR MÉDICO y PEDIR BALAS: viene el que está cerca y no está peleando; si no puede, dice por qué.
+* Verlo caminando en el navegador, sin render: `hornear.py … malla` y `tools/mapas/visor3d/tren3d.py`.

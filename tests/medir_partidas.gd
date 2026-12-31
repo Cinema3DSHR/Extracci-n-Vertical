@@ -150,10 +150,11 @@ func _nace(b, inicial: bool) -> void:
 		DOTACION.proteger_otro(b.a)
 	var q: Vector3 = b.pos()
 	var v := {"b": b.nombre, "eq": b.eq, "yo": b == p.yo, "t": p.transcurrido, "ini": inicial, "p": q, "contacto": -1.0, "lo_ven": 0, "cerca": 99.0, "vida": -1.0, "hp": b.a.health, "sin_ver": true}
+	var alzado: bool = p.regla != null and p.regla.get("alzo") is Dictionary and p.transcurrido - float(p.regla.alzo.get(b, -9.0)) < 1.0      # CONFLICTO: al que levantan vuelve donde cayó, a la vista o no
 	for o in p.rivales(b):
 		var d: float = o.pos().distance_to(q)
 		v.cerca = minf(v.cerca, d)
-		if d < 60.0 and _linea(o, q + Vector3.UP * 1.2):
+		if not alzado and d < 60.0 and _linea(o, q + Vector3.UP * 1.2):
 			v.lo_ven += 1
 	vidas[b] = v
 	if not inicial:

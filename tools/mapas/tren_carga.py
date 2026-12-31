@@ -454,7 +454,7 @@ def armar(orden, semilla=29):
     for k, t in enumerate(tipos):
         x = X0 + k * PASO; M.aparicion(*[(x + a, z, 0) for a, z in ((1.3, 0.9), (1.3, -0.9), (16.2, 0.9), (16.2, -0.9), (18.8, 0.0), (18.8, 3.4))] if t != "loco" else [(x + 1.3, 0.9, 0), (x + 1.3, -0.9, 0), (x + 13.6, 3.4, 0), (x + 13.6, -3.4, 0), (x + 11.2, 4.6, 0), (x + 11.2, -4.6, 0)])
     if "misil" in tipos: x = X0 + tipos.index("misil") * PASO; M.bomba("A", x + 8.6, 4.4, 0)
-    M.extra = {"centro": "ABCDEFGHIJ"[(N - 2) // 2], "rutas_min": 2, "asimetrico": N % 2 == 0, "jugadores": [6, 16], "sin_cielo": True, "relleno": 0.6, "rebotes": 8, "expo": 1.55, "look": "AgX - Punchy", "apagada": True, "apaga": ["baliza_roja"], "tema": "Tren de carga en un túnel",
+    M.extra = {"centro": "ABCDEFGHIJ"[(N - 2) // 2], "rutas_min": 2, "asimetrico": N % 2 == 0, "jugadores": [6, 16], "sin_cielo": True, "relleno": 0.95, "rebotes": 8, "expo": 1.75, "look": "AgX - Punchy", "apagada": True, "apaga": ["baliza_roja"], "tema": "Tren de carga en un túnel",
                "luz_personaje": {"sol": [0.98, 0.98, 1.0], "sombra": [0.42, 0.44, 0.50]}, "lema": "Un tren gigante a toda máquina bajo tierra. Vagón por vagón, por abajo o por las pasarelas.", "sonido": "tren", "grupo": "operaciones", "vagones": tipos, "x0": X0, "paso": PASO, "luces_v": [list(q) for q in LUCES]}
     L = unir(L, X0)
     M.foto("portada", [X0 + 2.0, 1.7, 0.9], [X0 + 30, 2.0, -0.2], 17)

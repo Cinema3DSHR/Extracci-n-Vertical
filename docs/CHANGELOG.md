@@ -1,5 +1,12 @@
 # Registro de cambios
 
+## 0.99.46 TREN DE CARGA y CONFLICTO (31/12/2026)
+Dueño: «un tren que se mueve… grande, ancho, con obstáculos y modular… jugable cientos de veces», «reducilo y renderizalo con una sola imagen» y «metería 10 vagones para este modo. A los caídos se les puede revivir, hay médicos y se puede elegir… botón de pedir médico… hay quienes dan municiones».
+- **TREN DE CARGA XL** en OPERACIONES: ocho tipos de vagón, 30 formaciones que se sortean, de 4 a 10 vagones, una sola imagen para todo (`docs/mapas/TREN_CARGA.md`).
+- **Túnel en movimiento** y lámparas que barren los vagones de luz, sin luces del motor.
+- **Modo CONFLICTO** (10 vagones): los dos equipos atacan, el frente avanza, se elige el vagón donde volver viendo rojos y azules, se levanta a los caídos y se pide médico o balas.
+- El tren también se juega en TOMA, VAGONES y DUELO. En TOMA, con más de cinco sectores, la defensa arranca adelantada.
+
 ## 0.99.45 Sección EXTRA (31/12/2026)
 Dueño: «el terreno baldío no es operaciones porque no tiene nada que ver con una operación… debería estar en extra. Operaciones van a ser mapas temáticos y que se necesite hacer algo: atacar, defender, meter la bomba».
 - PARTIDAS RÁPIDAS tiene un tercer mundo, **EXTRA**, para los mapas genéricos: hoy, TERRENO BALDÍO. Si no hay ninguno en la lista, no se muestra. No hace falta volver a bajar el mapa.

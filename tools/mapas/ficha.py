@@ -150,8 +150,8 @@ def no_va(modo, m, t):
     """Lo que el terreno ya descarta, sin jugar nada."""
     U = UMBRALES; d = mapa_json(m, t.get("var", "")) if m in MAPAS else {}; j = d.get("tamanos", {}).get(t.get("tam", ""), {}).get("juego") or d.get("juego", {})
     if m in MAPAS and modo not in MAPAS[m].get("modos", [modo]): return "este mapa es para otra cosa"
-    vd = MAPAS.get(m, {}).get("variantes_de", {}); todas = [v for l in vd.values() for v in l]      # variantes que son de un solo modo (el tren de 10 vagones, de CONFLICTO)
-    if "var" in t and (t["var"] not in vd[modo] if modo in vd else t["var"] in todas): return "ese largo es para otro modo"
+    vd = MAPAS.get(m, {}).get("variantes_de", {})      # qué variantes van con cada modo (el tren: 10 vagones, CONFLICTO; 5 y 7, VAGONES, que pide un vagón justo en el medio)
+    if "var" in t and modo in vd and t["var"] not in vd[modo]: return "ese largo es para otro modo"
     solo = modos()["modos"].get(modo, {}).get("solo")
     if solo and m not in solo: return "sólo se juega en " + ", ".join(solo)
     if len(t["rutas"]) < U["rutas"] and not FILA(m): return "hay un solo camino entre las bases"      # en fila: por adentro y por arriba, lo cuenta validar.py

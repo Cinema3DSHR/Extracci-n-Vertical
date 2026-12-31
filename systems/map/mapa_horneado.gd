@@ -19,6 +19,7 @@ const LEJOS := {"mar": 1500.0}       ## alcance de la cámara con mar (el horizo
 var alcance := 420.0
 var piezas := {}                     ## malla → {mats: [Material], baja, alta: bool, pedido: bool, inst: [Rect2], y}
 var _movil: Node3D
+var _tunel: Node3D                          ## la pared que pasa (tunel.gd)
 var _cielo: MeshInstance3D
 var _nieve: MultiMeshInstance3D
 
@@ -88,6 +89,7 @@ func build() -> void:
 		var tu: Node3D = load("res://systems/map/tunel.gd").new()
 		add_child(tu)
 		tu.armar(self, d.tunel)
+		_tunel = tu
 	if d.has("nieve"):
 		_build_snow()
 	_cargar_vista(dir_de(id_mapa) + "h/ve%s%s.bin" % [variante, "_" + tam if tam != "" else ""])
@@ -448,6 +450,8 @@ func mirar_con(v: int, lente := false) -> void:
 				(m as StandardMaterial3D).albedo_color = c
 			else:
 				(m as ShaderMaterial).set_shader_parameter("tono", Vector3(c.r, c.g, c.b))
+	if _tunel:
+		_tunel.tono(c)
 
 func _tex(id: String, t: Texture2D) -> void:
 	for m in piezas[id].mats:
