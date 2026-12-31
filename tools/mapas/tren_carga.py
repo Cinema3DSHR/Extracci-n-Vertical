@@ -470,7 +470,7 @@ def ordenes(n, cuantos=5):
 def al_juego(M, orden):
     """Las zonas del juego: una malla por tipo de vagón (h/v_<tipo>.bin), todas con la misma imagen."""
     t = ["cola"] + list(orden) + ["loco"]; X0 = M.extra["x0"]; N = len(t); M.zonas_fijas = [{"id": "v%d" % k, "malla": "v_" + q, "dx": X0 + PASO * k, "n": NOMBRE[q], "rect": [X0 + PASO * k, -6.4, X0 + PASO * (k + 1), 6.4], "y0": -1.0, "y1": 7.5, "y": 0.0} for k, q in enumerate(t)]
-    M.extra["tunel"] = {"vel": 22.0, "x0": X0, "x1": X0 + PASO * N, "ruedas": [X0 + PASO * k + 8.8 for k in range(0, N, 2)]}; M.extra["sonido"] = "amb_tunel"; [M.extra.pop(k) for k in ("luces_v", "relleno", "rebotes", "expo", "look", "apagada", "apaga")]
+    M.extra["tunel"] = {"vel": 22.0, "x0": X0, "x1": X0 + PASO * N, "ruedas": [X0 + PASO * k + 8.8 for k in range(0, N, 2)]}; M.extra["sonido"] = "amb_tunel"; M.extra["juego"] = {"vagones": list("ABCDEFGH"[: N - 1 if N % 2 == 0 else N - 2])}; [M.extra.pop(k) for k in ("luces_v", "relleno", "rebotes", "expo", "look", "apagada", "apaga")]
 if __name__ == "__main__":
     ns = [int(a) for a in sys.argv[1:] if a.isdigit()] or list(LARGOS); d = os.path.join(RAIZ, "assets", "mapas", "tren_carga")
     for n in ns:

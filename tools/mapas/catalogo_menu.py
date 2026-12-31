@@ -19,7 +19,7 @@ from plano import plano
 out = {"_doc": "Generado por tools/mapas/catalogo_menu.py: no editar a mano.", "orden": list(FICHA), "mapas": {}}
 for i, (lugar, patron, tapa, modo) in FICHA.items():
     d = json.load(open(os.path.join(M, i, "mapa.json") if i != "laboratorio" else os.path.join(R, "data", "maps", "laboratorio.json")))
-    fotos = sorted(os.path.basename(f)[len(i) + 1:-5] for f in glob.glob(os.path.join(F, i + "_*.webp")))
+    fotos = sorted(os.path.basename(f)[len(i) + 1:-5] for f in glob.glob(os.path.join(F, i + "_*.webp")) if "tren_carga_" not in f)
     pedidas = [f["id"] if "id" in f else f["n"] for f in d.get("fotos", [])]
     fotos.sort(key=lambda f: (f != tapa, pedidas.index(f) if f in pedidas else 99))
     m = {"nombre": NOMBRE.get(i, d["nombre"]), "lema": d["lema"], "lugar": lugar, "patron": patron, "modo": modo, "jugadores": d["jugadores"], "fotos": fotos[:6], "plano": plano(d),
@@ -39,11 +39,14 @@ for f in sorted(glob.glob(os.path.join(M, "nightfall", "mer_*", "mapa.json")), k
 RETIRADOS = True                                                       # los siete mapas de antes ya no se ofrecen (dueño 26/12/2026: el único mapa es MERIDIANO); sus archivos y sus datos quedan
 out["orden"] = are + ([] if RETIRADOS else out["orden"])
 # OPERACIONES (dueño 30/12/2026): mapas únicos, hechos para un modo; van aparte de los de la torre (opciones_partida.gd › mundos)
-OPERACIONES = {"avion": ("En vuelo · mediodía", "El que ataca elige por cuál de los tres carriles entrar; el que defiende tiene que cubrirlos todos.", "toma")}
+OPERACIONES = {"avion": ("En vuelo · mediodía", "El que ataca elige por cuál de los tres carriles entrar; el que defiende tiene que cubrirlos todos.", "toma"),
+ "tren_carga": ("Bajo tierra · a toda máquina", "Abajo te cubre la carga; por la pasarela llegás antes, pero te ven todos.", "toma")}
 for i, (lugar, patron, modo) in OPERACIONES.items():
     d = json.load(open(os.path.join(M, i, "mapa.json"))); fo = sorted((os.path.basename(x)[len(i) + 1:-5] for x in glob.glob(os.path.join(F, i + "_*.webp"))), key=lambda x: (x != "portada", x))
     out["mapas"][i] = {"nombre": d["nombre"], "lema": d["lema"], "lugar": lugar, "patron": patron, "modo": modo, "grupo": "operaciones", "jugadores": d["jugadores"], "fotos": fo or ["portada"], "plano": plano(d),
         "ambientes": len(d["ambientes"]), "niveles": len(d["niveles"]), "bombas": len(d["bombas"]), "zonas": len(d["captura"])}
+    vs = sorted({int(q[6:-6]) for q in os.listdir(os.path.join(M, i)) if q.startswith("juego_")})
+    if vs: out["mapas"][i]["vagones"] = vs
     out["orden"].append(i)
 tor = os.path.join(M, "nightfall", "modulos.json")                    # MERIDIANO: se arma al entrar (data/mundo.json, systems/torre/mundo_map.gd)
 if os.path.exists(tor):

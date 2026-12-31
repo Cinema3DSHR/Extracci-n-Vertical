@@ -40,12 +40,12 @@ COMPRIMIR=si
 add_pack personajes "Paquete personajes" "personajes, animaciones y sonidos" assets/lined/characters assets/lined/s assets/anims assets/weapons assets/sounds assets/icons
 add_pack armas "Paquete armas" "las 71 armas" assets/lined/weapons_skin
 add_pack texturas_armas "Paquete texturas de armas" "texturas de las armas" assets/weapons_tex
-# El AVIÓN (OPERACIONES, 0.99.39) va aparte: se baja desde su tarjeta del menú.
+# El AVIÓN (0.99.39) y el TREN DE CARGA (0.99.46), de OPERACIONES, van aparte: se bajan desde su tarjeta del menú.
 # MERIDIANO es el único mapa de la torre (0.99.10): trae la extracción y todas las partidas rápidas. Los siete de antes siguen en el repositorio pero no se publican más,
 # y el juego los borra del teléfono (paquetes.gd _retirar). Para volver a ofrecer uno: agregarlo a esta lista y a tools/mapas/catalogo_menu.py.
 # No lo baja el lanzador: se abre el menú enseguida y MERIDIANO se baja solo desde ahí, con su avance a la vista.
 REQ=false
-for m in nightfall avion; do
+for m in nightfall avion tren_carga; do
   [ -f "assets/mapas/$m/h/indice.json" ] || [ -f "assets/mapas/$m/modulos.json" ] || continue
   add_pack "mapa_$m" "Paquete mapa $m" "mapa $m (horneado en Blender)" "assets/mapas/$m"
 done
